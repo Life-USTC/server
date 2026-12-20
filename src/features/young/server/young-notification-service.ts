@@ -8,12 +8,12 @@ import { acknowledgeNotification } from "@/features/workspace/server/notificatio
 import { Prisma, type YoungNotification } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
 import { afterUserDbCommit } from "@/lib/db/rls-context";
-import { type PageRow, selectPageSql } from "@/lib/db/sql-page";
 import {
-  buildPaginatedResponse,
-  normalizePagination,
-  type PaginationInput,
-} from "@/lib/pagination";
+  buildSqlPageResponse,
+  type PageRow,
+  selectPageSql,
+} from "@/lib/db/sql-page";
+import { normalizePagination, type PaginationInput } from "@/lib/pagination";
 import {
   projectedChange,
   projectedState,
@@ -130,15 +130,7 @@ export async function listYoungNotifications(
         pagination,
       ),
     );
-    const data = rows.flatMap(({ total, ...item }) =>
-      item.id === null ? [] : [item],
-    );
-    return buildPaginatedResponse(
-      data,
-      pagination.page,
-      pagination.pageSize,
-      Number(rows[0].total),
-    );
+    return buildSqlPageResponse(rows, "id", pagination, (item) => item);
   });
 }
 

@@ -14,7 +14,12 @@ import {
 } from "@/features/homeworks/server/homework-viewer-query";
 import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
-import { countedPageSql, type PageRow, type RowRange } from "@/lib/db/sql-page";
+import {
+  countedPageSql,
+  mapSqlPage,
+  type PageRow,
+  type RowRange,
+} from "@/lib/db/sql-page";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import { calendarLocale } from "./subscription-academic-scope";
 import {
@@ -62,18 +67,11 @@ async function readHomeworks(
       ORDER BY ${homeworkOrder}
     `,
   );
-  const items = rows.flatMap((row) => {
-    if (row.id === null) return [];
-    const { section, details, total: _, ...homework } = row;
-    return [
-      {
-        ...homeworkItemResponse(homework),
-        ...restoreHomeworkDetails(details),
-        section: restoreSection(section, locale),
-      },
-    ];
-  });
-  return { data: items, total: Number(rows[0].total) };
+  return mapSqlPage(rows, "id", ({ section, details, ...homework }) => ({
+    ...homeworkItemResponse(homework),
+    ...restoreHomeworkDetails(details),
+    section: restoreSection(section, locale),
+  }));
 }
 
 export async function listCalendarHomeworkItems(

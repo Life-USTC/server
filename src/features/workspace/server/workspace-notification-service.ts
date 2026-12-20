@@ -5,13 +5,13 @@ import { Prisma } from "@/generated/prisma/client";
 import type { NotificationCategory } from "@/lib/api/schemas/workspace-reminders";
 import { withUserDbContext } from "@/lib/db/prisma";
 import { afterUserDbCommit } from "@/lib/db/rls-context";
-import { countedPageSql, type PageRow } from "@/lib/db/sql-page";
-import { hasRequiredFeatureScope } from "@/lib/oauth/scope-registry";
 import {
-  buildPaginatedResponse,
-  normalizePagination,
-  type PaginationInput,
-} from "@/lib/pagination";
+  buildSqlPageResponse,
+  countedPageSql,
+  type PageRow,
+} from "@/lib/db/sql-page";
+import { hasRequiredFeatureScope } from "@/lib/oauth/scope-registry";
+import { normalizePagination, type PaginationInput } from "@/lib/pagination";
 import { campusReminders, savedSections } from "./campus-reminders";
 import {
   keywordFeedSql,
@@ -391,8 +391,7 @@ async function readFeed(
     LEFT JOIN "YoungEvent" e ON e."youngId"=p."youngId" AND NOT e."sourceMissing"
     ORDER BY ${orderBy}
   `;
-  const data = rows.flatMap(({ total: _, ...row }) => {
-    if (row.id === null) return [];
+  return buildSqlPageResponse(rows, "id", pagination, (row) => {
     const href =
       row.href ??
       (row.youngId
@@ -400,14 +399,8 @@ async function readFeed(
         : row.organizerId
           ? `/catalog/young-events/organizers/${encodeURIComponent(row.organizerId)}`
           : null);
-    return [{ ...row, href }];
+    return { ...row, href };
   });
-  return buildPaginatedResponse(
-    data,
-    pagination.page,
-    pagination.pageSize,
-    Number(rows[0].total),
-  );
 }
 
 export async function readWorkspaceNotification(
