@@ -222,6 +222,38 @@ test("open the full homework list from section navigation and return to the time
   }
 });
 
+test.describe("English section navigation", () => {
+  test.use({ locale: "en-US" });
+
+  test("the homework anchor keeps the heading and action below the topbar", async ({
+    page,
+    isMobile,
+  }) => {
+    await page.setViewportSize({ width: isMobile ? 320 : 1100, height: 800 });
+    const path = "/catalog/sections/9902001";
+    await page.goto(path);
+    await expect(
+      page.locator("[data-detail-scroll-container]"),
+    ).toHaveAttribute("aria-busy", "false");
+    await page.locator(`a[href="${path}#homework"]:visible`).click();
+    const homework = page.locator("#homework");
+    await expect(homework.getByRole("table")).toBeVisible();
+    await expect(
+      homework.getByRole("link", { name: "Sign in to create" }),
+    ).toBeInViewport({ ratio: 1 });
+    const topbar = page.locator("[data-shell-topbar]");
+    await expect
+      .poll(async () => {
+        const [bar, section] = await Promise.all([
+          topbar.boundingBox(),
+          homework.boundingBox(),
+        ]);
+        return Boolean(bar && section && section.y >= bar.y + bar.height);
+      })
+      .toBe(true);
+  });
+});
+
 test("workspace homework switches views at every width", async ({ page }) => {
   await expect(
     await page.request.post("/api/auth/sign-in/email", {

@@ -162,7 +162,8 @@ function observeComments(sectionId: number) {
         </p>
       {/if}
     {/snippet}
-    <section id="introduction" data-detail-tab="introduction" class="grid min-w-0 scroll-mt-4 grid-cols-1 gap-4 [&>*+*]:border-t [&>*+*]:pt-4">
+    <!-- Keep absolutely positioned screen reader labels inside the scrolling column. -->
+    <section id="introduction" data-detail-tab="introduction" class="relative grid min-w-0 scroll-mt-4 grid-cols-1 gap-4 [&>*+*]:border-t [&>*+*]:pt-4">
       {#if summary.length}
         <dl class="flex flex-wrap gap-x-6 gap-y-2 text-sm leading-5" aria-label={sectionCopy.basicInfo}>
           {#each summary as [label, value] (label)}
