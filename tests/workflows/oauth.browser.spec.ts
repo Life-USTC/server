@@ -1287,6 +1287,9 @@ test("review and narrow the default OAuth scopes", async ({
     .object({ client_id: z.string(), scope: z.string() })
     .parse(await registration.json());
   const requested = scope.split(" ");
+  expect(requested).toContain("catalog.bus:read");
+  expect(requested).not.toContain("catalog.bus:write");
+  expect(requested).toContain("workspace.bus-preferences:write");
   const verifier = crypto.randomUUID() + crypto.randomUUID();
   const challenge = Buffer.from(
     await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),

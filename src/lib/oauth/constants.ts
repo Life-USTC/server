@@ -94,6 +94,7 @@ export type RestFeature = (typeof REST_FEATURES)[number];
 
 export const READ_ONLY_REST_FEATURES = [
   "account.client-activity",
+  "catalog.bus",
   "workspace.calendar-feed",
 ] as const satisfies readonly RestFeature[];
 

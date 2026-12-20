@@ -109,3 +109,36 @@ test("a rider can save newly published stops, but cannot register arbitrary IDs"
     await expect(await request.post(url, { data: previous })).toBeOK();
   }
 });
+
+test("the public catalog is read-only while personal journey permissions remain available", async ({
+  request,
+  baseURL,
+}) => {
+  for (const path of [
+    "/.well-known/oauth-authorization-server/api/auth",
+    "/api/auth/.well-known/openid-configuration",
+    "/.well-known/openid-configuration/api/auth",
+    "/.well-known/oauth-protected-resource/api/mcp",
+    "/.well-known/oauth-protected-resource/api/graphql",
+  ]) {
+    const response = await request.get(path);
+    await expect(response).toBeOK();
+    const { scopes_supported: scopes } = await response.json();
+    expect(scopes).toContain("catalog.bus:read");
+    expect(scopes).not.toContain("catalog.bus:write");
+    expect(scopes).toContain("workspace.bus-preferences:write");
+  }
+  const response = await request.post("/api/auth/oauth2/register", {
+    data: {
+      application_type: "native",
+      client_name: "Shuttle permission check",
+      redirect_uris: [`${baseURL}/`],
+      token_endpoint_auth_method: "none",
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+      scope: "catalog.bus:write",
+    },
+  });
+  expect(response.status()).toBe(400);
+  expect(await response.json()).not.toHaveProperty("client_id");
+});
