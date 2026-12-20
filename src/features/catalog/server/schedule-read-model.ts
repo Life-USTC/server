@@ -117,7 +117,7 @@ function toScheduleBaseDto(
   };
 }
 
-function toScheduleRoomDto(
+export function toScheduleRoomDto(
   input: NonNullable<PublicScheduleRecord["room"]>,
   locale: AppLocale,
 ) {

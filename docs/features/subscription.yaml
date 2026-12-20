@@ -31,6 +31,8 @@ requirements:
     then:
     - Each request reads the viewer's memberships once. Counts, badges and homework completion requirements use those roles.
     - The in-flight overview retains the roles it already read. The next request sees the committed change.
+    - The personal events API and actionable overview read memberships and event details from one
+      snapshot. An edit committed with an unsubscribe cannot appear under the removed membership.
     - Historical subscriptions still count toward subscription totals. Retired sections stay out of calendar events.
     - Each standalone subscription, assignment, exam or schedule list reads membership, selected
       details and any filtered total in one database snapshot. A catalog edit committed with an

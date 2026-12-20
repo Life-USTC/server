@@ -5,12 +5,22 @@ import type { AppLocale } from "@/i18n/config";
 import { withUserDbContext } from "@/lib/db/prisma";
 import { countedPageSql, type PageRow, type RowRange } from "@/lib/db/sql-page";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
+import { calendarLocale } from "./subscription-academic-scope";
 import {
   type HomeworkDisplay,
   homeworkDescriptionSql,
   homeworkDetailsSql,
   restoreHomeworkDisplay,
 } from "./subscription-homework-display";
+import {
+  type HomeworkFilters,
+  homeworkOrder,
+  subscribedHomeworksSql,
+} from "./subscription-homework-query";
+import type {
+  SubscriptionScopeOptions,
+  UserMemberships,
+} from "./subscription-memberships";
 import { pageSectionsSql } from "./subscription-section-display";
 
 type ViewerRow = Homework &
@@ -20,69 +30,22 @@ type ViewerRow = Homework &
     visibleComments: bigint;
   };
 
-type Filters = {
-  completed?: boolean;
-  dueAtFrom?: Date;
-  dueAtTo?: Date;
-  locale: AppLocale;
-  now?: Date;
-  semesterId?: number;
-};
+type Filters = HomeworkFilters & { locale: AppLocale };
 
 async function readHomeworks(
   userId: string,
-  {
-    completed,
-    dueAtFrom,
-    dueAtTo,
-    locale,
-    now = new Date(),
-    semesterId,
-  }: Filters,
+  filters: Filters,
   range: RowRange,
   details: Prisma.Sql,
+  scope?: SubscriptionScopeOptions,
 ) {
-  const lowerBound = dueAtFrom
-    ? Prisma.sql`AND h."submissionDueAt" >= ${dueAtFrom.toISOString()}::timestamp`
-    : Prisma.empty;
-  const upperBound = dueAtTo
-    ? Prisma.sql`AND h."submissionDueAt" <= ${dueAtTo.toISOString()}::timestamp`
-    : Prisma.empty;
-
-  const semester =
-    semesterId === undefined
-      ? Prisma.empty
-      : Prisma.sql`
-    AND EXISTS (
-      SELECT 1 FROM "Section" s
-      WHERE s.id = sub."sectionId" AND s."semesterId" = ${semesterId}
-    )`;
-  // Reuse the agenda's owner, teaching assistant and deadline rules only
-  // for pending work. History also includes completed and overdue items.
-  const source =
-    completed === false
-      ? Prisma.sql`JOIN LATERAL public.pending_section_homeworks(
-        sub."sectionId", sub.kind, ${now.toISOString()}::timestamptz
-      ) h ON true`
-      : Prisma.sql`JOIN "Homework" h ON h."sectionId" = sub."sectionId" AND h."deletedAt" IS NULL`;
-  const completion = completed
-    ? Prisma.sql`AND EXISTS (
-        SELECT FROM "HomeworkCompletion" c
-        WHERE c."homeworkId"=h.id AND c."userId"=${userId}
-      )`
-    : Prisma.empty;
-  const eligible = Prisma.sql`
-    SELECT h.id, h."submissionDueAt", h."createdAt", sub."sectionId", sub.kind::text AS "subscriptionKind"
-    FROM "UserSectionSubscription" sub
-    ${source}
-    WHERE sub."userId" = ${userId} ${lowerBound} ${upperBound} ${semester} ${completion}
-  `;
-  const orderBy = Prisma.sql`p."submissionDueAt", p."createdAt" DESC, p.id`;
+  const eligible = subscribedHomeworksSql(userId, filters, scope);
+  const { locale } = filters;
   const rows = await withUserDbContext(
     userId,
     (tx) =>
       tx.$queryRaw<PageRow<ViewerRow>[]>`
-      ${countedPageSql(eligible, orderBy, range)},
+      ${countedPageSql(eligible, homeworkOrder, range)},
       sections AS MATERIALIZED (${pageSectionsSql})
       SELECT page_total.total, h.*, p."subscriptionKind", completion."completedAt",
         (SELECT count(*) FROM "Comment" comment
@@ -94,7 +57,7 @@ async function readHomeworks(
       LEFT JOIN sections s ON s.id = p."sectionId"
       LEFT JOIN "HomeworkCompletion" completion
         ON completion."homeworkId" = p.id AND completion."userId" = ${userId}
-      ORDER BY ${orderBy}
+      ORDER BY ${homeworkOrder}
     `,
   );
   const items = rows.flatMap((row) => {
@@ -122,6 +85,39 @@ async function readHomeworks(
     ];
   });
   return { data: items, total: Number(rows[0].total) };
+}
+
+export async function listCalendarHomeworkItems(
+  memberships: UserMemberships,
+  sectionIds: readonly number[],
+  {
+    dateFrom,
+    dateTo,
+    now,
+    locale,
+  }: {
+    dateFrom: Date;
+    dateTo: Date;
+    now: Date;
+    locale: string;
+  },
+) {
+  if (!sectionIds.length) return [];
+  return (
+    await readHomeworks(
+      memberships.userId,
+      {
+        completed: false,
+        dueAtFrom: dateFrom,
+        dueAtTo: dateTo,
+        now,
+        locale: calendarLocale(locale),
+      },
+      "window",
+      homeworkDescriptionSql,
+      { subscriptionKinds: memberships, sectionIds },
+    )
+  ).data;
 }
 
 export async function listSubscribedHomeworkItems(

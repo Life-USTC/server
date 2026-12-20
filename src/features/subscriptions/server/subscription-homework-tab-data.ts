@@ -1,10 +1,8 @@
 import { homeworkDescriptionPreview } from "@/features/homeworks/server/homework-description-preview";
 import { DEFAULT_LOCALE } from "@/i18n/config";
-import { listSubscribedHomeworks } from "./subscription-homework-list";
-import {
-  type HomeworkSummaryItem,
-  homeworkSummaryFromRecord,
-} from "./subscription-homework-read-helpers";
+import { listWorkspaceAssignments } from "./subscription-homework-list";
+import { homeworkSummaryFromRecord } from "./subscription-homework-summary";
+import type { HomeworkSummaryItem } from "./subscription-homework-types";
 import {
   resolveSubscriptionScope,
   type SubscriptionScopeOptions,
@@ -23,7 +21,10 @@ export async function getHomeworksTabData(
     listSubscribedSectionOptions(userId, locale, {
       sectionIds: scope.sectionIds,
     }),
-    listSubscribedHomeworks(userId, { locale, ...scope }),
+    listWorkspaceAssignments(scope.subscriptionKinds, {
+      locale,
+      sectionIds: scope.sectionIds,
+    }),
   ]);
 
   const homeworkSummaries = homeworks.map((homework) => {

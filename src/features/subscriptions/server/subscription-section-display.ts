@@ -23,7 +23,25 @@ export type RawSection = DbDateFields<
   > | null;
 };
 
-export function restoreSectionDates(raw: RawSection) {
+// The compact calendar projects only fields consumed by personal events
+// and MCP. Keep the narrower shape visible to callers of the shared mapper.
+export type CalendarSection = Pick<
+  RawSection,
+  | "id"
+  | "jwId"
+  | "retiredAt"
+  | "code"
+  | "campusId"
+  | "openDepartmentId"
+  | "course"
+  | "semester"
+  | "campus"
+  | "openDepartment"
+  | "examMode"
+  | "teachLanguage"
+>;
+
+export function restoreSectionDates<T extends CalendarSection>(raw: T) {
   const { semester, retiredAt, ...section } = raw;
   return {
     ...section,
@@ -36,7 +54,10 @@ export function restoreSectionDates(raw: RawSection) {
   };
 }
 
-export function restoreSection(raw: RawSection, locale: AppLocale) {
+export function restoreSection<T extends CalendarSection>(
+  raw: T,
+  locale: AppLocale,
+) {
   const { course, ...section } = restoreSectionDates(raw);
   function named<T extends { nameCn: string; nameEn: string | null }>(
     row: T | null,
@@ -62,22 +83,42 @@ export function restoreSection(raw: RawSection, locale: AppLocale) {
   };
 }
 
-// Project each distinct section once, after filtering and paging the owner rows.
-export const pageSectionsSql = Prisma.sql`
-  SELECT s.id, to_jsonb(section_row) AS section
+// Both projections resolve only distinct sections already on the page.
+const selectedSections = Prisma.sql`
   FROM (SELECT DISTINCT "sectionId" FROM page_rows) ids
   JOIN "Section" s ON s.id = ids."sectionId"
   JOIN "Course" c ON c.id = s."courseId"
   ${restSectionCourseProjection}
+  LEFT JOIN "Semester" semester ON semester.id = s."semesterId"
+  LEFT JOIN "Campus" campus ON campus.id = s."campusId"
+  LEFT JOIN "Department" department ON department.id = s."openDepartmentId"
+`;
+
+// Compact calendar entries deliberately omit classification labels and
+// teaching-language details, including in MCP's default representation.
+export const compactPageSectionsSql = Prisma.sql`
+  SELECT s.id, to_jsonb(section_row) AS section
+  ${selectedSections}
+  CROSS JOIN LATERAL (
+    SELECT projected_course.*, NULL AS "educationLevel", NULL AS category,
+           NULL AS classify, NULL AS "classType", NULL AS gradation, NULL AS type
+  ) course_row
+  CROSS JOIN LATERAL (
+    SELECT s.id, s."jwId", s."retiredAt", s.code, s."campusId", s."openDepartmentId",
+           course_row AS course, semester, campus, department AS "openDepartment",
+           NULL AS "examMode", NULL AS "teachLanguage"
+  ) section_row
+`;
+
+export const pageSectionsSql = Prisma.sql`
+  SELECT s.id, to_jsonb(section_row) AS section
+  ${selectedSections}
   LEFT JOIN "EducationLevel" education ON education.id = c."educationLevelId"
   LEFT JOIN "CourseCategory" category ON category.id = c."categoryId"
   LEFT JOIN "CourseClassify" classify ON classify.id = c."classifyId"
   LEFT JOIN "ClassType" class_type ON class_type.id = c."classTypeId"
   LEFT JOIN "CourseGradation" gradation ON gradation.id = c."gradationId"
   LEFT JOIN "CourseType" course_type ON course_type.id = c."typeId"
-  LEFT JOIN "Semester" semester ON semester.id = s."semesterId"
-  LEFT JOIN "Campus" campus ON campus.id = s."campusId"
-  LEFT JOIN "Department" department ON department.id = s."openDepartmentId"
   LEFT JOIN "ExamMode" exam_mode ON exam_mode.id = s."examModeId"
   LEFT JOIN "TeachLanguage" language ON language.id = s."teachLanguageId"
   CROSS JOIN LATERAL (

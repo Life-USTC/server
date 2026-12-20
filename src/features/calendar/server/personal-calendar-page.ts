@@ -1,4 +1,5 @@
 import { getUserMemberships } from "@/features/subscriptions/server/subscription-memberships";
+import { withUserDbReadSnapshot } from "@/lib/db/prisma";
 import {
   buildPaginatedResponse,
   normalizePagination,
@@ -20,15 +21,18 @@ export async function listPersonalCalendarPage(
   } = {},
 ) {
   const range = parsePersonalCalendarRange(input);
-  const memberships = await getUserMemberships(userId);
-  const events = await listUserCalendarEvents(userId, {
-    ...range,
-    locale: input.locale,
-    sectionContext: "compact",
-    memberships,
+  const { events, kinds } = await withUserDbReadSnapshot(userId, async () => {
+    const memberships = await getUserMemberships(userId);
+    const events = await listUserCalendarEvents(userId, {
+      ...range,
+      locale: input.locale,
+      sectionContext: "compact",
+      memberships,
+    });
+    return { events, kinds: memberships.kinds };
   });
   const items = events.map((event) =>
-    personalCalendarItem(event, memberships.kinds, input.locale),
+    personalCalendarItem(event, kinds, input.locale),
   );
   const { page, pageSize, skip } = normalizePagination(input);
   return buildPaginatedResponse(

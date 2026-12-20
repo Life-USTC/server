@@ -1,30 +1,27 @@
+export type { SubscribedSectionContext } from "./subscription-academic-scope";
 export {
   getCalendarSubscriptionUrl,
   getUserCalendarSubscription,
 } from "./subscription-calendar-read-model";
 export {
+  listCalendarExams,
   listSubscribedExamPage,
   listSubscribedExams,
 } from "./subscription-exam-page";
+export { listSubscribedHomeworkAuditLogs } from "./subscription-homework-audit-read";
 export { listSubscribedHomeworkPage } from "./subscription-homework-page";
 export {
   getHomeworksTabData,
   type HomeworkSummaryItem,
-  listSubscribedHomeworkAuditLogs,
-  listSubscribedHomeworks,
-} from "./subscription-homework-read-model";
+} from "./subscription-homework-tab-data";
 export {
   getSubscribedSectionIds,
   SECTION_SUBSCRIPTION_NOTE,
   type SectionOption,
 } from "./subscription-read-model-shared";
 export {
-  listCalendarExams,
-  listCalendarSchedules,
-  type SubscribedSectionContext,
-} from "./subscription-schedule-exam-read-model";
-export {
   buildSubscribedScheduleEntryDto,
+  listCalendarSchedules,
   listSubscribedSchedulePage,
   listSubscribedSchedules,
   toSubscribedScheduleEntryDto,

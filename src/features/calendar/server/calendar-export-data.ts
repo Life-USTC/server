@@ -1,6 +1,9 @@
-import { buildSubscribedHomeworkWhere } from "@/features/subscriptions/server/subscription-homework-query";
+import {
+  homeworkOrder,
+  subscribedHomeworksSql,
+} from "@/features/subscriptions/server/subscription-homework-query";
 import { subscriptionKindsSnapshot } from "@/features/subscriptions/server/subscription-memberships";
-import type { Prisma } from "@/generated/prisma/client";
+import type { Homework, Prisma } from "@/generated/prisma/client";
 import { prisma, withUserDbReadSnapshot } from "@/lib/db/prisma";
 
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
@@ -44,15 +47,10 @@ export const sectionCalendarSelect = {
   },
 } satisfies Prisma.SectionSelect;
 
-export const homeworkCalendarSelect = {
-  id: true,
-  sectionId: true,
-  submissionDueAt: true,
-  title: true,
-  isMajor: true,
-  requiresTeam: true,
-  description: { select: { content: true } },
-} satisfies Prisma.HomeworkSelect;
+export type FeedHomework = Pick<
+  Homework,
+  "id" | "sectionId" | "submissionDueAt" | "title" | "isMajor" | "requiresTeam"
+> & { description: { content: string } | null };
 
 export async function getSectionForCalendar(sectionJwId: number) {
   return prisma.section.findUnique({
@@ -145,17 +143,15 @@ export async function getUserCalendarRecord(userId: string) {
       user.sectionSubscriptions,
     );
     const homeworks = subscriptionKinds.kinds.size
-      ? await tx.homework.findMany({
-          where: buildSubscribedHomeworkWhere({
-            completed: false,
-            includeDeleted: false,
-            now: new Date(),
-            requireDueDate: true,
-            subscriptionKinds,
-          }),
-          select: homeworkCalendarSelect,
-          orderBy: [{ submissionDueAt: "asc" }, { createdAt: "desc" }],
-        })
+      ? await tx.$queryRaw<FeedHomework[]>`
+          SELECT p.id, p."sectionId", p."submissionDueAt", h.title, h."isMajor", h."requiresTeam",
+              CASE WHEN d.id IS NOT NULL THEN jsonb_build_object('content',d.content) END AS description
+          FROM (${subscribedHomeworksSql(userId, { completed: false }, { subscriptionKinds })}) p
+          JOIN "Homework" h ON h.id=p.id
+          LEFT JOIN "Description" d ON d."homeworkId"=p.id
+          WHERE p."submissionDueAt" IS NOT NULL
+          ORDER BY ${homeworkOrder}
+        `
       : [];
     return { ...user, homeworks };
   });

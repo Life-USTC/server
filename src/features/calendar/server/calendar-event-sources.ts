@@ -1,4 +1,4 @@
-import { withHomeworkItemState } from "@/features/homeworks/server/homework-item-state";
+import { listCalendarHomeworkItems } from "@/features/subscriptions/server/subscription-homework-page";
 import {
   getUserMemberships,
   type UserMemberships,
@@ -6,7 +6,6 @@ import {
 import {
   listCalendarExams,
   listCalendarSchedules,
-  listSubscribedHomeworks,
   type SubscribedSectionContext,
 } from "@/features/subscriptions/server/subscription-read-model";
 import { listDueTodoSnapshots } from "@/features/todos/server/todo-service";
@@ -56,9 +55,10 @@ export async function loadCalendarEventSources({
       .filter((section) => section.active)
       .map((section) => section.id) ?? [];
 
-  const [schedules, homeworks, exams, todos] = await Promise.all([
+  const [schedules, homeworkItems, exams, todos] = await Promise.all([
     includes("schedule")
       ? listCalendarSchedules({
+          userId,
           locale,
           dateFrom: calendarDateStart,
           dateTo: calendarDateEnd,
@@ -66,19 +66,17 @@ export async function loadCalendarEventSources({
           sectionContext,
         })
       : [],
-    includes("homework_due")
-      ? listSubscribedHomeworks(userId, {
+    includes("homework_due") && subscriptions
+      ? listCalendarHomeworkItems(subscriptions, scopedSectionIds, {
           locale,
-          completed: false,
-          dueAtFrom: windowStart,
-          dueAtTo: windowEnd,
+          dateFrom: windowStart,
+          dateTo: windowEnd,
           now,
-          sectionIds: scopedSectionIds,
-          subscriptionKinds: subscriptions,
         })
       : [],
     includes("exam")
       ? listCalendarExams({
+          userId,
           locale,
           // An exam that overlaps the first morning can start the previous day.
           dateFrom: includeOvernightExams
@@ -102,9 +100,7 @@ export async function loadCalendarEventSources({
 
   return {
     exams,
-    homeworkItems: homeworks.length
-      ? await withHomeworkItemState(homeworks, userId)
-      : [],
+    homeworkItems,
     schedules,
     todos,
   };
