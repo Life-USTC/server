@@ -497,6 +497,7 @@ GRANT EXECUTE ON FUNCTION
   public.record_young_notification_changes(jsonb),
   public.workspace_reminder_zone(text),
   public.next_workspace_reminder(integer,text,text,date,timestamp),
+  public.workspace_cron_occurrence(jsonb,text,date,timestamp,timestamp),
   public.refresh_personal_reminders(timestamp),
   public.lock_comment_reply_parent(text),
   public.lock_comment_section_assignment(integer, integer),

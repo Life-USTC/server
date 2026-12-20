@@ -52,7 +52,7 @@ requirements:
       maps. A list of exam venues describes the entire section and never assigns an individual seat.
 - id: notifications.personal-reminders
   category: behavior
-  rule: The owner manages private daily or weekly reminders with an IANA time zone and optional inclusive
+  rule: The owner manages private daily, weekly or five-field cron reminders with an IANA time zone and optional inclusive
     local end date. The server computes and persists each due occurrence once.
   acceptance:
     given: The same owner manages a reminder through the web and a linked client. A second user knows its ID.
@@ -60,6 +60,14 @@ requirements:
     then:
     - A creation UUID belongs to one owner and one set of inputs. Repeating it cannot add a duplicate.
       Stale versions cannot overwrite a newer edit. Foreign updates and deletes look like missing rules.
+    - Cron uses local minute, hour, day of month, month and weekday. Allow lists, ranges, positive steps,
+      English three-letter month and weekday names, and Sunday 0 or 7. Two restricted day fields match
+      either field. A field starting with a star intersects with the other. Reject extra fields, invalid
+      ranges and impossible calendar dates. Repeated reads and late ticks recover at most the latest
+      eligible minute for each rule. Pausing and resuming preserve the expression.
+    - REST clients request application/vnd.life-ustc.reminders+json to manage all schedules. The
+      original JSON list and pagination cover daily and weekly rules. A legacy write cannot replace or
+      delete a cron rule. All schedules use the same private occurrences and delivery permissions.
     - CET, MET, EET and WET retain their original spelling on the saved rule. The trigger and the
       sweep use the seasonal rules of their IANA regions even on a server without legacy zone links.
     - Nonexistent local times are skipped. A repeated local time triggers once at the first instant.
