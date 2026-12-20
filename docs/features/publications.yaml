@@ -194,6 +194,8 @@ requirements:
       news links, the matching “more” icon and link, and a following body are present. Preserve the original
       Markdown, ordinary headings and the same text from other publishers.
     - Padded rows regain matching merged cells. A missing, invalid or inconsistent archive preserves the Markdown table.
+    - An unheaded single cell with repeated paragraph breaks restores prose in order. Blank grids disappear.
+      Links, code, images and later tables retain their content and column associations.
     - If a flattened source table exceeds its Markdown header width, keep the extra text and links in reading
       order. A layout wrapper can yield paragraphs and complete nested rows. A schedule with one group per
       named column retains the association with its heading. Escaped pipes and code stay literal.

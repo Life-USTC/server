@@ -1,3 +1,4 @@
+import type { ElementContent } from "hast";
 import type {
   Paragraph,
   PhrasingContent,
@@ -55,23 +56,25 @@ function inline(cells: TableCell[]) {
 
 // A full-width indent or a paragraph break inside a layout cell survives
 // conversion as spaces. Split prose only, leaving inline code and links alone.
-function paragraphs(line: TableCell[]) {
-  const result: Paragraph[] = [];
-  let children: PhrasingContent[] = [];
-  for (const child of inline(line)) {
+export function layoutLines<T extends PhrasingContent | ElementContent>(
+  content: T[],
+) {
+  const result: T[][] = [];
+  let children: T[] = [];
+  for (const child of content) {
     if (child.type !== "text") {
       children.push(child);
       continue;
     }
-    for (const [i, value] of child.value.split(/ {2,}　{2}| {4,}/).entries()) {
+    for (const [i, value] of child.value.split(/ +　{2}| {4,}/).entries()) {
       if (i && children.length) {
-        result.push({ type: "paragraph", children });
+        result.push(children);
         children = [];
       }
-      if (value) children.push({ type: "text", value });
+      if (value) children.push({ ...child, value });
     }
   }
-  if (children.length) result.push({ type: "paragraph", children });
+  if (children.length) result.push(children);
   return result;
 }
 
@@ -105,8 +108,8 @@ function blocks(rows: Group[][]) {
           });
           continue;
         }
-        for (const paragraph of paragraphs(lines[start]))
-          result.push(paragraph);
+        for (const children of layoutLines(inline(lines[start])))
+          result.push({ type: "paragraph", children });
       }
     }
   }
