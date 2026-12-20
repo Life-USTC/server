@@ -11,6 +11,7 @@ export type SectionBasicInfoCopy = {
   totalPeriods: string;
   actualPeriods: string;
   assessmentMode: string;
+  gradingScheme: string;
   teachingRole: string;
   adminClasses: string;
   basicInfo: string;

@@ -116,7 +116,7 @@ requirements:
     - Different pages and supported filters return the correct isolated records and totals.
 - id: section.mobile-detail-actions
   category: presentation
-  rule: Mobile section detail shows the class summary immediately below the identity and actions. Anonymous subscription actions sit by the title or wrap below it on the narrowest screens.
+  rule: Mobile section detail starts the timeline immediately below the identity and actions. Anonymous subscription actions sit by the title or wrap below it on the narrowest screens.
   acceptance:
     given: An isolated Section has a long localized course name, a Teacher and populated semester, credit, capacity and period metadata.
     when: A browser opens Chinese and English detail at 320 and 390 pixel widths.
@@ -127,18 +127,19 @@ requirements:
     - The header has no agenda index. The four headings remain visible in the content as the visitor scrolls.
 - id: section.introduction-information-order
   category: presentation
-  rule: A compact summary of campus, credits, assessment, grading scheme and enrollment precedes the timeline, exams, homework and class schedule in one continuous column. A right sidebar contains official materials, section information, community introduction and discussion. On narrow screens these follow the schedule.
+  rule: The timeline, exams, homework and class schedule form one continuous column. A right sidebar contains official materials, section information, community introduction and discussion. On narrow screens these follow the schedule.
   acceptance:
     given: A section has official materials, classes, future and elapsed deadlines, and different total and actual contact hours.
     when: A visitor opens the introduction at desktop and mobile widths.
     then:
-    - The subscription action aligns to the right. Available facts use the same unframed label and value treatment as second-classroom events.
+    - The subscription action aligns to the right.
     - Visitors can scroll from the timeline through all three tables without switching views. Following any of the four anchors leaves all four sections on the page.
     - The timeline shows the current Sunday through Saturday, unfinished exams and outstanding assignments. A completed assignment stays visible until its deadline. Archived semesters show all exams and assignments without past classes.
     - Exams use the same campus completion time as the workspace, including overnight, partially timed and undated exams. Classes keep their number from the full schedule.
     - The agenda keeps its order when the main navigation expands or collapses. The information sidebar aligns with the top of the agenda when there is room for both. Equal official and section facts are displayed once, and total and actual hours remain distinguishable.
     - At 320 pixels with 200% text, long sign-in and calendar labels wrap without widening the reading column. Homework navigation leaves its heading and actions below the topbar.
-    - Textbooks and references follow the official introduction with an inline ISBN when available. Section Information lists teachers, administrative classes, more details and other sections in that order. Empty disclosures are omitted.
+    - Textbooks and references follow the official introduction with an inline ISBN when available. Section Information lists teachers, administrative classes, key facts, more details and other sections in that order. Empty disclosures are omitted.
+    - Campus, credits, assessment, grading scheme and enrollment/capacity appear once, directly above More section information. The label and value columns align with the expanded rows. Available facts stay visible even when there are no additional details.
     - More details and other sections start collapsed. Each opens independently, including before scripts load. Account data preserves the open disclosures, focus and reading position in both the page and the desktop detail pane. Later updates respect a reader who has scrolled away. Another section opens with its own details collapsed.
 - id: section.detail-canonical-url
   category: behavior

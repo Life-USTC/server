@@ -111,13 +111,6 @@ function observeComments(sectionId: number) {
 <SectionDetailPageController {data} {form}>
   {#snippet content({ descriptionData, primaryName, displaySection, yesNo, teacherName, periodDetailRows, commentTargets, sectionCalendarEvents, sectionExamEvents, homeworks, personalLoading, personalReady, showPersonalStatus, showHomeworkSignIn, fmtDate, fmtDateTime, openCalendarDialog, canWriteHomework, openHomeworkAuditDialog, openCreateHomeworkDialog, setSelectedHomework })}
     {@const facts = sectionIntroductionFacts(displaySection, data.officialProfile, primaryName, notAvailable)}
-    {@const summary = [
-      [sectionCopy.campus, facts.campus],
-      [sectionCopy.credits, facts.credits],
-      [sectionCopy.assessmentMode, facts.assessment],
-      [sectionCopy.gradingScheme, facts.grading],
-      [sectionCopy.summaryCapacityMeta, facts.enrollment],
-    ].filter(([, value]) => value != null && value !== "")}
     {#snippet homeworkActions()}
       {#if showPersonalStatus}
         <Button variant="outline" class={compactActionClass} title={homeworkCopy.auditTitle} onclick={openHomeworkAuditDialog}>
@@ -140,16 +133,6 @@ function observeComments(sectionId: number) {
     <!-- Keep absolutely positioned screen reader labels inside the scrolling column. -->
     <section id="introduction" data-detail-tab="introduction" class="relative grid min-w-0 scroll-mt-4 grid-cols-1 items-start gap-4 @min-[60rem]/detail:grid-cols-[minmax(0,1fr)_minmax(18rem,32%)] @min-[60rem]/detail:gap-6">
       <section id="arrangements" aria-label={sectionCopy.agendaTitle} class="grid min-w-0 scroll-mt-4 grid-cols-1 gap-4 [&>*+*]:border-t [&>*+*]:pt-4">
-        {#if summary.length}
-          <dl class="flex flex-wrap gap-x-6 gap-y-2 text-sm leading-5" aria-label={sectionCopy.basicInfo}>
-            {#each summary as [label, value] (label)}
-              <div class="flex min-w-0 items-baseline gap-2 [overflow-wrap:anywhere]">
-                <dt class="text-muted-foreground">{label}</dt>
-                <dd class="tabular-nums">{value}</dd>
-              </div>
-            {/each}
-          </dl>
-        {/if}
         <section id="timeline" aria-labelledby="section-timeline-heading" class="@container/calendar grid min-w-0 scroll-mt-4 grid-cols-1 gap-3">
           <h2 id="section-timeline-heading" class="section-heading">{sectionCopy.timelineHeading}</h2>
           <SectionAgenda {personalReady} events={sectionCalendarEvents} {homeworks} semesterEnd={displaySection.semester?.endDate} locale={data.locale} {sectionCopy} {homeworkCopy} {roomMapCopy} {showPersonalStatus} selectHomework={setSelectedHomework} />
@@ -194,7 +177,7 @@ function observeComments(sectionId: number) {
         <section
           id="section-info"
           aria-labelledby="section-info-heading"
-          class="@container/section-context grid min-w-0 gap-3 not-has-[details,ul]:hidden"
+          class="@container/section-context grid min-w-0 gap-3 not-has-[details,dl,ul]:hidden"
           data-section-id={data.section.id}
           bind:this={sectionInfo}
         >
@@ -204,7 +187,7 @@ function observeComments(sectionId: number) {
           {/if}
           <SectionBasicInfoAdminClasses {primaryName} section={displaySection} {sectionCopy} />
           <div class="grid min-w-0 text-sm empty:hidden [&_summary]:min-h-9 [&_summary]:cursor-pointer [&_summary]:py-2 [&_summary]:font-semibold [&_summary]:leading-5 [&_summary:hover]:text-primary-text pointer-coarse:[&_summary]:min-h-11">
-            <SectionBasicInfoDetails locale={data.locale} {commonCopy} {primaryName} section={displaySection} {sectionCopy} {periodDetailRows} {yesNo} />
+            <SectionBasicInfoDetails locale={data.locale} {commonCopy} {facts} {primaryName} section={displaySection} {sectionCopy} {periodDetailRows} {yesNo} />
             {#if displaySection.otherCourseSections.length}
               <SectionBasicInfoRelatedSections locale={data.locale} {primaryName} section={displaySection} {sectionCopy} />
             {/if}
