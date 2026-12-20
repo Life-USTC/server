@@ -7,7 +7,7 @@ import {
 
 test.use({ locale: "zh-CN", timezoneId: "America/Los_Angeles" });
 
-test("section navigation scrolls between the timeline and the full homework list", async ({
+test("section homework opens from both the timeline and the full list", async ({
   page,
   request,
 }, testInfo) => {
@@ -68,23 +68,8 @@ test("section navigation scrolls between the timeline and the full homework list
       homeworkTable.getByRole("button", { name, exact: true });
     const previewButton = (name: string) =>
       timeline.getByRole("button", { name, exact: true });
-    const links = page.getByRole("navigation", { name: "教学班" });
-    await expect(
-      links.getByRole("link", { name: "考试", exact: true }),
-    ).toHaveAttribute("href", `/catalog/sections/${jwId}#exams`);
-    await expect(
-      links.getByRole("link", { name: "简介", exact: true }),
-    ).toHaveCount(0);
     await expect(previewButton(undated)).toBeVisible();
     await expect(assignment(undated)).toBeVisible();
-    await links.getByRole("link", { name: "日程", exact: true }).click();
-    await expect(page).toHaveURL(
-      new RegExp(`/catalog/sections/${jwId}#schedule$`),
-    );
-    await links.getByRole("link", { name: "作业", exact: true }).click();
-    await expect(page).toHaveURL(
-      new RegExp(`/catalog/sections/${jwId}#homework$`),
-    );
     await expect(homeworkTable.getByRole("table")).toBeVisible();
     await expect(
       page.getByText("暂无上课安排。", { exact: true }),
@@ -119,8 +104,6 @@ test("section navigation scrolls between the timeline and the full homework list
     await expect(homeworkTable.getByRole("row")).toHaveCount(
       testInfo.project.name === "mobile" ? 7 : 6,
     );
-    await links.getByRole("link", { name: "时间线", exact: true }).click();
-    await expect(assignment(undated)).toBeVisible();
     const timelines = timeline.locator('[data-agenda-view="timeline"]');
     const firstDayTimeline = timelines.filter({
       has: page.getByRole("button", { name: first, exact: true }),
@@ -154,8 +137,7 @@ test("section navigation scrolls between the timeline and the full homework list
     ).toBeVisible();
     await page.keyboard.press("Escape");
 
-    await links.getByRole("link", { name: "作业", exact: true }).click();
-    await expect(homeworkTable.getByRole("heading")).toBeInViewport();
+    await homeworkTable.getByRole("heading").scrollIntoViewIfNeeded();
     await expect(previewButton(first)).toBeVisible();
     await expect(homeworkTable.getByRole("table")).toBeVisible();
     await expect(assignment(first)).toBeVisible();
@@ -163,9 +145,7 @@ test("section navigation scrolls between the timeline and the full homework list
     await assignment(second).click();
     await expect(page.getByRole("dialog", { name: second })).toBeVisible();
     await page.keyboard.press("Escape");
-    await links.getByRole("link", { name: "时间线", exact: true }).click();
-    await expect(timeline.getByRole("heading", { level: 2 })).toBeInViewport();
-    await expect(homeworkTable.getByRole("table")).toBeVisible();
+    await expect(page).toHaveURL(`/catalog/sections/${jwId}`);
 
     await page.goto(
       `/catalog/sections/${jwId}/homework?homeworkId=${created[0]}`,
@@ -253,7 +233,7 @@ test.describe("English section navigation", () => {
       }
       expect(action.y).toBeGreaterThanOrEqual(heading.y + heading.height);
     }
-    await page.locator(`a[href="${path}#homework"]:visible`).click();
+    await page.goto(`${path}#homework`);
     const homework = page.locator("#homework");
     await expect(homework.getByRole("table")).toBeVisible();
     await expect(

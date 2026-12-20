@@ -62,7 +62,7 @@ requirements:
 - id: ui.layout-principles-4
   category: presentation
   topic: layout-principles
-  rule: Shared collection and detail layouts reuse the feature-neutral primitives appropriate to their structure. Public browse pages use CollectionPage, which composes PageLayout, PageHeader and Panel. Course and teacher details use CollectionPage with DetailPageLayout. The second-classroom event page uses a constrained poster region with a facts strip and Panel. Section detail reuses PageHeader in its streaming shell, profiles reuse Panel, and homework/todo overlays reuse Dialog. Route navigation lives in the shell sidebar and teaching sections also expose their own destinations below the compact header. PageSectionNav is only an in-page anchor index, such as publication source groups. Catalog, second-classroom, workspace task, and profile identity fields reuse Field.
+  rule: Shared collection and detail layouts reuse the feature-neutral primitives appropriate to their structure. Public browse pages use CollectionPage, which composes PageLayout, PageHeader and Panel. Course and teacher details use CollectionPage with DetailPageLayout. The second-classroom event page uses a constrained poster region with a facts strip and Panel. Section detail reuses PageHeader in its streaming shell, profiles reuse Panel, and homework/todo overlays reuse Dialog. Route navigation lives in the shell sidebar. PageSectionNav is only an in-page anchor index, such as publication source groups. Catalog, second-classroom, workspace task, and profile identity fields reuse Field.
   rationale: Section streaming and profile identity composition have specific layout needs; primitive reuse does not require turning those shells into browse panels. Feature data and interaction ownership remains independently required by ui.feature-interaction-ownership.
 - id: ui.page-frame-ownership
   category: presentation
@@ -259,7 +259,7 @@ requirements:
 - id: ui.list-table-9
   category: presentation
   topic: list-table
-  rule: The global sidebar opens modules. Local navigation selects related pages, directory scopes and views. Same-page destinations use anchors in the content header.
+  rule: The global sidebar opens modules. Local navigation selects related pages, directory scopes and views. Where a content header includes same-page links, they use anchors.
   rationale: Stable module links keep their positions when a visitor opens another record. Local controls explain which part of that record is visible.
 - id: ui.data-table-cells-1
   category: presentation
@@ -404,14 +404,14 @@ requirements:
 - id: ui.detail-two-column-stream-1
   category: presentation
   topic: detail-two-column-stream
-  rule: Course and teacher detail tabs each have a server-rendered page under the entity URL. Their roots open Description. Teaching-section navigation uses the Timeline, Exams, Homework and Schedule anchors on one page.
+  rule: Course and teacher detail tabs each have a server-rendered page under the entity URL. Their roots open Description. Teaching sections show a continuous agenda without a separate index.
   rationale: Each page can be opened directly, bookmarked and revisited through browser history.
   acceptance:
     given: Isolated course, teacher and section details have descriptions and their applicable reading sections.
-    when: Mobile and desktop browsers select each destination in the detail header.
+    when: Mobile and desktop browsers open a course or teacher tab or follow a direct link into a teaching section.
     then:
     - Course and teacher details mount only the selected page. The URL path and current local link identify it.
-    - Teaching section links scroll within the current page and keep all four destinations mounted.
+    - A direct link into a teaching section scrolls to its destination and keeps all four agenda sections mounted.
 - id: ui.detail-two-column-stream-2
   category: presentation
   topic: detail-two-column-stream
@@ -420,7 +420,7 @@ requirements:
     surface: web
     target:
       by: css
-      value: 'nav[data-shell-navigation] a[data-detail-page]'
+      value: '#arrangements > section[id]'
     items:
     - timeline
     - exams
@@ -428,9 +428,9 @@ requirements:
     - schedule
   acceptance:
     given: A teaching section has a timeline and tables for exams, homework and classes.
-    when: The browser loads the detail at 1280 and 390 pixels and reads the section navigation links.
+    when: The browser loads the detail at 1280 and 390 pixels and reads the agenda.
     then:
-    - The same links appear in the declared order on desktop and mobile. Each scrolls to its destination without replacing the other sections.
+    - The summary follows the header directly. The four content sections appear in the declared order on desktop and mobile, with no duplicate row of links.
   applies_to:
   - detail-two-column-stream
 - id: ui.detail-two-column-stream-3

@@ -70,7 +70,7 @@ requirements:
   rule: Workspace homework opens in cards with an optional table. Teaching sections show the combined timeline and the full homework table on the same page. The homework anchor reaches the list directly, with the available actions beside its heading.
   acceptance:
     given: Assignments have deadlines on both sides of midnight in Shanghai, on the same date, in another week and with no deadline.
-    when: A visitor follows the homework anchor from the timeline and opens a row.
+    when: A visitor scrolls from the timeline to the homework table or follows a direct homework link and opens a row.
     then:
     - All assignments appear together without a week calendar or day filter. Dated items keep their campus deadline regardless of the device time zone. Undated items remain accessible.
     - Opening a row retains the same details and personal permissions.
