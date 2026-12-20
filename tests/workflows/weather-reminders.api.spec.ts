@@ -3,6 +3,9 @@ import { Client } from "pg";
 
 const settings = "/api/workspace/weather-reminders";
 const inbox = "/api/workspace/notifications";
+const rich = {
+  headers: { Accept: "application/vnd.life-ustc.qq-notifications+json" },
+};
 const delivery = `${inbox}/qq`;
 
 test("one platform forecast and observed transitions feed the inbox and only the current opt-in QQ delivery", async ({
@@ -56,7 +59,11 @@ test("one platform forecast and observed transitions feed the inbox and only the
   const sweep = () =>
     request.get("/__scheduled", { params: { cron: "* * * * *" } });
   const weather = async (path: string) => {
-    const response = await request.get(path);
+    const response = await request.get(path, path === delivery ? rich : {});
+    if (path === delivery) {
+      expect(response.headers()["content-type"]).toBe(rich.headers.Accept);
+      expect(response.headers().vary).toContain("Accept");
+    }
     await expect(response).toBeOK();
     return (await response.json()).data.filter((item: { kind: string }) =>
       item.kind.startsWith("weather_"),
@@ -103,7 +110,7 @@ test("one platform forecast and observed transitions feed the inbox and only the
     expect((await request.put(settings, { data: rule })).status()).toBe(409);
     expect(await (await other.get(settings)).json()).toEqual(initial);
     expect(
-      (await (await request.get(delivery)).json()).nextReminderAt,
+      (await (await request.get(delivery, rich)).json()).nextReminderAt,
     ).toBeTruthy();
     await cache.put(main, JSON.stringify(snapshot(40, "晴")));
     await cache.put(
@@ -130,15 +137,28 @@ test("one platform forecast and observed transitions feed the inbox and only the
     expect(daily.body).toContain("本部");
     expect(daily.body).toContain("高新校区");
     expect(daily).not.toHaveProperty("weather");
+    for (const Accept of [
+      "application/json",
+      "*/*",
+      `${rich.headers.Accept};q=0`,
+      `${rich.headers.Accept};q=0.5, application/json`,
+    ]) {
+      const legacy = await request.get(delivery, { headers: { Accept } });
+      await expect(legacy).toBeOK();
+      expect(legacy.headers()["content-type"]).toBe("application/json");
+      const page = await legacy.json();
+      expect(page.nextReminderAt).toBeNull();
+      expect(JSON.stringify(page)).not.toContain(daily.id);
+    }
     const deliveries = await weather(delivery);
     expect(deliveries).toHaveLength(1);
     expect(deliveries[0].id).toBe(daily.id);
     expect(deliveries[0].weather).toHaveLength(2);
     expect(deliveries[0].weather[0].extensions).toEqual({});
     expect(JSON.stringify(deliveries)).not.toContain("privateBlob");
-    expect((await (await other.get(delivery)).json()).data).not.toContainEqual(
-      expect.objectContaining({ id: daily.id }),
-    );
+    expect(
+      (await (await other.get(delivery, rich)).json()).data,
+    ).not.toContainEqual(expect.objectContaining({ id: daily.id }));
     const observe = async (minutes: number, text: string, source = "amap") => {
       await cache.put(main, JSON.stringify(snapshot(minutes, text, source)));
       await db.query(
@@ -190,7 +210,7 @@ test("one platform forecast and observed transitions feed the inbox and only the
       await request.put(settings, { data: { ...initial, version: 3 } }),
     ).toBeOK();
     expect(
-      (await (await request.get(delivery)).json()).nextReminderAt,
+      (await (await request.get(delivery, rich)).json()).nextReminderAt,
     ).toBeNull();
     const roles = await db.query(`SELECT
       has_table_privilege('life_ustc_maintenance_runtime','"WeatherReminder"','SELECT') AS maintenance,

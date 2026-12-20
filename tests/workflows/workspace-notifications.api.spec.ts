@@ -846,7 +846,11 @@ test("a linked channel needs its own grant and all three transports share the sa
           const response = await bearer.get(inbox, {
             params: { delivery: true },
           });
-          const pending = await bearer.get(`${inbox}/qq`);
+          const pending = await bearer.get(`${inbox}/qq`, {
+            headers: {
+              Accept: "application/vnd.life-ustc.qq-notifications+json",
+            },
+          });
           await expect(pending).toBeOK();
           const delivered = await pending.json();
           expect(JSON.stringify(delivered)).not.toContain(title);

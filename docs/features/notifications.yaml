@@ -115,7 +115,9 @@ requirements:
     when: Settings change, scheduled jobs overlap or weather data becomes unavailable.
     then:
     - Require the current version and notification preference access. Only a unified notification
-      grant can receive weather. Disabling QQ never cancels the inbox schedule.
+      grant can receive weather. The QQ adapter requests application/vnd.life-ustc.qq-notifications+json.
+      The original JSON representation omits weather and its scheduling metadata.
+      Disabling QQ never cancels the inbox schedule.
     - Never replay an earlier clock or issue two daily notices in one Shanghai day. Limit late
       delivery to 15 minutes and use the same normalized forecast for QQ, without provider blobs.
     - Establish the first fresh AMap observation silently. Unknown, stale and modeled data cannot

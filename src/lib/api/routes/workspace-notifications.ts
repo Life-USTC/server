@@ -9,6 +9,7 @@ import {
   jsonResponse,
   parseRouteSearchParams,
 } from "@/lib/api/helpers";
+import { prefersJsonVariant } from "@/lib/api/responses";
 import { dateTimeSchema } from "@/lib/api/schemas/response-schema-primitives";
 import { workspaceNotificationsQuery } from "@/lib/api/schemas/workspace-notifications";
 import {
@@ -19,6 +20,8 @@ import { youngWorkspaceQuerySchema } from "@/lib/api/schemas/young-workspace-sch
 import { type ApiPrincipal, requireExpectedViewer } from "@/lib/auth/api-auth";
 import type { RestFeature } from "@/lib/oauth/constants";
 import { hasRequiredFeatureScope } from "@/lib/oauth/scope-registry";
+
+const weatherType = "application/vnd.life-ustc.qq-notifications+json";
 
 const sources = {
   class: "workspace.schedule",
@@ -51,6 +54,7 @@ export async function getQQDeliveriesRoute(request: Request) {
   );
   if (input instanceof Response) return input;
   const unified = canRead(auth, "workspace.notification");
+  const weather = prefersJsonVariant(request, weatherType);
   const categories = notificationCategories.filter((category) => {
     if (category === "changes") return unified;
     if (category === "recurring")
@@ -60,11 +64,17 @@ export async function getQQDeliveriesRoute(request: Request) {
   try {
     const feed = await listQQDeliveries(auth.userId, input, {
       categories,
-      weather: unified,
+      weather: unified && weather,
       legacyChangesSince: unified ? input.legacyChangesSince : undefined,
       preferences: canRead(auth, "workspace.notification-preference"),
     });
-    return jsonResponse(feed, { headers });
+    return jsonResponse(feed, {
+      headers: {
+        ...headers,
+        Vary: "Accept",
+        "Content-Type": weather ? weatherType : "application/json",
+      },
+    });
   } catch (error) {
     return handleRouteError("Unable to load QQ deliveries", error);
   }

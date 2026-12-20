@@ -145,3 +145,19 @@ export function rateLimitResponse(
 export function invalidParamResponse(paramName: string) {
   return badRequest(`Invalid ${paramName}`);
 }
+
+// Require explicit opt-in before serving fields that strict JSON clients may reject.
+export function prefersJsonVariant(request: Request, mediaType: string) {
+  const accept = request.headers.get("Accept")?.toLowerCase() ?? "";
+  let variant = 0;
+  let json = 0;
+  for (const range of accept.split(",")) {
+    const [type, ...params] = range.split(";").map((s) => s.trim());
+    const weight = params.find((p) => p.startsWith("q="));
+    const q = weight === undefined ? 1 : Number(weight.slice(2));
+    if (!(q > 0 && q <= 1)) continue;
+    if (type === mediaType) variant = Math.max(variant, q);
+    if (type === "application/json") json = Math.max(json, q);
+  }
+  return variant > 0 && variant >= json;
+}
