@@ -8,6 +8,7 @@ import {
   type PublicationWithAttachments,
   publicationAttachments,
 } from "./publication-attachments";
+import { remarkPublicationTables } from "./publication-markdown-tables";
 import type { PublicPublicationImage } from "./publication-public-read-service";
 import { archivedTables, formatPublicationTables } from "./publication-tables";
 
@@ -15,6 +16,7 @@ import { archivedTables, formatPublicationTables } from "./publication-tables";
 const maxCharacters = 1024 * 1024;
 const renderedBodies = new Map<string, string>();
 let characters = 0;
+const remarkPlugins = [remarkPublicationTables];
 
 /** Only the sanitized markup is shared across revisions. */
 function renderPublicationBody(markdown: string): string {
@@ -25,7 +27,7 @@ function renderPublicationBody(markdown: string): string {
     return cached;
   }
 
-  const html = renderEmbeddedMarkdown(markdown);
+  const html = renderEmbeddedMarkdown(markdown, { remarkPlugins });
   const size = markdown.length + html.length;
   if (!html || size > maxCharacters) return html;
 
