@@ -220,6 +220,7 @@ type InboxQuery = PaginationInput &
     unread?: boolean;
     delivery?: boolean;
   };
+type FeedQuery = InboxQuery & { includeUnreadCount?: boolean };
 type QQAccess = {
   categories: NotificationCategory[];
   preferences: boolean;
@@ -230,6 +231,7 @@ type QQFilter = {
   changesSince: string | null;
   applyCoverage: boolean;
 };
+type InboxTotals = { unreadCount?: bigint };
 type InboxRow = {
   id: string;
   kind: string;
@@ -255,6 +257,15 @@ export async function listWorkspaceNotifications(
   userId: string,
   input: InboxQuery = {},
   now = new Date(),
+) {
+  const { page } = await readWorkspaceInbox(userId, input, now);
+  return page;
+}
+
+export function readWorkspaceInbox(
+  userId: string,
+  input: FeedQuery,
+  now: Date,
 ) {
   return withUserDbContext(userId, async (tx) => {
     await refreshInbox(tx, userId, now);
@@ -294,7 +305,7 @@ export async function listQQDeliveries(
           select: { nextAt: true },
         })
       : null;
-    const feed = await readFeed(
+    const { page: feed } = await readFeed(
       tx,
       userId,
       { ...input, delivery: true, includePersonal },
@@ -312,7 +323,7 @@ export async function listQQDeliveries(
 async function readFeed(
   tx: Prisma.TransactionClient,
   userId: string,
-  input: InboxQuery,
+  input: FeedQuery,
   now: Date,
   qq?: QQFilter,
 ) {
@@ -377,9 +388,16 @@ async function readFeed(
       ${input.includeKeywords && !input.delivery && !qq ? keywordFeedSql(userId, now, unread) : Prisma.empty}
   `;
   const orderBy = Prisma.sql`p."createdAt" DESC, p.id DESC`;
-  const rows = await tx.$queryRaw<PageRow<InboxRow>[]>`
-    ${countedPageSql(feed, orderBy, pagination)}
-    SELECT page_total.total, p.id,p.kind,p.title,p.body,p."bodyEn",p.href,p."youngId",p."organizerId",p."sourceId",
+  // A receipt can commit while the list is open. Count unread rows in
+  // the page statement, after applying every visibility filter. On the
+  // unread view the existing total is already the badge.
+  const aggregates =
+    input.includeUnreadCount && !unread
+      ? Prisma.sql`count(*) FILTER (WHERE "readAt" IS NULL) AS "unreadCount"`
+      : undefined;
+  const rows = await tx.$queryRaw<(PageRow<InboxRow> & InboxTotals)[]>`
+    ${countedPageSql(feed, orderBy, { ...pagination, aggregates })}
+    SELECT page_total.*, p.id,p.kind,p.title,p.body,p."bodyEn",p.href,p."youngId",p."organizerId",p."sourceId",
       CASE p.kind WHEN 'signup_open' THEN e."applyStartAt" WHEN 'signup_deadline' THEN e."applyEndAt"
            ELSE coalesce(p."startsAt", e."startAt") END AS "startsAt",
       CASE WHEN p.kind IN ('signup_open','signup_deadline') THEN e."applyEndAt"
@@ -391,16 +409,26 @@ async function readFeed(
     LEFT JOIN "YoungEvent" e ON e."youngId"=p."youngId" AND NOT e."sourceMissing"
     ORDER BY ${orderBy}
   `;
-  return buildSqlPageResponse(rows, "id", pagination, (row) => {
-    const href =
-      row.href ??
-      (row.youngId
-        ? `/catalog/young-events/${encodeURIComponent(row.youngId)}`
-        : row.organizerId
-          ? `/catalog/young-organizers/${encodeURIComponent(row.organizerId)}`
-          : null);
-    return { ...row, href };
-  });
+  const page = buildSqlPageResponse(
+    rows,
+    "id",
+    pagination,
+    ({ unreadCount: _, ...row }: InboxRow & InboxTotals) => {
+      const href =
+        row.href ??
+        (row.youngId
+          ? `/catalog/young-events/${encodeURIComponent(row.youngId)}`
+          : row.organizerId
+            ? `/catalog/young-organizers/${encodeURIComponent(row.organizerId)}`
+            : null);
+      return { ...row, href };
+    },
+  );
+  const unreadCount = unread ? rows[0].total : rows[0].unreadCount;
+  return {
+    page,
+    unreadCount: unreadCount == null ? undefined : Number(unreadCount),
+  };
 }
 
 export async function readWorkspaceNotification(

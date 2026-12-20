@@ -237,3 +237,98 @@ test("the bell includes a committed schedule change before the first inbox read"
     await db.end();
   }
 });
+
+for (const view of ["all", "unread"]) {
+  test(`the ${view} inbox and its badge share a snapshot during an acknowledgement`, async ({
+    page,
+  }) => {
+    const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+    if (!connectionString)
+      throw new Error("Missing isolated workflow database");
+    const db = new Client({ connectionString });
+    const login = await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    });
+    await expect(login).toBeOK();
+    const { user } = await login.json();
+    await expect(
+      await page.request.post("/api/account/preferences", {
+        data: { locale: "en-us" },
+      }),
+    ).toBeOK();
+    const baseline = await page.request.get(
+      "/api/workspace/notifications?unread=true",
+    );
+    await expect(baseline).toBeOK();
+    const before = (await baseline.json()).pagination.total;
+    const ids = Array.from({ length: 21 }, () => randomUUID());
+    await db.connect();
+    try {
+      // One unread notice is on the first page. The other is beyond the
+      // first twenty rows, so the all view cannot count just those it shows.
+      await db.query(
+        `INSERT INTO "YoungNotification"(id,"userId",kind,title,body,"dedupeKey","createdAt","readAt")
+         SELECT id,$1,'event_changed',CASE WHEN i=1 THEN 'New venue' ELSE 'Older event' END,
+           'Room changed',id,now()-i*interval '1 minute',
+           CASE WHEN i BETWEEN 2 AND 20 THEN now() END
+         FROM unnest($2::text[]) WITH ORDINALITY AS events(id,i)`,
+        [user.id, ids],
+      );
+      // Pause the page after it has its snapshot. Let the navigation query
+      // and the other request recording the receipt complete normally.
+      await db.query(`CREATE POLICY pause_inbox ON "YoungNotification"
+        AS RESTRICTIVE FOR SELECT TO life_ustc_runtime
+        USING (CASE WHEN strpos(current_query(),'page_rows') > 0
+          THEN (SELECT true FROM pg_advisory_xact_lock(2454)) ELSE true END);
+        SELECT pg_advisory_lock(2454)`);
+      const opening = page.goto(
+        `/workspace/notifications?unread=${view === "unread"}`,
+      );
+      try {
+        await expect
+          .poll(async () => {
+            const { rows } = await db.query(`SELECT EXISTS(
+            SELECT FROM pg_locks WHERE locktype='advisory' AND NOT granted
+              AND pg_backend_pid()=ANY(pg_blocking_pids(pid))) AS waiting`);
+            return rows[0].waiting;
+          })
+          .toBe(true);
+        await expect(
+          await page.request.post(
+            `/api/workspace/notifications/${ids[0]}/read`,
+          ),
+        ).toBeOK();
+      } finally {
+        await db.query("SELECT pg_advisory_unlock(2454)");
+      }
+      await opening;
+      const bell = page.locator("[data-shell-inbox]");
+      const notice = page
+        .getByRole("listitem")
+        .filter({ has: page.getByRole("heading", { name: "New venue" }) });
+      await expect(
+        notice.getByRole("button", { name: "Mark as read" }),
+      ).toBeVisible();
+      await expect(bell).toHaveAccessibleName(
+        `Notifications, ${before + 2} unread`,
+      );
+      await page.reload();
+      await expect(bell).toHaveAccessibleName(
+        `Notifications, ${before + 1} unread`,
+      );
+      await expect(notice).toHaveCount(view === "all" ? 1 : 0);
+      await expect(
+        notice.getByRole("button", { name: "Mark as read" }),
+      ).toHaveCount(0);
+    } finally {
+      await db.query(
+        'DROP POLICY IF EXISTS pause_inbox ON "YoungNotification"',
+      );
+      await db.query(
+        'DELETE FROM "YoungNotification" WHERE id=ANY($1::text[])',
+        [ids],
+      );
+      await db.end();
+    }
+  });
+}

@@ -5,7 +5,10 @@ import {
 } from "@/lib/pagination";
 
 type Page = Pick<ReturnType<typeof normalizePagination>, "pageSize" | "skip">;
-export type RowRange = Page | { limit: number } | "all";
+export type RowRange =
+  | (Page & { aggregates?: Prisma.Sql })
+  | { limit: number }
+  | "all";
 
 /**
  * A short page proves the total unless it is empty after an offset.
@@ -28,7 +31,8 @@ export function pageTotalSql(
 /**
  * Page the candidates before joining display relations. Leave eligible
  * inline for ordered index scans. Pass a unique order on alias p and reuse
- * it in the final projection.
+ * it in the final projection. Additional aggregates, when requested, cover
+ * all eligible rows and share a single scan with the exact total.
  */
 export function countedPageSql(
   eligible: Prisma.Sql,
@@ -52,12 +56,15 @@ export function countedPageSql(
     Prisma.sql`count(*)`,
     Prisma.sql`SELECT count(*) FROM eligible`,
   );
+  const totals = range.aggregates
+    ? Prisma.sql`SELECT count(*) AS total, ${range.aggregates} FROM eligible`
+    : Prisma.sql`SELECT ${total} AS total FROM page_rows`;
   return Prisma.sql`
     WITH eligible AS NOT MATERIALIZED (${eligible}),
     page_rows AS MATERIALIZED (
       SELECT p.* FROM eligible p ORDER BY ${orderBy}
       LIMIT ${range.pageSize} OFFSET ${range.skip}
-    ), page_total AS (SELECT ${total} AS total FROM page_rows)
+    ), page_total AS (${totals})
   `;
 }
 
