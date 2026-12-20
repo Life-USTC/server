@@ -1,3 +1,4 @@
+import { homeworkCompletionSql } from "@/features/homeworks/server/homework-viewer-query";
 import { Prisma } from "@/generated/prisma/client";
 import type { SubscriptionScopeOptions } from "./subscription-memberships";
 
@@ -31,8 +32,6 @@ function homeworkSectionsSql(userId: string, scope: SubscriptionScopeOptions) {
     ${scope.sectionIds ? Prisma.sql`AND "sectionId"=ANY(${[...scope.sectionIds]}::integer[])` : Prisma.empty}
   `;
 }
-
-export const homeworkOrder = Prisma.sql`p."submissionDueAt", p."createdAt" DESC, p.id`;
 
 export function subscribedHomeworksSql(
   userId: string,
@@ -68,16 +67,12 @@ export function subscribedHomeworksSql(
         sub."sectionId", sub.kind::public."SubscriptionKind", ${now.toISOString()}::timestamptz
       ) h ON true`
       : Prisma.sql`JOIN "Homework" h ON h."sectionId" = sub."sectionId" AND h."deletedAt" IS NULL`;
-  const completion = completed
-    ? Prisma.sql`AND EXISTS (
-        SELECT FROM "HomeworkCompletion" c
-        WHERE c."homeworkId"=h.id AND c."userId"=${userId}
-      )`
-    : Prisma.empty;
+  const completion = homeworkCompletionSql(userId, completed);
   return Prisma.sql`
-    SELECT h.id, h."submissionDueAt", h."createdAt", sub."sectionId", sub.kind::text AS "subscriptionKind"
+    SELECT h.id, h."submissionDueAt", h."createdAt", sub."sectionId", sub.kind::text AS "subscriptionKind", ${completion.field}
     FROM (${homeworkSectionsSql(userId, scope)}) sub
     ${source}
-    WHERE true ${lowerBound} ${upperBound} ${semester} ${completion}
+    ${completion.join}
+    WHERE true ${lowerBound} ${upperBound} ${semester}
   `;
 }

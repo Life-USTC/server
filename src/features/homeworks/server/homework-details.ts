@@ -1,13 +1,8 @@
 import { type Description, Prisma, type User } from "@/generated/prisma/client";
-import type { AppLocale } from "@/i18n/config";
-import {
-  type DbDateFields,
-  type RawSection,
-  restoreSection,
-} from "./subscription-section-display";
+import { type DbDateFields, utcTimestamp } from "@/lib/db/sql-json-dates";
 
 type Editor = Pick<User, "id" | "name" | "username" | "image">;
-type RawDetails = {
+export type RawDetails = {
   description?: DbDateFields<
     Description,
     "createdAt" | "updatedAt" | "lastEditedAt"
@@ -17,43 +12,34 @@ type RawDetails = {
   deletedBy?: Editor | null;
 };
 
-export type HomeworkDisplay = {
-  section: RawSection;
-  details: RawDetails | null;
-};
-
 // Project only the public editor fields. GraphQL doesn't need these joins.
-function editorSql(id: Prisma.Sql) {
+export function editorSql(id: Prisma.Sql) {
   return Prisma.sql`(
     SELECT jsonb_build_object('id', id, 'name', name, 'username', username, 'image', image)
     FROM "User" WHERE id=${id}
   )`;
 }
 
-const description = Prisma.sql`(SELECT to_jsonb(d) FROM "Description" d WHERE d."homeworkId"=h.id)`;
-export const homeworkDescriptionSql = Prisma.sql`jsonb_build_object('description', ${description})`;
+// Join the unique description once, including when the same row also
+// supplies the preview on a section page.
+export const homeworkDescriptionJoin = Prisma.sql`LEFT JOIN "Description" d ON d."homeworkId" = h.id`;
+export const homeworkDescriptionSql = Prisma.sql`jsonb_build_object('description', to_jsonb(d))`;
 export const homeworkDetailsSql = Prisma.sql`jsonb_build_object(
-  'description', ${description},
+  'description', to_jsonb(d),
   'createdBy', ${editorSql(Prisma.sql`h."createdById"`)},
   'updatedBy', ${editorSql(Prisma.sql`h."updatedById"`)},
   'deletedBy', ${editorSql(Prisma.sql`h."deletedById"`)}
 )`;
 
-export function restoreHomeworkDisplay(
-  { section, details }: HomeworkDisplay,
-  locale: AppLocale,
-) {
+export function restoreHomeworkDetails(details: RawDetails | null) {
   const { description, ...authors } = details ?? {};
   return {
     ...authors,
-    section: restoreSection(section, locale),
     description: description && {
       ...description,
-      createdAt: new Date(`${description.createdAt}Z`),
-      updatedAt: new Date(`${description.updatedAt}Z`),
-      lastEditedAt: description.lastEditedAt
-        ? new Date(`${description.lastEditedAt}Z`)
-        : null,
+      createdAt: utcTimestamp(description.createdAt),
+      updatedAt: utcTimestamp(description.updatedAt),
+      lastEditedAt: utcTimestamp(description.lastEditedAt),
     },
   };
 }

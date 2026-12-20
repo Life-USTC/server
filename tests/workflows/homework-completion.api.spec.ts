@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { sectionViewerPath } from "@/lib/navigation/internal-routes";
 
 test("concurrent REST and GraphQL completion retries share the first timestamp", async ({
   request,
@@ -389,6 +390,141 @@ test("subscribed homework pages filter by role, completion, semester and inclusi
     for (const id of ["expired", "saved", "undated"])
       expect(calendar).not.toContain(`/homework/${id}`);
   } finally {
+    await db.end();
+  }
+});
+
+test("section homework keeps empty memberships, public summaries and bounded edit history", async ({
+  baseURL,
+  playwright,
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString || !baseURL)
+    throw new Error("Missing isolated workflow environment");
+  const login = await request.post("/api/auth/sign-in/email", {
+    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+  });
+  await expect(login).toBeOK();
+  const userId = (await login.json()).user.id;
+  const read = async (client: typeof request, path: string) => {
+    const response = await client.get(path);
+    await expect(response).toBeOK();
+    return response.json();
+  };
+  const jwId = 9902005;
+  const id = crypto.randomUUID();
+  const db = new Client({ connectionString });
+  await db.connect();
+  const guest = await playwright.request.newContext({ baseURL });
+  try {
+    const {
+      rows: [{ id: sectionId }],
+    } = await db.query('SELECT id FROM "Section" WHERE "jwId"=$1', [jwId]);
+    const base = "/api/community/section-homeworks";
+    const page = `${base}?sectionId=${sectionId}&pageSize=1`;
+    for (const [client, viewer] of [
+      [guest, { signedIn: false, isSubscribed: false }],
+      [
+        request,
+        { signedIn: true, isSubscribed: true, subscriptionKind: "regular" },
+      ],
+    ] as const) {
+      expect(await read(client, sectionViewerPath(jwId))).toMatchObject({
+        viewer,
+        homeworkData: { homeworks: [] },
+      });
+    }
+    await db.query(
+      `INSERT INTO "Homework"(id,title,"sectionId","updatedAt","createdById")
+      VALUES ($1,'Practice',$2,now(),$3)`,
+      [id, sectionId, userId],
+    );
+    await db.query(
+      `UPDATE "UserSectionSubscription" SET kind='teaching_assistant'
+      WHERE "sectionId"=$1 AND "userId"=$2`,
+      [sectionId, userId],
+    );
+    await db.query(
+      `INSERT INTO "HomeworkCompletion"("userId","homeworkId","completedAt")
+      VALUES ($1,$2,'2026-01-03 15:59:59.123')`,
+      [userId, id],
+    );
+    await db.query(
+      `INSERT INTO "Description"(id,"homeworkId","updatedAt",content)
+      VALUES ($1,$1,now(),'Read chapter four')`,
+      [id],
+    );
+    await db.query(
+      `INSERT INTO "Comment"(id,"rootId",body,"userId",status,"homeworkId","updatedAt")
+      VALUES ($1,$1,'Visible',$3,'active',$4,now()),($2,$2,'Removed',$3,'deleted',$4,now())`,
+      [crypto.randomUUID(), crypto.randomUUID(), userId, id],
+    );
+    await db.query(
+      `INSERT INTO "AuditLog"(id,"createdAt",action,"userId","targetType","targetId",metadata)
+      SELECT $1||lpad(n::text,2,'0'), '2031-01-01','homework_update',$2,'homework',$1,
+        jsonb_build_object('sectionId',$3::int,'titleSnapshot','Edit '||n,'private','hidden-audit-value')
+      FROM generate_series(1,52)n`,
+      [id, userId, sectionId],
+    );
+
+    const completion = { completedAt: "2026-01-03T23:59:59.123+08:00" };
+    for (const client of [guest, request]) {
+      const { data, pagination } = await read(client, page);
+      expect(pagination.total).toBe(1);
+      expect(data).toMatchObject([
+        {
+          id,
+          commentCount: 1,
+          completionRequired: client === guest,
+          completion: client === guest ? null : completion,
+        },
+      ]);
+      expect(data[0]).not.toHaveProperty("description");
+      expect(data[0]).not.toHaveProperty("createdBy");
+    }
+    expect(await read(request, `${page}&page=2`)).toMatchObject({
+      data: [],
+      pagination: { total: 1 },
+    });
+    const detail = await read(request, `${base}/${id}`);
+    expect(detail.homework).toMatchObject({
+      id,
+      completion,
+      completionRequired: false,
+      createdBy: { id: userId },
+      description: { content: "Read chapter four" },
+    });
+    expect(detail.homework.section).not.toHaveProperty("officialProfile");
+    expect(detail.homework.section.course).not.toHaveProperty(
+      "officialProfile",
+    );
+    expect(await read(request, `${base}/${id}?includeHistory=false`)).toEqual({
+      homework: detail.homework,
+      auditLogs: [],
+    });
+    const section = await read(request, `${base}/audit?sectionId=${sectionId}`);
+    expect(section.auditLogs).toEqual(detail.auditLogs);
+    expect(section.auditLogs).toMatchObject(
+      Array.from({ length: 50 }, (_, i) => ({
+        titleSnapshot: `Edit ${52 - i}`,
+        actor: { id: userId },
+        homeworkId: id,
+        sectionId,
+      })),
+    );
+    expect(JSON.stringify(detail.auditLogs)).not.toContain(
+      "hidden-audit-value",
+    );
+  } finally {
+    await guest.dispose();
+    await db.query('DELETE FROM "AuditLog" WHERE "targetId"=$1', [id]);
+    await db.query('DELETE FROM "Homework" WHERE id=$1', [id]);
+    await db.query(
+      `UPDATE "UserSectionSubscription" SET kind='regular'
+      WHERE "sectionId"=(SELECT id FROM "Section" WHERE "jwId"=$1) AND "userId"=$2`,
+      [jwId, userId],
+    );
     await db.end();
   }
 });

@@ -219,7 +219,7 @@ export async function listCalendarSchedules({
       dateTo,
       locale: language,
     },
-    "window",
+    "all",
   );
   return data.map(({ room, ...meeting }) => ({
     ...meeting,

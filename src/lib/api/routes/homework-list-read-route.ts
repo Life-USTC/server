@@ -10,7 +10,6 @@ import {
   parseRouteQuery,
 } from "@/lib/api/helpers";
 import { resolveHomeworkRouteSectionIds } from "@/lib/api/routes/homework-route-helpers";
-import { getRequestLocale } from "@/lib/api/routes/request-locale";
 import { homeworksQuerySchema } from "@/lib/api/schemas/request-schemas";
 import { resolveOptionalApiUserId } from "@/lib/auth/api-auth";
 
@@ -47,7 +46,6 @@ export async function getHomeworksRoute(request: Request) {
     if (viewerUserId instanceof Response) return viewerUserId;
     const result = await listSectionHomeworkPageWithViewer({
       includeDeleted: includeDeleted ?? false,
-      locale: getRequestLocale(request),
       pagination: parsed.pagination,
       sectionIds: sectionIdList,
       userId: viewerUserId,

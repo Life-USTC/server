@@ -1,7 +1,5 @@
-import {
-  homeworkOrder,
-  subscribedHomeworksSql,
-} from "@/features/subscriptions/server/subscription-homework-query";
+import { homeworkOrder } from "@/features/homeworks/server/homework-viewer-query";
+import { subscribedHomeworksSql } from "@/features/subscriptions/server/subscription-homework-query";
 import { subscriptionKindsSnapshot } from "@/features/subscriptions/server/subscription-memberships";
 import type { Homework, Prisma } from "@/generated/prisma/client";
 import { prisma, withUserDbReadSnapshot } from "@/lib/db/prisma";

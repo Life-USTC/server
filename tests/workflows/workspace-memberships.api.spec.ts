@@ -720,3 +720,96 @@ test("calendar and actionable overview keep homework details with the original m
     await db.end();
   }
 });
+
+test("community homework and the section viewer keep the title, role and completion together", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const signed = await request.post("/api/auth/sign-in/email", login);
+  await expect(signed).toBeOK();
+  const userId = (await signed.json()).user.id;
+  const id = crypto.randomUUID();
+  const base = "/api/community/section-homeworks";
+  const db = new Client({ connectionString });
+  await db.connect();
+  try {
+    const {
+      rows: [section],
+    } = await db.query('SELECT id FROM "Section" WHERE "jwId"=9902001');
+    await db.query(
+      `INSERT INTO "Homework"(id,title,"sectionId","updatedAt","submissionDueAt")
+       VALUES ($1,'Before edit',$2,now(),'2021-01-01')`,
+      [id, section.id],
+    );
+    await db.query(`
+      CREATE POLICY pause_section_completion ON "HomeworkCompletion"
+        AS RESTRICTIVE FOR SELECT TO life_ustc_runtime
+        USING ((SELECT true FROM pg_advisory_xact_lock(2396)));
+    `);
+    for (const path of [
+      `${base}?sectionId=${section.id}&pageSize=1`,
+      `${base}/${id}`,
+      `/_internal/catalog/sections/9902001/viewer?homeworkId=${id}`,
+    ]) {
+      // A missing index entry can skip the policy entirely. Reopen an
+      // existing completion so the reader must visit the protected row.
+      await db.query(
+        `INSERT INTO "HomeworkCompletion" ("homeworkId","userId") VALUES ($1,$2)`,
+        [id, userId],
+      );
+      const read = async () => {
+        const res = await request.get(path);
+        await expect(res).toBeOK();
+        return res.json();
+      };
+      const item = (body: Awaited<ReturnType<typeof read>>) =>
+        body.homework ??
+        (body.data ?? body.homeworkData.homeworks).find(
+          (h: { id: string }) => h.id === id,
+        );
+      const before = await read();
+      expect(item(before)).toMatchObject({
+        id,
+        title: "Before edit",
+        completion: { completedAt: expect.any(String) },
+        completionRequired: true,
+      });
+      if (before.homeworkData)
+        expect(before.viewer.subscriptionKind).toBe("regular");
+      try {
+        const during = await commitDuringRead(db, 2396, read, async () => {
+          await db.query(
+            `WITH edit AS (UPDATE "Homework" SET title='After edit' WHERE id=$1),
+               role AS (UPDATE "UserSectionSubscription" SET kind='teaching_assistant' WHERE "userId"=$2 AND "sectionId"=$3)
+             DELETE FROM "HomeworkCompletion" WHERE "homeworkId"=$1 AND "userId"=$2`,
+            [id, userId, section.id],
+          );
+        });
+        expect.soft(during, path).toEqual(before);
+        const after = await read();
+        expect(item(after)).toMatchObject({
+          id,
+          title: "After edit",
+          completionRequired: false,
+          completion: null,
+        });
+        if (after.homeworkData)
+          expect(after.viewer.subscriptionKind).toBe("teaching_assistant");
+      } finally {
+        await db.query(
+          `WITH restore AS (UPDATE "Homework" SET title='Before edit' WHERE id=$1),
+             role AS (UPDATE "UserSectionSubscription" SET kind='regular' WHERE "userId"=$2 AND "sectionId"=$3)
+           DELETE FROM "HomeworkCompletion" WHERE "homeworkId"=$1 AND "userId"=$2`,
+          [id, userId, section.id],
+        );
+      }
+    }
+  } finally {
+    await db.query(
+      'DROP POLICY IF EXISTS pause_section_completion ON "HomeworkCompletion"',
+    );
+    await db.query('DELETE FROM "Homework" WHERE id=$1', [id]);
+    await db.end();
+  }
+});

@@ -2,7 +2,7 @@ import { Prisma } from "@/generated/prisma/client";
 import type { normalizePagination } from "@/lib/pagination";
 
 type Page = Pick<ReturnType<typeof normalizePagination>, "pageSize" | "skip">;
-export type RowRange = Page | { limit: number } | "window";
+export type RowRange = Page | { limit: number } | "all";
 
 /**
  * Count the same candidates we page, before joining display relations.
@@ -17,11 +17,11 @@ export function countedPageSql(
   orderBy: Prisma.Sql,
   range: RowRange,
 ) {
-  // A calendar window already bounds the set. Only the final projection
-  // needs to sort when we are taking the entire window.
-  if (range === "window" || "limit" in range) {
+  // Calendar windows and section lists already constrain the candidates.
+  // When taking all matches, only the final projection needs to sort.
+  if (range === "all" || "limit" in range) {
     const rows =
-      range === "window"
+      range === "all"
         ? eligible
         : Prisma.sql`SELECT p.* FROM (${eligible}) p ORDER BY ${orderBy} LIMIT ${range.limit}`;
     return Prisma.sql`

@@ -1,157 +1,109 @@
-import { getUserSubscriptionKinds } from "@/features/subscriptions/server/subscription-memberships";
-import type { Prisma } from "@/generated/prisma/client";
-import { getPrisma, withUserDbContext } from "@/lib/db/prisma";
-import { attachHomeworkCompletionRequired } from "../lib/homework-completion-state";
+import {
+  restoreSectionDates,
+  restSectionCourseProjection,
+} from "@/features/catalog/server/section-course-sql";
+import {
+  type Course,
+  Prisma,
+  type Section,
+  type Semester,
+} from "@/generated/prisma/client";
+import { DEFAULT_LOCALE } from "@/i18n/config";
+import type { DbDateFields } from "@/lib/db/sql-json-dates";
+import { toLocalizedNameDto } from "@/lib/localized-name";
+import {
+  homeworkHistorySql,
+  type RawHomeworkAuditRow,
+  restoreHomeworkHistory,
+} from "./homework-audit-read-model";
+import {
+  homeworkDescriptionJoin,
+  homeworkDetailsSql,
+  type RawDetails,
+  restoreHomeworkDetails,
+} from "./homework-details";
+import {
+  type HomeworkRow,
+  homeworkFields,
+  homeworkItemResponse,
+  homeworkViewerSql,
+  readHomeworkRows,
+} from "./homework-viewer-query";
 
-const homeworkItemUserSelect = {
-  select: { id: true, name: true, username: true, image: true },
-} as const;
+type DetailRow = HomeworkRow & {
+  section: DbDateFields<Omit<Section, "officialProfile">, "retiredAt"> & {
+    course: Omit<Course, "officialProfile" | "officialCatalogOnly">;
+    semester: DbDateFields<Semester, "startDate" | "endDate"> | null;
+  };
+  details: RawDetails;
+  history: RawHomeworkAuditRow[] | null;
+};
 
-/**
- * The section homework list projection deliberately contains only scalar
- * state and the comment aggregate needed by list surfaces. Descriptions,
- * section/course context, and editor relations belong to the detail read.
- */
-export function homeworkItemSummarySelect() {
-  return {
-    id: true,
-    title: true,
-    isMajor: true,
-    requiresTeam: true,
-    publishedAt: true,
-    submissionStartAt: true,
-    submissionDueAt: true,
-    createdAt: true,
-    updatedAt: true,
-    deletedAt: true,
-    sectionId: true,
-    createdById: true,
-    updatedById: true,
-    deletedById: true,
-    _count: {
-      select: {
-        comments: { where: { status: { not: "deleted" } } },
-      },
-    },
-  } satisfies Prisma.HomeworkSelect;
-}
+type HomeworkLookup = {
+  homeworkId: string;
+  locale?: string;
+  userId?: string | null;
+};
 
-export function homeworkItemInclude() {
-  return {
-    section: {
-      include: {
-        course: true,
-        semester: true,
-      },
-    },
-    description: true,
-    createdBy: homeworkItemUserSelect,
-    updatedBy: homeworkItemUserSelect,
-    deletedBy: homeworkItemUserSelect,
-    _count: {
-      select: {
-        comments: { where: { status: { not: "deleted" } } },
-      },
-    },
-  } satisfies Prisma.HomeworkInclude;
-}
-
-export async function withHomeworkCompletionsForViewer<
-  T extends { id: string },
->(
-  homeworks: T[],
-  viewerUserId?: string | null,
-): Promise<Array<T & { homeworkCompletions: Array<{ completedAt: Date }> }>> {
-  if (!viewerUserId || homeworks.length === 0) {
-    return attachHomeworkCompletionsForViewer(homeworks, []);
-  }
-
-  const completions = await withUserDbContext(viewerUserId, (tx) =>
-    tx.homeworkCompletion.findMany({
-      where: {
-        userId: viewerUserId,
-        homeworkId: { in: homeworks.map((homework) => homework.id) },
-      },
-      select: { homeworkId: true, completedAt: true },
-    }),
+// Mutation responses can read the just-written row even if it has since
+// been deleted. Public detail requests require a live homework.
+async function readHomework(
+  { homeworkId, locale = DEFAULT_LOCALE, userId }: HomeworkLookup,
+  {
+    includeDeleted,
+    includeHistory,
+  }: { includeDeleted: boolean; includeHistory: boolean },
+) {
+  const viewer = homeworkViewerSql(userId);
+  const [row] = await readHomeworkRows<DetailRow>(
+    userId,
+    Prisma.sql`
+    SELECT ${homeworkFields}, ${viewer.fields},
+      to_jsonb(section_row) AS section, ${homeworkDetailsSql} AS details,
+      ${includeHistory ? homeworkHistorySql : Prisma.sql`NULL::jsonb`} AS history
+    FROM "Homework" h
+    JOIN "Section" s ON s.id=h."sectionId"
+    JOIN "Course" c ON c.id=s."courseId"
+    ${restSectionCourseProjection}
+    LEFT JOIN "Semester" semester ON semester.id=s."semesterId"
+    CROSS JOIN LATERAL (
+      SELECT projected_section.*, projected_course AS course, semester
+    ) section_row
+    ${homeworkDescriptionJoin}
+    ${viewer.joins}
+    WHERE h.id=${homeworkId} ${includeDeleted ? Prisma.empty : Prisma.sql`AND h."deletedAt" IS NULL`}
+  `,
   );
-  return attachHomeworkCompletionsForViewer(homeworks, completions);
-}
-
-export function attachHomeworkCompletionsForViewer<T extends { id: string }>(
-  homeworks: T[],
-  completions: Array<{ homeworkId: string; completedAt: Date }>,
-): Array<T & { homeworkCompletions: Array<{ completedAt: Date }> }> {
-  const completionByHomeworkId = new Map(
-    completions.map(({ homeworkId, completedAt }) => [
-      homeworkId,
-      { completedAt },
-    ]),
-  );
-
-  return homeworks.map((homework) => {
-    const completion = completionByHomeworkId.get(homework.id);
-    return {
-      ...homework,
-      homeworkCompletions: completion ? [completion] : [],
-    };
-  });
-}
-
-export async function withHomeworkCompletionRequiredForViewer<
-  T extends { sectionId: number },
->(homeworks: T[], viewerUserId?: string | null) {
-  const subscriptionKinds = viewerUserId
-    ? (await getUserSubscriptionKinds(viewerUserId)).kinds
-    : new Map<number, string>();
-  return attachHomeworkCompletionRequired(homeworks, subscriptionKinds);
-}
-
-export function homeworkItemResponse<
-  Homework extends {
-    completionRequired?: boolean;
-    _count: { comments: number };
-    homeworkCompletions?: Array<{ completedAt: Date | string | null }>;
-  },
->(homework: Homework) {
-  const { homeworkCompletions, _count, ...rest } = homework;
+  if (!row) return null;
+  const { section, details, history, ...homework } = row;
+  const { course, ...rest } = restoreSectionDates(section);
   return {
-    ...rest,
-    completionRequired: homework.completionRequired !== false,
-    completion: homeworkCompletions?.[0] ?? null,
-    commentCount: _count.comments,
+    homework: {
+      ...homeworkItemResponse(homework),
+      ...restoreHomeworkDetails(details),
+      section: {
+        ...rest,
+        course: { ...course, ...toLocalizedNameDto(course, locale) },
+      },
+    },
+    auditLogs: restoreHomeworkHistory(history, homework.sectionId),
   };
 }
 
-export async function getHomeworkItemById(input: {
-  homeworkId: string;
-  locale: string;
-  userId?: string | null;
-}) {
-  const homework = await getPrisma(input.locale).homework.findUnique({
-    where: { id: input.homeworkId },
-    include: homeworkItemInclude(),
+export function getSectionHomeworkDetail(
+  input: HomeworkLookup & { includeHistory?: boolean },
+) {
+  return readHomework(input, {
+    includeDeleted: false,
+    includeHistory: input.includeHistory !== false,
   });
-  if (!homework) return null;
-
-  const [homeworkWithCompletion] = await withHomeworkCompletionsForViewer(
-    [homework],
-    input.userId,
-  );
-  const [homeworkWithRequirement] =
-    await withHomeworkCompletionRequiredForViewer(
-      [homeworkWithCompletion],
-      input.userId,
-    );
-  return homeworkItemResponse(homeworkWithRequirement);
 }
 
-export async function requireHomeworkItemById(
-  input: Parameters<typeof getHomeworkItemById>[0],
-) {
-  const homework = await getHomeworkItemById(input);
-  if (!homework) {
-    throw new Error(`Homework ${input.homeworkId} was not found`);
-  }
-  return homework;
+export async function requireHomeworkItemById(input: HomeworkLookup) {
+  const result = await readHomework(input, {
+    includeDeleted: true,
+    includeHistory: false,
+  });
+  if (!result) throw new Error(`Homework ${input.homeworkId} was not found`);
+  return result.homework;
 }

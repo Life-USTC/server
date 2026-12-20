@@ -1,4 +1,5 @@
-import { Prisma } from "@/generated/prisma/client";
+import { Prisma, type Semester } from "@/generated/prisma/client";
+import { type DbDateFields, utcTimestamp } from "@/lib/db/sql-json-dates";
 
 // Select published Course and Section scalars without reading official profiles.
 export const restSectionCourseProjection = Prisma.sql`
@@ -19,3 +20,21 @@ export const restSectionCourseProjection = Prisma.sql`
              c."educationLevelId", c."gradationId", c."typeId", c."nameCn", c."nameEn"
     ) projected_course
 `;
+
+type SectionDates = {
+  retiredAt: string | null;
+  semester: DbDateFields<Semester, "startDate" | "endDate"> | null;
+};
+
+export function restoreSectionDates<T extends SectionDates>(raw: T) {
+  const { semester, retiredAt, ...section } = raw;
+  return {
+    ...section,
+    retiredAt: utcTimestamp(retiredAt),
+    semester: semester && {
+      ...semester,
+      startDate: semester.startDate ? new Date(semester.startDate) : null,
+      endDate: semester.endDate ? new Date(semester.endDate) : null,
+    },
+  };
+}

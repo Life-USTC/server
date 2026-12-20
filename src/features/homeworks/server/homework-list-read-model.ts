@@ -1,38 +1,27 @@
-import type { Prisma } from "@/generated/prisma/client";
-import type { AppLocale } from "@/i18n/config";
-import { DEFAULT_LOCALE } from "@/i18n/config";
+import { Prisma } from "@/generated/prisma/client";
 import { getViewerContext } from "@/lib/auth/viewer-context";
-import { getPrisma, prisma, withUserDbContext } from "@/lib/db/prisma";
-import { paginatedQuery } from "@/lib/query-pagination";
+import { prisma } from "@/lib/db/prisma";
+import { countedPageSql, type PageRow } from "@/lib/db/sql-page";
+import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import {
-  attachHomeworkCompletionsForViewer,
-  homeworkItemInclude,
+  homeworkDescriptionJoin,
+  homeworkDetailsSql,
+  type RawDetails,
+  restoreHomeworkDetails,
+} from "./homework-details";
+import {
+  type HomeworkRow,
+  homeworkFields,
   homeworkItemResponse,
-  homeworkItemSummarySelect,
-  withHomeworkCompletionRequiredForViewer,
-  withHomeworkCompletionsForViewer,
-} from "./homework-read-model";
+  homeworkOrder,
+  homeworkViewerSql,
+  readHomeworkRows,
+} from "./homework-viewer-query";
 
 type SectionHomeworkListInput = {
   includeDeleted?: boolean;
-  locale?: AppLocale;
   sectionIds: readonly number[];
-};
-
-type SectionHomeworkItemInput = SectionHomeworkListInput & {
-  viewerUserId?: string | null;
-};
-
-type SectionHomeworkListWithViewerInput = SectionHomeworkListInput & {
   userId?: string | null;
-};
-
-type SectionHomeworkPageInput = SectionHomeworkItemInput & {
-  pagination: { page: number; pageSize: number };
-};
-
-type SectionHomeworkPageWithViewerInput = SectionHomeworkListWithViewerInput & {
-  pagination: { page: number; pageSize: number };
 };
 
 type HomeworkSectionReferencesInput = {
@@ -42,33 +31,6 @@ type HomeworkSectionReferencesInput = {
 };
 
 type HomeworkSectionReferencesError = "invalid" | "not_found";
-
-const homeworkAuditActorSelect = {
-  id: true,
-  image: true,
-  name: true,
-  username: true,
-} as const;
-
-const homeworkAuditLogSelect = {
-  action: true,
-  createdAt: true,
-  id: true,
-  metadata: true,
-  targetId: true,
-  user: { select: homeworkAuditActorSelect },
-  userId: true,
-} as const satisfies Prisma.AuditLogSelect;
-
-type HomeworkAuditRow = Prisma.AuditLogGetPayload<{
-  select: typeof homeworkAuditLogSelect;
-}>;
-
-export function homeworkSectionWhere(sectionIds: readonly number[]) {
-  return sectionIds.length === 1
-    ? { sectionId: sectionIds[0] }
-    : { sectionId: { in: [...sectionIds] } };
-}
 
 export async function resolveHomeworkSectionIds({
   sectionId,
@@ -99,255 +61,112 @@ export async function resolveHomeworkSectionIds({
     : { ok: false, error: "invalid" };
 }
 
-export async function listSectionHomeworkItems({
-  includeDeleted = false,
-  includeDescription = false,
-  locale = DEFAULT_LOCALE,
-  sectionIds,
-  viewerUserId,
-}: SectionHomeworkItemInput & { includeDescription?: boolean }) {
-  const loadHomeworks = () =>
-    getPrisma(locale).homework.findMany({
-      where: {
-        ...homeworkSectionWhere(sectionIds),
-        ...(includeDeleted ? {} : { deletedAt: null }),
-      },
-      select: {
-        ...homeworkItemSummarySelect(),
-        ...(includeDescription && {
-          description: { select: { content: true } },
-        }),
-      },
-      orderBy: [
-        { submissionDueAt: "asc" },
-        { createdAt: "desc" },
-        { id: "asc" },
-      ],
-    });
+type ListRow = HomeworkRow & {
+  content: string | null;
+  focused: RawDetails | null;
+};
 
-  if (!viewerUserId) {
-    const homeworks = await loadHomeworks();
-    const withCompletions = attachHomeworkCompletionsForViewer(homeworks, []);
-    return (
-      await withHomeworkCompletionRequiredForViewer(withCompletions, null)
-    ).map(homeworkItemResponse);
-  }
+// REST and MCP only need scalar rows. The section viewer also reads Markdown
+// previews and the focused homework's editors without a second detail request.
+async function readSectionHomeworks(
+  { includeDeleted, sectionIds, userId }: SectionHomeworkListInput,
+  {
+    page,
+    previews,
+    focusedHomeworkId,
+  }: {
+    page?: ReturnType<typeof normalizePagination>;
+    previews?: boolean;
+    focusedHomeworkId?: string | null;
+  } = {},
+) {
+  const eligible = Prisma.sql`
+    SELECT h.id,h."submissionDueAt",h."createdAt" FROM "Homework" h
+    WHERE h."sectionId" = ANY(${[...sectionIds]}::integer[])
+    ${includeDeleted ? Prisma.empty : Prisma.sql`AND h."deletedAt" IS NULL`}
+  `;
+  const viewer = homeworkViewerSql(
+    userId,
+    sectionIds.length === 1 ? sectionIds[0] : undefined,
+  );
+  const focused =
+    previews && focusedHomeworkId
+      ? Prisma.sql`CASE WHEN h.id=${focusedHomeworkId} THEN ${homeworkDetailsSql} END`
+      : Prisma.sql`NULL::jsonb`;
+  const rows = await readHomeworkRows<
+    PageRow<ListRow> & Pick<HomeworkRow, "subscriptionKind">
+  >(
+    userId,
+    Prisma.sql`
+    ${countedPageSql(eligible, homeworkOrder, page ?? "all")}
+    SELECT page_total.total, ${homeworkFields}, ${viewer.fields},
+      ${previews ? Prisma.sql`d.content` : Prisma.sql`NULL::text`} AS content,
+      ${focused} AS focused
+    FROM page_total
+    LEFT JOIN page_rows p ON true
+    LEFT JOIN "Homework" h ON h.id=p.id
+    ${viewer.joins}
+    ${previews ? homeworkDescriptionJoin : Prisma.empty}
+    ORDER BY ${homeworkOrder}
+  `,
+  );
+  const data = rows.flatMap((row) => {
+    if (row.id === null) return [];
+    const { total: _, content, focused, ...homework } = row;
+    return [
+      {
+        item: homeworkItemResponse(homework),
+        content,
+        focused: focused && restoreHomeworkDetails(focused),
+      },
+    ];
+  });
+  return {
+    data,
+    total: Number(rows[0].total),
+    subscriptionKind: rows[0].subscriptionKind,
+  };
+}
 
-  const [homeworks, completions] = await Promise.all([
-    loadHomeworks(),
-    withUserDbContext(viewerUserId, (tx) =>
-      tx.homeworkCompletion.findMany({
-        where: {
-          userId: viewerUserId,
-          homework: {
-            ...homeworkSectionWhere(sectionIds),
-            ...(includeDeleted ? {} : { deletedAt: null }),
-          },
-        },
-        select: { homeworkId: true, completedAt: true },
-      }),
+export async function listSectionHomeworkItems(
+  input: SectionHomeworkListInput,
+) {
+  const { data } = await readSectionHomeworks(input);
+  return data.map(({ item }) => item);
+}
+
+export async function listSectionHomeworks(input: {
+  sectionId: number;
+  userId: string | null;
+  focusedHomeworkId?: string | null;
+}) {
+  const [viewer, { data, subscriptionKind }] = await Promise.all([
+    getViewerContext({ includeAdmin: true, userId: input.userId ?? null }),
+    readSectionHomeworks(
+      { userId: input.userId, sectionIds: [input.sectionId] },
+      { previews: true, focusedHomeworkId: input.focusedHomeworkId },
     ),
   ]);
-
-  const withCompletions = attachHomeworkCompletionsForViewer(
-    homeworks,
-    completions,
-  );
-  return (
-    await withHomeworkCompletionRequiredForViewer(withCompletions, viewerUserId)
-  ).map(homeworkItemResponse);
+  return { viewer, homeworks: data, subscriptionKind };
 }
 
-export async function listSectionHomeworkPage({
-  includeDeleted = false,
-  locale = DEFAULT_LOCALE,
-  pagination,
-  sectionIds,
-  viewerUserId,
-}: SectionHomeworkPageInput) {
-  const client = getPrisma(locale);
-  const where = {
-    ...homeworkSectionWhere(sectionIds),
-    ...(includeDeleted ? {} : { deletedAt: null }),
-  };
-  const page = await paginatedQuery(
-    (skip, take) =>
-      client.homework.findMany({
-        where,
-        select: homeworkItemSummarySelect(),
-        orderBy: [
-          { submissionDueAt: "asc" },
-          { createdAt: "desc" },
-          { id: "asc" },
-        ],
-        skip,
-        take,
-      }),
-    () => client.homework.count({ where }),
-    pagination.page,
-    pagination.pageSize,
-  );
-  const homeworks = await withHomeworkCompletionsForViewer(
-    page.data,
-    viewerUserId,
-  );
-  const homeworksWithRequirement =
-    await withHomeworkCompletionRequiredForViewer(homeworks, viewerUserId);
-  return {
-    ...page,
-    data: homeworksWithRequirement.map(homeworkItemResponse),
-  };
-}
-
-export async function listSectionHomeworkAuditLogs(
-  sectionIds: readonly number[],
+export async function listSectionHomeworkPageWithViewer(
+  input: SectionHomeworkListInput & {
+    pagination: { page: number; pageSize: number };
+  },
 ) {
-  if (sectionIds.length === 0) return [];
-  const rows = await prisma.auditLog.findMany({
-    where: {
-      action: {
-        in: ["homework_create", "homework_update", "homework_delete"],
-      },
-      targetType: "homework",
-      OR: sectionIds.map((sectionId) => ({
-        metadata: { path: ["sectionId"], equals: sectionId },
-      })),
-    },
-    select: homeworkAuditLogSelect,
-    orderBy: { createdAt: "desc" },
-    take: 50,
-  });
-  return rows.map((row) => homeworkAuditLogResponse(row));
-}
-
-function homeworkAuditLogResponse(
-  row: HomeworkAuditRow,
-  fallbackSectionId?: number,
-) {
-  const metadata =
-    typeof row.metadata === "object" && row.metadata !== null
-      ? (row.metadata as Record<string, unknown>)
-      : {};
+  const page = normalizePagination(input.pagination);
+  const [viewer, { data, total }] = await Promise.all([
+    getViewerContext({ includeAdmin: true, userId: input.userId ?? null }),
+    readSectionHomeworks(input, { page }),
+  ]);
   return {
-    id: row.id,
-    action:
-      row.action === "homework_create"
-        ? ("created" as const)
-        : row.action === "homework_update"
-          ? ("updated" as const)
-          : ("deleted" as const),
-    titleSnapshot:
-      typeof metadata.titleSnapshot === "string"
-        ? metadata.titleSnapshot
-        : null,
-    createdAt: row.createdAt,
-    sectionId:
-      typeof metadata.sectionId === "number"
-        ? metadata.sectionId
-        : (fallbackSectionId ?? Number(metadata.sectionId)),
-    homeworkId: row.targetId,
-    actorId: row.userId,
-    actor: row.user,
+    ...buildPaginatedResponse(
+      data.map(({ item }) => item),
+      page.page,
+      page.pageSize,
+      total,
+    ),
+    viewer,
   };
-}
-
-async function loadHomeworkAuditRowsForHomework(homeworkId: string) {
-  return prisma.auditLog.findMany({
-    where: {
-      action: {
-        in: ["homework_create", "homework_update", "homework_delete"],
-      },
-      targetType: "homework",
-      targetId: homeworkId,
-    },
-    select: homeworkAuditLogSelect,
-    orderBy: { createdAt: "desc" },
-    take: 50,
-  });
-}
-
-export async function getSectionHomeworkAuditLogs(
-  homeworkId: string,
-  sectionId: number,
-) {
-  const rows = await loadHomeworkAuditRowsForHomework(homeworkId);
-  return rows.map((row) => homeworkAuditLogResponse(row, sectionId));
-}
-
-export async function getSectionHomeworkDetail(input: {
-  includeHistory?: boolean;
-  homeworkId: string;
-  locale?: AppLocale;
-  userId?: string | null;
-}) {
-  const homework = await getPrisma(
-    input.locale ?? DEFAULT_LOCALE,
-  ).homework.findFirst({
-    where: { id: input.homeworkId, deletedAt: null },
-    include: homeworkItemInclude(),
-  });
-  if (!homework) return null;
-
-  const [homeworkWithCompletion, auditLogs] = await Promise.all([
-    withHomeworkCompletionsForViewer([homework], input.userId),
-    input.includeHistory === false
-      ? []
-      : getSectionHomeworkAuditLogs(homework.id, homework.sectionId),
-  ]);
-  const [item] = await withHomeworkCompletionRequiredForViewer(
-    homeworkWithCompletion,
-    input.userId,
-  );
-  if (!item) return null;
-  return {
-    auditLogs,
-    homework: homeworkItemResponse(item),
-  };
-}
-
-export async function listSectionHomeworks({
-  includeDeleted = false,
-  locale = DEFAULT_LOCALE,
-  sectionIds,
-  userId,
-}: SectionHomeworkListWithViewerInput) {
-  const [viewer, homeworks] = await Promise.all([
-    getViewerContext({
-      includeAdmin: true,
-      userId: userId ?? null,
-    }),
-    listSectionHomeworkItems({
-      includeDeleted,
-      includeDescription: true,
-      locale,
-      sectionIds,
-      viewerUserId: userId,
-    }),
-  ]);
-
-  return { viewer, homeworks };
-}
-
-export async function listSectionHomeworkPageWithViewer({
-  includeDeleted = false,
-  locale = DEFAULT_LOCALE,
-  pagination,
-  sectionIds,
-  userId,
-}: SectionHomeworkPageWithViewerInput) {
-  const [viewer, page] = await Promise.all([
-    getViewerContext({
-      includeAdmin: true,
-      userId: userId ?? null,
-    }),
-    listSectionHomeworkPage({
-      includeDeleted,
-      locale,
-      pagination,
-      sectionIds,
-      viewerUserId: userId,
-    }),
-  ]);
-
-  return { ...page, viewer };
 }
