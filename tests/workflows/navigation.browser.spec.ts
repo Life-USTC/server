@@ -116,6 +116,60 @@ test("the tablet rail reserves its space before an early menu press and remember
     .toBeGreaterThan(200);
 });
 
+test("Back and Forward during startup show the selected directory or class", async ({
+  page,
+}) => {
+  const source = "/catalog/sections?search=IS3003";
+  const detail = "/catalog/sections/9902001";
+  const main = page.getByRole("main");
+  const result = main.locator(`a[href="${detail}"]:visible`).first();
+  const schedule = main.locator("#arrangements");
+  await Promise.all([
+    page.waitForResponse("**/_internal/shell-bootstrap"),
+    page.goto(source),
+  ]);
+  await result.click();
+  await expect(page).toHaveURL(detail);
+  await expect(schedule).toBeVisible();
+
+  // Hold client startup so the server-rendered document must match the URL.
+  const entry = "**/_app/immutable/entry/start.*.js";
+  const startup = Promise.withResolvers<void>();
+  await page.route(entry, async (route) => {
+    await startup.promise;
+    await route.continue();
+  });
+  try {
+    await Promise.all([
+      page.waitForRequest(entry),
+      page.reload({ waitUntil: "commit" }),
+    ]);
+    await expect(schedule).toBeVisible();
+    await page.goBack({ waitUntil: "commit" });
+    await expect(page).toHaveURL(source);
+    await expect(result).toBeVisible();
+    await expect(main.getByRole("searchbox")).toHaveValue("IS3003");
+
+    await page.goForward({ waitUntil: "commit" });
+    await expect(page).toHaveURL(detail);
+    await expect(schedule).toBeVisible();
+    const documents: string[] = [];
+    page.on("request", (request) => {
+      if (request.resourceType() === "document") documents.push(request.url());
+    });
+    await page.evaluate(() => {
+      location.hash = "homework";
+    });
+    await expect(page).toHaveURL(`${detail}#homework`);
+    await page.goBack({ waitUntil: "commit" });
+    await expect(page).toHaveURL(detail);
+    await expect(schedule).toBeVisible();
+    expect(documents).toEqual([]);
+  } finally {
+    startup.resolve();
+  }
+});
+
 test("Back restores a missing course bookmark without reloading the document", async ({
   page,
 }) => {

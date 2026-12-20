@@ -284,6 +284,20 @@ requirements:
     then:
     - The mutable event route returns an uncached redirect; distinct poster paths produce distinct local URLs.
     - Representation URLs serve the matching immutable bytes and ETags from R2 without an origin request.
+    - An empty, oversized or unsupported cache entry cannot validate a conditional request. A successful
+      replacement uses the previous ETag to avoid overwriting a concurrent repair.
+- id: young-event.image-origin
+  category: validation
+  rule: On a miss the proxy fetches the validated Young path directly with a ten-second budget for headers
+    and body together. A successful result must contain a supported raster signature and at most 10 MiB.
+  acceptance:
+    given: A missing or invalid image in storage and a controlled Young origin.
+    when: Readers request a poster or inline image, including a conditional retry.
+    then:
+    - Redirects, upstream errors, timeouts, empty bodies, non-raster responses and oversized streams
+      return 502 with a 60-second cache lifetime and never enter image storage.
+    - The detected raster type determines the response and stored content type. Exactly 10 MiB is accepted.
+    - Application failure logs use fixed reasons and omit the image path.
 - id: young-event.shanghai-local-times
   category: consistency
   rule: Upstream datetimes are Asia/Shanghai local times and returned with the +08:00 offset. Date-only
