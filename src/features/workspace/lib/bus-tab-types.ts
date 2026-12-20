@@ -1,11 +1,12 @@
-import type { BusTimetableData } from "@/features/bus/lib/bus-timetable-types";
+import type { BusTimetableSnapshot } from "@/features/bus/lib/bus-timetable-types";
 import type { getPublicBusPageCopy } from "@/lib/shell/page-copy";
 
 export type WorkspaceBusData = Pick<
-  BusTimetableData,
+  BusTimetableSnapshot["data"],
   | "availableVersions"
   | "campuses"
   | "fetchedAt"
+  | "journeyStopIds"
   | "notice"
   | "preferences"
   | "routes"

@@ -98,5 +98,8 @@ export type BusTimetableData = {
 };
 
 export type BusTimetableSnapshot = {
-  data: BusTimetableData;
+  data: BusTimetableData & {
+    // Only the planner needs stop order for journeys on other dates.
+    journeyStopIds?: number[][];
+  };
 };

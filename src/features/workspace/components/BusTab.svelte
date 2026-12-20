@@ -146,20 +146,44 @@ const dayType = $derived(
 // Date changes can replace a single line or add a special trip without a
 // version change. Never display the previous date while the read is in flight.
 let versionAttempt = $state(0);
-const useInitial = $derived(baseBus?.service?.date === serviceDate);
-const dated = latestRead(
-  () => (baseBus && !useInitial ? { serviceDate, versionAttempt } : null),
-  async ({ serviceDate }, signal) => {
-    const query = new URLSearchParams({ serviceDate });
-    const response = await fetch(`/api/catalog/bus/calendar?${query}`, {
-      credentials: "omit",
-      signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
-    });
-    if (!response.ok) throw new Error("Could not load the dated timetable");
-    return (await response.json()) as WorkspaceBusData;
-  },
+async function readCalendar(
+  { serviceDate }: { serviceDate: string },
+  signal: AbortSignal,
+) {
+  const query = new URLSearchParams({ serviceDate });
+  const response = await fetch(`/api/catalog/bus/calendar?${query}`, {
+    credentials: "omit",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+  });
+  if (!response.ok) throw new Error("Could not load the dated timetable");
+  return (await response.json()) as WorkspaceBusData;
+}
+
+// A preview can stay open over midnight. Keep the live map and new defaults
+// anchored to today's operating routes even while viewing a different date.
+const initialDate = $derived(baseBus?.service?.date);
+const live = latestRead(
+  () =>
+    baseBus && initialDate !== today
+      ? { serviceDate: today, versionAttempt }
+      : null,
+  readCalendar,
 );
-const schedule = $derived(useInitial ? baseBus : dated.value);
+const todayBus = $derived(initialDate === today ? baseBus : live.value);
+const dated = latestRead(
+  () =>
+    baseBus && !currentSchedule && initialDate !== serviceDate
+      ? { serviceDate, versionAttempt }
+      : null,
+  readCalendar,
+);
+const schedule = $derived(
+  currentSchedule
+    ? todayBus
+    : initialDate === serviceDate
+      ? baseBus
+      : dated.value,
+);
 const unavailable = $derived(schedule?.service?.status === "unpublished");
 const scheduleLabel = $derived(
   schedule ? busServiceLabel(busCopy, schedule.service, dayType) : "",
@@ -183,7 +207,9 @@ function shiftDate(days: number) {
 
 const params = $derived(readBusJourney(page.url.searchParams));
 const linked = $derived(
-  baseBus && params ? busJourney(baseBus, params.from, params.to) : null,
+  baseBus && params
+    ? busJourney(baseBus, params.from, params.to, "release")
+    : null,
 );
 const selection = $derived.by((): BusSelection => {
   if (applied) return applied;
@@ -199,9 +225,26 @@ const selection = $derived.by((): BusSelection => {
 const plannerDraft = $derived(draft ?? selection);
 const originCampusId = $derived(selection.startCampusId);
 const destinationCampusId = $derived(selection.endCampusId);
-const canUseCurrentJourney = $derived(
-  Boolean(baseBus && busJourney(baseBus, originCampusId, destinationCampusId)),
+const knownJourney = $derived(
+  Boolean(
+    baseBus &&
+      busJourney(baseBus, originCampusId, destinationCampusId, "release"),
+  ),
 );
+const canUseCurrentJourney = $derived.by(() => {
+  if (!todayBus) return false;
+  const active = new Set(todayBus.trips.map((trip) => trip.routeId));
+  return Boolean(
+    busJourney(
+      {
+        campuses: todayBus.campuses,
+        routes: todayBus.routes.filter((route) => active.has(route.id)),
+      },
+      originCampusId,
+      destinationCampusId,
+    ),
+  );
+});
 const routes = $derived(
   schedule
     ? buildApplicableBusRoutes({
@@ -346,7 +389,7 @@ function setJourneyUrl(from: number | null, to: number | null) {
     baseBus &&
     from !== null &&
     to !== null &&
-    busJourney(baseBus, from, to)
+    busJourney(baseBus, from, to, "release")
   ) {
     url.searchParams.set("from", String(from));
     url.searchParams.set("to", String(to));
@@ -386,9 +429,9 @@ function applyFilters(event: SubmitEvent) {
   }
 }
 
-function saveJourney(next: BusSelection) {
-  const { startCampusId, endCampusId, showDepartedTrips } = next;
-  if (!baseBus || !busJourney(baseBus, startCampusId, endCampusId)) return;
+function saveJourney() {
+  if (!canUseCurrentJourney) return;
+  const { startCampusId, endCampusId, showDepartedTrips } = selection;
   if (savedPreference) {
     preferences.save({
       preferredOriginCampusId: startCampusId,
@@ -436,7 +479,7 @@ function clearFilters() {
               {#if routes.length && canUseCurrentJourney}
                 {@const starLabel = isDefault ? busCopy.defaultJourney : busCopy.saveJourney}
                 <Button class="size-11" size="icon" variant="ghost" bind:ref={defaultButton}
-                  disabled={Boolean(isDefault)} aria-label={starLabel} title={starLabel} onclick={() => saveJourney(selection)}>
+                  disabled={Boolean(isDefault)} aria-label={starLabel} title={starLabel} onclick={saveJourney}>
                   <StarIcon class={isDefault ? "fill-current text-primary-text" : ""} />
                 </Button>
               {/if}
@@ -464,7 +507,7 @@ function clearFilters() {
           </Alert.Root>
         {/if}
         <Tabs.Content value="upcoming" class="min-w-0">
-          <BusTabNextDepartures {busCopy} {originCampusId} {destinationCampusId} hasRoutes={routes.length > 0} {suspended} />
+          <BusTabNextDepartures {busCopy} {originCampusId} {destinationCampusId} hasRoutes={knownJourney || routes.length > 0} {suspended} />
         </Tabs.Content>
         <Tabs.Content value="timetable" class="min-w-0">
           <div class="grid min-w-0 gap-3">
@@ -550,6 +593,8 @@ function clearFilters() {
               <EmptyState title={busCopy.loadFailed}>
                 <Button variant="outline" onclick={() => versionAttempt++}>{busCopy.retry}</Button>
               </EmptyState>
+            {:else if !routes.length && knownJourney}
+              <EmptyState title={busCopy.planner.emptySchedule} />
             {:else}
               <BusTabTimetable
                 {busApplicableRoutes}

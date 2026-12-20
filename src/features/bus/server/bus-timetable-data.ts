@@ -189,13 +189,28 @@ export async function getBusTimetableData(
 export async function getBusTimetableSnapshot(
   input: Pick<BusTimetableInput, "locale" | "userId" | "now">,
 ): Promise<BusTimetableSnapshot | null> {
-  const data = await getBusTimetableData({
-    locale: input.locale,
-    userId: input.userId,
-    now: input.now,
-    serviceDate: shanghaiDayjs(input.now).format("YYYY-MM-DD"),
-  });
+  const now = shanghaiDayjs(input.now);
+  const serviceDate = now.format("YYYY-MM-DD");
+  const [release, preferences] = await Promise.all([
+    getBusRelease({
+      locale: input.locale,
+      serviceDate,
+      now: now.toISOString(),
+    }),
+    getBusPreference(input.userId ?? null),
+  ]);
+  if (!release) return null;
 
-  if (!data) return null;
-  return { data };
+  // A stop can open tomorrow. Validate links against the same release as
+  // today's results without sending any trips from another operating day.
+  return {
+    data: {
+      ...resolveBusService(release, serviceDate, { dated: true }),
+      fetchedAt: now.toISOString(),
+      preferences,
+      journeyStopIds: release.routes.map((route) =>
+        route.stops.map((stop) => stop.campus.id),
+      ),
+    },
+  };
 }

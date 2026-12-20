@@ -1,10 +1,13 @@
 import type {
   BusRouteSummary,
-  BusTimetableData,
+  BusTimetableSnapshot,
   BusUserPreferenceSummary,
 } from "./bus-types";
 
-type BusSelectionData = Pick<BusTimetableData, "campuses" | "routes">;
+type BusSelectionData = Pick<
+  BusTimetableSnapshot["data"],
+  "campuses" | "routes" | "journeyStopIds"
+>;
 
 function hasRouteBetweenStops(
   route: BusRouteSummary,
@@ -36,20 +39,16 @@ export function getDefaultBusSelection(
   startCampusId: number | null;
   endCampusId: number | null;
 } {
-  if (
-    preference?.preferredOriginCampusId != null &&
-    preference?.preferredDestinationCampusId != null &&
-    data.routes.some((route) =>
-      hasRouteBetweenStops(
-        route,
-        preference.preferredOriginCampusId,
-        preference.preferredDestinationCampusId,
-      ),
-    )
-  ) {
+  const preferred = busJourney(
+    data,
+    preference?.preferredOriginCampusId,
+    preference?.preferredDestinationCampusId,
+    "release",
+  );
+  if (preferred) {
     return {
-      startCampusId: preference.preferredOriginCampusId,
-      endCampusId: preference.preferredDestinationCampusId,
+      startCampusId: preferred.startCampusId,
+      endCampusId: preferred.endCampusId,
     };
   }
 
@@ -73,16 +72,20 @@ export function busJourney(
   data: BusSelectionData,
   from?: number | null,
   to?: number | null,
+  scope: "day" | "release" = "day",
 ) {
-  if (from == null || to == null) return null;
+  if (from == null || to == null || from === to) return null;
   const start = data.campuses.find((c) => c.id === from);
   const end = data.campuses.find((c) => c.id === to);
-  if (
-    !start ||
-    !end ||
-    !data.routes.some((route) => hasRouteBetweenStops(route, from, to))
-  )
-    return null;
+  if (!start || !end) return null;
+  const available =
+    scope === "release" && data.journeyStopIds
+      ? data.journeyStopIds.some((stops) => {
+          const origin = stops.indexOf(from);
+          return origin >= 0 && origin < stops.indexOf(to);
+        })
+      : data.routes.some((route) => hasRouteBetweenStops(route, from, to));
+  if (!available) return null;
   return {
     startCampusId: from,
     endCampusId: to,
