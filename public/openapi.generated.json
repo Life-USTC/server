@@ -14691,8 +14691,7 @@
                 "publicationType",
                 "source",
                 "revision",
-                "objects",
-                "topics"
+                "objects"
               ],
               "additionalProperties": false
             }
@@ -21781,8 +21780,7 @@
           "source",
           "renderedBodyHtml",
           "revision",
-          "alsoPublishedIn",
-          "topics"
+          "alsoPublishedIn"
         ],
         "additionalProperties": false
       },
