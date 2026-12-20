@@ -31,7 +31,7 @@ export function registerWorkspaceScheduleTools(server: McpServer) {
     "workspace_schedule_list",
     {
       description:
-        "List schedules across your subscribed sections in all semesters. Use catalog_schedule_list for public schedules of any section without personal context. " +
+        "List schedules across your saved sections in all semesters. Use catalog_schedule_list for public schedules of any section without personal context. " +
         "Pass semesterId to limit results to a specific semester.",
       inputSchema: {
         dateFrom: flexDateInputSchema.optional(),
@@ -77,7 +77,7 @@ export function registerWorkspaceScheduleTools(server: McpServer) {
     "workspace_exam_list",
     {
       description:
-        "List exams across your subscribed sections in all semesters. Includes unknown-date exams by default (set includeDateUnknown: false to exclude). " +
+        "List exams across your saved sections in all semesters. Includes unknown-date exams by default (set includeDateUnknown: false to exclude). " +
         "Pass semesterId to limit results to a specific semester.",
       inputSchema: {
         dateFrom: flexDateInputSchema.optional(),

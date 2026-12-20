@@ -19,7 +19,7 @@ export function registerSectionHomeworkTools(server: McpServer) {
     {
       description:
         "Homeworks for one section by JW ID. Includes viewer completion state when authenticated. " +
-        "Use workspace_homework_list for all subscribed sections.",
+        "Use workspace_homework_list for all your saved sections.",
       inputSchema: {
         sectionJwId: z.number().int().positive(),
         includeDeleted: z.boolean().default(false),

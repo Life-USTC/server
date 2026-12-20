@@ -243,7 +243,7 @@
     "description": "Manage saved sections and roles",
     "summary": {
       "subscriptions": "Calendar subscriptions",
-      "sections": "Sections in my schedule",
+      "sections": "Saved sections",
       "semesters": "Covered semesters"
     },
     "noSubscriptions": "No saved sections",
@@ -270,7 +270,7 @@
     "iCalLink": "Copy iCal Link",
     "linkCopied": "Link Copied",
     "linkCopiedDescription": "Calendar link has been copied to clipboard",
-    "optOut": "Opt out",
+    "optOut": "Unsave",
     "optOutConfirm": "Confirm",
     "optOutSuccessDescription": "Section removed from your schedule.",
     "optOutError": "Could not confirm removal. Try again.",
@@ -477,7 +477,7 @@
         },
         "sections": {
           "title": "Sections",
-          "description": "Find meeting times and rooms and add sections to your schedule"
+          "description": "Find meeting times and rooms, and save sections to your schedule"
         },
         "courses": {
           "title": "Courses",
@@ -558,7 +558,7 @@
       },
       "mySubscriptions": {
         "title": "My sections",
-        "description": "Manage your sections and get calendar links"
+        "description": "Manage saved sections and get calendar links"
       },
       "myProfile": {
         "title": "Me",
@@ -860,11 +860,11 @@
   },
   "myHomeworks": {
     "title": "My Homework",
-    "description": "Track homework for your scheduled sections.",
-    "noSubscriptions": "No sections in your schedule",
-    "noSubscriptionsDescription": "Add a section to your schedule to see it here.",
+    "description": "Track homework for your saved sections.",
+    "noSubscriptions": "No saved sections",
+    "noSubscriptionsDescription": "Save a section to see it here.",
     "emptyTitle": "No homework yet",
-    "emptyDescription": "Your scheduled sections haven't published homework.",
+    "emptyDescription": "Your saved sections haven't published homework.",
     "filterEmptyDescription": "Try another filter, or open a section to check other homework.",
     "listTitle": "Homework ({count})",
     "listDescription": "Ordered by due date.",
@@ -936,11 +936,11 @@
       },
       "exams": {
         "title": "Exams",
-        "description": "View exam schedules from your scheduled sections",
-        "noSubscriptionsTitle": "No sections in your schedule",
-        "noSubscriptionsDescription": "Add a section to your schedule to see it here.",
+        "description": "View exam schedules from your saved sections",
+        "noSubscriptionsTitle": "No saved sections",
+        "noSubscriptionsDescription": "Save a section to see it here.",
         "empty": "No exam schedule available yet.",
-        "emptyDescription": "Your scheduled sections do not have any published exams yet.",
+        "emptyDescription": "Your saved sections do not have any published exams yet.",
         "filterEmptyDescription": "Try another filter, or check back later for exam updates.",
         "status": "Status",
         "filters": "Filters",
@@ -1045,10 +1045,10 @@
       "empty": "No overdue items."
     },
     "termSelection": {
-      "title": "No sections in your schedule this term",
-      "noAnySelection": "Add a section to see your current-term work here.",
+      "title": "No saved sections this term",
+      "noAnySelection": "Save a section to see your work for this term.",
       "noCurrentSemester": "Current term unavailable. You can still view tasks, saved events and past work.",
-      "noCurrentTerm": "Your sections are from past terms. Upcoming meetings, tasks and events still appear on Home.",
+      "noCurrentTerm": "Your saved sections are from past terms. Upcoming meetings, tasks and events still appear on Home.",
       "pastTerms": "Past terms",
       "matchByCode": "Match by code"
     },
@@ -2180,9 +2180,9 @@
     "calendarUrlLabel": "This section only",
     "calendarUrlDescription": "Lectures, exams, and homework for this section.",
     "subscriptionUrlLabel": "Personal calendar feed",
-    "subscriptionUrlDescription": "Syncs your sections, tasks and personal schedule automatically.",
+    "subscriptionUrlDescription": "Syncs saved sections, activities and personal deadlines automatically.",
     "subscriptionMissing": "Open My sections to access your private calendar link.",
-    "subscriptionHintLabel": "Syncs meetings for the sections in your schedule.",
+    "subscriptionHintLabel": "Syncs meetings for your saved sections.",
     "subscriptionPrivacyNote": "Treat this link like a private credential. Do not share it publicly.",
     "subscribeLabel": "Save section",
     "unsubscribeLabel": "Unsave",
@@ -2199,7 +2199,7 @@
     "teacherComments": "Class with {name}",
     "subscribeSuccess": "Saved",
     "subscribeFailed": "Could not verify the saved section. Try again.",
-    "unsubscribeSuccess": "Section removed from your schedule.",
+    "unsubscribeSuccess": "Section unsaved.",
     "subscribeSuccessDescription": "Section added to your schedule.",
     "unsubscribeSuccessDescription": "Section removed from your schedule.",
     "operationFailed": "Operation failed",
@@ -2233,7 +2233,7 @@
       "comments": "Comments",
       "calendar": "Calendar"
     },
-    "loginRequiredDescription": "Sign in to add sections and sync meetings and homework across devices.",
+    "loginRequiredDescription": "Sign in to save sections and sync classes, exams and homework across devices.",
     "loginToSubscribe": "Sign in to save",
     "subscriptionDisclaimer": "Saving adds classes, exams and homework to your schedule. University enrollment stays the same.",
     "calendar": "Calendar ({count})",
@@ -2661,7 +2661,7 @@
     "contentHistoryAction": "Content history",
     "contentHistoryActor": "By {name}",
     "descriptionEmpty": "No homework details yet",
-    "emptyDescription": "Your scheduled sections haven't published homework.",
+    "emptyDescription": "Your saved sections haven't published homework.",
     "errorTitleRequired": "Please enter a homework title.",
     "errorTitleTooLong": "Title is too long (max 200 characters).",
     "errorDescriptionTooLong": "Description is too long (max 4000 characters).",
@@ -3057,7 +3057,7 @@
     "continue": "Continue",
     "stepProgress": "Step {current} of {total}",
     "stepProfile": "Profile",
-    "stepSubscriptions": "Add sections",
+    "stepSubscriptions": "Save sections",
     "exitSetup": "Exit setup",
     "stepFinish": "Get started",
     "back": "Back",
@@ -3066,7 +3066,7 @@
     "finishDescription": "Continue to your destination or explore these tools.",
     "nextStepsTitle": "Add classes to your timetable",
     "subscriptionGuidance": "Life@USTC can’t read your enrollment automatically. Copy your class list from your academic portal.",
-    "nextStepsPasteHint": "Check the matches before adding sections you audit or help teach. University enrollment is unchanged.",
+    "nextStepsPasteHint": "Review the matches before saving sections you audit or help teach. University enrollment is unchanged.",
     "subscriptionsUndergraduatePortal": "Undergraduate portal",
     "subscriptionsGraduatePortal": "Graduate portal",
     "replaceAvatar": "Change photo",
@@ -3081,7 +3081,7 @@
     "oauthRefreshFailed": "We couldn't refresh details from that sign-in account. Please try again.",
     "oauthRefreshNotLinked": "That sign-in account is not linked to the current user.",
     "guideWorkspaceTitle": "Manage my sections",
-    "guideWorkspaceDescription": "Add or remove classes and choose your role in each section.",
+    "guideWorkspaceDescription": "Save sections in the catalog and choose your role in each one.",
     "guideCalendarTitle": "Plan your week",
     "guideCalendarDescription": "See classes, exams and deadlines together on your calendar.",
     "guideSecurityTitle": "Review account activity",
@@ -3228,7 +3228,7 @@
     "scopeFeature_workspace.link-pin": "Pinned websites",
     "scopeFeature_workspace.overview": "Overview",
     "scopeFeature_workspace.schedule": "Schedule",
-    "scopeFeature_workspace.subscription": "Sections in your schedule",
+    "scopeFeature_workspace.subscription": "Saved sections and roles",
     "scopeFeature_workspace.young-subscription": "Saved events and organizers",
     "scopeFeature_workspace.notification": "Campus notifications",
     "scopeFeature_workspace.notification-preference": "Notification channels",
@@ -3353,8 +3353,8 @@
     "scope_workspace.overview:write": "Manage your workspace overview",
     "scope_workspace.schedule:read": "Read your schedule",
     "scope_workspace.schedule:write": "Manage your schedule",
-    "scope_workspace.subscription:read": "Read sections and roles in your schedule",
-    "scope_workspace.subscription:write": "Manage sections and roles in your schedule",
+    "scope_workspace.subscription:read": "Read your saved sections and roles",
+    "scope_workspace.subscription:write": "Save and remove sections and manage your roles and schedule",
     "scope_workspace.young-subscription:read": "View saved events, reminders and organizers",
     "scope_workspace.young-subscription:write": "Manage saved events, reminders and organizers",
     "scope_workspace.notification:read": "Read your course, exam, homework, to-do and activity notifications",
@@ -3556,9 +3556,9 @@
       "descriptions": {
         "overview": "Today's classes, deadlines, and the week ahead",
         "calendar": "Classes, homework deadlines, and exams on one calendar",
-        "homeworks": "Homework from your scheduled sections and your progress",
+        "homeworks": "Homework from your saved sections and your progress",
         "todos": "Personal tasks that are not tied to a section",
-        "exams": "Exam schedules for your scheduled sections",
+        "exams": "Exam schedules for your saved sections",
         "subscriptions": "Manage saved sections and roles",
         "courses": "Find courses by semester, department, and category",
         "sections": "Look up section times, rooms, and teachers",
@@ -3606,15 +3606,15 @@
         },
         "homeworks": {
           "unit": "pending",
-          "description": "Incomplete homework from active scheduled sections. Past deadlines are hidden for teaching assistants."
+          "description": "Incomplete homework from active saved sections. Past deadlines are hidden for teaching assistants."
         },
         "exams": {
           "unit": "exams",
-          "description": "Upcoming exams for active scheduled sections, including today’s exams with an unknown end time."
+          "description": "Upcoming exams for active saved sections, including today’s exams with an unknown end time."
         },
         "subscriptions": {
-          "unit": "joined",
-          "description": "Includes past and retired sections in your schedule."
+          "unit": "saved",
+          "description": "Includes saved sections from past terms and retired sections."
         },
         "calendar": {
           "unit": "items",

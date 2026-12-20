@@ -85,7 +85,7 @@ export function registerWorkspaceTools(server: McpServer) {
       description:
         "Single-call snapshot: current courses, next class, upcoming deadlines, todo count, and preferred shuttle. " +
         "Start here for most assistant workflows before fanning out to specific tools. " +
-        "If subscriptions.totalCount exceeds currentSemesterCount, past-term subscriptions still exist; use workspace_subscription_list and semester-scoped personal list tools for history.",
+        "If subscriptions.totalCount exceeds currentSemesterCount, some saved sections are outside the current term. Use workspace_subscription_list to see other terms.",
       inputSchema: {
         locale: mcpLocaleInputSchema,
         mode: mcpModeInputSchema,
@@ -103,7 +103,7 @@ export function registerWorkspaceTools(server: McpServer) {
     "workspace_schedule_next",
     {
       description:
-        "Focused extract for 'what is my next class?' from subscribed sections. " +
+        "Focused extract for 'what is my next class?' from saved sections. " +
         "Prefer workspace_snapshot_get when deadlines, todos, or bus context are also needed. " +
         "Default mode compacts schedule payloads; use full mode for raw nested room and teacher fields.",
       inputSchema: {

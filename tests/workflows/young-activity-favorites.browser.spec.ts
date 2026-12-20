@@ -408,8 +408,8 @@ test("each activity and organizer page keeps a consistent snapshot across a with
       manager.getByText("Superseded", { exact: true }),
     ).toBeVisible();
 
-    // Stop background reads. Each directory must hold its own snapshot
-    // before either collection loses a follow.
+    // Wait for both directory snapshots. Calendar refreshes can also be
+    // blocked on YoungEvent, but do not read organizer favorites.
     await page.goto("about:blank");
     await db.query('BEGIN; LOCK TABLE "YoungEvent" IN ACCESS EXCLUSIVE MODE');
     const pending = Promise.all([
@@ -426,9 +426,14 @@ test("each activity and organizer page keeps a consistent snapshot across a with
           async () =>
             (
               await db.query(
-                `SELECT count(DISTINCT pid) >= 2 AS waiting FROM pg_locks
-             WHERE relation = '"YoungEvent"'::regclass AND mode = 'AccessShareLock'
-               AND NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`,
+                `SELECT count(DISTINCT blocked.pid) >= 2 AS waiting
+                 FROM pg_locks blocked
+                 JOIN pg_locks favorites ON favorites.pid = blocked.pid
+                 WHERE blocked.relation = '"YoungEvent"'::regclass
+                   AND blocked.mode = 'AccessShareLock' AND NOT blocked.granted
+                   AND pg_backend_pid() = ANY(pg_blocking_pids(blocked.pid))
+                   AND favorites.relation = '"UserYoungSchoolOrganizerFavorite"'::regclass
+                   AND favorites.mode = 'AccessShareLock' AND favorites.granted`,
               )
             ).rows[0].waiting,
         )

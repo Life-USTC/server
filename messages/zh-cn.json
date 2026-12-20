@@ -243,7 +243,7 @@
     "description": "管理收藏的班级和身份",
     "summary": {
       "subscriptions": "订阅日历",
-      "sections": "已加入的班级",
+      "sections": "已收藏的班级",
       "semesters": "涉及学期"
     },
     "noSubscriptions": "还没有收藏班级",
@@ -270,10 +270,10 @@
     "iCalLink": "复制日历链接",
     "linkCopied": "已复制链接",
     "linkCopiedDescription": "日历链接已复制到剪贴板",
-    "optOut": "移除",
+    "optOut": "取消收藏",
     "optOutConfirm": "确认",
     "optOutSuccessDescription": "已从日程移除该班级",
-    "optOutError": "未能确认是否已移出日程，请重试。",
+    "optOutError": "未能确认是否已取消收藏，请重试。",
     "optOutRetry": "请稍后重试",
     "courseCode": "课程编号",
     "courseName": "课程名称",
@@ -290,7 +290,7 @@
     "cancelUnsubscribe": "保留收藏",
     "confirmUnsubscribe": "取消收藏",
     "calendarTitle": "日历（{count}）",
-    "calendarEmpty": "已加入的班级暂无课程或考试安排",
+    "calendarEmpty": "已收藏的班级暂无课程或考试安排",
     "quickAdd": {
       "title": "收藏班级",
       "description": "按课程名称、课程或班级编号、教师姓名搜索。",
@@ -342,7 +342,7 @@
       "suggestions": "你要找的是 {codes} 吗？",
       "invalidCodes": "请输入课程或班级编号，例如 MATH1001.01。",
       "searchFailed": "未能加载班级，请检查网络后重试。",
-      "saveUnconfirmed": "暂时无法确认更改。可重试或刷新页面核对已加入的班级。",
+      "saveUnconfirmed": "暂时无法确认更改。可重试或刷新页面核对已收藏的班级。",
       "refreshFailed": "更改已保存，请刷新页面查看最新日程。",
       "partialSave": "部分班级已无法加入。已保留原始输入，请重新核对匹配结果。",
       "noneSelected": "收藏（已选 0 个）"
@@ -477,7 +477,7 @@
         },
         "sections": {
           "title": "班级",
-          "description": "查询上课时间和教室，将班级加入日程"
+          "description": "查询上课时间和教室，收藏班级后同步到日程"
         },
         "courses": {
           "title": "课程",
@@ -558,7 +558,7 @@
       },
       "mySubscriptions": {
         "title": "我的班级",
-        "description": "管理已加入的班级并获取日历链接"
+        "description": "管理已收藏的班级并获取日历链接"
       },
       "myProfile": {
         "title": "我的",
@@ -860,11 +860,11 @@
   },
   "myHomeworks": {
     "title": "我的作业",
-    "description": "查看你已加入的班级的作业信息。",
-    "noSubscriptions": "尚未加入班级",
-    "noSubscriptionsDescription": "将班级加入日程后即可在这里查看。",
+    "description": "查看你已收藏的班级的作业信息。",
+    "noSubscriptions": "还没有收藏班级",
+    "noSubscriptionsDescription": "收藏班级后即可在这里查看。",
     "emptyTitle": "暂无作业",
-    "emptyDescription": "你已加入的班级还没有发布作业。",
+    "emptyDescription": "你已收藏的班级还没有发布作业。",
     "filterEmptyDescription": "切换筛选条件，或前往班级页查看其他作业。",
     "listTitle": "作业（{count}）",
     "listDescription": "按截止时间排序。",
@@ -936,11 +936,11 @@
       },
       "exams": {
         "title": "考试",
-        "description": "查看你已加入的班级的考试安排",
-        "noSubscriptionsTitle": "尚未加入班级",
-        "noSubscriptionsDescription": "将班级加入日程后即可在这里查看。",
+        "description": "查看你已收藏的班级的考试安排",
+        "noSubscriptionsTitle": "还没有收藏班级",
+        "noSubscriptionsDescription": "收藏班级后即可在这里查看。",
         "empty": "暂时没有可用的考试安排。",
-        "emptyDescription": "你已加入的班级尚未发布考试安排。",
+        "emptyDescription": "你已收藏的班级尚未发布考试安排。",
         "filterEmptyDescription": "切换筛选条件，或稍后再查看考试安排。",
         "status": "状态",
         "filters": "筛选",
@@ -1045,10 +1045,10 @@
       "empty": "暂无逾期事项。"
     },
     "termSelection": {
-      "title": "当前学期尚未加入班级",
-      "noAnySelection": "将班级加入日程后，可以在这里查看本学期的任务。",
+      "title": "本学期还没有收藏班级",
+      "noAnySelection": "收藏本学期的班级后，就能在这里查看学习任务。",
       "noCurrentSemester": "暂无当前学期信息，仍可查看待办、收藏的活动和往期学习记录。",
-      "noCurrentTerm": "已加入的班级都属于往期学期。近期课程、任务和活动仍会显示在首页。",
+      "noCurrentTerm": "收藏的班级都来自往期学期。近期课程、任务和活动仍会显示在首页。",
       "pastTerms": "往期记录",
       "matchByCode": "按代码匹配"
     },
@@ -1742,9 +1742,9 @@
     "calendarUrlLabel": "仅此班级",
     "calendarUrlDescription": "只包含本班级的上课、考试与作业。",
     "subscriptionUrlLabel": "个人日历订阅链接",
-    "subscriptionUrlDescription": "自动同步你已加入的班级和待办等个人日程。",
+    "subscriptionUrlDescription": "自动同步你已收藏的班级和待办等个人日程。",
     "subscriptionMissing": "前往「我的班级」安全查看个人日历订阅链接",
-    "subscriptionHintLabel": "用于同步已加入班级的课表。",
+    "subscriptionHintLabel": "用于同步已收藏班级的课表。",
     "subscriptionPrivacyNote": "此链接相当于你的私人凭证，请勿公开分享。",
     "subscribeLabel": "收藏班级",
     "unsubscribeLabel": "取消收藏",
@@ -1761,7 +1761,7 @@
     "teacherComments": "{name} 的班级讨论",
     "subscribeSuccess": "已收藏",
     "subscribeFailed": "未能确认是否已收藏，请重试。",
-    "unsubscribeSuccess": "已从日程移除该班级",
+    "unsubscribeSuccess": "已取消收藏",
     "subscribeSuccessDescription": "已将班级加入日程。",
     "unsubscribeSuccessDescription": "已从日程移除该班级",
     "operationFailed": "操作失败",
@@ -1795,7 +1795,7 @@
       "comments": "评论",
       "calendar": "日历"
     },
-    "loginRequiredDescription": "登录后可将班级加入日程，在各设备同步课表和作业。",
+    "loginRequiredDescription": "登录后可收藏班级，在各设备同步课表、考试和作业。",
     "loginToSubscribe": "登录后收藏",
     "subscriptionDisclaimer": "收藏会同步课表、考试和作业，不影响教务系统中的选课结果。",
     "calendar": "日历（{count}）",
@@ -2223,7 +2223,7 @@
     "contentHistoryAction": "内容记录",
     "contentHistoryActor": "操作人：{name}",
     "descriptionEmpty": "暂无作业说明",
-    "emptyDescription": "你已加入的班级还没有发布作业。",
+    "emptyDescription": "你已收藏的班级还没有发布作业。",
     "errorTitleRequired": "请输入作业标题。",
     "errorTitleTooLong": "作业标题过长（最多 200 字）。",
     "errorDescriptionTooLong": "作业说明过长（最多 4000 字）。",
@@ -2619,7 +2619,7 @@
     "continue": "继续",
     "stepProgress": "第 {current} 步，共 {total} 步",
     "stepProfile": "个人资料",
-    "stepSubscriptions": "加入班级",
+    "stepSubscriptions": "收藏班级",
     "exitSetup": "退出引导",
     "stepFinish": "开始使用",
     "back": "上一步",
@@ -2628,7 +2628,7 @@
     "finishDescription": "你可以继续前往原页面，也可以先试试这些功能。",
     "nextStepsTitle": "添加课程到课表",
     "subscriptionGuidance": "Life@USTC 无法自动读取选课结果。请从本科生或研究生教务系统复制课表。",
-    "nextStepsPasteHint": "核对粘贴的课表，也可以添加旁听或担任助教的班级。加入日程不会改变教务系统中的选课结果。",
+    "nextStepsPasteHint": "核对粘贴的课表，也可以收藏旁听或担任助教的班级。收藏不会改变教务系统中的选课结果。",
     "subscriptionsUndergraduatePortal": "本科生教务系统",
     "subscriptionsGraduatePortal": "研究生教务系统",
     "replaceAvatar": "更换图片",
@@ -2643,7 +2643,7 @@
     "oauthRefreshFailed": "暂时无法从该登录账户更新资料，请稍后重试。",
     "oauthRefreshNotLinked": "该登录账户未与当前用户关联。",
     "guideWorkspaceTitle": "管理我的班级",
-    "guideWorkspaceDescription": "在工作区添加或移除班级，设置上课、旁听或助教身份。",
+    "guideWorkspaceDescription": "在班级目录收藏班级，设置上课、旁听或助教身份。",
     "guideCalendarTitle": "安排一周日程",
     "guideCalendarDescription": "在日历中查看课程、考试和作业截止时间。",
     "guideSecurityTitle": "检查账户安全",
@@ -2790,7 +2790,7 @@
     "scopeFeature_workspace.link-pin": "置顶网站",
     "scopeFeature_workspace.overview": "总览",
     "scopeFeature_workspace.schedule": "课表",
-    "scopeFeature_workspace.subscription": "日程中的班级",
+    "scopeFeature_workspace.subscription": "收藏的班级和身份",
     "scopeFeature_workspace.young-subscription": "活动和主办方收藏",
     "scopeFeature_workspace.notification": "消息中心",
     "scopeFeature_workspace.notification-preference": "通知渠道",
@@ -2915,8 +2915,8 @@
     "scope_workspace.overview:write": "管理你的工作区概览",
     "scope_workspace.schedule:read": "读取你的课表",
     "scope_workspace.schedule:write": "管理你的课表",
-    "scope_workspace.subscription:read": "读取日程中的班级及身份",
-    "scope_workspace.subscription:write": "管理日程中的班级及身份",
+    "scope_workspace.subscription:read": "读取已收藏的班级及身份",
+    "scope_workspace.subscription:write": "收藏或移除班级，管理班级身份和日程",
     "scope_workspace.young-subscription:read": "查看收藏的活动、提醒设置和主办方",
     "scope_workspace.young-subscription:write": "管理收藏的活动、提醒设置和主办方",
     "scope_workspace.notification:read": "读取你的课程、考试、作业、待办和活动通知",
@@ -3556,9 +3556,9 @@
       "descriptions": {
         "overview": "今天的课程、截止事项与本周安排",
         "calendar": "在一个日历中查看课表、作业截止与考试",
-        "homeworks": "已加入班级的作业及你的完成状态",
+        "homeworks": "已收藏班级的作业及你的完成状态",
         "todos": "与班级无关的个人待办",
-        "exams": "已加入班级的考试安排",
+        "exams": "已收藏班级的考试安排",
         "subscriptions": "管理收藏的班级和身份",
         "courses": "按学期、院系与类别查找课程",
         "sections": "查找班级的时间、地点与教师",
@@ -3606,15 +3606,15 @@
         },
         "homeworks": {
           "unit": "未完成",
-          "description": "已加入且仍开课的班级的未完成作业。助教身份不计已截止项，未定截止的作业仍计入。"
+          "description": "统计已收藏且仍在开课的班级中未完成的作业。助教身份不计已截止项，未定截止的作业仍计入。"
         },
         "exams": {
           "unit": "考试",
-          "description": "已加入且仍开课的班级的未来考试，以及今日尚未判定结束的考试（含今日时间未知的安排）。"
+          "description": "统计已收藏且仍在开课的班级中尚未结束的考试，包括今天时间未定的考试。"
         },
         "subscriptions": {
-          "unit": "已加入",
-          "description": "已加入的班级，包括历史和已停开的班级。"
+          "unit": "已收藏",
+          "description": "已收藏的班级，包括历史和已停开的班级。"
         },
         "calendar": {
           "unit": "汇总项",

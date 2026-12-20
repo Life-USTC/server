@@ -212,6 +212,58 @@ test("favorites are private, idempotent and share class membership and event rem
   }
 });
 
+test("the private calendar drops a removed event even when its organizer stays saved", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const loginResult = await request.post(
+    "/api/auth/sign-in/email",
+    emptyAccount,
+  );
+  await expect(loginResult).toBeOK();
+  const { user } = await loginResult.json();
+  const db = new Client({ connectionString });
+  const id = "dev-scenario-young-event";
+  const star = `${listing}/event/${id}`;
+  const host = `${listing}/organizer/dev-scenario-young-organizer`;
+  await db.connect();
+  try {
+    // Use the feed created by the same page that offers the private link.
+    await expect(await request.get("/catalog/sections?list=saved")).toBeOK();
+    const { rows } = await db.query(
+      'SELECT "calendarFeedToken" AS token FROM "User" WHERE id = $1',
+      [user.id],
+    );
+    expect(Boolean(rows[0].token)).toBe(true);
+    const feed = async () => {
+      const response = await request.get(
+        `/api/calendar-feeds/${user.id}:${rows[0].token}.ics`,
+      );
+      expect(response.status()).toBe(200);
+      return (await response.text()).replace(/\r?\n[ \t]/g, "");
+    };
+    const uid = `UID:young-${id}@life-ustc`;
+    // A personal feed serves the last good export while its queue rebuilds it.
+    const entries = () =>
+      expect.poll(async () => (await feed()).split(uid).length - 1, {
+        timeout: 20_000,
+      });
+    await expect(await request.put(host)).toBeOK();
+    await expect(await request.put(star)).toBeOK();
+    await expect(await request.put(star)).toBeOK();
+    await entries().toBe(1);
+    expect(await feed()).toContain("收藏活动不会代为报名");
+    await expect(await request.delete(star)).toBeOK();
+    await entries().toBe(0);
+    expect((await (await request.get(host)).json()).saved).toBe(true);
+  } finally {
+    await request.delete(star);
+    await request.delete(host);
+    await db.end();
+  }
+});
+
 test("organizer favorites share both existing follow routes without subscribing to their events", async ({
   request,
 }) => {

@@ -110,7 +110,7 @@ export async function getNextClassTool(
             hint:
               locale === "zh-cn"
                 ? "这七天未查到已订阅的课程。用 workspace_schedule_list 指定日期或 semesterId 查其他时段。"
-                : "No subscribed class starts in this seven-day window. Use workspace_schedule_list with dates or semesterId for other periods.",
+                : "None of your saved sections has a class in this seven-day window. Use workspace_schedule_list with dates or semesterId for other periods.",
           }
         : {}),
     },

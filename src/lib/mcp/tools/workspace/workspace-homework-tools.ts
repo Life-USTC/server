@@ -15,7 +15,7 @@ export function registerWorkspaceHomeworkTools(server: McpServer) {
     "workspace_homework_list",
     {
       description:
-        "List homeworks across your subscribed sections in all semesters, including your personal completion state and comment count. " +
+        "List assignments across your saved sections in all semesters, including your personal completion state and comment count. " +
         "Use community_section_homework_list for a single section's homeworks without completion state. " +
         "Pass semesterId to list homeworks from a specific semester (e.g. a previous semester).",
       inputSchema: {

@@ -107,7 +107,7 @@ export async function createMultiSectionCalendar(
 ) {
   const calendar = createCalendar(
     "Life @ USTC",
-    `Calendar for subscribed courses, brought to you by Life@USTC <${ICAL_SITE_URL}/>`,
+    `Calendar for selected sections, brought to you by Life@USTC <${ICAL_SITE_URL}/>`,
     ICAL_SITE_URL,
   );
 
@@ -138,7 +138,7 @@ export async function createUserCalendar({
 }) {
   const calendar = createCalendar(
     "Life @ USTC",
-    `Calendar for the current user, including subscribed courses and personal deadlines, brought to you by Life@USTC <${ICAL_SITE_URL}/>`,
+    `Calendar for your saved sections, activities and personal deadlines, brought to you by Life@USTC <${ICAL_SITE_URL}/>`,
     ICAL_SITE_URL,
   );
 
@@ -162,7 +162,7 @@ export async function createUserCalendar({
       url: `${ICAL_SITE_URL}/catalog/young-events/${encodeURIComponent(event.youngId)}`,
       description: event.sourceMissing
         ? "来源暂缺，请核实校方信息 / Source unavailable; verify official details."
-        : "订阅活动不等于校方报名 / Subscribing does not register attendance.",
+        : "收藏活动不会代为报名 / Saving an activity does not register you for it.",
       lastModified: event.lastSeenAt ?? undefined,
     });
   }
