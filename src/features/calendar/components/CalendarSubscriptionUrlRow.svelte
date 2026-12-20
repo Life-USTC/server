@@ -1,12 +1,9 @@
 <script lang="ts">
-import CheckCircleIcon from "@lucide/svelte/icons/check-circle";
 import LinkIcon from "@lucide/svelte/icons/link-2";
 import * as Field from "#lib/components/ui/field/index.js";
 import * as InputGroup from "#lib/components/ui/input-group/index.js";
 
 export let buttonLabel: string;
-export let copied: boolean;
-export let copiedLabel: string;
 export let description = "";
 export let id: string;
 export let label: string;
@@ -37,13 +34,8 @@ export let warning = "";
         type="button"
         onclick={onCopy}
       >
-        {#if copied}
-          <CheckCircleIcon data-icon="inline-start" />
-          {copiedLabel}
-        {:else}
-          <LinkIcon data-icon="inline-start" />
-          {buttonLabel}
-        {/if}
+        <LinkIcon data-icon="inline-start" />
+        {buttonLabel}
       </InputGroup.Button>
     </InputGroup.Addon>
   </InputGroup.Root>

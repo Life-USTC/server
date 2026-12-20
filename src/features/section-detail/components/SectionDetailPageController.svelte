@@ -15,7 +15,6 @@ import {
   yesNoLabel,
 } from "@/features/section-detail/lib/display";
 import { loadSectionHomeworkDetail } from "@/features/section-detail/lib/homeworks";
-import { createSectionCalendarClipboardActions } from "@/features/section-detail/lib/section-detail-calendar-clipboard-actions";
 import { buildSectionDetailCalendarEvents } from "@/features/section-detail/lib/section-detail-calendar-events";
 import { sectionDetailCalendarUrls } from "@/features/section-detail/lib/section-detail-calendar-urls";
 import { createSectionDetailControllerDefaultState } from "@/features/section-detail/lib/section-detail-controller-default-state";
@@ -253,19 +252,9 @@ function subscriptionChanged(action: "subscribe" | "unsubscribe" | "role") {
   }
 }
 
-function closeCalendarDialog() {
-  model.isCalendarDialogOpen = false;
+function openCalendarDialog() {
+  model.isCalendarDialogOpen = true;
 }
-
-const { clearClipboardTimer, copyText, openCalendarDialog } =
-  createSectionCalendarClipboardActions({
-    getCopiedMessage: () => sectionCopy.copied,
-    getFailureMessage: () => sectionCopy.operationFailed,
-    setCalendarDialogOpen: set("isCalendarDialogOpen"),
-    setClipboardError: set("clipboardError"),
-    setClipboardMessage: set("clipboardMessage"),
-    setCopiedCalendarTarget: set("copiedCalendarTarget"),
-  });
 
 function homeworkSaved(saved: SectionHomework) {
   if (model.selectedHomework?.id === saved.id) model.selectedHomework = saved;
@@ -356,7 +345,6 @@ onMount(() => {
     cancelScroll();
     personalAbortController?.abort();
     homeworkDetailRequest += 1;
-    clearClipboardTimer();
   };
 });
 
@@ -527,20 +515,15 @@ const pageContent = $derived({
 
 {#if CalendarSubscriptionDialog}
   <CalendarSubscriptionDialog
-    clipboardError={model.clipboardError}
-    clipboardMessage={model.clipboardMessage}
-    close={closeCalendarDialog}
     copy={sectionCopy}
     isOpen={model.isCalendarDialogOpen}
     onOpenChange={set("isCalendarDialogOpen")}
     personalScope={{ label: sectionCopy.subscriptionUrlLabel, description: sectionCopy.subscriptionUrlDescription, linkLabel: sectionCopy.subscriptionMissing }}
     showSubscriptionsLink={false}
     urls={[{
-      copied: model.copiedCalendarTarget === "single",
       description: sectionCopy.calendarUrlDescription,
       id: "calendar-url",
       label: sectionCopy.calendarUrlLabel,
-      onCopy: () => copyText(singleCalendarUrl, "single"),
       value: singleCalendarUrl,
     }]}
   />
@@ -553,7 +536,7 @@ const pageContent = $derived({
     isSubscribed={Boolean(viewer.isSubscribed)}
     subscriptionKind={viewer.subscriptionKind}
     jwId={Number(data.section.jwId)}
-    openCalendar={() => { closeSubscribeDialog(); model.isCalendarDialogOpen = true; }}
+    openCalendar={() => { closeSubscribeDialog(); openCalendarDialog(); }}
     {commonCopy}
     {homeworkCopy}
     {sectionCopy}

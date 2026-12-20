@@ -1,6 +1,5 @@
 <script lang="ts">
 import Link2 from "@lucide/svelte/icons/link-2";
-import { onDestroy } from "svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import {
   Button,
@@ -13,7 +12,6 @@ import CalendarSubscriptionDialog from "@/features/calendar/components/CalendarS
 import type { WorkspaceSubscriptionsCopy } from "@/features/workspace/lib/workspace-controller-types";
 import type { CalendarLinkLabels } from "@/features/workspace/server/workspace-page-copy";
 import { buildReauthenticationPageUrl } from "@/lib/auth/auth-routing";
-import { writeClipboardText } from "@/lib/browser/clipboard";
 import { refreshAll } from "$app/navigation";
 import { page } from "$app/state";
 
@@ -23,7 +21,6 @@ let {
   buttonLabel,
   compactLabel,
   className = "",
-  failureMessage,
   renderTrigger = true,
   sectionCopy,
   showIcon = false,
@@ -37,7 +34,6 @@ let {
   buttonLabel: string;
   compactLabel?: string;
   className?: string;
-  failureMessage: string;
   /** Call open() from the parent control when the trigger is hidden. */
   renderTrigger?: boolean;
   sectionCopy: CalendarLinkLabels;
@@ -77,52 +73,18 @@ async function retryLink() {
   }
 }
 let isOpen = $state(false);
-let clipboardMessage = $state("");
-let clipboardError = $state("");
-let copied = $state(false);
-let resetTimer: ReturnType<typeof setTimeout> | null = null;
-
-function resetClipboardState() {
-  if (resetTimer) clearTimeout(resetTimer);
-  resetTimer = null;
-  clipboardMessage = "";
-  clipboardError = "";
-  copied = false;
-}
-
-onDestroy(() => {
-  if (resetTimer) clearTimeout(resetTimer);
-});
 
 export function open() {
-  resetClipboardState();
   retryFailed = false;
   isOpen = true;
 }
 
 function setOpen(next: boolean) {
   isOpen = next;
-  if (!next) resetClipboardState();
 }
 
 function close() {
   setOpen(false);
-}
-
-async function copyUrl() {
-  resetClipboardState();
-  if (!absoluteSubscriptionUrl) {
-    clipboardError = failureMessage;
-    return;
-  }
-  try {
-    await writeClipboardText(absoluteSubscriptionUrl);
-    clipboardMessage = sectionCopy.copied;
-    copied = true;
-    resetTimer = setTimeout(resetClipboardState, 2000);
-  } catch {
-    clipboardError = failureMessage;
-  }
 }
 </script>
 
@@ -142,20 +104,15 @@ async function copyUrl() {
 
 {#if subscriptionCalendarUrl}
 <CalendarSubscriptionDialog
-  {clipboardError}
-  {clipboardMessage}
-  {close}
   copy={sectionCopy}
   {isOpen}
   onOpenChange={setOpen}
   {showSubscriptionsLink}
   urls={[{
-    copied,
     description: sectionCopy.subscriptionUrlDescription,
     id: "personal-subscription-url",
     label: sectionCopy.subscriptionUrlLabel,
     missingLabel: sectionCopy.subscriptionMissing,
-    onCopy: copyUrl,
     value: absoluteSubscriptionUrl,
     warning: sectionCopy.subscriptionPrivacyNote,
   }]}

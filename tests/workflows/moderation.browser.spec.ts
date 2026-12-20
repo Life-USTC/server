@@ -353,3 +353,61 @@ test("moderation excludes the entire selected Shanghai day without matching unda
     await db.end();
   }
 });
+
+test("suspending a comment author confirms once while the queue refreshes", async ({
+  page,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const author = crypto.randomUUID();
+  const comment = crypto.randomUUID();
+  const db = new Client({ connectionString });
+  await db.connect();
+  try {
+    await db.query(
+      `INSERT INTO "User"(id, name, email, "updatedAt") VALUES ($1, 'Author', $2, now())`,
+      [author, `${author}@example.invalid`],
+    );
+    await db.query(
+      `INSERT INTO "Comment"(id, body, "userId", "courseId", "updatedAt")
+       SELECT $1, $2, $3, id, now() FROM "Course" LIMIT 1`,
+      [comment, `Review ${comment}`, author],
+    );
+    await expect(
+      await page.request.post("/api/auth/sign-in/email", {
+        data: {
+          email: "dev-admin@debug.local",
+          password: "dev-admin-password",
+        },
+      }),
+    ).toBeOK();
+    await page.goto(`/admin/moderation?search=${comment}`);
+    await page.getByRole("button", { name: "Manage Comment" }).click();
+    const dialog = page.getByRole("dialog");
+    const suspend = dialog.getByRole("button", {
+      name: "Suspend",
+      exact: true,
+    });
+    // Keep the queue read pending after the suspension has committed.
+    await db.query("BEGIN");
+    try {
+      await db.query('LOCK TABLE "Comment" IN ACCESS EXCLUSIVE MODE');
+      await suspend.click();
+      const notices = page.getByRole("region", { name: "Notifications" });
+      await expect(notices.getByText("Suspended successfully")).toBeVisible();
+      await expect(dialog).not.toContainText("Suspended successfully");
+    } finally {
+      await db.query("ROLLBACK");
+    }
+    await expect(suspend).toBeEnabled();
+    const saved = await db.query(
+      'SELECT id FROM "UserSuspension" WHERE "userId" = $1',
+      [author],
+    );
+    expect(saved.rowCount).toBe(1);
+  } finally {
+    await db.query('DELETE FROM "Comment" WHERE id = $1', [comment]);
+    await db.query('DELETE FROM "User" WHERE id = $1', [author]);
+    await db.end();
+  }
+});

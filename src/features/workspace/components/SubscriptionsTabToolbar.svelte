@@ -47,7 +47,6 @@ onMount(() => {
     buttonLabel={copy.iCalLink}
     compactLabel={hasSections ? copy.calendarShort : undefined}
     className={hasSections ? "max-sm:px-2" : "w-full sm:w-auto"}
-    failureMessage={copy.optOutRetry}
     {sectionCopy}
     showIcon
     showSubscriptionsLink={false}

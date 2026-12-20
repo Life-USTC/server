@@ -63,6 +63,8 @@ requirements:
     when: The browser copies each presented URL and retrieves it.
     then:
     - The clipboard contains the exact presented canonical personal or Section URL.
+    - One bottom-right toast confirms the copy without exposing the URL or changing the button.
+      If copying fails, the dialog keeps the selectable link and explains how to copy it manually.
     - Both copied URLs return a valid text/calendar response.
 - id: ical.public-section-deadlines
   category: consistency

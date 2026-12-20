@@ -31,6 +31,7 @@ function editorLabels(comments: AppPageCopy["comments"]) {
 // The same personal calendar link is available on Calendar and Subscriptions.
 function calendarLinkLabels(section: AppPageCopy["sectionDetail"]) {
   return {
+    calendarCopyFailed: section.calendarCopyFailed,
     calendarSheetDescription: section.calendarSheetDescription,
     calendarSheetTitle: section.calendarSheetTitle,
     close: section.close,
@@ -149,7 +150,6 @@ export function workspaceTabLabels(
             calendarRecovery: subscriptions.calendarRecovery,
             iCalLink: subscriptions.iCalLink,
             kindBadge: subscriptions.kindBadge,
-            optOutRetry: subscriptions.optOutRetry,
           },
           workspace: {
             calendarAgendaEmpty: workspace.calendarAgendaEmpty,

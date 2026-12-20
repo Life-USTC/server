@@ -1,14 +1,25 @@
 <script lang="ts">
+import { toast } from "@ui-sdk/svelte/toast";
 import WelcomeGuideCard from "@/features/welcome/components/WelcomeGuideCard.svelte";
 import WelcomeOAuthProfileCard from "@/features/welcome/components/WelcomeOAuthProfileCard.svelte";
 import WelcomeProfileForm from "@/features/welcome/components/WelcomeProfileForm.svelte";
 import WelcomeStepper from "@/features/welcome/components/WelcomeStepper.svelte";
 import WelcomeSubscriptionsStep from "@/features/welcome/components/WelcomeSubscriptionsStep.svelte";
+import { afterNavigate, goto } from "$app/navigation";
 import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
 
 const welcomeCopy = $derived(data.copy.welcome);
+afterNavigate(({ shallow, to }) => {
+  if (shallow || to?.url.searchParams.get("oauthRefreshed") !== "1") return;
+  if (data.step !== "profile" || !data.oauthProviders.length) return;
+  toast.success(welcomeCopy.oauthRefreshSuccess);
+  const nextUrl = new URL(to.url);
+  nextUrl.searchParams.delete("oauthRefreshed");
+  void goto(nextUrl, { shallow: true, replace: true });
+});
+
 const { title, description } = $derived(
   {
     profile: { title: welcomeCopy.title, description: welcomeCopy.description },
@@ -42,7 +53,6 @@ const { title, description } = $derived(
     <WelcomeOAuthProfileCard
       callbackUrl={data.callbackUrl}
       oauthProviders={data.oauthProviders}
-      oauthRefreshed={data.oauthRefreshed}
       {welcomeCopy}
     />
   {:else if data.step === "subscriptions"}

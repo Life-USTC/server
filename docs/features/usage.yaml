@@ -88,7 +88,7 @@ requirements:
     given: An anonymous reader visits the English or Chinese guide on a phone or desktop.
     when: The reader copies installation, course, bus and teacher commands using touch or the keyboard.
     then:
-    - Each control copies the command alone and indicates which command was copied.
+    - Each control copies the command alone. One bottom-right toast identifies the example and the copy button keeps its label.
     - The sample output preserves column alignment and fits the page at widths down to 320 CSS pixels.
 - id: usage.clipboard-readiness
   category: behavior
@@ -178,7 +178,7 @@ requirements:
     when: Copy again midway through the feedback interval, complete writes out of order, or leave before a write completes.
     then:
     - The newly copied field retains its localized success feedback through the old timer's deadline.
-    - Feedback clears at the new interval's deadline, and only the latest field shows it.
+    - One bottom-right toast identifies the latest field and clears at the new deadline. Copy buttons keep their labels.
     - An older pending copy cannot overwrite newer feedback or schedule feedback after the guide unmounts.
 capabilities:
   usage-guides:
