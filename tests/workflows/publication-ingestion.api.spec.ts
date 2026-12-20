@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
 
@@ -491,6 +491,65 @@ test("publication retries and repairs preserve the winning revision and its hist
         await expect(replay).toBeOK();
         expect(await replay.json()).toEqual(mixedReceipt);
       });
+    });
+    await test.step("keep a large collection on one revision and reject excess manifests before writing", async () => {
+      const objects = Array.from({ length: 201 }, (_, index) => ({
+        kind: "asset",
+        sha256: createHash("sha256")
+          .update(`${clientRunId}/${index}`)
+          .digest("hex"),
+        size: 40,
+        contentType: "application/pdf",
+        filename: `guide-${index}.pdf`,
+      }));
+      const collection = {
+        ...article,
+        canonicalUrl: `https://${host}/collection`,
+        revisionHash: "b".repeat(64),
+      };
+      const batch = {
+        ...run,
+        batchId: randomUUID(),
+        observedAt: article.observedAt,
+      };
+      try {
+        const tooMany = await request.post(batches, {
+          headers,
+          data: { ...batch, items: [{ ...collection, objects }] },
+        });
+        expect(tooMany.status()).toBe(400);
+        const data = {
+          ...batch,
+          items: [{ ...collection, objects: objects.slice(0, 200) }],
+        };
+        const accepted = await request.post(batches, { headers, data });
+        await expect(accepted).toBeOK();
+        const receipt = await accepted.json();
+        expect(receipt.results[0].status).toBe("created");
+        const replay = await request.post(batches, { headers, data });
+        await expect(replay).toBeOK();
+        expect(await replay.json()).toEqual(receipt);
+        const stored = await db.query(
+          `SELECT l.filename, c."expectedSha256" AS sha256 FROM "PublicationObjectLink" l
+             JOIN "IngestionBatchObject" c ON c."objectId" = l."objectId"
+             JOIN "IngestionBatch" b ON c."batchId" = b.id
+            WHERE l."revisionId" = $1 AND b."batchId" = $2 AND l.role = 'asset'`,
+          [receipt.results[0].revisionId, batch.batchId],
+        );
+        expect(stored.rows).toHaveLength(200);
+        expect(stored.rows).toEqual(
+          expect.arrayContaining(
+            objects
+              .slice(0, 200)
+              .map(({ filename, sha256 }) => ({ filename, sha256 })),
+          ),
+        );
+      } finally {
+        await db.query(
+          `DELETE FROM "PublicationObject" WHERE kind = 'asset' AND sha256 = ANY($1::text[])`,
+          [objects.map((object) => object.sha256)],
+        );
+      }
     });
   } finally {
     try {

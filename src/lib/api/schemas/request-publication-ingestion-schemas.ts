@@ -1,6 +1,9 @@
 import * as z from "zod";
 import { parsePublicationDateInput } from "@/features/publications/lib/publication-date";
-import { PUBLICATION_INGESTION_BATCH_MAX_ITEMS } from "@/features/publications/lib/publication-ingestion-limits";
+import {
+  PUBLICATION_INGESTION_BATCH_MAX_ITEMS,
+  PUBLICATION_REVISION_MAX_OBJECTS,
+} from "@/features/publications/lib/publication-ingestion-limits";
 
 /** Crawler timestamps may be date-only or Shanghai-local naive datetimes. */
 const publicationDateTimeSchema = z
@@ -167,7 +170,10 @@ const publicationItemSchema = z.union([
         }),
       )
       .optional(),
-    objects: z.array(publicationObjectManifestSchema).max(100).default([]),
+    objects: z
+      .array(publicationObjectManifestSchema)
+      .max(PUBLICATION_REVISION_MAX_OBJECTS)
+      .default([]),
   }),
   z.strictObject({
     ...publicationItemBaseSchema,
