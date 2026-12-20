@@ -284,6 +284,8 @@ requirements:
     then:
     - The mutable event route returns an uncached redirect; distinct poster paths produce distinct local URLs.
     - Representation URLs serve the matching immutable bytes and ETags from R2 without an origin request.
+    - For a legacy entry without a verified type, check the raster signature before serving or returning
+      304. A mismatched label returns 200 with the actual type and is repaired conditionally in R2.
     - An empty, oversized or unsupported cache entry cannot validate a conditional request. A successful
       replacement uses the previous ETag to avoid overwriting a concurrent repair.
 - id: young-event.image-origin
