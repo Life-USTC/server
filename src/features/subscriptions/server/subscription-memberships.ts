@@ -52,6 +52,18 @@ export function userMembershipsSql(userId: string) {
   `;
 }
 
+// Meeting and exam reads exclude retired sections. Membership history
+// and homework pages deliberately retain them.
+export function activeSubscribedSectionsSql(
+  userId: string,
+  semesterId?: number,
+) {
+  return Prisma.sql`
+    SELECT id FROM (${userMembershipsSql(userId)}) membership
+    WHERE active ${semesterId === undefined ? Prisma.empty : Prisma.sql`AND "semesterId"=${semesterId}`}
+  `;
+}
+
 export async function getUserMemberships(
   userId: string,
   snapshot?: UserMemberships,

@@ -1,6 +1,7 @@
 import { Prisma } from "@/generated/prisma/client";
-import { withUserDbContext } from "@/lib/db/prisma";
-import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
+import { withUserDbReadSnapshot } from "@/lib/db/prisma";
+import { buildPaginatedResponse } from "@/lib/pagination";
+import { querySnapshotPage } from "@/lib/query-pagination";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 import { schoolOrganizationWhere } from "./young-organization-query";
 import { readYoungOrganizerFavorites } from "./young-subscription-service";
@@ -10,8 +11,7 @@ export async function listYoungActivityFavorites(
   eventPage: number,
   organizerPage: number,
 ) {
-  const { page, pageSize, skip } = normalizePagination({ page: eventPage });
-  return withUserDbContext(userId, async (tx) => {
+  return withUserDbReadSnapshot(userId, async (tx) => {
     const favorites = await readYoungOrganizerFavorites(tx, userId);
     const legacyFavorites = new Map(
       favorites
@@ -32,45 +32,47 @@ export async function listYoungActivityFavorites(
         ...schoolOrganizationWhere(organizerSourceIds).OR,
       ],
     };
-    const total = await tx.youngEvent.count({ where });
-    const rows =
-      skip < total
-        ? await tx.youngEvent.findMany({
-            where,
-            skip,
-            take: pageSize,
-            orderBy: [
-              { isActive: "desc" },
-              { startAt: { sort: "desc", nulls: "last" } },
-              { youngId: "asc" },
-            ],
-            select: {
-              youngId: true,
-              name: true,
-              startAt: true,
-              location: true,
-              organizerId: true,
-              departmentId: true,
-              organizationMembers: {
-                where: {
-                  OR: [
-                    { role: "organizing_unit" },
-                    { organizationSourceId: { in: organizerSourceIds } },
-                  ],
-                },
-                select: { organizationSourceId: true, role: true },
+    const { data: rows, pagination } = await querySnapshotPage(
+      { page: eventPage },
+      (skip, take) =>
+        tx.youngEvent.findMany({
+          where,
+          skip,
+          take,
+          orderBy: [
+            { isActive: "desc" },
+            { startAt: { sort: "desc", nulls: "last" } },
+            { youngId: "asc" },
+          ],
+          select: {
+            youngId: true,
+            name: true,
+            startAt: true,
+            location: true,
+            organizerId: true,
+            departmentId: true,
+            organizationMembers: {
+              where: {
+                OR: [
+                  { role: "organizing_unit" },
+                  { organizationSourceId: { in: organizerSourceIds } },
+                ],
               },
-              subscriptions: {
-                where: scopedSubscription,
-                select: {
-                  remindSignup: true,
-                  remindDeadline: true,
-                  remindStart: true,
-                },
+              select: { organizationSourceId: true, role: true },
+            },
+            subscriptions: {
+              where: scopedSubscription,
+              select: {
+                remindSignup: true,
+                remindDeadline: true,
+                remindStart: true,
               },
             },
-          })
-        : [];
+          },
+        }),
+      () => tx.youngEvent.count({ where }),
+    );
+    const { pageSize } = pagination;
     const events = rows.map((row) => {
       const names = new Set<string>();
       const legacy = row.organizerId && legacyFavorites.get(row.organizerId);
@@ -128,7 +130,7 @@ export async function listYoungActivityFavorites(
       hasDetail: sourceId == null || availableIds.has(sourceId),
     }));
     return {
-      events: buildPaginatedResponse(events, page, pageSize, total),
+      events: { data: events, pagination },
       organizers: buildPaginatedResponse(
         organizers,
         organizerPage,

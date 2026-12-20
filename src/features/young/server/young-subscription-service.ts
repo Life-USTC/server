@@ -1,6 +1,7 @@
 import { scheduleInvalidateUserCalendarExportCache } from "@/features/calendar/server/calendar-export-invalidation";
 import { Prisma } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
+import { countedPageSql, type PageRow, selectPageSql } from "@/lib/db/sql-page";
 import {
   buildPaginatedResponse,
   normalizePagination,
@@ -10,7 +11,11 @@ import {
   canonicalYoungOrganizationSourceId,
   youngOrganizationSourceId,
 } from "../lib/young-organization-filter";
-import { toYoungEventSummary, YOUNG_EVENT_SELECT } from "./young-event-service";
+import {
+  toYoungEventSummary,
+  YOUNG_EVENT_COLUMNS,
+  type YoungEventRecord,
+} from "./young-event-service";
 import { youngEventState } from "./young-notification-state";
 import { getYoungOrganizer } from "./young-organizer-service";
 
@@ -94,31 +99,49 @@ export async function listYoungEventSubscriptions(
   userId: string,
   input: PaginationInput = {},
 ) {
-  const { page, pageSize, skip } = normalizePagination(input);
-  return withUserDbContext(userId, async (tx) => {
-    const where = { userId };
-    const total = await tx.userYoungEventSubscription.count({ where });
-    const rows = await tx.userYoungEventSubscription.findMany({
-      where,
-      skip,
-      take: pageSize,
-      orderBy: [{ createdAt: "desc" }, { youngId: "asc" }],
-      include: { event: { select: YOUNG_EVENT_SELECT } },
-    });
-    return buildPaginatedResponse(
-      rows.map((row) => ({
-        youngId: row.youngId,
-        createdAt: row.createdAt,
-        remindSignup: row.remindSignup,
-        remindDeadline: row.remindDeadline,
-        remindStart: row.remindStart,
-        event: toYoungEventSummary(row.event),
-      })),
-      page,
-      pageSize,
-      total,
-    );
-  });
+  type Subscription = YoungEventRecord &
+    Required<YoungReminderSettings> & {
+      subscribedAt: Date;
+    };
+  const pagination = normalizePagination(input);
+  const orderBy = Prisma.sql`p."createdAt" DESC, p."youngId"`;
+  const eligible = Prisma.sql`
+    SELECT "youngId","createdAt","remindSignup","remindDeadline","remindStart"
+    FROM "UserYoungEventSubscription" WHERE "userId"=${userId}
+  `;
+  const rows = await withUserDbContext(
+    userId,
+    (tx) =>
+      tx.$queryRaw<PageRow<Subscription, "youngId">[]>`
+      ${countedPageSql(eligible, orderBy, pagination)}
+      SELECT page_total.total, p."createdAt" AS "subscribedAt", p."remindSignup",
+        p."remindDeadline", p."remindStart", ${YOUNG_EVENT_COLUMNS}
+      FROM page_total
+      LEFT JOIN page_rows p ON true
+      LEFT JOIN "YoungEvent" event ON event."youngId"=p."youngId"
+      ORDER BY ${orderBy}
+    `,
+  );
+  const data = rows.flatMap((row) =>
+    row.youngId === null
+      ? []
+      : [
+          {
+            youngId: row.youngId,
+            createdAt: row.subscribedAt,
+            remindSignup: row.remindSignup,
+            remindDeadline: row.remindDeadline,
+            remindStart: row.remindStart,
+            event: toYoungEventSummary(row),
+          },
+        ],
+  );
+  return buildPaginatedResponse(
+    data,
+    pagination.page,
+    pagination.pageSize,
+    Number(rows[0].total),
+  );
 }
 
 export async function getYoungEventSubscription(
@@ -259,48 +282,17 @@ async function removeSchoolOrganizerReason(
   }
 }
 
-export async function listYoungOrganizerSubscriptions(
-  userId: string,
-  input: PaginationInput = {},
-) {
-  const { page, pageSize, skip } = normalizePagination(input);
-  return withUserDbContext(userId, async (tx) => {
-    const [{ total }] = await tx.$queryRaw<{ total: number }[]>`
-      SELECT (
-        (SELECT count(*) FROM "UserYoungOrganizerSubscription" WHERE "userId" = ${userId}) +
-        (SELECT count(*) FROM "UserYoungSchoolOrganizerFavorite" WHERE "userId" = ${userId})
-      )::int AS total
-    `;
-    const rows = await readYoungOrganizerFavorites(tx, userId, {
-      pageSize,
-      skip,
-    });
-    return buildPaginatedResponse(
-      rows.map(({ organizerId, createdAt, name }) => ({
-        organizerId,
-        createdAt,
-        organizer: { id: organizerId, name },
-      })),
-      page,
-      pageSize,
-      total,
-    );
-  });
-}
+type OrganizerFavorite = {
+  organizerId: string;
+  sourceId: string | null;
+  createdAt: Date;
+  name: string;
+};
 
-export async function readYoungOrganizerFavorites(
-  tx: Prisma.TransactionClient,
-  userId: string,
-  pagination?: { pageSize: number; skip: number },
-) {
-  return tx.$queryRaw<
-    {
-      organizerId: string;
-      sourceId: string | null;
-      createdAt: Date;
-      name: string;
-    }[]
-  >`
+const favoriteOrder = Prisma.sql`p."createdAt" DESC, p."organizerId", p."sourceId"`;
+
+function organizerFavoritesSql(userId: string) {
+  return Prisma.sql`
     SELECT f."organizerId", NULL::text AS "sourceId", f."createdAt", o.name
     FROM "UserYoungOrganizerSubscription" f
     JOIN "YoungOrganizer" o ON o.id = f."organizerId"
@@ -310,8 +302,38 @@ export async function readYoungOrganizerFavorites(
     FROM "UserYoungSchoolOrganizerFavorite" f
     LEFT JOIN "YoungOrganization" o ON o."sourceId" = f."sourceId"
     WHERE f."userId" = ${userId}
-    ORDER BY "createdAt" DESC, "organizerId" ASC
-    ${pagination ? Prisma.sql`LIMIT ${pagination.pageSize} OFFSET ${pagination.skip}` : Prisma.empty}
+  `;
+}
+
+export async function listYoungOrganizerSubscriptions(
+  userId: string,
+  input: PaginationInput = {},
+) {
+  const pagination = normalizePagination(input);
+  return withUserDbContext(userId, async (tx) => {
+    const rows = await tx.$queryRaw<
+      PageRow<OrganizerFavorite, "organizerId">[]
+    >(selectPageSql(organizerFavoritesSql(userId), favoriteOrder, pagination));
+    const data = rows.flatMap((row) => {
+      if (row.organizerId === null) return [];
+      const { organizerId, createdAt, name } = row;
+      return [{ organizerId, createdAt, organizer: { id: organizerId, name } }];
+    });
+    return buildPaginatedResponse(
+      data,
+      pagination.page,
+      pagination.pageSize,
+      Number(rows[0].total),
+    );
+  });
+}
+
+export function readYoungOrganizerFavorites(
+  tx: Prisma.TransactionClient,
+  userId: string,
+) {
+  return tx.$queryRaw<OrganizerFavorite[]>`
+    SELECT p.* FROM (${organizerFavoritesSql(userId)}) p ORDER BY ${favoriteOrder}
   `;
 }
 

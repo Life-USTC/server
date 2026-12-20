@@ -4,9 +4,9 @@ import {
   type UserMemberships,
 } from "@/features/subscriptions/server/subscription-memberships";
 import {
-  listSubscribedExams,
+  listCalendarExams,
+  listCalendarSchedules,
   listSubscribedHomeworks,
-  listSubscribedSchedules,
   type SubscribedSectionContext,
 } from "@/features/subscriptions/server/subscription-read-model";
 import { listDueTodoSnapshots } from "@/features/todos/server/todo-service";
@@ -58,7 +58,7 @@ export async function loadCalendarEventSources({
 
   const [schedules, homeworks, exams, todos] = await Promise.all([
     includes("schedule")
-      ? listSubscribedSchedules(userId, {
+      ? listCalendarSchedules({
           locale,
           dateFrom: calendarDateStart,
           dateTo: calendarDateEnd,
@@ -78,14 +78,13 @@ export async function loadCalendarEventSources({
         })
       : [],
     includes("exam")
-      ? listSubscribedExams(userId, {
+      ? listCalendarExams({
           locale,
           // An exam that overlaps the first morning can start the previous day.
           dateFrom: includeOvernightExams
             ? addShanghaiTime(calendarDateStart, -1, "day")
             : calendarDateStart,
           dateTo: calendarDateEnd,
-          includeDateUnknown: false,
           sectionIds: scopedSectionIds,
           sectionContext,
         })

@@ -90,6 +90,8 @@ requirements:
     - Pages retain total=4, stable ordering and all four owner exams, including unknown dates and semester
       context.
     - The second user sees only their own exam, and an exhausted page is empty.
+    - REST, GraphQL and MCP use the same active memberships, inclusive dates and ordering for
+      equivalent filters. Room and batch details belong to the selected exams in that snapshot.
     - Every response is private, no-store.
 - id: exam.rest-read-scope
   category: authorization

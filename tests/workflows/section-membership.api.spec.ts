@@ -184,3 +184,42 @@ test("overlapping subscription retries count each addition once and roll back fa
     await db.end();
   }
 });
+
+test("a batch reports accepted and changed sections in first-request order", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const signed = await request.post("/api/auth/sign-in/email", login);
+  await expect(signed).toBeOK();
+  const userId = (await signed.json()).user.id;
+  await db.connect();
+  try {
+    await db.query("BEGIN");
+    await db.query(`INSERT INTO "Section"(id,"jwId",code,"courseId","semesterId")
+      VALUES (95821,950821,'FLOW-1',1,1),(95822,950822,'FLOW-2',1,1),(95823,950823,'FLOW-3',1,1)`);
+    await db.query("SELECT set_config('app.user_id',$1,true)", [userId]);
+    await db.query("SET LOCAL ROLE life_ustc_runtime");
+    const change =
+      "SELECT * FROM public.change_section_subscriptions($1::integer[], $2)";
+    const ids = [95823, 95821, 95823, 95822];
+    const order = [95823, 95821, 95822];
+    expect((await db.query(change, [ids, true])).rows).toEqual([
+      { accepted_ids: order, changed_ids: order },
+    ]);
+    expect((await db.query(change, [ids, true])).rows).toEqual([
+      { accepted_ids: order, changed_ids: [] },
+    ]);
+    const reversed = [...order].reverse();
+    expect((await db.query(change, [reversed, false])).rows).toEqual([
+      { accepted_ids: reversed, changed_ids: reversed },
+    ]);
+    expect((await db.query(change, [reversed, false])).rows).toEqual([
+      { accepted_ids: reversed, changed_ids: [] },
+    ]);
+  } finally {
+    await db.query("ROLLBACK");
+    await db.end();
+  }
+});

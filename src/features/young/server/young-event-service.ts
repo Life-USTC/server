@@ -229,7 +229,7 @@ export const YOUNG_EVENT_SELECT = {
   places: true,
 } satisfies Partial<Record<Prisma.YoungEventScalarFieldEnum, true>>;
 
-type YoungEventRecord = Prisma.YoungEventGetPayload<{
+export type YoungEventRecord = Prisma.YoungEventGetPayload<{
   select: typeof YOUNG_EVENT_SELECT;
 }>;
 
@@ -252,11 +252,17 @@ const eventDetailSelect = {
   description: true,
   participationNotes: true,
 } as const;
-const eventDetailColumns = Prisma.join(
-  Object.keys(eventDetailSelect).map((column) =>
-    Prisma.raw(`event."${column}"`),
-  ),
-);
+// Only these static Prisma selects supply column names, never request data.
+function eventColumns(
+  select: Partial<Record<Prisma.YoungEventScalarFieldEnum, true>>,
+) {
+  return Prisma.join(
+    Object.keys(select).map((column) => Prisma.raw(`event."${column}"`)),
+  );
+}
+
+export const YOUNG_EVENT_COLUMNS = eventColumns(YOUNG_EVENT_SELECT);
+const eventDetailColumns = eventColumns(eventDetailSelect);
 
 type YoungOrganizationMember = {
   role: string;

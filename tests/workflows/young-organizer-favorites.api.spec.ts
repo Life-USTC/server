@@ -260,3 +260,106 @@ test("school organizer favorites deduplicate co-hosted activity notices and keep
     }
   }
 });
+
+test("removing a favorite cannot split a page from its total or event details", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const login = await request.post("/api/auth/sign-in/email", {
+    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+  });
+  await expect(login).toBeOK();
+  const { user } = await login.json();
+  const eventId = randomUUID();
+  const organizerId = randomUUID();
+  const events = "/api/workspace/young-event-subscriptions";
+  await db.connect();
+  try {
+    await db.query(
+      `INSERT INTO "YoungEvent" ("youngId",name,"isActive","rawJson") VALUES ($1,'Owner snapshot',true,'{}')`,
+      [eventId],
+    );
+    await db.query(
+      `INSERT INTO "YoungOrganizer" (id,name,"normalizedName") VALUES ($1,'Owner snapshot',$1)`,
+      [organizerId],
+    );
+    await expect(await request.put(`${events}/${eventId}`, subscribe)).toBeOK();
+    await expect(
+      await request.put(`${favorites}/${organizerId}`, subscribe),
+    ).toBeOK();
+    // Pause the owner's first SELECT after PostgreSQL acquired its snapshot.
+    // The fixture connection can remove the row while the request is waiting.
+    await db.query(`
+      CREATE POLICY pause_listing ON "UserYoungEventSubscription"
+        AS RESTRICTIVE FOR SELECT TO life_ustc_runtime
+        USING ((SELECT true FROM pg_advisory_xact_lock(2383)));
+      CREATE POLICY pause_listing ON "UserYoungOrganizerSubscription"
+        AS RESTRICTIVE FOR SELECT TO life_ustc_runtime
+        USING ((SELECT true FROM pg_advisory_xact_lock(2383)));
+    `);
+    for (const { path, expected, remove, id } of [
+      {
+        path: events,
+        expected: { youngId: eventId, event: { youngId: eventId } },
+        remove:
+          'DELETE FROM "UserYoungEventSubscription" WHERE "userId"=$1 AND "youngId"=$2',
+        id: eventId,
+      },
+      {
+        path: favorites,
+        expected: { organizerId },
+        remove:
+          'DELETE FROM "UserYoungOrganizerSubscription" WHERE "userId"=$1 AND "organizerId"=$2',
+        id: organizerId,
+      },
+    ]) {
+      const url = `${path}?pageSize=1`;
+      await db.query("SELECT pg_advisory_lock(2383)");
+      const reading = request.get(url);
+      try {
+        await expect
+          .poll(
+            async () =>
+              (
+                await db.query(
+                  `SELECT EXISTS(SELECT FROM pg_locks WHERE locktype='advisory'
+             AND NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid))) AS waiting`,
+                )
+              ).rows[0].waiting,
+          )
+          .toBe(true);
+        expect((await db.query(remove, [user.id, id])).rowCount).toBe(1);
+      } finally {
+        await db.query("SELECT pg_advisory_unlock(2383)");
+      }
+      const result = await reading;
+      await expect(result).toBeOK();
+      expect(await result.json()).toMatchObject({
+        data: [expected],
+        pagination: { total: 1, totalPages: 1 },
+      });
+      expect(await (await request.get(url)).json()).toMatchObject({
+        data: [],
+        pagination: { total: 0, totalPages: 1 },
+      });
+    }
+  } finally {
+    await db.query(`
+      DROP POLICY IF EXISTS pause_listing ON "UserYoungEventSubscription";
+      DROP POLICY IF EXISTS pause_listing ON "UserYoungOrganizerSubscription";
+    `);
+    await db.query(
+      'DELETE FROM "UserYoungEventSubscription" WHERE "youngId"=$1',
+      [eventId],
+    );
+    await db.query(
+      'DELETE FROM "UserYoungOrganizerSubscription" WHERE "organizerId"=$1',
+      [organizerId],
+    );
+    await db.query('DELETE FROM "YoungEvent" WHERE "youngId"=$1', [eventId]);
+    await db.query('DELETE FROM "YoungOrganizer" WHERE id=$1', [organizerId]);
+    await db.end();
+  }
+});

@@ -1,8 +1,8 @@
 import { lockYoungSubscriptionUser } from "@/features/young/server/young-subscription-service";
-import type {
-  NotificationPreference,
+import {
+  type NotificationPreference,
   Prisma,
-  WorkspaceReminder,
+  type WorkspaceReminder,
 } from "@/generated/prisma/client";
 import {
   type ChannelPreference,
@@ -14,6 +14,7 @@ import {
   type ReminderEdit,
 } from "@/lib/api/schemas/workspace-reminders";
 import { withUserDbContext } from "@/lib/db/prisma";
+import { type PageRow, selectPageSql } from "@/lib/db/sql-page";
 import {
   buildPaginatedResponse,
   normalizePagination,
@@ -110,7 +111,9 @@ export async function refreshPersonalReminders(
   await tx.$executeRaw`SELECT public.refresh_personal_reminders(${now}::timestamp)`;
 }
 
-function rule(row: WorkspaceReminder): Reminder {
+type ReminderRow = Omit<WorkspaceReminder, "requestId" | "userId">;
+
+function rule(row: ReminderRow): Reminder {
   return {
     id: row.id,
     version: row.version,
@@ -129,18 +132,25 @@ export function listWorkspaceReminders(
   userId: string,
   input: PaginationInput = {},
 ) {
-  const { page, pageSize, skip } = normalizePagination(input);
+  const pagination = normalizePagination(input);
   return withUserDbContext(userId, async (tx) => {
     await lockYoungSubscriptionUser(tx, userId);
     await refreshPersonalReminders(tx, new Date());
-    const total = await tx.workspaceReminder.count({ where: { userId } });
-    const rows = await tx.workspaceReminder.findMany({
-      where: { userId },
-      orderBy: { id: "asc" },
-      skip,
-      take: pageSize,
-    });
-    return buildPaginatedResponse(rows.map(rule), page, pageSize, total);
+    const rows = await tx.$queryRaw<PageRow<ReminderRow>[]>(
+      selectPageSql(
+        Prisma.sql`SELECT id, version, text, frequency, weekday, "timeOfDay", timezone, "endDate", paused, "nextAt"
+          FROM "WorkspaceReminder" WHERE "userId"=${userId}`,
+        Prisma.sql`p.id`,
+        pagination,
+      ),
+    );
+    const data = rows.flatMap((row) => (row.id === null ? [] : [rule(row)]));
+    return buildPaginatedResponse(
+      data,
+      pagination.page,
+      pagination.pageSize,
+      Number(rows[0].total),
+    );
   });
 }
 

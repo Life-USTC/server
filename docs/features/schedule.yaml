@@ -187,6 +187,8 @@ requirements:
       of both nested relations.
     then:
     - The subscriber sees one physical meeting; the unrelated user sees none.
+    - REST, GraphQL and MCP select the same meetings in date, start time and ID order for
+      equivalent filters. A teacher with several meetings cannot multiply rows or inflate totals.
     - Both nested relations report total three and return all exact public identities and facts across
       pages.
 capabilities:

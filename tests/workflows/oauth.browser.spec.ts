@@ -667,6 +667,57 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
         await database.end();
       }
     });
+    await test.step("compare the signed academic lists with the same owner's REST pages", async () => {
+      for (const [name, key, path] of [
+        ["workspace_schedule_list", "schedules", "schedules?limit=2"],
+        ["workspace_exam_list", "exams", "exams?pageSize=2"],
+        ["workspace_homework_list", "homeworks", "homeworks?pageSize=2"],
+      ] as const) {
+        const [tool, rest] = await Promise.all([
+          client.callTool({
+            name,
+            arguments: { limit: 2, mode: "full", locale: "en-us" },
+          }),
+          page.request.get(`/api/workspace/${path}`),
+        ]);
+        await expect(rest).toBeOK();
+        expect(tool.isError, name).not.toBe(true);
+        const body = await rest.json();
+        const items = body.data ?? body.schedules;
+        expect(items).toHaveLength(2);
+        const expected = z
+          .array(
+            z.object({
+              id: z.union([z.string(), z.number()]),
+              section: z.object({
+                id: z.number(),
+                course: z.object({ id: z.number() }),
+              }),
+            }),
+          )
+          .parse(items);
+        expect(tool.structuredContent, name).toMatchObject({ [key]: expected });
+        if (key === "homeworks") {
+          const list = z.array(
+            z.object({
+              commentCount: z.number(),
+              completionRequired: z.boolean(),
+              description: z.object({ content: z.string() }).nullable(),
+            }),
+          );
+          expect(tool.structuredContent).toMatchObject({
+            homeworks: list.parse(items),
+          });
+          const { homeworks } = z
+            .object({ homeworks: z.array(z.looseObject({})) })
+            .parse(tool.structuredContent);
+          for (const item of homeworks) {
+            for (const field of ["createdBy", "updatedBy", "deletedBy"])
+              expect(item).not.toHaveProperty(field);
+          }
+        }
+      }
+    });
     await test.step("read only the requested subscription term and follow its pagination", async () => {
       const args = { semesterId: 2, limit: 1 };
       const first = await client.callTool({
@@ -679,6 +730,14 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
       });
       expect(first.isError).not.toBe(true);
       expect(second.isError).not.toBe(true);
+      const exhausted = await client.callTool({
+        name: "workspace_subscription_list",
+        arguments: { ...args, page: 3, mode: "full" },
+      });
+      expect(exhausted.structuredContent).toMatchObject({
+        sections: [],
+        pagination: { page: 3, pageSize: 1, total: 2, totalPages: 2 },
+      });
       expect(first.structuredContent).toMatchObject({
         pagination: { page: 1, pageSize: 1, total: 2, totalPages: 2 },
         sections: [{ semester: { id: 2 }, kind: expect.any(String) }],

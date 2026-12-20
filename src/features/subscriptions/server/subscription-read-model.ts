@@ -1,8 +1,11 @@
 export {
   getCalendarSubscriptionUrl,
   getUserCalendarSubscription,
-  getUserSectionSubscriptionStatusForSection,
 } from "./subscription-calendar-read-model";
+export {
+  listSubscribedExamPage,
+  listSubscribedExams,
+} from "./subscription-exam-page";
 export { listSubscribedHomeworkPage } from "./subscription-homework-page";
 export {
   getHomeworksTabData,
@@ -16,15 +19,16 @@ export {
   type SectionOption,
 } from "./subscription-read-model-shared";
 export {
+  listCalendarExams,
+  listCalendarSchedules,
+  type SubscribedSectionContext,
+} from "./subscription-schedule-exam-read-model";
+export {
   buildSubscribedScheduleEntryDto,
-  listSubscribedExamPage,
-  listSubscribedExams,
   listSubscribedSchedulePage,
   listSubscribedSchedules,
-  type SubscribedSectionContext,
   toSubscribedScheduleEntryDto,
-} from "./subscription-schedule-exam-read-model";
-export { listSubscribedSectionPage } from "./subscription-section-page";
+} from "./subscription-schedule-page";
 export {
   getSubscriptionsTabData,
   type SubscriptionsTabData,
