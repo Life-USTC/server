@@ -35,6 +35,7 @@ import {
 } from "@/features/section-detail/lib/section-detail-homework-state";
 import {
   isSectionDetailTab,
+  legacySectionTableTarget,
   sectionDetailNavigationTabs,
   sectionTableAnchor,
 } from "@/features/section-detail/lib/section-detail-tab";
@@ -150,11 +151,6 @@ async function selectHomework(homework: SectionHomework) {
     if (requestId !== homeworkDetailRequest) return;
     toast.error(sectionCopy.operationFailed);
   }
-}
-
-function scrollToFocusedHomework() {
-  if (data.focusedHomeworkId == null) return;
-  document.getElementById("homework")?.scrollIntoView({ behavior: "smooth" });
 }
 
 function yesNo(value: boolean | null | undefined) {
@@ -334,24 +330,35 @@ onMount(() => {
     personalFailed = $shellViewer.status === "error";
     personalLoading = !personalFailed;
   }
-  const initialHash = page.url.hash;
-  let disposed = false;
-  void (async () => {
-    await personal;
-    await tick();
-    if (disposed || initialHash !== page.url.hash) return;
-    scrollToFocusedHomework();
-    // Personal assignments can move section facts and discussion below the fold.
-    const anchor = initialHash.slice(1);
-    if (
-      !data.focusedHomeworkId &&
-      (sectionTableAnchor(initialHash) || isSectionDetailTab(anchor))
-    ) {
-      document.getElementById(anchor)?.scrollIntoView();
+  // Assignments move the tables below the timeline. Realign an incoming link
+  // once, unless the reader has already started navigating the page.
+  const hash = page.url.hash;
+  const anchor = data.focusedHomeworkId
+    ? "homework"
+    : (legacySectionTableTarget(page.url) ?? hash.slice(1));
+  const pendingScroll = new AbortController();
+  const cancelScroll = () => pendingScroll.abort();
+  if (sectionTableAnchor(hash) || isSectionDetailTab(anchor)) {
+    for (const event of ["wheel", "touchmove", "pointerdown", "keydown"]) {
+      window.addEventListener(event, cancelScroll, {
+        capture: true,
+        passive: true,
+        signal: pendingScroll.signal,
+      });
     }
-  })();
+    void (async () => {
+      await personal;
+      await tick();
+      if (pendingScroll.signal.aborted) return;
+      cancelScroll();
+      if (hash !== page.url.hash) return;
+      document.getElementById(anchor)?.scrollIntoView({
+        behavior: data.focusedHomeworkId ? "smooth" : "auto",
+      });
+    })();
+  }
   return () => {
-    disposed = true;
+    cancelScroll();
     personalAbortController?.abort();
     homeworkDetailRequest += 1;
     clearClipboardTimer();

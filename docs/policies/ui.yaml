@@ -5,13 +5,13 @@ requirements:
 - id: ui.layout-principles-1
   category: presentation
   topic: layout-principles
-  rule: Course and teacher introductions, descriptions and comments occupy the main reading column. Teaching sections put the agenda first, followed by the course information and discussion.
+  rule: Course and teacher introductions, descriptions and comments occupy the main reading column. Teaching sections keep the complete agenda in the main column and group course information and discussion in a sidebar.
   acceptance:
     given: Public course, section, and teacher details have introductions and comments; the section also has
       homework.
     when: An anonymous browser opens each detail at 1280 pixels and measures each selected page within the content frame.
     then:
-    - The teaching section presents its agenda, course information and discussion in one column.
+    - The teaching section shows the timeline, exams, homework and class schedule in order. Course information and discussion sit to their right when space allows.
     - Course and teacher detail keep their introductions, descriptions and comments in the main column.
 - id: ui.layout-principles-2
   category: presentation
@@ -33,7 +33,7 @@ requirements:
     then:
     - Mobile visitors see the selected page immediately below the header without horizontal document overflow.
     - Course level/category and teacher department/title appear within More details. A section retains its teacher links and shows the campus in its introduction summary.
-    - Desktop keeps the selected page in one content frame. Section context follows the agenda at every width.
+    - Desktop keeps the selected page in one content frame. The section sidebar moves beside the agenda when the frame can accommodate both columns.
 - id: ui.missing-catalog-details
   category: consistency
   topic: layout-principles
@@ -58,7 +58,7 @@ requirements:
     given: Public course, teacher and section details render with the shell sidebar expanded.
     when: Visitors open a detail page at mobile and desktop widths.
     then:
-    - The selected page fills the content frame. The schedule table can scroll within its container on narrow screens.
+    - The selected page fills the content frame. On narrow screens the section sidebar follows the agenda and the schedule table can scroll within its container.
 - id: ui.layout-principles-4
   category: presentation
   topic: layout-principles
@@ -410,7 +410,8 @@ requirements:
     given: Isolated course, teacher and section details have descriptions and their applicable reading sections.
     when: Mobile and desktop browsers select each detail tab in the sidebar.
     then:
-    - Only the selected page content is mounted. The URL path and current sidebar link identify it.
+    - Course and teacher details mount only the selected page. The URL path and current sidebar link identify it.
+    - Teaching section links scroll within the current page and keep all four destinations mounted.
 - id: ui.detail-two-column-stream-2
   category: presentation
   topic: detail-two-column-stream
@@ -429,7 +430,7 @@ requirements:
     given: A teaching section has a timeline and tables for exams, homework and classes.
     when: The browser loads the detail at 1280 and 390 pixels and reads the section navigation links.
     then:
-    - The same links appear in the declared order on desktop and mobile and reach their destinations on the section page.
+    - The same links appear in the declared order on desktop and mobile. Each scrolls to its destination without replacing the other sections.
   applies_to:
   - detail-two-column-stream
 - id: ui.detail-two-column-stream-3
@@ -459,7 +460,7 @@ requirements:
   rule: Catalog detail information regions contain feature-specific structured facts. Section detail includes
     teacher links, with subscription and calendar actions reachable in the desktop header and mobile fixed action bar.
     Course and teacher pages do not offer section-specific actions before a section is selected.
-  rationale: The section combines its agenda, materials, teaching and assessment facts, enrollment, related sections and discussion in one reading column.
+  rationale: The desktop information sidebar keeps materials, teachers, related sections and discussion beside the agenda. On narrow screens the same information follows the agenda.
     Section primary actions stay in the header or fixed mobile bar so they remain reachable throughout the page.
   acceptance:
     given: Isolated catalog fixtures contain course classifications, teacher contact and affiliation facts, section counts and an authenticated viewer.

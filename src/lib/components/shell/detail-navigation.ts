@@ -7,6 +7,7 @@ import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import { catalogDetailTabs } from "@/features/catalog/lib/catalog-detail-tab";
 import {
   isSectionDetailTab,
+  legacySectionTableTarget,
   sectionDetailNavigationTabs,
   sectionTableAnchor,
 } from "@/features/section-detail/lib/section-detail-tab";
@@ -58,9 +59,7 @@ export function activeDetailTab(
       sectionTableAnchor(url.hash) ??
       (url.searchParams?.get("homeworkId")
         ? "homework"
-        : url.searchParams?.get("view") === "table"
-          ? "schedule"
-          : "timeline")
+        : (legacySectionTableTarget(url) ?? "timeline"))
     );
   }
   const segment = url.pathname.split("/")[4];

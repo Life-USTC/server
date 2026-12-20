@@ -7,6 +7,16 @@ export const sectionDetailNavigationTabs = [
   "schedule",
 ] as const;
 
+// Old view links opened the first table or the homework list. Explicit anchors win.
+export function legacySectionTableTarget(url: {
+  hash?: string;
+  searchParams?: Pick<URLSearchParams, "get">;
+}) {
+  if (url.hash && url.hash !== "#arrangements") return null;
+  if (url.searchParams?.get("homeworkView") === "list") return "homework";
+  return url.searchParams?.get("view") === "table" ? "exams" : null;
+}
+
 export function sectionTableAnchor(hash?: string) {
   if (hash === "#homework") return "homework";
   if (hash === "#exams" || hash?.startsWith("#exam-")) return "exams";

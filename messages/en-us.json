@@ -2125,7 +2125,6 @@
   },
   "sectionDetail": {
     "agendaTitle": "Class activities",
-    "agendaTable": "All tables",
     "timelineWeekLabels": {
       "current": "This {weekday}",
       "next": "Next {weekday}"
@@ -2241,7 +2240,6 @@
     "homeworkHeading": "Section homework",
     "loadingHomework": "Loading assignments…",
     "personalLoadFailed": "Couldn't load homework or favorite status",
-    "homeworkView": "Homework view",
     "cardsView": "Cards",
     "listView": "List",
     "title": "Title",
