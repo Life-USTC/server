@@ -182,6 +182,15 @@
     "homework": "作业",
     "todo": "待办"
   },
+  "examCalendar": {
+    "title": "全校考试日历",
+    "description": "按日期查看全校已公布的考试课程和时间。",
+    "count": "{count} 场考试",
+    "single": "1 场考试",
+    "sections": "{count} 个班级",
+    "empty": "当天暂无已公布的考试安排",
+    "emptyMonth": "本月暂无已公布的考试安排"
+  },
   "roomMap": {
     "unknownCampus": "未记录校区",
     "title": "教室位置",
@@ -3679,6 +3688,9 @@
       "frequency": "重复频率",
       "daily": "每天",
       "weekly": "每周",
+      "cronExpression": "Cron 表达式",
+      "cronHelp": "依次填写分、时、日、月、星期。30 8 * * 1-5 表示周一至周五 08:30。",
+      "cronInvalid": "请输入有效的五段式 Cron，星期日用 0 或 7。",
       "weekday": "星期",
       "days": ["周日", "周一", "周二", "周三", "周四", "周五", "周六"],
       "time": "提醒时间",
@@ -3689,7 +3701,7 @@
       "until": "截止",
       "next": "下次提醒",
       "empty": "还没有周期提醒",
-      "hint": "按所选时区每天或每周提醒。消息中心保留最近 30 天的记录。",
+      "hint": "可选每天、每周或 Cron，按所选时区提醒。消息中心保留最近 30 天的记录。",
       "qqOff": "QQ 周期提醒已关闭。",
       "inboxOff": "站内周期提醒已关闭。",
       "settings": "通知设置",

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cronMaxLength } from "@/features/workspace/lib/reminder-cron";
 import {
   createPaginatedSchema,
   dateTimeSchema,
@@ -48,6 +49,8 @@ export const weatherReminderSchema = z.strictObject({
 });
 export type WeatherSettings = z.infer<typeof weatherReminderSchema>;
 
+export const reminderMediaType = "application/vnd.life-ustc.reminders+json";
+const localClock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const reminderFields = {
   text: z
     .string()
@@ -55,9 +58,10 @@ export const reminderFields = {
     .min(1)
     .max(500)
     .regex(/^[^\0]+$/u),
-  frequency: z.enum(["daily", "weekly"]),
+  frequency: z.enum(["daily", "weekly", "cron"]),
+  cronExpression: z.string().min(1).max(cronMaxLength).optional(),
   weekday: z.number().int().min(0).max(6).nullable(),
-  timeOfDay: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  timeOfDay: localClock.optional(),
   timezone: z
     .string()
     .min(1)
@@ -77,6 +81,7 @@ export const updateReminderInput = z.strictObject({
 export const deleteReminderInput = z.strictObject({ id: ruleId, version });
 export const reminderSchema = z.strictObject({
   ...reminderFields,
+  timeOfDay: localClock,
   id: ruleId,
   version,
   nextAt: dateTimeSchema.nullable(),

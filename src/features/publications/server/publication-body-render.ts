@@ -8,6 +8,7 @@ import {
   type PublicationWithAttachments,
   publicationAttachments,
 } from "./publication-attachments";
+import { publicationTextHash } from "./publication-ingestion-keys";
 import { remarkPublicationTables } from "./publication-markdown-tables";
 import type { PublicPublicationImage } from "./publication-public-read-service";
 import { archivedTables, formatPublicationTables } from "./publication-tables";
@@ -92,11 +93,15 @@ export async function presentPublicationBody(
 ) {
   const html = markdown ? renderPublicationBody(markdown) : "";
   const tables = html.includes("<table");
-  const captions =
+  const annotateImages =
+    images.length > 0 &&
     html.includes("<img") &&
-    images.some(({ altText, title, caption }) => altText || title || caption);
+    (html.includes("<a ") ||
+      images.some(
+        ({ altText, title, caption }) => altText || title || caption,
+      ));
   const assets = publication.objects.some(({ kind }) => kind === "asset");
-  if (!tables && !captions && !assets)
+  if (!tables && !annotateImages && !assets)
     return { html, objects: publication.objects };
   const tree = fragments.parse(html);
   if (tables) {
@@ -113,13 +118,14 @@ export async function presentPublicationBody(
       : [];
     formatPublicationTables(tree, originals);
   }
-  if (captions) annotatePublicationImages(tree, images);
   const attachments = publicationAttachments(publication, tree);
   if (markdown && attachments.length) rememberNames(publication, attachments);
   for (const { anchors, filename, url } of attachments) {
     for (const anchor of anchors)
       linkPublicationAttachment(anchor, filename, url);
   }
+  if (annotateImages)
+    annotatePublicationImages(tree, images, publicationTextHash);
   let index = 0;
   const objects = publication.objects.map((object) => {
     if (object.kind !== "asset") return object;

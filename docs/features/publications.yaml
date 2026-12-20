@@ -193,7 +193,9 @@ requirements:
       order. A layout wrapper can yield paragraphs and complete nested rows. A schedule with one group per
       named column retains the association with its heading. Escaped pipes and code stay literal.
     - Source URLs and crawler-verified aliases for the same public file use its article download URL.
-      Other links keep their destination. Private revision metadata is never returned.
+      A link containing only a registered image opens the public image when its target matches the exact
+      source URL of that image. Different renditions, links containing text and other links keep their
+      destination. Private revision metadata is never returned.
     - List rows do not include rendered bodies.
 - id: publications.markdown-presentation
   category: presentation
@@ -345,6 +347,9 @@ requirements:
       Exercise the same-host endpoint with a hostname mismatch and with same-host and cross-host redirects.
     then:
     - Failure creates no archive; success stores exact bytes/type.
+    - The first read of an unverified archive checks its signature even for a matching ETag. A valid
+      image with the wrong type is returned with corrected headers and repaired using its previous ETag.
+      A non-image cannot yield a cache hit or 304.
     - Oversized bodies report response_too_large, non-raster origin data reports content_type, and
       unsuccessful origin HTTP responses report upstream_status with the upstream status.
     - An authenticated archive request that receives origin 429 returns a numeric Retry-After. A longer
@@ -791,7 +796,11 @@ requirements:
     then:
     - Both records appear once across paginated results; intersecting filters return only the matching
       notice.
-    - 21 repetitions of one source remain valid;20 unique sources succeed and21 unique sources return400.
+    - 21 repetitions of one source remain valid. 20 unique sources succeed and 21 unique sources return 400.
+    - Plain and category pages report exact totals even after the last page. Use the effective publication
+      type and exclude deleted, missing, withdrawn and non-public current revisions. Source-directory
+      eligibility does not restrict these totals. A type change alone immediately moves a visible article
+      between the news and notice totals.
 - id: publications.filter-draft-toolbar
   category: presentation
   rule: News filters use search, common type, More source/organization/fold fields, and URL-applied chips in that order. These controls share one native GET draft, one Apply and adjacent Reset. Type edits and closing More do not submit or discard the draft. Pending and superseded responses preserve newer edits; explicit Reset, history and unrelated navigation initialize the target URL state.

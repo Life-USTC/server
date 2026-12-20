@@ -5,16 +5,29 @@ import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import type { PublicPublicationImage } from "../server/publication-public-read-service";
 
-/** Add plain-text revision metadata after the shared Markdown sanitizer. */
+/** Apply revision-specific labels and photo links after the shared sanitizer. */
 export function annotatePublicationImages(
   tree: Root,
   images: PublicPublicationImage[],
+  imageIdForUrl: (url: string) => string,
 ) {
   const byUrl = new Map(images.map((image) => [image.url, image]));
   visit(tree, "element", (node: Element, index, parent) => {
     if (node.tagName === "img") {
       const metadata = byUrl.get(String(node.properties.src ?? ""));
       if (!metadata) return;
+      // Only a link to this exact photograph can be opened from the archive.
+      // A different rendition or a link with its own label can mean something else.
+      if (
+        parent?.type === "element" &&
+        parent.tagName === "a" &&
+        parent.children.length === 1 &&
+        typeof parent.properties.href === "string" &&
+        /^https?:\/\//i.test(parent.properties.href) &&
+        imageIdForUrl(parent.properties.href) === metadata.id
+      ) {
+        parent.properties.href = metadata.url;
+      }
       if (metadata.altText) node.properties.alt = metadata.altText;
       if (metadata.title) node.properties.title = metadata.title;
     }

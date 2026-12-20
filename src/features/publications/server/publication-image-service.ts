@@ -541,6 +541,7 @@ export async function getPublicationImageResponse(input: {
     key,
     input.request,
     PUBLICATION_IMAGE_CACHE_HEADERS,
+    input.defer,
   );
   if ("response" in cached) return cached.response;
 

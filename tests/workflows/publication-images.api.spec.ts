@@ -754,6 +754,7 @@ test("archive a publication image, revalidate it and remove it in a new revision
   const revalidated = await request.get(imagePath, conditional);
   expect(revalidated.status()).toBe(304);
   expect(revalidated.headers().etag).toBe(etag);
+  expect(revalidated.headers()["content-type"]).toBe("image/png");
   for (const condition of ["*", `"older", W/${etag}`]) {
     const unchanged = await request.get(imagePath, {
       headers: { "If-None-Match": condition },

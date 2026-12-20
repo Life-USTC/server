@@ -13006,11 +13006,16 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "Request application/vnd.life-ustc.reminders+json in Accept for schedules including cron. The original representation only supports daily and weekly rules.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/workspaceReminderPage"
+                }
+              },
+              "application/vnd.life-ustc.reminders+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scheduledReminderPage"
                 }
               }
             }
@@ -13061,16 +13066,26 @@
               "schema": {
                 "$ref": "#/components/schemas/workspaceReminderCreateInput"
               }
+            },
+            "application/vnd.life-ustc.reminders+json": {
+              "schema": {
+                "$ref": "#/components/schemas/scheduledReminderCreateInput"
+              }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "Request application/vnd.life-ustc.reminders+json in Accept for schedules including cron. The original representation only supports daily and weekly rules.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/workspaceReminderSchema"
+                }
+              },
+              "application/vnd.life-ustc.reminders+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scheduledReminder"
                 }
               }
             }
@@ -13124,7 +13139,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Use application/vnd.life-ustc.reminders+json for cron schedules. Use frequency cron, null weekday and a five-field cronExpression instead of timeOfDay."
       }
     },
     "/api/workspace/reminders/{id}": {
@@ -13165,16 +13181,26 @@
               "schema": {
                 "$ref": "#/components/schemas/workspaceReminderUpdateInput"
               }
+            },
+            "application/vnd.life-ustc.reminders+json": {
+              "schema": {
+                "$ref": "#/components/schemas/scheduledReminderUpdateInput"
+              }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "Request application/vnd.life-ustc.reminders+json in Accept for schedules including cron. The original representation only supports daily and weekly rules.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/workspaceReminderSchema"
+                }
+              },
+              "application/vnd.life-ustc.reminders+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scheduledReminder"
                 }
               }
             }
@@ -13238,7 +13264,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Use application/vnd.life-ustc.reminders+json for cron schedules. Use frequency cron, null weekday and a five-field cronExpression instead of timeOfDay."
       },
       "delete": {
         "operationId": "deleteWorkspaceReminder",
@@ -13351,7 +13378,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Send application/vnd.life-ustc.reminders+json in Accept when deleting a cron rule. Existing versions and ownership checks apply."
       }
     },
     "/api/catalog/bus/calendar": {
@@ -49999,6 +50027,264 @@
         "required": [
           "data",
           "pagination"
+        ],
+        "additionalProperties": false
+      },
+      "scheduledReminderFrequency": {
+        "type": "string",
+        "enum": [
+          "daily",
+          "weekly",
+          "cron"
+        ]
+      },
+      "scheduledReminder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "frequency": {
+            "$ref": "#/components/schemas/scheduledReminderFrequency"
+          },
+          "weekday": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 6,
+            "nullable": true,
+            "description": "Sunday is 0. Required for weekly rules. Null for daily and cron rules."
+          },
+          "timeOfDay": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "description": "Local HH:MM. For cron this is the first selected clock on a matching day."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA time zone, for example Asia/Shanghai.",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "endDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "description": "Inclusive local date. Null means no end date."
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "nextAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "cronExpression": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Only for frequency cron. Five fields: minute, hour, day of month, month and day of week. Example: 30 8 * * 1-5."
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "text",
+          "frequency",
+          "weekday",
+          "timeOfDay",
+          "timezone",
+          "endDate",
+          "paused",
+          "nextAt"
+        ],
+        "additionalProperties": false
+      },
+      "scheduledReminderPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/scheduledReminder"
+            }
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "page": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "pageSize": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "total": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "totalPages": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "page",
+              "pageSize",
+              "total",
+              "totalPages"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "additionalProperties": false
+      },
+      "scheduledReminderCreateInput": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "frequency": {
+            "$ref": "#/components/schemas/scheduledReminderFrequency"
+          },
+          "weekday": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 6,
+            "nullable": true,
+            "description": "Sunday is 0. Required for weekly rules. Null for daily and cron rules."
+          },
+          "timeOfDay": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "description": "Required for daily and weekly rules. Omit for cron."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA time zone, for example Asia/Shanghai.",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "endDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "description": "Inclusive local date. Null means no end date."
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A client UUID. Reuse for the same creation request on retry."
+          },
+          "cronExpression": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Only for frequency cron. Five fields: minute, hour, day of month, month and day of week. Example: 30 8 * * 1-5."
+          }
+        },
+        "required": [
+          "text",
+          "frequency",
+          "weekday",
+          "timezone",
+          "endDate",
+          "paused",
+          "requestId"
+        ],
+        "additionalProperties": false
+      },
+      "scheduledReminderUpdateInput": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "frequency": {
+            "$ref": "#/components/schemas/scheduledReminderFrequency"
+          },
+          "weekday": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 6,
+            "nullable": true,
+            "description": "Sunday is 0. Required for weekly rules. Null for daily and cron rules."
+          },
+          "timeOfDay": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "description": "Required for daily and weekly rules. Omit for cron."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA time zone, for example Asia/Shanghai.",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "endDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "description": "Inclusive local date. Null means no end date."
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "cronExpression": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Only for frequency cron. Five fields: minute, hour, day of month, month and day of week. Example: 30 8 * * 1-5."
+          }
+        },
+        "required": [
+          "text",
+          "frequency",
+          "weekday",
+          "timezone",
+          "endDate",
+          "paused",
+          "version"
         ],
         "additionalProperties": false
       },

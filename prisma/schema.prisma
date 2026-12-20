@@ -1176,6 +1176,7 @@ model PublicationSourceCount {
   sourceId   String @id
   candidates BigInt
   dated      BigInt
+  news       BigInt
 }
 
 model Publication {
@@ -2446,6 +2447,7 @@ model WorkspaceReminder {
   frequency   String
   weekday     Int?
   timeOfDay   String
+  cron        Json?
   timezone    String
   endDate     DateTime? @db.Date
   paused      Boolean @default(false)

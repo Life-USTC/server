@@ -140,7 +140,24 @@ test("a user can manage private reminders and opt in to QQ without changing the 
     await expect(panel).toContainText("Updated via QQ");
     await button("Edit").click();
     await text.fill("Review drafts");
+    await panel.getByText("Cron", { exact: true }).click();
+    const cron = panel.getByLabel("Cron expression");
+    await cron.fill("61 8 * * 1-5");
+    await expect(panel).toContainText("valid five-field cron");
+    await expect(button("Save")).toBeDisabled();
+    await cron.fill("30 8,17 * * MON-FRI");
+    await noOverflow();
     await button("Save").click();
+    await expect(panel).toContainText("30 8,17 * * MON-FRI");
+    await expect(panel).toContainText("Next");
+    await button("Pause").click();
+    await button("Resume").click();
+    await button("Edit").click();
+    await expect(cron).toHaveValue("30 8,17 * * MON-FRI");
+    await cron.fill("0 9 * * 1-5");
+    await button("Save").click();
+    await expect(panel).toContainText("0 9 * * 1-5");
+    await noOverflow();
     await expect(
       panel.getByRole("heading", { name: "Review drafts" }),
     ).toBeVisible();
