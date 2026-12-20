@@ -739,10 +739,11 @@ requirements:
     given: A visitor opens a filtered selection or a former workspace subscriptions address.
     when: The visitor changes grouping, follows a result to detail and returns.
     then:
-    - Former subscription links open joined sections, tracked events or followed organizers as appropriate. These links never create bookmarks.
+    - Links to favorites use list=saved. The calendar opens /catalog/sections?list=saved directly. Opening the personal feed from a class also sets calendarLink=1.
+    - Old joined and following links open saved sections and organizers. Old tracked links also include events from saved organizers. Opening a link never changes a favorite.
     - Browser Back restores the directory filters, grouping and reading position for the same viewer. Breadcrumbs link to the owning directory even on direct visits. Detail pages omit a separate return row, including for search results and news links with list context.
-    - Clearing filters preserves the selection and grouping. A role filter applies only to joined sections, including a joined section source on teachers.
-    - Incompatible or conflicting personal selections fail closed. Pinned websites and followed organizers have their own names and actions.
+    - Clearing filters preserves the selection and grouping. A role filter applies only to saved sections, including sections.list=saved when browsing teachers.
+    - Incompatible or conflicting personal selections fail closed. Organizers use the same star as other favorites. Websites retain their pin action.
 - id: ui.shell-layout-3
   category: presentation
   topic: shell-layout
@@ -769,7 +770,7 @@ requirements:
 - id: ui.shell-feature-hub
   category: presentation
   topic: shell-layout
-  rule: The searchable Home directory keeps its role-aware inventory. My classes, My activities and All bookmarks open the corresponding directories. The public /campus landing includes only public content for every viewer. Search, legacy links and help remain discoverable.
+  rule: The searchable Home directory keeps its role-aware inventory. My sections, My events and All saved items open the corresponding saved views. The public /campus landing includes only public content for every viewer. Search, legacy links and help remain discoverable.
   acceptance:
     given: Anonymous, ordinary and administrator viewers use Chinese and English on desktop and mobile.
     when: They open the feature hub, search, clear and use its links and the sidebar.

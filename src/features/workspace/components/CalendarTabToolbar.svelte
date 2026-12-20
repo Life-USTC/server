@@ -4,6 +4,7 @@ import MoreActionsMenu from "#lib/components/MoreActionsMenu.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
 import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-types";
+import { savedEventsPath } from "@/lib/navigation/directory";
 import { addCampusMonths, formatCampusDate } from "@/lib/time/campus-date";
 import PersonalCalendarLinkButton from "./PersonalCalendarLinkButton.svelte";
 
@@ -21,7 +22,6 @@ let {
   selectDay: (date: string) => void;
 } = $props();
 
-const activitiesManageHref = "/catalog/young-events?list=saved";
 const copy = $derived(signedData.copy);
 const canOpenFeed = $derived(
   signedData.calendarLinkState || signedData.calendarSubscriptionUrl,
@@ -55,7 +55,7 @@ let personalCalendarLink = $state<PersonalCalendarLinkButton>();
         <DropdownMenu.Group>
           <DropdownMenu.Item>
             {#snippet render({ props })}
-              <a {...props} href={activitiesManageHref}>{copy.youngEvents.workspace.manage}</a>
+              <a {...props} href={savedEventsPath}>{copy.youngEvents.workspace.manage}</a>
             {/snippet}
           </DropdownMenu.Item>
           {#if canOpenFeed}
@@ -68,7 +68,7 @@ let personalCalendarLink = $state<PersonalCalendarLinkButton>();
     </div>
   </div>
   <div class="hidden items-center gap-2 xl:flex">
-    <Button href={activitiesManageHref} variant="outline">{copy.youngEvents.workspace.manage}</Button>
+    <Button href={savedEventsPath} variant="outline">{copy.youngEvents.workspace.manage}</Button>
     {#if canOpenFeed}
       <PersonalCalendarLinkButton
         recoveryCopy={copy.subscriptions.calendarRecovery}

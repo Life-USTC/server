@@ -21,6 +21,7 @@ import {
   type PageRow,
 } from "@/lib/db/sql-page";
 import { containsSql, escapeLikePattern } from "@/lib/db/sql-table-filter";
+import { savedOrganizersPath } from "@/lib/navigation/directory";
 import {
   type FeatureScopeRequirement,
   hasRequiredFeatureScope,
@@ -399,7 +400,7 @@ export function listSavedItems(
         subtitle: row.subtitle || null,
         path: row.available
           ? savedTargetPath(target)
-          : `/catalog/young-organizers?list=saved&search=${encodeURIComponent(row.id)}`,
+          : `${savedOrganizersPath}&search=${encodeURIComponent(row.id)}`,
         savedAt: formatShanghaiTimestamp(row.savedAt),
       };
     });

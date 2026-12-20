@@ -6,6 +6,7 @@ import Presentation from "@lucide/svelte/icons/presentation";
 import ShieldCheck from "@lucide/svelte/icons/shield-check";
 import Smartphone from "@lucide/svelte/icons/smartphone";
 import { Button } from "#lib/components/ui/button/index.js";
+import { savedSectionsPath } from "@/lib/navigation/directory";
 import type { WelcomeCopy } from "./welcome-component-types";
 
 let {
@@ -20,7 +21,7 @@ let {
 
 const guides = $derived([
   {
-    href: "/catalog/sections?list=saved",
+    href: savedSectionsPath,
     icon: Presentation,
     title: welcomeCopy.guideWorkspaceTitle,
     description: welcomeCopy.guideWorkspaceDescription,
