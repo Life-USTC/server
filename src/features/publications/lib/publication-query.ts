@@ -25,6 +25,7 @@ type Focus = "application" | "results" | "schedule";
 export type PublicationQuery = {
   topics: NoticeTopic[];
   text: string;
+  award?: string;
   type?: "news" | "notice";
   period?: PublicationPeriod;
   focus?: Focus;
@@ -118,6 +119,12 @@ const kinds = new Map<string, "notice" | "news">([
   ["notice", "notice"],
   ["news", "news"],
 ]);
+// Only after known words have been read, keep a short award name whole.
+// This distinguishes 国家奖学金 from 国家励志奖学金 without a list of donors.
+const namedAward = /^(?:郭奖|[\p{Script=Han}·]{1,16}?奖学金)/u;
+// A year can qualify an award or a cohort, independently of publication.
+const yearPrefix = /^(?:19|20)\d{2}(?:年度?|学年|级)?(?=[\p{Script=Han}]|$)/u;
+const semesters = new Set(["春季", "夏季", "秋季", "冬季"]);
 const actions = new Map<string, Focus>([
   ...[
     "申请",
@@ -127,7 +134,10 @@ const actions = new Map<string, Focus>([
     "能报",
     "可报",
     "申请截止",
+    "申请截止日期",
     "报名截止",
+    "报名截止日期",
+    "什么时候截止",
     "applications",
   ].map((word) => [word, "application"] as const),
   ...[
@@ -136,7 +146,6 @@ const actions = new Map<string, Focus>([
     "评选结果",
     "初评结果",
     "评审结果",
-    "评选公示",
     "获奖名单",
     "评选名单",
     "申请结果",
@@ -150,6 +159,8 @@ const actions = new Map<string, Focus>([
     "运行安排",
     "运行时间",
     "调整",
+    "有变化",
+    "有变动",
     "开放时间",
     "开放安排",
     "几点开门",
@@ -174,6 +185,7 @@ const actions = new Map<string, Focus>([
 // term, so “本科生院” and “新闻发布会” never turn into broad topic queries.
 const vocabulary = [
   ...subjects.keys(),
+  ...semesters,
   ...periods.keys(),
   ...kinds.keys(),
   ...actions.keys(),
@@ -215,6 +227,7 @@ const vocabulary = [
   "需要",
   "开通",
   "什么时候",
+  "是什么时候",
   "时间",
   "安排",
   "情况",
@@ -225,9 +238,20 @@ function readWord(word: string) {
   // A press conference is an event, even though 新闻 + 发布 + 会 are
   // individually valid parts of a question.
   if (word.includes("新闻发布会")) return;
+  word = word
+    .replace(/(?:面向|针对)(?=本科生|研究生|硕士生|博士生)/gu, "")
+    .replace(/(?<=春季|夏季|秋季|冬季)学期/u, "")
+    .replace(/(?<=调整|变化|变动)的?消息$/u, "")
+    .replace(
+      /^在哪(?:里|儿)?(?:查看|查询|看|查)|在哪(?:里|儿)?(?:查看|查询|看|查)$/u,
+      "",
+    );
   const tokens: string[] = [];
   while (word) {
-    const token = vocabulary.find((candidate) => word.startsWith(candidate));
+    const token =
+      vocabulary.find((candidate) => word.startsWith(candidate)) ??
+      word.match(yearPrefix)?.[0] ??
+      word.match(namedAward)?.[0];
     if (!token) return;
     tokens.push(token);
     word = word.slice(token.length);
@@ -290,17 +314,17 @@ export function publicationQuery(
   const words = normalized
     .replace(englishPhrase, (match) => englishPhrases.get(match) ?? match)
     .replace(/\bfor (?=undergraduates?\b)/gu, "")
+    .replace(/((?:19|20)\d{2}) +年/gu, "$1年")
     .split(/[\s,、]+/u)
     .filter(Boolean);
   for (const raw of words) {
-    // An admission or award year can differ from the date of the post.
-    const year = raw.match(/^(?:19|20)\d{2}年?(?=[\u4e00-\u9fff])/u);
-    const word = raw.slice(year?.[0].length ?? 0);
-    let tokens = readWord(word);
+    let tokens = readWord(raw);
     if (!tokens) {
-      const frame = framedSubject(word);
+      const year = raw.match(yearPrefix)?.[0];
+      const frame = framedSubject(raw.slice(year?.length ?? 0));
       if (frame) {
         framed = true;
+        if (year) literal.push(year);
         literal.push(frame.subject);
         tokens = [frame.period, frame.suffix].filter((token): token is string =>
           Boolean(token),
@@ -311,10 +335,18 @@ export function publicationQuery(
       literal.push(raw);
       continue;
     }
-    if (year) literal.push(year[0]);
     for (const token of tokens) {
+      // 评选 invites applications, but 评选…公示 announces the outcome.
+      if (token === "评选" && tokens.includes("公示")) continue;
       if (token === "时间" || token === "安排") asksTime = true;
-      const subject = subjects.get(token);
+      const award = namedAward.test(token);
+      if (award) {
+        if (parsed.award && parsed.award !== token) return;
+        parsed.award = token;
+      }
+      if (award || semesters.has(token) || yearPrefix.test(token))
+        literal.push(token);
+      const subject = award ? "奖学金" : subjects.get(token);
       const period = periods.get(token);
       const type = kinds.get(token);
       const focus = actions.get(token);
@@ -335,7 +367,11 @@ export function publicationQuery(
     }
   }
   if (parsed.topics.length + new Set(literal).size > SEARCH_TERM_LIMIT) return;
-  if (asksTime && !parsed.focus && parsed.topics.includes("校车"))
+  if (
+    asksTime &&
+    !parsed.focus &&
+    parsed.topics.some((topic) => topic === "校车" || topic === "选课")
+  )
     parsed.focus = "schedule";
   if (parsed.focus && !parsed.type && (parsed.topics.length || framed))
     parsed.type = "notice";
@@ -351,4 +387,18 @@ export function publicationQuery(
     parsed.focus = undefined;
   }
   return parsed;
+}
+
+/** A future departure is a reason to offer the timetable. It is never
+ * a reason to remove the date from an article search. */
+export function asksForShuttleTimetable(
+  query: string,
+  intent: PublicationQuery | undefined,
+) {
+  if (!publicSearchTerms(query).length) return false;
+  const future = searchQuestionText(query).match(
+    /^(?:明天|明日|后天|下周|下星期)的?(.+)$/u,
+  );
+  const route = future ? publicationQuery(future[1]) : intent;
+  return route?.focus === "schedule" && route.topics.includes("校车");
 }

@@ -101,7 +101,8 @@ requirements:
     - Keyboard activation opens the current article. The group links to the folded list with the
       question intact. Following a suggested topic requires the reader's confirmation.
     - A recognized article question can open the list even with no matches. Shuttle schedule
-      questions also link to the timetable so readers can check actual departures.
+      questions such as 高新校区的校车时刻表在哪里看 also link to the timetable. Asking about
+      tomorrow's departures offers that link without dropping 明天 from the article search.
     - The next uncached read reflects the revision. Both scopes use the same public rows. Anonymous
       and workspace responses retain their respective cache and viewer boundaries.
 - id: search.exact-section-code

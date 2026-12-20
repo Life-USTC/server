@@ -24,7 +24,11 @@ function termMatch(word: string, aliases: string[]) {
   const patterns = [word, ...aliases].map((term) => `%${term}%`);
   const test = Prisma.sql`${matchOperator(word)} ANY(${patterns}::text[])`;
   const inTitle = Prisma.sql`p.title ${test}`;
-  return { inTitle, either: Prisma.sql`(${inTitle} OR p.summary ${test})` };
+  return {
+    word,
+    inTitle,
+    either: Prisma.sql`(${inTitle} OR p.summary ${test})`,
+  };
 }
 
 function phraseSearch({ query, fold }: PublicationReadFilters) {
@@ -115,7 +119,13 @@ export function publicationSearch(filters: PublicationReadFilters) {
   const words = publicSearchTerms(parsed.text).map(({ word, aliases }) =>
     termMatch(word, aliases),
   );
-  required.push(...words.map((m) => m.either));
+  // Another award's eligibility rules may mention this one, for example
+  // "不得与国家奖学金同时申请". Do not present that as a call or result.
+  required.push(
+    ...words.map((m) =>
+      parsed.award === m.word && parsed.focus ? m.inTitle : m.either,
+    ),
+  );
   // Result announcements often quote the original call for applications.
   if (parsed.focus === "application")
     required.push(Prisma.sql`p.title !~ '结果|公示|名单|颁奖|评选出|获奖'`);
@@ -153,6 +163,10 @@ export function publicationSearch(filters: PublicationReadFilters) {
       ? subjects[parsed.topics.indexOf(main)].inTitle
       : Prisma.sql`true`;
     const signal = focusSignals[parsed.focus];
+    // A course registration notice outranks an unrelated timetable that
+    // mentions registration in passing. For awards, prioritize the action.
+    const [primary, secondary] =
+      parsed.focus === "schedule" ? [subject, signal] : [signal, subject];
     const undergrad = parsed.topics.includes("本科生");
     const graduate = parsed.topics.includes("研究生");
     const audience =
@@ -164,8 +178,8 @@ export function publicationSearch(filters: PublicationReadFilters) {
     return {
       condition,
       score: Prisma.sql`CASE WHEN ${audience} THEN -1
-      WHEN ${signal} AND ${subject} THEN 3
-      WHEN ${signal} THEN 2 WHEN ${subject} THEN 1 ELSE 0 END`,
+      WHEN ${primary} AND ${secondary} THEN 3
+      WHEN ${primary} THEN 2 WHEN ${secondary} THEN 1 ELSE 0 END`,
     };
   }
   const titleTerms = [...subjects, ...words].map((m) => m.inTitle);

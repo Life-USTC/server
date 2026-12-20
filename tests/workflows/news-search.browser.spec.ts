@@ -16,8 +16,9 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
   const host = "search-reader.example";
   const observedAt = new Date().toISOString();
   const shuttle = "关于调整高新园区班车运行安排的通知";
-  const award = "本科生奖学金申报通知";
+  const award = "关于开展本科生国家奖学金评选工作的通知";
   const question = "本科生有哪些奖学金可以申请";
+  const timetable = "高新校区的校车时刻表在哪里看？";
   const name = "校园服务中心";
   await db.connect();
   try {
@@ -56,6 +57,13 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
       .getByRole("option");
     await expect(bus).toContainText(shuttle);
     await expect(bus).toContainText(name);
+    await input.fill("明天高新校区的校车几点发车？");
+    await expect(
+      dialog.getByText("未找到相关结果", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByRole("link", { name: "查看校车时刻表" }),
+    ).toHaveAttribute("href", "/catalog/bus");
     await input.fill("上周东校区的校车时间");
     await expect(
       dialog.getByText("未找到相关结果", { exact: true }),
@@ -66,8 +74,11 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
     await expect(
       dialog.getByRole("link", { name: "在新闻页筛选和订阅" }),
     ).toHaveAttribute("href", /\/news\?query=.+&fold=1/);
-    await input.fill("最近高新校区的班车怎么安排");
+    await input.fill(timetable);
     await expect(bus).toContainText(shuttle);
+    await expect(
+      dialog.getByRole("link", { name: "查看校车时刻表" }),
+    ).toHaveAttribute("href", "/catalog/bus");
     await input.press("ArrowDown");
     await expect(bus).toBeFocused();
     await page.keyboard.press("Enter");
@@ -76,7 +87,7 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
     await expect(main.getByRole("heading", { name: shuttle })).toBeVisible();
     const from = new URL(page.url()).searchParams.get("from");
     expect(from).toBe(
-      `/news?${new URLSearchParams({ query: "最近高新校区的班车怎么安排", fold: "1" })}`,
+      `/news?${new URLSearchParams({ query: timetable, fold: "1" })}`,
     );
 
     await expect(
@@ -109,6 +120,15 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
     await main.getByRole("link", { name: "订阅关键词" }).click();
     await expect(main.getByRole("textbox", { name: "通知关键词" })).toHaveValue(
       "奖学金",
+    );
+    const named = "有没有面向本科生的国家奖学金申请通知";
+    await page.goto(
+      `/news?${new URLSearchParams({ query: named, fold: "1" })}`,
+    );
+    await expect(main.getByRole("link", { name: award })).toBeVisible();
+    await main.getByRole("link", { name: "订阅关键词" }).click();
+    await expect(main.getByRole("textbox", { name: "通知关键词" })).toHaveValue(
+      "国家奖学金",
     );
     const keywords = await page.request.get("/api/workspace/notice-keywords");
     await expect(keywords).toBeOK();

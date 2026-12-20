@@ -80,6 +80,12 @@ requirements:
     - A request to apply excludes known award results even when they quote the original call.
       A library used as a venue is insufficient to answer an opening hours question. Results do not
       assert current eligibility, application status or departure times. The list displays the interpretation.
+    - For 有没有面向本科生的国家奖学金申请通知, require the undergraduate topic on the current
+      revision and the award name in the title. A different scholarship whose terms mention
+      国家奖学金 does not qualify. The same name constraint applies to results. A plain search
+      for 国家奖学金 still finds summary mentions. The subscription form suggests the specific award.
+    - Year and semester qualifiers narrow a registration question. For 本科生选课时间是什么时候,
+      a registration headline ranks ahead of a general timetable that only mentions registration.
     - Original URLs, over-limit phrases and patterns bypass interpretation. A negative qualifier or
       unfamiliar name cannot silently disappear. The web list suggests a primary topic when one is
       clear. A search never writes a subscription.
