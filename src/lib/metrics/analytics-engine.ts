@@ -20,6 +20,7 @@ import type {
 } from "@/lib/metrics/page-request-attribution";
 import type { RouteId } from "$app/types";
 import { FEATURE_OPERATION_LABELS } from "./feature-operation-labels";
+import { scheduledTaskName } from "./scheduled-tasks";
 import { accountReachPoint, favoriteSnapshotPoint } from "./usage-points";
 
 type FeatureOperationAnalyticsInput = Record<
@@ -244,6 +245,16 @@ export type QueueBatchAnalyticsInput = {
   messageType: string;
 };
 
+const DATABASE_OPERATIONS = [
+  "publications.page",
+  "publications.folded_page",
+  "publications.headlines",
+  "publications.sources",
+  "workspace.inbox_refresh",
+] as const;
+export type DatabaseOperation = (typeof DATABASE_OPERATIONS)[number];
+const databaseOperations = new Set(DATABASE_OPERATIONS);
+
 type DatabaseEventAnalyticsInput = {
   errorName: string;
   event: "connection_error" | "pool_error";
@@ -459,21 +470,6 @@ const RUNTIME_ISSUE_FAMILIES = [
   ["worker.", "worker"],
   ["workspace.", "workspace"],
 ] as const;
-/**
- * The cron-to-task mapping lives in the Worker entrypoint; several tasks share
- * a schedule, so the cron expression alone cannot identify a failing task.
- * Keep this list aligned with `ScheduledTask` in worker-entrypoint-observability.
- */
-const SCHEDULED_TASKS = new Set([
-  "auth-and-audit-retention",
-  "auth-record-cleanup",
-  "favorite-snapshot",
-  "upload-pending-cleanup",
-  "weather-refresh-ustc-gaoxin",
-  "weather-refresh-ustc-main",
-  "personal-reminders",
-  "workspace-notifications",
-]);
 const PAGE_EVENTS = new Set(["error", "finish"]);
 const PAGE_LOCALES = new Set(APP_LOCALES);
 const PAGE_AUTH_MODES = new Set(["anonymous", "authenticated"]);
@@ -1249,7 +1245,7 @@ export function writeQueueBatchAnalytics(input: QueueBatchAnalyticsInput) {
 export function writeScheduledTaskAnalytics(
   input: ScheduledTaskAnalyticsInput,
 ) {
-  const task = finiteEnum(input.task, SCHEDULED_TASKS);
+  const task = scheduledTaskName(input.task);
   writeAnalyticsDataPoint({
     indexes: [`scheduled:${task}`],
     blobs: [
@@ -1415,6 +1411,23 @@ export function writeGraphqlOperationAnalytics(
       boundedCount(input.errorCount),
       boundedCount(input.internalErrorCount),
     ],
+  });
+}
+
+export function writeDatabaseOperationAnalytics(input: {
+  operation: DatabaseOperation;
+  outcome: "error" | "success";
+  ioObservedDurationMs: number;
+}) {
+  const operation = finiteEnum(input.operation, databaseOperations);
+  writeAnalyticsDataPoint({
+    indexes: [`database:${operation}`],
+    blobs: [
+      "database_operation_v1",
+      operation,
+      finiteEnum(input.outcome, DB_STAGE_OUTCOMES),
+    ],
+    doubles: [input.ioObservedDurationMs],
   });
 }
 

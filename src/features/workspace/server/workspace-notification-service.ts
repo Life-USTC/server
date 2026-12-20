@@ -10,6 +10,7 @@ import {
   countedPageSql,
   type PageRow,
 } from "@/lib/db/sql-page";
+import { observeDatabaseOperation } from "@/lib/metrics/database-operation";
 import { hasRequiredFeatureScope } from "@/lib/oauth/scope-registry";
 import { normalizePagination, type PaginationInput } from "@/lib/pagination";
 import { campusReminders, savedSections } from "./campus-reminders";
@@ -274,7 +275,11 @@ export function readWorkspaceInbox(
   now: Date,
 ) {
   return withUserDbContext(userId, async (tx) => {
-    await refreshInbox(tx, userId, now);
+    // Measure the interactive refresh, including the owner lock. Scheduled
+    // batches already report their total duration and can span many owners.
+    await observeDatabaseOperation("workspace.inbox_refresh", () =>
+      refreshInbox(tx, userId, now),
+    );
     return readFeed(tx, userId, input, now);
   });
 }

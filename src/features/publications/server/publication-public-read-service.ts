@@ -13,6 +13,7 @@ import {
 } from "@/generated/prisma/client";
 import { isNoticeTopic } from "@/lib/api/schemas/notice-keywords";
 import { prisma } from "@/lib/db/prisma";
+import { observeDatabaseOperation } from "@/lib/metrics/database-operation";
 import { normalizePagination, type PaginationInput } from "@/lib/pagination";
 import { getCloudflareR2PublicationsBucket } from "@/lib/ports/runtime";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
@@ -704,7 +705,13 @@ function mapPublication(
 }
 
 /** Latest public headlines without the full list's count and attachment reads. */
-export async function listPublicationHeadlines(limit: number) {
+export function listPublicationHeadlines(limit: number) {
+  return observeDatabaseOperation("publications.headlines", () =>
+    queryLatestHeadlines(limit),
+  );
+}
+
+async function queryLatestHeadlines(limit: number) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 20) {
     throw new RangeError("Publication headline limit must be between 1 and 20");
   }
@@ -751,7 +758,10 @@ export async function listPublications(
   const pagination = normalizePublicationPagination(input.pagination);
 
   const filters = input.filters ?? {};
-  const { data, total } = await queryPublicationPage(filters, pagination);
+  const { data, total } = await observeDatabaseOperation(
+    filters.fold ? "publications.folded_page" : "publications.page",
+    () => queryPublicationPage(filters, pagination),
+  );
 
   return {
     data,
