@@ -1,102 +1,83 @@
-import { TEACHING_ASSISTANT_SUBSCRIPTION_KIND } from "@/features/homeworks/lib/homework-completion-state";
-import type { Prisma } from "@/generated/prisma/client";
-import type { UserSubscriptionKindsSnapshot } from "./subscription-memberships";
+import { Prisma } from "@/generated/prisma/client";
+import type { SubscriptionScopeOptions } from "./subscription-memberships";
 
-type HomeworkListWhereInput = {
+export type HomeworkFilters = {
   completed?: boolean;
   dueAtFrom?: Date;
   dueAtTo?: Date;
-  includeDeleted: boolean;
-  incompleteOrHasDueDate?: boolean;
-  now: Date;
-  requireDueDate: boolean;
-  sectionIds?: readonly number[];
+  now?: Date;
   semesterId?: number;
-  subscriptionKinds: UserSubscriptionKindsSnapshot;
 };
 
-export function buildSubscribedHomeworkWhere(input: HomeworkListWhereInput) {
-  const { userId, kinds } = input.subscriptionKinds;
-  const sectionIds = input.sectionIds
-    ? input.sectionIds.filter((id) => kinds.has(id))
-    : [...kinds.keys()];
-  const where = {
-    sectionId: { in: sectionIds },
-    ...(input.semesterId === undefined
-      ? {}
-      : { section: { semesterId: input.semesterId } }),
-    ...(input.includeDeleted ? {} : { deletedAt: null }),
-    ...(input.incompleteOrHasDueDate
-      ? {
-          OR: [
-            { homeworkCompletions: { none: { userId } } },
-            { submissionDueAt: { not: null } },
-          ],
-        }
-      : {}),
-    ...(input.completed === undefined
-      ? {}
-      : input.completed
-        ? { homeworkCompletions: { some: { userId } } }
-        : { homeworkCompletions: { none: { userId } } }),
-    ...(input.requireDueDate || input.dueAtFrom || input.dueAtTo
-      ? {
-          submissionDueAt: {
-            ...(input.requireDueDate ? { not: null } : {}),
-            ...(input.dueAtFrom ? { gte: input.dueAtFrom } : {}),
-            ...(input.dueAtTo ? { lte: input.dueAtTo } : {}),
-          },
-        }
-      : {}),
-  } satisfies Prisma.HomeworkWhereInput;
-
-  if (input.completed === false) {
-    const teachingSections = sectionIds.filter(
-      (id) => kinds.get(id) === TEACHING_ASSISTANT_SUBSCRIPTION_KIND,
+// A standalone request reads its own subscriptions under RLS. A composite
+// workspace read already resolved the viewer's roles, sometimes for a subset
+// of sections. Reuse that exact scope even if another request edits a role.
+function homeworkSectionsSql(userId: string, scope: SubscriptionScopeOptions) {
+  const snapshot = scope.subscriptionKinds;
+  if (snapshot?.userId === userId) {
+    const allowed = scope.sectionIds && new Set(scope.sectionIds);
+    const rows = [...snapshot.kinds].filter(
+      ([id]) => !allowed || allowed.has(id),
     );
-    if (!teachingSections.length) return where;
-    return {
-      ...where,
-      AND: [
-        {
-          OR: [
-            { sectionId: { notIn: teachingSections } },
-            { submissionDueAt: null },
-            { submissionDueAt: { gt: input.now } },
-          ],
-        },
-      ],
-    } satisfies Prisma.HomeworkWhereInput;
+    return Prisma.sql`
+      SELECT * FROM unnest(
+        ${rows.map(([id]) => id)}::integer[],
+        ${rows.map(([, kind]) => kind)}::text[]
+      ) AS s("sectionId",kind)
+    `;
   }
-
-  return where;
+  return Prisma.sql`
+    SELECT "sectionId",kind FROM "UserSectionSubscription" WHERE "userId"=${userId}
+    ${scope.sectionIds ? Prisma.sql`AND "sectionId"=ANY(${[...scope.sectionIds]}::integer[])` : Prisma.empty}
+  `;
 }
 
-const SUBSCRIBED_HOMEWORK_ORDER_BY = [
-  { submissionDueAt: "asc" },
-  { createdAt: "desc" },
-  { id: "asc" },
-] satisfies Prisma.HomeworkOrderByWithRelationInput[];
+export const homeworkOrder = Prisma.sql`p."submissionDueAt", p."createdAt" DESC, p.id`;
 
-export function orderHomeworksById<T extends { id: string }>(
-  homeworks: T[],
-  homeworkIds: readonly string[],
+export function subscribedHomeworksSql(
+  userId: string,
+  {
+    completed,
+    dueAtFrom,
+    dueAtTo,
+    now = new Date(),
+    semesterId,
+  }: HomeworkFilters,
+  scope: SubscriptionScopeOptions = {},
 ) {
-  const homeworkById = new Map(
-    homeworks.map((homework) => [homework.id, homework]),
-  );
-  return homeworkIds.flatMap((homeworkId) => {
-    const homework = homeworkById.get(homeworkId);
-    return homework ? [homework] : [];
-  });
-}
+  const lowerBound = dueAtFrom
+    ? Prisma.sql`AND h."submissionDueAt" >= ${dueAtFrom.toISOString()}::timestamp`
+    : Prisma.empty;
+  const upperBound = dueAtTo
+    ? Prisma.sql`AND h."submissionDueAt" <= ${dueAtTo.toISOString()}::timestamp`
+    : Prisma.empty;
 
-export function buildSubscribedHomeworkQuery(
-  input: HomeworkListWhereInput & { limit?: number },
-) {
-  return {
-    where: buildSubscribedHomeworkWhere(input),
-    orderBy: SUBSCRIBED_HOMEWORK_ORDER_BY,
-    ...(input.limit ? { take: input.limit } : {}),
-  } satisfies Prisma.HomeworkFindManyArgs;
+  const semester =
+    semesterId === undefined
+      ? Prisma.empty
+      : Prisma.sql`
+    AND EXISTS (
+      SELECT 1 FROM "Section" s
+      WHERE s.id = sub."sectionId" AND s."semesterId" = ${semesterId}
+    )`;
+  // Reuse the agenda's owner, teaching assistant and deadline rules only
+  // for pending work. History also includes completed and overdue items.
+  const source =
+    completed === false
+      ? Prisma.sql`JOIN LATERAL public.pending_section_homeworks(
+        sub."sectionId", sub.kind::public."SubscriptionKind", ${now.toISOString()}::timestamptz
+      ) h ON true`
+      : Prisma.sql`JOIN "Homework" h ON h."sectionId" = sub."sectionId" AND h."deletedAt" IS NULL`;
+  const completion = completed
+    ? Prisma.sql`AND EXISTS (
+        SELECT FROM "HomeworkCompletion" c
+        WHERE c."homeworkId"=h.id AND c."userId"=${userId}
+      )`
+    : Prisma.empty;
+  return Prisma.sql`
+    SELECT h.id, h."submissionDueAt", h."createdAt", sub."sectionId", sub.kind::text AS "subscriptionKind"
+    FROM (${homeworkSectionsSql(userId, scope)}) sub
+    ${source}
+    WHERE true ${lowerBound} ${upperBound} ${semester} ${completion}
+  `;
 }

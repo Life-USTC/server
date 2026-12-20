@@ -1,37 +1,8 @@
-import type { Prisma } from "@/generated/prisma/client";
-import type { buildWorkspaceHomeworkSelect } from "./subscription-homework-selects";
+import type { listWorkspaceAssignments } from "./subscription-homework-list";
 
-type WorkspaceHomeworkBase = Prisma.HomeworkGetPayload<{
-  select: ReturnType<typeof buildWorkspaceHomeworkSelect>;
-}>;
-
-type WorkspaceHomeworkSection = NonNullable<WorkspaceHomeworkBase["section"]>;
-
-/**
- * `namePrimary`/`nameSecondary` come from the localized-names Prisma client
- * extension, so `HomeworkGetPayload` resolves them to `never`. Declare the
- * selected course shape instead of deriving it.
- */
-type WorkspaceHomeworkCourse = {
-  nameCn: string;
-  nameEn: string | null;
-  namePrimary: string | null;
-  nameSecondary: string | null;
-};
-
-export type HomeworkWithSection = Omit<
-  WorkspaceHomeworkBase,
-  "description" | "section"
-> & {
-  completionRequired: boolean;
-  description?: WorkspaceHomeworkBase["description"];
-  homeworkCompletions: Array<{ completedAt: Date }>;
-  section:
-    | (Omit<WorkspaceHomeworkSection, "course"> & {
-        course: WorkspaceHomeworkCourse | null;
-      })
-    | null;
-};
+export type HomeworkWithSection = Awaited<
+  ReturnType<typeof listWorkspaceAssignments>
+>[number];
 
 export type SectionWithRelations = {
   badge?: string;

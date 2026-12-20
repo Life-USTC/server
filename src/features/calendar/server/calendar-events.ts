@@ -2,6 +2,7 @@ import type { UserMemberships } from "@/features/subscriptions/server/subscripti
 import type { SubscribedSectionContext } from "@/features/subscriptions/server/subscription-read-model";
 import { listSubscribedYoungCalendarEvents } from "@/features/young/server/young-calendar-service";
 import { DEFAULT_LOCALE } from "@/i18n/config";
+import { withUserDbReadSnapshot } from "@/lib/db/prisma";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 import {
   mapExamCalendarEvent,
@@ -59,33 +60,35 @@ export async function listUserCalendarEvents(
     dateToInclusive,
     dateToIsDateOnly,
   });
-  // Young events share no input with the other sources, so they load beside
-  // them rather than after them.
+  // An owner can change a subscription and its catalog data together.
+  // Keep every event source on the snapshot that selected the memberships.
   const [{ exams, homeworkItems, schedules, todos }, youngEvents] =
-    await Promise.all([
-      loadCalendarEventSources({
-        calendarDateEnd,
-        calendarDateStart,
-        includeWindowEnd,
-        includeOvernightExams: eventWindowMode === "overlap",
-        locale,
-        now: atTime,
-        memberships,
-        sectionContext,
-        types,
-        userId,
-        windowEnd,
-        windowStart,
-      }),
-      !types || types.includes("young_event")
-        ? listSubscribedYoungCalendarEvents(
-            userId,
-            windowStart,
-            windowEnd,
-            includeWindowEnd,
-          )
-        : [],
-    ]);
+    await withUserDbReadSnapshot(userId, () =>
+      Promise.all([
+        loadCalendarEventSources({
+          calendarDateEnd,
+          calendarDateStart,
+          includeWindowEnd,
+          includeOvernightExams: eventWindowMode === "overlap",
+          locale,
+          now: atTime,
+          memberships,
+          sectionContext,
+          types,
+          userId,
+          windowEnd,
+          windowStart,
+        }),
+        !types || types.includes("young_event")
+          ? listSubscribedYoungCalendarEvents(
+              userId,
+              windowStart,
+              windowEnd,
+              includeWindowEnd,
+            )
+          : [],
+      ]),
+    );
   const events = [
     ...youngEvents,
     ...schedules.map((schedule) => mapScheduleCalendarEvent(schedule)),

@@ -122,6 +122,19 @@ requirements:
     - All five event kinds are visible with their correct campus times and titles in both timezones.
     - The agenda places the 09:00 class, 12:00 homework, 13:00 exam and 15:00 todo in chronological order.
     - Course, exam and activity cards retain their respective navigation destinations.
+- id: calendar.personal-event-consistency
+  category: consistency
+  rule: The personal calendar keeps deadline eligibility and displayed details together. Calendar
+    responses preserve the same event identities and order across compact and full representations.
+  acceptance:
+    given: An owner has a class, an exam and a pending assignment in the requested range.
+    when: Read both MCP modes and complete the assignment while editing its title in one transaction
+      during a personal calendar read.
+    then:
+    - The in-flight read keeps the original pending title. Subsequent reads omit the completed item.
+    - Both modes show the same classes and exams with localized course and room names. The compact
+      course omits classification labels. The full course includes category and education level.
+      Neither mode exposes official profiles.
 - id: calendar.export-consistency
   category: behavior
   rule: A personal feed rebuild reads favorites, classes, exams, homework, todos and activities from

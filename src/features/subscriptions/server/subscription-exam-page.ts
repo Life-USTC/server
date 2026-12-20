@@ -6,22 +6,25 @@ import {
   Prisma,
 } from "@/generated/prisma/client";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
-import { withUserDbContext } from "@/lib/db/prisma";
 import { countedPageSql, type PageRow, type RowRange } from "@/lib/db/sql-page";
 import { toLocalizedNameDto } from "@/lib/localized-name";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
-import { activeSubscribedSectionsSql } from "./subscription-memberships";
 import {
-  pageSectionsSql,
-  type RawSection,
-  restoreSection,
-} from "./subscription-section-display";
+  type AcademicScope,
+  type AcademicSection,
+  activeSectionsSql,
+  type CalendarWindow,
+  calendarLocale,
+  readAcademicRows,
+  sectionDetailsSql,
+} from "./subscription-academic-scope";
+import { restoreSection } from "./subscription-section-display";
 
-type ExamRow = Exam & {
+type ExamRow<S extends AcademicScope> = Exam & {
   examBatch: ExamBatch | null;
   examRooms: ExamRoom[];
-  section: RawSection;
+  section: AcademicSection<S>;
 };
 type Filters = {
   locale?: AppLocale;
@@ -31,8 +34,8 @@ type Filters = {
   semesterId?: number;
 };
 
-async function readExams(
-  userId: string,
+async function readExams<S extends AcademicScope>(
+  scope: S,
   {
     locale = DEFAULT_LOCALE,
     dateFrom,
@@ -59,16 +62,15 @@ async function readExams(
   const eligible = Prisma.sql`
     SELECT e.id, e."sectionId", e."examDate", e."startTime", e."jwId"
     FROM "Exam" e
-    WHERE e."sectionId" IN (${activeSubscribedSectionsSql(userId, semesterId)}) ${dateFilter}
+    WHERE e."sectionId" IN (${activeSectionsSql(scope, semesterId)}) ${dateFilter}
   `;
   const orderBy = Prisma.sql`p."examDate", p."startTime", p."jwId"`;
   const selected = countedPageSql(eligible, orderBy, range);
-  const rows = await withUserDbContext(
-    userId,
-    (tx) =>
-      tx.$queryRaw<PageRow<ExamRow>[]>`
+  const rows = await readAcademicRows<PageRow<ExamRow<S>>>(
+    scope,
+    Prisma.sql`
       ${selected},
-      sections AS MATERIALIZED (${pageSectionsSql})
+      sections AS MATERIALIZED (${sectionDetailsSql(scope)})
       SELECT page_total.total, e.*, s.section, to_jsonb(batch) AS "examBatch",
         COALESCE((
           SELECT jsonb_agg(r ORDER BY r.id) FROM "ExamRoom" r WHERE r."examId"=p.id
@@ -98,11 +100,33 @@ async function readExams(
   return { data, total: Number(rows[0].total) };
 }
 
+export async function listCalendarExams({
+  userId,
+  sectionIds,
+  sectionContext,
+  dateFrom,
+  dateTo,
+  locale,
+}: CalendarWindow) {
+  if (!sectionIds.length) return [];
+  const { data } = await readExams(
+    { userId, sectionIds, sectionContext },
+    {
+      dateFrom,
+      dateTo,
+      includeDateUnknown: false,
+      locale: calendarLocale(locale),
+    },
+    "window",
+  );
+  return data;
+}
+
 export async function listSubscribedExams(
   userId: string,
   options: Filters & { limit: number },
 ) {
-  return (await readExams(userId, options, { limit: options.limit })).data;
+  return (await readExams({ userId }, options, { limit: options.limit })).data;
 }
 
 export async function listSubscribedExamPage(
@@ -110,6 +134,6 @@ export async function listSubscribedExamPage(
   options: Filters & { pagination: { page: number; pageSize: number } },
 ) {
   const page = normalizePagination(options.pagination);
-  const { data, total } = await readExams(userId, options, page);
+  const { data, total } = await readExams({ userId }, options, page);
   return buildPaginatedResponse(data, page.page, page.pageSize, total);
 }
