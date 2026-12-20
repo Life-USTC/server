@@ -62,10 +62,16 @@ test("news omits archived site labels without hiding an article or changing the 
         ).toBeVisible();
       }
 
+      const results = new URL(page.url());
       await main.getByRole("link", { name: label.title, exact: true }).click();
       await expect(
         main.getByRole("heading", { level: 1, name: label.title }),
       ).toBeVisible();
+      expect(new URL(page.url()).searchParams.get("from")).toBe(
+        results.pathname + results.search,
+      );
+      const back = main.getByRole("link", { name: /^Back to results/ });
+      await expect(back).toHaveCount(0);
       const content = main.locator("[data-shell-scroll-container]");
       await expect(content.getByText(label.title, { exact: true })).toHaveCount(
         1,
@@ -86,6 +92,16 @@ test("news omits archived site labels without hiding an article or changing the 
           `Notice · ${archive.source.name}`,
         );
       }
+      await page.reload();
+      await expect(
+        main.getByRole("heading", { level: 1, name: label.title }),
+      ).toBeVisible();
+      await expect(back).toHaveCount(0);
+      await page.goBack();
+      await expect(page).toHaveURL(results.href);
+      await expect(
+        main.getByRole("heading", { name: label.title }),
+      ).toBeVisible();
       await page.goto(`/news/${notice.id}`);
       await expect(
         main.getByText(`Summary: ${notice.summary}`, { exact: true }),

@@ -3445,9 +3445,7 @@
       "activities": "活动资讯",
       "campus": "校园工具",
       "directory": "校园目录",
-      "back": "返回",
       "breadcrumb": "当前位置",
-      "backToResults": "返回结果",
       "siblings": "同组页面"
     },
     "detailNavigation": {
@@ -3611,12 +3609,10 @@
       "trackedHint": "包含你跟踪的活动和已关注主办方的活动。",
       "emptyJoined": "还没有加入日程的班级",
       "joinHint": "加入日程后可查看课程表、作业和考试，也可以调整班级身份。",
-      "back": "返回结果",
       "scopedSearch": "搜索收藏",
       "browse": "浏览目录",
       "savedTeachers": "查看收藏班级的授课教师",
-      "filterBy": "筛选",
-      "backFrom": "返回「{query}」的结果"
+      "filterBy": "筛选"
     }
   },
   "inbox": {

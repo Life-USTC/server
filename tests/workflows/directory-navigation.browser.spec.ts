@@ -78,7 +78,7 @@ test("a co-taught class has one bookmark and its teachers have their own bookmar
   }
 });
 
-test("the detail return link restores the selected directory, grouping and reading position", async ({
+test("browser history restores a grouped directory without an extra return row", async ({
   page,
   isMobile,
 }) => {
@@ -102,12 +102,20 @@ test("the detail return link restores the selected directory, grouping and readi
   const before = await position();
   await target.click();
   await expect(page).toHaveURL("/catalog/sections/9902001");
-  const back = page.locator("[data-directory-return]");
-  await expect(back).toHaveAttribute("href", source);
-  await back.click();
+  const directory = page.locator(
+    '[data-breadcrumbs] a[href="/catalog/sections"]',
+  );
+  await expect(directory).toBeVisible();
+  const back = page.getByRole("link", { name: "返回结果", exact: true });
+  await expect(back).toHaveCount(0);
+  await page.goBack();
   await expect(page).toHaveURL(source);
   await expect(target).toBeInViewport();
   await expect.poll(position).toBe(before);
+  await page.goForward();
+  await expect(page).toHaveURL("/catalog/sections/9902001");
+  await expect(directory).toBeVisible();
+  await expect(back).toHaveCount(0);
 });
 
 test("global saved search, a single directory and a detail page share the same event", async ({
@@ -135,6 +143,28 @@ test("global saved search, a single directory and a detail page share the same e
     await expect(
       items.locator('a[href="/catalog/courses/9901002"]'),
     ).toHaveCount(0);
+    const query = page.locator("main input[name=q]");
+    await query.fill("第二课堂");
+    await query.press("Enter");
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.get("q") === "第二课堂",
+    );
+    const filtered = page.url();
+    await items.locator(eventLink).click();
+    await expect(page).toHaveURL(
+      "/catalog/young-events/dev-scenario-young-event",
+    );
+    await expect(
+      page.getByRole("heading", { name: "第二课堂示例活动", level: 1 }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "返回「第二课堂」的结果" }),
+    ).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(filtered);
+    await expect(type).toHaveValue("event");
+    await expect(query).toHaveValue("第二课堂");
+    await expect(items.locator(eventLink)).toBeVisible();
     await page.goto("/catalog/young-events?list=saved");
     await items.locator(eventLink).click();
     await expect(page).toHaveURL(
@@ -146,7 +176,7 @@ test("global saved search, a single directory and a detail page share the same e
     await expect(star).toHaveAttribute("aria-pressed", "true");
     await star.click();
     await expect(star).toHaveAttribute("aria-pressed", "false");
-    await page.locator("[data-directory-return]").click();
+    await page.goBack();
     await expect(page).toHaveURL("/catalog/young-events?list=saved");
     await expect(items.locator(eventLink)).toHaveCount(0);
     expect((await (await page.request.get(saved + event)).json()).saved).toBe(

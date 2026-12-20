@@ -1,5 +1,5 @@
 <script lang="ts">
-import { onMount, setContext, untrack } from "svelte";
+import { onMount, setContext, tick, untrack } from "svelte";
 import { writable } from "svelte/store";
 import { shouldRedirectIncompleteProfileToWelcome } from "#lib/auth/auth-routing.js";
 import {
@@ -47,9 +47,9 @@ import {
   provideSavedControls,
 } from "@/features/saved-items/lib/saved-controls";
 import GlobalSearchDialog from "@/features/search/components/GlobalSearchDialog.svelte";
-import { afterNavigate, goto } from "$app/navigation";
+import { isDirectoryPath } from "@/lib/navigation/directory";
+import { afterNavigate, goto, snapshot } from "$app/navigation";
 import { navigating, page as routePage } from "$app/state";
-import DirectoryReturn from "./DirectoryReturn.svelte";
 import { legacyDetailDestination } from "./detail-navigation";
 import LocalNavigation from "./LocalNavigation.svelte";
 import MobilePrimaryNavigation from "./MobilePrimaryNavigation.svelte";
@@ -191,6 +191,21 @@ function setAccountMenuOpen(open: boolean) {
 function closeMenus() {
   setAccountMenuOpen(false);
 }
+
+// History restores the URL. Only the shell's inner scroll offset needs a snapshot.
+snapshot({
+  id: "directory-position",
+  capture: () => ({
+    top: isDirectoryPath(routePage.url.pathname)
+      ? contentScrollContainer?.scrollTop
+      : undefined,
+  }),
+  restore: async ({ top }) => {
+    if (top === undefined) return;
+    await tick();
+    contentScrollContainer?.scrollTo({ top });
+  },
+});
 
 function resetContentScroll() {
   contentScrollContainer?.scrollTo({ left: 0, top: 0 });
@@ -551,7 +566,6 @@ let globalSearchShortcutLabel = $derived(
         )}
       >
         {@render topbar()}
-        <DirectoryReturn viewerId={viewerOwnerId} scrollContainer={contentScrollContainer} />
         {#if navigation.local.length > 0}
           <div class="shrink-0 px-4 sm:px-5 lg:px-6">
             <LocalNavigation links={navigation.local} label={navigation.breadcrumbs[1].label} />
