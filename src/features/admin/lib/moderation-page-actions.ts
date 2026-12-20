@@ -14,7 +14,6 @@ export function createModerationPageActions<
   getCommentStatus: () => "active" | "softbanned" | "deleted";
   getCopy: () => {
     suspendFailed: string;
-    suspendSuccess: string;
     updateFailed: string;
     defaultBanReason: string;
   };
@@ -104,9 +103,8 @@ export function createModerationPageActions<
         reason: input.getSuspensionReason(),
         userId,
       });
-      input.setDialogMessage(copy.suspendSuccess);
-      await input.invalidateAll();
       input.onSuccess?.("suspend");
+      await refreshQueue();
     } catch (error) {
       input.setDialogMessageVariant("destructive");
       input.setDialogMessage(

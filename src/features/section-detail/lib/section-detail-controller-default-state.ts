@@ -14,15 +14,10 @@ export function createSectionDetailControllerDefaultState(
           (homework) => homework.id === data.focusedHomeworkId,
         ) ?? null);
   return {
-    clipboardError: "",
-    clipboardMessage: "",
-    copiedCalendarTarget: null as "single" | "subscription" | null,
     completionSaving: false,
     homeworkViewer: data.homeworkData.viewer as HomeworkViewer,
     homeworks: data.homeworkData.homeworks as SectionHomework[],
-    isCalendarDialogOpen: false,
     isHomeworkAuditDialogOpen: false,
-    origin: "",
     selectedHomework: focusedHomework as SectionHomework | null,
     showCreateHomework: false,
     showSubscribeDialog: data.showSubscribeDialog,

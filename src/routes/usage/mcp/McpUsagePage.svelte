@@ -1,9 +1,9 @@
 <script lang="ts">
 import CableIcon from "@lucide/svelte/icons/cable";
-import CheckIcon from "@lucide/svelte/icons/check";
 import CopyIcon from "@lucide/svelte/icons/copy";
 import DownloadIcon from "@lucide/svelte/icons/download";
 import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
+import { createCopyFeedback } from "#lib/browser/copy-feedback.svelte.js";
 import * as Accordion from "#lib/components/ui/accordion/index.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
@@ -11,7 +11,6 @@ import * as Tabs from "#lib/components/ui/tabs/index.js";
 import { cn } from "#lib/utils.js";
 import GuideCopyBlock from "@/features/usage/components/GuideCopyBlock.svelte";
 import ManualCopy from "@/features/usage/components/ManualCopy.svelte";
-import { createGuideClipboard } from "@/features/usage/lib/guide-clipboard.svelte.js";
 import {
   usageMarketingBlurbClass,
   usageMarketingCtaRowClass,
@@ -44,7 +43,7 @@ const CHATGPT_DESCRIPTION = "Modern, unified MCP entrypoint of USTC";
 const CODEX_COMMAND = `codex mcp add life-ustc --url ${MCP_ENDPOINT}\ncodex mcp login life-ustc`;
 const CLAUDE_CODE_COMMAND = `claude mcp add --scope user --transport http life-ustc ${MCP_ENDPOINT}`;
 
-const clipboard = createGuideClipboard();
+const clipboard = createCopyFeedback();
 const activeClient = $derived(data.client);
 
 // TODO(#962): add dark-mode variants of the tutorial screenshots once assets are available.
@@ -64,7 +63,7 @@ function selectClient(value: string) {
 <svelte:head><title>{data.metadataTitle} - Life@USTC</title></svelte:head>
 
 {#snippet copyField(key: string, label: string, value: string)}
-  <GuideCopyBlock {clipboard} labels={data.clipboard} copyKey={key} {value}>
+  <GuideCopyBlock {clipboard} labels={data.clipboard} copyKey={key} subject={label} {value}>
     <span class="grid min-w-0 flex-1 gap-0.5">
       <span class="text-muted-foreground text-xs">{label}</span>
       <code class="whitespace-normal break-all font-mono text-sm">{value}</code>
@@ -75,7 +74,7 @@ function selectClient(value: string) {
 {#snippet commandField(key: string, title: string, value: string)}
   <div class="grid gap-2">
     <h4 class="font-medium text-sm">{title}</h4>
-    <GuideCopyBlock {clipboard} labels={data.clipboard} copyKey={key} {value}>
+    <GuideCopyBlock {clipboard} labels={data.clipboard} copyKey={key} subject={title} {value}>
       <span class="sr-only">{title}</span>
       <code class="min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-sm leading-6">{value}</code>
     </GuideCopyBlock>
@@ -87,10 +86,6 @@ function selectClient(value: string) {
     <img {alt} class="h-auto w-full bg-white object-contain {maxHeight}" loading="lazy" {src} />
   </div>
 {/snippet}
-
-<span class="sr-only" aria-live="polite">
-  {clipboard.copiedKey ? data.clipboard.copied : ""}
-</span>
 
 {#snippet chatgptFormValues()}
   <div class="grid gap-2">
@@ -139,18 +134,13 @@ function selectClient(value: string) {
           <Button
             class={usageMarketingPrimaryCtaClass}
             disabled={!clipboard.ready}
-            onclick={() => clipboard.copy("endpoint", MCP_ENDPOINT)}
+            onclick={() => clipboard.copy("endpoint", MCP_ENDPOINT, data.copy.copiedAction)}
           >
-            {#if clipboard.copiedKey === "endpoint"}
-              <CheckIcon data-icon="inline-start" />
-              {data.copy.copiedAction}
-            {:else}
-              <CopyIcon data-icon="inline-start" />
-              {data.copy.primaryAction}
-            {/if}
+            <CopyIcon data-icon="inline-start" />
+            {data.copy.primaryAction}
           </Button>
         </div>
-        {#if clipboard.manual?.key === "endpoint"}
+        {#if clipboard.failedKey === "endpoint"}
           <ManualCopy label={data.clipboard.manual} value={MCP_ENDPOINT} />
         {/if}
       </div>
@@ -351,6 +341,7 @@ function selectClient(value: string) {
         {clipboard}
         labels={data.clipboard}
         copyKey="public-query"
+        subject={data.copy.verifyTitle}
         value={data.copy.verifyPrompt}
       >
         <span class="min-w-0 whitespace-pre-line text-pretty leading-6 wrap-anywhere">{data.copy.verifyPrompt}</span>

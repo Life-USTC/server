@@ -95,6 +95,7 @@ test("check the account before rotating a calendar link after signing in again",
 
 test("calendar feed includes a saved task and rotating its link revokes the old credential", async ({
   page,
+  context,
   playwright,
 }) => {
   test.setTimeout(180_000);
@@ -111,10 +112,20 @@ test("calendar feed includes a saved task and rotating its link revokes the old 
       data: { locale: "en-us" },
     }),
   ).toBeOK();
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/workspace/subscriptions?calendarLink=1");
-  const field = page.getByRole("dialog").getByRole("textbox");
+  const dialog = page.getByRole("dialog");
+  const field = dialog.getByRole("textbox");
   await expect(field).toHaveValue(/\/api\/calendar-feeds\/.*\.ics/);
   const url = await field.inputValue();
+  const copy = dialog.getByRole("button", { name: "Copy", exact: true });
+  await copy.click();
+  const notices = page.getByRole("region", { name: "Notifications" });
+  await expect(notices.getByText("Calendar link copied")).toBeVisible();
+  await expect(notices).not.toContainText(url);
+  await expect(dialog).not.toContainText(/copied/i);
+  await expect(copy).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
   const title = `Calendar ${crypto.randomUUID().slice(0, 8)}`;
   const dueAt = new Date(Date.now() + 86_400_000).toISOString();
   const subscriber = await playwright.request.newContext();

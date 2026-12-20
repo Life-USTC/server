@@ -15,9 +15,7 @@ import {
   yesNoLabel,
 } from "@/features/section-detail/lib/display";
 import { loadSectionHomeworkDetail } from "@/features/section-detail/lib/homeworks";
-import { createSectionCalendarClipboardActions } from "@/features/section-detail/lib/section-detail-calendar-clipboard-actions";
 import { buildSectionDetailCalendarEvents } from "@/features/section-detail/lib/section-detail-calendar-events";
-import { sectionDetailCalendarUrls } from "@/features/section-detail/lib/section-detail-calendar-urls";
 import { createSectionDetailControllerDefaultState } from "@/features/section-detail/lib/section-detail-controller-default-state";
 import {
   type SectionDetailActionData,
@@ -54,10 +52,12 @@ let {
   content,
   data,
   form,
+  openCalendarDialog,
 }: {
   content: Snippet<[typeof pageContent]>;
   data: SectionDetailPageData;
   form: SectionDetailActionData;
+  openCalendarDialog: () => void;
 } = $props();
 
 // SectionDetailRoute remounts this controller for every section or viewer change.
@@ -186,13 +186,6 @@ const sectionHomeworkLabel = $derived(
 const commentTargets = $derived(
   buildSectionDetailCommentTargets(copy, data.section, data.locale),
 );
-const calendarUrls = $derived(
-  sectionDetailCalendarUrls({
-    jwId: data.section.jwId,
-    origin: model.origin,
-  }),
-);
-const singleCalendarUrl = $derived(calendarUrls.singleCalendarUrl);
 const periodDetailRows = $derived(
   buildSectionPeriodDetailRows(sectionCopy, data.section),
 );
@@ -253,20 +246,6 @@ function subscriptionChanged(action: "subscribe" | "unsubscribe" | "role") {
   }
 }
 
-function closeCalendarDialog() {
-  model.isCalendarDialogOpen = false;
-}
-
-const { clearClipboardTimer, copyText, openCalendarDialog } =
-  createSectionCalendarClipboardActions({
-    getCopiedMessage: () => sectionCopy.copied,
-    getFailureMessage: () => sectionCopy.operationFailed,
-    setCalendarDialogOpen: set("isCalendarDialogOpen"),
-    setClipboardError: set("clipboardError"),
-    setClipboardMessage: set("clipboardMessage"),
-    setCopiedCalendarTarget: set("copiedCalendarTarget"),
-  });
-
 function homeworkSaved(saved: SectionHomework) {
   if (model.selectedHomework?.id === saved.id) model.selectedHomework = saved;
   // Only the list read provides the plain-text previews and canonical deadline order.
@@ -318,7 +297,6 @@ async function toggleHomeworkCompletion(homework: SectionHomework) {
 
 onMount(() => {
   if (legacyDetailDestination("section", page.url)) return;
-  model.origin = window.location.origin;
   const personal =
     $shellViewer.status === "ready" ? loadPersonalData() : Promise.resolve();
   if ($shellViewer.status !== "ready") {
@@ -356,7 +334,6 @@ onMount(() => {
     cancelScroll();
     personalAbortController?.abort();
     homeworkDetailRequest += 1;
-    clearClipboardTimer();
   };
 });
 
@@ -369,17 +346,7 @@ const homeworkModule = detailPageModule(
         model.isHomeworkAuditDialogOpen,
     ),
 );
-const calendarModule = detailPageModule(
-  async () =>
-    (
-      await import(
-        "@/features/calendar/components/CalendarSubscriptionDialog.svelte"
-      )
-    ).default,
-  () => model.isCalendarDialogOpen,
-);
 const homeworkDialogs = $derived(homeworkModule.component);
-const CalendarSubscriptionDialog = $derived(calendarModule.component);
 
 const pageContent = $derived({
   descriptionData: data.descriptionData,
@@ -396,7 +363,6 @@ const pageContent = $derived({
     (event) => event.kind === "exam",
   ),
   fmtDate,
-  openCalendarDialog,
   homeworks: model.homeworks,
   fmtDateTime,
   canWriteHomework: personalReady && canWriteHomework,
@@ -450,11 +416,9 @@ const pageContent = $derived({
         </Alert.Root>
       {/if}
 
-      {#each [homeworkModule, calendarModule] as dialog (dialog)}
-        {#if dialog.failed}
-          <LazyModuleStatus failed heading={sectionCopy.agendaTitle} loadFailed={sectionCopy.operationFailed} retry={copy.comments.retry} onRetry={dialog.retry} />
-        {/if}
-      {/each}
+      {#if homeworkModule.failed}
+        <LazyModuleStatus failed heading={sectionCopy.agendaTitle} loadFailed={sectionCopy.operationFailed} retry={copy.comments.retry} onRetry={homeworkModule.retry} />
+      {/if}
       <div class="page-frame page-frame-content min-w-0" data-detail-reading-stream>
         {@render content(pageContent)}
       </div>
@@ -525,27 +489,6 @@ const pageContent = $derived({
 
 {/if}
 
-{#if CalendarSubscriptionDialog}
-  <CalendarSubscriptionDialog
-    clipboardError={model.clipboardError}
-    clipboardMessage={model.clipboardMessage}
-    close={closeCalendarDialog}
-    copy={sectionCopy}
-    isOpen={model.isCalendarDialogOpen}
-    onOpenChange={set("isCalendarDialogOpen")}
-    personalScope={{ label: sectionCopy.subscriptionUrlLabel, description: sectionCopy.subscriptionUrlDescription, linkLabel: sectionCopy.subscriptionMissing }}
-    showSubscriptionsLink={false}
-    urls={[{
-      copied: model.copiedCalendarTarget === "single",
-      description: sectionCopy.calendarUrlDescription,
-      id: "calendar-url",
-      label: sectionCopy.calendarUrlLabel,
-      onCopy: () => copyText(singleCalendarUrl, "single"),
-      value: singleCalendarUrl,
-    }]}
-  />
-{/if}
-
 {#if model.showSubscribeDialog && personalReady && (data.section.retiredAt == null || viewer.isSubscribed)}
   <SectionSubscribeDialog
     close={closeSubscribeDialog}
@@ -553,7 +496,7 @@ const pageContent = $derived({
     isSubscribed={Boolean(viewer.isSubscribed)}
     subscriptionKind={viewer.subscriptionKind}
     jwId={Number(data.section.jwId)}
-    openCalendar={() => { closeSubscribeDialog(); model.isCalendarDialogOpen = true; }}
+    openCalendar={() => { closeSubscribeDialog(); openCalendarDialog(); }}
     {commonCopy}
     {homeworkCopy}
     {sectionCopy}

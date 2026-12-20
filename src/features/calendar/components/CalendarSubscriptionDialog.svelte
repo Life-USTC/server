@@ -1,5 +1,6 @@
 <script lang="ts" module>
 export type CalendarSubscriptionCopy = {
+  calendarCopyFailed: string;
   calendarSheetDescription: string;
   calendarSheetTitle: string;
   close?: string;
@@ -10,12 +11,10 @@ export type CalendarSubscriptionCopy = {
 };
 
 export type CalendarSubscriptionUrl = {
-  copied: boolean;
   description?: string;
   id: string;
   label: string;
   missingLabel?: string;
-  onCopy: () => void | Promise<void>;
   value: string;
   warning?: string;
 };
@@ -23,39 +22,51 @@ export type CalendarSubscriptionUrl = {
 
 <script lang="ts">
 import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
-import CheckCircleIcon from "@lucide/svelte/icons/check-circle";
+import { createCopyFeedback } from "#lib/browser/copy-feedback.svelte.js";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Dialog from "#lib/components/ui/dialog/index.js";
 import CalendarSubscriptionUrlRow from "./CalendarSubscriptionUrlRow.svelte";
 
-/** Apple Calendar: subscribe by URL guide (locale-neutral). */
 const ICAL_SUBSCRIBE_GUIDE_HREF =
   "https://support.apple.com/guide/calendar/subscribe-to-calendars-icl1022/mac";
 
-export let clipboardError: string;
-export let clipboardMessage: string;
-export let close: () => void;
-export let copy: CalendarSubscriptionCopy;
-export let isOpen: boolean;
-export let onOpenChange: (open: boolean) => void;
-export let showSubscriptionsLink = true;
-export let urls: CalendarSubscriptionUrl[];
+let {
+  copy,
+  isOpen,
+  onOpenChange,
+  personalScope,
+  showSubscriptionsLink = true,
+  urls,
+}: {
+  copy: CalendarSubscriptionCopy;
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+  personalScope?: { label: string; description: string; linkLabel: string };
+  showSubscriptionsLink?: boolean;
+  urls: CalendarSubscriptionUrl[];
+} = $props();
 
-export let personalScope: { label: string; description: string; linkLabel: string } | undefined = undefined;
-let scope: "single" | "all" = "single";
-$: if (!isOpen) scope = "single";
+let scope = $state<"single" | "all">("single");
+const clipboard = createCopyFeedback();
+
+function setOpen(open: boolean) {
+  if (!open) {
+    clipboard.reset();
+    scope = "single";
+  }
+  onOpenChange(open);
+}
 
 const titleId = "calendar-subscription-title";
 </script>
 
-<Dialog.Root open={isOpen} onOpenChange={onOpenChange}>
+<Dialog.Root open={isOpen} onOpenChange={setOpen}>
   <Dialog.Content class="sm:max-w-xl" aria-labelledby={titleId}>
     <Dialog.Header>
       <Dialog.Title id={titleId} class="flex items-center gap-2"><CalendarDaysIcon aria-hidden="true" class="size-5" />{copy.calendarSheetTitle}</Dialog.Title>
       <Dialog.Description>
         {scope === "all" && personalScope ? personalScope.description : copy.calendarSheetDescription}
-        {" "}
         <a
           class="text-primary-text underline underline-offset-4"
           href={ICAL_SUBSCRIBE_GUIDE_HREF}
@@ -70,7 +81,7 @@ const titleId = "calendar-subscription-title";
       <fieldset class="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" aria-label={copy.calendarSheetTitle}>
         {#each [["single", urls[0]?.label], ["all", personalScope.label]] as [value, label] (value)}
           <label class="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md px-2 text-sm has-checked:bg-background has-checked:font-medium has-checked:shadow-sm">
-            <input type="radio" name="calendar-scope" bind:group={scope} {value} />{label}
+            <input type="radio" name="calendar-scope" bind:group={scope} {value} onchange={clipboard.reset} />{label}
           </label>
         {/each}
       </fieldset>
@@ -79,28 +90,16 @@ const titleId = "calendar-subscription-title";
       {#if scope === "all" && personalScope}
         <a class="text-sm underline underline-offset-4" href="/catalog/sections?list=joined&calendarLink=1">{personalScope.linkLabel}</a>
       {:else}
-      {#if clipboardMessage}
-        <Alert.Root>
-          <CheckCircleIcon />
-          <Alert.Description>{clipboardMessage}</Alert.Description>
-        </Alert.Root>
-      {:else if clipboardError}
-        <Alert.Message variant="destructive">{clipboardError}</Alert.Message>
-      {/if}
-      {#each urls as url (url.id)}
-        <CalendarSubscriptionUrlRow
-          buttonLabel={copy.copyToClipboard}
-          copied={url.copied}
-          copiedLabel={copy.copied}
-          description={url.description}
-          id={url.id}
-          label={url.label}
-          missingLabel={url.missingLabel}
-          onCopy={url.onCopy}
-          value={url.value}
-          warning={url.warning}
-        />
-      {/each}
+        {#each urls as url (url.id)}
+          <CalendarSubscriptionUrlRow
+            {...url}
+            buttonLabel={copy.copyToClipboard}
+            onCopy={() => clipboard.copy(url.id, url.value, copy.copied)}
+          />
+          {#if clipboard.failedKey === url.id}
+            <Alert.Message variant="destructive">{copy.calendarCopyFailed}</Alert.Message>
+          {/if}
+        {/each}
       {/if}
       {#if showSubscriptionsLink}
         <Button class="w-fit" href="/catalog/sections?list=joined" variant="link">
@@ -109,7 +108,7 @@ const titleId = "calendar-subscription-title";
       {/if}
     </section>
     <div data-slot="dialog-footer">
-      <Button onclick={close}>{copy.close ?? ""}</Button>
+      <Button onclick={() => setOpen(false)}>{copy.close ?? ""}</Button>
     </div>
   </Dialog.Content>
 </Dialog.Root>

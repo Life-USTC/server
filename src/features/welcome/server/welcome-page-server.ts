@@ -64,7 +64,6 @@ export const loadWelcomePage = async ({
       oauthProviders: [...providers]
         .filter((id) => REFRESHABLE_PROVIDERS.has(id))
         .map((id) => ({ id, name: names[id as keyof typeof names] ?? id })),
-      oauthRefreshed: url.searchParams.get("oauthRefreshed") === "1",
     };
   }
 
