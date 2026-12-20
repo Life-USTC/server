@@ -37,6 +37,7 @@ import {
   sectionDetailNavigationTabs,
   sectionTableAnchor,
 } from "@/features/section-detail/lib/section-detail-tab";
+import { rememberOverviewPosition } from "@/features/section-detail/lib/section-overview-position";
 import { fetchSectionPersonalData } from "@/features/section-detail/lib/section-personal-client";
 import {
   activeDetailTab,
@@ -90,28 +91,14 @@ const viewer = $derived({
 const personalReady = $derived(!personalLoading && !personalFailed);
 const showPersonalStatus = $derived(personalReady && viewer.signedIn === true);
 
-// On narrow screens the viewer's homework appears above the public facts.
-// Measure immediately before that update so a reader who moved on stays put.
 async function finishPersonalLoad() {
   const overview =
     document.querySelector<HTMLDetailsElement>("#overview[open]");
-  const shell = overview?.closest<HTMLElement>("[data-shell-scroll-container]");
-  const before = overview?.getBoundingClientRect();
+  const restorePosition = overview && rememberOverviewPosition(overview);
   personalLoading = false;
-  if (
-    !overview ||
-    !shell ||
-    !before ||
-    getComputedStyle(shell).overflowY !== "auto"
-  )
-    return;
-
-  const viewport = shell.getBoundingClientRect();
-  if (before.bottom <= viewport.top || before.top >= viewport.bottom) return;
+  if (!overview || !restorePosition) return;
   await tick();
-  if (overview.isConnected && overview.open) {
-    shell.scrollTop += overview.getBoundingClientRect().top - before.top;
-  }
+  restorePosition(overview);
 }
 
 async function loadPersonalData() {

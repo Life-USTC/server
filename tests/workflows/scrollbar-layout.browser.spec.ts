@@ -58,6 +58,9 @@ test("expanding section details preserves the reading width", async ({
   const reading = page.locator("[data-detail-reading-stream]");
   const detail = page.locator("[data-detail-scroll-container]");
   const shell = page.locator("[data-shell-scroll-container]");
+  // Measure the mounted pane. A separate delayed-start case exercises the
+  // server-rendered control while this pane is being replaced.
+  await expect(detail).toHaveAttribute("aria-busy", "false");
   await expect(more).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const overflow = () =>
@@ -69,6 +72,7 @@ test("expanding section details preserves the reading width", async ({
       return { x, width };
     });
   const before = await bounds();
+  expect(before.width).toBeGreaterThan(0);
   await more.click();
   await expect(page.getByText("总学时", { exact: true })).toBeVisible();
   if (!isMobile) {
