@@ -6,7 +6,7 @@ import CollectionPage from "#lib/components/CollectionPage.svelte";
 import DirectoryTabs from "#lib/components/DirectoryTabs.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
-import ModelIcon from "#lib/components/ModelIcon.svelte";
+import ModelLabel from "#lib/components/ModelLabel.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
 import TableFilterFields from "#lib/components/TableFilterFields.svelte";
@@ -210,7 +210,7 @@ const shell = getShellCopy();
         <tr>
           <td class="wrap-anywhere">
             <a class="record-title underline-offset-4 hover:underline" href={youngDetailHref(event.youngId)}>
-              <ModelIcon model="activity" />{event.name}
+              <ModelLabel model="activity">{event.name}</ModelLabel>
             </a>
             {@render metaBadges(event)}
           </td>
@@ -271,19 +271,24 @@ const shell = getShellCopy();
             <Item.Group rows role="list">
               {#each group.events as event (event.youngId)}
                 <div role="listitem">
-                  <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center"><MobileListCard href={youngDetailHref(event.youngId)}>
-                    <Item.Content class="min-w-0 gap-1.5">
-                      <div class="flex flex-wrap items-start gap-2">
-                        <Item.Title class="block min-w-32 flex-1 line-clamp-none"><ModelIcon model="activity" />{event.name}</Item.Title>
-                        {@render statusBadge(event)}
-                      </div>
-                      <p class="record-meta wrap-anywhere">
-                        <span class="tabular-nums">{youngListTimeLabel(event.startAt, event.isActive, youngCopy)}</span>
-                        {#if event.location} · {event.location}{/if}
-                      </p>
-                      {@render metaBadges(event)}
-                    </Item.Content>
-                  </MobileListCard><SaveButton compact type="event" id={event.youngId} name={event.name} /></div>
+                  <div class="flex flex-wrap items-center justify-end">
+                    <MobileListCard class="flex-[1_1_10rem]" href={youngDetailHref(event.youngId)}>
+                      <Item.Content class="min-w-0 gap-1.5">
+                        <div class="flex flex-wrap items-start gap-2">
+                          <Item.Title class="block min-w-0 flex-[1_1_8rem] line-clamp-none">
+                            <ModelLabel model="activity">{event.name}</ModelLabel>
+                          </Item.Title>
+                          {@render statusBadge(event)}
+                        </div>
+                        <p class="record-meta wrap-anywhere">
+                          <span class="tabular-nums">{youngListTimeLabel(event.startAt, event.isActive, youngCopy)}</span>
+                          {#if event.location} · {event.location}{/if}
+                        </p>
+                        {@render metaBadges(event)}
+                      </Item.Content>
+                    </MobileListCard>
+                    <SaveButton compact type="event" id={event.youngId} name={event.name} />
+                  </div>
                 </div>
               {/each}
             </Item.Group>

@@ -6,7 +6,7 @@ import {
 } from "@ui-sdk/svelte/collapsible";
 import CalendarGrid from "#lib/components/calendar/CalendarGrid.svelte";
 import CalendarNavigation from "#lib/components/calendar/CalendarNavigation.svelte";
-import ModelIcon from "#lib/components/ModelIcon.svelte";
+import ModelLabel from "#lib/components/ModelLabel.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { buttonVariants } from "#lib/components/ui/button/index.js";
 import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
@@ -145,7 +145,7 @@ function crossesDate(event: YoungCalendarEvent) {
     {#each items as event (event.youngId)}
       <li>
         <a class="record-row [overflow-wrap:anywhere] hover:bg-muted/60" href={eventHref(event)}>
-          <span class="record-title" data-slot="item-title"><ModelIcon model="activity" />{event.name}</span>
+          <span class="record-title" data-slot="item-title"><ModelLabel model="activity">{event.name}</ModelLabel></span>
           <span class="record-meta tabular-nums" data-slot="item-description">{formatTime(event)}</span>
           {#if event.location}<span class="record-meta" data-slot="item-description">{event.location}</span>{/if}
           {#if conflicts.has(event.youngId)}

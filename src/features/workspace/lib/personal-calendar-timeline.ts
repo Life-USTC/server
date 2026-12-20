@@ -4,6 +4,7 @@ import {
   type SubscriptionBadges,
   subscriptionBadge,
 } from "@/features/subscriptions/lib/subscription-kind";
+import type { AppPageCopy } from "@/lib/shell/page-copy";
 import { addCampusDays } from "@/lib/time/campus-date";
 import {
   formatShanghaiTime,
@@ -12,21 +13,22 @@ import {
 import type { WorkspaceTimelineItem } from "./workspace-agenda";
 import { todoDetailHref } from "./workspace-nav";
 
-const eventTones = {
-  schedule: "info",
-  exam: "error",
-  homework_due: "warning",
-  todo_due: "success",
-  young_event: "success",
+const eventStyles = {
+  schedule: { model: "section", tone: "info" },
+  exam: { model: "exam", tone: "error" },
+  homework_due: { model: "homework", tone: "warning" },
+  todo_due: { model: "todo", tone: "success" },
+  young_event: { model: "activity", tone: "success" },
 } as const satisfies Record<
   PersonalCalendarItem["type"],
-  WorkspaceTimelineItem["tone"]
+  Pick<WorkspaceTimelineItem, "model" | "tone">
 >;
 
 type AcademicContext = {
   termDays: ReadonlySet<string>;
   badges: SubscriptionBadges;
-  examLabel: string;
+  labels: AppPageCopy["CalendarEventCard"];
+  courseNamesBySection?: Record<number, string>;
 };
 
 function hhmm(clock: string) {
@@ -44,14 +46,22 @@ function timelineItem(
   const to = end ? formatShanghaiTime(end) : null;
   const startTime = from ? hhmm(from) : null;
   return {
+    ...eventStyles[item.type],
     key: item.id,
     href:
       item.type === "todo_due" && item.target?.kind === "todo"
         ? todoDetailHref(item.target.id)
         : item.url,
-    title: item.title,
+    title: exam && academic ? academic.labels.exam : item.title,
     label: item.title,
-    typeLabel: exam ? academic?.examLabel : undefined,
+    typeLabel:
+      item.type === "homework_due" ? academic?.labels.homework : undefined,
+    courseName:
+      exam && academic
+        ? item.title
+        : item.type === "homework_due" && item.sectionJwId != null
+          ? academic?.courseNamesBySection?.[item.sectionJwId]
+          : undefined,
     badge:
       item.type === "schedule" && academic
         ? subscriptionBadge(item.subscriptionKind, academic.badges)
@@ -66,7 +76,6 @@ function timelineItem(
     detail: item.location ?? "",
     place: item.location ?? "",
     sort: continuesFromPreviousDay ? -1 : (startTime ?? 2400),
-    tone: eventTones[item.type],
   };
 }
 

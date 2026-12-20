@@ -446,6 +446,8 @@ requirements:
     when: The list groups those activities and builds metadata badges.
     then:
     - Events with the same start date share one group, and an unknown start is its own group.
+    - In lists and calendars the activity icon aligns with the first line of the title.
+      Wrapped lines start under the text.
     - Category, module and level remain visible in at most three wrapping chips; the organizer remains visible
       alongside them. Long metadata fits narrow rows without horizontal overflow.
     - Missing dates and publication status fall back to source-list membership without implying signup availability.

@@ -7,12 +7,13 @@ import StarIcon from "@lucide/svelte/icons/star";
 import type { Snippet } from "svelte";
 import { onMount } from "svelte";
 import { latestRead } from "#lib/browser/latest-read.svelte.js";
+import ModelLabel from "#lib/components/ModelLabel.svelte";
 import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
-import { modelIcons } from "#lib/model-icons.js";
+import { type ModelIconName, modelIcons } from "#lib/model-icons.js";
 import { getShellViewer } from "#lib/shell/shell-viewer.js";
 import HomeCampusNow from "@/features/workspace/components/HomeCampusNow.svelte";
 import { HOME_COMPACT_ITEM_COUNT } from "@/features/workspace/lib/anonymous-home-layout";
@@ -137,7 +138,7 @@ function applyLayout(next: HomeTile[] | null) {
   <p class="text-muted-foreground text-sm">{message}</p>
 {/snippet}
 
-{#snippet itemList(items: HomeListItem[], emptyMessage: string)}
+{#snippet itemList(items: HomeListItem[], emptyMessage: string, model?: ModelIconName)}
   {#if items.length === 0}
     {@render note(emptyMessage)}
   {:else}
@@ -150,7 +151,9 @@ function applyLayout(next: HomeTile[] | null) {
           {#snippet child({ props })}
             <a href={item.href} {...props}>
               <Item.Content class="grid! min-w-0 grid-cols-1 items-baseline gap-x-3 gap-y-1 @min-[16rem]/home-card:grid-cols-[minmax(0,1fr)_fit-content(48%)]">
-                <Item.Title class="block w-full min-w-0 line-clamp-none wrap-anywhere">{item.title}</Item.Title>
+                <Item.Title class="block w-full min-w-0 line-clamp-none wrap-anywhere">
+                  <ModelLabel {model}>{item.title}</ModelLabel>
+                </Item.Title>
                 {#if item.dateLabel}<span class="record-meta min-w-0 tabular-nums @min-[16rem]/home-card:text-end">{item.dateLabel}</span>{/if}
                 {#if item.meta}<Item.Description class="col-span-full line-clamp-none">{item.meta}</Item.Description>{/if}
               </Item.Content>
@@ -300,7 +303,7 @@ function applyLayout(next: HomeTile[] | null) {
               {#if group.length}
                 <div class="grid min-w-0 gap-1">
                   {#if crossDay || activities.some((item) => item.crossDay)}<h3 class="text-sm font-medium leading-snug">{crossDay ? info.activities.crossDay : info.activities.upcoming}</h3>{/if}
-                  {@render itemList(compactLists ? group.slice(0, 2) : group, info.activities.empty)}
+                  {@render itemList(compactLists ? group.slice(0, 2) : group, info.activities.empty, "activity")}
                 </div>
               {/if}
             {/each}

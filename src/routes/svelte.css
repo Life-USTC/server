@@ -421,7 +421,6 @@
     }
 
     & :is(button, a)[aria-label] {
-      --toolbar-face-inset: 0.125rem;
       width: 44px;
       padding-inline: 0;
     }
