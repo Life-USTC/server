@@ -1,19 +1,22 @@
 import type { YoungEventSummary } from "@/features/young/server/young-event-service";
 
-// One timer per view. Wake only at the next published boundary, including
-// when more results are appended or navigation replaces the current event.
+// Lists only wake at boundaries. Detail also moves its marker each minute.
 export function createYoungEventClock(
-  events: () => readonly YoungEventSummary[],
+  events: () => readonly (YoungEventSummary & {
+    noticeEndAt?: string | null;
+  })[],
+  view: "list" | "timeline" = "list",
 ) {
   let now = $state(Date.now());
   $effect(() => {
-    let next = Infinity;
+    let next = view === "timeline" ? now + 60_000 - (now % 60_000) : Infinity;
     for (const event of events()) {
       for (const timestamp of [
         event.startAt,
         event.endAt,
         event.applyStartAt,
         event.applyEndAt,
+        event.noticeEndAt,
       ]) {
         if (!timestamp) continue;
         const time = Date.parse(timestamp);

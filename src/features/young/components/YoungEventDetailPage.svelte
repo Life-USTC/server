@@ -17,8 +17,8 @@ import {
 import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-links";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import type {
-  YoungEventDetail,
   YoungSourceFreshness,
+  YoungWebEventDetail,
 } from "@/features/young/server/young-event-service";
 import type { AppLocale } from "@/i18n/config";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
@@ -26,7 +26,6 @@ import { createYoungEventClock } from "../lib/young-event-clock.svelte";
 import {
   youngCapacity,
   youngDateRange,
-  youngDateTime,
   youngLegacyOrganizerLabel,
   youngMentionsUnionTicketing,
 } from "../lib/young-event-display";
@@ -36,6 +35,7 @@ import {
   youngOrganizerHref,
 } from "../lib/young-organization-filter";
 import YoungEventStatus from "./YoungEventStatus.svelte";
+import YoungEventTimeline from "./YoungEventTimeline.svelte";
 import YoungSourceNotice from "./YoungSourceNotice.svelte";
 import YoungSubscriptionControl from "./YoungSubscriptionControl.svelte";
 
@@ -50,7 +50,7 @@ type Props = {
     comments: Pick<AppPageCopy["comments"], "title" | "retry" | "loadFailed">;
     youngEvents: AppPageCopy["youngEvents"];
   };
-  event: Omit<YoungEventDetail, "rawJson">;
+  event: YoungWebEventDetail;
   locale: AppLocale;
   source: YoungSourceFreshness;
 };
@@ -99,7 +99,7 @@ const badges = $derived(
     ]),
   ].filter((value): value is string => value != null && value !== ""),
 );
-const now = createYoungEventClock(() => [event]);
+const now = createYoungEventClock(() => [event], "timeline");
 const status = $derived(youngEventStatus(event, now(), youngCopy));
 const placeLabel = $derived(
   event.location ??
@@ -114,14 +114,6 @@ const capacityLabel = $derived(
     ? youngCapacity(event.appliedCount, event.capacity, youngCopy.unknownValue)
     : null,
 );
-const signupWindow = $derived(
-  event.requiresSignup === false
-    ? null
-    : youngDateRange(event.applyStartAt, event.applyEndAt, youngCopy),
-);
-const eventTime = $derived(
-  youngDateRange(event.startAt, event.endAt, youngCopy),
-);
 const organizers = $derived(event.organizers ?? []);
 const sponsors = $derived(event.sponsors ?? []);
 const legacyOrganizer = $derived(youngLegacyOrganizerLabel(event));
@@ -132,7 +124,7 @@ const showTicketing = $derived(
 );
 </script>
 
-{#snippet organizationLinks(units: NonNullable<YoungEventDetail["organizers"]>)}
+{#snippet organizationLinks(units: NonNullable<YoungWebEventDetail["organizers"]>)}
   <ul class="flex flex-wrap gap-x-3 gap-y-1">
     {#each units as unit (unit.sourceId)}
       <li class="min-w-0">
@@ -160,6 +152,7 @@ const showTicketing = $derived(
           <Badge variant="outline">{badge}</Badge>
         {/each}
       </div>
+      <YoungEventTimeline {event} now={now()} copy={youngCopy} />
       <dl class="grid empty:hidden grid-cols-[fit-content(36%)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm leading-5 [&>dt]:text-muted-foreground [&>dd]:[overflow-wrap:anywhere] [&>dd]:tabular-nums" >
         {#if event.department || event.departmentId}
           <dt>{youngCopy.organizingUnits}</dt>
@@ -188,17 +181,13 @@ const showTicketing = $derived(
           <dt>{youngCopy.seriesParent}</dt>
           <dd><a class="text-primary-text underline underline-offset-4" href={`/catalog/young-events/${encodeURIComponent(event.seriesParent.youngId)}`}><ModelIcon model="activity" />{event.seriesParent.name}</a></dd>
         {/if}
-        {#if status.publication}
-          <dt>{youngCopy.publicationStatus}</dt><dd>{status.publication}</dd>
-        {/if}
-        {#if eventTime}
-          <dt>{youngCopy.eventTime}</dt><dd class="text-balance tabular-nums">{eventTime}</dd>
-        {/if}
         {#if placeLabel}
           <dt>{youngCopy.location}</dt><dd>{placeLabel}</dd>
         {/if}
-        {#if signupWindow}
-          <dt>{youngCopy.signupWindow}</dt><dd class="text-balance tabular-nums">{signupWindow}</dd>
+        {#if event.requiresSignup === false}
+          <dt>{youngCopy.signupRequirement}</dt><dd>{youngCopy.signupNotRequired}</dd>
+        {:else if event.requiresSignup && !event.applyStartAt && !event.applyEndAt}
+          <dt>{youngCopy.signupWindow}</dt><dd>{youngCopy.timeline.undated}</dd>
         {/if}
         {#if capacityLabel}
           <dt>{youngCopy.capacity}</dt><dd>{capacityLabel}</dd>

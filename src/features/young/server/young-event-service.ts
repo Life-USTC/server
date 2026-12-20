@@ -11,6 +11,7 @@ import {
 } from "@/lib/pagination";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 import { getCanonicalOrigin } from "@/lib/site-url";
+import { parseDateInput } from "@/lib/time/parse-date-input";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 import { youngEventConflictIntervals } from "../lib/young-event-conflict-intervals";
 import { youngModuleLabel } from "../lib/young-module";
@@ -130,6 +131,10 @@ export type YoungEventDetail = YoungEventSummary & {
   description: string | null;
   participationNotes: string | null;
   rawJson: Prisma.JsonValue;
+};
+
+export type YoungWebEventDetail = Omit<YoungEventDetail, "rawJson"> & {
+  noticeEndAt: string | null;
 };
 
 export type YoungEventListInput = PaginationInput & {
@@ -269,7 +274,10 @@ type YoungOrganizationMember = {
   organization: YoungOrganizationReference;
 };
 
-async function readYoungEventDetail(youngId: string, includeRawJson: boolean) {
+async function readYoungEventDetail(
+  youngId: string,
+  projection?: "page" | "web",
+) {
   type DetailRow = Prisma.YoungEventGetPayload<{
     select: typeof eventDetailSelect;
   }> & {
@@ -280,11 +288,17 @@ async function readYoungEventDetail(youngId: string, includeRawJson: boolean) {
       endAt: number | null;
     })[];
     rawJson?: Prisma.JsonValue;
+    publicEndTime?: string | null;
   };
 
-  const columns = includeRawJson
-    ? Prisma.sql`${eventDetailColumns}, event."rawJson"`
-    : eventDetailColumns;
+  // Only the Web timeline needs this optional school timestamp. Keep the
+  // complete payload out of the Web and structured API projections.
+  const columns =
+    projection === "web"
+      ? Prisma.sql`${eventDetailColumns}, event."rawJson" ->> 'publicEndTime' AS "publicEndTime"`
+      : projection === "page"
+        ? eventDetailColumns
+        : Prisma.sql`${eventDetailColumns}, event."rawJson"`;
   // Epoch milliseconds preserve Prisma's UTC interpretation of child timestamps.
   const [record] = await prisma.$queryRaw<DetailRow[]>`
     SELECT ${columns},
@@ -668,7 +682,11 @@ export function getYoungEvent(
 ): Promise<YoungEventDetail | null>;
 export function getYoungEvent(
   youngId: string,
-  projection: "page" | "web",
+  projection: "web",
+): Promise<YoungWebEventDetail | null>;
+export function getYoungEvent(
+  youngId: string,
+  projection: "page",
 ): Promise<Omit<YoungEventDetail, "rawJson"> | null>;
 export async function getYoungEvent(
   youngId: string,
@@ -680,7 +698,7 @@ export async function getYoungEvent(
     JSON.stringify({
       shape:
         projection === "web"
-          ? "web-v5"
+          ? "web-v6"
           : includeRawJson
             ? "summary-v5"
             : "page-v4",
@@ -691,12 +709,13 @@ export async function getYoungEvent(
       const record = await runCloudflareTraceSpan(
         "catalog.detail.young_event.query",
         {},
-        () => readYoungEventDetail(youngId, includeRawJson),
+        () => readYoungEventDetail(youngId, projection),
       );
       if (record == null) return null;
       const { renderYoungEventHtml } = await import("./young-event-html");
       const {
         rawJson,
+        publicEndTime,
         description,
         participationNotes,
         organizationMembers,
@@ -744,6 +763,13 @@ export async function getYoungEvent(
           participationNotes == null
             ? null
             : renderYoungEventHtml(participationNotes),
+        ...(projection === "web"
+          ? {
+              noticeEndAt: publicEndTime?.includes(":")
+                ? toShanghaiIso(parseDateInput(publicEndTime))
+                : null,
+            }
+          : {}),
         ...(includeRawJson ? { rawJson: rawJson ?? null } : {}),
       };
     },
