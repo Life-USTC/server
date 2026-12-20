@@ -110,16 +110,7 @@ export async function readSubscribedHomeworkDisplay(
       ${homeworkRows}
     ), '[]'::jsonb) AS homeworks,
     COALESCE((
-      SELECT jsonb_agg(to_jsonb(projected_section) || jsonb_build_object(
-        'course', to_jsonb(projected_course) || jsonb_build_object(
-          'educationLevel', to_jsonb(education), 'category', to_jsonb(category),
-          'classify', to_jsonb(classify), 'classType', to_jsonb(class_type),
-          'gradation', to_jsonb(gradation), 'type', to_jsonb(course_type)
-        ),
-        'semester', to_jsonb(semester), 'campus', to_jsonb(campus),
-        'openDepartment', to_jsonb(department), 'examMode', to_jsonb(exam_mode),
-        'teachLanguage', to_jsonb(language)
-      ))
+      SELECT jsonb_agg(section_row)
       FROM (SELECT DISTINCT "sectionId" FROM selected) ids
       JOIN "Section" s ON s.id = ids."sectionId"
       JOIN "Course" c ON c.id = s."courseId"
@@ -135,6 +126,15 @@ export async function readSubscribedHomeworkDisplay(
       LEFT JOIN "Department" department ON department.id = s."openDepartmentId"
       LEFT JOIN "ExamMode" exam_mode ON exam_mode.id = s."examModeId"
       LEFT JOIN "TeachLanguage" language ON language.id = s."teachLanguageId"
+      CROSS JOIN LATERAL (
+        SELECT projected_course.*, education AS "educationLevel", category, classify,
+               class_type AS "classType", gradation, course_type AS type
+      ) course_row
+      CROSS JOIN LATERAL (
+        SELECT projected_section.*, course_row AS course, semester, campus,
+               department AS "openDepartment", exam_mode AS "examMode",
+               language AS "teachLanguage"
+      ) section_row
     ), '[]'::jsonb) AS sections
   `;
   const sections = new Map(

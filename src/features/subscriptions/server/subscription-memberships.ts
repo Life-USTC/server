@@ -22,7 +22,8 @@ export function subscriptionKindsSnapshot(
   };
 }
 
-type SubscribedSection = Pick<Section, "id" | "retiredAt" | "semesterId"> & {
+type SubscribedSection = Pick<Section, "id" | "semesterId"> & {
+  active: boolean;
   kind: SubscriptionKind;
 };
 
@@ -44,7 +45,7 @@ export function userMemberships(
 /** Read roles and section lifecycle together in the caller's RLS context. */
 export function userMembershipsSql(userId: string) {
   return Prisma.sql`
-    SELECT section.id, section."semesterId", section."retiredAt", subscription.kind::text AS kind
+    SELECT section.id, section."semesterId", section."retiredAt" IS NULL AS active, subscription.kind::text AS kind
     FROM "UserSectionSubscription" AS subscription
     JOIN "Section" AS section ON section.id = subscription."sectionId"
     WHERE subscription."userId" = ${userId}

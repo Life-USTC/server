@@ -89,13 +89,14 @@ async function loadNavigationAggregate(
   const nowHHmm = referenceNow.hour() * 100 + referenceNow.minute();
 
   // The signed page already read these roles. A standalone navigation request
-  // loads the same columns under the caller's RLS context.
+  // loads the same columns under the caller's RLS context. Passing an active
+  // flag avoids a one-row estimate for IS NULL on a recordset without statistics.
   const subscriptions =
     options.memberships?.userId === userId
       ? Prisma.sql`
-        SELECT id, "semesterId", "retiredAt", kind
+        SELECT id, "semesterId", active, kind
         FROM jsonb_to_recordset(${JSON.stringify(options.memberships.sections)}::jsonb)
-          AS section(id int, "semesterId" int, "retiredAt" timestamp, kind text)
+          AS section(id int, "semesterId" int, active boolean, kind text)
       `
       : userMembershipsSql(userId);
   const pendingTodosCount = options.skipPendingTodosCount
@@ -111,14 +112,14 @@ async function loadNavigationAggregate(
   const [row] = await tx.$queryRaw<WorkspaceNavigationCountRow[]>`
     WITH subscribed_sections AS (${subscriptions}),
     active_sections AS (
-      SELECT id AS "sectionId", "semesterId", kind FROM subscribed_sections WHERE "retiredAt" IS NULL
+      SELECT id AS "sectionId", "semesterId", kind FROM subscribed_sections WHERE active
     ),
     current_semester_sections AS (
       SELECT "sectionId" FROM active_sections
       WHERE "semesterId" = ${currentSemester?.id ?? null}
     ),
     pending_homeworks AS MATERIALIZED (
-      SELECT homework."sectionId", homework."submissionDueAt"
+      SELECT section."semesterId", homework."submissionDueAt"
       FROM "Homework" AS homework
       JOIN active_sections AS section ON section."sectionId" = homework."sectionId"
       WHERE homework."deletedAt" IS NULL
@@ -208,9 +209,7 @@ async function loadNavigationAggregate(
         + (
           SELECT count(*)
           FROM pending_homeworks AS homework
-          WHERE homework."sectionId" IN (
-              SELECT "sectionId" FROM current_semester_sections
-            )
+          WHERE homework."semesterId" = ${currentSemester?.id ?? null}
             AND homework."submissionDueAt" >= ${semesterStart}
             AND homework."submissionDueAt" <= ${semesterEnd}
         )

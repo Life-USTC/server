@@ -50,7 +50,7 @@ export async function getWorkspaceNavStats(
     : shanghaiDayjs();
   const memberships = await getUserMemberships(user.id, providedMemberships);
   const activeSubscribedSections = memberships.sections.filter(
-    (section) => section.retiredAt === null,
+    (section) => section.active,
   );
   if (activeSubscribedSections.length === 0) {
     if (!providedPendingTodosCount) {

@@ -53,7 +53,7 @@ export async function loadCalendarEventSources({
       : undefined;
   const scopedSectionIds =
     subscriptions?.sections
-      .filter((section) => section.retiredAt === null)
+      .filter((section) => section.active)
       .map((section) => section.id) ?? [];
 
   const [schedules, homeworks, exams, todos] = await Promise.all([

@@ -69,7 +69,9 @@ export async function getWorkspaceUserContext(
     memberships: userMemberships(
       user.id,
       user.sectionSubscriptions.map(({ section, kind }) => ({
-        ...section,
+        id: section.id,
+        semesterId: section.semesterId,
+        active: section.retiredAt === null,
         kind,
       })),
     ),
