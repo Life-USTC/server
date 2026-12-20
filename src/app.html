@@ -5,12 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <script>
       (() => {
+        // A reload can leave earlier client routes in this document's history.
+        // Until the shell mounts, only the browser can load a different entry.
+        const { pathname, search } = location;
+        const restoreEarlyEntry = () => {
+          if (location.pathname !== pathname || location.search !== search) {
+            location.reload();
+          }
+        };
+        window.addEventListener("popstate", restoreEarlyEntry);
+
         const rememberMenuClick = (event) => {
           const button = event.target.closest?.("[data-topbar-menu]");
           if (button) button.toggleAttribute("data-pending-menu-toggle");
         };
         document.addEventListener("click", rememberMenuClick, true);
         document.addEventListener("life:topbar-ready", () => {
+          window.removeEventListener("popstate", restoreEarlyEntry);
           document.removeEventListener("click", rememberMenuClick, true);
         }, { once: true });
 

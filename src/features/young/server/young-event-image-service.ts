@@ -1,6 +1,17 @@
 import { prisma } from "@/lib/db/prisma";
 import { logAppEvent } from "@/lib/log/app-logger";
 import { getCloudflareR2PublicationsBucket } from "@/lib/ports/runtime";
+import { imageContentTypeFromPath } from "@/lib/storage/raster-content-type";
+import {
+  imageResponseHeaders,
+  readCachedImage,
+  storeRasterImage,
+} from "@/lib/storage/raster-image-cache";
+import {
+  type ImageReadFailure,
+  readRasterImage,
+  withImageDeadline,
+} from "@/lib/storage/read-raster-image";
 
 const YOUNG_EVENT_IMAGE_ORIGIN = "https://young.ustc.edu.cn/login/";
 const YOUNG_EVENT_IMAGE_KEY_PREFIX = "young-events/images/";
@@ -16,11 +27,14 @@ export class YoungEventImageStorageUnavailableError extends Error {
 
 export class YoungEventImageOriginError extends Error {
   readonly code = "young_event_image_origin_error";
-}
 
-/** Posters are small; cap origin reads so a bad response cannot exhaust the
- * 128 MB Worker memory limit or flood the bucket. */
-export const YOUNG_EVENT_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+  constructor(
+    readonly reason: ImageReadFailure | "fetch_failed" | "upstream_status",
+    readonly upstreamStatus?: number,
+  ) {
+    super("Failed to fetch young event image from origin");
+  }
+}
 
 const IMAGE_PATH_SEGMENT = /^[A-Za-z0-9._~-]+$/;
 
@@ -40,91 +54,29 @@ export function normalizeYoungEventImagePath(raw: string): string | null {
   return trimmed;
 }
 
-const EXTENSION_CONTENT_TYPES: Record<string, string> = {
-  ".avif": "image/avif",
-  ".gif": "image/gif",
-  ".jpeg": "image/jpeg",
-  ".jpg": "image/jpeg",
-  ".png": "image/png",
-  ".webp": "image/webp",
-};
-
-function guessImageContentType(imagePath: string) {
-  const lastSegment = imagePath.slice(imagePath.lastIndexOf("/") + 1);
-  const dot = lastSegment.lastIndexOf(".");
-  if (dot < 0) return undefined;
-  return EXTENSION_CONTENT_TYPES[lastSegment.slice(dot).toLowerCase()];
-}
-
-function normalizeEtag(etag: string) {
-  const trimmed = etag.trim();
-  if (trimmed.startsWith('W/"') || trimmed.startsWith('"')) return trimmed;
-  return `"${trimmed.replaceAll('"', "")}"`;
-}
-
-export function requestMatchesEtag(request: Request, etag: string) {
-  const value = request.headers.get("If-None-Match");
-  if (!value) return false;
-  return value.split(",").some((candidate) => {
-    const normalized = candidate.trim().replace(/^W\//, "");
-    return normalized === "*" || normalized === etag;
-  });
-}
-
-function imageResponseHeaders(etag?: string) {
-  const headers = new Headers(YOUNG_EVENT_IMAGE_CACHE_HEADERS);
-  if (etag) headers.set("ETag", etag);
-  headers.set("X-Content-Type-Options", "nosniff");
-  return headers;
-}
-
-async function readImageBytes(origin: Response): Promise<ArrayBuffer> {
-  const tooLarge = () =>
-    new YoungEventImageOriginError(
-      `Young event image origin response exceeds ${YOUNG_EVENT_IMAGE_MAX_BYTES} bytes`,
-    );
-  if (
-    Number(origin.headers.get("Content-Length")) > YOUNG_EVENT_IMAGE_MAX_BYTES
-  ) {
-    await origin.body?.cancel().catch(() => undefined);
-    throw tooLarge();
-  }
-  if (!origin.body) return new ArrayBuffer(0);
-
-  const reader = origin.body.getReader();
-  let bytes = new Uint8Array(0);
-  let size = 0;
+async function fetchYoungImage(imagePath: string, signal: AbortSignal) {
+  let response: Response;
   try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const nextSize = size + value.byteLength;
-      if (nextSize > YOUNG_EVENT_IMAGE_MAX_BYTES) {
-        await reader.cancel().catch(() => undefined);
-        throw tooLarge();
-      }
-      if (nextSize > bytes.length) {
-        const capacity = Math.min(
-          YOUNG_EVENT_IMAGE_MAX_BYTES,
-          Math.max(nextSize, bytes.length * 2),
-        );
-        const buffer = new Uint8Array(capacity);
-        buffer.set(bytes);
-        bytes = buffer;
-      }
-      bytes.set(value, size);
-      size = nextSize;
-    }
-    return bytes.length === size ? bytes.buffer : bytes.buffer.slice(0, size);
-  } catch (error) {
-    if (error instanceof YoungEventImageOriginError) throw error;
+    response = await fetch(`${YOUNG_EVENT_IMAGE_ORIGIN}${imagePath}`, {
+      redirect: "manual",
+      signal,
+    });
+  } catch {
     throw new YoungEventImageOriginError(
-      "Failed to read young event image from origin",
-      { cause: error },
+      signal.aborted ? "timeout" : "fetch_failed",
     );
-  } finally {
-    reader.releaseLock();
   }
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new YoungEventImageOriginError("upstream_status", response.status);
+  }
+  const image = await readRasterImage(
+    response,
+    response.headers.get("Content-Type") || imageContentTypeFromPath(imagePath),
+    signal,
+  );
+  if ("reason" in image) throw new YoungEventImageOriginError(image.reason);
+  return image;
 }
 
 /**
@@ -138,8 +90,6 @@ async function readImageBytes(origin: Response): Promise<ArrayBuffer> {
 export async function getYoungEventImageByPathResponse(input: {
   request: Request;
   imagePath: string;
-  /** Only used to correlate log lines back to the event that embedded it. */
-  youngId?: string;
   defer?: (promise: Promise<unknown>) => void;
 }): Promise<Response | null> {
   const imagePath = normalizeYoungEventImagePath(input.imagePath);
@@ -153,78 +103,24 @@ export async function getYoungEventImageByPathResponse(input: {
   }
 
   const key = `${YOUNG_EVENT_IMAGE_KEY_PREFIX}${imagePath}`;
-  const contentTypeFallback =
-    guessImageContentType(imagePath) ?? "application/octet-stream";
+  const cached = await readCachedImage(
+    bucket,
+    key,
+    input.request,
+    YOUNG_EVENT_IMAGE_CACHE_HEADERS,
+  );
+  if ("response" in cached) return cached.response;
 
-  const head = input.request.headers.has("If-None-Match")
-    ? await bucket.head(key)
-    : undefined;
-  if (head?.etag) {
-    const etag = normalizeEtag(head.etag);
-    if (requestMatchesEtag(input.request, etag)) {
-      return new Response(null, {
-        status: 304,
-        headers: imageResponseHeaders(etag),
-      });
-    }
-  }
-
-  const object = head === null ? null : await bucket.get(key);
-  if (object?.body) {
-    const etag = object.etag ? normalizeEtag(object.etag) : undefined;
-    const headers = imageResponseHeaders(etag);
-    if (etag && requestMatchesEtag(input.request, etag)) {
-      // A replacement may have landed since the conditional metadata check.
-      await object.body.cancel();
-      return new Response(null, { status: 304, headers });
-    }
-    headers.set(
-      "Content-Type",
-      object.httpMetadata?.contentType ?? contentTypeFallback,
-    );
-    headers.set("Content-Length", String(object.size));
-    return new Response(object.body, { headers });
-  }
-
-  // Cache miss (or a head/get race): fetch the origin once, stream the bytes
-  // to the client, and persist the copy in R2 for subsequent requests.
-  let origin: globalThis.Response;
-  try {
-    origin = await fetch(`${YOUNG_EVENT_IMAGE_ORIGIN}${imagePath}`);
-  } catch (error) {
-    throw new YoungEventImageOriginError(
-      "Failed to fetch young event image from origin",
-      { cause: error },
-    );
-  }
-  if (!origin.ok) {
-    throw new YoungEventImageOriginError(
-      `Young event image origin responded ${origin.status}`,
-    );
-  }
-
-  // Never persist non-image bytes under an immutable year-long cache: an
-  // upstream error page would become same-origin content on our domain.
-  const declaredType = origin.headers
-    .get("Content-Type")
-    ?.split(";")[0]
-    ?.trim()
-    .toLowerCase();
-  if (declaredType && !declaredType.startsWith("image/")) {
-    throw new YoungEventImageOriginError(
-      `Young event image origin returned non-image content type ${declaredType}`,
-    );
-  }
-  const contentType = declaredType ?? contentTypeFallback;
-  if (!contentType.startsWith("image/")) {
-    throw new YoungEventImageOriginError(
-      "Young event image origin content type is not an image",
-    );
-  }
-
-  const body = await readImageBytes(origin);
-
-  const store = bucket.put(key, body, { httpMetadata: { contentType } });
+  const { bytes, contentType } = await withImageDeadline((signal) =>
+    fetchYoungImage(imagePath, signal),
+  );
+  const store = storeRasterImage(
+    bucket,
+    key,
+    bytes,
+    contentType,
+    cached.previousEtag,
+  );
   if (input.defer) {
     // The deferred write outlives the response; log failures instead of
     // dropping the rejection silently.
@@ -233,7 +129,7 @@ export async function getYoungEventImageByPathResponse(input: {
         logAppEvent(
           "error",
           "Failed to cache young event image in R2",
-          { source: "young-event-image", imagePath, youngId: input.youngId },
+          { source: "young-event-image" },
           error,
         );
       }),
@@ -242,10 +138,10 @@ export async function getYoungEventImageByPathResponse(input: {
     await store;
   }
 
-  const headers = imageResponseHeaders();
+  const headers = imageResponseHeaders(YOUNG_EVENT_IMAGE_CACHE_HEADERS);
   headers.set("Content-Type", contentType);
-  headers.set("Content-Length", String(body.byteLength));
-  return new Response(body, { headers });
+  headers.set("Content-Length", String(bytes.byteLength));
+  return new Response(bytes, { headers });
 }
 
 /** Resolve the current poster without caching the event-to-representation mapping. */
