@@ -723,6 +723,7 @@ type Mutation {
   workspaceReminderCreate(input: CreateWorkspaceReminderInput!): WorkspaceReminder!
   workspaceReminderDelete(id: Int!, version: Int!): DeleteMutationPayload!
   workspaceReminderUpdate(id: Int!, input: UpdateWorkspaceReminderInput!): WorkspaceReminder!
+  workspaceWeatherRemindersSet(input: SetWeatherRemindersInput!): WorkspaceWeatherReminders!
   youngEventSubscriptionSet(input: YoungEventSubscriptionInput!, youngId: String!): YoungEventSubscriptionState!
   youngNotificationRead(id: ID!): DeleteMutationPayload!
   youngOrganizerSubscriptionSet(organizerId: ID!, subscribed: Boolean!): YoungOrganizerSubscriptionState!
@@ -964,6 +965,17 @@ type SemesterPage {
 input SetNotificationPreferenceInput {
   categories: [String!]!
   channel: String!
+  version: Int!
+}
+
+input SetWeatherRemindersInput {
+  dailyCampus: String!
+  dailyEnabled: Boolean!
+  dailyQQ: Boolean!
+  dailyTime: String!
+  rainCampus: String!
+  rainEnabled: Boolean!
+  rainQQ: Boolean!
   version: Int!
 }
 
@@ -1252,6 +1264,7 @@ type Workspace {
   schedules(filter: ScheduleFilter, page: PageInput): SchedulePage!
   subscribedSections(page: PageInput): SubscribedSectionPage!
   todos(filter: TodoFilter, page: PageInput): TodoPage!
+  weatherReminders: WorkspaceWeatherReminders!
   youngEventSubscription(youngId: String!): YoungEventSubscriptionState!
   youngEventSubscriptions(page: PageInput): YoungEventSubscriptionPage!
   youngNotifications(page: PageInput, unread: Boolean = false): YoungNotificationPage!
@@ -1337,6 +1350,17 @@ type WorkspaceReminder {
 type WorkspaceReminderPage {
   items: [WorkspaceReminder!]!
   pageInfo: PageInfo!
+}
+
+type WorkspaceWeatherReminders {
+  dailyCampus: String!
+  dailyEnabled: Boolean!
+  dailyQQ: Boolean!
+  dailyTime: String!
+  rainCampus: String!
+  rainEnabled: Boolean!
+  rainQQ: Boolean!
+  version: Int!
 }
 
 type YoungEvent {

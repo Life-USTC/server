@@ -40,6 +40,7 @@ async function reconcileReminders(
   await tx.campusNotification.updateMany({
     where: {
       userId,
+      kind: { in: ["class_start", "exam_start", "homework_due", "todo_due"] },
       expiresAt: { gt: now },
       dedupeKey: { notIn: reminders.map((row) => row.dedupeKey) },
     },
@@ -129,7 +130,9 @@ export function unreadNotificationsSql(userId: string, now: Date) {
 
 const campusCategory = Prisma.sql`CASE n.kind WHEN 'class_start' THEN 'class'
   WHEN 'exam_start' THEN 'exam' WHEN 'homework_due' THEN 'homework'
-  WHEN 'todo_due' THEN 'todo' ELSE 'changes' END`;
+  WHEN 'todo_due' THEN 'todo'
+  WHEN 'weather_daily' THEN 'weather' WHEN 'weather_rain_start' THEN 'weather'
+  WHEN 'weather_rain_stop' THEN 'weather' ELSE 'changes' END`;
 
 function inboxAllows(userId: string, category: Prisma.Sql) {
   return Prisma.sql`NOT EXISTS (
@@ -139,7 +142,7 @@ function inboxAllows(userId: string, category: Prisma.Sql) {
 }
 
 function visibleCampus(userId: string) {
-  return Prisma.sql`${inboxAllows(userId, campusCategory)} AND (
+  return Prisma.sql`(${campusCategory}='weather' OR ${inboxAllows(userId, campusCategory)}) AND (
     n."coveredAt" IS NULL OR NOT ${inboxAllows(userId, Prisma.sql`'changes'`)}
   )`;
 }
@@ -222,11 +225,14 @@ type InboxQuery = PaginationInput &
   };
 type FeedQuery = InboxQuery & { includeUnreadCount?: boolean };
 type QQAccess = {
+  weather: boolean;
   categories: NotificationCategory[];
   preferences: boolean;
   legacyChangesSince?: string;
 };
 type QQFilter = {
+  dailyNoticeId: string | null;
+  rainNoticeId: string | null;
   categories: NotificationCategory[];
   changesSince: string | null;
   applyCoverage: boolean;
@@ -305,17 +311,58 @@ export async function listQQDeliveries(
           select: { nextAt: true },
         })
       : null;
+    const weather = access.weather
+      ? await tx.weatherReminder.findUnique({
+          where: { userId },
+          select: {
+            dailyQQ: true,
+            rainQQ: true,
+            dailyNextAt: true,
+            rainNextAt: true,
+            dailyNoticeId: true,
+            rainNoticeId: true,
+          },
+        })
+      : null;
+    const dailyNoticeId = weather?.dailyQQ ? weather.dailyNoticeId : null;
+    const rainNoticeId = weather?.rainQQ ? weather.rainNoticeId : null;
+    const clocks = [
+      next?.nextAt,
+      weather?.dailyQQ && weather.dailyNextAt,
+      weather?.rainQQ && weather.rainNextAt,
+    ]
+      .filter((clock): clock is Date => clock instanceof Date)
+      .sort((a, b) => a.getTime() - b.getTime());
     const { page: feed } = await readFeed(
       tx,
       userId,
       { ...input, delivery: true, includePersonal },
       now,
-      { categories, changesSince, applyCoverage: access.preferences || !row },
+      {
+        categories,
+        changesSince,
+        dailyNoticeId,
+        rainNoticeId,
+        applyCoverage: access.preferences || !row,
+      },
     );
+    // Avoid reading the chart JSON on every poll and on unrelated pages.
+    const dailyPayload =
+      dailyNoticeId && feed.data.some((item) => item.kind === "weather_daily")
+        ? await tx.weatherReminder.findUnique({
+            where: { userId, dailyNoticeId },
+            select: { dailyForecast: true },
+          })
+        : null;
     return {
       ...feed,
+      data: feed.data.map((item) =>
+        item.kind === "weather_daily"
+          ? { ...item, weather: dailyPayload?.dailyForecast }
+          : item,
+      ),
       preference: access.preferences ? preference : null,
-      nextReminderAt: next?.nextAt?.toISOString() ?? null,
+      nextReminderAt: clocks[0]?.toISOString() ?? null,
     };
   });
 }
@@ -339,9 +386,14 @@ async function readFeed(
       : inboxAllows(userId, Prisma.sql`'young'`);
   const since = qq?.categories.includes("changes") ? qq.changesSince : null;
   const categories = qq
-    ? Prisma.sql`AND ${campusCategory}=ANY(${qq.categories}::text[])
+    ? Prisma.sql`AND (
+      (n.kind='weather_daily' AND n.id=${qq.dailyNoticeId}
+        AND n."startsAt">${now}::timestamp-interval '15 minutes')
+      OR (n.kind IN ('weather_rain_start','weather_rain_stop') AND n.id=${qq.rainNoticeId}
+        AND n."createdAt">${now}::timestamp-${deliveryHistory})
+      OR (${campusCategory}=ANY(${qq.categories}::text[])
       ${since ? Prisma.sql`AND (${campusCategory}<>'changes' OR n."createdAt">${new Date(since)})` : Prisma.empty}
-      ${since && qq.applyCoverage ? Prisma.sql`AND (n."coveredAt" IS NULL OR n."coveredAt"<=${new Date(since)})` : Prisma.empty}`
+      ${since && qq.applyCoverage ? Prisma.sql`AND (n."coveredAt" IS NULL OR n."coveredAt"<=${new Date(since)})` : Prisma.empty}))`
     : Prisma.empty;
   const personal = input.includePersonal
     ? Prisma.sql`
@@ -372,7 +424,15 @@ async function readFeed(
       WHERE ${young} ${deliveryWindow}
       UNION ALL
       SELECT 'campus:'||n.id,n.kind,n.title,n.body,n."bodyEn",n.href,NULL,NULL,n."sourceId",
-        n."startsAt",n."endsAt",n.location,n."roomCode",${qq && !qq.categories.includes("changes") ? Prisma.sql`NULL::timestamp` : Prisma.sql`n."coveredAt"`},n."createdAt",n."readAt",n."expiresAt",
+        n."startsAt",n."endsAt",n.location,n."roomCode",${qq && !qq.categories.includes("changes") ? Prisma.sql`NULL::timestamp` : Prisma.sql`n."coveredAt"`},n."createdAt",n."readAt",
+        ${
+          qq
+            ? Prisma.sql`CASE
+          WHEN n.kind='weather_daily' THEN least(n."expiresAt", n."startsAt"+interval '15 minutes')
+          WHEN n.kind IN ('weather_rain_start','weather_rain_stop') THEN least(n."expiresAt", n."createdAt"+${deliveryHistory})
+          ELSE n."expiresAt" END`
+            : Prisma.sql`n."expiresAt"`
+        },
         CASE WHEN n.kind='exam_start' THEN split_part(n."dedupeKey",':',2) END
       FROM "CampusNotification" n
       WHERE n."userId"=${userId} AND ${activeNotice(now)}

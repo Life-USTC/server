@@ -993,6 +993,7 @@ model User {
   youngNotifications YoungNotification[]
   campusNotifications CampusNotification[]
   notificationPreferences NotificationPreference[]
+  weatherReminder WeatherReminder?
   noticeKeywords UserNoticeKeyword[]
   noticeReads UserNoticeRead[]
   workspaceReminders WorkspaceReminder[]
@@ -2409,6 +2410,29 @@ model NotificationPreference {
   changesSince DateTime?
 
   @@id([userId, channel])
+}
+
+model WeatherReminder {
+  userId        String @id
+  user          User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version       Int @default(1)
+  dailyEnabled  Boolean
+  dailyTime     String
+  dailyCampus   String
+  dailyQQ       Boolean
+  rainEnabled   Boolean
+  rainCampus    String
+  rainQQ        Boolean
+  dailyNextAt   DateTime?
+  rainNextAt    DateTime?
+  observedAt    DateTime?
+  raining       Boolean?
+  dailyNoticeId String?
+  dailyForecast Json?
+  rainNoticeId  String?
+
+  @@index([dailyNextAt])
+  @@index([rainNextAt])
 }
 
 model WorkspaceReminder {

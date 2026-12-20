@@ -432,6 +432,8 @@ requirements:
       Workspace.reminders list enforce notifications.personal-reminders with workspace.reminder grants.
     - Workspace.notificationPreferences and workspaceNotificationPreferenceSet enforce notifications.channels
       with separate workspace.notification-preference read and write access.
+    - Workspace.weatherReminders and workspaceWeatherRemindersSet enforce notifications.weather and use
+      those same preference grants. Changing a rule does not grant a client access to deliveries.
 - id: graphql.young-reminders
   category: behavior
   rule: GraphQL exposes the shared owner-scoped activity reminders with deduplicated delivery and owner-only

@@ -54,9 +54,9 @@ let pageHeading = $derived(resolveSettingsPageHeading(copy, data.tab));
     {/key}
   {:else if tab === "preferences"}
     <SettingsPreferencesTab copy={copy} locale={data.locale} />
-    {#if data.notificationPreferences}
+    {#if data.notificationPreferences && data.weatherReminders}
       {#key data.user.id}
-        <NotificationPreferences userId={data.user.id} copy={copy.settings.preferences.notifications} channels={data.notificationPreferences.channels} interactive={isMounted} />
+        <NotificationPreferences weather={data.weatherReminders} userId={data.user.id} copy={copy.settings.preferences.notifications} channels={data.notificationPreferences.channels} interactive={isMounted} />
       {/key}
     {/if}
   {:else if tab === "accounts"}

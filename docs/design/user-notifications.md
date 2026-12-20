@@ -47,15 +47,23 @@
 
 ## 渠道设置
 
-在「偏好设置 → 通知渠道」按类别分别选择站内、QQ、iOS。网页默认展示全部类别。关闭某一类会同时隐藏列表和未读数中的对应消息，重新开启可查看仍有效的记录。QQ 默认开启课前、考试、作业、待办、活动与主办方。教务变更和私人周期提醒需要分别开启。iOS 默认全关，当前只保存选择，尚未接入推送。
+在「偏好设置 → 通知渠道」按类别分别选择站内、QQ、iOS。除单独订阅的天气提醒外，网页默认展示全部类别。关闭某一类会同时隐藏列表和未读数中的对应消息，重新开启可查看仍有效的记录。QQ 默认开启课前、考试、作业、待办、活动与主办方。教务变更和私人周期提醒需要分别开启。iOS 默认全关，当前只保存选择，尚未接入推送。
 
 `GET /api/workspace/notification-preferences` 读取三个渠道。`PUT` 只更新指定渠道，需要该渠道的最新版本，冲突时重新读取。`GET /api/workspace/reminders` 和 `POST` 分别列出和创建本人的规则，创建重试沿用同一个 UUID。`PUT /api/workspace/reminders/[id]` 和 `DELETE` 按版本修改或删除。对应权限为 `workspace.notification-preference` 和 `workspace.reminder` 的读写权限。规则管理也可通过 GraphQL、MCP 使用。
+
+## 天气提醒
+
+「偏好设置 → 通知渠道」可开启每日天气或降雨提醒，再选择是否同步到 QQ。每日天气按北京时间发送，可选本部、高新或双校区，默认 07:00。降雨提醒只看一个校区，在高德实况从无雨变成下雨或从下雨变成无雨时通知。两项默认关闭，关闭 QQ 不影响站内提醒。
+
+`GET /api/workspace/weather-reminders` 返回本人的两项设置及版本。用 `PUT` 按版本保存，沿用 `workspace.notification-preference` 的读写权限。平台每分钟发现到期账号，按账号串行复查最新规则。一次扫描为所有用户共用两校区的预报。首次观测、数据中断后恢复或更换校区时只更新基线。预报概率和模型数据都不会触发降雨通知。
+
+站内与 QQ 使用同一个消息编号和已读状态。每日天气在上海自然日内最多生成一次，站内保留至次日零点，QQ 只在计划时间后 15 分钟内下发。降雨通知在观测一小时后过期，QQ 仅下发五分钟内的最新变化。QQ 通过 `Accept: application/vnd.life-ustc.qq-notifications+json` 请求包含天气通知的投递列表。旧版 JSON 保持原有字段和范围。天气图卡使用平台生成通知时的预报快照，不含供应商原始响应。修改或关闭一条规则会撤回对应的待发消息，不会影响另一条规则。
 
 ## 客户端和 QQ 私聊
 
 - `GET /api/workspace/notifications` 与 `POST /api/workspace/notifications/[id]/read` 分别需要 `workspace.notification:read` 和 `workspace.notification:write`。GraphQL 和 MCP 使用相同的[收件箱规则](../features/notifications.yaml)。只有第二课堂授权的客户端仍使用原接口，不能读取教务或待办。
 - `delivery=true` 返回可投递的未读消息，剔除失效的订阅和已经到期的提醒。没有到期时间的变更与摘要只可投递 24 小时。`coveredAt` 标记已由变更覆盖的倒计时，便于没有接收该变更的渠道保留原提醒。详情地址为站内路径。
-- [QQ Bot](https://github.com/Life-USTC/bot/issues/431) 从 `GET /api/workspace/notifications/qq` 读取待发消息和下次个人提醒时间。旧授权只能读取已授权来源的倒计时或活动消息，在分页前过滤。合并收件箱中的私人周期提醒还需要 `workspace.reminder:read`。开启 QQ 渠道不能替应用取得权限。旧授权不足时，用户可私聊重新登录。
+- [QQ Bot](https://github.com/Life-USTC/bot/issues/431) 从 `GET /api/workspace/notifications/qq` 读取待发消息和下次检查时间。旧授权只能读取已授权来源的倒计时或活动消息，在分页前过滤。合并收件箱中的私人周期提醒还需要 `workspace.reminder:read`。开启 QQ 渠道不能替应用取得权限。旧授权不足时，用户可私聊重新登录。
 - 未保存偏好时，Bot 保留旧开关。首次同步可用 `legacyChangesSince` 保留原教务变更同意时间。之后以平台设置为准，停用再开启从新同意时间算起。仅当该渠道启用本次变更，才由变更覆盖倒计时。私聊发送结果与站内已读状态分开保存。
 - 考试变更及仅涉及一个明确新课次的变更会保存该次修订后的时间和地点，客户端可据此在同一条提醒中附上对应示意图。多个考场均为本班考试地点，个人分配以校方为准。撤下安排、并行课次或自由填写的场地不会推断出一个教室编号。
 - 雨情和访客本地周期提醒由 Bot 管理。已有的本地提醒仅在本人明确选择同步后上传。评论回复和反馈进度若接入，应先明确订阅理由、可见范围与撤回条件。

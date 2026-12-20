@@ -36,6 +36,18 @@ export const notificationPreferencesSchema = z.strictObject({
 });
 export type ChannelPreference = z.infer<typeof notificationPreferenceSchema>;
 
+export const weatherReminderSchema = z.strictObject({
+  version: preferenceFields.version,
+  dailyEnabled: z.boolean(),
+  dailyTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  dailyCampus: z.enum(["ustc-main", "ustc-gaoxin", "both"]),
+  dailyQQ: z.boolean(),
+  rainEnabled: z.boolean(),
+  rainCampus: z.enum(["ustc-main", "ustc-gaoxin"]),
+  rainQQ: z.boolean(),
+});
+export type WeatherSettings = z.infer<typeof weatherReminderSchema>;
+
 export const reminderFields = {
   text: z
     .string()

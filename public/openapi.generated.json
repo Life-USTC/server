@@ -12785,11 +12785,16 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "Request application/vnd.life-ustc.qq-notifications+json in Accept to also receive opted-in weather reminders and daily forecast snapshots. The default JSON feed omits weather.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/qqNotificationDeliveryPage"
+                }
+              },
+              "application/vnd.life-ustc.qq-notifications+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/qqWeatherDeliveryPage"
                 }
               }
             }
@@ -14071,6 +14076,149 @@
           },
           "409": {
             "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error response",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds before retrying the mutation",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workspace/weather-reminders": {
+      "get": {
+        "operationId": "getWeatherReminders",
+        "summary": "Get weather reminders",
+        "tags": [
+          "workspace.notifications"
+        ],
+        "x-oauth-scopes": [
+          "workspace.notification-preference:read"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/weatherReminderSchema"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Read daily forecast and rain settings for the current account."
+      },
+      "put": {
+        "operationId": "setWeatherReminders",
+        "summary": "Set weather reminders",
+        "tags": [
+          "workspace.notifications"
+        ],
+        "description": "Replace weather reminders at the current version. Times are in Asia/Shanghai. QQ may mirror an enabled inbox rule.",
+        "x-oauth-scopes": [
+          "workspace.notification-preference:write"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/weatherReminderSchema"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/weatherReminderSchema"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale version, conflicting request ID or changed viewer. Reload before trying again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -51527,6 +51675,262 @@
         "required": [
           "data",
           "pagination"
+        ],
+        "additionalProperties": false
+      },
+      "weatherReminderSchema": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "dailyEnabled": {
+            "type": "boolean"
+          },
+          "dailyTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "dailyCampus": {
+            "type": "string",
+            "enum": [
+              "ustc-main",
+              "ustc-gaoxin",
+              "both"
+            ]
+          },
+          "dailyQQ": {
+            "type": "boolean"
+          },
+          "rainEnabled": {
+            "type": "boolean"
+          },
+          "rainCampus": {
+            "type": "string",
+            "enum": [
+              "ustc-main",
+              "ustc-gaoxin"
+            ]
+          },
+          "rainQQ": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "version",
+          "dailyEnabled",
+          "dailyTime",
+          "dailyCampus",
+          "dailyQQ",
+          "rainEnabled",
+          "rainCampus",
+          "rainQQ"
+        ],
+        "additionalProperties": false
+      },
+      "qqWeatherDeliveryPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "youngId": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "organizerId": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "readAt": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "expiresAt": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "bodyEn": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "href": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "sourceId": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "startsAt": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "endsAt": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "location": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "roomCode": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "coveredAt": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "examJwId": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "Exact school exam ID for matching older delivery receipts when an exam row is rebuilt. Only set for exam_start."
+                },
+                "weather": {
+                  "type": "array",
+                  "maxItems": 2,
+                  "items": {
+                    "$ref": "#/components/schemas/weatherSnapshotResponseSchema"
+                  },
+                  "description": "Normalized daily forecast snapshots used to render this notification. No raw provider data."
+                }
+              },
+              "required": [
+                "id",
+                "youngId",
+                "organizerId",
+                "kind",
+                "title",
+                "body",
+                "createdAt",
+                "readAt",
+                "expiresAt",
+                "bodyEn",
+                "href",
+                "sourceId",
+                "startsAt",
+                "endsAt",
+                "location",
+                "roomCode",
+                "coveredAt",
+                "examJwId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "page": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "pageSize": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "total": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "totalPages": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "page",
+              "pageSize",
+              "total",
+              "totalPages"
+            ],
+            "additionalProperties": false
+          },
+          "preference": {
+            "type": "object",
+            "properties": {
+              "channel": {
+                "$ref": "#/components/schemas/notificationChannel"
+              },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/notificationCategory"
+                },
+                "maxItems": 7,
+                "uniqueItems": true
+              },
+              "version": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0,
+                "maximum": 2147483647,
+                "description": "Use the returned channel version. Zero is an unconfigured channel."
+              },
+              "changesSince": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              }
+            },
+            "required": [
+              "channel",
+              "categories",
+              "version",
+              "changesSince"
+            ],
+            "additionalProperties": false,
+            "nullable": true,
+            "description": "QQ preference when authorized. A null value preserves local switches for older grants."
+          },
+          "nextReminderAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "data",
+          "pagination",
+          "preference",
+          "nextReminderAt"
         ],
         "additionalProperties": false
       }

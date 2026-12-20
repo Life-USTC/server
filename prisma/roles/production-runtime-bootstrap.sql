@@ -664,6 +664,13 @@ ALTER FUNCTION public.list_section_calendar_subscribers(integer, text, integer) 
 GRANT EXECUTE ON FUNCTION public.list_section_calendar_subscribers(integer, text, integer) TO life_ustc_maintenance_runtime;
 REVOKE EXECUTE ON FUNCTION public.list_section_calendar_subscribers(integer, text, integer) FROM life_ustc_function_owner;
 
+DROP POLICY IF EXISTS "WeatherReminder_recipients" ON public."WeatherReminder";
+GRANT SELECT ("userId","dailyNextAt","rainNextAt") ON public."WeatherReminder" TO life_ustc_function_owner;
+CREATE POLICY "WeatherReminder_recipients" ON public."WeatherReminder" FOR SELECT TO life_ustc_function_owner USING (true);
+ALTER FUNCTION public.list_due_weather_recipients(text,integer,timestamp) OWNER TO life_ustc_function_owner;
+REVOKE EXECUTE ON FUNCTION public.list_due_weather_recipients(text,integer,timestamp) FROM life_ustc_function_owner;
+GRANT EXECUTE ON FUNCTION public.list_due_weather_recipients(text,integer,timestamp) TO life_ustc_maintenance_runtime;
+
 DROP POLICY IF EXISTS "WorkspaceReminder_recipients" ON public."WorkspaceReminder";
 DROP POLICY IF EXISTS "WorkspaceReminderOccurrence_recipients" ON public."WorkspaceReminderOccurrence";
 GRANT EXECUTE ON FUNCTION public.campus_time_utc(date,integer), public.campus_reminder_lead(text)

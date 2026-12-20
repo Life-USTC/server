@@ -6,6 +6,7 @@ import { listOwnAccountSecurityActivityPage } from "@/features/settings/server/a
 import { buildSettingsAccountProviders } from "@/features/settings/server/settings-account-providers";
 import { listUserUstcIdentities } from "@/features/settings/server/user-ustc-identity-read-model";
 import { listNotificationPreferences } from "@/features/workspace/server/reminder-settings";
+import { getWeatherReminders } from "@/features/workspace/server/weather-reminders";
 import { buildSignInPageUrl } from "@/lib/auth/auth-routing";
 import {
   enabledSignInProviders,
@@ -49,6 +50,7 @@ export async function getSettingsPageData(
     securityActivity,
     passkeyCount,
     notificationPreferences,
+    weatherReminders,
   ] = await Promise.all([
     prisma.user.findUnique({
       where: { id: sessionUser.id },
@@ -88,6 +90,7 @@ export async function getSettingsPageData(
       : Promise.resolve({ hasCursor: false, items: [], nextCursor: null }),
     authPrisma.passkey.count({ where: { userId: sessionUser.id } }),
     tab === "preferences" ? listNotificationPreferences(sessionUser.id) : null,
+    tab === "preferences" ? getWeatherReminders(sessionUser.id) : null,
   ]);
 
   if (!user) {
@@ -129,6 +132,7 @@ export async function getSettingsPageData(
       profilePictures: user.profilePictures,
     },
     notificationPreferences,
+    weatherReminders,
     accounts: accountProviders,
     authorizations,
     securityActivity,

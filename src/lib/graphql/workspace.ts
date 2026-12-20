@@ -29,6 +29,7 @@ import {
   listNotificationPreferences,
   listWorkspaceReminders,
 } from "@/features/workspace/server/reminder-settings";
+import { getWeatherReminders } from "@/features/workspace/server/weather-reminders";
 import {
   listWorkspaceNotifications,
   personalInboxAccess,
@@ -422,6 +423,16 @@ export const graphqlScopeTypeDefs = /* GraphQL */ `
     items: [WorkspaceReminder!]!
     pageInfo: PageInfo!
   }
+  type WorkspaceWeatherReminders {
+    version: Int!
+    dailyEnabled: Boolean!
+    dailyTime: String!
+    dailyCampus: String!
+    dailyQQ: Boolean!
+    rainEnabled: Boolean!
+    rainCampus: String!
+    rainQQ: Boolean!
+  }
   type WorkspaceNotificationPreference {
     channel: String!
     categories: [String!]!
@@ -459,6 +470,7 @@ export const graphqlScopeTypeDefs = /* GraphQL */ `
     savedItem(type: String!, id: ID!): SavedItemState!
     noticeKeywords: [String!]!
     reminders(page: PageInput): WorkspaceReminderPage!
+    weatherReminders: WorkspaceWeatherReminders!
     notificationPreferences: [WorkspaceNotificationPreference!]!
     notifications(unread: Boolean = false, delivery: Boolean = false, page: PageInput): WorkspaceNotificationPage!
     overview(atTime: DateTime): WorkspaceOverview!
@@ -694,6 +706,17 @@ export const graphqlScopeResolvers = {
         action: "read",
       });
       return (await listNoticeKeywords(userId)).keywords;
+    },
+    weatherReminders(
+      _workspace: AuthenticatedScopeParent,
+      _args: unknown,
+      context: GraphqlContext,
+    ) {
+      const userId = requireViewerUserId(context, {
+        feature: "workspace.notification-preference",
+        action: "read",
+      });
+      return getWeatherReminders(userId);
     },
     async notificationPreferences(
       _workspace: AuthenticatedScopeParent,

@@ -76,6 +76,16 @@ export const graphqlMutationTypeDefs = /* GraphQL */ `
     REMOVE
   }
 
+  input SetWeatherRemindersInput {
+    version: Int!
+    dailyEnabled: Boolean!
+    dailyTime: String!
+    dailyCampus: String!
+    dailyQQ: Boolean!
+    rainEnabled: Boolean!
+    rainCampus: String!
+    rainQQ: Boolean!
+  }
   input SetNotificationPreferenceInput {
     channel: String!
     categories: [String!]!
@@ -385,6 +395,7 @@ export const graphqlMutationTypeDefs = /* GraphQL */ `
     """Set a private bookmark without changing subscriptions or alerts."""
     savedItemSet(type: String!, id: ID!, saved: Boolean!): SavedItemState!
     workspaceNoticeKeywordSet(keyword: String!, subscribed: Boolean!): NoticeKeywordState!
+    workspaceWeatherRemindersSet(input:SetWeatherRemindersInput!): WorkspaceWeatherReminders!
     workspaceNotificationPreferenceSet(input:SetNotificationPreferenceInput!): WorkspaceNotificationPreference!
     workspaceReminderCreate(input:CreateWorkspaceReminderInput!): WorkspaceReminder!
     workspaceReminderUpdate(id:Int!,input:UpdateWorkspaceReminderInput!): WorkspaceReminder!

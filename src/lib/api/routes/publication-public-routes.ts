@@ -20,6 +20,7 @@ import {
   parseRouteQuery,
   schemaJsonResponse,
 } from "@/lib/api/helpers";
+import { prefersJsonVariant } from "@/lib/api/responses";
 import {
   publicationIdPathParamsSchema,
   publicationImagePathParamsSchema,
@@ -51,21 +52,6 @@ const topicHeaders = {
   "Content-Type": `${TOPIC_JSON}; charset=utf-8`,
 };
 
-function wantsTopics(request: Request) {
-  const accept = request.headers.get("Accept")?.toLowerCase() ?? "";
-  let topics = 0;
-  let json = 0;
-  for (const range of accept.split(",")) {
-    const [type, ...params] = range.split(";").map((s) => s.trim());
-    const weight = params.find((p) => p.startsWith("q="));
-    const q = weight === undefined ? 1 : Number(weight.slice(2));
-    if (!(q > 0 && q <= 1)) continue;
-    if (type === TOPIC_JSON) topics = Math.max(topics, q);
-    if (type === "application/json") json = Math.max(json, q);
-  }
-  return topics > 0 && topics >= json;
-}
-
 export async function getPublicationsRoute(request: Request) {
   const parsed = parseRouteQuery(
     // The list page submits its source and level checkboxes as repeated
@@ -83,7 +69,7 @@ export async function getPublicationsRoute(request: Request) {
       filters: parsed.query,
       pagination: parsed.pagination,
     });
-    if (wantsTopics(request))
+    if (prefersJsonVariant(request, TOPIC_JSON))
       return schemaJsonResponse(publicPublicationsWithTopicsSchema, result, {
         headers: topicHeaders,
       });
@@ -124,7 +110,7 @@ export async function getPublicPublicationRoute(
   try {
     const result = await getPublicPublicationById(parsed.id);
     if (!result) return notFound("Publication not found");
-    if (wantsTopics(request))
+    if (prefersJsonVariant(request, TOPIC_JSON))
       return schemaJsonResponse(publicPublicationWithTopicsSchema, result, {
         headers: topicHeaders,
       });

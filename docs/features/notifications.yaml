@@ -106,6 +106,24 @@ requirements:
       excludes academic changes or the update predates consent.
     - Replacing one channel requires its current version and leaves other channels untouched. A conflict
       prompts a fresh read. Saving preferences does not grant delivery authorization to any application.
+- id: notifications.weather
+  category: behavior
+  rule: The platform owns the Shanghai daily forecast and observed rain transitions. Each rule starts
+    off. An active rule creates an inbox notice and can also deliver the same occurrence to QQ.
+  acceptance:
+    given: An owner chooses a daily time and campuses or one campus for rain observations.
+    when: Settings change, scheduled jobs overlap or weather data becomes unavailable.
+    then:
+    - Require the current version and notification preference access. Only a unified notification
+      grant can receive weather. The QQ adapter requests application/vnd.life-ustc.qq-notifications+json.
+      The original JSON representation omits weather and its scheduling metadata.
+      Disabling QQ never cancels the inbox schedule.
+    - Never replay an earlier clock or issue two daily notices in one Shanghai day. Limit late
+      delivery to 15 minutes and use the same normalized forecast for QQ, without provider blobs.
+    - Establish the first fresh AMap observation silently. Unknown, stale and modeled data cannot
+      signal a transition. QQ delivers only the latest change within five minutes.
+    - Editing, disabling or reading an occurrence suppresses pending QQ retries. Editing the other
+      rule leaves this rule and its rain baseline intact.
 - id: notifications.inbox
   category: authorization
   rule: The signed inbox lists one owner's campus, activity and personal records together, newest creation time then
@@ -184,6 +202,52 @@ capabilities:
     - notifications.channels
     - notifications.reminders
     - notifications.personal-reminders
+  workspace-weather-reminders-get:
+    title: Read weather reminders
+    auth: user
+    web:
+      pages:
+      - /account/settings/preferences
+    rest:
+      routes:
+      - method: GET
+        path: /api/workspace/weather-reminders
+    graphql:
+      queries:
+      - name: weatherReminders
+        parent: Workspace
+        required_scopes:
+        - workspace.notification-preference:read
+        mcp_equivalent: workspace_weather_reminders_get
+    mcp:
+      tools:
+      - name: workspace_weather_reminders_get
+        rest_equivalent: GET /api/workspace/weather-reminders
+    requirement_refs:
+    - notifications.weather
+  workspace-weather-reminders-set:
+    title: Set weather reminders
+    auth: user
+    web:
+      pages:
+      - /account/settings/preferences
+    rest:
+      routes:
+      - method: PUT
+        path: /api/workspace/weather-reminders
+    graphql:
+      mutations:
+      - name: workspaceWeatherRemindersSet
+        parent: Mutation
+        required_scopes:
+        - workspace.notification-preference:write
+        mcp_equivalent: workspace_weather_reminders_set
+    mcp:
+      tools:
+      - name: workspace_weather_reminders_set
+        rest_equivalent: PUT /api/workspace/weather-reminders
+    requirement_refs:
+    - notifications.weather
   workspace-notification-preferences-get:
     title: Read notification preferences
     auth: user
