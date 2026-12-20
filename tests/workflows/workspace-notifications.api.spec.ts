@@ -629,6 +629,7 @@ test("a linked channel needs its own grant and all three transports share the sa
   const { user } = await signed.json();
   await db.connect();
   const id = randomUUID();
+  const sourceId = `oauth-${randomUUID()}`;
   const redirectUri = `${baseURL}/`;
   try {
     await db.query(
@@ -671,8 +672,42 @@ test("a linked channel needs its own grant and all three transports share the sa
         data: { channel: "qq", categories: ["recurring", "todo"], version: 0 },
       }),
     ).toBeOK();
+    const keywords = "/api/workspace/notice-keywords";
+    await expect(
+      await request.put(keywords, { data: { keyword: id, subscribed: true } }),
+    ).toBeOK();
+    const title = `Notice for ${id}`;
+    const observedAt = new Date().toISOString();
+    await expect(
+      await request.post("/api/ingestion/publications/batches", {
+        headers: {
+          "X-Publication-Ingestion-Secret": "local-publication-workflow",
+        },
+        data: {
+          protocolVersion: "1",
+          producerVersion: "playwright",
+          clientRunId: sourceId,
+          batchId: randomUUID(),
+          observedAt,
+          sources: [
+            { id: sourceId, name: "Campus", allowedHosts: ["notice.example"] },
+          ],
+          items: [
+            {
+              sourceId,
+              title,
+              canonicalUrl: "https://notice.example/",
+              publicationType: "notice",
+              observedAt,
+              publishedAt: observedAt,
+              revisionHash: "a".repeat(64),
+            },
+          ],
+        },
+      }),
+    ).toBeOK();
     const allScopes =
-      "workspace.notification:read workspace.reminder:write workspace.notification-preference:write";
+      "workspace.notification:read workspace.reminder:write workspace.notification-preference:write workspace.notice-keyword:write";
     for (const [endpoint, scope] of [
       ["auth", "workspace.young-notification:read"],
       ["auth", "workspace.todo:read"],
@@ -775,12 +810,24 @@ test("a linked channel needs its own grant and all three transports share the sa
       });
       try {
         if (endpoint === "auth") {
+          const subscriptions = await bearer.get(keywords);
+          if (scope === allScopes)
+            expect(await subscriptions.json()).toEqual({ keywords: [id] });
+          else expect(subscriptions.status()).toBe(401);
+          if (scope === allScopes || scope === "workspace.notification:read") {
+            const list = await bearer.get(inbox);
+            await expect(list).toBeOK();
+            expect(JSON.stringify(await list.json()).includes(title)).toBe(
+              scope === allScopes,
+            );
+          }
           const response = await bearer.get(inbox, {
             params: { delivery: true },
           });
           const pending = await bearer.get(`${inbox}/qq`);
           await expect(pending).toBeOK();
           const delivered = await pending.json();
+          expect(JSON.stringify(delivered)).not.toContain(title);
           if (scope !== allScopes) {
             expect(delivered.preference).toBeNull();
             expect(delivered.nextReminderAt).toBeNull();
@@ -829,7 +876,7 @@ test("a linked channel needs its own grant and all three transports share the sa
             const graph = await bearer.post(resource, {
               data: {
                 query: `query {
-              workspace { reminders { items { id text paused } } notificationPreferences { channel version }
+              workspace { noticeKeywords reminders { items { id text paused } } notificationPreferences { channel version }
                 notifications { items { title } } }
             }`,
               },
@@ -837,6 +884,10 @@ test("a linked channel needs its own grant and all three transports share the sa
             await expect(graph).toBeOK();
             const result = await graph.json();
             expect(result.errors).toBeUndefined();
+            expect(result.data.workspace.noticeKeywords).toEqual([id]);
+            expect(result.data.workspace.notifications.items).toContainEqual({
+              title,
+            });
             expect(result.data.workspace.reminders.items).toContainEqual(
               expect.objectContaining({ text: note, id: rule.id }),
             );
@@ -860,6 +911,7 @@ test("a linked channel needs its own grant and all three transports share the sa
             };
             const created = await mutate(
               `mutation($input:CreateWorkspaceReminderInput!){
+               workspaceNoticeKeywordSet(keyword:"班车", subscribed:true){ keyword subscribed }
                workspaceReminderCreate(input:$input){ id version paused }
                workspaceNotificationPreferenceSet(input:{channel:"inbox",categories:["recurring","todo"],version:0}) { version }
             }`,
@@ -871,6 +923,10 @@ test("a linked channel needs its own grant and all three transports share the sa
                 },
               },
             );
+            expect(created.workspaceNoticeKeywordSet).toEqual({
+              keyword: "校车",
+              subscribed: true,
+            });
             expect(created.workspaceNotificationPreferenceSet).toEqual({
               version: 1,
             });
@@ -909,6 +965,7 @@ test("a linked channel needs its own grant and all three transports share the sa
           const graph = await response.json();
           expect(graph.errors).toBeUndefined();
           expect(JSON.stringify(graph.data)).not.toContain(note);
+          expect(JSON.stringify(graph.data)).not.toContain(title);
           expect(graph.data.workspace.notifications.items).toContainEqual(
             expect.objectContaining({ id: notice.id, readAt: null }),
           );
@@ -924,6 +981,30 @@ test("a linked channel needs its own grant and all three transports share the sa
               }),
             );
             if (scope === allScopes) {
+              const terms = await client.callTool({
+                name: "workspace_notice_keyword_list",
+                arguments: { mode: "full" },
+              });
+              expect(terms.structuredContent).toEqual({
+                success: true,
+                keywords: [id, "校车"],
+              });
+              const removed = await client.callTool({
+                name: "workspace_notice_keyword_set",
+                arguments: { keyword: "校车", subscribed: false, mode: "full" },
+              });
+              expect(removed.structuredContent).toEqual({
+                success: true,
+                keyword: "校车",
+                subscribed: false,
+              });
+              const listedNotices = await client.callTool({
+                name: "workspace_notification_list",
+                arguments: { mode: "full" },
+              });
+              expect(JSON.stringify(listedNotices.structuredContent)).toContain(
+                title,
+              );
               const listed = await client.callTool({
                 name: "workspace_reminder_list",
                 arguments: { mode: "full" },
@@ -952,6 +1033,9 @@ test("a linked channel needs its own grant and all three transports share the sa
             expect(JSON.stringify(result.structuredContent)).not.toContain(
               note,
             );
+            expect(JSON.stringify(result.structuredContent)).not.toContain(
+              title,
+            );
             expect(result.structuredContent).toMatchObject({
               data: expect.arrayContaining([
                 expect.objectContaining({ id: notice.id, readAt: null }),
@@ -975,6 +1059,18 @@ test("a linked channel needs its own grant and all three transports share the sa
     }
     expect((await inboxItem()).readAt).toBeTruthy();
   } finally {
+    await db.query(
+      `DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN (SELECT id FROM "Publication" WHERE "sourceId"=$1)`,
+      [sourceId],
+    );
+    await db.query(`DELETE FROM "PublicationSource" WHERE id=$1`, [sourceId]);
+    await db.query(`DELETE FROM "IngestionRun" WHERE "clientRunId"=$1`, [
+      sourceId,
+    ]);
+    await db.query(
+      `DELETE FROM "UserNoticeKeyword" WHERE "userId"=$1 AND keyword IN ($2,'校车')`,
+      [user.id, id],
+    );
     await db.query(
       'DELETE FROM "WorkspaceReminder" WHERE "userId"=$1 AND "requestId"=$2',
       [user.id, id],

@@ -8,6 +8,7 @@ import EndlessScroll from "#lib/components/EndlessScroll.svelte";
 import FilterToolbar from "#lib/components/FilterToolbar.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { modelIcons } from "#lib/model-icons.js";
+import NoticeKeywords from "@/features/workspace/components/NoticeKeywords.svelte";
 import ReminderManager from "@/features/workspace/components/ReminderManager.svelte";
 import { WORKSPACE_NOTIFICATIONS_PATH } from "@/features/workspace/lib/workspace-nav";
 import { youngDateTime } from "@/features/young/lib/young-event-display";
@@ -168,10 +169,11 @@ async function markRead(id: string, button: HTMLElement) {
 {#snippet filters()}
   <FilterToolbar>
     {#snippet primary()}
-      <nav {@attach trackFilters} class="flex flex-wrap gap-2" aria-label={copy.filter}>
-        <Button href={WORKSPACE_NOTIFICATIONS_PATH} variant={data.unread || data.reminders ? "outline" : "secondary"} aria-current={data.unread || data.reminders ? undefined : "page"}>{copy.all}</Button>
+      <nav {@attach trackFilters} class="flex min-w-0 flex-1 flex-wrap gap-2 max-md:[&>a]:px-3" aria-label={copy.filter}>
+        <Button href={WORKSPACE_NOTIFICATIONS_PATH} variant={data.unread || data.reminders || data.subscriptions ? "outline" : "secondary"} aria-current={data.unread || data.reminders || data.subscriptions ? undefined : "page"}>{copy.all}</Button>
         <Button href={`${WORKSPACE_NOTIFICATIONS_PATH}?unread=true`} variant={data.unread ? "secondary" : "outline"} aria-current={data.unread ? "page" : undefined}>{copy.unread}</Button>
         <Button class="max-w-full whitespace-normal" href={`${WORKSPACE_NOTIFICATIONS_PATH}?view=recurring`} variant={data.reminders ? "secondary" : "outline"} aria-current={data.reminders ? "page" : undefined}>{copy.reminders.title}</Button>
+        <Button class="max-w-full whitespace-normal" href={`${WORKSPACE_NOTIFICATIONS_PATH}?view=keywords`} variant={data.subscriptions ? "secondary" : "outline"} aria-current={data.subscriptions ? "page" : undefined}>{copy.keywords.title}</Button>
       </nav>
       <Button class="ml-auto" href="/account/settings/preferences#notifications" size="icon" variant="ghost" aria-label={copy.reminders.settings} title={copy.reminders.settings}>
         <SettingsIcon aria-hidden="true" />
@@ -182,7 +184,11 @@ async function markRead(id: string, button: HTMLElement) {
 
 {#if readable}
   <CollectionPage title={copy.title} toolbar={filters} width="content" footer={feed.hasMore ? paginationFooter : undefined}>
-    {#if data.reminders}
+    {#if data.subscriptions}
+      {#key readOwner + ":" + data.suggestedKeyword}
+        <NoticeKeywords userId={data.userId} copy={copy.keywords} items={data.subscriptions.keywords} suggested={data.suggestedKeyword} />
+      {/key}
+    {:else if data.reminders}
       {#key readOwner}
         <ReminderManager userId={data.userId} copy={copy.reminders} locale={data.locale}
           items={feed.items.filter((item):item is Reminder=>"frequency" in item)}

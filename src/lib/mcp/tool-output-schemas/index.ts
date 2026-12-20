@@ -4,6 +4,10 @@ import {
   meResponseSchema,
 } from "@/lib/api/schemas/misc-response-schema-core";
 import {
+  noticeKeywordList,
+  noticeKeywordState,
+} from "@/lib/api/schemas/notice-keywords";
+import {
   workspaceNotificationListSchema,
   workspaceNotificationReadSchema,
 } from "@/lib/api/schemas/workspace-notifications";
@@ -86,6 +90,8 @@ const TOOL_OUTPUT_SCHEMAS: Record<string, McpToolOutputSchema> = {
     notificationPreferenceSchema,
   ),
   workspace_reminder_list: objectOutputSchemaFromApi(reminderPageSchema),
+  workspace_notice_keyword_list: objectOutputSchemaFromApi(noticeKeywordList),
+  workspace_notice_keyword_set: objectOutputSchemaFromApi(noticeKeywordState),
   workspace_reminder_create: objectOutputSchemaFromApi(reminderSchema),
   workspace_reminder_update: objectOutputSchemaFromApi(reminderSchema),
   workspace_reminder_delete: objectOutputSchemaFromApi(reminderDeletedSchema),

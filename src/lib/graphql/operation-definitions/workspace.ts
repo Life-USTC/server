@@ -4,6 +4,28 @@ import { mutation, query } from "./helpers";
 
 export const workspaceGraphqlOperationDefinitions = [
   query({
+    id: "workspace.notice_keyword.list.v1",
+    title: "List notice keywords",
+    description:
+      "List your private keyword subscriptions for new campus notices.",
+    document: /* GraphQL */ `query WorkspaceNoticeKeywords { workspace { noticeKeywords } }`,
+    scopes: ["workspace.notice-keyword:read"],
+  }),
+  mutation({
+    id: "workspace.notice_keyword.set.v1",
+    title: "Follow or remove a notice keyword",
+    description:
+      "Change one inbox subscription. Repeating a follow keeps its original start time.",
+    document: /* GraphQL */ `
+      mutation WorkspaceNoticeKeywordSet($keyword:String!,$subscribed:Boolean!) {
+        workspaceNoticeKeywordSet(keyword:$keyword,subscribed:$subscribed) { keyword subscribed }
+      }
+    `,
+    scopes: ["workspace.notice-keyword:write"],
+    destructive: false,
+    openWorld: false,
+  }),
+  query({
     id: "workspace.notification_preferences.get.v1",
     title: "Read notification preferences",
     description:

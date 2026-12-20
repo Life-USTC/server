@@ -1,5 +1,7 @@
-import { readWorkspaceNotification } from "@/features/workspace/server/workspace-notification-service";
-import { hasRequiredFeatureScope } from "@/lib/oauth/scope-registry";
+import {
+  personalInboxAccess,
+  readWorkspaceNotification,
+} from "@/features/workspace/server/workspace-notification-service";
 import type { GraphqlContext } from "../context";
 import { requireGraphqlMutation } from "../mutation-guard";
 import {
@@ -377,6 +379,7 @@ export const graphqlMutationTypeDefs = /* GraphQL */ `
     todoCreate(input: CreateTodoInput!): TodoMutationPayload!
     todoUpdate(id: ID!, input: UpdateTodoInput!): TodoMutationPayload!
     workspaceNotificationRead(id: ID!): DeleteMutationPayload!
+    workspaceNoticeKeywordSet(keyword: String!, subscribed: Boolean!): NoticeKeywordState!
     workspaceNotificationPreferenceSet(input:SetNotificationPreferenceInput!): WorkspaceNotificationPreference!
     workspaceReminderCreate(input:CreateWorkspaceReminderInput!): WorkspaceReminder!
     workspaceReminderUpdate(id:Int!,input:UpdateWorkspaceReminderInput!): WorkspaceReminder!
@@ -464,12 +467,7 @@ export const graphqlMutationResolvers = {
       return readWorkspaceNotification(
         principal.userId,
         requireMutationId(args.id, "notification id"),
-        new Date(),
-        principal.kind === "session" ||
-          hasRequiredFeatureScope(principal.scopes, {
-            feature: "workspace.reminder",
-            action: "read",
-          }),
+        personalInboxAccess(principal),
       );
     },
     ...reminderMutationResolvers,

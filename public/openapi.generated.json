@@ -500,6 +500,16 @@
           },
           {
             "in": "query",
+            "name": "keyword",
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 40,
+              "description": "One normalized campus topic or literal phrase. A common topic can match its aliases or a mention in the article lead. Custom phrases match titles, summaries and opening text."
+            }
+          },
+          {
+            "in": "query",
             "name": "source",
             "schema": {
               "type": "string",
@@ -558,11 +568,16 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "By default, the original JSON response. Request application/vnd.life-ustc.publications+json in Accept to also receive topics on each article.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/publicPublicationsResponseSchema"
+                }
+              },
+              "application/vnd.life-ustc.publications+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/publicPublicationsWithTopicsSchema"
                 }
               }
             }
@@ -3664,11 +3679,16 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "By default, the original JSON response. Request application/vnd.life-ustc.publications+json in Accept to also receive topics on each article.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/publicPublicationDetailSchema"
+                }
+              },
+              "application/vnd.life-ustc.publications+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/publicPublicationWithTopicsSchema"
                 }
               }
             }
@@ -5304,7 +5324,7 @@
             }
           }
         },
-        "description": "The signed inbox respects inbox categories. A personal recurring notification requires workspace.reminder:read in addition to the inbox grant. Listing never marks anything read."
+        "description": "The signed inbox respects inbox categories. In addition to inbox access, recurring messages need workspace.reminder:read and subscribed notice matches need workspace.notice-keyword:read. Keyword matches are excluded from delivery mode. Listing never marks anything read."
       }
     },
     "/api/workspace/young-notifications": {
@@ -12147,7 +12167,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Acknowledge a visible message. Keyword matches additionally require workspace.notice-keyword:read. Returns 404 for hidden, withdrawn or foreign items."
       }
     },
     "/api/workspace/young-notifications/{id}/read": {
@@ -13368,6 +13389,149 @@
           }
         },
         "description": "Use atTime for the requested Shanghai date or instant. When the first available trip leaves on a later date, nextService describes its service and nextDeparture carries the boarding details. Explicit dayType is a recurring preview."
+      }
+    },
+    "/api/workspace/notice-keywords": {
+      "get": {
+        "operationId": "listNoticeKeywords",
+        "summary": "List subscribed notice keywords",
+        "tags": [
+          "workspace.notifications"
+        ],
+        "x-oauth-scopes": [
+          "workspace.notice-keyword:read"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/noticeKeywordList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Return only your private subscriptions, in subscription order."
+      },
+      "put": {
+        "operationId": "setNoticeKeyword",
+        "summary": "Follow or remove one notice keyword",
+        "tags": [
+          "workspace.notifications"
+        ],
+        "description": "Set subscribed to true to follow, false to remove. Repeated writes are idempotent. Up to 20 keywords. Matches become visible in the inbox only for new dated notices, for 30 days.",
+        "x-oauth-scopes": [
+          "workspace.notice-keyword:write"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/noticeKeywordState"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/noticeKeywordState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale version, conflicting request ID or changed viewer. Reload before trying again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error response",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds before retrying the mutation",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -50049,6 +50213,144 @@
           "nameEn",
           "descriptionPrimary",
           "descriptionSecondary"
+        ],
+        "additionalProperties": false
+      },
+      "noticeKeywordList": {
+        "type": "object",
+        "properties": {
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "keywords"
+        ],
+        "additionalProperties": false
+      },
+      "noticeKeywordState": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 40,
+            "description": "One normalized campus topic or literal phrase. A common topic can match its aliases or a mention in the article lead. Custom phrases match titles, summaries and opening text."
+          },
+          "subscribed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "keyword",
+          "subscribed"
+        ],
+        "additionalProperties": false
+      },
+      "publicPublicationsWithTopicsSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "$ref": "#/components/schemas/publicPublicationsResponseSchema/properties/data/items/properties/id"
+                },
+                "canonicalUrl": {
+                  "$ref": "#/components/schemas/publicPublicationsResponseSchema/properties/data/items/properties/canonicalUrl"
+                },
+                "publicationType": {
+                  "$ref": "#/components/schemas/publicPublicationsResponseSchema/properties/data/items/properties/publicationType"
+                },
+                "source": {
+                  "$ref": "#/components/schemas/publicPublicationsResponseSchema/properties/data/items/properties/source"
+                },
+                "revision": {
+                  "$ref": "#/components/schemas/publicPublicationsResponseSchema/properties/data/items/properties/revision"
+                },
+                "objects": {
+                  "$ref": "#/components/schemas/publicPublicationsResponseSchema/properties/data/items/properties/objects"
+                },
+                "foldGroup": {
+                  "$ref": "#/components/schemas/publicPublicationsResponseSchema/properties/data/items/properties/foldGroup"
+                },
+                "topics": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Public topics from the current article, independent of subscriptions. Empty when unmatched or pending."
+                }
+              },
+              "required": [
+                "id",
+                "canonicalUrl",
+                "publicationType",
+                "source",
+                "revision",
+                "objects",
+                "topics"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/publicPublicationsResponseSchema/properties/pagination"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "additionalProperties": false
+      },
+      "publicPublicationWithTopicsSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/publicPublicationDetailSchema/properties/id"
+          },
+          "canonicalUrl": {
+            "$ref": "#/components/schemas/publicPublicationDetailSchema/properties/canonicalUrl"
+          },
+          "publicationType": {
+            "$ref": "#/components/schemas/publicPublicationDetailSchema/properties/publicationType"
+          },
+          "source": {
+            "$ref": "#/components/schemas/publicPublicationDetailSchema/properties/source"
+          },
+          "renderedBodyHtml": {
+            "$ref": "#/components/schemas/publicPublicationDetailSchema/properties/renderedBodyHtml"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/publicPublicationDetailSchema/properties/revision"
+          },
+          "alsoPublishedIn": {
+            "$ref": "#/components/schemas/publicPublicationDetailSchema/properties/alsoPublishedIn"
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Public topics from the current article, independent of subscriptions. Empty when unmatched or pending."
+          }
+        },
+        "required": [
+          "id",
+          "canonicalUrl",
+          "publicationType",
+          "source",
+          "renderedBodyHtml",
+          "revision",
+          "alsoPublishedIn",
+          "topics"
         ],
         "additionalProperties": false
       }

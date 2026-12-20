@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { noticeKeyword } from "@/lib/api/schemas/notice-keywords";
 import {
   PUBLICATION_SOURCE_ORGANIZATION_LEVELS,
   publicationSourceOrganizationLevelSchema,
@@ -111,6 +112,7 @@ function commaSeparatedList<TValue>(
  */
 export const publicationsQuerySchema = z.strictObject({
   type: publicationTypeSchema.optional(),
+  keyword: noticeKeyword.optional(),
   source: commaSeparatedList(publicationSourceIdSchema, {
     maxEntries: PUBLICATION_LIST_MAX_SOURCE_IDS,
     description: `Comma-separated source ids, at most ${PUBLICATION_LIST_MAX_SOURCE_IDS} entries. A repeated source parameter is accepted as the same list.`,

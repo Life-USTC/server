@@ -163,3 +163,10 @@ export const publicPublicationDetailSchema = z.strictObject({
 export const publicPublicationsResponseSchema = createPaginatedSchema(
   publicPublicationListItemSchema,
 );
+
+const topicFields = { topics: z.array(z.string()) };
+export const publicPublicationsWithTopicsSchema = createPaginatedSchema(
+  publicPublicationListItemSchema.extend(topicFields),
+);
+export const publicPublicationWithTopicsSchema =
+  publicPublicationDetailSchema.extend(topicFields);

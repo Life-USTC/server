@@ -754,8 +754,14 @@ export default {
           );
         });
       case TEN_MINUTE_CRON: {
-        // Let both jobs finish before propagating either failure to Cloudflare.
+        // Drain independent tasks before propagating any failure to Cloudflare.
         const results = await Promise.allSettled([
+          run("publication-analysis", async () => {
+            const { backfillPublicationAnalysis } = await import(
+              "./features/publications/server/publication-backfill"
+            );
+            return backfillPublicationAnalysis(prisma);
+          }),
           run("account-activity-deletion-replay", async () => {
             const replayed = await replayAccountActivityDeletions(
               env.OBSERVABILITY_DB,

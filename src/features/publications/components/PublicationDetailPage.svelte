@@ -9,6 +9,7 @@ import { formatShanghaiDate } from "#lib/time/shanghai-format.js";
 import { publicationAttributionValue } from "@/features/publications/lib/publication-attribution";
 import {
   publicationDetailHref,
+  publicationListHref,
   publicationReturnHref,
 } from "@/features/publications/lib/publication-page-navigation";
 import { page } from "$app/state";
@@ -77,6 +78,13 @@ const articleInformation = $derived(
         <span>{copy.updatedAt}: {formatShanghaiDate(revision.updatedAtSource)}</span>
       {/if}
     </div>
+    {#if publication.topics.length}
+      <div class="mt-2 flex flex-wrap gap-x-3 text-sm text-primary-text">
+        {#each publication.topics as keyword (keyword)}
+          <a class="py-1 hover:underline underline-offset-4" href={publicationListHref({keyword})}>#{keyword}</a>
+        {/each}
+      </div>
+    {/if}
     {#if summary}
       <p class="mt-3 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]" class:line-clamp-2={!publication.wechatMetadata}>{copy.summaryPrefix}{summary}</p>
     {/if}

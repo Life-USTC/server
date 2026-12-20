@@ -1,3 +1,4 @@
+import { setNoticeKeyword } from "@/features/workspace/server/notice-keywords";
 import {
   deleteWorkspaceReminder,
   ReminderError,
@@ -28,6 +29,17 @@ async function write<T>(operation: () => Promise<T>) {
 }
 
 export const reminderMutationResolvers = {
+  async workspaceNoticeKeywordSet(
+    _parent: unknown,
+    args: { keyword: string; subscribed: boolean },
+    context: GraphqlContext,
+  ) {
+    const { userId } = await requireGraphqlMutation(
+      context,
+      "workspace.notice-keyword",
+    );
+    return write(() => setNoticeKeyword(userId, args));
+  },
   async workspaceNotificationPreferenceSet(
     _parent: unknown,
     args: { input: unknown },

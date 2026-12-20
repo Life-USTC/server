@@ -18,6 +18,7 @@ import { publicationListSummary } from "./publication-summary";
 
 const FILTER_PARAMS = [
   "type",
+  "keyword",
   "source",
   "organizationLevel",
   "query",
@@ -41,9 +42,10 @@ async function readNewsPage(filters: PublicationReadFilters, page: number) {
       pagination: result.pagination,
       lastPage: result.pagination.totalPages,
       data: result.data.map(
-        ({ id, publicationType, source, revision, foldGroup }) => ({
+        ({ id, publicationType, topics, source, revision, foldGroup }) => ({
           id,
           publicationType,
+          topics,
           source,
           revision: {
             title: revision.title,
@@ -70,6 +72,7 @@ async function readNewsPage(filters: PublicationReadFilters, page: number) {
     visibleCount: bigint;
     id: string | null;
     publicationType: "news" | "notice";
+    topics: string[];
     sourceId: string;
     name: string;
     organizationLevel: PublicPublicationSource["organizationLevel"];
@@ -122,12 +125,13 @@ async function readNewsPage(filters: PublicationReadFilters, page: number) {
         `;
   const rows = await prisma.$queryRaw<Row[]>`
     ${pageQuery}
-    SELECT bounds."visibleCount", p.id, p."publicationType", p."sourceId", s.name,
+    SELECT bounds."visibleCount", p.id, p."publicationType", coalesce(a.topics,'{}'::text[]) AS topics, p."sourceId", s.name,
            s."organizationLevel", cr.title, cr.summary, cr."publishedAt", cr."updatedAtSource"
     FROM (SELECT count(*) AS "visibleCount" FROM visible) bounds
     LEFT JOIN page_rows p ON true
     LEFT JOIN "PublicationSource" s ON s.id = p."sourceId"
     LEFT JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
+    LEFT JOIN "PublicationAnalysis" a ON a."revisionId"=cr.id
     ORDER BY p."publishedAt" DESC NULLS LAST, p."lastSeenAt" DESC, p.id ASC
   `;
   const visibleCount = Number(rows[0].visibleCount);
@@ -141,6 +145,7 @@ async function readNewsPage(filters: PublicationReadFilters, page: number) {
       ({
         id,
         publicationType,
+        topics,
         sourceId,
         name,
         organizationLevel,
@@ -155,6 +160,7 @@ async function readNewsPage(filters: PublicationReadFilters, page: number) {
               {
                 id,
                 publicationType,
+                topics,
                 source: { id: sourceId, name, organizationLevel },
                 revision: {
                   title: title ?? "",

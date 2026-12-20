@@ -611,6 +611,8 @@ capabilities:
         - workspace_overview_get
         - workspace_notification_preferences_get
         - workspace_notification_preference_set
+        - workspace_notice_keyword_list
+        - workspace_notice_keyword_set
         - workspace_reminder_list
         - workspace_reminder_create
         - workspace_reminder_update

@@ -32,6 +32,24 @@ requirements:
     then:
     - Only nondeleted news and notice appear in lists and return200 detail.
     - Other, deleted, and nonexistent detail IDs return404.
+- id: publications.notice-analysis
+  category: behavior
+  rule: Classify current public revisions locally as news or notices. Retain the source type for
+    uncertain cases. Derive public topics from the title, summary and opening text without using
+    subscription data. Apply the same versioned analysis to incoming revisions and the archive.
+  acceptance:
+    given: A shuttle timetable and a scholarship application were supplied as news alongside a report
+      on an awards ceremony. A historical public revision has no analysis.
+    when: Readers open a topic, combine it with list filters and inspect the current detail after a revision.
+    then:
+    - A timetable mentioning 高新园区班车 appears under 校车 and 高新校区. A venue in 东区 can match 东校区.
+    - 本科生奖学金评选 is a notice. An awards report can share its topic without entering the notice feed.
+    - The optional keyword filter matches one normalized topic or literal phrase in the title, summary
+      and opening text. It composes with type, query, source, organization level, pagination and folding.
+    - Lists and details expose topics only for the current public revision. Hidden and withdrawn rows
+      stay hidden. Article links lead to topic history and an explicit sign-in and subscription action.
+    - Bounded, retryable backfill leaves the original type, revision hash, observation dates and outbox
+      intact. A newer revision, withdrawal or newer analysis cannot be overwritten by stale work.
 - id: publications.public-search
   category: behavior
   rule: News search uses the visible current title, summary and canonical URL. A full phrase in the
@@ -747,6 +765,7 @@ capabilities:
         method: GET
         notes:
         - Defaults to non-deleted news and notices; optional type accepts only news or notice.
+        - Returns the effective publicationType and public topics. Optional keyword uses publications.notice-analysis.
         - Supports source, organizationLevel, query, page, and pageSize filters. source and organizationLevel
           accept a list in either the comma-separated or the repeated-parameter form (see source-filtering).
           query searches the indexed canonical URL, title, and summary fields; raw crawler metadata and
@@ -786,6 +805,7 @@ capabilities:
           - source.name
           - source.organizationLevel
           - publication.publicationType
+          - publication.topics
           - revision.summary
           - revision.publishedAt
           tertiary:
@@ -796,6 +816,7 @@ capabilities:
           - revision.title
           secondary:
           - source.name
+          - publication.topics
           - revision.summary
           - revision.publishedAt
           - revision.author

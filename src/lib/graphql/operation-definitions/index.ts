@@ -22,6 +22,8 @@ const REGISTRY_ORDER = [
   "workspace.young_organizer_subscription.get.v1",
   "workspace.notification_preferences.get.v1",
   "workspace.notification_preference.set.v1",
+  "workspace.notice_keyword.list.v1",
+  "workspace.notice_keyword.set.v1",
   "workspace.reminder.list.v1",
   "workspace.reminder.create.v1",
   "workspace.reminder.update.v1",
