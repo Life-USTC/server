@@ -3,6 +3,7 @@ import {
   computeMapViewBox,
   computeOffsets,
   layoutCampuses,
+  layoutStations,
   pointsToPath,
 } from "@/features/bus/components/bus-transit-map-layout";
 import type {
@@ -16,7 +17,6 @@ export function buildBusMapViewState(
   dayTypeLabels: BusMapDayTypeLabels,
 ) {
   const positions = mapData ? layoutCampuses(mapData.campuses) : new Map();
-  const viewBox = computeMapViewBox(positions, mapData?.campuses ?? []);
   const allRouteIds = mapData
     ? mapData.routes.map((route) => route.routeId)
     : [];
@@ -32,6 +32,12 @@ export function buildBusMapViewState(
         }),
       )
     : new Map();
+  const stations = layoutStations(
+    mapData?.campuses ?? [],
+    positions,
+    routePaths,
+  );
+  const viewBox = computeMapViewBox(stations);
   const activeRouteIds = new Set(
     mapData?.activeTrips.map((trip) => trip.routeId) ?? [],
   );
@@ -53,9 +59,9 @@ export function buildBusMapViewState(
     ),
     enRouteCount: enRouteTrips.length,
     enRouteTrips,
-    offsets,
     positions,
     routePaths,
+    stations,
     totalTripsForToday: totalTripsForToday(mapData),
     viewBox,
   };

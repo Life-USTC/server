@@ -1,15 +1,6 @@
-import type {
-  BusMapActiveTrip,
-  BusMapRouteEdge,
-} from "@/features/bus/lib/bus-types";
+import type { BusMapActiveTrip } from "@/features/bus/lib/bus-types";
 import { ROUTE_PALETTE } from "./bus-transit-map-constants";
-import { canonicalPerpendicular } from "./bus-transit-map-routes";
 import type { Pos } from "./bus-transit-map-types";
-
-export {
-  estimateCampusLabelWidth,
-  labelOffset,
-} from "./bus-transit-map-labels";
 
 export function routeColor(routeId: number, allRouteIds: number[]): string {
   const index = allRouteIds.indexOf(routeId);
@@ -32,28 +23,14 @@ function lerp(first: Pos, second: Pos, progress: number): Pos {
 
 export function computeBusTransform(
   trip: BusMapActiveTrip,
-  route: BusMapRouteEdge,
-  positions: Map<number, Pos>,
-  offsets: Map<string, Map<number, number>>,
+  points: Pos[],
 ): { x: number; y: number; angle: number } | null {
   if (trip.fromStopOrder == null || trip.toStopOrder == null) return null;
-  const fromStop = route.stops[trip.fromStopOrder];
-  const toStop = route.stops[trip.toStopOrder];
-  if (!fromStop || !toStop) return null;
-  const from = positions.get(fromStop.campusId);
-  const to = positions.get(toStop.campusId);
-  if (!from || !to) return null;
-
-  const offset = canonicalPerpendicular(
-    fromStop.campusId,
-    toStop.campusId,
-    trip.routeId,
-    positions,
-    offsets,
-  );
+  // Use the drawn vertices, including the blended track offsets at junctions.
+  const start = points[trip.fromStopOrder];
+  const end = points[trip.toStopOrder];
+  if (!start || !end) return null;
   const progress = Math.max(0.15, Math.min(0.85, trip.segmentProgress ?? 0.5));
-  const start = { x: from.x + offset.x, y: from.y + offset.y };
-  const end = { x: to.x + offset.x, y: to.y + offset.y };
   const point = lerp(start, end, progress);
   return {
     x: point.x,

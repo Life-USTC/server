@@ -1,22 +1,17 @@
 <script lang="ts">
 import {
-  labelOffset,
+  CAMPUS_LABEL_FONT_PX,
+  CAMPUS_LABEL_FONT_PX_DESKTOP,
   NODE_R,
-} from "@/features/bus/components/bus-transit-map-layout";
-import type {
-  BusMapCampusNode,
-  BusMapPoint,
-} from "@/features/bus/lib/bus-map-types";
+} from "./bus-transit-map-constants";
+import type { MapStation } from "./bus-transit-map-labels";
 
-export let campuses: BusMapCampusNode[];
-export let positions: Map<number, BusMapPoint>;
+export let stations: MapStation[];
 </script>
 
 <style>
-  /* Desktop: half the historical 28px/16px labels. Mobile keeps full size so
-     #372 `labelHeights >= 10` still holds after viewBox compression. */
   .campus-label-primary {
-    font-size: 14px;
+    font-size: var(--campus-desktop);
     stroke-width: 4;
   }
   .campus-label-secondary {
@@ -25,7 +20,7 @@ export let positions: Map<number, BusMapPoint>;
   }
   @media (max-width: 767px) {
     .campus-label-primary {
-      font-size: 28px;
+      font-size: var(--campus-mobile);
       stroke-width: 8;
     }
     .campus-label-secondary {
@@ -36,39 +31,38 @@ export let positions: Map<number, BusMapPoint>;
   }
 </style>
 
-{#each campuses as campus}
-  {@const position = positions.get(campus.id)}
-  {#if position}
-    {@const label = labelOffset(position, campus.namePrimary)}
-    <g>
-      <circle cx={position.x} cy={position.y} r={NODE_R + 5} fill="var(--background)" stroke="var(--border)" stroke-width="1.5" />
-      <circle cx={position.x} cy={position.y} r={NODE_R} fill="var(--card)" stroke="var(--border)" stroke-width="2" />
-      <circle cx={position.x} cy={position.y} r={NODE_R - 4} fill="var(--muted)" stroke="var(--muted-foreground)" stroke-width="1.5" />
+{#each stations as { campus, position, label } (campus.id)}
+  <g
+    style:--campus-desktop="{CAMPUS_LABEL_FONT_PX_DESKTOP}px"
+    style:--campus-mobile="{CAMPUS_LABEL_FONT_PX}px"
+  >
+    <circle cx={position.x} cy={position.y} r={NODE_R + 5} fill="var(--background)" stroke="var(--border)" stroke-width="1.5" />
+    <circle cx={position.x} cy={position.y} r={NODE_R} fill="var(--card)" stroke="var(--border)" stroke-width="2" />
+    <circle cx={position.x} cy={position.y} r={NODE_R - 4} fill="var(--muted)" stroke="var(--muted-foreground)" stroke-width="1.5" />
+    <text
+      x={label.x}
+      y={label.y}
+      text-anchor={label.textAnchor}
+      class="campus-label-primary fill-current font-semibold"
+      data-campus-label={campus.namePrimary}
+      paint-order="stroke"
+      stroke="var(--card)"
+      stroke-linejoin="round"
+    >
+      {campus.namePrimary}
+    </text>
+    {#if campus.nameSecondary}
       <text
-        x={position.x + label.dx}
-        y={position.y + label.dy}
+        x={label.x}
+        y={label.y + 11}
         text-anchor={label.textAnchor}
-        class="campus-label-primary fill-current font-semibold"
-        data-campus-label={campus.namePrimary}
+        class="campus-label-secondary fill-muted-foreground"
         paint-order="stroke"
         stroke="var(--card)"
         stroke-linejoin="round"
       >
-        {campus.namePrimary}
+        {campus.nameSecondary}
       </text>
-      {#if campus.nameSecondary}
-        <text
-          x={position.x + label.dx}
-          y={position.y + label.dy + 11}
-          text-anchor={label.textAnchor}
-          class="campus-label-secondary fill-muted-foreground"
-          paint-order="stroke"
-          stroke="var(--card)"
-          stroke-linejoin="round"
-        >
-          {campus.nameSecondary}
-        </text>
-      {/if}
-    </g>
-  {/if}
+    {/if}
+  </g>
 {/each}

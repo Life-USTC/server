@@ -1,127 +1,114 @@
 import { normalizeBusCampusCoordinates } from "@/features/bus/lib/bus-route-data";
 import type { BusMapCampusNode } from "@/features/bus/lib/bus-types";
 import {
+  CAMPUS_LABEL_FONT_PX,
   MIN_VIEW_BOX_ASPECT,
   PAD,
   SVG_H,
   SVG_W,
   VIEW_BOX_EDGE,
 } from "./bus-transit-map-constants";
-import {
-  estimateCampusLabelWidth,
-  labelOffset,
-} from "./bus-transit-map-labels";
+import type { MapStation } from "./bus-transit-map-labels";
 import type { MapViewBox, Pos } from "./bus-transit-map-types";
 
 export type { MapViewBox, Pos } from "./bus-transit-map-types";
 
-export function layoutCampuses(campuses: BusMapCampusNode[]): Map<number, Pos> {
-  if (campuses.length === 0) return new Map();
+type Station = Pos & { id: number };
 
-  const normalized = campuses.map((campus) => ({
+/**
+ * Stretch crowded intervals on each axis without changing their order. Every
+ * station inside an interval shares the stretch, even if it is on another
+ * route. A nearly horizontal or vertical pair only needs space along its
+ * main axis, so small differences in latitude or longitude stay small.
+ */
+function spaceAxis(
+  points: Station[],
+  axis: "x" | "y",
+  gap: number,
+  size: number,
+) {
+  const other = axis === "x" ? "y" : "x";
+  const ordered = [...points].sort(
+    (a, b) => a[axis] - b[axis] || a[other] - b[other] || a.id - b.id,
+  );
+  const stretch = ordered.map(() => 1);
+  for (const [i, start] of ordered.entries()) {
+    // Scan back toward the start. Every interval up to a crowded pair's
+    // endpoint needs at least that pair's stretch, even across another stop.
+    let factor = 1;
+    for (let j = ordered.length - 1; j > i; j--) {
+      const end = ordered[j];
+      const span = end[axis] - start[axis];
+      if (span > 0 && 2 * span >= Math.abs(end[other] - start[other])) {
+        factor = Math.max(factor, gap / span);
+      }
+      stretch[j] = Math.max(stretch[j], factor);
+    }
+  }
+
+  const offsets = new Map<number, number>();
+  let length = 0;
+  for (const [i, point] of ordered.entries()) {
+    const previous = ordered[i - 1];
+    if (previous) {
+      // Co-located boarding points have no natural direction. Stack them by id.
+      const samePlace = point.x === previous.x && point.y === previous.y;
+      length +=
+        samePlace && axis === "y"
+          ? gap
+          : (point[axis] - previous[axis]) * stretch[i];
+    }
+    offsets.set(point.id, length);
+  }
+  const scale = length ? Math.min(1, (size - 2 * PAD) / length) : 1;
+  return (id: number) =>
+    size / 2 + ((offsets.get(id) ?? 0) - length / 2) * scale;
+}
+
+export function layoutCampuses(campuses: BusMapCampusNode[]): Map<number, Pos> {
+  if (!campuses.length) return new Map();
+
+  const stops = campuses.map((campus) => ({
     id: campus.id,
     ...normalizeBusCampusCoordinates(campus),
   }));
-  const longitudes = normalized.map((campus) => campus.longitude);
-  const latitudes = normalized.map((campus) => campus.latitude);
-  const minLongitude = Math.min(...longitudes);
-  const maxLongitude = Math.max(...longitudes);
-  const minLatitude = Math.min(...latitudes);
-  const maxLatitude = Math.max(...latitudes);
-  const longitudeRange = maxLongitude - minLongitude || 1;
-  const latitudeRange = maxLatitude - minLatitude || 1;
-  const usableWidth = SVG_W - 2 * PAD;
-  const usableHeight = SVG_H - 2 * PAD;
-  const scale = Math.min(
-    usableWidth / longitudeRange,
-    usableHeight / latitudeRange,
-  );
-  const offsetX = PAD + (usableWidth - longitudeRange * scale) / 2;
-  const offsetY = PAD + (usableHeight - latitudeRange * scale) / 2;
-
-  const positions = normalized.map((campus) => ({
-    id: campus.id,
-    x: offsetX + (campus.longitude - minLongitude) * scale,
-    y: offsetY + (maxLatitude - campus.latitude) * scale,
+  const latitudes = stops.map((s) => s.latitude);
+  const longitudes = stops.map((s) => s.longitude);
+  const north = Math.max(...latitudes);
+  const south = Math.min(...latitudes);
+  const west = Math.min(...longitudes);
+  // At city scale, longitude spans shrink by cos(latitude). SVG y grows south.
+  const longitudeScale = Math.cos(((north + south) / 2) * (Math.PI / 180));
+  const width = (Math.max(...longitudes) - west) * longitudeScale;
+  const height = north - south;
+  const scale =
+    1 / (Math.max(width / (SVG_W - 2 * PAD), height / (SVG_H - 2 * PAD)) || 1);
+  const points = stops.map(({ id, latitude, longitude }) => ({
+    id,
+    x: (longitude - west) * longitudeScale * scale,
+    y: (north - latitude) * scale,
   }));
 
-  // Keep room for mobile labels independently of the smaller station rings.
-  const minGap = 126;
-  // Three nearly co-located stops can swap places during pairwise separation.
-  // Start vertical clusters in latitude order, including the Gaoxin south gate.
-  const northToSouth = [...positions].sort((a, b) => a.y - b.y);
-  for (const [index, south] of northToSouth.entries()) {
-    for (const north of northToSouth.slice(0, index)) {
-      if (Math.abs(north.x - south.x) < 8)
-        south.y = Math.max(south.y, north.y + minGap);
-    }
-  }
-  for (let iteration = 0; iteration < 60; iteration += 1) {
-    let moved = false;
-    for (let index = 0; index < positions.length; index += 1) {
-      for (
-        let nextIndex = index + 1;
-        nextIndex < positions.length;
-        nextIndex += 1
-      ) {
-        const first = positions[index];
-        const second = positions[nextIndex];
-        const dx = second.x - first.x;
-        const dy = second.y - first.y;
-        const distance = Math.hypot(dx, dy);
-        if (distance > 0 && distance < minGap) {
-          const push = ((minGap - distance) / 2 + 1) / distance;
-          first.x -= dx * push;
-          first.y -= dy * push;
-          second.x += dx * push;
-          second.y += dy * push;
-          moved = true;
-        }
-      }
-    }
-    for (const position of positions) {
-      position.x = Math.max(PAD, Math.min(SVG_W - PAD, position.x));
-      position.y = Math.max(PAD, Math.min(SVG_H - PAD, position.y));
-    }
-    if (!moved) break;
-  }
-
-  return new Map(positions.map((position) => [position.id, position]));
+  const x = spaceAxis(points, "x", 4 * CAMPUS_LABEL_FONT_PX, SVG_W);
+  const y = spaceAxis(points, "y", 3 * CAMPUS_LABEL_FONT_PX, SVG_H);
+  return new Map(points.map(({ id }) => [id, { x: x(id), y: y(id) }]));
 }
 
 /** Crop the SVG to the graph so the network fills the rendered width. */
-export function computeMapViewBox(
-  positions: Map<number, Pos>,
-  campuses: Pick<BusMapCampusNode, "id" | "namePrimary">[] = [],
-): MapViewBox {
-  if (positions.size === 0) {
+export function computeMapViewBox(stations: MapStation[]): MapViewBox {
+  if (!stations.length) {
     return { height: SVG_H, minX: 0, minY: 0, width: SVG_W };
   }
 
-  const points = [...positions.values()];
-  const xs = points.map((point) => point.x);
-  const ys = points.map((point) => point.y);
-  let minX = Math.min(...xs) - VIEW_BOX_EDGE;
-  let maxX = Math.max(...xs) + VIEW_BOX_EDGE;
-  let minY = Math.min(...ys) - VIEW_BOX_EDGE;
-  let maxY = Math.max(...ys) + VIEW_BOX_EDGE;
-
-  for (const campus of campuses) {
-    const position = positions.get(campus.id);
-    if (!position) continue;
-    const label = labelOffset(position, campus.namePrimary);
-    const width = estimateCampusLabelWidth(campus.namePrimary);
-    const anchorX = position.x + label.dx;
-    if (label.textAnchor === "end") {
-      minX = Math.min(minX, anchorX - width);
-    } else if (label.textAnchor === "start") {
-      maxX = Math.max(maxX, anchorX + width);
-    } else {
-      minX = Math.min(minX, anchorX - width / 2);
-      maxX = Math.max(maxX, anchorX + width / 2);
-    }
-    minY = Math.min(minY, position.y + label.dy - 28);
-    maxY = Math.max(maxY, position.y + label.dy + 16);
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const { position, label } of stations) {
+    minX = Math.min(minX, position.x - VIEW_BOX_EDGE, label.bounds.left);
+    maxX = Math.max(maxX, position.x + VIEW_BOX_EDGE, label.bounds.right);
+    minY = Math.min(minY, position.y - VIEW_BOX_EDGE, label.bounds.top);
+    maxY = Math.max(maxY, position.y + VIEW_BOX_EDGE, label.bounds.bottom);
   }
 
   let width = Math.max(maxX - minX, 1);
@@ -132,7 +119,6 @@ export function computeMapViewBox(
     const targetWidth = height * MIN_VIEW_BOX_ASPECT;
     const pad = (targetWidth - width) / 2;
     minX -= pad;
-    maxX += pad;
     width = targetWidth;
   }
 

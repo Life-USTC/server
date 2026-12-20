@@ -1608,7 +1608,7 @@
     "publicationCountOther": "{count} publications"
   },
   "busMap": {
-    "interactionHint": "Hover a route to highlight it. Campus markers show locations; use the timetable for stops and departures.",
+    "interactionHint": "North is up. Distances are not to scale. Hover over a route to highlight it. See the timetable for stops and departures.",
     "title": "Transit Map",
     "subtitle": "Live shuttle bus network across USTC campuses",
     "experimental": "Experimental",

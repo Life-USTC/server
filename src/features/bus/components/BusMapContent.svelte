@@ -90,9 +90,9 @@ $: busMapView = buildBusMapViewState(mapData, dayTypeLabels);
         enRouteTrips={busMapView.enRouteTrips}
         bind:hoveredRoute
         {mapData}
-        offsets={busMapView.offsets}
         positions={busMapView.positions}
         routePaths={busMapView.routePaths}
+        stations={busMapView.stations}
         viewBox={busMapView.viewBox}
       />
     </div>

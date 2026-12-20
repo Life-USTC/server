@@ -11,6 +11,7 @@ import BusTransitDepartingTrips from "./BusTransitDepartingTrips.svelte";
 import BusTransitEnRouteTrips from "./BusTransitEnRouteTrips.svelte";
 import BusTransitRouteLayers from "./BusTransitRouteLayers.svelte";
 import type { MapViewBox } from "./bus-transit-map-campus-layout";
+import type { MapStation } from "./bus-transit-map-labels";
 
 export let activeRouteIds: Set<number>;
 export let allRouteIds: number[];
@@ -20,9 +21,9 @@ export let departingTripsByCampus: Map<number, BusMapActiveTrip[]>;
 export let enRouteTrips: BusMapActiveTrip[];
 export let hoveredRoute: number | null;
 export let mapData: BusMapData;
-export let offsets: Map<string, Map<number, number>>;
 export let positions: Map<number, BusMapPoint>;
 export let routePaths: Map<number, BusMapRoutePath>;
+export let stations: MapStation[];
 export let viewBox: MapViewBox;
 
 $: mapSizeStyle = [
@@ -55,9 +56,7 @@ $: mapSizeStyle = [
     {allRouteIds}
     {enRouteTrips}
     bind:hoveredRoute
-    {mapData}
-    {offsets}
-    {positions}
+    {routePaths}
   />
 
   <BusTransitDepartingTrips
@@ -69,8 +68,5 @@ $: mapSizeStyle = [
     {positions}
   />
 
-  <BusTransitCampusNodes
-    campuses={mapData.campuses}
-    {positions}
-  />
+  <BusTransitCampusNodes {stations} />
 </svg>
