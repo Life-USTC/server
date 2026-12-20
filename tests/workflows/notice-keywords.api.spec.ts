@@ -57,7 +57,18 @@ test("classification, topic history and subscriptions follow the current public 
     bodyText: "东区发车时间见下表",
     revisionHash: "1".repeat(64),
   };
-  const first = { ...run, batchId: randomUUID(), items: [original] };
+  const instructions = {
+    ...original,
+    title: "新生入学须知",
+    bodyText: "本科生请按时到高新校区报到。",
+    canonicalUrl: `https://${host}/enrolment`,
+    revisionHash: "a".repeat(64),
+  };
+  const first = {
+    ...run,
+    batchId: randomUUID(),
+    items: [original, instructions],
+  };
   expect((await request.get(keywords)).status()).toBe(401);
   expect(
     (
@@ -94,7 +105,8 @@ test("classification, topic history and subscriptions follow the current public 
   try {
     const ingested = await request.post(batches, { headers, data: first });
     await expect(ingested).toBeOK();
-    const [{ publicationId, revisionId }] = (await ingested.json()).results;
+    const [{ publicationId, revisionId }, guide] = (await ingested.json())
+      .results;
     const detail = `/api/publications/${publicationId}`;
     const derived = {
       publicationType: "notice",
@@ -139,6 +151,11 @@ test("classification, topic history and subscriptions follow the current public 
     await expect(repeated).toBeOK();
     expect((await repeated.json()).results).toMatchObject([
       { status: "unchanged", revisionId, publicationId },
+      {
+        status: "unchanged",
+        revisionId: guide.revisionId,
+        publicationId: guide.publicationId,
+      },
     ]);
     expect(await snapshot()).toEqual(before);
     expect(await (await request.get(detail, withTopics)).json()).toMatchObject(
@@ -165,8 +182,14 @@ test("classification, topic history and subscriptions follow the current public 
       await worker.dispose();
     }
     await db.query(
-      `UPDATE "Publication" SET "publicationType"='news' WHERE id=$1`,
-      [publicationId],
+      `UPDATE "Publication" SET "publicationType"='news' WHERE id IN ($1,$2)`,
+      [publicationId, guide.publicationId],
+    );
+    // A first-generation analysis can already have topics but miss the
+    // instructional nature of a headline. Recover it alongside missing rows.
+    await db.query(
+      `UPDATE "PublicationAnalysis" SET version=1 WHERE "revisionId"=$1`,
+      [guide.revisionId],
     );
 
     for (const keyword of [
@@ -193,6 +216,15 @@ test("classification, topic history and subscriptions follow the current public 
       expect(
         await (await request.get(detail, withTopics)).json(),
       ).toMatchObject(derived);
+      const recovered = await request.get(
+        `/api/publications/${guide.publicationId}`,
+        withTopics,
+      );
+      await expect(recovered).toBeOK();
+      expect(await recovered.json()).toMatchObject({
+        publicationType: "notice",
+        topics: ["高新校区", "本科生"],
+      });
     }
     const history = await request.get("/api/publications", {
       ...withTopics,
@@ -424,6 +456,141 @@ test("classification, topic history and subscriptions follow the current public 
     ]);
     await db.end();
     await other.dispose();
+  }
+});
+
+test("instruction and award alerts exclude reports and incidental credentials", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const clientRunId = randomUUID();
+  const host = "instructions.example";
+  const sourceId = `instructions-${clientRunId}`;
+  const signed = await request.post("/api/auth/sign-in/email", login);
+  await expect(signed).toBeOK();
+  const { user } = await signed.json();
+  const followed = ["校车", "奖学金", "本科生", "高新校区"];
+  await db.connect();
+  try {
+    for (const keyword of followed) {
+      await expect(
+        await request.put(keywords, { data: { keyword, subscribed: true } }),
+      ).toBeOK();
+    }
+    const observedAt = new Date().toISOString();
+    const exam = "校内考点研考须知";
+    const award = "研究生专项奖评选启动";
+    const call = "关于本学期资助工作的通知";
+    const report = "我校硕士研究生招生考试顺利举行";
+    const credentials = "关于优秀毕业生评选的通知";
+    const hiring = "校园招聘宣讲会通知";
+    const guide = "开放课题申请指南";
+    const recap = "观赛须知发布会圆满结束";
+    const advice = "早餐原则与注意事项";
+    const interview = "线上面试注意事项";
+    const abbreviated = "关于院长奖评选的通知";
+    const summer = "@大一、大二同学，欢迎报名夏令营";
+    const credits = "春季学期本科生竞赛成果申报及成绩选择";
+    const countdown = "高新校区体育节报名倒计时";
+    const feature = "中科大一学生在比赛中获佳绩";
+    const items = [
+      [exam, "考试期间西校区增开校车，请考生按时到达考场。"],
+      [award, "研究生专项奖学金评选工作现已启动。"],
+      [call, "请填写以往奖学金获奖情况。曾获校级荣誉者可申请奖学金。"],
+      [report, "学校增开了校车，为考生提供出行保障。"],
+      [
+        credentials,
+        "在校期间曾获得国家奖学金的学生可优先考虑。须填写上次获得的奖学金金额。",
+      ],
+      [hiring, "申请者需填写在校任职经历及奖学金获奖情况。"],
+      [guide, ""],
+      [recap, "会上介绍了校车安排。"],
+      [advice, "合理安排早餐时间。"],
+      [interview, ""],
+      [abbreviated, "曾获院长奖学金的同学，此次不得重复申报。"],
+      [summer, ""],
+      [credits, ""],
+      [countdown, ""],
+      [feature, "他曾在大二年级担任班长。"],
+    ].map(([title, summary], index) => ({
+      sourceId,
+      title,
+      summary,
+      canonicalUrl: `https://${host}/${clientRunId}/${index}`,
+      revisionHash: (index + 1).toString(16).padStart(64, "0"),
+      observedAt,
+      publishedAt: observedAt,
+      publicationType: "news",
+    }));
+    await expect(
+      await request.post(batches, {
+        headers,
+        data: {
+          protocolVersion: "1",
+          producerVersion: "playwright",
+          clientRunId,
+          batchId: randomUUID(),
+          observedAt,
+          sources: [{ id: sourceId, name: "Campus", allowedHosts: [host] }],
+          items,
+        },
+      }),
+    ).toBeOK();
+    for (const [filters, titles] of [
+      [{ type: "news" }, [report, recap, advice, feature]],
+      [
+        { type: "notice" },
+        [
+          exam,
+          award,
+          call,
+          credentials,
+          hiring,
+          guide,
+          interview,
+          abbreviated,
+          summer,
+          credits,
+          countdown,
+        ],
+      ],
+      [{ keyword: "本科生" }, [summer, credits]],
+      [{ keyword: "奖学金" }, [award, call, abbreviated]],
+      [{ keyword: "国家奖学金" }, [credentials]],
+    ] as const) {
+      const list = await request.get("/api/publications", {
+        params: { source: sourceId, ...filters },
+      });
+      await expect(list).toBeOK();
+      const actual = (await list.json()).data.map(
+        (row: { revision: { title: string } }) => row.revision.title,
+      );
+      expect(actual.sort()).toEqual([...titles].sort());
+    }
+    const response = await request.get(inbox, { params: { pageSize: 100 } });
+    await expect(response).toBeOK();
+    const alerts = (await response.json()).data
+      .filter((row: { kind: string }) => row.kind === "keyword_notice")
+      .map((row: { title: string }) => row.title);
+    expect(alerts.sort()).toEqual(
+      [exam, award, call, abbreviated, summer, credits, countdown].sort(),
+    );
+  } finally {
+    await db.query(
+      `DELETE FROM "UserNoticeKeyword" WHERE "userId"=$1 AND keyword=ANY($2::text[])`,
+      [user.id, followed],
+    );
+    await db.query(
+      `DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN (SELECT id FROM "Publication" WHERE "sourceId"=$1)`,
+      [sourceId],
+    );
+    await db.query('DELETE FROM "PublicationSource" WHERE id=$1', [sourceId]);
+    await db.query('DELETE FROM "IngestionRun" WHERE "clientRunId"=$1', [
+      clientRunId,
+    ]);
+    await db.end();
   }
 });
 
