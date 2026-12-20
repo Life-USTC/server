@@ -49,9 +49,13 @@ preview download fails, the job builds it locally. Playwright and Wrangler
 start fresh for every case. They reuse compiled Node modules from the runner’s
 temporary directory for that job only.
 
-Each job runs Prisma migrations once on an empty PostgreSQL database. Each
-shard clones that untouched schema with `createdb --template`, applies the
-restricted role grants to its own database and seeds fresh records. Its one
+Each job runs Prisma migrations once on an empty PostgreSQL database. The
+first group compares that database with `prisma/schema.prisma` before cloning.
+`prisma migrate diff` reports a mismatch without applying SQL. PostgreSQL
+functions, triggers and policies still need workflow coverage.
+
+Each shard clones the untouched schema with `createdb --template`, applies
+the restricted role grants to its own database and seeds fresh records. Its one
 case runs with a new Worker and separate local binding storage. The shard drops
 its own database on exit, including on failure, to keep database files within the
 tmpfs budget. Failed shards leave their reports and traces in numbered directories
@@ -91,6 +95,8 @@ export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH="$AUTH_DATA
 export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE="$MAINTENANCE_DATABASE_URL"
 export DEV_ADMIN_PASSWORD=dev-admin-password DEV_DEBUG_PASSWORD=dev-debug-password
 DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bun run db:migrate:deploy
+DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bun x --no-install prisma migrate diff \
+  --from-config-datasource --to-schema prisma/schema.prisma --exit-code
 psql "$FUNCTION_OWNER_DATABASE_URL" -X --set=ON_ERROR_STOP=1 \
   --set=database_name=life_ustc_test \
   --set=app_password=runtime-test-password \

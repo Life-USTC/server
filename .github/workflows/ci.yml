@@ -179,6 +179,7 @@ jobs:
       - name: Run isolated Playwright shards
         env:
           PLAYWRIGHT_PREBUILT: "1"
+          WORKFLOW_GROUP: ${{ matrix.group }}
           SHARDS: ${{ matrix.shards }}
           NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
         run: |
@@ -186,6 +187,10 @@ jobs:
           admin="postgresql://postgres:postgres@$POSTGRES_ENDPOINT"
           createdb --maintenance-db="$admin/life_ustc_test" life_ustc_schema
           DATABASE_URL="$admin/life_ustc_schema" bun run db:migrate:deploy
+          if [[ "$WORKFLOW_GROUP" == 1 ]]; then
+            DATABASE_URL="$admin/life_ustc_schema" bun x --no-install prisma migrate diff \
+              --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+          fi
 
           failed=0
           # Read from a separate descriptor so child processes cannot consume later shards.

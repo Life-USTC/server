@@ -22,7 +22,7 @@
     "postcss": "8.5.30"
   },
   "scripts": {
-    "prepare": "bun -e 'if (Bun.env.LIFE_USTC_SKIP_INSTALL_PREPARE !== \"true\") await Bun.$`svelte-kit sync && prisma generate && wrangler types --include-runtime=false`'",
+    "prepare": "bun -e 'if (Bun.env.LIFE_USTC_SKIP_INSTALL_PREPARE !== \"true\") await Bun.$`svelte-kit sync && bun scripts/generate-prisma.ts && wrangler types --include-runtime=false`'",
     "dev": "bun run prepare && vite dev --host 127.0.0.1 --port 3000 --strictPort",
     "build": "bun run prepare && vite build",
     "release:worker": "bun scripts/production/release-worker.ts",
