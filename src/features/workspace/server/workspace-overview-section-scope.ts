@@ -1,5 +1,8 @@
 import { subscriptionBadge } from "@/features/subscriptions/lib/subscription-kind";
-import { getUserSubscriptionKinds } from "@/features/subscriptions/server/subscription-kind";
+import {
+  resolveSubscriptionScope,
+  type SubscriptionScopeOptions,
+} from "@/features/subscriptions/server/subscription-memberships";
 import { listSubscribedWorkspaceSections } from "@/features/subscriptions/server/subscription-read-model";
 import { getMessages } from "@/i18n/messages.server";
 import { resolveWorkspaceSections } from "./workspace-helpers";
@@ -13,39 +16,41 @@ type WorkspaceOverviewContext = Awaited<
 type WorkspaceSemesterContext = WorkspaceOverviewContext["semesterContext"];
 type WorkspaceSemester = WorkspaceOverviewContext["semesters"][number];
 
-export async function resolveWorkspaceOverviewSectionScope(input: {
-  calendarMode: "preview" | "semester";
-  calendarSemesterId: OverviewDataOptions["calendarSemesterId"];
-  currentSemester: WorkspaceSemesterContext["currentSemester"];
-  gridSemesterRow: WorkspaceSemesterContext["gridSemesterRow"];
-  isCalendarSemesterFromUrlValid: boolean;
-  locale: string;
-  scheduleDateEnd: WorkspaceSemesterContext["scheduleDateEnd"];
-  scheduleDateStart: WorkspaceSemesterContext["scheduleDateStart"];
-  sectionIds: OverviewDataOptions["sectionIds"];
-  semesters: WorkspaceSemester[];
-  userId: string;
-}) {
+export async function resolveWorkspaceOverviewSectionScope(
+  input: SubscriptionScopeOptions & {
+    calendarMode: "preview" | "semester";
+    calendarSemesterId: OverviewDataOptions["calendarSemesterId"];
+    currentSemester: WorkspaceSemesterContext["currentSemester"];
+    gridSemesterRow: WorkspaceSemesterContext["gridSemesterRow"];
+    isCalendarSemesterFromUrlValid: boolean;
+    locale: string;
+    scheduleDateEnd: WorkspaceSemesterContext["scheduleDateEnd"];
+    scheduleDateStart: WorkspaceSemesterContext["scheduleDateStart"];
+    semesters: WorkspaceSemester[];
+    userId: string;
+  },
+) {
   const messages = getMessages(input.locale);
-  const [sections, kinds] = await Promise.all([
-    listSubscribedWorkspaceSections(input.userId, {
-      locale: input.locale,
-      dateFrom: input.scheduleDateStart,
-      dateTo: input.scheduleDateEnd,
-      detailSemesterIds:
-        input.calendarMode === "preview"
-          ? undefined
-          : [input.currentSemester?.id, input.gridSemesterRow?.id].filter(
-              (id): id is number => id != null,
-            ),
-      sectionIds: input.sectionIds,
-    }),
-    getUserSubscriptionKinds(input.userId),
-  ]);
+  const { sectionIds, subscriptionKinds } = await resolveSubscriptionScope(
+    input.userId,
+    input,
+  );
+  const sections = await listSubscribedWorkspaceSections(input.userId, {
+    locale: input.locale,
+    dateFrom: input.scheduleDateStart,
+    dateTo: input.scheduleDateEnd,
+    detailSemesterIds:
+      input.calendarMode === "preview"
+        ? undefined
+        : [input.currentSemester?.id, input.gridSemesterRow?.id].filter(
+            (id): id is number => id != null,
+          ),
+    sectionIds,
+  });
   const allSections = sections.map((section) => ({
     ...section,
     badge: subscriptionBadge(
-      kinds.get(section.id),
+      subscriptionKinds.kinds.get(section.id),
       messages.subscriptions.kindBadge,
     ),
   }));
@@ -86,6 +91,7 @@ export async function resolveWorkspaceOverviewSectionScope(input: {
     });
 
   return {
+    subscriptionKinds,
     calendarSemesterNavList,
     calendarSemesterPicker,
     currentTermName: input.currentSemester?.nameCn ?? null,

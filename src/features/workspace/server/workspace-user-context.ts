@@ -1,4 +1,7 @@
-import type { UserSubscriptionKindsSnapshot } from "@/features/subscriptions/server/subscription-kind";
+import {
+  type UserMemberships,
+  userMemberships,
+} from "@/features/subscriptions/server/subscription-memberships";
 import { withUserDbContext } from "@/lib/db/prisma";
 import { getUserRlsTransactionClient } from "@/lib/db/rls-context";
 import {
@@ -13,19 +16,11 @@ export type WorkspaceUserSummary = {
   username: string | null;
 };
 
-export type WorkspaceSubscribedSection = {
-  id: number;
-  retiredAt?: Date | null;
-  semesterId: number | null;
-};
-
 export type WorkspaceUserContext = {
   user: WorkspaceUserSummary;
   /** Undefined hides the link. Null means a recent session may create it. */
   calendarFeedToken?: string | null;
-  sectionIds: number[];
-  subscribedSections: WorkspaceSubscribedSection[];
-  subscriptionKinds?: UserSubscriptionKindsSnapshot;
+  memberships: UserMemberships;
 };
 
 export async function getWorkspaceUserContext(
@@ -71,13 +66,12 @@ export async function getWorkspaceUserContext(
       username: user.username,
     },
     calendarFeedToken: includeCalendarFeed ? user.calendarFeedToken : undefined,
-    sectionIds: user.sectionSubscriptions.map((row) => row.section.id),
-    subscribedSections: user.sectionSubscriptions.map((row) => row.section),
-    subscriptionKinds: {
-      userId: user.id,
-      kinds: new Map(
-        user.sectionSubscriptions.map((row) => [row.section.id, row.kind]),
-      ),
-    },
+    memberships: userMemberships(
+      user.id,
+      user.sectionSubscriptions.map(({ section, kind }) => ({
+        ...section,
+        kind,
+      })),
+    ),
   };
 }

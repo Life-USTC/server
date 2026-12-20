@@ -1,13 +1,18 @@
-import {
-  homeworkItemResponse,
-  withHomeworkCompletionRequiredForViewer,
-} from "@/features/homeworks/server/homework-read-model";
-import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
-import { getPrisma, withUserDbContext } from "@/lib/db/prisma";
+import { completionRequiredForSubscriptionKind } from "@/features/homeworks/lib/homework-completion-state";
+import { homeworkItemResponse } from "@/features/homeworks/server/homework-read-model";
+import { type Homework, Prisma } from "@/generated/prisma/client";
+import type { AppLocale } from "@/i18n/config";
+import { withUserDbContext } from "@/lib/db/prisma";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
-import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
-import { buildSubscribedHomeworkPageQuery } from "./subscription-homework-query";
-import { buildSubscribedHomeworkInclude } from "./subscription-homework-selects";
+import { readSubscribedHomeworkDisplay } from "./subscription-homework-display";
+
+type ViewerRow = Omit<Homework, "id"> & {
+  id: string | null;
+  subscriptionKind: string | null;
+  completedAt: Date | null;
+  visibleComments: bigint;
+  total: bigint;
+};
 
 export async function listSubscribedHomeworkPage(
   userId: string,
@@ -15,8 +20,8 @@ export async function listSubscribedHomeworkPage(
     completed,
     dueAtFrom,
     dueAtTo,
-    includeEditors = false,
-    locale = DEFAULT_LOCALE,
+    includeDetails = false,
+    locale,
     now = new Date(),
     pagination,
     semesterId,
@@ -24,78 +29,108 @@ export async function listSubscribedHomeworkPage(
     completed?: boolean;
     dueAtFrom?: Date;
     dueAtTo?: Date;
-    includeEditors?: boolean;
-    locale?: AppLocale;
+    includeDetails?: boolean;
+    locale: AppLocale;
     now?: Date;
-    pagination: {
-      page: number;
-      pageSize: number;
-    };
+    pagination: { page: number; pageSize: number };
     semesterId?: number;
   },
 ) {
-  const query = buildSubscribedHomeworkPageQuery({
-    completed,
-    dueAtFrom,
-    dueAtTo,
-    now,
-    semesterId,
+  const { page, pageSize, skip } = normalizePagination(pagination);
+  const lowerBound = dueAtFrom
+    ? Prisma.sql`AND h."submissionDueAt" >= ${dueAtFrom.toISOString()}::timestamp`
+    : Prisma.empty;
+  const upperBound = dueAtTo
+    ? Prisma.sql`AND h."submissionDueAt" <= ${dueAtTo.toISOString()}::timestamp`
+    : Prisma.empty;
+
+  const semester =
+    semesterId === undefined
+      ? Prisma.empty
+      : Prisma.sql`
+    AND EXISTS (
+      SELECT 1 FROM "Section" s
+      WHERE s.id = h."sectionId" AND s."semesterId" = ${semesterId}
+    )`;
+  const hasCompletion = Prisma.sql`EXISTS (
+    SELECT 1 FROM "HomeworkCompletion" c
+    WHERE c."homeworkId" = h.id AND c."userId" = ${userId}
+  )`;
+  // Only the pending filter excludes a teaching assistant's overdue work.
+  const completion =
+    completed === undefined
+      ? Prisma.empty
+      : completed
+        ? Prisma.sql`AND ${hasCompletion}`
+        : Prisma.sql`AND NOT ${hasCompletion}
+          AND (sub.kind <> 'teaching_assistant' OR h."submissionDueAt" IS NULL
+               OR h."submissionDueAt" > ${now.toISOString()}::timestamp)`;
+
+  const rows = await withUserDbContext(
     userId,
-  });
-  const page = await withUserDbContext(userId, async (tx) => {
-    const {
-      skip,
-      page: pageNumber,
-      pageSize,
-    } = normalizePagination(pagination);
-    const rows = await tx.homework.findMany({
-      ...query,
-      include: {
-        homeworkCompletions: {
-          where: { userId },
-          select: { completedAt: true },
-        },
-        _count: {
-          select: { comments: { where: { status: { not: "deleted" } } } },
-        },
-      },
-      skip,
-      take: pageSize,
-    });
-    // A short nonempty page ends at the exact total. An empty page beyond
-    // the first can be arbitrarily far past the end, so it still needs COUNT.
-    const total =
-      rows.length < pageSize && (skip === 0 || rows.length > 0)
-        ? skip + rows.length
-        : await runCloudflareTraceSpan("workspace.homeworks.count", {}, () =>
-            tx.homework.count({ where: query.where }),
-          );
-    const page = buildPaginatedResponse(rows, pageNumber, pageSize, total);
-    if (page.data.length === 0) return { ...page, data: [] };
+    (tx) =>
+      tx.$queryRaw<ViewerRow[]>`
+      WITH eligible AS NOT MATERIALIZED (
+        SELECT h.id, h."submissionDueAt", h."createdAt", sub.kind::text AS "subscriptionKind"
+        FROM "UserSectionSubscription" sub
+        JOIN "Homework" h ON h."sectionId" = sub."sectionId"
+        WHERE sub."userId" = ${userId} AND h."deletedAt" IS NULL
+          ${lowerBound} ${upperBound} ${semester} ${completion}
+      ), homework_page AS MATERIALIZED (
+        SELECT * FROM eligible
+        ORDER BY "submissionDueAt", "createdAt" DESC, id
+        LIMIT ${pageSize} OFFSET ${skip}
+      ), page_count AS (
+        SELECT count(*) AS size FROM homework_page
+      )
+      SELECT h.*, p."subscriptionKind", completion."completedAt",
+        (SELECT count(*) FROM "Comment" comment
+         WHERE comment."homeworkId" = p.id AND comment.status <> 'deleted') AS "visibleComments",
+        CASE WHEN size < ${pageSize} AND (${skip} = 0 OR size > 0)
+          THEN ${skip} + size ELSE (SELECT count(*) FROM eligible) END AS total
+      FROM page_count
+      LEFT JOIN homework_page p ON true
+      LEFT JOIN "Homework" h ON h.id = p.id
+      LEFT JOIN "HomeworkCompletion" completion
+        ON completion."homeworkId" = p.id AND completion."userId" = ${userId}
+      ORDER BY p."submissionDueAt", p."createdAt" DESC, p.id
+    `,
+  );
+  const total = Number(rows[0].total);
+  const pageItems = rows.flatMap(
+    ({
+      id,
+      subscriptionKind,
+      completedAt,
+      visibleComments,
+      total: _,
+      ...row
+    }) =>
+      id === null
+        ? []
+        : [
+            homeworkItemResponse({
+              ...row,
+              id,
+              completionRequired:
+                completionRequiredForSubscriptionKind(subscriptionKind),
+              homeworkCompletions: completedAt ? [{ completedAt }] : [],
+              _count: { comments: Number(visibleComments) },
+            }),
+          ],
+  );
+  if (pageItems.length === 0)
+    return buildPaginatedResponse([], page, pageSize, total);
 
-    // Nested subscription reads reuse this RLS transaction. Comment
-    // aggregates and completion rows above see the same viewer identity.
-    const homeworks = await withHomeworkCompletionRequiredForViewer(
-      page.data,
-      userId,
-    );
-    return { ...page, data: homeworks.map(homeworkItemResponse) };
+  // Commit viewer state before reading the public catalog and editor records.
+  const display = await readSubscribedHomeworkDisplay(
+    pageItems.map(({ id }) => id),
+    locale,
+    includeDetails,
+  );
+  const items = pageItems.flatMap((item) => {
+    const relations = display.get(item.id);
+    return relations ? [{ ...relations, ...item }] : [];
   });
-  if (page.data.length === 0) return { ...page, data: [] };
-
-  // Only viewer-dependent state belongs in the RLS transaction. Public
-  // display relations can require many SQL round trips and must not consume
-  // its execution budget. Keep the scalar page and its ordering from above.
-  const relations = await getPrisma(locale).homework.findMany({
-    where: { id: { in: page.data.map((homework) => homework.id) } },
-    select: { id: true, ...buildSubscribedHomeworkInclude(includeEditors) },
-  });
-  const relationsById = new Map(relations.map((row) => [row.id, row]));
-  return {
-    ...page,
-    data: page.data.flatMap((homework) => {
-      const display = relationsById.get(homework.id);
-      return display ? [{ ...display, ...homework }] : [];
-    }),
-  };
+  return buildPaginatedResponse(items, page, pageSize, total);
 }

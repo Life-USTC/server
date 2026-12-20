@@ -1,4 +1,6 @@
-export type ListSubscribedHomeworksOptions = {
+import type { SubscriptionScopeOptions } from "./subscription-memberships";
+
+export type ListSubscribedHomeworksOptions = SubscriptionScopeOptions & {
   locale?: string;
   completed?: boolean;
   includeDeleted?: boolean;
@@ -9,7 +11,6 @@ export type ListSubscribedHomeworksOptions = {
   dueAtFrom?: Date;
   dueAtTo?: Date;
   requireDueDate?: boolean;
-  sectionIds?: readonly number[];
   semesterId?: number;
   shape?: "full" | "workspace";
 };

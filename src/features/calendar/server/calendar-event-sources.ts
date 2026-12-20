@@ -1,6 +1,9 @@
 import { withHomeworkItemState } from "@/features/homeworks/server/homework-item-state";
 import {
-  getActiveSubscribedSectionIds,
+  getUserMemberships,
+  type UserMemberships,
+} from "@/features/subscriptions/server/subscription-memberships";
+import {
   listSubscribedExams,
   listSubscribedHomeworks,
   listSubscribedSchedules,
@@ -23,7 +26,7 @@ export async function loadCalendarEventSources({
   includeOvernightExams,
   locale,
   now = new Date(),
-  sectionIds,
+  memberships,
   sectionContext = "full",
   types,
   userId,
@@ -36,18 +39,22 @@ export async function loadCalendarEventSources({
   includeOvernightExams: boolean;
   locale: string;
   now?: Date;
-  sectionIds?: readonly number[];
+  memberships?: UserMemberships;
   sectionContext?: SubscribedSectionContext;
   types?: readonly CalendarEventType[];
   userId: string;
   windowEnd: Date;
   windowStart: Date;
 }) {
-  const scopedSectionIds = await getActiveSubscribedSectionIds(
-    userId,
-    sectionIds,
-  );
   const includes = (type: CalendarEventType) => !types || types.includes(type);
+  const subscriptions =
+    includes("schedule") || includes("homework_due") || includes("exam")
+      ? await getUserMemberships(userId, memberships)
+      : undefined;
+  const scopedSectionIds =
+    subscriptions?.sections
+      .filter((section) => section.retiredAt === null)
+      .map((section) => section.id) ?? [];
 
   const [schedules, homeworks, exams, todos] = await Promise.all([
     includes("schedule")
@@ -67,6 +74,7 @@ export async function loadCalendarEventSources({
           dueAtTo: windowEnd,
           now,
           sectionIds: scopedSectionIds,
+          subscriptionKinds: subscriptions,
         })
       : [],
     includes("exam")

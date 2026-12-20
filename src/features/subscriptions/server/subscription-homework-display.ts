@@ -1,6 +1,6 @@
 import type { sectionCatalogInclude } from "@/features/catalog/server/academic-query-includes";
 import { toCampusDto } from "@/features/catalog/server/academic-summary-dto-mappers";
-import type { Description, Prisma, User } from "@/generated/prisma/client";
+import { type Description, Prisma, type User } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { prisma } from "@/lib/db/prisma";
 import { toLocalizedNameDto } from "@/lib/localized-name";
@@ -27,13 +27,13 @@ type RawSection = DbDateFields<
 type RawDisplay = {
   id: string;
   sectionId: number;
-  description: DbDateFields<
+  description?: DbDateFields<
     Description,
     "createdAt" | "updatedAt" | "lastEditedAt"
   > | null;
-  createdBy: Editor | null;
-  updatedBy: Editor | null;
-  deletedBy: Editor | null;
+  createdBy?: Editor | null;
+  updatedBy?: Editor | null;
+  deletedBy?: Editor | null;
 };
 
 function restoreSection(raw: RawSection, locale: AppLocale) {
@@ -68,19 +68,14 @@ function restoreSection(raw: RawSection, locale: AppLocale) {
   };
 }
 
-export async function readRestHomeworkDisplay(
+export async function readSubscribedHomeworkDisplay(
   ids: string[],
   locale: AppLocale,
+  includeDetails: boolean,
 ) {
-  const [result] = await prisma.$queryRaw<
-    [{ homeworks: RawDisplay[]; sections: RawSection[] }]
-  >`
-    WITH selected AS MATERIALIZED (
-      SELECT id, "sectionId", "createdById", "updatedById", "deletedById"
-      FROM "Homework"
-      WHERE id = ANY(${ids})
-    )
-    SELECT COALESCE((
+  // GraphQL only needs the section. Avoid loading description and editor rows for it.
+  const homeworkRows = includeDetails
+    ? Prisma.sql`
       SELECT jsonb_agg(jsonb_build_object(
         'id', h.id, 'sectionId', h."sectionId",
         'description', to_jsonb(d),
@@ -98,6 +93,21 @@ export async function readRestHomeworkDisplay(
       LEFT JOIN LATERAL (
         SELECT id, name, username, image FROM "User" WHERE id = h."deletedById"
       ) deleted ON true
+    `
+    : Prisma.sql`
+      SELECT jsonb_agg(jsonb_build_object('id', id, 'sectionId', "sectionId"))
+      FROM selected
+    `;
+  const [result] = await prisma.$queryRaw<
+    [{ homeworks: RawDisplay[]; sections: RawSection[] }]
+  >`
+    WITH selected AS MATERIALIZED (
+      SELECT id, "sectionId", "createdById", "updatedById", "deletedById"
+      FROM "Homework"
+      WHERE id = ANY(${ids})
+    )
+    SELECT COALESCE((
+      ${homeworkRows}
     ), '[]'::jsonb) AS homeworks,
     COALESCE((
       SELECT jsonb_agg(to_jsonb(projected_section) || jsonb_build_object(

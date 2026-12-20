@@ -8,13 +8,12 @@ import {
   localizeSubscribedHomeworkWorkspaceItems,
 } from "@/features/subscriptions/server/subscription-homework-list";
 import { buildSubscribedHomeworkQuery } from "@/features/subscriptions/server/subscription-homework-read-helpers";
-import { getUserSubscriptionKinds } from "@/features/subscriptions/server/subscription-kind";
+import type { UserSubscriptionKindsSnapshot } from "@/features/subscriptions/server/subscription-memberships";
 import {
   listTodaySubscribedSchedulesWithCount,
   listUpcomingSubscribedExamsWithCount,
 } from "@/features/subscriptions/server/subscription-read-model";
 import type { HomeworkWithSection } from "@/features/subscriptions/server/subscription-workspace-types";
-import type { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { withUserDbContext } from "@/lib/db/prisma";
 import type { WorkspaceOverviewStage } from "@/lib/metrics/analytics-engine";
@@ -47,79 +46,45 @@ const emptySubscriptionReads: OverviewSubscriptionReads = {
   upcomingExams: [],
 };
 
-function countPendingOverviewHomeworksInTransaction(
-  tx: Prisma.TransactionClient,
-  userId: string,
-  atTime: Date,
-  sectionIds: readonly number[],
-) {
-  const query = buildSubscribedHomeworkQuery({
-    completed: false,
-    includeDeleted: false,
-    now: atTime,
-    requireDueDate: false,
-    sectionIds,
-    userId,
-  });
-  return tx.homework.count({
-    where: query.where,
-  });
-}
-
-async function loadOverviewHomeworkViewerState(
-  userId: string,
-  homeworkIds: readonly string[],
-) {
-  const subscriptionKinds = await getUserSubscriptionKinds(userId);
-  const commentCounts = await getHomeworkCommentCounts(homeworkIds, userId);
-  return { commentCounts, subscriptionKinds };
-}
-
 async function loadOverviewHomeworkRlsReads(input: {
   atTime: Date;
   homeworkWindowEnd: Date;
   includeSamples: boolean;
   limit: number;
-  sectionIds: readonly number[];
-  userId: string;
+  subscriptionKinds: UserSubscriptionKindsSnapshot;
 }) {
-  const dueSoonQuery = buildSubscribedHomeworkQuery({
+  const { subscriptionKinds } = input;
+  const { userId } = subscriptionKinds;
+  const pending = {
     completed: false,
+    includeDeleted: false,
+    now: input.atTime,
+    subscriptionKinds,
+  };
+  const dueSoonQuery = buildSubscribedHomeworkQuery({
+    ...pending,
     dueAtFrom: input.atTime,
     dueAtTo: input.homeworkWindowEnd,
-    includeDeleted: false,
     limit: input.includeSamples ? input.limit : undefined,
-    now: input.atTime,
     requireDueDate: true,
-    sectionIds: [...input.sectionIds],
-    userId: input.userId,
   });
 
-  return withUserDbContext(input.userId, async (tx) => {
-    const pendingHomeworksCount =
-      await countPendingOverviewHomeworksInTransaction(
-        tx,
-        input.userId,
-        input.atTime,
-        input.sectionIds,
-      );
+  return withUserDbContext(userId, async (tx) => {
+    const pendingHomeworksCount = await tx.homework.count({
+      where: buildSubscribedHomeworkQuery({ ...pending, requireDueDate: false })
+        .where,
+    });
     const dueSoonRls = await fetchSubscribedHomeworkRlsSnapshot(
       tx,
-      input.userId,
+      userId,
       dueSoonQuery,
       input.includeSamples,
     );
-    // Nested viewer-scoped reads reuse this RLS transaction. Left to the
-    // serial tail that localizes the samples, the same two queries each open
-    // their own transaction and pay BEGIN, set_config and COMMIT for it.
-    const viewerState =
-      dueSoonRls.homeworkIds.length === 0
-        ? undefined
-        : await loadOverviewHomeworkViewerState(
-            input.userId,
-            dueSoonRls.homeworkIds,
-          );
-    return { dueSoonRls, pendingHomeworksCount, viewerState };
+    // Keep the viewer-specific comment counts in this RLS transaction.
+    const commentCounts = dueSoonRls.homeworkIds.length
+      ? await getHomeworkCommentCounts(dueSoonRls.homeworkIds, userId)
+      : undefined;
+    return { dueSoonRls, pendingHomeworksCount, commentCounts };
   });
 }
 
@@ -133,10 +98,9 @@ export async function loadOverviewSubscriptionReads(input: {
     stage: WorkspaceOverviewStage,
     work: () => Promise<T>,
   ) => Promise<T>;
-  sectionIds: readonly number[];
+  subscriptionKinds: UserSubscriptionKindsSnapshot;
   todayStart: Date;
   tomorrowStart: Date;
-  userId: string;
 }): Promise<OverviewSubscriptionReads> {
   const {
     atTime,
@@ -145,11 +109,12 @@ export async function loadOverviewSubscriptionReads(input: {
     limit,
     locale,
     runStage,
-    sectionIds,
+    subscriptionKinds,
     todayStart,
     tomorrowStart,
-    userId,
   } = input;
+  const { userId, kinds } = subscriptionKinds;
+  const sectionIds = [...kinds.keys()];
 
   if (sectionIds.length === 0) {
     return emptySubscriptionReads;
@@ -178,8 +143,7 @@ export async function loadOverviewSubscriptionReads(input: {
     homeworkWindowEnd,
     includeSamples,
     limit,
-    sectionIds,
-    userId,
+    subscriptionKinds,
   });
 
   if (!includeSamples) {
@@ -214,8 +178,7 @@ export async function loadOverviewSubscriptionReads(input: {
       localizeSubscribedHomeworkWorkspaceItems(
         homeworkRls.dueSoonRls,
         locale,
-        input.userId,
-        homeworkRls.viewerState?.subscriptionKinds,
+        kinds,
       ),
     );
   });
@@ -224,11 +187,7 @@ export async function loadOverviewSubscriptionReads(input: {
     homeworkRlsPromise,
   ]).then(([raw, homeworkRls]) =>
     runStage("item_state", () =>
-      withHomeworkItemState(
-        raw,
-        userId,
-        homeworkRls.viewerState?.commentCounts,
-      ),
+      withHomeworkItemState(raw, userId, homeworkRls.commentCounts),
     ),
   );
 

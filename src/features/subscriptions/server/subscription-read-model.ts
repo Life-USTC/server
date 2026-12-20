@@ -7,12 +7,10 @@ export { listSubscribedHomeworkPage } from "./subscription-homework-page";
 export {
   getHomeworksTabData,
   type HomeworkSummaryItem,
-  listDueSoonSubscribedHomeworksWithCount,
   listSubscribedHomeworkAuditLogs,
   listSubscribedHomeworks,
 } from "./subscription-homework-read-model";
 export {
-  getActiveSubscribedSectionIds,
   getSubscribedSectionIds,
   SECTION_SUBSCRIPTION_NOTE,
   type SectionOption,

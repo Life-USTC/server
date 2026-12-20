@@ -86,7 +86,7 @@ export async function loadSignedWorkspacePageData(input: {
     "tab",
     {
       requestId: input.requestId,
-      subscribedSectionCount: context.sectionIds.length,
+      subscribedSectionCount: context.memberships.sections.length,
       tab: input.tab,
     },
     () =>
@@ -97,7 +97,6 @@ export async function loadSignedWorkspacePageData(input: {
         overviewWeek: input.overviewWeek,
         requestId: input.requestId,
         tab: input.tab,
-        userId: input.userId,
       }),
     tabCounter,
   );
@@ -109,7 +108,7 @@ export async function loadSignedWorkspacePageData(input: {
     signedIn: true,
     overviewWeek: input.overviewWeek,
     navStats,
-    subscribedSectionCount: context.sectionIds.length,
+    subscribedSectionCount: context.memberships.sections.length,
     overview: overview ? serializeWorkspaceOverview(overview) : null,
     homeworks,
     subscriptions,

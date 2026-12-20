@@ -1,3 +1,7 @@
+import {
+  getUserMemberships,
+  type UserMemberships,
+} from "@/features/subscriptions/server/subscription-memberships";
 import { countIncompleteTodos } from "@/features/todos/server/todo-service";
 import { withUserDbContext } from "@/lib/db/prisma";
 import { getUserRlsTransactionClient } from "@/lib/db/rls-context";
@@ -15,10 +19,7 @@ import {
   observeWorkspaceStage,
   type WorkspaceStageCounter,
 } from "./workspace-stage-analytics";
-import type {
-  WorkspaceSubscribedSection,
-  WorkspaceUserSummary,
-} from "./workspace-user-context";
+import type { WorkspaceUserSummary } from "./workspace-user-context";
 
 export {
   getWorkspaceUserContext,
@@ -38,7 +39,7 @@ export type WorkspaceNavStats = {
 
 export async function getWorkspaceNavStats(
   user: WorkspaceUserSummary,
-  subscribedSections: readonly WorkspaceSubscribedSection[],
+  providedMemberships: UserMemberships,
   referenceDate?: Date,
   providedPendingTodosCount?: Promise<number>,
   providedSemesters?: readonly WorkspaceSemester[],
@@ -47,8 +48,9 @@ export async function getWorkspaceNavStats(
   const referenceNow = referenceDate
     ? shanghaiDayjs(referenceDate)
     : shanghaiDayjs();
-  const activeSubscribedSections = subscribedSections.filter(
-    (section) => section.retiredAt === null || section.retiredAt === undefined,
+  const memberships = await getUserMemberships(user.id, providedMemberships);
+  const activeSubscribedSections = memberships.sections.filter(
+    (section) => section.retiredAt === null,
   );
   if (activeSubscribedSections.length === 0) {
     if (!providedPendingTodosCount) {
@@ -77,7 +79,7 @@ export async function getWorkspaceNavStats(
       }
       return withUserDbContext(user.id, (tx) =>
         getWorkspaceNavigationAggregate(tx, user.id, referenceNow.toDate(), {
-          activeSections: activeSubscribedSections,
+          memberships,
           semesters: providedSemesters,
           skipPendingTodosCount: providedPendingTodosCount !== undefined,
           ...(stageCounter ? { stageCounter } : {}),

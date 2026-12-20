@@ -5,6 +5,10 @@ import {
   type HomeworkSummaryItem,
   homeworkSummaryFromRecord,
 } from "./subscription-homework-read-helpers";
+import {
+  resolveSubscriptionScope,
+  type SubscriptionScopeOptions,
+} from "./subscription-memberships";
 import { listSubscribedSectionOptions } from "./subscription-section-options";
 
 export type { HomeworkSummaryItem };
@@ -12,13 +16,14 @@ export type { HomeworkSummaryItem };
 export async function getHomeworksTabData(
   userId: string,
   locale = DEFAULT_LOCALE,
-  options: { sectionIds?: readonly number[] } = {},
+  options: SubscriptionScopeOptions = {},
 ) {
+  const scope = await resolveSubscriptionScope(userId, options);
   const [sections, homeworks] = await Promise.all([
     listSubscribedSectionOptions(userId, locale, {
-      sectionIds: options.sectionIds,
+      sectionIds: scope.sectionIds,
     }),
-    listSubscribedHomeworks(userId, { locale, sectionIds: options.sectionIds }),
+    listSubscribedHomeworks(userId, { locale, ...scope }),
   ]);
 
   const homeworkSummaries = homeworks.map((homework) => {

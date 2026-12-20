@@ -1,5 +1,6 @@
 import { TEACHING_ASSISTANT_SUBSCRIPTION_KIND } from "@/features/homeworks/lib/homework-completion-state";
 import type { Prisma } from "@/generated/prisma/client";
+import type { UserSubscriptionKindsSnapshot } from "./subscription-memberships";
 
 type HomeworkListWhereInput = {
   completed?: boolean;
@@ -7,59 +8,28 @@ type HomeworkListWhereInput = {
   dueAtTo?: Date;
   includeDeleted: boolean;
   incompleteOrHasDueDate?: boolean;
-  now?: Date;
+  now: Date;
   requireDueDate: boolean;
-  userId: string;
+  sectionIds?: readonly number[];
+  semesterId?: number;
+  subscriptionKinds: UserSubscriptionKindsSnapshot;
 };
 
-function teachingAssistantSubscriptionWhere(userId: string) {
-  // The subscription kind is added by the subscription-kind migration. Keep
-  // this helper local so query construction remains the only place that knows
-  // how a pending TA homework is scoped.
-  return {
-    kind: TEACHING_ASSISTANT_SUBSCRIPTION_KIND,
-    userId,
-  } satisfies Prisma.UserSectionSubscriptionWhereInput;
-}
-
-function pendingHomeworkWhere(input: HomeworkListWhereInput) {
-  const teachingAssistant = teachingAssistantSubscriptionWhere(input.userId);
-  const pendingCompletion = {
-    homeworkCompletions: { none: { userId: input.userId } },
-  } satisfies Prisma.HomeworkWhereInput;
-
-  return {
-    AND: [
-      pendingCompletion,
-      {
-        OR: [
-          {
-            section: {
-              sectionSubscriptions: { none: teachingAssistant },
-            },
-          },
-          {
-            section: {
-              sectionSubscriptions: { some: teachingAssistant },
-            },
-            OR: [
-              { submissionDueAt: null },
-              { submissionDueAt: { gt: input.now } },
-            ],
-          },
-        ],
-      },
-    ],
-  } satisfies Prisma.HomeworkWhereInput;
-}
-
-function buildHomeworkListWhere(input: HomeworkListWhereInput) {
+export function buildSubscribedHomeworkWhere(input: HomeworkListWhereInput) {
+  const { userId, kinds } = input.subscriptionKinds;
+  const sectionIds = input.sectionIds
+    ? input.sectionIds.filter((id) => kinds.has(id))
+    : [...kinds.keys()];
   const where = {
+    sectionId: { in: sectionIds },
+    ...(input.semesterId === undefined
+      ? {}
+      : { section: { semesterId: input.semesterId } }),
     ...(input.includeDeleted ? {} : { deletedAt: null }),
     ...(input.incompleteOrHasDueDate
       ? {
           OR: [
-            { homeworkCompletions: { none: { userId: input.userId } } },
+            { homeworkCompletions: { none: { userId } } },
             { submissionDueAt: { not: null } },
           ],
         }
@@ -67,10 +37,9 @@ function buildHomeworkListWhere(input: HomeworkListWhereInput) {
     ...(input.completed === undefined
       ? {}
       : input.completed
-        ? { homeworkCompletions: { some: { userId: input.userId } } }
-        : { homeworkCompletions: { none: { userId: input.userId } } }),
-    ...(input.requireDueDate ? { submissionDueAt: { not: null } } : {}),
-    ...(input.dueAtFrom || input.dueAtTo
+        ? { homeworkCompletions: { some: { userId } } }
+        : { homeworkCompletions: { none: { userId } } }),
+    ...(input.requireDueDate || input.dueAtFrom || input.dueAtTo
       ? {
           submissionDueAt: {
             ...(input.requireDueDate ? { not: null } : {}),
@@ -81,10 +50,22 @@ function buildHomeworkListWhere(input: HomeworkListWhereInput) {
       : {}),
   } satisfies Prisma.HomeworkWhereInput;
 
-  if (input.completed === false && input.now) {
+  if (input.completed === false) {
+    const teachingSections = sectionIds.filter(
+      (id) => kinds.get(id) === TEACHING_ASSISTANT_SUBSCRIPTION_KIND,
+    );
+    if (!teachingSections.length) return where;
     return {
       ...where,
-      AND: [pendingHomeworkWhere(input)],
+      AND: [
+        {
+          OR: [
+            { sectionId: { notIn: teachingSections } },
+            { submissionDueAt: null },
+            { submissionDueAt: { gt: input.now } },
+          ],
+        },
+      ],
     } satisfies Prisma.HomeworkWhereInput;
   }
 
@@ -110,54 +91,12 @@ export function orderHomeworksById<T extends { id: string }>(
   });
 }
 
-export function buildSubscribedHomeworkQuery(input: {
-  completed?: boolean;
-  dueAtFrom?: Date;
-  dueAtTo?: Date;
-  includeDeleted: boolean;
-  incompleteOrHasDueDate?: boolean;
-  limit?: number;
-  now?: Date;
-  requireDueDate: boolean;
-  sectionIds: readonly number[];
-  userId: string;
-}) {
+export function buildSubscribedHomeworkQuery(
+  input: HomeworkListWhereInput & { limit?: number },
+) {
   return {
-    where: {
-      sectionId: { in: Array.from(input.sectionIds) },
-      ...buildHomeworkListWhere(input),
-    },
+    where: buildSubscribedHomeworkWhere(input),
     orderBy: SUBSCRIBED_HOMEWORK_ORDER_BY,
     ...(input.limit ? { take: input.limit } : {}),
-  } satisfies Prisma.HomeworkFindManyArgs;
-}
-
-export function buildSubscribedHomeworkPageQuery(input: {
-  completed?: boolean;
-  dueAtFrom?: Date;
-  dueAtTo?: Date;
-  now?: Date;
-  semesterId?: number;
-  userId: string;
-}) {
-  return {
-    where: {
-      section: {
-        sectionSubscriptions: { some: { userId: input.userId } },
-        ...(input.semesterId !== undefined
-          ? { semesterId: input.semesterId }
-          : {}),
-      },
-      ...buildHomeworkListWhere({
-        completed: input.completed,
-        dueAtFrom: input.dueAtFrom,
-        dueAtTo: input.dueAtTo,
-        includeDeleted: false,
-        now: input.now,
-        requireDueDate: false,
-        userId: input.userId,
-      }),
-    },
-    orderBy: SUBSCRIBED_HOMEWORK_ORDER_BY,
   } satisfies Prisma.HomeworkFindManyArgs;
 }

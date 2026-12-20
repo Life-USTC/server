@@ -3,9 +3,9 @@ import { listSemesterOptions } from "@/features/catalog/server/academic-metadata
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 import {
-  getUserSubscriptionKinds,
-  type UserSubscriptionKindsSnapshot,
-} from "./subscription-kind";
+  resolveSubscriptionScope,
+  type SubscriptionScopeOptions,
+} from "./subscription-memberships";
 import {
   listSubscribedSectionsForSubscriptionsTab,
   subscriptionSectionFromRow,
@@ -14,23 +14,16 @@ import {
 export async function getSubscriptionsTabData(
   userId: string,
   locale = DEFAULT_LOCALE,
-  options: {
+  options: SubscriptionScopeOptions & {
     includeExams?: boolean;
     referenceNow?: Date;
-    sectionIds?: readonly number[];
     semesters?: ReturnType<typeof listSemesterOptions>;
-    subscriptionKinds?: UserSubscriptionKindsSnapshot;
   } = {},
 ) {
-  // Only reuse the same actor's request-local read; standalone or mismatched
-  // callers still establish their own membership/RLS boundary.
-  const kinds =
-    options.subscriptionKinds?.userId === userId
-      ? options.subscriptionKinds.kinds
-      : await getUserSubscriptionKinds(userId);
-  const sectionIds = options.sectionIds?.filter((id) => kinds.has(id)) ?? [
-    ...kinds.keys(),
-  ];
+  const { sectionIds, subscriptionKinds } = await resolveSubscriptionScope(
+    userId,
+    options,
+  );
   const [sections, semesters] = await Promise.all([
     listSubscribedSectionsForSubscriptionsTab(userId, locale, {
       includeExams: options.includeExams,
@@ -46,7 +39,7 @@ export async function getSubscriptionsTabData(
             {
               id: userId,
               sections: sections.flatMap((row) => {
-                const kind = kinds.get(row.id);
+                const kind = subscriptionKinds.kinds.get(row.id);
                 return kind === undefined
                   ? []
                   : [{ ...subscriptionSectionFromRow(row), kind }];

@@ -1,6 +1,6 @@
 import { listUserCalendarEvents } from "@/features/calendar/server/calendar-events";
 import { getCurrentSemester } from "@/features/catalog/server/academic-metadata-read-model";
-import { getSubscribedSectionIds } from "@/features/subscriptions/server/subscription-read-model";
+import { getUserMemberships } from "@/features/subscriptions/server/subscription-memberships";
 import {
   countIncompleteTodos,
   listTodoSnapshots,
@@ -20,7 +20,8 @@ export async function loadAssistantWorkspaceSnapshotData(input: {
   userId: string;
 }) {
   const localizedPrisma = getPrisma(input.locale);
-  const sectionIdsPromise = getSubscribedSectionIds(input.userId);
+  const memberships = getUserMemberships(input.userId);
+  const sectionIdsPromise = memberships.then(({ kinds }) => [...kinds.keys()]);
   // Nothing below the section listing depends on the semester, so awaiting it
   // first only serialized the whole snapshot behind one public read.
   const currentSemesterPromise = getCurrentSemester(input.now);
@@ -54,13 +55,13 @@ export async function loadAssistantWorkspaceSnapshotData(input: {
           sectionIds,
         }),
     ),
-    sectionIdsPromise.then((sectionIds) =>
+    memberships.then((snapshot) =>
       listUserCalendarEvents(input.userId, {
         locale: input.locale,
         dateFrom: input.now,
         dateTo: input.dateTo,
         eventWindowMode: "start",
-        sectionIds,
+        memberships: snapshot,
       }),
     ),
     listTodoSnapshots({

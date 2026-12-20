@@ -1,9 +1,7 @@
+import { buildSubscribedHomeworkWhere } from "@/features/subscriptions/server/subscription-homework-query";
+import { subscriptionKindsSnapshot } from "@/features/subscriptions/server/subscription-memberships";
 import type { Prisma } from "@/generated/prisma/client";
-import {
-  prisma,
-  withUserDbContext,
-  withUserDbReadSnapshot,
-} from "@/lib/db/prisma";
+import { prisma, withUserDbReadSnapshot } from "@/lib/db/prisma";
 
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { getUserRlsTransactionClient } from "@/lib/db/rls-context";
@@ -55,40 +53,6 @@ export const homeworkCalendarSelect = {
   requiresTeam: true,
   description: { select: { content: true } },
 } satisfies Prisma.HomeworkSelect;
-
-export async function getIncompleteHomeworkCalendarItems(
-  userId: string,
-  sectionIds: number[],
-  now = new Date(),
-) {
-  if (sectionIds.length === 0) return [];
-
-  const teachingAssistantSubscription = {
-    kind: "teaching_assistant",
-    userId,
-  } satisfies Prisma.UserSectionSubscriptionWhereInput;
-
-  return withUserDbContext(userId, (tx) =>
-    tx.homework.findMany({
-      where: {
-        deletedAt: null,
-        sectionId: { in: sectionIds },
-        submissionDueAt: { not: null },
-        homeworkCompletions: { none: { userId } },
-        OR: [
-          { submissionDueAt: { gt: now } },
-          {
-            section: {
-              sectionSubscriptions: { none: teachingAssistantSubscription },
-            },
-          },
-        ],
-      },
-      select: homeworkCalendarSelect,
-      orderBy: [{ submissionDueAt: "asc" }, { createdAt: "desc" }],
-    }),
-  );
-}
 
 export async function getSectionForCalendar(sectionJwId: number) {
   return prisma.section.findUnique({
@@ -176,10 +140,23 @@ export async function getUserCalendarRecord(userId: string) {
       },
     });
     if (!user) return null;
-    const homeworks = await getIncompleteHomeworkCalendarItems(
+    const subscriptionKinds = subscriptionKindsSnapshot(
       userId,
-      user.sectionSubscriptions.map(({ sectionId }) => sectionId),
+      user.sectionSubscriptions,
     );
+    const homeworks = subscriptionKinds.kinds.size
+      ? await tx.homework.findMany({
+          where: buildSubscribedHomeworkWhere({
+            completed: false,
+            includeDeleted: false,
+            now: new Date(),
+            requireDueDate: true,
+            subscriptionKinds,
+          }),
+          select: homeworkCalendarSelect,
+          orderBy: [{ submissionDueAt: "asc" }, { createdAt: "desc" }],
+        })
+      : [];
     return { ...user, homeworks };
   });
 }

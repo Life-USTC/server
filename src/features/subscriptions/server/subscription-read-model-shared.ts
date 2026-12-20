@@ -56,25 +56,6 @@ export async function getSubscribedSectionIds(
   return rows.map((row) => row.sectionId);
 }
 
-export async function getActiveSubscribedSectionIds(
-  userId: string,
-  sectionIds?: readonly number[],
-): Promise<number[]> {
-  const rows = await withUserDbContext(userId, (tx) =>
-    tx.userSectionSubscription.findMany({
-      where: {
-        userId,
-        section: {
-          retiredAt: null,
-          ...(sectionIds ? { id: { in: Array.from(sectionIds) } } : {}),
-        },
-      },
-      select: { sectionId: true },
-    }),
-  );
-  return rows.map((row) => row.sectionId);
-}
-
 export async function getSubscribedSectionIdsForSemester(
   userId: string,
   semesterId: number,

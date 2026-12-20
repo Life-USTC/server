@@ -1,3 +1,4 @@
+import type { UserMemberships } from "@/features/subscriptions/server/subscription-memberships";
 import type { SubscribedSectionContext } from "@/features/subscriptions/server/subscription-read-model";
 import { listSubscribedYoungCalendarEvents } from "@/features/young/server/young-calendar-service";
 import { DEFAULT_LOCALE } from "@/i18n/config";
@@ -27,7 +28,7 @@ export async function listUserCalendarEvents(
     dateToIsDateOnly = false,
     dateToInclusive = false,
     eventWindowMode = "overlap",
-    sectionIds,
+    memberships,
     sectionContext = "full",
     atTime,
     types,
@@ -39,7 +40,7 @@ export async function listUserCalendarEvents(
     dateToIsDateOnly?: boolean;
     dateToInclusive?: boolean;
     eventWindowMode?: "overlap" | "start";
-    sectionIds?: readonly number[];
+    memberships?: UserMemberships;
     sectionContext?: SubscribedSectionContext;
     atTime?: Date;
     types?: readonly CalendarEventType[];
@@ -69,7 +70,7 @@ export async function listUserCalendarEvents(
         includeOvernightExams: eventWindowMode === "overlap",
         locale,
         now: atTime,
-        sectionIds,
+        memberships,
         sectionContext,
         types,
         userId,
