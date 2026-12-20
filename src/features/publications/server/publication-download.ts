@@ -49,7 +49,7 @@ export function publicationExtension(asset: PublicPublicationObject) {
     if (corrected) return corrected[1].toLowerCase();
   }
   const extension = extensions.get(contentType);
-  // Large legacy catalogs can exceed the per-page inspection budget.
+  // If a legacy probe was unavailable, the source may still name the newer format.
   if (
     sourceUrl &&
     extension &&
@@ -162,8 +162,8 @@ async function prefix(stream: ReadableStream<Uint8Array>) {
   return bytes.subarray(0, used);
 }
 
-// Check a bounded number of old Office files in parallel with the article
-// read. Never fetch a catalog of PDFs to render a table of links.
+// Keep the number of open range reads bounded. A cold article must resolve
+// the same names as a repeat visit, including documents after the first group.
 export async function inspectOfficeExtensions(
   objects: PublicPublicationObject[],
   readRange: (
@@ -185,24 +185,27 @@ export async function inspectOfficeExtensions(
           URL.parse(object.sourceUrl ?? "")?.pathname ?? "",
         )),
   );
-  await Promise.allSettled(
-    candidates.slice(0, 6).map(async (object) => {
-      const size = Math.min(8192, object.size);
-      const stream = await readRange(object, size);
-      if (!stream) return;
-      const bytes = await prefix(stream);
-      if (bytes.length !== size) return;
-      const ext = documentExtension(
-        bytes,
-        extensions.get(object.contentType) ?? "",
-      );
-      if (inspectedExtensions.size >= 1024)
-        inspectedExtensions.delete(
-          inspectedExtensions.keys().next().value as string,
+  const concurrency = 6;
+  for (let start = 0; start < candidates.length; start += concurrency) {
+    await Promise.allSettled(
+      candidates.slice(start, start + concurrency).map(async (object) => {
+        const size = Math.min(8192, object.size);
+        const stream = await readRange(object, size);
+        if (!stream) return;
+        const bytes = await prefix(stream);
+        if (bytes.length !== size) return;
+        const ext = documentExtension(
+          bytes,
+          extensions.get(object.contentType) ?? "",
         );
-      inspectedExtensions.set(object.sha256, ext);
-    }),
-  );
+        if (inspectedExtensions.size >= 1024)
+          inspectedExtensions.delete(
+            inspectedExtensions.keys().next().value as string,
+          );
+        inspectedExtensions.set(object.sha256, ext);
+      }),
+    );
+  }
 }
 
 export async function publicationDownload(

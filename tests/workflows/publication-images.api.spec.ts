@@ -88,6 +88,13 @@ test("download archived attachments with safe extensions and unchanged content t
     ["application/pdf", "\x00\x00\x10\x20ftypisom1234avc1", ".pdf"],
     ["application/pdf", `%PDF-${"x".repeat(96 * 1024)}`, ".pdf"],
     ["text/plain", "ordinary word/document.xml", ".txt"],
+    // A cold detail request must cover multiple groups of legacy files,
+    // even when the immutable MIME labels say .doc.
+    ...Array.from({ length: 13 }, (_, index) => [
+      "application/msword",
+      prefix + entry("word/document.xml") + index,
+      ".docx",
+    ]),
   ].map(([contentType, start, extension]) => {
     const bytes = Buffer.from(start + runId, "latin1");
     return {
@@ -180,6 +187,17 @@ test("download archived attachments with safe extensions and unchanged content t
     expect(disposition).toContain("filename*=UTF-8''Publication%20attachments");
     expect(disposition).not.toMatch(/unsafe|reader|html/);
     expect(disposition.endsWith(extension || ".bin")).toBe(true);
+    if (
+      manifest.contentType === "application/msword" &&
+      extension === ".docx"
+    ) {
+      const filename = decodeURIComponent(
+        disposition.split("filename*=UTF-8''")[1],
+      );
+      expect(revision.objects).toContainEqual(
+        expect.objectContaining({ sha256: manifest.sha256, filename }),
+      );
+    }
     expect(await scoped.body()).toEqual(bytes);
   }
 });
