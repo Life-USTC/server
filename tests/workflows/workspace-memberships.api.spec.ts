@@ -91,6 +91,71 @@ test("signed workspace reads membership once for the page, homework and navigati
         .toEqual([{ actor: userId, statements: 1, transactions: 1 }]);
     }
 
+    // Repeated sections in grouped directories keep their place. A star and
+    // a membership may refer to different items, even for one viewer.
+    const bookmark = "/api/workspace/saved-items/teacher/1";
+    await expect(await request.put(bookmark)).toBeOK();
+    try {
+      await db.query(`
+        CREATE POLICY observe_reads ON "SavedItem"
+          AS RESTRICTIVE FOR SELECT TO life_ustc_runtime
+          USING ((SELECT observe_owner_read('bookmark')));
+        TRUNCATE owner_reads;
+      `);
+      const section = { type: "section", id: "9902001" };
+      const teacher = { type: "teacher", id: "1" };
+      const event = { type: "event", id: "1" };
+      // Hold the directory query after the owner has been set. Removing
+      // the star during this wait must affect only subsequent reads.
+      await db.query('BEGIN; LOCK TABLE "SavedItem" IN ACCESS EXCLUSIVE MODE');
+      const reading = request.post("/_internal/saved-items/states", {
+        data: [section, teacher, event, { type: "room", id: "3a204" }, section],
+      });
+      try {
+        await expect
+          .poll(
+            async () =>
+              (
+                await db.query(`SELECT EXISTS (
+            SELECT FROM pg_locks
+            WHERE relation = '"SavedItem"'::regclass AND mode = 'AccessShareLock'
+              AND NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+          ) AS waiting`)
+              ).rows[0].waiting,
+          )
+          .toBe(true);
+        await db.query(
+          'DELETE FROM "SavedItem" WHERE "userId"=$1 AND "teacherId"=1',
+          [userId],
+        );
+      } finally {
+        await db.query("COMMIT");
+      }
+      const response = await reading;
+      await expect(response).toBeOK();
+      expect(await response.json()).toEqual([
+        { ...section, saved: false, joined: true },
+        { ...teacher, saved: true, joined: false },
+        { ...event, saved: false, joined: false },
+        { type: "room", id: "3A204", saved: false, joined: false },
+        { ...section, saved: false, joined: true },
+      ]);
+      const { rows } = await db.query(`
+        SELECT actor, count(DISTINCT (tx, observed_at))::int AS statements,
+          array_agg(DISTINCT source ORDER BY source) AS sources
+        FROM owner_reads GROUP BY actor
+      `);
+      expect(rows).toEqual([
+        { actor: userId, statements: 1, sources: ["bookmark", "membership"] },
+      ]);
+      const after = await request.get(bookmark);
+      await expect(after).toBeOK();
+      expect(await after.json()).toEqual({ ...teacher, saved: false });
+    } finally {
+      await db.query('DROP POLICY IF EXISTS observe_reads ON "SavedItem"');
+      await request.delete(bookmark);
+    }
+
     // Compact counts and full samples share the owner transaction. Comments
     // belong to the sampled homework, so counts alone never need that read.
     await db.query(`

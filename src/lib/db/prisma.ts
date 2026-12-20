@@ -112,9 +112,9 @@ export function withUserDbContext<T>(
   return runWithUserRlsContext(getBasePrisma(), userId, action);
 }
 
-/** A multi-query personal read must see the same owner and catalog
- * relations from the first read through its last child query. Keep the
- * normal application isolation level unchanged for writes and other reads. */
+/** Pin the snapshot when setting the owner, before a directory query can
+ * wait on a table lock. This also keeps all child queries in a multi-query
+ * read on that snapshot. Other reads and writes use the normal isolation. */
 export function withUserDbReadSnapshot<T>(
   userId: string,
   action: Parameters<typeof withUserDbContext<T>>[1],

@@ -309,6 +309,15 @@ test("a retracted article immediately leaves bookmark results and can still be r
     const [{ publicationId }] = (await ingested.json()).results;
     const target = `${listing}/publication/${publicationId}`;
     await expect(await request.put(target)).toBeOK();
+    const directoryState = async () => {
+      const response = await request.post("/_internal/saved-items/states", {
+        data: [{ type: "publication", id: publicationId }],
+      });
+      await expect(response).toBeOK();
+      return response.json();
+    };
+    const article = { type: "publication", id: publicationId, joined: false };
+    expect(await directoryState()).toEqual([{ ...article, saved: true }]);
     expect(
       (
         await (
@@ -345,6 +354,7 @@ test("a retracted article immediately leaves bookmark results and can still be r
       pagination: { total: 0 },
     });
     expect((await (await request.get(target)).json()).saved).toBe(false);
+    expect(await directoryState()).toEqual([{ ...article, saved: false }]);
     await db.query(revision, [publicationId, false]);
     await db.query('UPDATE "Publication" SET "deletedAt"=now() WHERE id=$1', [
       publicationId,
@@ -353,6 +363,7 @@ test("a retracted article immediately leaves bookmark results and can still be r
       (await (await request.get(`${listing}?type=publication`)).json()).data,
     ).toEqual([]);
     expect((await (await request.get(target)).json()).saved).toBe(false);
+    expect(await directoryState()).toEqual([{ ...article, saved: false }]);
     expect((await request.put(target)).status()).toBe(404);
     await expect(await request.delete(target)).toBeOK();
   } finally {
