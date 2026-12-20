@@ -16,7 +16,7 @@ export function registerSectionRecordTools(server: McpServer) {
     {
       description:
         "Query public schedules across sections by section, teacher, room, weekday, and date range. " +
-        "Use workspace_schedule_list for only subscribed sections.",
+        "Use workspace_schedule_list for your saved sections only.",
       inputSchema: {
         sectionId: z.number().int().positive().optional(),
         sectionJwId: z.number().int().positive().optional(),

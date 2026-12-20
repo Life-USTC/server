@@ -1,4 +1,12 @@
 import { Prisma } from "@/generated/prisma/client";
+import { schoolMembershipsSql } from "./young-organization-query";
+
+export function organizerHasDetailSql(alias: "p" | "b") {
+  const source = Prisma.raw(`${alias}."sourceId"`);
+  return Prisma.sql`(${source} IS NULL OR EXISTS (
+    SELECT FROM (${schoolMembershipsSql}) m WHERE m."sourceId" = ${source}
+  ))`;
+}
 
 export type OrganizerFavorite = {
   organizerId: string;

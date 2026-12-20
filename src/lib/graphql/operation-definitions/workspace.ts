@@ -6,7 +6,8 @@ export const workspaceGraphqlOperationDefinitions = [
   query({
     id: "workspace.saved_item.list.v1",
     title: "List saved items",
-    description: "Search your bookmarks by type and text, newest first.",
+    description:
+      "Search your favorites by type and text, newest first. Includes only authorized types.",
     document: /* GraphQL */ `
       query SavedItems($type: String, $search: String, $page: PageInput) {
         workspace {
@@ -22,7 +23,8 @@ export const workspaceGraphqlOperationDefinitions = [
   query({
     id: "workspace.saved_item.get.v1",
     title: "Check a saved item",
-    description: "Check your bookmark for the public type and ID.",
+    description:
+      "Check your favorite using its public type and ID. Class and Young records also require their subscription scope.",
     document: /* GraphQL */ `
       query SavedItem($type: String!, $id: ID!) {
         workspace { savedItem(type: $type, id: $id) { type id saved } }
@@ -34,7 +36,7 @@ export const workspaceGraphqlOperationDefinitions = [
     id: "workspace.saved_item.set.v1",
     title: "Set a saved item",
     description:
-      "Save or remove a bookmark without changing schedules, reminders or follows.",
+      "Save or remove a favorite. Classes change your schedule, events include reminders and organizers supply updates. These types also require the corresponding subscription write scope.",
     document: /* GraphQL */ `
       mutation SavedItemSet($type: String!, $id: ID!, $saved: Boolean!) {
         savedItemSet(type: $type, id: $id, saved: $saved) { type id saved }
@@ -250,9 +252,8 @@ export const workspaceGraphqlOperationDefinitions = [
   }),
   query({
     id: "workspace.subscription.list.v1",
-    title: "List workspace subscriptions",
-    description:
-      "Lists the authenticated workspace's subscribed sections with bounded pagination.",
+    title: "List saved sections",
+    description: "List your saved sections one page at a time.",
     document: /* GraphQL */ `
       query WorkspaceSubscribedSections($page: PageInput) {
         workspace {
@@ -575,9 +576,9 @@ export const workspaceGraphqlOperationDefinitions = [
   }),
   mutation({
     id: "workspace.subscription.add.v1",
-    title: "Subscribe to section",
+    title: "Save a section",
     description:
-      "Subscribes the authenticated workspace to one teaching-system section.",
+      "Add a section to your personal timetable, exams and assignments. Saving leaves official enrollment unchanged.",
     document: /* GraphQL */ `
       mutation SubscriptionSubscribeSection($jwId: Int!) {
         subscriptionAdd(jwId: $jwId) {
@@ -592,9 +593,9 @@ export const workspaceGraphqlOperationDefinitions = [
   }),
   mutation({
     id: "workspace.subscription.kind.update.v1",
-    title: "Update subscription kind",
+    title: "Change your role in a saved section",
     description:
-      "Updates the personal kind of an existing section subscription.",
+      "Change your personal role for a saved section without granting teaching permissions.",
     document: /* GraphQL */ `
       mutation SubscriptionKindUpdate($jwId: Int!, $kind: SubscriptionKind!) {
         subscriptionKindUpdate(jwId: $jwId, kind: $kind) { sectionJwId kind }
@@ -606,9 +607,8 @@ export const workspaceGraphqlOperationDefinitions = [
   }),
   mutation({
     id: "workspace.subscription.remove.v1",
-    title: "Unsubscribe from section",
-    description:
-      "Removes the authenticated workspace's subscription to one section.",
+    title: "Remove a saved section",
+    description: "Remove a section from your favorites and personal schedule.",
     document: /* GraphQL */ `
       mutation SubscriptionUnsubscribeSection($jwId: Int!) {
         subscriptionRemove(jwId: $jwId) {
@@ -623,8 +623,9 @@ export const workspaceGraphqlOperationDefinitions = [
   }),
   mutation({
     id: "workspace.subscription.import.v1",
-    title: "Add or remove section subscriptions in batch",
-    description: "Adds or removes section subscriptions by public codes.",
+    title: "Save or remove multiple sections",
+    description:
+      "Use public section codes to update your favorites and personal schedule. Official enrollment is unchanged.",
     document: /* GraphQL */ `
       mutation SubscriptionUpdateSectionsBatch(
         $input: UpdateSectionSubscriptionsInput!

@@ -6,6 +6,10 @@ import {
 } from "@/features/catalog/lib/catalog-list-query";
 import { roomCodeSchema } from "@/features/rooms/server/room-map-schema";
 import {
+  canonicalYoungOrganizationSourceId,
+  youngOrganizationSourceId,
+} from "@/features/young/lib/young-organization-filter";
+import {
   dateTimeSchema,
   paginationSchema,
 } from "@/lib/api/schemas/response-schema-primitives";
@@ -29,6 +33,20 @@ export const savedTarget = z
   .strictObject({ type: savedItemType, id: savedItemId })
   .transform(({ type, id }, ctx) => {
     if (type === "publication" || type === "event") return { type, id };
+    if (type === "organizer") {
+      if (
+        youngOrganizationSourceId(id) !== null &&
+        !canonicalYoungOrganizationSourceId(id)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Invalid organizer identifier",
+          path: ["id"],
+        });
+        return z.NEVER;
+      }
+      return { type, id };
+    }
     const result = (
       type === "room" ? roomCodeSchema.pipe(z.string().max(64)) : numericId
     ).safeParse(id);

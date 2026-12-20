@@ -46,7 +46,7 @@ export function registerYoungWorkspaceTools(server: McpServer) {
   server.registerTool(
     "workspace_young_organizer_subscription_get",
     {
-      description: "Get personal organizer follow state.",
+      description: "Check whether an organizer is in your favorites.",
       inputSchema: { organizerId: id, mode: mcpModeInputSchema },
     },
     async (args, extra) =>
@@ -62,7 +62,7 @@ export function registerYoungWorkspaceTools(server: McpServer) {
     "workspace_young_event_subscription_list",
     {
       description:
-        "List the current user's subscribed Young activities (not official registrations).",
+        "List Young activities you saved directly and their reminder settings.",
       inputSchema: page,
     },
     async (args, extra) =>
@@ -77,7 +77,8 @@ export function registerYoungWorkspaceTools(server: McpServer) {
   server.registerTool(
     "workspace_young_event_subscription_get",
     {
-      description: "Get personal activity subscription and reminder settings.",
+      description:
+        "Check whether an activity is saved and read its reminder settings.",
       inputSchema: { youngId: id, mode: mcpModeInputSchema },
     },
     async (args, extra) =>
@@ -93,7 +94,7 @@ export function registerYoungWorkspaceTools(server: McpServer) {
     "workspace_young_event_subscription_set",
     {
       description:
-        "Subscribe/unsubscribe a Young activity and set signup, deadline (24h) and start (1h) reminders. Adds subscribed activities to the personal calendar; does not register attendance.",
+        "Save or remove a Young activity. Saving adds timed activities to your calendar and enables signup, deadline (24h) and start (1h) reminders by default. Omitted settings preserve existing choices. Registration is separate.",
       inputSchema: {
         youngId: id,
         subscribed: z.boolean(),
@@ -131,7 +132,7 @@ export function registerYoungWorkspaceTools(server: McpServer) {
     "workspace_young_organizer_subscription_set",
     {
       description:
-        "Favorite or remove a school or legacy Young organizer using its catalog ID. Individual activity favorites control personal calendar entries.",
+        "Save or remove a school or legacy Young organizer by catalog ID for updates. Save individual activities to add them to your calendar.",
       inputSchema: {
         organizerId: id,
         subscribed: z.boolean(),

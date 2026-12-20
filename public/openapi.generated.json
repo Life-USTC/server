@@ -146,7 +146,7 @@
     },
     {
       "name": "workspace.saved-item",
-      "description": "Personal bookmarks, independent of schedules and subscriptions"
+      "description": "Personal favorites, including class schedules, event reminders and organizer updates"
     },
     {
       "name": "workspace.schedule",
@@ -10329,6 +10329,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
           }
         }
       },
@@ -10450,6 +10460,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
           }
         }
       }
@@ -10508,6 +10528,16 @@
             }
           },
           "401": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          },
+          "409": {
             "description": "Error response",
             "content": {
               "application/json": {
@@ -10630,6 +10660,16 @@
                 }
               }
             },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error response",
             "content": {
               "application/json": {
                 "schema": {
@@ -13709,7 +13749,7 @@
     "/api/workspace/saved-items": {
       "get": {
         "operationId": "listSavedItems",
-        "summary": "Search your saved records, newest first",
+        "summary": "Search your favorites, newest first",
         "tags": [
           "workspace.saved-item"
         ],
@@ -13736,6 +13776,7 @@
                 "course",
                 "teacher",
                 "event",
+                "organizer",
                 "publication",
                 "room"
               ]
@@ -13775,11 +13816,16 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "Request application/vnd.life-ustc.favorites+json in Accept for all seven types. Default JSON preserves the original six types. Explicitly requesting an organizer also selects the expanded representation.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/savedItemPage"
+                }
+              },
+              "application/vnd.life-ustc.favorites+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/favoritePage"
                 }
               }
             }
@@ -13814,13 +13860,14 @@
               }
             }
           }
-        }
+        },
+        "description": "Sections share class membership. Events share direct reminders. Organizers supply new-event updates without saving individual events. Delegated access also requires workspace.subscription:read for sections or workspace.young-subscription:read for events and organizers. Unfiltered results include only authorized types."
       }
     },
     "/api/workspace/saved-items/{type}/{id}": {
       "get": {
         "operationId": "getSavedItem",
-        "summary": "Check your own bookmark for this record",
+        "summary": "Check whether this record is saved",
         "tags": [
           "workspace.saved-item"
         ],
@@ -13847,6 +13894,7 @@
                 "course",
                 "teacher",
                 "event",
+                "organizer",
                 "publication",
                 "room"
               ]
@@ -13861,16 +13909,22 @@
               "minLength": 1,
               "maxLength": 200,
               "description": "The public detail ID: course or section jwId, teacher id, event youngId, publication id or canonical map code."
-            }
+            },
+            "description": "Public detail identifier, including the full organizer ID or a normalized room code."
           }
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "Request application/vnd.life-ustc.favorites+json in Accept for all seven types. Default JSON preserves the original six types. Explicitly requesting an organizer also selects the expanded representation.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/savedItemState"
+                }
+              },
+              "application/vnd.life-ustc.favorites+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/favoriteState"
                 }
               }
             }
@@ -13905,11 +13959,12 @@
               }
             }
           }
-        }
+        },
+        "description": "Sections share class membership. Events share direct reminders. Organizers supply new-event updates without saving individual events. Delegated access also requires workspace.subscription:read for sections or workspace.young-subscription:read for events and organizers."
       },
       "put": {
         "operationId": "saveItem",
-        "summary": "Bookmark one visible record without changing schedules, reminders or follows",
+        "summary": "Save a favorite and enable its supported schedule or updates",
         "tags": [
           "workspace.saved-item"
         ],
@@ -13936,6 +13991,7 @@
                 "course",
                 "teacher",
                 "event",
+                "organizer",
                 "publication",
                 "room"
               ]
@@ -13950,16 +14006,22 @@
               "minLength": 1,
               "maxLength": 200,
               "description": "The public detail ID: course or section jwId, teacher id, event youngId, publication id or canonical map code."
-            }
+            },
+            "description": "Public detail identifier, including the full organizer ID or a normalized room code."
           }
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "Request application/vnd.life-ustc.favorites+json in Accept for all seven types. Default JSON preserves the original six types. Explicitly requesting an organizer also selects the expanded representation.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/savedItemState"
+                }
+              },
+              "application/vnd.life-ustc.favorites+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/favoriteState"
                 }
               }
             }
@@ -14023,11 +14085,12 @@
               }
             }
           }
-        }
+        },
+        "description": "Sections share class membership. Events share direct reminders. Organizers supply new-event updates without saving individual events. Delegated access also requires workspace.subscription:write for sections or workspace.young-subscription:write for events and organizers. Repeated saves preserve roles and reminder choices."
       },
       "delete": {
         "operationId": "removeSavedItem",
-        "summary": "Remove a bookmark, including one already removed",
+        "summary": "Remove a favorite and its related schedule or reminders",
         "tags": [
           "workspace.saved-item"
         ],
@@ -14054,6 +14117,7 @@
                 "course",
                 "teacher",
                 "event",
+                "organizer",
                 "publication",
                 "room"
               ]
@@ -14068,16 +14132,22 @@
               "minLength": 1,
               "maxLength": 200,
               "description": "The public detail ID: course or section jwId, teacher id, event youngId, publication id or canonical map code."
-            }
+            },
+            "description": "Public detail identifier, including the full organizer ID or a normalized room code."
           }
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "Request application/vnd.life-ustc.favorites+json in Accept for all seven types. Default JSON preserves the original six types. Explicitly requesting an organizer also selects the expanded representation.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/savedItemState"
+                }
+              },
+              "application/vnd.life-ustc.favorites+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/favoriteState"
                 }
               }
             }
@@ -14131,7 +14201,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Sections share class membership. Events share direct reminders. Organizers supply new-event updates without saving individual events. Delegated access also requires workspace.subscription:write for sections or workspace.young-subscription:write for events and organizers."
       }
     },
     "/api/workspace/weather-reminders": {
@@ -52217,6 +52288,133 @@
           "pagination",
           "preference",
           "nextReminderAt"
+        ],
+        "additionalProperties": false
+      },
+      "favorite": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "section",
+              "course",
+              "teacher",
+              "event",
+              "organizer",
+              "publication",
+              "room"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Public course or section jwId, teacher id, event youngId, organizer ID, publication id or canonical map code."
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "path": {
+            "type": "string",
+            "description": "Site-relative detail path or saved organizer entry when its last event disappeared."
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "title",
+          "subtitle",
+          "path",
+          "savedAt"
+        ],
+        "additionalProperties": false
+      },
+      "favoritePage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/favorite"
+            }
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "page": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "pageSize": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "total": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "totalPages": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "page",
+              "pageSize",
+              "total",
+              "totalPages"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "additionalProperties": false
+      },
+      "favoriteState": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "section",
+              "course",
+              "teacher",
+              "event",
+              "organizer",
+              "publication",
+              "room"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Public course or section jwId, teacher id, event youngId, organizer ID, publication id or canonical map code."
+          },
+          "saved": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "saved"
         ],
         "additionalProperties": false
       }

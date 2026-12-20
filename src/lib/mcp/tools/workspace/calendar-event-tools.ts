@@ -16,7 +16,7 @@ export function registerCalendarEventTools(server: McpServer) {
     "workspace_calendar_event_list",
     {
       description:
-        "Unified personal calendar events (schedules, homework deadlines, exams, todos, subscribed Young events) filtered by date range. " +
+        "Unified personal calendar events (schedules, homework deadlines, exams, todos, saved Young activities) filtered by date range. " +
         "Supply both date bounds or neither, at most 366 days. Use workspace_calendar_timeline_get for a no-date-required 7-day window.",
       inputSchema: {
         dateFrom: flexDateInputSchema

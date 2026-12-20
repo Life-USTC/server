@@ -82,11 +82,7 @@ export async function sourceSectionLabels(
   const { shell, common, sections, subscriptions } = getMessages(locale);
   const selection = source.get("list");
   const labels = selection
-    ? [
-        selection === "saved"
-          ? shell.directory.sourceSaved
-          : shell.directory.sourceJoined,
-      ]
+    ? [shell.directory.sourceSaved]
     : source.has("any")
       ? [shell.directory.sourceAll]
       : [];
@@ -108,7 +104,7 @@ export async function sourceSectionLabels(
       options,
       sections,
       locale,
-      selection === "joined" ? subscriptions.kindEditor : undefined,
+      selection === "saved" ? subscriptions.kindEditor : undefined,
     );
     table.push(...Object.values(fields).flat(), ...extraFields);
   }

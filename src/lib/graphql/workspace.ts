@@ -4,6 +4,8 @@ import { findAuthenticatedUserProfileById } from "@/features/profile/server/prof
 import {
   getSavedItemState,
   listSavedItems,
+  readableSavedTypes,
+  savedItemRequirement,
 } from "@/features/saved-items/server/saved-items";
 import {
   savedItemQuery,
@@ -666,7 +668,7 @@ export const graphqlScopeResolvers = {
       },
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, {
+      const principal = requireGraphqlScope(context.principal, {
         feature: "workspace.saved-item",
         action: "read",
       });
@@ -679,7 +681,17 @@ export const graphqlScopeResolvers = {
         throw new GraphQLError("Invalid saved item filters", {
           extensions: { code: "BAD_USER_INPUT" },
         });
-      return listSavedItems(userId, parsed.data, context.locale);
+      if (parsed.data.type)
+        requireGraphqlScope(
+          principal,
+          savedItemRequirement(parsed.data.type, "read"),
+        );
+      return listSavedItems(
+        principal.userId,
+        parsed.data,
+        context.locale,
+        readableSavedTypes(principal),
+      );
     },
     savedItem(
       _workspace: AuthenticatedScopeParent,
@@ -695,6 +707,10 @@ export const graphqlScopeResolvers = {
         throw new GraphQLError("Invalid saved item target", {
           extensions: { code: "BAD_USER_INPUT" },
         });
+      requireGraphqlScope(
+        context.principal,
+        savedItemRequirement(parsed.data.type, "read"),
+      );
       return getSavedItemState(userId, parsed.data);
     },
     async noticeKeywords(

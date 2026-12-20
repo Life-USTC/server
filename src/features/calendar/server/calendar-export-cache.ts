@@ -13,7 +13,9 @@ import {
   runCloudflareTraceSpan,
 } from "@/lib/ports/runtime";
 
-const USER_CALENDAR_EXPORT_CACHE_VERSION = 2;
+// A feed built before the favorites import can omit classes and activities
+// even if it is still fresh. Ignore those payloads on the first read.
+const USER_CALENDAR_EXPORT_VALUE_VERSION = 3;
 // Keep feeds "fresh" longer so calendar clients that poll often do not force a
 // rebuild on every hit after 5 minutes. Writes still invalidate the cache.
 export const USER_CALENDAR_EXPORT_FRESH_TTL_MS =
@@ -41,7 +43,7 @@ export type UserCalendarExportWithEtag = UserCalendarExport & {
 
 type StoredUserCalendarExport = UserCalendarExportWithEtag & {
   generatedAtMs: number;
-  version: typeof USER_CALENDAR_EXPORT_CACHE_VERSION;
+  version: typeof USER_CALENDAR_EXPORT_VALUE_VERSION;
 };
 
 type UserCalendarExportCacheOptions = {
@@ -64,7 +66,7 @@ const userCalendarExportRefreshes = new Map<
 
 function cacheKey(userId: string) {
   // Old and new Workers must invalidate the same export during a rollout.
-  return `user-calendar:v${USER_CALENDAR_EXPORT_CACHE_VERSION}:${userId}`;
+  return `user-calendar:v2:${userId}`;
 }
 
 function isStoredUserCalendarExport(
@@ -73,7 +75,7 @@ function isStoredUserCalendarExport(
   if (!value || typeof value !== "object") return false;
   const entry = value as Partial<StoredUserCalendarExport>;
   return (
-    entry.version === USER_CALENDAR_EXPORT_CACHE_VERSION &&
+    entry.version === USER_CALENDAR_EXPORT_VALUE_VERSION &&
     typeof entry.generatedAtMs === "number" &&
     Number.isFinite(entry.generatedAtMs) &&
     typeof entry.cacheControl === "string" &&
@@ -342,7 +344,7 @@ export async function storeBuiltUserCalendarExport(
     text: unchanged ? previous.text : calendar.text,
     etag: unchanged ? previous.etag : await createCalendarEtag(calendar.text),
     generatedAtMs: Date.now(),
-    version: USER_CALENDAR_EXPORT_CACHE_VERSION,
+    version: USER_CALENDAR_EXPORT_VALUE_VERSION,
   };
   userCalendarExportCache.set(userId, {
     calendar: stored,

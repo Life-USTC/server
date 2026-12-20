@@ -59,7 +59,7 @@ async function getSectionTablePage(
   // sections. Never accept the membership scope from the URL.
   const kinds = filters.kind?.split(",");
   const joinedSectionIds =
-    filters.list === "joined"
+    filters.list === "saved"
       ? (membership?.subscriptions ?? []).flatMap(({ sections }) =>
           sections
             .filter(({ kind }) => !kinds || kinds.includes(kind))

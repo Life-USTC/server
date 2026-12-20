@@ -11,7 +11,11 @@ const login = {
   data: { email: "dev-user@debug.local", password: "dev-debug-password" },
 };
 
-test("bookmarks are private, idempotent, searchable and independent of class and event membership", async ({
+const emptyAccount = {
+  data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
+};
+
+test("favorites are private, idempotent and share class membership and event reminders", async ({
   request,
   playwright,
   baseURL,
@@ -27,20 +31,15 @@ test("bookmarks are private, idempotent, searchable and independent of class and
     await request.get(section),
   ])
     expect(response.status()).toBe(401);
-  await expect(await request.post("/api/auth/sign-in/email", login)).toBeOK();
+  await expect(
+    await request.post("/api/auth/sign-in/email", emptyAccount),
+  ).toBeOK();
   const other = await playwright.request.newContext({
     baseURL,
     extraHTTPHeaders: { origin: baseURL ?? "" },
   });
   try {
-    await expect(
-      await other.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-admin@debug.local",
-          password: "dev-admin-password",
-        },
-      }),
-    ).toBeOK();
+    await expect(await other.post("/api/auth/sign-in/email", login)).toBeOK();
     const classes = "/api/workspace/subscriptions/current";
     const activities = "/api/workspace/young-event-subscriptions";
     const previousClasses = await (await request.get(classes)).json();
@@ -97,14 +96,19 @@ test("bookmarks are private, idempotent, searchable and independent of class and
     });
     await expect(await request.put(section)).toBeOK();
     expect(await (await request.get(listing)).json()).toEqual(before);
-    expect(await (await other.get(section)).json()).toEqual({
-      ...state,
-      saved: false,
-    });
-    expect((await (await other.get(listing)).json()).pagination.total).toBe(0);
-    await expect(await other.delete(section)).toBeOK();
     await expect(await request.put(course)).toBeOK();
     await expect(await request.put(event)).toBeOK();
+    expect(await (await other.get(event)).json()).toEqual({
+      type: "event",
+      id: "dev-scenario-young-event",
+      saved: false,
+    });
+    expect(
+      (await (await other.get(listing, { params: { type: "event" } })).json())
+        .pagination.total,
+    ).toBe(0);
+    await expect(await other.delete(event)).toBeOK();
+    expect((await (await request.get(event)).json()).saved).toBe(true);
     const filtered = await request.get(listing, {
       params: { search: "天体物理", pageSize: 1, page: 2 },
     });
@@ -155,7 +159,44 @@ test("bookmarks are private, idempotent, searchable and independent of class and
     expect(await (await request.get(course)).json()).toMatchObject({
       saved: false,
     });
-    expect(await (await request.get(classes)).json()).toEqual(previousClasses);
+    expect(
+      (await (await request.get(classes)).json()).subscription.sections,
+    ).toMatchObject([{ jwId: 9902002, kind: "regular" }]);
+    await expect(
+      await request.patch("/api/workspace/subscriptions/9902002", {
+        data: { kind: "teaching_assistant" },
+      }),
+    ).toBeOK();
+    await expect(await request.put(section)).toBeOK();
+    expect(
+      (await (await request.get(classes)).json()).subscription.sections,
+    ).toMatchObject([{ jwId: 9902002, kind: "teaching_assistant" }]);
+    const subscription = `${activities}/dev-scenario-young-event`;
+    expect(await (await request.get(subscription)).json()).toMatchObject({
+      subscribed: true,
+      remindSignup: true,
+      remindDeadline: true,
+      remindStart: true,
+    });
+    await expect(
+      await request.put(subscription, {
+        data: { subscribed: true, remindDeadline: false },
+      }),
+    ).toBeOK();
+    await expect(await request.put(event)).toBeOK();
+    expect(await (await request.get(subscription)).json()).toMatchObject({
+      subscribed: true,
+      remindDeadline: false,
+    });
+    await expect(
+      await request.put(subscription, { data: { subscribed: false } }),
+    ).toBeOK();
+    expect((await (await request.get(event)).json()).saved).toBe(false);
+    await expect(
+      await request.put(subscription, { data: { subscribed: true } }),
+    ).toBeOK();
+    expect((await (await request.get(event)).json()).saved).toBe(true);
+    await expect(await request.delete(event)).toBeOK();
     expect(await (await request.get(activities)).json()).toEqual(
       previousActivities,
     );
@@ -164,10 +205,152 @@ test("bookmarks are private, idempotent, searchable and independent of class and
         ...state,
         saved: false,
       });
+    expect(await (await request.get(classes)).json()).toEqual(previousClasses);
   } finally {
     for (const target of paths) await request.delete(target);
     await other.dispose();
   }
+});
+
+test("the private calendar drops a removed event even when its organizer stays saved", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const loginResult = await request.post(
+    "/api/auth/sign-in/email",
+    emptyAccount,
+  );
+  await expect(loginResult).toBeOK();
+  const { user } = await loginResult.json();
+  const db = new Client({ connectionString });
+  const id = "dev-scenario-young-event";
+  const star = `${listing}/event/${id}`;
+  const host = `${listing}/organizer/dev-scenario-young-organizer`;
+  await db.connect();
+  try {
+    // Use the feed created by the same page that offers the private link.
+    await expect(await request.get("/catalog/sections?list=saved")).toBeOK();
+    const { rows } = await db.query(
+      'SELECT "calendarFeedToken" AS token FROM "User" WHERE id = $1',
+      [user.id],
+    );
+    expect(Boolean(rows[0].token)).toBe(true);
+    const feed = async () => {
+      const response = await request.get(
+        `/api/calendar-feeds/${user.id}:${rows[0].token}.ics`,
+      );
+      expect(response.status()).toBe(200);
+      return (await response.text()).replace(/\r?\n[ \t]/g, "");
+    };
+    const uid = `UID:young-${id}@life-ustc`;
+    // A personal feed serves the last good export while its queue rebuilds it.
+    const entries = () =>
+      expect.poll(async () => (await feed()).split(uid).length - 1, {
+        timeout: 20_000,
+      });
+    await expect(await request.put(host)).toBeOK();
+    await expect(await request.put(star)).toBeOK();
+    await expect(await request.put(star)).toBeOK();
+    await entries().toBe(1);
+    expect(await feed()).toContain("收藏活动不会代为报名");
+    await expect(await request.delete(star)).toBeOK();
+    await entries().toBe(0);
+    expect((await (await request.get(host)).json()).saved).toBe(true);
+  } finally {
+    await request.delete(star);
+    await request.delete(host);
+    await db.end();
+  }
+});
+
+test("organizer favorites share both existing follow routes without subscribing to their events", async ({
+  request,
+}) => {
+  await expect(
+    await request.post("/api/auth/sign-in/email", emptyAccount),
+  ).toBeOK();
+  const organizers = "/api/workspace/young-organizer-subscriptions";
+  const events = "/api/workspace/young-event-subscriptions";
+  const before = await (await request.get(events)).json();
+  for (const id of [
+    "dev-scenario-young-organizer",
+    "school:fixture-young-organizer-a",
+  ]) {
+    const encoded = encodeURIComponent(id);
+    const url = `${listing}/organizer/${encoded}`;
+    const follow = `${organizers}/${encoded}`;
+    const item = { type: "organizer", id, saved: true };
+    try {
+      await expect(
+        await request.put(follow, { data: { subscribed: true } }),
+      ).toBeOK();
+      const record = await request.get(url);
+      const media = "application/vnd.life-ustc.favorites+json";
+      expect(record.headers()["content-type"]).toBe(media);
+      expect(await record.json()).toEqual(item);
+      for (const accept of [
+        "*/*",
+        "application/json",
+        `${media};q=0`,
+        `${media};q=0.5, application/json`,
+      ]) {
+        const legacy = await request.get(listing, {
+          headers: { Accept: accept },
+        });
+        await expect(legacy).toBeOK();
+        expect(legacy.headers()["content-type"]).toBe("application/json");
+        expect(await legacy.json()).toMatchObject({
+          data: [],
+          pagination: { total: 0 },
+        });
+      }
+      const mixed = await request.get(listing, { headers: { Accept: media } });
+      await expect(mixed).toBeOK();
+      expect(mixed.headers()["content-type"]).toBe(media);
+      expect(mixed.headers().vary).toContain("Accept");
+      const result = await (
+        await request.get(listing, { params: { type: "organizer" } })
+      ).json();
+      expect(await mixed.json()).toEqual(result);
+      expect(result).toMatchObject({
+        data: [
+          {
+            type: "organizer",
+            id,
+            path: `/catalog/young-organizers/${encoded}`,
+          },
+        ],
+        pagination: { total: 1 },
+      });
+      await expect(await request.put(url)).toBeOK();
+      expect(
+        await (
+          await request.get(listing, {
+            params: { type: "organizer", search: result.data[0].title },
+          })
+        ).json(),
+      ).toEqual(result);
+      await expect(await request.delete(url)).toBeOK();
+      expect((await (await request.get(follow)).json()).subscribed).toBe(false);
+      expect(await (await request.put(url)).json()).toEqual(item);
+      expect((await (await request.get(follow)).json()).subscribed).toBe(true);
+      const removed = await request.put(follow, {
+        data: { subscribed: false },
+      });
+      await expect(removed).toBeOK();
+      expect((await (await request.get(url)).json()).saved).toBe(false);
+      expect(await (await request.get(events)).json()).toEqual(before);
+    } finally {
+      await request.delete(url);
+    }
+  }
+  expect((await request.put(`${listing}/organizer/school%3A`)).status()).toBe(
+    400,
+  );
+  expect(
+    (await request.put(`${listing}/organizer/missing-organizer`)).status(),
+  ).toBe(404);
 });
 
 test("tied bookmarks count a section once and search only the selected directory", async ({
@@ -175,7 +358,7 @@ test("tied bookmarks count a section once and search only the selected directory
 }) => {
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
   if (!connectionString) throw new Error("Missing disposable database");
-  const signed = await request.post("/api/auth/sign-in/email", login);
+  const signed = await request.post("/api/auth/sign-in/email", emptyAccount);
   await expect(signed).toBeOK();
   const owner = (await signed.json()).user.id;
   const db = new Client({ connectionString });
@@ -195,13 +378,17 @@ test("tied bookmarks count a section once and search only the selected directory
       [section],
     );
     await db.query(
-      `INSERT INTO "SavedItem" (id, "userId", "courseJwId", "sectionJwId")
-       VALUES ($1,$3,9901002,NULL),($2,$3,NULL,$4)`,
-      [`${prefix}b`, `${prefix}a`, owner, jwId],
+      `WITH saved AS (
+        INSERT INTO "SavedItem" (id, "userId", "courseJwId")
+        VALUES ($1,$2,9901002) RETURNING "savedAt"
+      )
+      INSERT INTO "UserSectionSubscription" ("userId","sectionId","createdAt")
+      SELECT $2,$3,"savedAt" FROM saved`,
+      [prefix, owner, section],
     );
 
     const first = await request.get(listing, {
-      params: { pageSize: 1 },
+      params: { pageSize: 1, page: 2 },
       headers: { "accept-language": "en-US" },
     });
     expect(await first.json()).toMatchObject({
@@ -214,14 +401,14 @@ test("tied bookmarks count a section once and search only the selected directory
           path: `/catalog/sections/${jwId}`,
         },
       ],
-      pagination: { page: 1, pageSize: 1, total: 2, totalPages: 2 },
+      pagination: { page: 2, pageSize: 1, total: 2, totalPages: 2 },
     });
     const second = await request.get(listing, {
-      params: { pageSize: 1, page: 2 },
+      params: { pageSize: 1, page: 1 },
     });
     expect(await second.json()).toMatchObject({
       data: [{ type: "course", id: "9901002", title: "天体物理概观" }],
-      pagination: { page: 2, total: 2 },
+      pagination: { page: 1, total: 2 },
     });
     for (const search of ["%", "_", "\\", "nG"]) {
       const page = await request.get(listing, {
@@ -250,9 +437,11 @@ test("tied bookmarks count a section once and search only the selected directory
       await db.query("ROLLBACK");
     }
   } finally {
-    await db.query('DELETE FROM "SavedItem" WHERE id=ANY($1)', [
-      [`${prefix}a`, `${prefix}b`],
-    ]);
+    await db.query('DELETE FROM "SavedItem" WHERE id=$1', [prefix]);
+    await db.query(
+      'DELETE FROM "UserSectionSubscription" WHERE "sectionId"=$1 AND "userId"=$2',
+      [section, owner],
+    );
     await db.query('DELETE FROM "Section" WHERE id=$1 AND "jwId"=$2', [
       section,
       jwId,
@@ -385,14 +574,25 @@ test("delegated bookmark access follows the resource and saved-item grant across
   const redirectUri = `${baseURL}/`;
   const path = `${listing}/teacher/1`;
   const item = { type: "teacher", id: "1" };
+  const event = { type: "event", id: "dev-scenario-young-event" };
+  const target = `${listing}/event/${event.id}`;
   try {
     for (const [endpoint, scope] of [
       ["mcp", "workspace.saved-item:write"],
+      ["mcp", "workspace.saved-item:write workspace.young-subscription:write"],
       ["auth", "workspace.saved-item:read"],
       ["auth", "workspace.subscription:write"],
+      ["auth", "workspace.saved-item:write"],
+      ["auth", "workspace.saved-item:write workspace.subscription:read"],
+      ["auth", "workspace.saved-item:write workspace.young-subscription:write"],
       ["graphql", "workspace.saved-item:write"],
+      [
+        "graphql",
+        "workspace.saved-item:write workspace.young-subscription:write",
+      ],
     ] as const) {
       const resource = `${baseURL}/api/${endpoint}`;
+      const young = scope.includes("workspace.young-subscription:write");
       const registration = await request.post("/api/auth/oauth2/register", {
         data: {
           application_type: "native",
@@ -520,18 +720,84 @@ test("delegated bookmark access follows the resource and saved-item grant across
                 pagination: { total: 1 },
               });
             }
+            const change = await client.callTool({
+              name: "workspace_saved_item_set",
+              arguments: { ...event, saved: true },
+            });
+            if (young) {
+              expect(change.structuredContent).toEqual({
+                success: true,
+                ...event,
+                saved: true,
+              });
+              await request.delete(target);
+            } else {
+              expect(change.structuredContent).not.toMatchObject({
+                success: true,
+              });
+              expect((await (await request.get(target)).json()).saved).toBe(
+                false,
+              );
+            }
             expect((await bearer.get(listing)).status()).toBe(401);
           } finally {
             await client.close();
           }
         } else if (endpoint === "auth") {
           const page = await bearer.get(listing);
-          if (scope === "workspace.saved-item:read") {
+          if (scope === "workspace.subscription:write") {
+            expect(page.status()).toBe(401);
+          } else {
             await expect(page).toBeOK();
-            expect((await page.json()).data).toMatchObject([item]);
-          } else expect(page.status()).toBe(401);
-          expect((await bearer.delete(path)).status()).toBe(401);
+            const list = await page.json();
+            const canReadClasses = scope.includes(
+              "workspace.subscription:read",
+            );
+            if (canReadClasses)
+              expect(list.data).toEqual(
+                expect.arrayContaining([
+                  expect.objectContaining({ type: "section", id: "9902001" }),
+                ]),
+              );
+            else
+              expect(list).toMatchObject({
+                data: [item],
+                pagination: { total: 1 },
+              });
+            const sectionUrl = `${listing}/section/9902001`;
+            expect((await bearer.get(sectionUrl)).status()).toBe(
+              canReadClasses ? 200 : 401,
+            );
+            expect((await bearer.get(`${listing}?type=section`)).status()).toBe(
+              canReadClasses ? 200 : 401,
+            );
+            expect((await bearer.delete(sectionUrl)).status()).toBe(401);
+            expect((await bearer.put(target)).status()).toBe(young ? 200 : 401);
+            expect((await (await request.get(target)).json()).saved).toBe(
+              young,
+            );
+            if (young) await request.delete(target);
+          }
+          if (!scope.includes("workspace.saved-item:write"))
+            expect((await bearer.delete(path)).status()).toBe(401);
         } else {
+          const result = await (
+            await bearer.post("/api/graphql", {
+              data: {
+                query:
+                  'mutation {savedItemSet(type:"event",id:"dev-scenario-young-event",saved:true) {type id saved}}',
+              },
+            })
+          ).json();
+          if (young) {
+            expect(result.data.savedItemSet).toEqual({ ...event, saved: true });
+            await request.delete(target);
+          } else {
+            expect(result.errors[0].extensions.code).toBe("FORBIDDEN");
+            expect((await (await request.get(target)).json()).saved).toBe(
+              false,
+            );
+          }
           const graph = await bearer.post("/api/graphql", {
             data: {
               query:
@@ -550,6 +816,7 @@ test("delegated bookmark access follows the resource and saved-item grant across
     }
   } finally {
     await request.delete(path);
+    await request.delete(target);
   }
 });
 

@@ -3,11 +3,15 @@ import { type Readable, readable } from "svelte/store";
 import { sessionChanged, viewerHeaders } from "@/lib/api/expected-viewer";
 import { SAVED_STATES_PATH } from "@/lib/navigation/internal-routes";
 import { browser } from "$app/env";
-import { type SavedTarget, savedItemEndpoint } from "./saved-target";
+import {
+  type EventReminders,
+  type SavedTarget,
+  savedItemEndpoint,
+} from "./saved-target";
 
 type Status = "loading" | "error" | "ready" | "pending";
-type Value = { saved: boolean; joined: boolean; status: Status };
-type Result = SavedTarget & Pick<Value, "saved" | "joined">;
+type Value = { saved: boolean; reminders?: EventReminders; status: Status };
+type Result = SavedTarget & Pick<Value, "saved" | "reminders">;
 type Entry = {
   target: SavedTarget;
   publish: (value: Value) => void;
@@ -16,8 +20,10 @@ type Entry = {
 type Bookmark = Readable<Value> & {
   toggle: () => Promise<boolean>;
   retry: () => void;
+  refresh: () => void;
+  updateReminders: (settings: EventReminders) => Promise<boolean>;
 };
-const initial: Value = { saved: false, joined: false, status: "loading" };
+const initial: Value = { saved: false, status: "loading" };
 const keyOf = ({ type, id }: SavedTarget) => JSON.stringify([type, id]);
 
 export const [getSavedControls, provideSavedControls] =
@@ -58,7 +64,11 @@ export function createSavedControls(refreshViewer: () => Promise<void>) {
           owner,
           entry,
           result
-            ? { saved: result.saved, joined: result.joined, status: "ready" }
+            ? {
+                saved: result.saved,
+                reminders: result.reminders,
+                status: "ready",
+              }
             : { status: "error" },
         );
       }
@@ -93,6 +103,8 @@ export function createSavedControls(refreshViewer: () => Promise<void>) {
         ...readable(initial),
         toggle: async () => false,
         retry: () => {},
+        refresh: () => {},
+        updateReminders: async () => false,
       };
     const id = key(owner, target);
     const existing = controls.get(id);
@@ -110,9 +122,53 @@ export function createSavedControls(refreshViewer: () => Promise<void>) {
       subscribe: state.subscribe,
       retry() {
         const entry = entries.get(id);
-        if (entry?.value.status !== "error") return;
+        if (entry?.value.status === "error") control.refresh();
+      },
+      refresh() {
+        const entry = entries.get(id);
+        if (!entry || entry.value.status === "pending") return;
         update(owner, entry, { status: "loading" });
         enqueue(owner, entry);
+      },
+      async updateReminders(reminders) {
+        const entry = entries.get(id);
+        if (
+          target.type !== "event" ||
+          entry?.value.status !== "ready" ||
+          !entry.value.saved
+        )
+          return false;
+        update(owner, entry, { status: "pending" });
+        try {
+          const response = await fetch(
+            `/api/workspace/young-event-subscriptions/${encodeURIComponent(target.id)}`,
+            {
+              method: "PUT",
+              headers: {
+                ...viewerHeaders(owner),
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ subscribed: true, ...reminders }),
+              cache: "no-store",
+            },
+          );
+          if (sessionChanged(response)) await refreshViewer();
+          if (!response.ok) throw new Error();
+          const result = await response.json();
+          if (
+            result.youngId !== target.id ||
+            result.subscribed !== true ||
+            Object.entries(reminders).some(
+              ([key, value]) => result[key] !== value,
+            )
+          )
+            throw new Error();
+          update(owner, entry, { reminders, status: "ready" });
+          return current(owner, entry);
+        } catch {
+          update(owner, entry, { status: "ready" });
+          return false;
+        }
       },
       async toggle() {
         const entry = entries.get(id);
@@ -126,10 +182,22 @@ export function createSavedControls(refreshViewer: () => Promise<void>) {
             cache: "no-store",
           });
           if (sessionChanged(response)) await refreshViewer();
-          if (!response.ok || (await response.json()).saved !== saved)
+          if (!response.ok) throw new Error();
+          const result = await response.json();
+          if (
+            result.type !== target.type ||
+            result.id !== target.id ||
+            result.saved !== saved
+          )
             throw new Error();
-          update(owner, entry, { saved, status: "ready" });
-          return true;
+          update(owner, entry, {
+            saved,
+            reminders: undefined,
+            status: "ready",
+          });
+          if (saved && target.type === "event" && current(owner, entry))
+            control.refresh();
+          return current(owner, entry);
         } catch {
           update(owner, entry, { status: "ready" });
           return false;

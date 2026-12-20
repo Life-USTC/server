@@ -72,6 +72,14 @@ test("subscription counts follow committed retirement and preserve existing teac
       teaching,
     ]);
 
+    // A retired class remains a favorite for its existing owner only.
+    const favorites = "/api/workspace/saved-items/section";
+    const existing = await request.put(`${favorites}/950823`);
+    await expect(existing).toBeOK();
+    expect(await existing.json()).toMatchObject({ saved: true });
+    expect((await request.put(`${favorites}/950822`)).status()).toBe(404);
+    expect((await db.query(state, [userId])).rows).toEqual(saved);
+
     await db.query(`UPDATE "Section" SET "retiredAt"=NULL WHERE id=95822`);
     await db.query(`BEGIN;
       SELECT pg_advisory_xact_lock(hashtext('life-ustc-section-lifecycle'),95822);

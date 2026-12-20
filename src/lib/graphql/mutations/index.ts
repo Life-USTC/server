@@ -1,9 +1,13 @@
-import { setSavedItem } from "@/features/saved-items/server/saved-items";
+import {
+  savedItemRequirement,
+  setSavedItem,
+} from "@/features/saved-items/server/saved-items";
 import { savedTarget } from "@/features/saved-items/server/schema";
 import {
   personalInboxAccess,
   readWorkspaceNotification,
 } from "@/features/workspace/server/workspace-notification-service";
+import { requireGraphqlScope } from "../auth";
 import type { GraphqlContext } from "../context";
 import { badMutationInput, mutationNotFound } from "../mutation-errors";
 import { requireGraphqlMutation } from "../mutation-guard";
@@ -394,7 +398,7 @@ export const graphqlMutationTypeDefs = /* GraphQL */ `
     todoCreate(input: CreateTodoInput!): TodoMutationPayload!
     todoUpdate(id: ID!, input: UpdateTodoInput!): TodoMutationPayload!
     workspaceNotificationRead(id: ID!): DeleteMutationPayload!
-    """Set a private bookmark without changing subscriptions or alerts."""
+    """Save or remove a favorite, including the corresponding class schedule, activity reminders or organizer follow."""
     savedItemSet(type: String!, id: ID!, saved: Boolean!): SavedItemState!
     workspaceNoticeKeywordSet(keyword: String!, subscribed: Boolean!): NoticeKeywordState!
     workspaceWeatherRemindersSet(input:SetWeatherRemindersInput!): WorkspaceWeatherReminders!
@@ -499,6 +503,10 @@ export const graphqlMutationResolvers = {
       );
       const target = savedTarget.safeParse(args);
       if (!target.success) badMutationInput("Invalid saved item target");
+      requireGraphqlScope(
+        context.principal,
+        savedItemRequirement(target.data.type, "write"),
+      );
       const state = await setSavedItem(userId, target.data, saved);
       if (!state) mutationNotFound("Saved item target not found");
       return state;

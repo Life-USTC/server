@@ -703,7 +703,9 @@ type Mutation {
   linkPinSet(pinned: Boolean!, slug: String!): WorkspaceLinkPinMutationPayload!
   linkPinsSet(items: [WorkspaceLinkPinBatchItemInput!]!): WorkspaceLinkPinBatchMutationPayload!
 
-  """Set a private bookmark without changing subscriptions or alerts."""
+  """
+  Save or remove a favorite, including the corresponding class schedule, activity reminders or organizer follow.
+  """
   savedItemSet(id: ID!, saved: Boolean!, type: String!): SavedItemState!
   subscriptionAdd(jwId: Int!): SectionSubscriptionMutationPayload!
   subscriptionKindUpdate(jwId: Int!, kind: SubscriptionKind!): SubscriptionKindPayload!

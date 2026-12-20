@@ -13,19 +13,19 @@ test("old membership, activity and organizer addresses retain their role and par
   for (const [source, target] of [
     [
       "/workspace/subscriptions?calendarLink=1",
-      "/catalog/sections?list=joined&calendarLink=1",
+      "/catalog/sections?list=saved&calendarLink=1",
     ],
     [
       "/workspace/subscriptions/sections?list=saved&search=IS3003",
-      "/catalog/sections?list=joined&search=IS3003",
+      "/catalog/sections?list=saved&search=IS3003",
     ],
     [
       "/workspace/subscriptions/activities?view=events&page=2",
-      "/catalog/young-events?list=tracked&page=2",
+      "/catalog/young-events?list=saved&page=2&include=organizers",
     ],
     [
       "/workspace/subscriptions/activities?manage=organizers&page=9&organizerPage=3",
-      "/catalog/young-organizers?list=following&page=3",
+      "/catalog/young-organizers?list=saved&page=3",
     ],
     [
       "/workspace/subscriptions/activities?view=notifications&unread=true",
@@ -67,15 +67,37 @@ test("private directories require sign-in, skip shared caches and reject ambiguo
   request,
   baseURL,
 }) => {
+  for (const [source, target] of [
+    [
+      "/catalog/sections?list=joined&kind=auditor&groupBy=teacher",
+      "/catalog/sections?list=saved&kind=auditor&groupBy=teacher",
+    ],
+    [
+      "/catalog/teachers?sections.list=joined&list=saved",
+      "/catalog/teachers?sections.list=saved&list=saved",
+    ],
+    [
+      "/catalog/young-events?list=tracked&search=music",
+      "/catalog/young-events?list=saved&search=music&include=organizers",
+    ],
+    [
+      "/catalog/young-organizers?list=following&page=2",
+      "/catalog/young-organizers?list=saved&page=2",
+    ],
+  ]) {
+    const legacy = await request.get(source, { maxRedirects: 0 });
+    expect(legacy.status(), source).toBe(303);
+    expect(legacy.headers().location).toBe(target);
+    expect(legacy.headers()["cache-control"]).toContain("no-store");
+  }
   const directories = [
     "/catalog/sections?list=saved&groupBy=teacher&search=IS3003",
-    "/catalog/sections?list=joined",
     "/catalog/teachers?sections.list=saved&sections.semesterJwId=9900001&search=Lin",
     "/catalog/teachers?list=saved",
     "/catalog/courses?list=saved",
-    "/catalog/young-events?list=tracked",
+    "/catalog/young-events?list=saved&include=organizers",
     "/catalog/young-events?list=saved",
-    "/catalog/young-organizers?list=following",
+    "/catalog/young-organizers?list=saved",
     "/catalog/rooms?list=saved",
     "/catalog/links?list=pinned",
     "/news?list=saved",
@@ -103,15 +125,18 @@ test("private directories require sign-in, skip shared caches and reject ambiguo
     }
   }
   const overflow = await request.get(
-    "/catalog/sections?list=joined&groupBy=teacher&page=999",
+    "/catalog/sections?list=saved&groupBy=teacher&page=999",
     { maxRedirects: 0 },
   );
   expect(overflow.status()).toBe(303);
   expect(overflow.headers().location).toBe(
-    "/catalog/sections?list=joined&groupBy=teacher&page=1",
+    "/catalog/sections?list=saved&groupBy=teacher&page=1",
   );
   for (const path of [
     "/catalog/sections?list=saved&list=joined",
+    "/catalog/young-events?list=tracked&include=other",
+    "/catalog/young-events?list=saved&include=organizers&include=organizers",
+    "/catalog/young-organizers?list=saved&include=organizers",
     "/catalog/teachers?sections.list=tracked",
     "/catalog/teachers?sections.list=saved&sections.list=joined",
     "/catalog/courses?sections.list=saved",
@@ -145,7 +170,8 @@ test("related teachers match a single saved section, with independent teacher an
   });
   const section = `${bookmarks}/section/9902001`;
   const teacher = `${bookmarks}/teacher/1`;
-  const related = "/catalog/teachers?sections.list=saved&search=Lin";
+  const related =
+    "/catalog/teachers?sections.list=saved&sections.sectionCode=IS3003.01&search=Lin";
   const current = `${related}&sections.semesterJwId=9900001`;
   try {
     await expect(
@@ -206,7 +232,7 @@ test("related teachers match a single saved section, with independent teacher an
     ).toContain('href="/catalog/teachers/1"');
   } finally {
     await request.delete(teacher);
-    await request.delete(section);
+    await request.put(section);
     await second.dispose();
   }
 });

@@ -32,7 +32,7 @@ const teacher = $derived(grouped.groupBy === "teacher");
 const locale = $derived(page.data.locale);
 function focus(key: number | null) {
   return directoryHref(page.url, {
-    groupBy: page.url.searchParams.get("list") === "joined" ? "flat" : null,
+    groupBy: page.url.searchParams.get("list") === "saved" ? "flat" : null,
     ...(teacher
       ? key === null
         ? { teacherCount: 0, teacherCountOp: null, teacherCountMax: null }
@@ -77,7 +77,7 @@ function focus(key: number | null) {
             </a>
             <div class="flex min-w-0 max-w-full flex-wrap items-center gap-1">
               {@render actions?.(row.jwId)}
-              <SaveButton type="section" id={row.jwId} {name} compact showJoined={!actions} />
+              <SaveButton type="section" id={row.jwId} {name} compact />
             </div>
           </li>
         {/each}

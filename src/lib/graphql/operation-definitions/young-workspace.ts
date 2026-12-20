@@ -3,31 +3,31 @@ import { mutation, query } from "./helpers";
 export const youngWorkspaceOperationDefinitions = [
   query({
     id: "workspace.young_event_subscription.list.v1",
-    title: "youngEventSubscriptions",
-    description: "Personal Young workspace capability: youngEventSubscriptions",
+    title: "List saved Young activities",
+    description:
+      "List activities you saved directly and their reminder settings.",
     document: `query YoungEventSubscriptions($page: PageInput) { workspace { youngEventSubscriptions(page: $page) { items { youngId createdAt remindSignup remindDeadline remindStart event { youngId name startAt endAt } } pageInfo { page pageSize total totalPages } } } }`,
     scopes: ["workspace.young-subscription:read"],
   }),
   query({
     id: "workspace.young_event_subscription.get.v1",
-    title: "youngEventSubscription",
-    description: "Personal Young workspace capability: youngEventSubscription",
+    title: "Check a saved Young activity",
+    description:
+      "Check whether an activity is saved and read its reminder settings.",
     document: `query YoungEventSubscription($youngId: String!) { workspace { youngEventSubscription(youngId: $youngId) { youngId subscribed remindSignup remindDeadline remindStart } } }`,
     scopes: ["workspace.young-subscription:read"],
   }),
   query({
     id: "workspace.young_organizer_subscription.list.v1",
-    title: "youngOrganizerSubscriptions",
-    description:
-      "Personal Young workspace capability: youngOrganizerSubscriptions",
+    title: "List saved Young organizers",
+    description: "List the organizers you saved for activity updates.",
     document: `query YoungOrganizerSubscriptions($page: PageInput) { workspace { youngOrganizerSubscriptions(page: $page) { items { organizerId createdAt organizer { id name } } pageInfo { page pageSize total totalPages } } } }`,
     scopes: ["workspace.young-subscription:read"],
   }),
   query({
     id: "workspace.young_organizer_subscription.get.v1",
-    title: "youngOrganizerSubscription",
-    description:
-      "Personal Young workspace capability: youngOrganizerSubscription",
+    title: "Check a saved Young organizer",
+    description: "Check whether an organizer is in your favorites.",
     document: `query YoungOrganizerSubscription($organizerId: ID!) { workspace { youngOrganizerSubscription(organizerId: $organizerId) { organizerId subscribed } } }`,
     scopes: ["workspace.young-subscription:read"],
   }),
@@ -47,9 +47,9 @@ export const youngWorkspaceOperationDefinitions = [
   }),
   mutation({
     id: "workspace.young_event_subscription.set.v1",
-    title: "youngEventSubscriptionSet",
+    title: "Save or remove a Young activity",
     description:
-      "Personal Young workspace capability: youngEventSubscriptionSet",
+      "Saving adds a timed activity to your personal calendar and enables reminders by default. Omitted settings preserve existing choices. Registration is separate.",
     document: `mutation YoungEventSubscriptionSet($youngId: String!, $input: YoungEventSubscriptionInput!) { youngEventSubscriptionSet(youngId: $youngId, input: $input) { youngId subscribed remindSignup remindDeadline remindStart } }`,
     scopes: ["workspace.young-subscription:write"],
     destructive: false,
@@ -57,9 +57,9 @@ export const youngWorkspaceOperationDefinitions = [
   }),
   mutation({
     id: "workspace.young_organizer_subscription.set.v1",
-    title: "youngOrganizerSubscriptionSet",
+    title: "Save or remove a Young organizer",
     description:
-      "Personal Young workspace capability: youngOrganizerSubscriptionSet",
+      "Saving an organizer enables updates. Save individual activities to add them to your calendar.",
     document: `mutation YoungOrganizerSubscriptionSet($organizerId: ID!, $subscribed: Boolean!) { youngOrganizerSubscriptionSet(organizerId: $organizerId, subscribed: $subscribed) { organizerId subscribed } }`,
     scopes: ["workspace.young-subscription:write"],
     destructive: false,

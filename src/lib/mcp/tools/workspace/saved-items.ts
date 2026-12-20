@@ -3,6 +3,8 @@ import { z } from "zod";
 import {
   getSavedItemState,
   listSavedItems,
+  readableSavedTypes,
+  savedItemRequirement,
   setSavedItem,
 } from "@/features/saved-items/server/saved-items";
 import {
@@ -19,36 +21,61 @@ import {
   resolveMcpMode,
 } from "@/lib/mcp/tools/_shared/helpers";
 
+import {
+  expandScopeClaim,
+  hasRequiredFeatureScope,
+} from "@/lib/oauth/scope-registry";
+
+function missingScope() {
+  return jsonToolResult({
+    success: false,
+    error: "This favorite also requires its subscription permission.",
+  });
+}
+
 export function registerSavedItems(server: McpServer) {
   server.registerTool(
     "workspace_saved_item_list",
     {
       description:
-        "Search only your bookmarks, most recent first. Filter by target type. Joining a schedule, following an organizer or pinning a site does not bookmark it.",
+        "Search your favorites, most recent first. Results include only types authorized by the corresponding grants.",
       inputSchema: {
         ...savedItemQuery.shape,
         locale: mcpLocaleInputSchema,
         mode: mcpModeInputSchema,
       },
     },
-    async ({ mode, locale, ...query }, extra) =>
-      jsonToolResult(
-        await listSavedItems(getUserId(extra.http?.authInfo), query, locale),
+    async ({ mode, locale, ...query }, extra) => {
+      const auth = extra.http?.authInfo;
+      const allowed = readableSavedTypes({
+        kind: "oauth",
+        scopes: expandScopeClaim(auth?.scopes),
+      });
+      if (query.type && !allowed.includes(query.type)) return missingScope();
+      return jsonToolResult(
+        await listSavedItems(
+          getUserId(auth),
+          query,
+          locale ?? "zh-cn",
+          allowed,
+        ),
         { mode: resolveMcpMode(mode) },
-      ),
+      );
+    },
   );
 
   const targetInputs = {
     type: savedItemType,
     id: savedItemId.describe(
-      "Public detail ID: course or section jwId, teacher id, Young event youngId, publication id or room map code.",
+      "Public detail ID: course or section jwId, teacher id, Young event youngId, organizer ID, publication id or room map code.",
     ),
     mode: mcpModeInputSchema,
   };
   server.registerTool(
     "workspace_saved_item_get",
     {
-      description: "Check if a particular public record is in your bookmarks.",
+      description:
+        "Check a favorite. Classes and Young records require their subscription read permission.",
       inputSchema: targetInputs,
     },
     async ({ mode, ...args }, extra) => {
@@ -58,6 +85,13 @@ export function registerSavedItems(server: McpServer) {
           success: false,
           error: "Invalid saved item target",
         });
+      if (
+        !hasRequiredFeatureScope(
+          expandScopeClaim(extra.http?.authInfo?.scopes),
+          savedItemRequirement(target.data.type, "read"),
+        )
+      )
+        return missingScope();
       return jsonToolResult(
         await getSavedItemState(getUserId(extra.http?.authInfo), target.data),
         { mode: resolveMcpMode(mode) },
@@ -68,7 +102,7 @@ export function registerSavedItems(server: McpServer) {
     "workspace_saved_item_set",
     {
       description:
-        "Save (true) or remove (false) one bookmark after confirmation. Does not change enrollment, schedules, follows or notifications. Safe to repeat.",
+        "Save (true) or remove (false) one favorite after confirmation. A class changes the personal timetable, an event includes reminders, and an organizer supplies updates. These targets require subscription write permission. Never registers with the university. Safe to repeat.",
       inputSchema: { ...targetInputs, saved: z.boolean() },
     },
     async ({ mode, saved, ...args }, extra) => {
@@ -78,6 +112,13 @@ export function registerSavedItems(server: McpServer) {
           success: false,
           error: "Invalid saved item target",
         });
+      if (
+        !hasRequiredFeatureScope(
+          expandScopeClaim(extra.http?.authInfo?.scopes),
+          savedItemRequirement(target.data.type, "write"),
+        )
+      )
+        return missingScope();
       const result = await setSavedItem(
         getUserId(extra.http?.authInfo),
         target.data,

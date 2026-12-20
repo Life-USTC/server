@@ -605,19 +605,19 @@ surface_mappings:
   bot: —
   cli: workspace saved-item add/remove <type> <id>
 - capability: workspace_subscription_add
-  web: /catalog/sections?list=joined
+  web: /catalog/sections?list=saved
   rest: PATCH /api/workspace/subscriptions
   graphql: subscriptionAdd
   bot: 订阅 添加
   cli: workspace subscription add
 - capability: workspace_subscription_kind_update
-  web: /catalog/sections?list=joined
+  web: /catalog/sections?list=saved
   rest: PATCH /api/workspace/subscriptions/:jwId
   graphql: subscriptionKindUpdate
   bot: 订阅 身份 <jwId> <普通|助教|旁听>
   cli: workspace subscription kind <jwId> <kind>
 - capability: workspace_calendar_feed_get
-  web: /catalog/sections?list=joined
+  web: /catalog/sections?list=saved
   rest: GET /api/workspace/subscriptions/current
   graphql: —
   bot: 订阅 链接

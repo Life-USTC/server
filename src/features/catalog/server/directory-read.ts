@@ -126,7 +126,7 @@ async function groupSections(
 export async function directorySections(input: DirectoryInput) {
   const { list, noSemester } = input.filters;
   const groupBy =
-    input.filters.groupBy ?? (list === "joined" ? "semester" : undefined);
+    input.filters.groupBy ?? (list === "saved" ? "semester" : undefined);
   if (groupBy === "teacher" || groupBy === "semester")
     return groupSections(input, groupBy);
   const page =

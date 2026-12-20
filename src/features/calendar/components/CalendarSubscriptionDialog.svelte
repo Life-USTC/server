@@ -88,7 +88,7 @@ const titleId = "calendar-subscription-title";
     {/if}
     <section class="grid min-w-0 gap-4 rounded-xl border p-4">
       {#if scope === "all" && personalScope}
-        <a class="text-sm underline underline-offset-4" href="/catalog/sections?list=joined&calendarLink=1">{personalScope.linkLabel}</a>
+        <a class="text-sm underline underline-offset-4" href="/catalog/sections?list=saved&calendarLink=1">{personalScope.linkLabel}</a>
       {:else}
         {#each urls as url (url.id)}
           <CalendarSubscriptionUrlRow

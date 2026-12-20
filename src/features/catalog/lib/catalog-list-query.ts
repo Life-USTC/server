@@ -257,14 +257,11 @@ export function normalizeCatalogListQuery(
   }
 
   const list = searchParams.get("list");
-  if (
-    list === "saved" ||
-    (list === "joined" && pathname === "/catalog/sections")
-  ) {
+  if (list === "saved") {
     normalized.set("list", list);
   }
   if (pathname === "/catalog/sections") {
-    if (list === "joined") {
+    if (list === "saved") {
       const selected = searchParams.get("kind")?.split(",");
       const kinds = subscriptionKinds.filter((kind) =>
         selected?.includes(kind),
@@ -275,7 +272,7 @@ export function normalizeCatalogListQuery(
     if (
       group === "teacher" ||
       group === "semester" ||
-      (list === "joined" && group === "flat")
+      (list === "saved" && group === "flat")
     )
       normalized.set("groupBy", group);
     if (searchParams.get("noSemester") === "1")

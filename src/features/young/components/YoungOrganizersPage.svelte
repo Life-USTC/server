@@ -8,7 +8,9 @@ import ModelIcon from "#lib/components/ModelIcon.svelte";
 import RecordCollection from "#lib/components/RecordCollection.svelte";
 import RecordLinkCard from "#lib/components/RecordLinkCard.svelte";
 import RecordMetadata from "#lib/components/RecordMetadata.svelte";
+import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
 import TableFilterFields from "#lib/components/TableFilterFields.svelte";
+import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import type {
   YoungOrganizerSummary,
   YoungSourceFreshness,
@@ -31,6 +33,7 @@ type Props = {
 
 let { copy, data, endless, tableFilters, source }: Props = $props();
 
+const shell = getShellCopy();
 const draft = createFilterDraft(() => tableFilters);
 const fields = $derived(youngOrganizerTableFields(copy));
 const clearHref = "/catalog/young-organizers";
@@ -83,12 +86,13 @@ function eventsHref(id: string) {
     rows={data}
     rowKey={(organizer) => organizer.id}
     label={youngCopy.organizersTitle}
-    columns={fields.length}
+    columns={fields.length + 1}
   >
     {#snippet empty()}
       <CollectionEmpty title={youngCopy.noOrganizersFound} description={youngCopy.organizersDescription} />
     {/snippet}
     {#snippet card(organizer)}
+      <div class="flex min-w-0 items-center gap-2"><div class="min-w-0 flex-1">
       <RecordLinkCard
         href={youngOrganizerHref(organizer.id)}
         name={organizer.name}
@@ -103,6 +107,7 @@ function eventsHref(id: string) {
           `${youngCopy.historyEvents} ${organizer.historyCount}`,
         ]} />
       </RecordLinkCard>
+      </div><SaveButton compact type="organizer" id={organizer.id} name={organizer.name} /></div>
     {/snippet}
     {#snippet header()}
       <thead>
@@ -110,6 +115,7 @@ function eventsHref(id: string) {
           {#each fields as field (field.name)}
             <th scope="col">{@render columnFilter(field, "desktop")}</th>
           {/each}
+          <th class="w-14 text-center" scope="col">{shell().shell.directory.save}</th>
         </tr>
       </thead>
     {/snippet}
@@ -130,6 +136,7 @@ function eventsHref(id: string) {
       </td>
       <td class="tabular-nums">{organizer.upcomingCount}</td>
       <td class="tabular-nums">{organizer.historyCount}</td>
+      <td class="text-center"><SaveButton compact type="organizer" id={organizer.id} name={organizer.name} /></td>
     {/snippet}
   </RecordCollection>
 </CollectionPage>

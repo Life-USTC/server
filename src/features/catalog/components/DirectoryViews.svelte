@@ -23,7 +23,7 @@ const shell = getShellCopy();
 const labels = $derived(shell().shell.directory);
 const path = $derived(page.url.pathname);
 const group = $derived(
-  filters.groupBy || (filters.list === "joined" ? "semester" : "flat"),
+  filters.groupBy || (filters.list === "saved" ? "semester" : "flat"),
 );
 const modes = [
   { id: "flat", icon: ListIcon },
@@ -58,7 +58,7 @@ function removeSource() {
         {#each modes as mode (mode.id)}
           <a class="flex min-h-9 min-w-0 flex-auto items-center justify-center gap-1 rounded-md px-2 text-center font-medium text-balance text-muted-foreground [overflow-wrap:anywhere] hover:text-foreground aria-[current=page]:bg-card aria-[current=page]:font-semibold aria-[current=page]:text-primary-text aria-[current=page]:shadow-sm sm:px-3"
             aria-current={group === mode.id ? "page" : undefined}
-            href={directoryHref(page.url,{groupBy:mode.id === "flat" ? filters.list === "joined" ? "flat" : null : mode.id})}>
+            href={directoryHref(page.url,{groupBy:mode.id === "flat" ? filters.list === "saved" ? "flat" : null : mode.id})}>
             <mode.icon class="hidden size-4 shrink-0 @min-[22rem]/directory:block" aria-hidden="true" />{labels[mode.id]}
           </a>
         {/each}

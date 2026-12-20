@@ -8,6 +8,7 @@ import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { getShellViewer } from "#lib/shell/shell-viewer.js";
 import { cn } from "#lib/utils.js";
+import SubscriptionCancelDialog from "@/features/subscriptions/components/SubscriptionCancelDialog.svelte";
 import { invalidateAll } from "$app/navigation";
 import { page } from "$app/state";
 import { getSavedControls } from "../lib/saved-controls";
@@ -18,13 +19,13 @@ let {
   id,
   name,
   compact = false,
-  showJoined = false,
+  onchange,
 }: {
   type: SavedItemType;
   id: number | string;
   name: string;
   compact?: boolean;
-  showJoined?: boolean;
+  onchange?: (saved: boolean) => void;
 } = $props();
 const getCopy = getShellCopy();
 const copy = $derived(getCopy().shell.directory);
@@ -34,45 +35,78 @@ const owner = $derived(
 );
 const control = getSavedControls();
 const bookmark = $derived(control(owner, { type, id: String(id) }));
-const state = $derived(fromStore(bookmark));
+const favorite = $derived(fromStore(bookmark));
 const failed = $derived(
-  $viewer.status === "error" || state.current.status === "error",
+  $viewer.status === "error" || favorite.current.status === "error",
 );
 const busy = $derived(
   $viewer.status === "loading" ||
-    state.current.status === "loading" ||
-    state.current.status === "pending",
+    favorite.current.status === "loading" ||
+    favorite.current.status === "pending",
 );
 const action = $derived(
-  failed ? copy.retry : state.current.saved ? copy.remove : copy.save,
+  failed ? copy.retry : favorite.current.saved ? copy.remove : copy.save,
 );
 const style = $derived(
   cn(
     "min-h-11 shrink-0 md:min-h-9",
     compact ? "text-muted-foreground size-11 md:size-9" : "gap-2",
-    state.current.saved && "text-amber-800! dark:text-amber-300!",
-    state.current.saved && !compact && "border-amber-400/60 bg-amber-500/10!",
+    favorite.current.saved && "text-amber-800! dark:text-amber-300!",
+    favorite.current.saved &&
+      !compact &&
+      "border-amber-400/60 bg-amber-500/10!",
   ),
 );
-async function toggle() {
-  const identity = owner;
-  if ($viewer.status === "error") return viewer.retry();
-  if (failed) return bookmark.retry();
-  const saved = state.current.saved;
-  const ok = await bookmark.toggle();
-  if (identity !== owner) return;
-  if (!ok) {
-    toast.error(copy.failed);
+const effect = $derived(
+  type === "section" || type === "event" || type === "organizer"
+    ? copy.effects[type]
+    : undefined,
+);
+let confirmation = $state.raw<typeof bookmark | null>(null);
+function requestChange() {
+  if (!failed && type === "section" && favorite.current.saved) {
+    confirmation = bookmark;
     return;
   }
-  if (saved && page.url.searchParams.get("list") === "saved")
+  void toggle();
+}
+async function toggle() {
+  const identity = owner;
+  if ($viewer.status === "error") {
+    await viewer.retry();
+    return false;
+  }
+  if (failed) {
+    bookmark.retry();
+    return false;
+  }
+  const saved = favorite.current.saved;
+  const before = bookmark;
+  const ok = await before.toggle();
+  if (identity !== owner || before !== bookmark) return false;
+  if (!ok) {
+    if (!confirmation) toast.error(copy.failed);
+    return false;
+  }
+  if (onchange) onchange(!saved);
+  else
+    toast.success(saved ? copy.removed : copy.added, {
+      description: saved ? undefined : effect,
+    });
+  if (
+    page.url.searchParams.get("list") === "saved" ||
+    page.url.searchParams.get("sections.list") === "saved"
+  ) {
     await invalidateAll();
-  toast.success(saved ? copy.removed : copy.added);
+  }
+  return true;
 }
 </script>
 
-{#if showJoined && state.current.joined}
-  <span class="text-xs text-primary-text" data-joined>{copy.joined}</span>
+{#if confirmation === bookmark && owner}
+  <SubscriptionCancelDialog open {name} copy={getCopy().shell.sectionRemoval}
+    onconfirm={() => confirmation === bookmark && favorite.current.saved && toggle()}
+    onOpenChange={(open) => { if (!open) confirmation = null; }} />
 {/if}
 {#if $viewer.status === "ready" && !owner}
   <SignInButton variant={compact ? "ghost" : "outline"} class={style} size={compact ? "icon" : "sm"} aria-label={copy.signIn + " " + name} title={copy.signIn}>
@@ -82,10 +116,10 @@ async function toggle() {
 {:else}
   <Button type="button" variant={compact ? "ghost" : "outline"} size={compact ? "icon" : "sm"} class={style}
     disabled={busy && !failed} aria-busy={busy && !failed} data-save-target={type + "/" + id}
-    aria-pressed={failed ? undefined : state.current.saved} aria-label={action + " " + name}
-    title={action} onclick={toggle}>
+    aria-pressed={failed ? undefined : favorite.current.saved} aria-label={action + " " + name}
+    title={!failed && !favorite.current.saved && effect ? effect : action} onclick={requestChange}>
     {#if failed}<RefreshCwIcon class="size-4" aria-hidden="true" />
-    {:else}<StarIcon class="size-4 {state.current.saved ? 'fill-amber-300 dark:fill-amber-500' : ''}" aria-hidden="true" />{/if}
-    {#if !compact}{failed ? copy.retry : state.current.saved ? copy.saved : copy.save}{/if}
+    {:else}<StarIcon class="size-4 {favorite.current.saved ? 'fill-amber-300 dark:fill-amber-500' : ''}" aria-hidden="true" />{/if}
+    {#if !compact}{failed ? copy.retry : favorite.current.saved ? copy.saved : copy.save}{/if}
   </Button>
 {/if}

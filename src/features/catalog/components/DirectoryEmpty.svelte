@@ -22,7 +22,7 @@ const isFiltered = $derived(
 </script>
 
 {#if list && !isFiltered}
-  <CollectionEmpty title={list==="saved"?labels.empty:labels.emptyJoined} description={list==="saved"?labels.emptyHint:labels.joinHint}>
+  <CollectionEmpty title={labels.empty} description={page.url.pathname === "/catalog/sections" ? labels.joinHint : labels.emptyHint}>
     <Button variant="outline" href={directoryHref(page.url,{list:null,groupBy:null,calendarLink:null})}>{labels.browse}</Button>
   </CollectionEmpty>
 {:else}

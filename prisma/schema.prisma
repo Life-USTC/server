@@ -1074,6 +1074,8 @@ model SavedItem {
   userId        String
   savedAt       DateTime     @default(now())
   user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Used only by the legacy bookmark triggers during the Worker rollout.
+  createdSubscription Boolean @default(false) @ignore
   sectionJwId   Int?
   courseJwId    Int?
   teacherId     Int?

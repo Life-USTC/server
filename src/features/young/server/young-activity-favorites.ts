@@ -8,22 +8,19 @@ import {
 import { normalizePagination } from "@/lib/pagination";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 import type { YoungEventRecord } from "./young-event-service";
-import {
-  schoolMembershipSources,
-  schoolMembershipsSql,
-} from "./young-organization-query";
+import { schoolMembershipSources } from "./young-organization-query";
 import {
   favoriteOrder,
   organizerFavoritesSql,
+  organizerHasDetailSql,
 } from "./young-organizer-favorite-query";
-import type { YoungReminderSettings } from "./young-subscription-service";
 
 type Activity = Pick<
   YoungEventRecord,
   "youngId" | "name" | "startAt" | "location"
 > & {
   organizerNames: string[];
-  directFavorite: Required<YoungReminderSettings> | null;
+  directFavorite: boolean;
 };
 
 type Organizer = { organizerId: string; name: string; hasDetail: boolean };
@@ -46,6 +43,7 @@ export async function listTrackedEvents(
   userId: string,
   eventPage: number,
   search: string,
+  includeOrganizers: boolean,
 ) {
   const events = normalizePagination({ page: eventPage });
   const term = search
@@ -67,8 +65,7 @@ export async function listTrackedEvents(
       ), events AS MATERIALIZED (
         SELECT e.id, e."youngId", e."isActive", e."startAt"
         FROM (
-          SELECT id FROM reasons
-          UNION
+          ${includeOrganizers ? Prisma.sql`SELECT id FROM reasons UNION` : Prisma.empty}
           SELECT e.id FROM "UserYoungEventSubscription" s
           JOIN "YoungEvent" e ON e."youngId" = s."youngId"
           WHERE s."userId" = ${userId}
@@ -76,9 +73,7 @@ export async function listTrackedEvents(
       )
       SELECT p.total, p."youngId", e.name, p."startAt", e.location,
         ARRAY(SELECT DISTINCT r.name FROM reasons r WHERE r.id = p.id) AS "organizerNames",
-        CASE WHEN s."youngId" IS NOT NULL THEN jsonb_build_object(
-          'remindSignup', s."remindSignup", 'remindDeadline', s."remindDeadline", 'remindStart', s."remindStart"
-        ) END AS "directFavorite"
+        s."youngId" IS NOT NULL AS "directFavorite"
       FROM (${selectPageSql(Prisma.sql`SELECT * FROM events`, eventOrder, events)}) p
       LEFT JOIN "YoungEvent" e ON e.id = p.id
       LEFT JOIN "UserYoungEventSubscription" s
@@ -102,14 +97,12 @@ export async function listFollowedOrganizers(
   const organizers = normalizePagination({ page });
   const all = organizerFavoritesSql(userId);
   const favorites = search
-    ? Prisma.sql`SELECT * FROM (${all}) f WHERE strpos(lower(f.name),lower(${search})) > 0`
+    ? Prisma.sql`SELECT * FROM (${all}) f WHERE f."organizerId" = ${search} OR strpos(lower(f.name),lower(${search})) > 0`
     : all;
   return withUserDbReadSnapshot(userId, async (tx) => {
     const managed = await tx.$queryRaw<PageRow<Organizer, "organizerId">[]>`
       SELECT p.total, p."organizerId", p.name,
-        p."sourceId" IS NULL OR EXISTS (
-          SELECT FROM (${schoolMembershipsSql}) m WHERE m."sourceId" = p."sourceId"
-        ) AS "hasDetail"
+        ${organizerHasDetailSql("p")} AS "hasDetail"
       FROM (${selectPageSql(favorites, favoriteOrder, organizers)}) p
       ORDER BY ${favoriteOrder}
     `;

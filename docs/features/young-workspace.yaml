@@ -289,10 +289,10 @@ requirements:
     - Tracked activities are reachable from the event directory and the My activities shortcut.
 - id: young-workspace.web-activity-favorites
   category: presentation
-  rule: The private tracked selection includes events tracked directly or through at least one followed organizer. Personal bookmarks are independent.
+  rule: The saved event selection shows directly saved events. Including saved organizers adds their activities with a reason, without saving those events or turning on their reminders.
   acceptance:
     given: A reader tracks activities and follows school or legacy organizers, including a host with no current activities.
-    when: The reader opens /catalog/young-events?list=tracked and removes a tracking reason.
+    when: The reader opens /catalog/young-events?list=saved and toggles include=organizers. Older list=tracked links open the combined view.
     then:
     - Each matched activity appears once, with each matching organizer name displayed once even across roles or equal labels.
     - The activity and organizer lists have independent pages and exact totals from one snapshot. A concurrent
@@ -300,8 +300,8 @@ requirements:
     - The same school memberships qualify activities and provide organizer detail links. An explicit organizing
       unit supersedes the historical department. Sponsor and organizer assignments still qualify independently.
     - The collection includes historical and undated activities. It uses the catalog's active, start time and stable identity ordering before pagination.
-    - Directly tracked rows keep their reminder settings. Removing one tracking reason leaves any independent reason in place.
-    - Readers manage follows in /catalog/young-organizers?list=following even if a catalog detail is no longer available.
+    - Each event has one star. Only directly saved events have reminder settings. If an organizer still matches after the event is removed, it remains in the combined view with its star off.
+    - Readers manage saved organizers in /catalog/young-organizers?list=saved even if a catalog detail is no longer available. Older list=following links reach the same view.
     - Former activity and organizer-management links open the matching scope. Direct event and organizer APIs retain their separate contracts.
 capabilities:
   workspace-young-event-subscription-list:

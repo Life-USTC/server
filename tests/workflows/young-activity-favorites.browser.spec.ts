@@ -8,7 +8,7 @@ const organizerFavorites = "/api/workspace/young-organizer-subscriptions";
 
 test.use({ locale: "en-US" });
 
-test("tracked events combine direct and organizer reasons and keep empty organizers removable", async ({
+test("saved events combine direct and organizer reasons and keep empty organizers removable", async ({
   page,
   playwright,
   baseURL,
@@ -141,14 +141,14 @@ test("tracked events combine direct and organizer reasons and keep empty organiz
     if (isMobile) await page.setViewportSize({ width: 320, height: 850 });
     await page.goto(favoritesPage);
     const main = page.getByRole("main");
-    const tracked = "/catalog/young-events?list=tracked";
-    const following = "/catalog/young-organizers?list=following";
+    const tracked = "/catalog/young-events?list=saved&include=organizers";
+    const following = "/catalog/young-organizers?list=saved";
     await expect(page).toHaveURL(tracked);
     await expect(
       main.getByRole("heading", { name: "Events", exact: true }),
     ).toBeVisible();
     const manage = main.getByRole("link", {
-      name: "Manage followed organizers",
+      name: "Manage saved organizers",
     });
     await manage.press("Enter");
     await expect(page).toHaveURL(following);
@@ -156,8 +156,8 @@ test("tracked events combine direct and organizer reasons and keep empty organiz
     await expect(page).toHaveURL(tracked);
     const record = (id: string) => main.locator(`[data-record-id="${id}"]`);
     await expect(record(ids.both)).toHaveCount(1);
-    await expect(record(ids.both)).toContainText("Also tracked directly");
-    const reason = record(ids.both).getByText(/^From organizers you follow/);
+    await expect(record(ids.both)).toContainText("You also saved this event");
+    const reason = record(ids.both).getByText(/^From saved organizers/);
     await expect(reason).toContainText("Campus Choir");
     await expect(reason).toContainText("Campus Orchestra");
     await expect(reason).toContainText("Legacy student club");
@@ -165,17 +165,30 @@ test("tracked events combine direct and organizer reasons and keep empty organiz
       1,
     );
     await expect(record(ids.organizer)).toContainText(
-      "From organizers you follow (Campus Orchestra)",
+      "From saved organizers · Campus Orchestra",
     );
     await expect(
       record(ids.organizer).getByRole("button", {
-        name: /Reminder settings|Stop tracking/,
+        name: /Reminder settings|^Unsave /,
       }),
     ).toHaveCount(0);
     await expect(
       record(ids.direct).getByRole("button", { name: "Reminder settings" }),
     ).toBeVisible();
     await expect(record(ids.protectedDepartment)).toHaveCount(0);
+
+    await main.getByRole("link", { name: "Show only events I saved" }).click();
+    await expect(page).toHaveURL("/catalog/young-events?list=saved");
+    await expect(record(ids.organizer)).toHaveCount(0);
+    await expect(record(ids.both)).toHaveCount(1);
+    await expect(record(ids.direct)).toHaveCount(1);
+    await main
+      .getByRole("link", { name: "Include events from saved organizers" })
+      .click();
+    await expect(page).toHaveURL(tracked);
+    await expect(
+      record(ids.organizer).locator("[data-save-target]"),
+    ).toHaveAttribute("aria-pressed", "false");
 
     if (isMobile) {
       await page.evaluate(() => {
@@ -201,7 +214,7 @@ test("tracked events combine direct and organizer reasons and keep empty organiz
     await page.goto(`${favoritesPage}?page=2`);
     await expect(record(ids.both)).toHaveCount(0);
     await expect(record(historical[19])).toContainText(
-      "From organizers you follow (Campus Choir)",
+      "From saved organizers · Campus Choir",
     );
     await expect(record(historical[19])).toHaveCount(1);
     await expect(record(historical[19])).toContainText("Time to be confirmed");
@@ -210,7 +223,7 @@ test("tracked events combine direct and organizer reasons and keep empty organiz
 
     await page.goto(`${favoritesPage}?view=organizers&page=1`);
     await expect(page).toHaveURL(`${following}&page=1`);
-    const manager = main.locator('[data-personal-results="following"]');
+    const manager = main.locator('[data-personal-results="saved"]');
     await expect(manager).toBeVisible();
     await expect(main.getByRole("heading", { level: 1 })).toBeInViewport();
     await expect(
@@ -224,23 +237,40 @@ test("tracked events combine direct and organizer reasons and keep empty organiz
       .filter({ hasText: "Zero-event organizer" });
     await expect(zero).toBeVisible();
     await expect(zero.getByRole("link")).toHaveCount(0);
-    await zero.getByRole("button", { name: "Unfollow organizer" }).click();
+    const staleStar = `/api/workspace/saved-items/organizer/school%3A${ids.empty}`;
+    await expect(await page.request.put(staleStar)).toBeOK();
+    expect((await other.put(staleStar)).status()).toBe(404);
+    // Even after the last event disappears, the saved result should lead
+    // to the correct organizer, where the owner can still remove it.
+    await page.goto("/search?list=saved&type=organizer");
+    const fallback = manager.getByRole("link", {
+      name: /Zero-event organizer/,
+    });
+    await expect(fallback).toHaveAttribute(
+      "href",
+      `${following}&search=school%3A${ids.empty}`,
+    );
+    await fallback.click();
+    await expect(manager.getByRole("listitem")).toHaveCount(1);
+    await zero.getByRole("button", { name: /^Unsave / }).click();
     await expect(zero).toHaveCount(0);
     await page.goto(tracked);
     await expect(record(ids.both)).toHaveCount(1);
 
     await record(ids.both)
-      .getByRole("button", { name: "Stop tracking" })
+      .getByRole("button", { name: /^Unsave / })
       .click();
     await expect(record(ids.both)).toHaveCount(1);
-    await expect(record(ids.both)).not.toContainText("Also tracked directly");
+    await expect(record(ids.both)).not.toContainText(
+      "You also saved this event",
+    );
     await expect(record(ids.both)).toContainText("Campus Orchestra");
 
     await manage.click();
     const orchestra = manager
       .getByRole("listitem")
       .filter({ hasText: "Campus Orchestra" });
-    await orchestra.getByRole("button", { name: "Unfollow organizer" }).click();
+    await orchestra.getByRole("button", { name: /^Unsave / }).click();
     await expect(orchestra).toHaveCount(0);
     await page.goto(tracked);
     await expect(record(ids.organizer)).toHaveCount(0);
@@ -252,7 +282,7 @@ test("tracked events combine direct and organizer reasons and keep empty organiz
     expect(await state.json()).toMatchObject({ subscribed: false });
 
     await record(ids.direct)
-      .getByRole("button", { name: "Stop tracking" })
+      .getByRole("button", { name: /^Unsave / })
       .click();
     await expect(record(ids.direct)).toHaveCount(0);
     await page.reload();
@@ -312,8 +342,8 @@ test("each activity and organizer page keeps a consistent snapshot across a with
   );
   const other = `${prefix}-other`;
   const label = 'Shared, "school"';
-  const events = "/catalog/young-events?list=tracked";
-  const followed = "/catalog/young-organizers?list=following";
+  const events = "/catalog/young-events?list=saved&include=organizers";
+  const followed = "/catalog/young-organizers?list=saved";
   await db.connect();
   try {
     await db.query(
@@ -359,10 +389,10 @@ test("each activity and organizer page keeps a consistent snapshot across a with
     const last = page.locator("main [data-record-id]");
     await expect(last).toHaveCount(1);
     await expect(last).toHaveAttribute("data-record-id", ids[20]);
-    const reasons = last.getByText(/^From organizers you follow/);
+    const reasons = last.getByText(/^From saved organizers/);
     await expect(reasons).toContainText(label);
     expect((await reasons.textContent())?.split(label)).toHaveLength(2);
-    await expect(reasons).toContainText("Also tracked directly");
+    await expect(reasons).toContainText("You also saved this event");
     await expect(
       last.getByText("Reminders: 24h before closing", { exact: true }),
     ).toBeVisible();
@@ -370,7 +400,7 @@ test("each activity and organizer page keeps a consistent snapshot across a with
       `${favoritesPage}?manage=organizers&page=99&organizerPage=99`,
     );
     await expect(page).toHaveURL(`${followed}&page=2`);
-    const manager = page.locator('[data-personal-results="following"]');
+    const manager = page.locator('[data-personal-results="saved"]');
     await expect(manager.getByRole("listitem")).toHaveCount(2);
     const links = manager.getByRole("listitem").getByRole("link");
     await expect(links).toHaveText([label]);
@@ -378,14 +408,16 @@ test("each activity and organizer page keeps a consistent snapshot across a with
       manager.getByText("Superseded", { exact: true }),
     ).toBeVisible();
 
-    // Stop background reads. Each directory must hold its own snapshot
-    // before either collection loses a follow.
+    // Wait for both directory snapshots. Calendar refreshes can also be
+    // blocked on YoungEvent, but do not read organizer favorites.
     await page.goto("about:blank");
     await db.query('BEGIN; LOCK TABLE "YoungEvent" IN ACCESS EXCLUSIVE MODE');
     const pending = Promise.all([
-      page.request.get("/catalog/young-events/__data.json?list=tracked&page=2"),
       page.request.get(
-        "/catalog/young-organizers/__data.json?list=following&page=2",
+        "/catalog/young-events/__data.json?list=saved&include=organizers&page=2",
+      ),
+      page.request.get(
+        "/catalog/young-organizers/__data.json?list=saved&page=2",
       ),
     ]);
     try {
@@ -394,9 +426,14 @@ test("each activity and organizer page keeps a consistent snapshot across a with
           async () =>
             (
               await db.query(
-                `SELECT count(DISTINCT pid) >= 2 AS waiting FROM pg_locks
-             WHERE relation = '"YoungEvent"'::regclass AND mode = 'AccessShareLock'
-               AND NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`,
+                `SELECT count(DISTINCT blocked.pid) >= 2 AS waiting
+                 FROM pg_locks blocked
+                 JOIN pg_locks favorites ON favorites.pid = blocked.pid
+                 WHERE blocked.relation = '"YoungEvent"'::regclass
+                   AND blocked.mode = 'AccessShareLock' AND NOT blocked.granted
+                   AND pg_backend_pid() = ANY(pg_blocking_pids(blocked.pid))
+                   AND favorites.relation = '"UserYoungSchoolOrganizerFavorite"'::regclass
+                   AND favorites.mode = 'AccessShareLock' AND favorites.granted`,
               )
             ).rows[0].waiting,
         )

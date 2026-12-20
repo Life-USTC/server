@@ -14,7 +14,7 @@ export const load: PageServerLoad = async ({
 }) => {
   const directoryOwner = directoryViewer({ locals, url });
   const joined =
-    directoryOwner && url.searchParams.get("list") === "joined"
+    directoryOwner && url.searchParams.get("list") === "saved"
       ? await loadSignedWorkspacePage({
           locals,
           request,
