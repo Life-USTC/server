@@ -1,7 +1,7 @@
 /** Finalize pending uploads into durable upload records. */
 import { uploadConfig } from "@/features/uploads/lib/upload-config";
 import {
-  readUploadUsage,
+  readUploadUsedBytes,
   runOwnedUploadSerializableTransaction,
   UploadError,
 } from "@/features/uploads/server/upload-quota";
@@ -108,7 +108,7 @@ async function completeUploadSession(
           };
         }
 
-        const { usedBytes } = await readUploadUsage(
+        const usedBytes = await readUploadUsedBytes(
           tx,
           transactionNow,
           input.key,

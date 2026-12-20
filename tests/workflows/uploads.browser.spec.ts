@@ -214,6 +214,29 @@ test("filter before paging while preserving drafts and total storage", async ({
     expect(new URL(page.url()).searchParams.get("page")).toBe("2");
     await expect(files).toHaveCount(1);
     await expect(files.first()).toHaveAccessibleName(`Open ${prefix}-3.txt`);
+
+    // Exclude the whole Shanghai day. Its first instant is inside, the
+    // final millisecond of the previous day and the next midnight are out.
+    await db.query(
+      `INSERT INTO "Upload"(id,key,filename,size,"createdAt","updatedAt","userId")
+       SELECT $1||label, $2||label, $1||'-'||label||'.txt', 0, at_utc, now(), $3
+       FROM (VALUES
+         ('earlier',timestamp '2026-12-12 15:59:59.999'),
+         ('later',timestamp '2026-12-13 16:00:00')
+       ) edges(label,at_utc)`,
+      [prefix, scope, user.id],
+    );
+    await page.goto(
+      `${root}?filename=${prefix}&createdAt=2026-12-13&createdAtOp=ne`,
+    );
+    await expect(files).toHaveCount(2);
+    await expect(files.first()).toHaveAccessibleName(
+      `Open ${prefix}-later.txt`,
+    );
+    await expect(files.last()).toHaveAccessibleName(
+      `Open ${prefix}-earlier.txt`,
+    );
+    await expect(main.getByText(/^375 B of /)).toBeVisible();
   } finally {
     await db.query(
       'DELETE FROM "Upload" WHERE "userId" = $1 AND starts_with(key, $2)',

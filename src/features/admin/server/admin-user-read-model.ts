@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { prisma as defaultPrisma } from "@/lib/db/prisma";
 import { ilike } from "@/lib/query-filter-helpers";
-import { dateTableFilter } from "@/lib/table-filter-query";
+import { dateTableWhere } from "@/lib/table-filter-query";
 import { tableFilterValues } from "@/lib/table-filters";
 
 type AdminUsersParsedQuery = {
@@ -135,7 +135,7 @@ export function buildAdminUsersWhere(
             },
           ]
         : []),
-      { createdAt: dateTableFilter(filters, "createdAt") },
+      dateTableWhere(filters, "createdAt", (createdAt) => ({ createdAt })),
     ],
   };
 }

@@ -351,6 +351,74 @@ test("recover an interrupted upload once without double-counting other reservati
   expect((await after.json()).meta.usedBytes).toBe(usedBytes);
 });
 
+test("upload pagination and quota see the same files during a concurrent completion", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new PgClient({ connectionString });
+  await db.connect();
+  const path = "/api/workspace/uploads?pageSize=1";
+  const first = crypto.randomUUID();
+  const next = crypto.randomUUID();
+  const add = `INSERT INTO "Upload"(id,key,filename,size,"userId","createdAt","updatedAt")
+   SELECT $1,'uploads/'||id||'/'||$1,'Sample.txt',$2,id,$3,now()
+   FROM "User" WHERE email='dev-user@debug.local'`;
+  try {
+    // A completed zero-byte upload is still a file and anchors the policy.
+    await db.query(add, [first, 0, "2031-01-01"]);
+    const baseline = await request.get(path);
+    await expect(baseline).toBeOK();
+    const before = await baseline.json();
+    expect(before.data).toMatchObject([{ id: first, size: 0 }]);
+
+    // Pause the reader after PostgreSQL has taken its snapshot.
+    await db.query(`CREATE POLICY pause_upload_page ON "Upload"
+     AS RESTRICTIVE FOR SELECT TO life_ustc_runtime
+     USING ((SELECT true FROM pg_advisory_xact_lock(2400)));
+     SELECT pg_advisory_lock(2400)`);
+    const reading = request.get(path);
+    try {
+      await expect
+        .poll(async () => {
+          const { rows } = await db.query(`SELECT EXISTS(
+         SELECT FROM pg_locks WHERE locktype='advisory' AND NOT granted
+           AND pg_backend_pid()=ANY(pg_blocking_pids(pid))
+       ) AS waiting`);
+          return rows[0].waiting;
+        })
+        .toBe(true);
+      await db.query(add, [next, 123, "2031-01-02"]);
+    } finally {
+      await db.query("SELECT pg_advisory_unlock(2400)");
+    }
+    const current = await reading;
+    await expect(current).toBeOK();
+    expect(await current.json()).toEqual(before);
+    const after = await request.get(path);
+    await expect(after).toBeOK();
+    const expected = {
+      pagination: { total: before.pagination.total + 1 },
+      meta: { usedBytes: before.meta.usedBytes + 123 },
+    };
+    expect(await after.json()).toMatchObject({
+      ...expected,
+      data: [{ id: next, size: 123 }],
+    });
+    const empty = await request.get(
+      `${path}&page=${expected.pagination.total + 1}`,
+    );
+    await expect(empty).toBeOK();
+    expect(await empty.json()).toMatchObject({ ...expected, data: [] });
+  } finally {
+    await db.query('DROP POLICY IF EXISTS pause_upload_page ON "Upload"');
+    await db.query('DELETE FROM "Upload" WHERE id=ANY($1::text[])', [
+      [first, next],
+    ]);
+    await db.end();
+  }
+});
+
 test("keep quota reads pure and clean at most 25 expired reservations on a write", async ({
   request,
 }) => {

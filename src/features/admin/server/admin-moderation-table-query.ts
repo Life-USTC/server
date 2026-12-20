@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { ilike } from "@/lib/query-filter-helpers";
-import { dateTableFilter, tableFilterParams } from "@/lib/table-filter-query";
+import { dateTableWhere, tableFilterParams } from "@/lib/table-filter-query";
 import { tableFilterValues } from "@/lib/table-filters";
 import type { AdminCommentStatusFilter } from "../lib/admin-moderation-filters";
 import {
@@ -114,7 +114,9 @@ export function moderationCommentWhere(
   if (filters.target) conditions.push(commentTargetWhere(filters.target));
   if (filters.note) conditions.push({ moderationNote: ilike(filters.note) });
   if (filters.createdAt)
-    conditions.push({ createdAt: dateTableFilter(filters, "createdAt") });
+    conditions.push(
+      dateTableWhere(filters, "createdAt", (createdAt) => ({ createdAt })),
+    );
   if (filters.isAnonymous)
     conditions.push({
       OR: tableFilterValues(filters.isAnonymous).flatMap(
@@ -164,12 +166,11 @@ export function moderationDescriptionWhere(
     conditions.push({ lastEditedBy: userWhere(filters.author) });
   if (filters.target) conditions.push(targetWhere(filters.target));
   if (filters.editedAt)
-    conditions.push({
-      OR: [
-        { lastEditedAt: dateTableFilter(filters, "editedAt") },
-        { lastEditedAt: null, updatedAt: dateTableFilter(filters, "editedAt") },
-      ],
-    });
+    conditions.push(
+      dateTableWhere(filters, "editedAt", (range) => ({
+        OR: [{ lastEditedAt: range }, { lastEditedAt: null, updatedAt: range }],
+      })),
+    );
   return { AND: conditions };
 }
 
@@ -192,9 +193,15 @@ export function moderationHomeworkWhere(
       },
     });
   if (filters.createdAt)
-    conditions.push({ createdAt: dateTableFilter(filters, "createdAt") });
+    conditions.push(
+      dateTableWhere(filters, "createdAt", (createdAt) => ({ createdAt })),
+    );
   if (filters.dueAt)
-    conditions.push({ submissionDueAt: dateTableFilter(filters, "dueAt") });
+    conditions.push(
+      dateTableWhere(filters, "dueAt", (submissionDueAt) => ({
+        submissionDueAt,
+      })),
+    );
   const statuses = tableFilterValues(filters.status).filter(
     (value) => value !== "all",
   );
@@ -227,9 +234,13 @@ export function moderationSuspensionWhere(
   if (filters.reason) conditions.push({ reason: ilike(filters.reason) });
   if (filters.note) conditions.push({ note: ilike(filters.note) });
   if (filters.createdAt)
-    conditions.push({ createdAt: dateTableFilter(filters, "createdAt") });
+    conditions.push(
+      dateTableWhere(filters, "createdAt", (createdAt) => ({ createdAt })),
+    );
   if (filters.expiresAt)
-    conditions.push({ expiresAt: dateTableFilter(filters, "expiresAt") });
+    conditions.push(
+      dateTableWhere(filters, "expiresAt", (expiresAt) => ({ expiresAt })),
+    );
   const statuses = tableFilterValues(filters.status).filter(
     (value) => value !== "all",
   );

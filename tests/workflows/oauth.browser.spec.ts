@@ -193,6 +193,27 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
         requestInit: { headers: { authorization: `Bearer ${token}` } },
       }),
     );
+    await test.step("REST and MCP share upload pages and quota", async () => {
+      for (const pageNumber of [1, 2, 99]) {
+        const response = await page.request.get("/api/workspace/uploads", {
+          params: { page: pageNumber, pageSize: 2 },
+        });
+        await expect(response).toBeOK();
+        const result = await client.callTool({
+          name: "workspace_upload_list",
+          arguments: { page: pageNumber, limit: 2, mode: "full" },
+        });
+        const body = await response.json();
+        expect(result.structuredContent).toMatchObject({
+          success: true,
+          ...body,
+          data: body.data.map((upload: { createdAt: string }) => ({
+            ...upload,
+            createdAtMs: Date.parse(upload.createdAt),
+          })),
+        });
+      }
+    });
     await test.step("personal overview samples agree across REST and OAuth MCP", async () => {
       const args = {
         atTime: "2026-05-01T03:00:00Z",

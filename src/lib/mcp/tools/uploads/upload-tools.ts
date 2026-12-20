@@ -3,10 +3,9 @@ import * as z from "zod";
 import { sanitizeFilename } from "@/features/uploads/lib/upload-utils";
 import {
   deleteOwnedUpload,
-  listUploads,
+  listUploadPage,
   renameOwnedUpload,
 } from "@/features/uploads/server/upload-service";
-import { buildPaginatedResponse } from "@/lib/api/helpers";
 import { attributionFromMcpAuthInfo } from "@/lib/audit/principal-attribution";
 import {
   getUserId,
@@ -101,19 +100,8 @@ export function registerUploadTools(server: McpServer) {
     async ({ limit, mode, page }, extra) => {
       const resolvedMode = resolveMcpMode(mode);
       const userId = getUserId(extra.http?.authInfo);
-      const result = await listUploads(userId, {
-        pageSize: limit,
-        skip: (page - 1) * limit,
-      });
       return jsonToolResult(
-        {
-          ...buildPaginatedResponse(result.uploads, page, limit, result.total),
-          meta: {
-            maxFileSizeBytes: result.maxFileSizeBytes,
-            quotaBytes: result.quotaBytes,
-            usedBytes: result.usedBytes,
-          },
-        },
+        await listUploadPage(userId, { page, pageSize: limit }),
         { mode: resolvedMode },
       );
     },
