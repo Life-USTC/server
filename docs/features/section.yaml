@@ -142,7 +142,7 @@ requirements:
     - More details and other sections start collapsed. Each opens independently, including before scripts load. Account data preserves the open disclosures, focus and reading position in both the page and the desktop detail pane. Later updates respect a reader who has scrolled away. Another section opens with its own details collapsed.
 - id: section.detail-canonical-url
   category: behavior
-  rule: The section detail entry point is /catalog/sections/[jwId]. The sidebar lists Timeline, Exams, Homework and Schedule in order. They link to anchors on the same page. Existing child URLs and legacy fragments continue to reach the corresponding content.
+  rule: The section detail entry point is /catalog/sections/[jwId]. The local header lists Timeline, Exams, Homework and Schedule in order. They link to anchors on the same page. Existing child URLs and legacy fragments continue to reach the corresponding content.
   acceptance:
     given: An isolated Section has a persisted upstream jwId.
     when: A browser opens its entity URL with an extra query and hash.
@@ -290,13 +290,13 @@ requirements:
     - The calendar dialog opens and the subscription actions persist and remove the exact membership.
 - id: section.favorite-role-action
   category: behavior
-  rule: A saved section's Favorite button names the current role and opens the favorite dialog with role options. After a new favorite succeeds, a localized notification names the course and links to role management.
+  rule: Add to schedule manages membership separately from the bookmark star. After joining, the membership button shows the current role and a localized message links to role management.
   acceptance:
-    given: A signed-in student opens an unfavorited section.
-    when: The student favorites it, follows the notification action and saves a teaching assistant or auditor role.
+    given: A signed-in student opens a class outside their schedule.
+    when: The student joins it, follows the notification action and saves a teaching assistant or auditor role.
     then:
-    - The favorite remains saved and its button shows the confirmed role.
-    - Reopening the favorite dialog selects the confirmed role and exposes the existing calendar and removal actions.
+    - The membership button shows the confirmed role. The bookmark state stays unchanged.
+    - Reopening the membership dialog selects the confirmed role and exposes the existing calendar and removal actions.
 - id: section.related-discussion-pages
   category: behavior
   rule: Section discussions load on approach or a direct comment link. The section, course and each instructor's discussion for this class load in bounded pages. Further targets and root pages load one at a time as the reader approaches the end.

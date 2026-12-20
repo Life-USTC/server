@@ -16,20 +16,21 @@ access:
 requirements:
 - id: notifications.favorite-changes
   category: behavior
-  rule: Each continuous favorite starts with the current facts. Compare the final state of a committed
-    transaction for that section or event. An import never addresses a personal delivery channel.
+  rule: Joining a section or tracking an event starts with the current facts. Compare the final state of a
+    committed transaction for that section or event. An import never addresses a personal delivery channel.
   acceptance:
-    given: Different readers save a section, a parallel section and an event. One removes and saves it again.
+    given: Readers join different sections and track an event. One reader leaves a section and rejoins it.
     when: The source replaces or moves records, repeats a batch, rolls a change back or restores a previous value.
     then:
-    - Existing and new favorites start silently. A later save cannot inherit an earlier save's pending notices.
+    - Start silently and never carry pending notices across a break in membership or tracking.
+    - Saving or removing an independent bookmark never starts or stops notifications.
     - Affected regular, audit and teaching assistant subscribers see the section status, teacher, timetable,
       exam and homework changes for their specific section. A move considers both old and new sections.
     - Times and rooms from one exam revision stay together. Room order, duplicates, count-only edits,
       regenerated row identifiers, rollback and a net zero transaction are silent.
     - Two committed reversals remain two changes. Missing coverage alone never establishes a cancellation.
     - Only necessary public fields enter the shared change history. Consumers advance cursors atomically
-      with personal messages. A completed sweep may remove changes consumed by all active favorites.
+      with personal messages. A completed sweep may remove changes consumed by all active subscriptions.
 - id: notifications.reminders
   category: behavior
   rule: An approaching class starts within 30 minutes. A timed exam, incomplete required homework or
@@ -120,8 +121,10 @@ requirements:
       The next successful read emits each pending notice once. Calendar rebuilds follow a successful commit.
     - An activity-only grant has no academic or task access. Read-only access cannot acknowledge a notification.
     - Personal REST and Web responses are private and uncached. Foreign and missing items are indistinguishable.
+    - Recurring reminder links open /workspace/reminders. Keyword management uses /workspace/notice-keywords.
+      Older inbox links with view=recurring or view=keywords redirect and keep pagination.
     - Delivery mode lists only actionable unread items. Permanent notices leave this view after 24 hours.
-      A change requires the same active favorite. A linked channel can retain the original countdown if
+      A change requires the same active subscription. A linked channel can retain the original countdown if
       the covering change predates consent or its category is disabled.
 capabilities:
   workspace-notice-keyword-list:
@@ -129,7 +132,7 @@ capabilities:
     auth: user
     web:
       pages:
-      - /workspace/notifications
+      - /workspace/notice-keywords
     rest:
       routes:
       - method: GET
@@ -152,7 +155,7 @@ capabilities:
     auth: user
     web:
       pages:
-      - /workspace/notifications
+      - /workspace/notice-keywords
     rest:
       routes:
       - method: PUT
@@ -232,7 +235,7 @@ capabilities:
     auth: user
     web:
       pages:
-      - /workspace/notifications
+      - /workspace/reminders
     rest:
       routes:
       - method: GET
@@ -255,7 +258,7 @@ capabilities:
     auth: user
     web:
       pages:
-      - /workspace/notifications
+      - /workspace/reminders
     rest:
       routes:
       - method: POST
@@ -278,7 +281,7 @@ capabilities:
     auth: user
     web:
       pages:
-      - /workspace/notifications
+      - /workspace/reminders
     rest:
       routes:
       - method: PUT
@@ -301,7 +304,7 @@ capabilities:
     auth: user
     web:
       pages:
-      - /workspace/notifications
+      - /workspace/reminders
     rest:
       routes:
       - method: DELETE

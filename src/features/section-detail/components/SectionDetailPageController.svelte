@@ -6,6 +6,7 @@ import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Separator } from "#lib/components/ui/separator/index.js";
 import { updateHomeworkCompletion } from "@/features/homeworks/lib/homework-completion-client";
+import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import { detailPageModule } from "@/features/section-detail/lib/detail-page-module.svelte";
 import {
   primaryName,
@@ -419,7 +420,7 @@ const pageContent = $derived({
 
 <section class="flex min-h-full flex-col lg:h-full lg:min-h-0">
   <div class="grid flex-1 grid-rows-[auto_minmax(0,1fr)_auto] bg-card lg:h-full lg:min-h-0 lg:grid-rows-[auto_minmax(0,1fr)]">
-    <div class="page-top-inset detail-frame-gutter border-b bg-card">
+    <div class="page-top-inset detail-frame-gutter @container/section-header border-b bg-card">
       <div class="page-frame page-frame-content">
         <SectionDetailHeader
           {courseName}
@@ -433,11 +434,12 @@ const pageContent = $derived({
           inlineMobileAction={!showPersonalStatus}
         />
       </div>
-      <nav aria-label={sectionCopy.teachingSection} class="page-frame page-frame-content grid auto-cols-fr grid-flow-col border-t lg:hidden">
+      <nav aria-label={sectionCopy.teachingSection} data-local-navigation class="page-frame page-frame-content grid grid-cols-2 border-t @xs/section-header:grid-cols-4 lg:flex lg:gap-5">
         {#each sectionDetailNavigationTabs as tab (tab)}
           <a
+            data-detail-page={tab}
             aria-current={activeDetailTab("section", page.url) === tab ? "location" : undefined}
-            class="flex min-h-11 min-w-0 items-center justify-center border-b-2 border-transparent px-1 text-center text-sm font-medium text-muted-foreground hover:bg-muted/50 aria-[current=location]:border-primary-text aria-[current=location]:font-semibold aria-[current=location]:text-primary-text"
+            class="flex min-h-11 min-w-0 items-center justify-center border-b-2 border-transparent px-1 text-center text-sm font-medium text-muted-foreground [overflow-wrap:anywhere] hover:bg-muted/50 aria-[current=location]:border-primary-text aria-[current=location]:font-semibold aria-[current=location]:text-primary-text"
             href={detailTabHref("section", `/catalog/sections/${data.section.jwId}`, tab, page.url.search)}
           >{sectionCopy.routeTabs[tab]}</a>
         {/each}
@@ -477,7 +479,8 @@ const pageContent = $derived({
     {#if showPersonalStatus}
     <div class="sticky bottom-0 z-10 bg-background md:hidden">
       <Separator />
-      <div class="detail-frame-gutter py-3">
+      <div class="detail-frame-gutter grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 py-3">
+        <SaveButton type="section" id={data.section.jwId} name={courseName} />
         <SectionDetailPrimaryActions
           onOpenCalendar={openCalendarDialog}
           onOpenSubscribe={openSubscribeDialog}

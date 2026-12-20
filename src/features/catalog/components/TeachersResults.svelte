@@ -1,13 +1,14 @@
 <script lang="ts">
-import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import RecordCollection from "#lib/components/RecordCollection.svelte";
 import RecordLinkCard from "#lib/components/RecordLinkCard.svelte";
 import RecordMetadata from "#lib/components/RecordMetadata.svelte";
+import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import {
   catalogLocalizedDisplayName,
   catalogPrimaryName as primaryName,
 } from "@/features/catalog/lib/catalog-list-display";
+import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import { page as routePage } from "$app/state";
 import CatalogColumnFilter from "./CatalogColumnFilter.svelte";
 import CatalogEntityName from "./CatalogEntityName.svelte";
@@ -18,6 +19,7 @@ import type {
   TeacherListLabels,
   TeacherListRow,
 } from "./catalog-teacher-list-types";
+import DirectoryEmpty from "./DirectoryEmpty.svelte";
 
 interface Props {
   commonLabels: TeacherListCommonLabels;
@@ -35,18 +37,20 @@ const showEmailColumn = $derived(Boolean(columnFilters.email));
 function teacherSectionsHref(teacher: TeacherListRow) {
   return `/catalog/teachers/${teacher.id}/sections`;
 }
+const shellCopy = getShellCopy();
 </script>
 
 <RecordCollection
   rows={teachers}
   rowKey={(teacher) => teacher.id}
   label={teacherLabels.title}
-  columns={4 + Number(showTitleColumn) + Number(showEmailColumn)}
+  columns={5 + Number(showTitleColumn) + Number(showEmailColumn)}
 >
   {#snippet empty()}
-    <CollectionEmpty title={teacherLabels.noTeachersFound} description={teacherLabels.emptyDescription} />
+    <DirectoryEmpty title={teacherLabels.noTeachersFound} description={teacherLabels.emptyDescription} />
   {/snippet}
   {#snippet card(teacher)}
+    <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center">
     <RecordLinkCard
       href={`/catalog/teachers/${teacher.id}`}
       name={catalogLocalizedDisplayName(teacher, locale)}
@@ -67,6 +71,8 @@ function teacherSectionsHref(teacher: TeacherListRow) {
         <span class="record-meta wrap-anywhere">{teacher.email}</span>
       {/if}
     </RecordLinkCard>
+      <SaveButton compact type="teacher" id={teacher.id} name={primaryName(teacher) || teacher.code || String(teacher.id)} />
+    </div>
   {/snippet}
   {#snippet header()}
     <thead>
@@ -81,6 +87,7 @@ function teacherSectionsHref(teacher: TeacherListRow) {
           <th scope="col"><CatalogColumnFilter {...columnFilters.email} idPrefix="desktop-teacher-email" /></th>
         {/if}
         <th scope="col" class="pl-8"><CatalogColumnFilter {...columnFilters.sections} idPrefix="desktop-teacher-sections" /></th>
+        <th class="w-14 px-1! text-center" scope="col">{shellCopy().shell.directory.save}</th>
       </tr>
     </thead>
   {/snippet}
@@ -112,5 +119,6 @@ function teacherSectionsHref(teacher: TeacherListRow) {
         <span class="ps-8">0</span>
       {/if}
     </td>
+    <td class="px-1! text-center"><SaveButton compact type="teacher" id={teacher.id} name={primaryName(teacher) || teacher.code || String(teacher.id)} /></td>
   {/snippet}
 </RecordCollection>

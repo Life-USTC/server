@@ -7,6 +7,8 @@
  */
 export const INTERNAL_ROUTE_PREFIX = "/_internal";
 
+export const SAVED_STATES_PATH = `${INTERNAL_ROUTE_PREFIX}/saved-items/states`;
+
 export const SHELL_BOOTSTRAP_PATH = `${INTERNAL_ROUTE_PREFIX}/shell-bootstrap`;
 
 /** Supplements public `/`, whose cached HTML omits the minute-by-minute board. */

@@ -1,26 +1,10 @@
 import { redirect } from "@sveltejs/kit";
 import { workspacePageActions } from "@/features/workspace/server/workspace-page-actions";
-import { loadSignedWorkspacePage } from "@/features/workspace/server/workspace-page-load";
-import { buildSignInPageUrl } from "@/lib/auth/auth-routing";
-import type { Actions, PageServerLoad } from "./$types";
+import { legacyCollectionHref } from "@/lib/navigation/directory";
+import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async (event) => {
-  await event.parent();
+export const load: PageServerLoad = ({ url }) =>
+  redirect(308, legacyCollectionHref(url));
 
-  if (!event.locals.authUser?.id) {
-    throw redirect(
-      303,
-      buildSignInPageUrl(`${event.url.pathname}${event.url.search}`),
-    );
-  }
-
-  return loadSignedWorkspacePage({
-    locals: event.locals,
-    request: event.request,
-    tab: "subscriptions",
-    url: event.url,
-    userId: event.locals.authUser.id,
-  });
-};
-
-export const actions: Actions = workspacePageActions;
+// Retain the original POST actions for already-open clients.
+export const actions = workspacePageActions;

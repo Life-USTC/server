@@ -157,7 +157,7 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
       expect(markup).toContain("Name unconfirmed (fixture-young-organizer-z)");
       const organizationLinks = Array.from(
         (markup ?? "").matchAll(
-          /href="\/catalog\/young-events\/organizers\/school%3A(fixture-young-[^"]+)"/g,
+          /href="\/catalog\/young-organizers\/school%3A(fixture-young-[^"]+)"/g,
         ),
         ([, sourceId]) => sourceId,
       );

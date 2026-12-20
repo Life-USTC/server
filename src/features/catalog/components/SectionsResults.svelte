@@ -1,9 +1,9 @@
 <script lang="ts">
-import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
 import ModelIcon from "#lib/components/ModelIcon.svelte";
 import RecordCollection from "#lib/components/RecordCollection.svelte";
 import RecordMetadata from "#lib/components/RecordMetadata.svelte";
+import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
 import TruncatedCode from "#lib/components/TruncatedCode.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import * as Item from "#lib/components/ui/item/index.js";
@@ -12,6 +12,7 @@ import {
   catalogPrimaryName as primaryName,
   sectionCreditLabel,
 } from "@/features/catalog/lib/catalog-list-display";
+import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { page as routePage } from "$app/state";
 import CatalogColumnFilter from "./CatalogColumnFilter.svelte";
@@ -22,8 +23,10 @@ import type {
   SectionListLabels,
   SectionListRow,
 } from "./catalog-section-list-types";
+import DirectoryEmpty from "./DirectoryEmpty.svelte";
 
 interface Props {
+  actions?: import("svelte").Snippet<[number]>;
   columnFilters: Record<string, CatalogColumnFilterProps>;
   rows: SectionListRow[];
   filters: SectionListFilters;
@@ -31,8 +34,14 @@ interface Props {
   sectionLabels: SectionListLabels;
 }
 
-let { columnFilters, rows, filters, description, sectionLabels }: Props =
-  $props();
+let {
+  actions,
+  columnFilters,
+  rows,
+  filters,
+  description,
+  sectionLabels,
+}: Props = $props();
 
 const locale = $derived(routePage.data.locale ?? "zh-cn");
 
@@ -50,20 +59,22 @@ function sortDirection(key: string) {
   if (filters.sort === key)
     return filters.order === "desc" ? "descending" : "ascending";
 }
+const shellCopy = getShellCopy();
 </script>
 
 <RecordCollection
   {rows}
   rowKey={(section) => section.jwId}
   label={sectionLabels.title}
-  columns={7}
+  columns={8}
   tableClass="table-fixed"
 >
   {#snippet empty()}
-    <CollectionEmpty title={sectionLabels.noSectionsFound} {description} />
+    <DirectoryEmpty title={sectionLabels.noSectionsFound} {description} />
   {/snippet}
   {#snippet card(section)}
     {@const sectionHref = `/catalog/sections/${section.jwId}`}
+    <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center">
     <MobileListCard href={sectionHref}>
       <Item.Content class="min-w-0">
         <Item.Title class="block line-clamp-none"><ModelIcon model="section" />{primaryName(section.course) || section.code}</Item.Title>
@@ -74,6 +85,8 @@ function sortDirection(key: string) {
         <RecordMetadata values={[sectionCreditLabel(section.credits, sectionLabels), `${sectionLabels.capacity}: ${capacity(section)}`]} />
       </Item.Content>
     </MobileListCard>
+      <div class="flex flex-wrap items-center justify-end">{@render actions?.(Number(section.jwId))}<SaveButton compact type="section" id={section.jwId} name={primaryName(section.course) || section.code} /></div>
+    </div>
   {/snippet}
   {#snippet header()}
     <colgroup>
@@ -84,6 +97,7 @@ function sortDirection(key: string) {
       <col class="w-20" />
       <col class="w-24" />
       <col class="w-28" />
+      <col class={actions ? "w-48" : "w-14"} />
     </colgroup>
     <thead>
       <tr>
@@ -94,6 +108,7 @@ function sortDirection(key: string) {
         <th scope="col" class="w-20" aria-sort={sortDirection("credits")}><CatalogColumnFilter {...columnFilters.credits} idPrefix="desktop-section-credits" /></th>
         <th scope="col" class="w-24" aria-sort={sortDirection("capacity")}><CatalogColumnFilter {...columnFilters.capacity} idPrefix="desktop-section-capacity" /></th>
         <th scope="col" class="w-28" aria-sort={sortDirection("campus")}><CatalogColumnFilter {...columnFilters.campus} idPrefix="desktop-section-campus" /></th>
+        <th class="px-1! text-center" scope="col">{actions ? shellCopy().shell.directory.joined : shellCopy().shell.directory.save}</th>
       </tr>
     </thead>
   {/snippet}
@@ -109,5 +124,6 @@ function sortDirection(key: string) {
     <td class="tabular-nums">{section.credits ?? "-"}</td>
     <td class="tabular-nums">{capacity(section)}</td>
     <td>{primaryName(section.campus) || "-"}</td>
+    <td class="px-1! text-center"><div class="flex flex-wrap items-center justify-end">{@render actions?.(Number(section.jwId))}<SaveButton compact type="section" id={section.jwId} name={primaryName(section.course) || section.code} /></div></td>
   {/snippet}
 </RecordCollection>

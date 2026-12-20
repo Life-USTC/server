@@ -1,7 +1,7 @@
 <script lang="ts">
-import BookmarkCheckIcon from "@lucide/svelte/icons/bookmark-check";
-import BookmarkPlusIcon from "@lucide/svelte/icons/bookmark-plus";
 import CalendarIcon from "@lucide/svelte/icons/calendar";
+import CalendarCheckIcon from "@lucide/svelte/icons/calendar-check";
+import CalendarPlusIcon from "@lucide/svelte/icons/calendar-plus";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import type { SectionSubscriptionCopy } from "@/features/section-detail/server/section-detail-page-copy";
@@ -36,7 +36,7 @@ export let viewer: {
     <form class={stretched ? "w-full" : undefined} method="GET">
       <input name="subscribe" type="hidden" value="1" />
       <Button
-        icon={viewer.isSubscribed ? BookmarkCheckIcon : BookmarkPlusIcon}
+        icon={viewer.isSubscribed ? CalendarCheckIcon : CalendarPlusIcon}
         variant={viewer.isSubscribed ? "secondary" : "default"}
         class={stretched ? "w-full whitespace-normal" : "max-w-full whitespace-normal"}
         aria-haspopup="dialog"

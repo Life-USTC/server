@@ -6,10 +6,9 @@ import FilterSubmit from "#lib/components/FilterSubmit.svelte";
 import FilterToolbar from "#lib/components/FilterToolbar.svelte";
 import SearchField from "#lib/components/SearchField.svelte";
 import TableFilterFields from "#lib/components/TableFilterFields.svelte";
-import type { TableFilterField } from "@/lib/table-filters";
+import { invalidTableRange, type TableFilterField } from "@/lib/table-filters";
 import type { WorkspaceCommonCopy } from "../lib/workspace-controller-types";
 import {
-  invalidWorkspaceRange,
   withoutWorkspaceFilter,
   workspaceFilterChips,
 } from "../lib/workspace-filter-state";
@@ -42,7 +41,7 @@ const searchKey = $derived(searchField?.name ?? "title");
 const draft = $derived(pending ?? applied);
 const conditions = $derived(fields.filter((field) => field.name !== searchKey));
 const active = $derived(workspaceFilterChips(fields, applied, copy, remove));
-const invalid = $derived(invalidWorkspaceRange(conditions, draft));
+const invalid = $derived(invalidTableRange(conditions, draft));
 
 onMount(() => {
   ready = true;

@@ -3,14 +3,17 @@ import type { Snippet } from "svelte";
 import BrowseFilters from "#lib/components/BrowseFilters.svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
+import DirectoryTabs from "#lib/components/DirectoryTabs.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
 import ModelIcon from "#lib/components/ModelIcon.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
+import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
 import TableFilterFields from "#lib/components/TableFilterFields.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
+import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import { publicSearchAliases } from "@/features/search/lib/public-search";
 import type {
   YoungEventSummary,
@@ -120,6 +123,7 @@ function eventTime(event: YoungEventSummary) {
     (event.isActive ? youngCopy.unknownTime : youngCopy.unknownValue)
   );
 }
+const shell = getShellCopy();
 </script>
 
 {#snippet metaBadges(event: YoungEventSummary)}
@@ -189,6 +193,7 @@ function eventTime(event: YoungEventSummary) {
         <th scope="col">{@render columnFilter(youngCopy.location, ["location"])}</th>
         <th scope="col">{@render columnFilter(youngCopy.capacity, ["capacity", "appliedCount"])}</th>
         <th scope="col">{@render columnFilter(youngCopy.status, ["status"])}</th>
+        <th scope="col" class="w-14">{shell().shell.directory.save}</th>
       </tr>
     </thead>
     <tbody>
@@ -208,15 +213,17 @@ function eventTime(event: YoungEventSummary) {
             {/if}
           </td>
           <td>{@render statusBadge(event)}</td>
+          <td><SaveButton compact type="event" id={event.youngId} name={event.name} /></td>
         </tr>
       {:else}
-        <tr><td colspan={5}>{@render empty()}</td></tr>
+        <tr><td colspan={6}>{@render empty()}</td></tr>
       {/each}
     </tbody>
   </Table>
 {/snippet}
 
 <CollectionPage {header} footer={endless.hasMore ? paginationFooter : undefined} title={youngCopy.title}>
+  {#snippet before()}{#if appPage.url.pathname === "/catalog/young-events"}<DirectoryTabs />{/if}{/snippet}
   {#snippet belowTitle()}
     {@render description()}
   {/snippet}
@@ -257,7 +264,7 @@ function eventTime(event: YoungEventSummary) {
             <Item.Group rows role="list">
               {#each group.events as event (event.youngId)}
                 <div role="listitem">
-                  <MobileListCard href={youngDetailHref(event.youngId)}>
+                  <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center"><MobileListCard href={youngDetailHref(event.youngId)}>
                     <Item.Content class="min-w-0 gap-1.5">
                       <div class="flex flex-wrap items-start gap-2">
                         <Item.Title class="block min-w-32 flex-1 line-clamp-none"><ModelIcon model="activity" />{event.name}</Item.Title>
@@ -269,7 +276,7 @@ function eventTime(event: YoungEventSummary) {
                       </p>
                       {@render metaBadges(event)}
                     </Item.Content>
-                  </MobileListCard>
+                  </MobileListCard><SaveButton compact type="event" id={event.youngId} name={event.name} /></div>
                 </div>
               {/each}
             </Item.Group>

@@ -26,6 +26,9 @@ import {
   getLocalStorageItem,
   setLocalStorageItem,
 } from "@/lib/browser/local-storage";
+import { directoryHref } from "@/lib/navigation/directory";
+import { goto } from "$app/navigation";
+import { page } from "$app/state";
 import { filterLinkGroups, linkTableFields } from "../lib/link-table-filters";
 import CatalogLinkVisitAction from "./CatalogLinkVisitAction.svelte";
 import LinkPinFeedback from "./LinkPinFeedback.svelte";
@@ -51,17 +54,30 @@ const viewStorageKey = "life-ustc-catalog-links-view";
 const viewItemClass =
   "button-touch-target inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-checked:bg-background data-checked:text-foreground data-checked:shadow-xs @max-[13rem]/links:flex-1 @max-[13rem]/links:justify-center @max-[13rem]/links:px-1 @max-[13rem]/links:[&>svg]:hidden";
 let view = $state<"grid" | "list">("grid");
-let draft = $state<Record<string, string>>({});
-let applied = $state<Record<string, string>>({});
+const current = $derived(page.shallow?.url ?? page.url);
+const pinnedOnly = $derived(current.searchParams.get("list") === "pinned");
 let filterOpen = $state(false);
 const personal = $derived(Boolean(pins));
 const filterFields = $derived(
   linkTableFields(workspaceCopy.linkHub, common.tableFilters, personal),
 );
 const fields = $derived([...filterFields.columns, ...filterFields.extras]);
+const keys = $derived([
+  "search",
+  ...fields.flatMap(({ name, type }) =>
+    type === "number" ? [name, `${name}Op`, `${name}Max`] : [name],
+  ),
+]);
+// Loading personal column definitions must not discard a draft in progress.
+const query = $derived(current.search);
+const applied = $derived(Object.fromEntries(new URLSearchParams(query)));
+let draft = $derived({ ...applied });
+const visibleLinks = $derived(pins?.apply(links) ?? links);
 const groups = $derived(
   groupCatalogLinks(
-    pins?.apply(links) ?? links,
+    pinnedOnly
+      ? visibleLinks.filter((link) => pins && link.isPinned)
+      : visibleLinks,
     applied.search ?? "",
     workspaceCopy.linkHub.groups,
   ),
@@ -82,16 +98,24 @@ function change(patch: Record<string, string>) {
   draft = { ...draft, ...patch };
 }
 
+function navigate(values: Record<string, string>) {
+  const next = directoryHref(
+    current,
+    Object.fromEntries(keys.map((key) => [key, values[key] ?? null])),
+  );
+  // Filtering the already-loaded list must preserve an open pin error and viewer.
+  void goto(next, { shallow: true, state: page.state });
+  filterOpen = false;
+}
+
 function apply(event: SubmitEvent) {
   event.preventDefault();
-  applied = { ...draft };
-  filterOpen = false;
+  navigate(draft);
 }
 
 function reset() {
   draft = {};
-  applied = {};
-  filterOpen = false;
+  navigate({});
 }
 
 function changeView(value: string | null) {

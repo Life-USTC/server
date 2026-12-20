@@ -10,6 +10,7 @@ const PUBLIC_PATHS = new Set([
   "/catalog/teachers",
   "/catalog/links",
   "/catalog/rooms",
+  "/catalog/young-organizers",
   "/search",
   "/news",
   "/news/sources",
@@ -54,6 +55,7 @@ export function isPublicNavigationPath(pathname: string) {
     /^\/catalog\/young-events(?:\/(?:organizers(?:\/[^/]+)?|[^/]+))?$/.test(
       pathname,
     ) ||
+    /^\/catalog\/young-organizers\/[^/]+$/.test(pathname) ||
     /^\/news\/[^/]+$/.test(pathname) ||
     /^\/community\/users\/[^/]+$/.test(pathname) ||
     pathname.startsWith("/api/docs/")

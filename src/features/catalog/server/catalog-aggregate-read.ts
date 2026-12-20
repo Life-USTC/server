@@ -1,7 +1,7 @@
 import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { DEFAULT_LOCALE } from "@/i18n/config";
-import { getPrisma } from "@/lib/db/prisma";
+import { prisma } from "@/lib/db/prisma";
 import { pageTotalSql } from "@/lib/db/sql-page";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import {
@@ -10,6 +10,7 @@ import {
 } from "./catalog-table-query";
 
 type TableListInput = {
+  joinedSectionIds?: number[];
   filters: Record<string, string | number | number[] | null | undefined>;
   locale?: AppLocale;
   pagination: { page: number; pageSize: number };
@@ -22,6 +23,7 @@ export async function readAggregateFilteredCatalogRows<
   kind: CatalogTableKind,
   {
     filters: input,
+    joinedSectionIds,
     locale = DEFAULT_LOCALE,
     pagination: requested,
   }: TableListInput,
@@ -32,9 +34,12 @@ export async function readAggregateFilteredCatalogRows<
       .filter(([, value]) => value != null)
       .map(([key, value]) => [key, String(value)]),
   );
-  const { id, from, where, orderBy } = buildCatalogTableQuery(kind, filters);
+  const { id, from, where, orderBy } = buildCatalogTableQuery(
+    kind,
+    filters,
+    joinedSectionIds,
+  );
   const pagination = normalizePagination(requested);
-  const prisma = getPrisma(locale);
   const eligible = Prisma.sql`FROM ${from} WHERE ${where}`;
   const total = pageTotalSql(
     pagination,

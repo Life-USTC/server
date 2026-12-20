@@ -11,6 +11,7 @@ import AppTopbar from "#lib/components/shell/AppTopbar.svelte";
 import {
   loadStoredThemeMode,
   provideContentStatus,
+  provideShellCopy,
   provideShellTheme,
   setStoredThemeMode,
 } from "#lib/components/shell/app-shell-actions.js";
@@ -41,10 +42,16 @@ import {
   type ShellViewerState,
 } from "#lib/shell/shell-viewer.js";
 import { cn } from "#lib/utils.js";
+import {
+  createSavedControls,
+  provideSavedControls,
+} from "@/features/saved-items/lib/saved-controls";
 import GlobalSearchDialog from "@/features/search/components/GlobalSearchDialog.svelte";
 import { afterNavigate, goto } from "$app/navigation";
 import { navigating, page as routePage } from "$app/state";
+import DirectoryReturn from "./DirectoryReturn.svelte";
 import { legacyDetailDestination } from "./detail-navigation";
+import LocalNavigation from "./LocalNavigation.svelte";
 import MobilePrimaryNavigation from "./MobilePrimaryNavigation.svelte";
 import { isShellLinkActive, isShellLinkAncestor } from "./navigation";
 import { buildSidebarNavigation } from "./navigation-scopes";
@@ -101,6 +108,10 @@ let { data, children }: Props = $props();
 
 let themeMode: ThemeMode = $state("system");
 provideContentStatus(() => data.copy.contentStatus);
+provideShellCopy(() => data.copy);
+provideSavedControls(
+  createSavedControls(() => resolveClientShell("goto", true)),
+);
 provideShellTheme({
   get mode() {
     return themeMode;
@@ -239,6 +250,16 @@ async function resolveClientShell(
       return;
     }
     lastShellRead = Date.now();
+    if (
+      routePage.data.directoryOwner &&
+      routePage.data.directoryOwner !== bootstrap.viewer?.id
+    ) {
+      // Do not apply a new account to HTML, actions or rows from another session.
+      viewerLoading = true;
+      viewerUser = null;
+      window.location.reload();
+      return;
+    }
     if (viewerUser?.id !== bootstrap.viewer?.id) closeMenus();
     viewerUser = bootstrap.viewer;
     workspaceNavigation = bootstrap.navigation;
@@ -285,9 +306,9 @@ function refreshVisibleShell() {
   if (
     shellMounted &&
     document.visibilityState === "visible" &&
-    data.resolveViewerOnClient &&
     !shellBootstrapAbortController &&
-    Date.now() - lastShellRead > 30_000
+    (routePage.data.directoryOwner ||
+      (data.resolveViewerOnClient && Date.now() - lastShellRead > 30_000))
   ) {
     void resolveClientShell("goto", true);
   }
@@ -319,6 +340,7 @@ afterNavigate(({ from, to, type, shallow }) => {
   globalSearchOpen = false;
   void resolveClientShell(type);
   if (
+    type === "popstate" ||
     to.url.hash ||
     (from.url.pathname === to.url.pathname && from.url.search === to.url.search)
   ) {
@@ -448,6 +470,8 @@ let globalSearchShortcutLabel = $derived(
 {#snippet topbar()}
   <AppTopbar
     {closeMenus}
+    breadcrumbs={navigation.breadcrumbs}
+    peers={navigation.peers}
     copy={data.copy}
     focused={focusedShell}
     {globalSearchShortcutLabel}
@@ -510,7 +534,6 @@ let globalSearchShortcutLabel = $derived(
         {isActiveLink}
         {isAncestorLink}
         groups={navigation.sidebar}
-        backHref={navigation.backHref}
       />
 
       <svelte:element
@@ -528,6 +551,12 @@ let globalSearchShortcutLabel = $derived(
         )}
       >
         {@render topbar()}
+        <DirectoryReturn viewerId={viewerOwnerId} scrollContainer={contentScrollContainer} />
+        {#if navigation.local.length > 0}
+          <div class="shrink-0 px-4 sm:px-5 lg:px-6">
+            <LocalNavigation links={navigation.local} label={navigation.breadcrumbs[1].label} />
+          </div>
+        {/if}
 
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -- the desktop content region is the keyboard_scrollable viewport -->
         <div
@@ -553,13 +582,16 @@ let globalSearchShortcutLabel = $derived(
                   : "page-top-inset px-4 pb-4 sm:px-5 lg:px-6",
             )}
           >
-            {@render children?.()}
+            {#if !routePage.data.directoryOwner || routePage.data.directoryOwner === viewerOwnerId}
+              {@render children?.()}
+            {/if}
           </div>
         </div>
       </svelte:element>
     </div>
 
     <MobilePrimaryNavigation
+      activeArea={navigation.activeArea}
       links={primaryLinks}
       pathname={routePage.url.pathname}
       label={data.copy.shell.primaryNavigation}

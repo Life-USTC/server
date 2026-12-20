@@ -3,9 +3,11 @@ import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
 import LayoutGrid from "@lucide/svelte/icons/layout-grid";
 import LinkIcon from "@lucide/svelte/icons/link";
 import SearchIcon from "@lucide/svelte/icons/search";
+import StarIcon from "@lucide/svelte/icons/star";
 import type { Snippet } from "svelte";
 import { onMount } from "svelte";
 import { latestRead } from "#lib/browser/latest-read.svelte.js";
+import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
@@ -28,6 +30,11 @@ import {
   getLocalStorageItem,
   setLocalStorageItem,
 } from "@/lib/browser/local-storage";
+import {
+  joinedSectionsPath,
+  savedSearchPath,
+  trackedEventsPath,
+} from "@/lib/navigation/directory";
 import HomeGuestPanel from "./HomeGuestPanel.svelte";
 import HomeLayoutEditor from "./HomeLayoutEditor.svelte";
 import HomeSection from "./HomeSection.svelte";
@@ -43,6 +50,20 @@ let {
 } = $props();
 
 const shellViewer = getShellViewer();
+const shellCopy = getShellCopy();
+const personalLinks = $derived([
+  {
+    href: joinedSectionsPath,
+    icon: modelIcons.section,
+    label: shellCopy().nav.subscriptions,
+  },
+  {
+    href: trackedEventsPath,
+    icon: modelIcons.activity,
+    label: shellCopy().nav.activityFavorites,
+  },
+  { href: savedSearchPath, icon: StarIcon, label: shellCopy().nav.saved },
+]);
 const ownerId = $derived($shellViewer.viewer?.id);
 const locale = $derived(data.locale);
 let attempt = $state(0);
@@ -172,6 +193,16 @@ function applyLayout(next: HomeTile[] | null) {
     </div>
   </header>
 
+  {#if ownerId}
+    <nav aria-label={shellCopy().shell.directory.shortcuts} class="grid grid-cols-3 gap-2 sm:gap-4" data-home-shortcuts>
+      {#each personalLinks as link (link.href)}
+        <a href={link.href} class="flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-lg border bg-card px-1 py-2 text-center text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring sm:gap-2 max-[380px]:flex-col">
+          <link.icon class="size-4 shrink-0 text-primary-text" aria-hidden="true"/>
+          <span class="text-balance [overflow-wrap:anywhere]">{link.label}</span>
+        </a>
+      {/each}
+    </nav>
+  {/if}
   {#if editing}
     <HomeLayoutEditor {custom} {panelNames} labels={pub.layout} {applyLayout} />
   {/if}

@@ -161,7 +161,10 @@ test("switching from todos to homework keeps the right filters and editor after 
   await page.getByRole("searchbox", { name: "Search titles" }).fill("Draft");
   const menu = page.getByRole("button", { name: "Menu", exact: true });
   if (isMobile) await menu.tap();
-  await page.getByRole("link", { name: "Homework", exact: true }).click();
+  await page
+    .locator("[data-shell-navigation]")
+    .getByRole("link", { name: "Homework", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/workspace\/homeworks/);
   await expect(page.getByRole("searchbox")).toHaveValue("");
   await expect(

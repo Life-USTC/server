@@ -9,6 +9,9 @@ import {
 } from "@/lib/components/shell/layout-shell";
 import type { LayoutCopy } from "@/lib/shell/layout-server-data";
 
+export const [getShellCopy, provideShellCopy] =
+  createContext<() => LayoutCopy>();
+
 export const [getContentStatus, provideContentStatus] =
   createContext<() => LayoutCopy["contentStatus"]>();
 

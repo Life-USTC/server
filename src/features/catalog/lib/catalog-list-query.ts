@@ -1,3 +1,5 @@
+import { subscriptionKinds } from "@/features/subscriptions/lib/subscription-kinds";
+
 export const CATALOG_MAX_PAGE = 100;
 /** Web collections can scroll beyond the catalog API page window. */
 export const CATALOG_WEB_MAX_PAGE = 100_000;
@@ -27,6 +29,9 @@ const SECTION_ID_KEYS = [
   "departmentId",
   "educationLevelId",
   "semesterId",
+  "semesterJwId",
+  "courseJwId",
+  "teacherId",
 ] as const;
 const SECTION_TEXT_KEYS = [
   "courseName",
@@ -206,7 +211,9 @@ export function normalizeCatalogListQuery(
   setNormalized(
     normalized,
     "search",
-    boundedSearch(searchParams.get("search")),
+    pathname === "/catalog/teachers"
+      ? boundedText(searchParams.get("search"), CATALOG_SEARCH_MAX_LENGTH)
+      : boundedSearch(searchParams.get("search")),
   );
 
   const idKeys =
@@ -249,6 +256,47 @@ export function normalizeCatalogListQuery(
     }
   }
 
+  const list = searchParams.get("list");
+  if (
+    list === "saved" ||
+    (list === "joined" && pathname === "/catalog/sections")
+  ) {
+    normalized.set("list", list);
+  }
+  if (pathname === "/catalog/sections") {
+    if (list === "joined") {
+      const selected = searchParams.get("kind")?.split(",");
+      const kinds = subscriptionKinds.filter((kind) =>
+        selected?.includes(kind),
+      );
+      if (kinds.length) normalized.set("kind", kinds.join(","));
+    }
+    const group = searchParams.get("groupBy");
+    if (
+      group === "teacher" ||
+      group === "semester" ||
+      (list === "joined" && group === "flat")
+    )
+      normalized.set("groupBy", group);
+    if (searchParams.get("noSemester") === "1")
+      normalized.set("noSemester", "1");
+  }
+  if (pathname === "/catalog/teachers") {
+    // All related predicates must be satisfied by one and the same section.
+    const source = new URLSearchParams();
+    for (const [key, value] of searchParams) {
+      if (key.startsWith("sections."))
+        source.set(key.slice("sections.".length), value);
+    }
+    if (source.get("any") === "1") normalized.set("sections.any", "1");
+    for (const [key, value] of normalizeCatalogListQuery(
+      "/catalog/sections",
+      source,
+    )) {
+      if (!["page", "sort", "order", "groupBy"].includes(key))
+        normalized.set(`sections.${key}`, value);
+    }
+  }
   normalized.sort();
   return normalized;
 }

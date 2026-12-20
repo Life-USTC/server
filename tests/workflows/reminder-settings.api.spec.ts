@@ -153,6 +153,7 @@ test("a private reminder has one occurrence across retries and simultaneous inbo
     expect(pending.data).toContainEqual(
       expect.objectContaining({
         kind: "recurring",
+        href: "/workspace/reminders",
         title: spec.text,
         readAt: null,
       }),

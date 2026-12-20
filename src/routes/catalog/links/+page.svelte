@@ -1,6 +1,7 @@
 <script lang="ts">
 import { latestRead } from "#lib/browser/latest-read.svelte.js";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
+import DirectoryTabs from "#lib/components/DirectoryTabs.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import type { CatalogLinkPreferences } from "@/features/catalog-links/lib/catalog-links";
@@ -56,6 +57,7 @@ function retry() {
   panel={false}
   title={copy.nav.links.title}
 >
+  {#snippet before()}<DirectoryTabs />{/snippet}
   {#if preferences.value === "stale"}
     <LinkPinFeedback copy={copy.linkHub} stale />
   {:else if $shellViewer.status === "error" || preferences.value === null}

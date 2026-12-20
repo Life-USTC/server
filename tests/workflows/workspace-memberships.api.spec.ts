@@ -46,6 +46,8 @@ test("signed workspace reads membership once for the page, homework and navigati
       "/workspace/calendar?calendarSemester=1",
       "/workspace/homeworks",
       "/workspace/subscriptions",
+      "/catalog/sections?list=joined&groupBy=teacher",
+      "/catalog/sections?list=joined&groupBy=flat&kind=regular",
       "/workspace/exams",
       "/api/workspace/calendar/events?dateFrom=2026-04-27&dateTo=2026-05-06",
       "/api/workspace/overview/actionable?atTime=2026-04-27T00:00:00Z",

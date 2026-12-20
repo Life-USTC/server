@@ -12,6 +12,7 @@ import {
   publicationListHref,
   publicationReturnHref,
 } from "@/features/publications/lib/publication-page-navigation";
+import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import { page } from "$app/state";
 import type { PageServerData } from "../../../routes/news/[id]/$types";
 import PublicationBody from "./PublicationBody.svelte";
@@ -70,6 +71,7 @@ const articleInformation = $derived(
   titleClass="[overflow-wrap:anywhere]"
   width="reading"
 >
+  {#snippet actions()}<SaveButton type="publication" id={publication.id} name={revision.title} />{/snippet}
   {#snippet belowTitle()}
     <div class="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
       <a class="min-w-0 hover:underline" href={`/news?source=${encodeURIComponent(publication.source.id)}`}>{publication.source.name}</a>

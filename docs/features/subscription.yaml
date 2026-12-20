@@ -458,7 +458,7 @@ capabilities:
       - User
     web:
       pages:
-      - /workspace/subscriptions
+      - /catalog/sections
       - /account/welcome
     graphql:
       mutations:
@@ -614,7 +614,7 @@ capabilities:
     auth: user
     web:
       pages:
-      - /workspace/subscriptions
+      - /catalog/sections
     rest:
       routes:
       - path: /api/workspace/subscriptions/{jwId}
