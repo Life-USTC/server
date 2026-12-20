@@ -4,7 +4,7 @@ import {
 } from "@/features/publications/server/publication-public-read-service";
 import { getRoomMapForValidatedCode } from "@/features/rooms/server/room-map-service";
 import { Prisma } from "@/generated/prisma/client";
-import { withUserDbContext } from "@/lib/db/prisma";
+import { withUserDbContext, withUserDbReadSnapshot } from "@/lib/db/prisma";
 import {
   buildSqlPageResponse,
   countedPageSql,
