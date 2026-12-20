@@ -42,7 +42,6 @@ export async function getMySubscribedSchedulesRoute(request: Request) {
           weekday: parsedQuery.weekday,
           startMinuteFrom: parsedQuery.startMinuteFrom,
           startMinuteTo: parsedQuery.startMinuteTo,
-          sectionContext: "rest",
         });
         if (span?.isTraced)
           span.setAttribute("workspace.schedules.count", rows.length);

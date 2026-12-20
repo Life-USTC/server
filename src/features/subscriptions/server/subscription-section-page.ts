@@ -1,48 +1,62 @@
-import {
-  sectionCatalogInclude,
-  sectionCompactInclude,
-} from "@/features/catalog/server/academic-query-includes";
-import type { Prisma } from "@/generated/prisma/client";
+import type { SectionCompactRecord } from "@/features/catalog/server/academic-summary-dto-mappers";
+import { Prisma } from "@/generated/prisma/client";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
-import { getPrisma, withUserDbContext } from "@/lib/db/prisma";
-import { paginatedQuery } from "@/lib/query-pagination";
-import { getSubscribedSectionIds } from "./subscription-read-model-shared";
+import { withUserDbContext } from "@/lib/db/prisma";
+import { countedPageSql, type PageRow } from "@/lib/db/sql-page";
+import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
+import type { SubscriptionKind } from "../lib/subscription-kind";
+import {
+  pageSectionsSql,
+  type RawSection,
+  restoreSection,
+  restoreSectionDates,
+} from "./subscription-section-display";
 
-const SUBSCRIBED_SECTION_ORDER_BY = [
-  { semester: { jwId: "desc" } },
-  { code: "asc" },
-  { jwId: "asc" },
-] satisfies Prisma.SectionOrderByWithRelationInput[];
+type Membership = {
+  kind: SubscriptionKind;
+  section: RawSection;
+  teachers: SectionCompactRecord["teachers"];
+};
 
-export async function listSubscribedSectionPage(
-  userId: string,
-  {
-    locale = DEFAULT_LOCALE,
-    pagination,
-  }: {
-    locale?: AppLocale;
-    pagination: {
-      page: number;
-      pageSize: number;
-    };
-  },
-) {
-  const sectionIds = await getSubscribedSectionIds(userId);
-  const prisma = getPrisma(locale);
-  const where = { id: { in: sectionIds } };
-  return paginatedQuery(
-    (skip, take) =>
-      prisma.section.findMany({
-        where,
-        include: sectionCatalogInclude,
-        orderBy: SUBSCRIBED_SECTION_ORDER_BY,
-        skip,
-        take,
-      }),
-    () => prisma.section.count({ where }),
-    pagination.page,
-    pagination.pageSize,
-  );
+const sectionOrder = Prisma.sql`p."termId" DESC, p.code, p."jwId"`;
+
+function membershipsSql(userId: string, semesterId?: number) {
+  return Prisma.sql`
+    SELECT sub.kind::text AS kind, sub."sectionId", s.code, s."jwId",
+           term."jwId" AS "termId", term."startDate", term."endDate"
+    FROM "UserSectionSubscription" sub
+    JOIN "Section" s ON s.id=sub."sectionId"
+    LEFT JOIN "Semester" term ON term.id=s."semesterId"
+    WHERE sub."userId"=${userId}
+      ${semesterId === undefined ? Prisma.empty : Prisma.sql`AND s."semesterId"=${semesterId}`}
+  `;
+}
+
+// Compact calendar rows include public teacher identity, never contact details.
+// GraphQL resolves teachers independently and doesn't need the extra lookup.
+const teachersSql = Prisma.sql`COALESCE((
+  SELECT jsonb_agg(jsonb_build_object(
+    'id', t.id, 'jwId', t."jwId", 'personId', t."personId", 'code', t.code,
+    'nameCn', t."nameCn", 'nameEn', t."nameEn"
+  ) ORDER BY t.id)
+  FROM "_SectionTeachers" st JOIN "Teacher" t ON t.id=st."B"
+  WHERE st."A"=p."sectionId"
+), '[]'::jsonb)`;
+
+function membershipDetailsSql(includeTeachers: boolean) {
+  return Prisma.sql`
+    , sections AS (${pageSectionsSql})
+    SELECT page_total.*, p.kind, s.section,
+      ${includeTeachers ? teachersSql : Prisma.sql`'[]'::jsonb`} AS teachers
+    FROM page_total
+    LEFT JOIN page_rows p ON true
+    LEFT JOIN sections s ON s.id=p."sectionId"
+    ORDER BY ${sectionOrder}
+  `;
+}
+
+function calendarMembership({ kind, section, teachers }: Membership) {
+  return { kind, section: { ...restoreSectionDates(section), teachers } };
 }
 
 type MembershipPageOptions = {
@@ -50,42 +64,80 @@ type MembershipPageOptions = {
   pagination: { page: number; pageSize: number };
 };
 
-function scopedMembershipPage<Include extends Prisma.SectionInclude>(
+async function membershipPage<T>(
   userId: string,
   { semesterId, pagination }: MembershipPageOptions,
-  include: Include,
+  includeTeachers: boolean,
+  project: (row: Membership) => T,
 ) {
-  const where = {
+  const page = normalizePagination(pagination);
+  const rows = await withUserDbContext(
     userId,
-    ...(semesterId === undefined ? {} : { section: { semesterId } }),
-  };
-  return withUserDbContext(userId, (tx) =>
-    paginatedQuery(
-      (skip, take) =>
-        tx.userSectionSubscription.findMany({
-          where,
-          select: { kind: true, section: { include } },
-          orderBy: SUBSCRIBED_SECTION_ORDER_BY.map((section) => ({ section })),
-          skip,
-          take,
-        }),
-      () => tx.userSectionSubscription.count({ where }),
-      pagination.page,
-      pagination.pageSize,
-    ),
+    (tx) =>
+      tx.$queryRaw<PageRow<Membership, "kind">[]>`
+      ${countedPageSql(membershipsSql(userId, semesterId), sectionOrder, page)}
+      ${membershipDetailsSql(includeTeachers)}
+    `,
+  );
+  const data = rows.flatMap((row) => (row.kind === null ? [] : [project(row)]));
+  return buildPaginatedResponse(
+    data,
+    page.page,
+    page.pageSize,
+    Number(rows[0].total),
   );
 }
 
 export function listSubscribedMembershipPage(
   userId: string,
-  options: Parameters<typeof listSubscribedSectionPage>[1],
+  options: MembershipPageOptions & { locale?: AppLocale },
 ) {
-  return scopedMembershipPage(userId, options, sectionCatalogInclude);
+  return membershipPage(userId, options, false, ({ kind, section }) => ({
+    kind,
+    section: restoreSection(section, options.locale ?? DEFAULT_LOCALE),
+  }));
 }
 
 export function listSubscribedCalendarSectionPage(
   userId: string,
   options: MembershipPageOptions,
 ) {
-  return scopedMembershipPage(userId, options, sectionCompactInclude);
+  return membershipPage(userId, options, true, calendarMembership);
+}
+
+// Full calendar reads and the five-section preview use the same order as
+// the paged list. A missing owner remains distinct from an empty collection.
+export async function readCalendarMemberships(userId: string, today?: string) {
+  const current =
+    today === undefined
+      ? Prisma.sql`true`
+      : Prisma.sql`
+    ("startDate" IS NULL OR "startDate" <= ${today}::date)
+    AND ("endDate" IS NULL OR "endDate" >= ${today}::date)
+  `;
+  const rows = await withUserDbContext(
+    userId,
+    (tx) =>
+      tx.$queryRaw<(PageRow<Membership, "kind"> & { currentTotal: bigint })[]>`
+      WITH memberships AS MATERIALIZED (${membershipsSql(userId)}),
+      page_rows AS MATERIALIZED (
+        SELECT p.* FROM memberships p WHERE ${current}
+        ORDER BY ${sectionOrder}
+        ${today === undefined ? Prisma.empty : Prisma.sql`LIMIT 5`}
+      ), page_total AS (
+        SELECT count(*) AS total, count(*) FILTER (WHERE ${current}) AS "currentTotal"
+        FROM memberships
+        HAVING EXISTS (SELECT FROM "User" WHERE id=${userId})
+      )
+      ${membershipDetailsSql(true)}
+    `,
+  );
+  if (!rows.length) return null;
+  return {
+    sectionCount: Number(rows[0].total),
+    currentSemesterSectionCount: Number(rows[0].currentTotal),
+    sections: rows.flatMap((row) =>
+      row.kind === null ? [] : [calendarMembership(row)],
+    ),
+  };
 }

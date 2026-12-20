@@ -32,6 +32,9 @@ requirements:
     - Each request reads the viewer's memberships once. Counts, badges and homework completion requirements use those roles.
     - The in-flight overview retains the roles it already read. The next request sees the committed change.
     - Historical subscriptions still count toward subscription totals. Retired sections stay out of calendar events.
+    - Each standalone subscription, assignment, exam or schedule list reads membership, selected
+      details and any filtered total in one database snapshot. A catalog edit committed with an
+      unsubscribe cannot appear under that removed membership. The next request sees the removal.
     - The snapshot stays on the server for that request. Independent workspace queries retain their own database contexts.
     - Navigation and the active tab use the same ordered semester list for that request.
 - id: subscription.calendar-link-recovery
@@ -257,6 +260,8 @@ requirements:
     - Failed additions leave no memberships and failed removals preserve both complete membership rows.
     - A successful response contains both committed Sections; losing that response leaves both rows committed.
     - Retrying reports zero additions and preserves existing membership rows and timestamps.
+    - The database reports accepted IDs in first-request order. Changed IDs follow the same order,
+      omit unchanged memberships and form an empty array on a no-op.
     - A concurrent catalog retirement is checked after acquiring the same ordered section locks as the
       importer. A committed retirement excludes the new match from counts and receipts, and rollback lets
       it through. Existing subscriptions keep their personal kind and remain removable after retirement.

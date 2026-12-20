@@ -50,6 +50,21 @@ test("signed workspace reads membership once for the page, homework and navigati
       "/api/workspace/calendar/events?dateFrom=2026-04-27&dateTo=2026-05-06",
       "/api/workspace/overview/actionable?atTime=2026-04-27T00:00:00Z",
       "/api/workspace/homeworks?pageSize=2",
+      "/api/workspace/exams?pageSize=2",
+      "/api/workspace/schedules?limit=2",
+      "/api/workspace/subscriptions/current",
+      {
+        query:
+          "{ workspace { subscribedSections(page:{pageSize:2}) { items { kind section { code } } pageInfo { total } } } }",
+      },
+      {
+        query:
+          "{ workspace { exams(page:{pageSize:2}) { items { id } pageInfo { total } } } }",
+      },
+      {
+        query:
+          "{ workspace { schedules(page:{pageSize:2}) { items { id } pageInfo { total } } } }",
+      },
       `/api/calendar-feeds/${userId}:${token}.ics`,
       {
         query:
@@ -433,6 +448,109 @@ test("an overview keeps homework roles, visible comments and tasks together acro
       [homework, other],
     ]);
     await db.query('DELETE FROM "Todo" WHERE id=$1', [task]);
+    await db.end();
+  }
+});
+
+test("subscribed lists never show catalog edits committed after an unsubscribe", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const signed = await request.post("/api/auth/sign-in/email", login);
+  await expect(signed).toBeOK();
+  const userId = (await signed.json()).user.id;
+  const db = new Client({ connectionString });
+  await db.connect();
+  try {
+    // Delay the first owner read after it takes a snapshot. Commit both
+    // changes together so no valid view can show the renamed course here.
+    await db.query(`
+      CREATE POLICY pause_membership ON "UserSectionSubscription"
+        AS RESTRICTIVE FOR SELECT TO life_ustc_runtime
+        USING ((SELECT true FROM pg_advisory_xact_lock(2385)));
+    `);
+    for (const [url, key] of [
+      ["/api/workspace/exams?pageSize=1", "data"],
+      ["/api/workspace/homeworks?pageSize=1", "data"],
+      ["/api/workspace/schedules?limit=1", "schedules"],
+      [`${subscriptions}/current`, "subscription"],
+    ]) {
+      const response = await request.get(url);
+      await expect(response).toBeOK();
+      const before = await response.json();
+      const all = key === "subscription";
+      const sectionId = all
+        ? before.subscription.sections[0].id
+        : before[key][0].sectionId;
+      const {
+        rows: [saved],
+      } = await db.query(
+        `SELECT sub.kind, sub."createdAt", c.id, c."nameCn"
+         FROM "UserSectionSubscription" sub
+         JOIN "Section" s ON s.id=sub."sectionId"
+         JOIN "Course" c ON c.id=s."courseId"
+         WHERE sub."userId"=$1 AND sub."sectionId"=$2`,
+        [userId, sectionId],
+      );
+      expect(saved).toBeDefined();
+      await db.query("SELECT pg_advisory_lock(2385)");
+      const reading = request.get(url);
+      try {
+        try {
+          await expect
+            .poll(
+              async () =>
+                (
+                  await db.query(
+                    `SELECT EXISTS(SELECT FROM pg_locks WHERE locktype='advisory'
+             AND NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid))) AS waiting`,
+                  )
+                ).rows[0].waiting,
+            )
+            .toBe(true);
+          const result = await db.query(
+            `WITH removed AS (
+               DELETE FROM "UserSectionSubscription" WHERE "userId"=$1 AND "sectionId"=$2 RETURNING 1
+             )
+             UPDATE "Course" SET "nameCn"='After removal' FROM removed WHERE id=$3`,
+            [userId, sectionId, saved.id],
+          );
+          expect(result.rowCount).toBe(1);
+        } finally {
+          await db.query("SELECT pg_advisory_unlock(2385)");
+        }
+        const page = await reading;
+        await expect(page).toBeOK();
+        expect.soft(await page.json(), url).toEqual(before);
+        const after = await request.get(url);
+        await expect(after).toBeOK();
+        const result = await after.json();
+        expect(
+          all ? result.subscription.sections : result[key],
+        ).not.toContainEqual(
+          expect.objectContaining(all ? { id: sectionId } : { sectionId }),
+        );
+      } finally {
+        await db.query(
+          `WITH restored AS (UPDATE "Course" SET "nameCn"=$1 WHERE id=$2)
+           INSERT INTO "UserSectionSubscription" ("userId","sectionId",kind,"createdAt")
+             VALUES ($3,$4,$5,$6) ON CONFLICT DO NOTHING`,
+          [
+            saved.nameCn,
+            saved.id,
+            userId,
+            sectionId,
+            saved.kind,
+            saved.createdAt,
+          ],
+        );
+      }
+    }
+  } finally {
+    await db.query(
+      'DROP POLICY IF EXISTS pause_membership ON "UserSectionSubscription"',
+    );
     await db.end();
   }
 });

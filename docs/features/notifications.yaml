@@ -63,8 +63,9 @@ requirements:
       sweep use the seasonal rules of their IANA regions even on a server without legacy zone links.
     - Nonexistent local times are skipped. A repeated local time triggers once at the first instant.
       A sweep or reader can recover an occurrence less than five minutes late. Older slots are skipped.
-    - Edits and pauses cancel pending deliveries for earlier versions. Inbox history lasts 30 days.
-      Deletion removes the rule and its history together.
+    - Edits and pauses cancel pending deliveries for earlier versions. Inbox history includes occurrences
+      at or before the read time and strictly less than 30 days old. Future occurrences cannot appear
+      in the bell or inbox or be marked read. Deletion removes the rule and its history together.
     - Agents need workspace.reminder read or write access for rules. Personal text in a combined inbox
       additionally requires the respective notification grant. Existing grants alone cannot expose this text.
 - id: notifications.channels
@@ -94,6 +95,8 @@ requirements:
     when: The owners read pages, filter unread items and acknowledge one item across supported transports.
     then:
     - The page, totals and bell agree on unexpired visible rows. Only the requested owner's read state changes.
+    - Retrying a visible activity, campus or personal acknowledgement preserves the first read time
+      and does not rewrite the record. Hidden, expired or foreign items return the missing-item response.
     - A failed inbox or delivery read rolls back its refresh, including activity revisions and cursors.
       The next successful read emits each pending notice once. Calendar rebuilds follow a successful commit.
     - An activity-only grant has no academic or task access. Read-only access cannot acknowledge a notification.

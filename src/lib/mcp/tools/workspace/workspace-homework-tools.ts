@@ -1,7 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
-import { withHomeworkItemState } from "@/features/homeworks/server/homework-item-state";
-import { listSubscribedHomeworks } from "@/features/subscriptions/server/subscription-read-model";
+import { listSubscribedHomeworkItems } from "@/features/subscriptions/server/subscription-homework-page";
 import {
   getUserId,
   jsonToolResult,
@@ -30,18 +29,13 @@ export function registerWorkspaceHomeworkTools(server: McpServer) {
     async ({ completed, limit, semesterId, locale, mode }, extra) => {
       const resolvedMode = resolveMcpMode(mode);
       const userId = getUserId(extra.http?.authInfo);
-      const homeworks = await listSubscribedHomeworks(userId, {
+      const homeworks = await listSubscribedHomeworkItems(userId, {
         locale,
         completed,
         limit,
         semesterId,
       });
-      const homeworkItems = await withHomeworkItemState(homeworks, userId);
-
-      return jsonToolResult(
-        { homeworks: homeworkItems },
-        { mode: resolvedMode },
-      );
+      return jsonToolResult({ homeworks }, { mode: resolvedMode });
     },
   );
 

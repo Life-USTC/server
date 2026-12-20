@@ -1,7 +1,4 @@
-export {
-  getUserCalendarSubscription,
-  getUserSectionSubscriptionStatusForSection,
-} from "./subscription-read-model";
+export { getUserCalendarSubscription } from "./subscription-read-model";
 export { resolveCalendarSubscriptionSections } from "./subscription-section-resolver";
 export {
   appendUserSectionSubscriptions,

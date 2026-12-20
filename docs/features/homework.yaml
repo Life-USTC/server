@@ -116,15 +116,16 @@ requirements:
     - Completion rows remain unchanged and every response is private, no-store.
 - id: homework.bounded-viewer-transaction
   category: behavior
-  rule: REST and GraphQL subscribed homework pages read the viewer's roles, completions, visible
-    comment counts and pagination total together. The viewer transaction uses at most five SQL
-    statements excluding BEGIN and COMMIT. Display relations load after commit.
+  rule: REST, GraphQL and MCP subscribed homework lists read the viewer's roles, completions,
+    visible comment counts, selected course details and any page total in one statement under
+    the viewer's database context. Only selected rows load display details.
   acceptance:
     given: A subscriber has homework with completion state, localized course context and distinct creation and update editors.
-    when: The restricted application role serves subscribed homework pages through REST and GraphQL.
+    when: The restricted application role serves subscribed homework through REST, GraphQL and MCP.
     then:
     - The bounded transaction retains the authenticated completion state and subscription kind.
-    - The REST response retains the localized course and editor identities. GraphQL can load the section without editor details.
+    - REST retains the localized course and editor identities. GraphQL loads the section without
+      editor details. MCP retains the description and excludes editor profiles.
     - GraphQL applies the semester, completion and inclusive date filters before pagination. Overdue teaching-assistant work is excluded only from the pending filter.
     - Full, partial and exhausted pages retain their filtered totals and stable ordering.
 - id: homework.single-delete-replay

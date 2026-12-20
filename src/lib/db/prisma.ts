@@ -112,7 +112,7 @@ export function withUserDbContext<T>(
   return runWithUserRlsContext(getBasePrisma(), userId, action);
 }
 
-/** A multi-query personal export must see the same owner and catalog
+/** A multi-query personal read must see the same owner and catalog
  * relations from the first read through its last child query. Keep the
  * normal application isolation level unchanged for writes and other reads. */
 export function withUserDbReadSnapshot<T>(

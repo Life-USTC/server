@@ -5,6 +5,7 @@ import { Prisma } from "@/generated/prisma/client";
 import type { NotificationCategory } from "@/lib/api/schemas/workspace-reminders";
 import { withUserDbContext } from "@/lib/db/prisma";
 import { afterUserDbCommit } from "@/lib/db/rls-context";
+import { countedPageSql, type PageRow } from "@/lib/db/sql-page";
 import {
   buildPaginatedResponse,
   normalizePagination,
@@ -12,6 +13,7 @@ import {
 } from "@/lib/pagination";
 import { campusReminders, savedSections } from "./campus-reminders";
 import { advanceCursors, pendingChanges } from "./notification-changes";
+import { acknowledgeNotification } from "./notification-receipt";
 import {
   channelPreference,
   refreshPersonalReminders,
@@ -119,7 +121,7 @@ export function unreadNotificationsSql(userId: string, now: Date) {
   ) THEN NULL ELSE ${storedUnreadSql(userId, now)} END`;
 }
 
-const campusCategory = Prisma.sql`CASE kind WHEN 'class_start' THEN 'class'
+const campusCategory = Prisma.sql`CASE n.kind WHEN 'class_start' THEN 'class'
   WHEN 'exam_start' THEN 'exam' WHEN 'homework_due' THEN 'homework'
   WHEN 'todo_due' THEN 'todo' ELSE 'changes' END`;
 
@@ -132,20 +134,32 @@ function inboxAllows(userId: string, category: Prisma.Sql) {
 
 function visibleCampus(userId: string) {
   return Prisma.sql`${inboxAllows(userId, campusCategory)} AND (
-    "coveredAt" IS NULL OR NOT ${inboxAllows(userId, Prisma.sql`'changes'`)}
+    n."coveredAt" IS NULL OR NOT ${inboxAllows(userId, Prisma.sql`'changes'`)}
   )`;
+}
+
+function activeNotice(now: Date) {
+  return Prisma.sql`(n."expiresAt" IS NULL OR n."expiresAt">${now})`;
+}
+
+const inboxHistory = Prisma.sql`interval '30 days'`;
+const deliveryHistory = Prisma.sql`interval '5 minutes'`;
+
+function visibleOccurrence(userId: string, now: Date) {
+  return Prisma.sql`n."createdAt"<=${now}
+    AND n."createdAt">${now}::timestamp-${inboxHistory}
+    AND ${inboxAllows(userId, Prisma.sql`'recurring'`)}`;
 }
 
 function storedUnreadSql(userId: string, now: Date) {
   return Prisma.sql`(
     (SELECT count(*) FROM public.visible_young_notifications(${now}::timestamp, true)
       WHERE ${inboxAllows(userId, Prisma.sql`'young'`)})
-    + (SELECT count(*) FROM "CampusNotification"
-      WHERE "userId"=${userId} AND "readAt" IS NULL AND ${visibleCampus(userId)}
-        AND ("expiresAt" IS NULL OR "expiresAt">${now}))
-    + (SELECT count(*) FROM "WorkspaceReminderOccurrence"
-      WHERE "userId"=${userId} AND "readAt" IS NULL AND "createdAt">${now}::timestamp-interval '30 days'
-        AND ${inboxAllows(userId, Prisma.sql`'recurring'`)})
+    + (SELECT count(*) FROM "CampusNotification" n
+      WHERE n."userId"=${userId} AND n."readAt" IS NULL
+        AND ${activeNotice(now)} AND ${visibleCampus(userId)})
+    + (SELECT count(*) FROM "WorkspaceReminderOccurrence" n
+      WHERE n."userId"=${userId} AND n."readAt" IS NULL AND ${visibleOccurrence(userId, now)})
   )`;
 }
 
@@ -274,10 +288,10 @@ async function readFeed(
   now: Date,
   qq?: QQFilter,
 ) {
-  const { page, pageSize, skip } = normalizePagination(input);
+  const pagination = normalizePagination(input);
   const unread = Boolean(input.unread || input.delivery);
   const deliveryWindow = input.delivery
-    ? Prisma.sql`AND ("expiresAt" IS NOT NULL OR "createdAt">${now}::timestamp-interval '24 hours')`
+    ? Prisma.sql`AND (n."expiresAt" IS NOT NULL OR n."createdAt">${now}::timestamp-interval '24 hours')`
     : Prisma.empty;
   const young = qq
     ? Prisma.sql`${qq.categories.includes("young")}`
@@ -293,35 +307,36 @@ async function readFeed(
   const personal = input.includePersonal
     ? Prisma.sql`
     UNION ALL
-    SELECT 'reminder:'||o.id,'recurring',o.text,'管理周期提醒','Manage recurring reminders',
-      '/workspace/notifications?view=recurring',NULL,NULL,o."reminderId"::text,o."createdAt",NULL,NULL,NULL,NULL,
-      o."createdAt",o."readAt",o."createdAt"+${input.delivery ? Prisma.sql`interval '5 minutes'` : Prisma.sql`interval '30 days'`},NULL
-    FROM "WorkspaceReminderOccurrence" o JOIN "WorkspaceReminder" r ON r.id=o."reminderId" AND r."userId"=o."userId"
-    WHERE o."userId"=${userId} AND o."createdAt"<=${now}
-      ${input.delivery || input.unread ? Prisma.sql`AND o."readAt" IS NULL` : Prisma.empty}
-      ${
+    SELECT 'reminder:'||n.id,'recurring',n.text,'管理周期提醒','Manage recurring reminders',
+      '/workspace/notifications?view=recurring',NULL,NULL,n."reminderId"::text,n."createdAt",NULL,NULL,NULL,NULL,
+      n."createdAt",n."readAt",n."createdAt"+${input.delivery ? deliveryHistory : inboxHistory},NULL
+    FROM "WorkspaceReminderOccurrence" n
+    ${input.delivery ? Prisma.sql`JOIN "WorkspaceReminder" r ON r.id=n."reminderId" AND r."userId"=n."userId"` : Prisma.empty}
+    WHERE n."userId"=${userId}
+      ${unread ? Prisma.sql`AND n."readAt" IS NULL` : Prisma.empty}
+      AND ${
         input.delivery
-          ? Prisma.sql`AND o.version=r.version AND NOT r.paused AND o."createdAt">${now}::timestamp-interval '5 minutes'`
-          : Prisma.sql`AND o."createdAt">${now}::timestamp-interval '30 days' AND ${inboxAllows(userId, Prisma.sql`'recurring'`)}`
+          ? Prisma.sql`n.version=r.version AND NOT r.paused AND n."createdAt"<=${now}
+              AND n."createdAt">${now}::timestamp-${deliveryHistory}`
+          : visibleOccurrence(userId, now)
       }
   `
     : Prisma.empty;
   // reminderKey records the stable school exam ID at creation. The QQ
   // adapter needs it to recognize pre-inbox receipts after a row rebuild.
-  const rows = await tx.$queryRaw<(InboxRow & { total: bigint })[]>`
-    WITH feed AS NOT MATERIALIZED (
+  const feed = Prisma.sql`
       SELECT id,kind,title,body,NULL::text AS "bodyEn",NULL::text AS href,"youngId","organizerId",
         NULL::text AS "sourceId",NULL::timestamp AS "startsAt",NULL::timestamp AS "endsAt",
         NULL::text AS location,NULL::text AS "roomCode",NULL::timestamp AS "coveredAt",
         "createdAt","readAt","expiresAt",NULL::text AS "examJwId"
-      FROM public.visible_young_notifications(${now}::timestamp, ${unread})
+      FROM public.visible_young_notifications(${now}::timestamp, ${unread}) n
       WHERE ${young} ${deliveryWindow}
       UNION ALL
       SELECT 'campus:'||n.id,n.kind,n.title,n.body,n."bodyEn",n.href,NULL,NULL,n."sourceId",
         n."startsAt",n."endsAt",n.location,n."roomCode",${qq && !qq.categories.includes("changes") ? Prisma.sql`NULL::timestamp` : Prisma.sql`n."coveredAt"`},n."createdAt",n."readAt",n."expiresAt",
         CASE WHEN n.kind='exam_start' THEN split_part(n."dedupeKey",':',2) END
       FROM "CampusNotification" n
-      WHERE n."userId"=${userId} AND (n."expiresAt" IS NULL OR n."expiresAt">${now})
+      WHERE n."userId"=${userId} AND ${activeNotice(now)}
         ${unread ? Prisma.sql`AND n."readAt" IS NULL` : Prisma.empty}
         ${deliveryWindow} ${categories}
         ${
@@ -331,21 +346,24 @@ async function readFeed(
             : Prisma.sql`AND ${visibleCampus(userId)}`
         }
       ${personal}
-    )
-    SELECT counted.total, n.id,n.kind,n.title,n.body,n."bodyEn",n.href,n."youngId",n."organizerId",n."sourceId",
-      CASE n.kind WHEN 'signup_open' THEN e."applyStartAt" WHEN 'signup_deadline' THEN e."applyEndAt"
-           ELSE coalesce(n."startsAt", e."startAt") END AS "startsAt",
-      CASE WHEN n.kind IN ('signup_open','signup_deadline') THEN e."applyEndAt"
-           ELSE coalesce(n."endsAt", e."endAt") END AS "endsAt",
-      coalesce(n.location,e.location) AS location,n."roomCode",n."coveredAt",n."createdAt",n."readAt",n."expiresAt"
-      ${qq ? Prisma.sql`,n."examJwId"` : Prisma.empty}
-    FROM (SELECT count(*) AS total FROM feed) counted
-    LEFT JOIN (SELECT * FROM feed ORDER BY "createdAt" DESC,id DESC LIMIT ${pageSize} OFFSET ${skip}) n ON true
-    LEFT JOIN "YoungEvent" e ON e."youngId"=n."youngId" AND NOT e."sourceMissing"
-    ORDER BY n."createdAt" DESC,n.id DESC
+  `;
+  const orderBy = Prisma.sql`p."createdAt" DESC, p.id DESC`;
+  const rows = await tx.$queryRaw<PageRow<InboxRow>[]>`
+    ${countedPageSql(feed, orderBy, pagination)}
+    SELECT page_total.total, p.id,p.kind,p.title,p.body,p."bodyEn",p.href,p."youngId",p."organizerId",p."sourceId",
+      CASE p.kind WHEN 'signup_open' THEN e."applyStartAt" WHEN 'signup_deadline' THEN e."applyEndAt"
+           ELSE coalesce(p."startsAt", e."startAt") END AS "startsAt",
+      CASE WHEN p.kind IN ('signup_open','signup_deadline') THEN e."applyEndAt"
+           ELSE coalesce(p."endsAt", e."endAt") END AS "endsAt",
+      coalesce(p.location,e.location) AS location,p."roomCode",p."coveredAt",p."createdAt",p."readAt",p."expiresAt"
+      ${qq ? Prisma.sql`,p."examJwId"` : Prisma.empty}
+    FROM page_total
+    LEFT JOIN page_rows p ON true
+    LEFT JOIN "YoungEvent" e ON e."youngId"=p."youngId" AND NOT e."sourceMissing"
+    ORDER BY ${orderBy}
   `;
   const data = rows.flatMap(({ total: _, ...row }) => {
-    if (!row.id) return [];
+    if (row.id === null) return [];
     const href =
       row.href ??
       (row.youngId
@@ -355,7 +373,12 @@ async function readFeed(
           : null);
     return [{ ...row, href }];
   });
-  return buildPaginatedResponse(data, page, pageSize, Number(rows[0].total));
+  return buildPaginatedResponse(
+    data,
+    pagination.page,
+    pagination.pageSize,
+    Number(rows[0].total),
+  );
 }
 
 export async function readWorkspaceNotification(
@@ -367,23 +390,25 @@ export async function readWorkspaceNotification(
   return withUserDbContext(userId, async (tx) => {
     if (id.startsWith("reminder:")) {
       if (!includePersonal) return { id, success: false };
-      const count = await tx.$executeRaw`
-        UPDATE "WorkspaceReminderOccurrence" SET "readAt"=coalesce("readAt",${now})
-        WHERE "userId"=${userId} AND id=${id.slice("reminder:".length)}
-          AND "createdAt">${now}::timestamp-interval '30 days' AND ${inboxAllows(userId, Prisma.sql`'recurring'`)}
-      `;
-      return { id, success: count === 1 };
+      const success = await acknowledgeNotification(
+        tx,
+        "recurring",
+        userId,
+        id.slice("reminder:".length),
+        now,
+        visibleOccurrence(userId, now),
+      );
+      return { id, success };
     }
     const campus = id.startsWith("campus:");
-    const table = campus
-      ? Prisma.sql`"CampusNotification"`
-      : Prisma.sql`"YoungNotification"`;
-    const count = await tx.$executeRaw`
-      UPDATE ${table} SET "readAt"=coalesce("readAt",${now})
-      WHERE "userId"=${userId} AND id=${campus ? id.slice("campus:".length) : id}
-        AND ("expiresAt" IS NULL OR "expiresAt">${now})
-        AND ${campus ? visibleCampus(userId) : inboxAllows(userId, Prisma.sql`'young'`)}
-    `;
-    return { id, success: count === 1 };
+    const success = await acknowledgeNotification(
+      tx,
+      campus ? "campus" : "young",
+      userId,
+      campus ? id.slice("campus:".length) : id,
+      now,
+      Prisma.sql`${activeNotice(now)} AND ${campus ? visibleCampus(userId) : inboxAllows(userId, Prisma.sql`'young'`)}`,
+    );
+    return { id, success };
   });
 }

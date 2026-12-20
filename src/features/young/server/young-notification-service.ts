@@ -4,9 +4,11 @@ import {
   type PendingChange,
   pendingChanges,
 } from "@/features/workspace/server/notification-changes";
-import type { Prisma, YoungNotification } from "@/generated/prisma/client";
+import { acknowledgeNotification } from "@/features/workspace/server/notification-receipt";
+import { Prisma, type YoungNotification } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
 import { afterUserDbCommit } from "@/lib/db/rls-context";
+import { type PageRow, selectPageSql } from "@/lib/db/sql-page";
 import {
   buildPaginatedResponse,
   normalizePagination,
@@ -102,14 +104,13 @@ type ActivityNotice = Pick<
   | "readAt"
   | "expiresAt"
 >;
-type ActivityPageRow = { total: number } & (ActivityNotice | { id: null });
 
 export async function listYoungNotifications(
   userId: string,
   input: PaginationInput & { unread?: boolean } = {},
   now = new Date(),
 ) {
-  const { page, pageSize, skip } = normalizePagination(input);
+  const pagination = normalizePagination(input);
   return withUserDbContext(userId, async (tx) => {
     await lockYoungSubscriptionUser(tx, userId);
     const pending = await pendingChanges(tx, userId, "young");
@@ -122,39 +123,36 @@ export async function listYoungNotifications(
     }
     // Acknowledgements may commit without taking the refresh lock. Count
     // and page in one statement, including the page past the last notice.
-    const rows = await tx.$queryRaw<ActivityPageRow[]>`
-      WITH visible AS NOT MATERIALIZED (
-        SELECT * FROM public.visible_young_notifications(${now}::timestamp, ${input.unread ?? false})
-      )
-      SELECT totals.total, item.*
-      FROM (SELECT count(*)::integer AS total FROM visible) totals
-      LEFT JOIN (
-        SELECT * FROM visible ORDER BY "createdAt" DESC, id DESC
-        LIMIT ${pageSize} OFFSET ${skip}
-      ) item ON true
-      ORDER BY item."createdAt" DESC, item.id DESC
-    `;
+    const rows = await tx.$queryRaw<PageRow<ActivityNotice>[]>(
+      selectPageSql(
+        Prisma.sql`SELECT * FROM public.visible_young_notifications(${now}::timestamp, ${input.unread ?? false})`,
+        Prisma.sql`p."createdAt" DESC, p.id DESC`,
+        pagination,
+      ),
+    );
     const data = rows.flatMap(({ total, ...item }) =>
       item.id === null ? [] : [item],
     );
-    return buildPaginatedResponse(data, page, pageSize, rows[0].total);
+    return buildPaginatedResponse(
+      data,
+      pagination.page,
+      pagination.pageSize,
+      Number(rows[0].total),
+    );
   });
 }
 
 export async function readYoungNotification(userId: string, id: string) {
-  return withUserDbContext(userId, async (tx) => {
-    // Lock before deciding whether this is the first receipt. Repeated
-    // acknowledgements still succeed without rewriting the row.
-    const [row] = await tx.$queryRaw<{ success: boolean }[]>`
-      WITH target AS (
-        SELECT id, "readAt" FROM "YoungNotification"
-        WHERE id=${id} AND "userId"=${userId} FOR UPDATE
-      ), marked AS (
-        UPDATE "YoungNotification" n SET "readAt"=${new Date()}
-        FROM target t WHERE n.id=t.id AND t."readAt" IS NULL
-      )
-      SELECT EXISTS(SELECT FROM target) AS success
-    `;
-    return { id, success: row.success };
-  });
+  // The dedicated activity endpoint also accepts the owner's archived notices.
+  return withUserDbContext(userId, async (tx) => ({
+    id,
+    success: await acknowledgeNotification(
+      tx,
+      "young",
+      userId,
+      id,
+      new Date(),
+      Prisma.sql`true`,
+    ),
+  }));
 }

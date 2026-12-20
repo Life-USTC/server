@@ -414,3 +414,95 @@ test("the one-minute Worker sweep persists a due rule once without an inbox read
     await db.end();
   }
 });
+
+test("inbox, badge and first receipts agree on the recurring history window", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const signed = await request.post("/api/auth/sign-in/email", login);
+  await expect(signed).toBeOK();
+  const { user } = await signed.json();
+  const id = randomUUID();
+  const receipt = (key: string) =>
+    request.post(`${inbox}/${encodeURIComponent(key)}/read`);
+  const unread = async () => {
+    const response = await request.get("/_internal/shell-bootstrap");
+    await expect(response).toBeOK();
+    return (await response.json()).navigation.unreadActivityNotificationsCount;
+  };
+  await db.connect();
+  try {
+    // A paused rule retains its already-issued history. Only one of its
+    // occurrences is inside the inbox window.
+    await db.query(
+      `WITH rule AS (
+        INSERT INTO "WorkspaceReminder" ("userId",text,frequency,"timeOfDay",timezone,paused)
+          VALUES ($1,$2,'daily','12:00','Asia/Shanghai',true) RETURNING *
+      )
+      INSERT INTO "WorkspaceReminderOccurrence" (id,"userId","reminderId",version,text,"createdAt")
+        SELECT $2||suffix,rule."userId",rule.id,rule.version,rule.text,
+          (now() AT TIME ZONE 'UTC')+hours*interval '1 hour'
+        FROM rule CROSS JOIN (VALUES ('',-1),('-future',1),('-old',-721)) times(suffix,hours)`,
+      [user.id, id],
+    );
+    await db.query(
+      `INSERT INTO "CampusNotification" (id,"userId",kind,title,body,"bodyEn",href,"dedupeKey","sourceId")
+        VALUES ($1,$2,'section_changed','Section','Room','Room','/',$1,$1)`,
+      [id, user.id],
+    );
+    await db.query(
+      `INSERT INTO "YoungNotification" (id,"userId",kind,title,body,"dedupeKey")
+        VALUES ($1,$2,'event_changed','Activity','Room',$1)`,
+      [id, user.id],
+    );
+    const page = await request.get(`${inbox}?unread=true`);
+    await expect(page).toBeOK();
+    const { data, pagination } = await page.json();
+    const keys = [id, `campus:${id}`, `reminder:${id}`];
+    expect(data.map((row: { id: string }) => row.id).sort()).toEqual(
+      keys.sort(),
+    );
+    expect(pagination.total).toBe(3);
+    expect(await unread()).toBe(3);
+    for (const suffix of ["-future", "-old"]) {
+      expect((await receipt(`reminder:${id}${suffix}`)).status()).toBe(404);
+    }
+    const receipts = async () =>
+      (
+        await db.query(
+          `SELECT 'young' AS source, xmin::text, "readAt" FROM "YoungNotification" WHERE id=$1
+         UNION ALL SELECT 'campus', xmin::text, "readAt" FROM "CampusNotification" WHERE id=$1
+         UNION ALL SELECT 'personal', xmin::text, "readAt" FROM "WorkspaceReminderOccurrence" WHERE id=$1
+         ORDER BY source`,
+          [id],
+        )
+      ).rows;
+    for (const key of keys) {
+      const concurrent = await Promise.all([receipt(key), receipt(key)]);
+      for (const response of concurrent) await expect(response).toBeOK();
+    }
+    const first = await receipts();
+    expect(first).toHaveLength(3);
+    for (const row of first) expect(row.readAt).toBeInstanceOf(Date);
+    for (const key of keys) await expect(await receipt(key)).toBeOK();
+    // xmin verifies that a retry did not rewrite the same timestamp.
+    expect(await receipts()).toEqual(first);
+    expect(await unread()).toBe(0);
+    expect(
+      await (await request.get(`${inbox}?unread=true`)).json(),
+    ).toMatchObject({
+      data: [],
+      pagination: { total: 0 },
+    });
+  } finally {
+    await db.query(
+      'DELETE FROM "WorkspaceReminder" WHERE "userId"=$1 AND text=$2',
+      [user.id, id],
+    );
+    await db.query('DELETE FROM "CampusNotification" WHERE id=$1', [id]);
+    await db.query('DELETE FROM "YoungNotification" WHERE id=$1', [id]);
+    await db.end();
+  }
+});

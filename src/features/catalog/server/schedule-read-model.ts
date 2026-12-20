@@ -189,8 +189,18 @@ function toScheduleGroupDto(input: PublicScheduleRecord["scheduleGroup"]) {
 }
 
 /** Shared construction for schedule DTOs; callers validate their final schema. */
+type PublishedSection = Omit<
+  PublicScheduleRecord["section"],
+  "officialProfile" | "course"
+> & {
+  course: Omit<
+    PublicScheduleRecord["section"]["course"],
+    "officialProfile" | "officialCatalogOnly"
+  >;
+};
+
 export function buildScheduleEntryDto(
-  input: PublicScheduleRecord,
+  input: Omit<PublicScheduleRecord, "section"> & { section: PublishedSection },
   locale: AppLocale,
 ) {
   const teachers = input.teacherParticipations.map(({ teacher }) =>

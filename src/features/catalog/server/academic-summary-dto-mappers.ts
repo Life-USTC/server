@@ -33,17 +33,23 @@ import { toLocalizedCampusName } from "@/lib/academic-campus";
 import { toLocalizedNameDto } from "@/lib/localized-name";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 
-export type CourseSummaryRecord = Prisma.CourseGetPayload<{
-  include: typeof courseInclude;
-}>;
+export type CourseSummaryRecord = Omit<
+  Prisma.CourseGetPayload<{
+    include: typeof courseInclude;
+  }>,
+  "officialProfile" | "officialCatalogOnly"
+>;
 
 export type CourseDetailRecord = Prisma.CourseGetPayload<{
   include: typeof courseDetailInclude;
 }>;
 
-export type SectionCompactRecord = Prisma.SectionGetPayload<{
-  include: typeof sectionCompactInclude;
-}>;
+export type SectionCompactRecord = Omit<
+  Prisma.SectionGetPayload<{
+    include: typeof sectionCompactInclude;
+  }>,
+  "officialProfile" | "course"
+> & { course: CourseSummaryRecord };
 
 export type SectionSummaryRecord = Prisma.SectionGetPayload<{
   select: typeof sectionSummarySelect;
@@ -97,7 +103,7 @@ export function toCourseDto(
   });
 }
 
-function sectionBaseDto(input: Section) {
+function sectionBaseDto(input: Omit<Section, "officialProfile">) {
   return {
     id: input.id,
     jwId: input.jwId,
