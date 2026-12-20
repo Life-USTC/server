@@ -22,6 +22,7 @@ export const load: PageServerLoad = async (event) => {
   const poster = publicationPoster(
     publication.renderedBodyHtml,
     revision.images,
+    copy.openImage,
   );
   const wechatMetadata =
     publication.source.organizationLevel === "wechat" &&

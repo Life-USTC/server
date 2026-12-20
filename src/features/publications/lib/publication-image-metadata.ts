@@ -2,7 +2,7 @@ import type { Element, Root } from "hast";
 import rehypeParse from "rehype-parse";
 import rehypeStringify from "rehype-stringify";
 import { unified } from "unified";
-import { visit } from "unist-util-visit";
+import { SKIP, visit } from "unist-util-visit";
 import type { PublicPublicationImage } from "../server/publication-public-read-service";
 
 /** Apply revision-specific labels and photo links after the shared sanitizer. */
@@ -63,10 +63,77 @@ export function annotatePublicationImages(
   });
 }
 
+/** Keep the existing action on a linked rendition and offer the archived image separately. */
+function linkTableImages(tree: Root, urls: Set<string>, openImage: string) {
+  let count = 0;
+  visit(tree, "element", (cell) => {
+    if (cell.tagName !== "td" && cell.tagName !== "th") return;
+    const text = cell.children
+      .filter((child) => child.type === "text")
+      .map((child) => child.value)
+      .join(" ")
+      .trim();
+    // A data cell may contain a full paragraph alongside several images.
+    const caption = text.length <= 160 ? text : "";
+    visit(cell, "element", (node, index, parent) => {
+      if (node.tagName === "table") return SKIP;
+      if (!parent || index === undefined) return;
+      const linked = node.tagName === "a";
+      const photo = linked ? node.children[0] : node;
+      if (
+        linked &&
+        (node.children.length !== 1 ||
+          node.properties.download !== undefined ||
+          !/^https?:\/\/[^?#]+\.(?:png|jpe?g|gif|webp|avif|bmp)(?:[?#]|$)/i.test(
+            String(node.properties.href),
+          ))
+      )
+        return SKIP;
+      if (photo?.type !== "element" || photo.tagName !== "img")
+        return linked ? SKIP : undefined;
+      const src = photo.properties.src;
+      if (typeof src !== "string" || !urls.has(src)) return SKIP;
+      count++;
+      const label =
+        photo.properties.alt || photo.properties.title || caption || count;
+      if (
+        linked &&
+        !node.properties.ariaLabel &&
+        !photo.properties.alt &&
+        caption
+      )
+        node.properties.ariaLabel = caption;
+      const action: Element = {
+        type: "element",
+        tagName: "a",
+        properties: {
+          href: src,
+          target: "_blank",
+          rel: ["noopener", "noreferrer"],
+          className: ["publication-zoom"],
+          ariaLabel: `${openImage} · ${label}`,
+          title: openImage,
+        },
+        children: linked ? [] : [photo],
+      };
+      parent.children[index] = linked
+        ? {
+            type: "element",
+            tagName: "span",
+            properties: { className: ["publication-rendition"] },
+            children: [node, action],
+          }
+        : action;
+      return SKIP;
+    });
+  });
+}
+
 /** Move a standalone opening photograph to the header and keep track of registered inline images. */
 export function publicationPoster(
   html: string,
   images: readonly Pick<PublicPublicationImage, "url">[],
+  openImage: string,
 ) {
   if (!/<(?:img|image)(?:[\s/>]|$)/i.test(html))
     return { cover: null, renderedBodyHtml: html, inlineImageUrls: [] };
@@ -109,9 +176,11 @@ export function publicationPoster(
       }
     });
   }
+  const tablePhotos = inlineImageUrls.size > 0 && html.includes("<table");
+  if (tablePhotos) linkTableImages(body, inlineImageUrls, openImage);
   return {
     cover,
-    renderedBodyHtml: cover ? parser.stringify(body) : html,
+    renderedBodyHtml: cover || tablePhotos ? parser.stringify(body) : html,
     inlineImageUrls: [...inlineImageUrls],
   };
 }
