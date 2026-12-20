@@ -306,3 +306,149 @@ test("activity favorites combine direct and organizer reasons and keep empty org
     await other.dispose();
   }
 });
+
+test("activity and organizer pages keep the same snapshot across a withdrawal", async ({
+  page,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const login = await page.request.post("/api/auth/sign-in/email", {
+    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+  });
+  await expect(login).toBeOK();
+  const { user } = await login.json();
+  const prefix = randomUUID();
+  const ids = Array.from(
+    { length: 22 },
+    (_, i) => `${prefix}-${String(i).padStart(2, "0")}`,
+  );
+  const other = `${prefix}-other`;
+  const label = 'Shared, "school"';
+  const query = "manage=organizers&page=2&organizerPage=2";
+  await db.connect();
+  try {
+    await db.query(
+      `INSERT INTO "YoungOrganization" ("sourceId", name, "nameObservedAt", "nameSourceYoungId")
+        VALUES ($1,$2,now(),$1), ($3,'Another unit',now(),$3)`,
+      [ids[0], label, other],
+    );
+    await db.query(
+      `INSERT INTO "UserYoungSchoolOrganizerFavorite" ("userId","sourceId","organizerId",name,"createdAt")
+        SELECT $1, id, 'school:' || id,
+          CASE id WHEN $3 THEN $4 WHEN $5 THEN 'Superseded' ELSE id END, '2030-01-01'
+        FROM unnest($2::text[]) id`,
+      [user.id, ids, ids[20], label, ids[21]],
+    );
+    await db.query(
+      `INSERT INTO "YoungEvent" ("youngId",name,"isActive","rawJson","sourceMissing","departmentId")
+        SELECT id,id,false,'{}',true,CASE WHEN ord <= 20 THEN $2 ELSE id END
+        FROM unnest($1::text[]) WITH ORDINALITY AS items(id,ord)`,
+      [ids, ids[0]],
+    );
+    // Two roles and a historical department share a label. Only an explicit
+    // unit on the last event supersedes its department.
+    await db.query(
+      `INSERT INTO "YoungEventOrganizationMember" ("eventId",role,"organizationSourceId")
+        SELECT e.id,m.role,m.source FROM (VALUES
+          ($1,'sponsor',$2),($1,'organizer',$2),($3,'organizing_unit',$4)
+        ) m(young,role,source) JOIN "YoungEvent" e ON e."youngId"=m.young`,
+      [ids[20], ids[0], ids[21], other],
+    );
+    await expect(
+      await page.request.put(`${eventFavorites}/${ids[20]}`, {
+        data: {
+          subscribed: true,
+          remindSignup: false,
+          remindDeadline: true,
+          remindStart: false,
+        },
+      }),
+    ).toBeOK();
+
+    await page.goto(
+      `${favoritesPage}?manage=organizers&page=99&organizerPage=99`,
+    );
+    await expect(page).toHaveURL(
+      (url) =>
+        url.searchParams.get("page") === "2" &&
+        url.searchParams.get("organizerPage") === "2",
+    );
+    const last = page.locator("main [data-record-id]");
+    await expect(last).toHaveCount(1);
+    await expect(last).toHaveAttribute("data-record-id", ids[20]);
+    const reasons = last.getByText(/^From organizer favorites:/);
+    await expect(reasons).toContainText(label);
+    expect((await reasons.textContent())?.split(label)).toHaveLength(2);
+    await expect(reasons).toContainText("Also saved individually");
+    await expect(
+      last.getByText("Reminders: 24h before closing", { exact: true }),
+    ).toBeVisible();
+    const manager = page.locator("#favorite-organizers");
+    await expect(manager.getByRole("listitem")).toHaveCount(2);
+    const links = manager.getByRole("listitem").getByRole("link");
+    await expect(links).toHaveText([label]);
+    await expect(
+      manager.getByText("Superseded", { exact: true }),
+    ).toBeVisible();
+
+    // Pause the in-flight read, then move both lists back onto one page.
+    await db.query('BEGIN; LOCK TABLE "YoungEvent" IN ACCESS EXCLUSIVE MODE');
+    const pending = page.request.get(`${favoritesPage}/__data.json?${query}`);
+    try {
+      await expect
+        .poll(
+          async () =>
+            (
+              await db.query(
+                `SELECT EXISTS(SELECT FROM pg_locks WHERE NOT granted
+             AND pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS waiting`,
+              )
+            ).rows[0].waiting,
+        )
+        .toBe(true);
+      await db.query(
+        'DELETE FROM "UserYoungSchoolOrganizerFavorite" WHERE "userId"=$1 AND "sourceId"=ANY($2)',
+        [user.id, [ids[0], ids[20]]],
+      );
+    } finally {
+      await db.query("COMMIT");
+    }
+    const before = await pending;
+    await expect(before).toBeOK();
+    const payload = await before.json();
+    expect(payload.type).toBe("data");
+    const node = payload.nodes.at(-1);
+    expect(node.type).toBe("data");
+    expect(node.data).toContain(ids[20]);
+    expect(node.data).toContain(`school:${ids[20]}`);
+
+    await page.goto(`${favoritesPage}?${query}`);
+    await expect(page).toHaveURL(
+      (url) =>
+        url.searchParams.get("page") === "1" &&
+        url.searchParams.get("organizerPage") === "1",
+    );
+    await expect(last).toHaveAttribute("data-record-id", ids[20]);
+    await expect(last).not.toContainText(label);
+    await expect(links).toHaveCount(0);
+  } finally {
+    await db.query("ROLLBACK");
+    await db.query('DELETE FROM "YoungNotification" WHERE "youngId"=ANY($1)', [
+      ids,
+    ]);
+    await db.query(
+      'DELETE FROM "UserYoungEventSubscription" WHERE "youngId"=ANY($1)',
+      [ids],
+    );
+    await db.query(
+      'DELETE FROM "UserYoungSchoolOrganizerFavorite" WHERE "sourceId"=ANY($1)',
+      [ids],
+    );
+    await db.query('DELETE FROM "YoungEvent" WHERE "youngId"=ANY($1)', [ids]);
+    await db.query('DELETE FROM "YoungOrganization" WHERE "sourceId"=ANY($1)', [
+      [ids[0], other],
+    ]);
+    await db.end();
+  }
+});

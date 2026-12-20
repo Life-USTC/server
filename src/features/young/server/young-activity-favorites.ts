@@ -1,141 +1,129 @@
 import { Prisma } from "@/generated/prisma/client";
 import { withUserDbReadSnapshot } from "@/lib/db/prisma";
-import { buildPaginatedResponse } from "@/lib/pagination";
-import { querySnapshotPage } from "@/lib/query-pagination";
+import { type PageRow, selectPageSql } from "@/lib/db/sql-page";
+import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
-import { schoolOrganizationWhere } from "./young-organization-query";
-import { readYoungOrganizerFavorites } from "./young-subscription-service";
+import type { YoungEventRecord } from "./young-event-service";
+import {
+  schoolMembershipSources,
+  schoolMembershipsSql,
+} from "./young-organization-query";
+import {
+  favoriteOrder,
+  organizerFavoritesSql,
+} from "./young-organizer-favorite-query";
+import type { YoungReminderSettings } from "./young-subscription-service";
+
+type Activity = Pick<
+  YoungEventRecord,
+  "youngId" | "name" | "startAt" | "location"
+> & {
+  organizerNames: string[];
+  directFavorite: Required<YoungReminderSettings> | null;
+};
+
+type Organizer = { organizerId: string; name: string; hasDetail: boolean };
+
+const eventOrder = Prisma.sql`p."isActive" DESC, p."startAt" DESC NULLS LAST, p."youngId"`;
+
+// Join each source to the owner's favorites before combining roles. This
+// lets sparse favorites use both the member and department indexes.
+const schoolReasons = Prisma.join(
+  schoolMembershipSources.map(
+    (source) => Prisma.sql`
+      SELECT m."eventId" AS id, f.name FROM favorites f
+      JOIN (${source}) m ON m."sourceId" = f."sourceId"
+    `,
+  ),
+  " UNION ALL ",
+);
 
 export async function listYoungActivityFavorites(
   userId: string,
   eventPage: number,
   organizerPage: number,
 ) {
+  const events = normalizePagination({ page: eventPage });
+  const organizers = normalizePagination({ page: organizerPage });
+  const favorites = organizerFavoritesSql(userId);
   return withUserDbReadSnapshot(userId, async (tx) => {
-    const favorites = await readYoungOrganizerFavorites(tx, userId);
-    const legacyFavorites = new Map(
-      favorites
-        .filter((row) => row.sourceId == null)
-        .map((row) => [row.organizerId, row]),
-    );
-    const schoolFavorites = new Map(
-      favorites.flatMap((row) =>
-        row.sourceId == null ? [] : [[row.sourceId, row] as const],
-      ),
-    );
-    const organizerSourceIds = [...schoolFavorites.keys()];
-    const scopedSubscription = { userId };
-    const where: Prisma.YoungEventWhereInput = {
-      OR: [
-        { subscriptions: { some: scopedSubscription } },
-        { organizerId: { in: [...legacyFavorites.keys()] } },
-        ...schoolOrganizationWhere(organizerSourceIds).OR,
-      ],
-    };
-    const { data: rows, pagination } = await querySnapshotPage(
-      { page: eventPage },
-      (skip, take) =>
-        tx.youngEvent.findMany({
-          where,
-          skip,
-          take,
-          orderBy: [
-            { isActive: "desc" },
-            { startAt: { sort: "desc", nulls: "last" } },
-            { youngId: "asc" },
-          ],
-          select: {
-            youngId: true,
-            name: true,
-            startAt: true,
-            location: true,
-            organizerId: true,
-            departmentId: true,
-            organizationMembers: {
-              where: {
-                OR: [
-                  { role: "organizing_unit" },
-                  { organizationSourceId: { in: organizerSourceIds } },
-                ],
-              },
-              select: { organizationSourceId: true, role: true },
-            },
-            subscriptions: {
-              where: scopedSubscription,
-              select: {
-                remindSignup: true,
-                remindDeadline: true,
-                remindStart: true,
-              },
-            },
-          },
-        }),
-      () => tx.youngEvent.count({ where }),
-    );
-    const { pageSize } = pagination;
-    const events = rows.map((row) => {
-      const names = new Set<string>();
-      const legacy = row.organizerId && legacyFavorites.get(row.organizerId);
-      if (legacy) names.add(legacy.name);
-      const sourceIds = new Set(
-        row.organizationMembers.map((member) => member.organizationSourceId),
-      );
-      if (
-        row.departmentId &&
-        !row.organizationMembers.some(
-          (member) => member.role === "organizing_unit",
-        )
-      ) {
-        sourceIds.add(row.departmentId);
-      }
-      for (const sourceId of sourceIds) {
-        const school = schoolFavorites.get(sourceId);
-        if (school) names.add(school.name);
-      }
-      return {
-        youngId: row.youngId,
-        name: row.name,
-        startAt: row.startAt ? formatShanghaiTimestamp(row.startAt) : null,
-        location: row.location,
-        organizerNames: [...names].sort(),
-        directFavorite: row.subscriptions[0] ?? null,
-      };
-    });
-
-    const organizerOffset = (organizerPage - 1) * pageSize;
-    const managed = favorites.slice(
-      organizerOffset,
-      organizerOffset + pageSize,
-    );
-    const managedSchoolIds = managed.flatMap((row) =>
-      row.sourceId == null ? [] : [row.sourceId],
-    );
-    const available = managedSchoolIds.length
-      ? await tx.$queryRaw<{ sourceId: string }[]>`
-          SELECT "organizationSourceId" AS "sourceId"
-          FROM "YoungEventOrganizationMember"
-          WHERE "organizationSourceId" IN (${Prisma.join(managedSchoolIds)})
+    const rows = await tx.$queryRaw<PageRow<Activity, "youngId">[]>`
+      WITH favorites AS (${favorites}),
+      -- Inline the same matches for inclusion and display. Only the final
+      -- page needs to collect the distinct names for each event.
+      reasons AS NOT MATERIALIZED (
+        SELECT e.id, f.name FROM favorites f
+        JOIN "YoungEvent" e ON e."organizerId" = f."organizerId"
+        WHERE f."sourceId" IS NULL
+        UNION ALL
+        ${schoolReasons}
+      ), events AS MATERIALIZED (
+        SELECT e.id, e."youngId", e."isActive", e."startAt"
+        FROM (
+          SELECT id FROM reasons
           UNION
-          SELECT e."departmentId" FROM "YoungEvent" e
-          WHERE e."departmentId" IN (${Prisma.join(managedSchoolIds)}) AND NOT EXISTS (
-            SELECT 1 FROM "YoungEventOrganizationMember" m
-            WHERE m."eventId" = e.id AND m.role = 'organizing_unit'
-          )
-        `
-      : [];
-    const availableIds = new Set(available.map((row) => row.sourceId));
-    const organizers = managed.map(({ organizerId, sourceId, name }) => ({
-      organizerId,
-      name,
-      hasDetail: sourceId == null || availableIds.has(sourceId),
-    }));
+          SELECT e.id FROM "UserYoungEventSubscription" s
+          JOIN "YoungEvent" e ON e."youngId" = s."youngId"
+          WHERE s."userId" = ${userId}
+        ) matched JOIN "YoungEvent" e USING (id)
+      )
+      SELECT p.total, p."youngId", e.name, p."startAt", e.location,
+        ARRAY(SELECT DISTINCT r.name FROM reasons r WHERE r.id = p.id) AS "organizerNames",
+        CASE WHEN s."youngId" IS NOT NULL THEN jsonb_build_object(
+          'remindSignup', s."remindSignup", 'remindDeadline', s."remindDeadline", 'remindStart', s."remindStart"
+        ) END AS "directFavorite"
+      FROM (${selectPageSql(Prisma.sql`SELECT * FROM events`, eventOrder, events)}) p
+      LEFT JOIN "YoungEvent" e ON e.id = p.id
+      LEFT JOIN "UserYoungEventSubscription" s
+        ON s."youngId" = p."youngId" AND s."userId" = ${userId}
+      ORDER BY ${eventOrder}
+    `;
+
+    const managed = await tx.$queryRaw<PageRow<Organizer, "organizerId">[]>`
+      SELECT p.total, p."organizerId", p.name,
+        p."sourceId" IS NULL OR EXISTS (
+          SELECT FROM (${schoolMembershipsSql}) m WHERE m."sourceId" = p."sourceId"
+        ) AS "hasDetail"
+      FROM (${selectPageSql(favorites, favoriteOrder, organizers)}) p
+      ORDER BY ${favoriteOrder}
+    `;
+
     return {
-      events: { data: events, pagination },
+      events: buildPaginatedResponse(
+        rows.flatMap((row) => {
+          if (row.youngId === null) return [];
+          const {
+            youngId,
+            name,
+            startAt,
+            location,
+            organizerNames,
+            directFavorite,
+          } = row;
+          return [
+            {
+              youngId,
+              name,
+              startAt: startAt ? formatShanghaiTimestamp(startAt) : null,
+              location,
+              organizerNames: organizerNames.sort(),
+              directFavorite,
+            },
+          ];
+        }),
+        events.page,
+        events.pageSize,
+        Number(rows[0].total),
+      ),
       organizers: buildPaginatedResponse(
-        organizers,
-        organizerPage,
-        pageSize,
-        favorites.length,
+        managed.flatMap((row) => {
+          if (row.organizerId === null) return [];
+          const { organizerId, name, hasDetail } = row;
+          return [{ organizerId, name, hasDetail }];
+        }),
+        organizers.page,
+        organizers.pageSize,
+        Number(managed[0].total),
       ),
     };
   });

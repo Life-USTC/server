@@ -18,6 +18,11 @@ import {
   type YoungEventRecord,
 } from "./young-event-service";
 import { youngEventState } from "./young-notification-state";
+import {
+  favoriteOrder,
+  type OrganizerFavorite,
+  organizerFavoritesSql,
+} from "./young-organizer-favorite-query";
 import { getYoungOrganizer } from "./young-organizer-service";
 
 export class YoungSubscriptionNotFoundError extends Error {}
@@ -252,29 +257,6 @@ async function setSchoolOrganizerFavorite(
   return { organizerId, subscribed };
 }
 
-type OrganizerFavorite = {
-  organizerId: string;
-  sourceId: string | null;
-  createdAt: Date;
-  name: string;
-};
-
-const favoriteOrder = Prisma.sql`p."createdAt" DESC, p."organizerId", p."sourceId"`;
-
-function organizerFavoritesSql(userId: string) {
-  return Prisma.sql`
-    SELECT f."organizerId", NULL::text AS "sourceId", f."createdAt", o.name
-    FROM "UserYoungOrganizerSubscription" f
-    JOIN "YoungOrganizer" o ON o.id = f."organizerId"
-    WHERE f."userId" = ${userId}
-    UNION ALL
-    SELECT f."organizerId", f."sourceId", f."createdAt", COALESCE(o.name, f.name) AS name
-    FROM "UserYoungSchoolOrganizerFavorite" f
-    LEFT JOIN "YoungOrganization" o ON o."sourceId" = f."sourceId"
-    WHERE f."userId" = ${userId}
-  `;
-}
-
 export async function listYoungOrganizerSubscriptions(
   userId: string,
   input: PaginationInput = {},
@@ -296,15 +278,6 @@ export async function listYoungOrganizerSubscriptions(
       Number(rows[0].total),
     );
   });
-}
-
-export function readYoungOrganizerFavorites(
-  tx: Prisma.TransactionClient,
-  userId: string,
-) {
-  return tx.$queryRaw<OrganizerFavorite[]>`
-    SELECT p.* FROM (${organizerFavoritesSql(userId)}) p ORDER BY ${favoriteOrder}
-  `;
 }
 
 export async function getYoungOrganizerSubscription(

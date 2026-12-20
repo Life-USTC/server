@@ -294,7 +294,11 @@ requirements:
     given: A reader favorites activities and school or legacy organizers, including a host with no current activities.
     when: The reader opens Activity favorites and removes one favorite.
     then:
-    - Each matched activity appears once, with the names of the favorited organizers that qualify it.
+    - Each matched activity appears once, with each matching organizer name displayed once even across roles or equal labels.
+    - The activity and organizer lists have independent pages and exact totals from one snapshot. A concurrent
+      removal takes effect on the next visit, including any correction of page numbers.
+    - The same school memberships qualify activities and provide organizer detail links. An explicit organizing
+      unit supersedes the historical department. Sponsor and organizer assignments still qualify independently.
     - The collection includes historical and undated activities. It uses the catalog's active, start time and stable identity ordering before pagination.
     - Individually favorited rows keep their reminder settings. Removing one favorite leaves any independently qualifying reason in place.
     - Organizers can be removed on the same page even if there is no longer a corresponding catalog detail.
