@@ -274,41 +274,6 @@ requirements:
     then:
     - The client is deleted and exactly one successful event records its ID and administrator.
     - The retry reports not found without producing another event or leaking the secret.
-- id: audit.action-admin-bus-version-activate
-  category: privacy
-  topic: actions
-  rule: Admin activates a timetable version; the version update and audit row are committed together.
-  acceptance:
-    given: An administrator has an inactive timetable version and existing enabled versions.
-    when: The actual activation action encounters a database audit failure, then succeeds.
-    then:
-    - Failure preserves all version states and creates no event.
-    - Success enables only the selected version and commits one event without its private title.
-- id: audit.action-admin-bus-version-delete
-  category: privacy
-  topic: actions
-  rule: Admin deletes an inactive timetable version; the delete and audit row are committed together.
-  acceptance:
-    given: An administrator deletes an isolated inactive timetable version with an associated trip through
-      the real web action.
-    when: An actor-scoped database constraint rejects the audit insertion, then the administrator retries
-      after the constraint is removed and repeats the completed deletion.
-    then:
-    - Audit failure preserves both the version and its trip and commits no event.
-    - Success removes the version and trip and commits one web event identifying the administrator and
-      version, without raw import data, source URL, title, profile values, or credentials.
-    - Repeating deletion returns not found and adds no event; active timetable versions remain unchanged.
-- id: audit.action-admin-bus-import
-  category: privacy
-  topic: actions
-  rule: Admin imports the static timetable and records only version and aggregate row counts.
-  acceptance:
-    given: An authenticated administrator has a valid static timetable supplied at the external fetch
-      boundary.
-    when: The actual static import action fetches, persists campuses, routes and trips, and writes audit.
-    then:
-    - One event records the imported version ID and aggregate campus, route and trip counts.
-    - Private source message, URL, campus names and timetable values are absent from audit metadata.
 - id: audit.action-homework-create
   category: privacy
   topic: actions
@@ -659,21 +624,6 @@ audit_actions:
   description: Audit event for admin oauth client delete.
   requirement_refs:
   - audit.action-admin-oauth-client-delete
-- action: admin_bus_version_activate
-  trigger: POST /admin/bus
-  description: Audit event for admin bus version activate.
-  requirement_refs:
-  - audit.action-admin-bus-version-activate
-- action: admin_bus_version_delete
-  trigger: POST /admin/bus
-  description: Audit event for admin bus version delete.
-  requirement_refs:
-  - audit.action-admin-bus-version-delete
-- action: admin_bus_import
-  trigger: POST /admin/bus
-  description: Audit event for admin bus import.
-  requirement_refs:
-  - audit.action-admin-bus-import
 - action: homework_create
   trigger: POST /api/community/section-homeworks
   description: Audit event for homework create.

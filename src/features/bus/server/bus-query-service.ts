@@ -15,10 +15,9 @@ import type {
   BusResolvedDayType,
   BusTimetableData,
 } from "../lib/bus-types";
-import { isBusVersionEffectiveOn } from "../lib/bus-version-date";
 import { type BusRelease, resolveBusService } from "./bus-operating-calendar";
+import { getBusRelease } from "./bus-release";
 import {
-  getBusRelease,
   getBusTimetableData,
   getStaticBusTimetableData,
 } from "./bus-timetable-data";
@@ -47,7 +46,7 @@ export async function getNextBusDepartures(input: {
   versionKey?: string | null;
 }): Promise<BusNextDeparturesResult | null> {
   const now = input.atTime ? shanghaiDayjs(input.atTime) : shanghaiDayjs();
-  const release = await getBusRelease({ ...input, now: now.toISOString() });
+  const release = await getBusRelease(input);
   if (!release) return null;
   const dated = !input.dayType || input.dayType === "auto";
   const pinned = Boolean(input.versionKey);
@@ -73,30 +72,9 @@ export async function getNextBusDepartures(input: {
   }
   // Cache the immutable release, never a day's projection. New periods and
   // special services can start at midnight inside the same release.
-  const releases = new Map<string, BusRelease | null>();
-  if (release.version) releases.set(release.version.key, release);
   for (let offset = 1; offset <= BUS_LOOKAHEAD_DAYS; offset += 1) {
     const day = now.add(offset, "day").startOf("day");
-    const serviceDate = day.format("YYYY-MM-DD");
-    const version = pinned
-      ? release.version
-      : data.availableVersions.find((candidate) =>
-          isBusVersionEffectiveOn(candidate, serviceDate),
-        );
-    if (!version || !isBusVersionEffectiveOn(version, serviceDate)) continue;
-    if (!releases.has(version.key)) {
-      releases.set(
-        version.key,
-        await getBusRelease({
-          locale: input.locale,
-          now: day.toISOString(),
-          versionKey: version.key,
-        }),
-      );
-    }
-    const future = releases.get(version.key);
-    if (!future) continue;
-    const timetable = datedRead(future, day, true, pinned);
+    const timetable = datedRead(release, day, true, pinned);
     if (timetable.service?.status === "unpublished") continue;
     const nextDay = buildNextBusDeparturesFromData(timetable, {
       originCampusId: input.originCampusId,

@@ -767,7 +767,6 @@ hierarchy:
 - path: admin.descriptions
 - path: admin.homeworks
 - path: admin.oauth-clients
-- path: admin.bus-data
 graphql_roots:
   query:
   - catalog

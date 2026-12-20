@@ -13,9 +13,24 @@ policy_refs:
 access:
   anon: Can query bus information.
   user: Can query bus information and save preferences.
-  admin: Can maintain bus data.
+  admin: Has the same timetable and personal preference access as any other user.
   agent: Can read bus timetable capabilities and manage own bus preferences.
 requirements:
+- id: bus.published-calendar
+  category: behavior
+  rule: Read the validated bus_calendar_v1.json published by Life-USTC Static directly. No administrator
+    action, import, activation or database flag selects the public timetable. Every client uses the
+    same published release and resolves service for the requested Shanghai date.
+  acceptance:
+    given: The archive contains a previously enabled timetable and Static publishes a new calendar.
+    when: A rider checks the timetable, map, route list and next departure across a service change.
+    then:
+    - Refresh the public release after the five-minute result cache expires. Ignore archived records
+      except for an explicit historical versionKey. A missing key never substitutes another release.
+    - If the source is unavailable or invalid, use the last validated calendar or the bundled copy.
+      Dates without a published window remain unpublished, including gaps and dates after the last term.
+    - No administrator page or action imports, activates or deletes timetables. Public reads leave
+      the archive unchanged. Saving a preference accepts only stop IDs in the published release.
 - id: bus.journey-links
   category: presentation
   rule: The public planner supports /catalog/bus?from=<origin ID>&to=<destination ID>. A valid ordered pair overrides the initial preference for this view. Switching direction or choosing a shortcut updates the current URL without adding history entries or writing a preference.
@@ -218,10 +233,10 @@ requirements:
     - Every invalid input is rejected before querying timetable data.
 - id: bus.current-version-only
   category: consistency
-  rule: catalog_bus_route_list only lists routes actually present in the current active timetable version;
+  rule: catalog_bus_route_list only lists routes actually present in the current published timetable version;
     it does not expose historical route IDs outside the current version. GraphQL route pages preserve that same discovery order and total.
   acceptance:
-    given: An isolated disabled historical version adds two route records beside the existing active timetable.
+    given: An isolated disabled historical version adds two route records beside the published timetable.
     when: Actual OAuth HTTP MCP route discovery and explicit historical timetable reads execute alongside the current REST timetable.
     then:
     - REST and MCP route discovery IDs have the same order, omit both historical-only IDs, and equal the concatenated two-row GraphQL pages with stable totals and an empty exhausted page.
@@ -367,7 +382,7 @@ requirements:
     - MCP route, departure and preference inputs explain stop discovery. An unknown ID points to
       catalog_bus_route_list for the current service or catalog_bus_timetable_get with the requested
       versionKey. An omitted optional route filter is valid.
-    - Keep checking later timetable versions for actual service. A valid trip takes priority over
+    - Check later service dates in the selected release for actual service. A valid trip takes priority over
       missing-stop guidance. A timetable pinned by versionKey never substitutes a different version.
     - For a class trip, compare a dated arrival with class start using the stated transfer time.
       Preserve estimated times and leave the connection uncertain if arrival time is unknown.
@@ -448,14 +463,14 @@ requirements:
     - The successful response uses private, no-store and CDN no-store.
 - id: bus.route-search-public-cache
   category: consistency
-  rule: Viewer-independent route-search responses may be publicly cached only while their imported revision
-    remains current.
+  rule: Viewer-independent route-search responses may be publicly cached only within the freshness
+    lifetime of the selected public timetable.
   acceptance:
-    given: Controlled database and import-revision boundaries supply bus topology to the actual route handler, service and process cache.
-    when: The public REST handler reads a warm revision and then the controlled revision boundary changes alongside the topology.
+    given: Static publishes a timetable with its own bus topology.
+    when: The public REST handler reads a warm release and then the cache expires after a schedule update.
     then:
-    - Responses declare public CDN caching and the catalog cache tag without reading viewer preferences; this test does not execute a CDN or commit an import.
-    - The warm revision reuses its topology; a changed revision immediately reads the updated topology.
+    - Responses declare public CDN caching and the catalog cache tag without reading viewer preferences.
+    - The warm release reuses its topology. The next refresh reads the updated topology.
 - id: bus.stop-time-estimate-bounds
   category: consistency
   rule: Exact timetable stop times remain exact. A missing stop time is estimated by averaging the nearest

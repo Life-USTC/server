@@ -2,12 +2,11 @@ import type { AppLocale } from "@/i18n/config";
 import { toRouteListing } from "../lib/bus-route-listing";
 import { busTripsToSlots } from "../lib/bus-route-slots";
 import type { BusRouteListing, BusRouteTimetable } from "../lib/bus-types";
-import { getBusCampuses } from "./bus-campus-records";
 import { getStaticBusTimetableData } from "./bus-timetable-data";
 
 export async function listBusRoutes(locale: AppLocale, serviceDate?: string) {
   const data = await getStaticBusTimetableData({ locale, serviceDate });
-  if (!data) return { routes: [], campuses: await getBusCampuses(locale) };
+  if (!data) return { routes: [], campuses: [] };
   const routes = data.routes
     .map((r) => toRouteListing(locale, r))
     .filter((r): r is BusRouteListing => r != null);

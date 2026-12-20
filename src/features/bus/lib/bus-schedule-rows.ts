@@ -1,4 +1,4 @@
-import type { BusStaticRouteSchedule } from "./bus-static-import-types";
+import type { BusStaticRouteSchedule } from "./bus-static-types";
 
 /** Route positions are unique across all editions in the same release and day bucket. */
 export function busScheduleRows(schedules: BusStaticRouteSchedule[]) {

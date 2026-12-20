@@ -12,7 +12,7 @@ policy_refs:
 access:
   anon: Cannot access the admin backend.
   user: Cannot access the admin backend.
-  admin: Can access governance pages for moderation, users, OAuth, and bus. Active suspensions block mutations
+  admin: Can access governance pages for moderation, users and OAuth. Active suspensions block mutations
     and anonymous-comment identity revelation; other read-only governance access follows admin.suspended-admin-write-gate.
   agent: No admin tools are currently provided.
 requirements:
@@ -62,7 +62,7 @@ requirements:
     - Each successful high-risk action shows its own specific feedback and changes only the record it targets.
     - Deletion confirmation names the target, cancellation leaves the homework row unchanged, and confirmation
       marks the already-open row deleted and withdraws its delete control.
-    - Homework and OAuth client deletion, timetable activation and deletion, suspension replacement
+    - Homework and OAuth client deletion, suspension replacement
       and lifting, and role changes keep their confirmation open while pending. Escape cannot hide
       the request and a second Enter sends no extra change.
     - Rejections appear in the active prompt. After a lost reply or a 15 second timeout the user can
@@ -168,13 +168,13 @@ requirements:
     - Each actual route returns 404 and creates no successful mutation audit.
 - id: admin.primary-admin-navigation
   category: presentation
-  rule: The global shell groups responsibility-specific users, moderation, OAuth clients, and bus management
+  rule: The global shell groups responsibility-specific users, moderation and OAuth client
     pages under Admin tools. /admin redirects to /admin/users.
   acceptance:
-    given: A signed-in administrator opening the admin entry and all four governance pages.
+    given: A signed-in administrator opening the admin entry and all three governance pages.
     when: Follow the entry redirect and inspect the global primary navigation on each page.
     then:
-    - The entry redirects to users; responsibility-specific users, moderation, OAuth, and bus pages each
+    - The entry redirects to users; responsibility-specific users, moderation and OAuth pages each
       have one heading and exactly one current primary-navigation link.
 - id: admin.feature-experience-telemetry
   category: behavior
@@ -313,45 +313,20 @@ requirements:
     - The response remains unconsumed and unchanged; usage records unknown outcome with no identified
       error.
     - No issue row or warning log is generated.
-- id: admin.bus-calendar-review
-  category: consistency
-  rule: Administrators compare the published shuttle calendar with a validated Static release before import.
-    The page surfaces recent university notices mentioning shuttles, including changes to known sources.
-    A notice alone never changes the timetable.
-  acceptance:
-    given: A recent active administrator opens the import review with an existing timetable.
-    when: A new source, trip time, boarding change or operating period is under review.
-    then:
-    - The review shows dated source links, service patterns, departures added or removed, updated clocks and boarding details.
-    - Verify the reviewed payload checksum and the active versions under the publication lock. Missing or stale
-      review values prevent publication. A published key is immutable and an inactive version can be restored.
-    - A failed load or validation keeps the existing service active. Success records an audit event and expires public caches.
-- id: admin.bus-version-writes
-  category: consistency
-  rule: Timetable import, activation and deletion serialize publication decisions. Only inactive versions can
-    be deleted. Each successful change commits with its audit event before invalidating the catalog cache.
-  acceptance:
-    given: Two recent administrator requests compete to activate and delete one inactive timetable.
-    when: Run the actions in both lock orders and reject the audit write on a separate attempt.
-    then:
-    - After activation, deletion fails with 400 and the selected version stays enabled.
-    - After deletion, activation fails with 404 without disabling other versions.
-    - Each winner has one audit event. Audit failure preserves the previous versions.
 - id: admin.responsive-workspace
   category: presentation
   rule: Admin pages present the page identity and applicable feedback, then records with search in their collection header and data-column filters in the corresponding headers. Extra properties appear above the collection. One Apply filters action commits all draft search and filter changes; popovers never submit separately. The
     page heading uses larger text than the record identity. Desktop shows tabular records; mobile presents
     compact records containing the same primary identity and available actions.
   acceptance:
-    given: A private signed-in administrator and explicitly prepared user, moderation comment, OAuth client,
-      and inactive bus version records.
+    given: A private signed-in administrator and explicitly prepared user, moderation comment
+      and OAuth client records.
     when: Render each page at desktop and mobile widths and check the known records against independently
       specified headings, identities, and action names.
     then:
     - Desktop tables become compact mobile records with the expected identity and complete expected
       actions, and neither layout has horizontal overflow.
-    - Users and comments expose their manage controls; OAuth exposes client-specific deletion; inactive
-      bus versions expose activation and deletion.
+    - Users and comments expose their manage controls. OAuth exposes client-specific deletion.
     - The page heading appears above the records with larger text; applicable search controls appear
       in the desktop table header or the mobile collection header.
 - id: admin.platform-runtime-logs
@@ -377,7 +352,7 @@ capabilities:
       kind: interaction
       items:
       - Redirects to user management
-      - Primary sidebar links for moderation, users, OAuth, and bus
+      - Primary sidebar links for moderation, users and OAuth
   moderation:
     title: Moderation
     auth: admin
@@ -492,32 +467,6 @@ capabilities:
       - 'Create: name, explicit redirect URIs, scopes, and one of three fixed client patterns'
       - Client secret is shown once after creation and never in the inventory
       - 'Action: confirmed delete'
-  bus-management:
-    title: Bus Management
-    auth: admin
-    web:
-      pages:
-      - /admin/bus
-    rest: unavailable
-    mcp: unavailable
-    presentation:
-      kind: fields
-      views:
-        web:
-          primary:
-          - version.title
-          secondary:
-          - version.sourceMessage
-          - version.key
-          - version.tripCount
-          - version.importedAt
-          - version.effectiveFrom
-          - version.effectiveUntil
-          - version.isEnabled
-          tertiary:
-          - version.id
-      items:
-      - Import, activate and delete actions.
 rationale:
 - >-
   In description governance, display.editedAt is the rendered edit timestamp returned by adminModerationDescriptionEditedAt: lastEditedAt when present, otherwise updatedAt for a record without an explicit edit timestamp. It is a derived presentation value, not a Description record property; the raw updatedAt timestamp is reconstruction metadata.

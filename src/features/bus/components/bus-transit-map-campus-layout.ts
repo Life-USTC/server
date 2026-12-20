@@ -1,4 +1,4 @@
-import { normalizeBusCampusCoordinates } from "@/features/bus/lib/bus-import-route-data";
+import { normalizeBusCampusCoordinates } from "@/features/bus/lib/bus-route-data";
 import type { BusMapCampusNode } from "@/features/bus/lib/bus-types";
 import {
   MIN_VIEW_BOX_ASPECT,

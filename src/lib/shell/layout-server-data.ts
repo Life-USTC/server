@@ -62,7 +62,6 @@ function createLayoutCopy(locale: AppLocale) {
         moderation: messages.admin.moderationTitle,
         users: messages.admin.usersTitle,
         oauth: messages.admin.oauthTitle,
-        bus: messages.admin.busTitle,
         queues: messages.admin.queues,
       },
     },

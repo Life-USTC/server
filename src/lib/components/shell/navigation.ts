@@ -259,12 +259,6 @@ const GROUPS: ReadonlyArray<{
         id: "adminOauth",
         label: (nav) => nav.admin.oauth,
       },
-      {
-        href: "/admin/bus",
-        icon: modelIcons.bus,
-        id: "adminBus",
-        label: (nav) => nav.admin.bus,
-      },
     ],
   },
 ];

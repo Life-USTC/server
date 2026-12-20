@@ -5,7 +5,7 @@ import {
 import { expect, test } from "@playwright/test";
 import { Client as PostgresClient } from "pg";
 
-test("one shuttle release changes lines, exceptions and service at Shanghai midnight", async ({
+test("an explicitly archived calendar preserves dated service, exceptions and trip annotations", async ({
   baseURL,
   request,
 }) => {
@@ -126,11 +126,17 @@ test("one shuttle release changes lines, exceptions and service at Shanghai midn
 
     const legacy = "/api/catalog/bus";
     const root = `${legacy}/calendar`;
-    const next = `${root}/next?originCampusId=7&destinationCampusId=1`;
-    expect((await request.get(`${root}?serviceDate=2036-02-30`)).status()).toBe(
-      400,
+    const next = `${root}/next?originCampusId=7&destinationCampusId=1&versionKey=${versionKey}`;
+    expect(
+      (
+        await request.get(
+          `${root}?serviceDate=2036-02-30&versionKey=${versionKey}`,
+        )
+      ).status(),
+    ).toBe(400);
+    const makeup = await request.get(
+      `${root}?serviceDate=2036-10-11&versionKey=${versionKey}`,
     );
-    const makeup = await request.get(`${root}?serviceDate=2036-10-11`);
     await expect(makeup).toBeOK();
     expect(await makeup.json()).toMatchObject({
       service: {
@@ -148,12 +154,16 @@ test("one shuttle release changes lines, exceptions and service at Shanghai midn
         },
       ],
     });
-    const suspension = await request.get(`${root}?serviceDate=2036-10-12`);
+    const suspension = await request.get(
+      `${root}?serviceDate=2036-10-12&versionKey=${versionKey}`,
+    );
     expect(await suspension.json()).toMatchObject({
       service: { status: "suspended" },
       trips: [],
     });
-    const unavailable = await request.get(`${root}?serviceDate=2036-10-15`);
+    const unavailable = await request.get(
+      `${root}?serviceDate=2036-10-15&versionKey=${versionKey}`,
+    );
     expect(await unavailable.json()).toMatchObject({
       service: { status: "unpublished" },
       trips: [],
@@ -166,12 +176,6 @@ test("one shuttle release changes lines, exceptions and service at Shanghai midn
       service: { status: "unpublished" },
       trips: [],
     });
-    const holiday = await request.get(
-      `${legacy}/routes?serviceDate=2036-10-14`,
-    );
-    expect(await holiday.json()).toMatchObject({
-      routes: [{ weekdayTrips: 1, sundayTrips: 0 }],
-    });
     const crossDay = {
       serviceDate: "2036-10-13",
       departureTime: "07:10",
@@ -179,23 +183,23 @@ test("one shuttle release changes lines, exceptions and service at Shanghai midn
       departureAtMs: Date.parse("2036-10-13T07:10:00+08:00"),
       serviceInfo: { added: true, sourceUrl, via: "途经北门" },
     };
-    for (const choice of ["", `&versionKey=${versionKey}`]) {
-      const reply = await request.get(
-        `${next}&atTime=2036-10-11T15:30:00Z&locale=zh-cn${choice}`,
-      );
-      await expect(reply).toBeOK();
-      expect(await reply.json()).toMatchObject({
-        service: { kind: "makeup" },
-        departures: [],
-        nextService: { date: "2036-10-13", season: "term" },
-        nextDeparture: crossDay,
-      });
-    }
+    const reply = await request.get(
+      `${next}&atTime=2036-10-11T15:30:00Z&locale=zh-cn`,
+    );
+    await expect(reply).toBeOK();
+    expect(await reply.json()).toMatchObject({
+      service: { kind: "makeup" },
+      departures: [],
+      nextService: { date: "2036-10-13", season: "term" },
+      nextDeparture: crossDay,
+    });
     const exact = await request.get(
       `${next}&atTime=2036-10-12T16:00:00Z&locale=zh-cn`,
     );
     expect(await exact.json()).toMatchObject({ departures: [crossDay] });
-    const classic = await request.get(`${legacy}?serviceDate=2036-10-11`);
+    const classic = await request.get(
+      `${legacy}?serviceDate=2036-10-11&versionKey=${versionKey}`,
+    );
     const classicData = await classic.json();
     expect(classicData).not.toHaveProperty("service");
     expect(classicData.trips).toHaveLength(1);
@@ -203,7 +207,7 @@ test("one shuttle release changes lines, exceptions and service at Shanghai midn
     expect(classicData.trips[0]).not.toHaveProperty("serviceInfo");
     expect(classicData.trips[0].stopTimes[1]).not.toHaveProperty("estimated");
     const legacyNext = await request.get(
-      `${legacy}/next?originCampusId=7&destinationCampusId=1&atTime=2036-10-11T15:30:00Z`,
+      `${legacy}/next?originCampusId=7&destinationCampusId=1&atTime=2036-10-11T15:30:00Z&versionKey=${versionKey}`,
     );
     const classicNext = await legacyNext.json();
     expect(classicNext.nextDeparture.departureTime).toBe("07:10");
@@ -211,7 +215,7 @@ test("one shuttle release changes lines, exceptions and service at Shanghai midn
     expect(classicNext.nextDeparture).not.toHaveProperty("serviceInfo");
     const gql = await request.post("/api/graphql", {
       data: {
-        query: `{catalog {busTimetable(routeId:13, serviceDate:"2036-10-14") {
+        query: `{catalog {busTimetable(routeId:13, serviceDate:"2036-10-14",versionKey:"${versionKey}") {
         service {date kind status tables {pattern}}
         weekday {position stopTimes {time}} sunday {position}
       }}}`,
@@ -244,7 +248,12 @@ test("one shuttle release changes lines, exceptions and service at Shanghai midn
     );
     const tool = await client.callTool({
       name: "catalog_bus_timetable_get",
-      arguments: { serviceDate: "2036-10-13", mode: "full", locale: "en-us" },
+      arguments: {
+        versionKey,
+        serviceDate: "2036-10-13",
+        mode: "full",
+        locale: "en-us",
+      },
     });
     expect(tool.isError).not.toBe(true);
     expect(tool.structuredContent).toMatchObject({
@@ -254,6 +263,7 @@ test("one shuttle release changes lines, exceptions and service at Shanghai midn
     const journey = await client.callTool({
       name: "catalog_bus_departure_next",
       arguments: {
+        versionKey,
         atTime: "2036-10-11T23:30:00+08:00",
         originCampusId: 7,
         destinationCampusId: 1,
@@ -270,25 +280,5 @@ test("one shuttle release changes lines, exceptions and service at Shanghai midn
       versionKey,
     ]);
     await db.end();
-  }
-});
-
-test("publishing a calendar requires a fresh administrator review", async ({
-  request,
-}) => {
-  const headers = { accept: "application/json", "x-sveltekit-action": "true" };
-  const login = await request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-  });
-  await expect(login).toBeOK();
-  for (const form of [
-    { checksum: "", active: "" },
-    { checksum: "unknown", active: "mistyped" },
-  ]) {
-    const response = await request.post("/admin/bus?/importStatic", {
-      headers,
-      form,
-    });
-    expect(response.status()).toBe(409);
   }
 });

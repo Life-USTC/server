@@ -1,10 +1,9 @@
 import type { AppLocale } from "@/i18n/config";
-import { prisma } from "@/lib/db/prisma";
 import {
   buildBusRouteNameData,
   normalizeBusCampusCoordinates,
   normalizeBusCampusName,
-} from "../lib/bus-import-route-data";
+} from "../lib/bus-route-data";
 import type { RouteRecord } from "../lib/bus-route-record-types";
 import type {
   BusCampusSummary,
@@ -15,7 +14,6 @@ import type {
 export type BusVersionTopology = {
   campuses: BusCampusSummary[];
   routes: RouteRecord[];
-  calendarPayload?: BusStaticPayload;
 };
 
 function toCampusSummary(
@@ -62,19 +60,5 @@ export function buildBusVersionTopology(
   return {
     campuses,
     routes,
-    ...(payload.calendar && { calendarPayload: payload }),
   };
-}
-
-export async function getBusVersionTopology(
-  locale: AppLocale,
-  versionId: number,
-): Promise<BusVersionTopology | null> {
-  const version = await prisma.busScheduleVersion.findUnique({
-    where: { id: versionId },
-    select: { rawJson: true },
-  });
-  if (!version) return null;
-
-  return buildBusVersionTopology(locale, version.rawJson as BusStaticPayload);
 }

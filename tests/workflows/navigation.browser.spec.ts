@@ -235,6 +235,7 @@ test("reselecting a filtered page preserves the journey and history", async ({
   page,
   isMobile,
 }) => {
+  await page.clock.setFixedTime(new Date("2026-12-15T11:00:00+08:00"));
   const path = "/catalog/bus?from=1&to=6";
   await page.goto(path);
   const schedule = page.getByRole("tab", { name: "Full timetable" });
