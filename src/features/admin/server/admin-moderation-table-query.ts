@@ -1,8 +1,11 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { ilike } from "@/lib/query-filter-helpers";
-import { dateTableWhere, tableFilterParams } from "@/lib/table-filter-query";
-import { tableFilterValues } from "@/lib/table-filters";
-import type { AdminCommentStatusFilter } from "../lib/admin-moderation-filters";
+import {
+  dateTableWhere,
+  tableFilterChoices,
+  tableFilterParams,
+} from "@/lib/table-filter-query";
+import { ADMIN_COMMENT_STATUS_FILTERS } from "../lib/admin-moderation-filters";
 import {
   buildCommentWhere,
   buildDescriptionWhere,
@@ -10,6 +13,18 @@ import {
 } from "./admin-moderation-page-filters";
 
 type Filters = Record<string, string>;
+
+function choiceConditions<const Choice extends string, Where>(
+  raw: string | undefined,
+  allowed: readonly Choice[],
+  where: (value: Choice) => Where,
+  unfiltered?: "all",
+) {
+  const choices = tableFilterChoices(raw, allowed, unfiltered);
+  if (!choices) return [];
+  // Prisma can drop an empty OR inside an AND. An empty ID set is explicit.
+  return choices.length ? [{ OR: choices.map(where) }] : [{ id: { in: [] } }];
+}
 
 export function moderationTableFilters(url: URL) {
   return tableFilterParams(url, [
@@ -81,18 +96,17 @@ function commentTargetWhere(value: string): Prisma.CommentWhereInput {
 export function moderationCommentWhere(
   filters: Filters,
 ): Prisma.CommentWhereInput {
-  const conditions: Prisma.CommentWhereInput[] = [];
-  const statuses = tableFilterValues(filters.status).filter(
-    (value) => value !== "all",
-  );
-  if (statuses.length)
-    conditions.push({
-      OR: statuses.map((value) =>
-        ["active", "softbanned", "deleted", "suspended"].includes(value)
-          ? buildCommentWhere(value as AdminCommentStatusFilter)
-          : { id: { in: [] } },
-      ),
-    });
+  const conditions: Prisma.CommentWhereInput[] = [
+    ...choiceConditions(
+      filters.status,
+      ADMIN_COMMENT_STATUS_FILTERS,
+      buildCommentWhere,
+      "all",
+    ),
+    ...choiceConditions(filters.isAnonymous, ["true", "false"], (value) => ({
+      isAnonymous: value === "true",
+    })),
+  ];
   if (filters.search)
     conditions.push({
       OR: [
@@ -117,17 +131,6 @@ export function moderationCommentWhere(
     conditions.push(
       dateTableWhere(filters, "createdAt", (createdAt) => ({ createdAt })),
     );
-  if (filters.isAnonymous)
-    conditions.push({
-      OR: tableFilterValues(filters.isAnonymous).flatMap(
-        (value): Prisma.CommentWhereInput[] =>
-          value === "true"
-            ? [{ isAnonymous: true }]
-            : value === "false"
-              ? [{ isAnonymous: false }]
-              : [],
-      ),
-    });
   return conditions.length ? { AND: conditions } : {};
 }
 
@@ -136,31 +139,19 @@ export function moderationDescriptionWhere(
 ): Prisma.DescriptionWhereInput {
   const conditions: Prisma.DescriptionWhereInput[] = [
     buildDescriptionWhere(filters.search, "all", "all"),
+    ...choiceConditions(
+      filters.descriptionContent,
+      ["withContent", "empty"],
+      (value) => buildDescriptionWhere("", value, "all"),
+      "all",
+    ),
+    ...choiceConditions(
+      filters.descriptionTarget,
+      ["course", "section", "teacher", "homework"],
+      (value) => buildDescriptionWhere("", "all", value),
+      "all",
+    ),
   ];
-  const contents = tableFilterValues(filters.descriptionContent).filter(
-    (value) => value !== "all",
-  );
-  const targets = tableFilterValues(filters.descriptionTarget).filter(
-    (value) => value !== "all",
-  );
-  if (contents.length)
-    conditions.push({
-      OR: contents.map((value) =>
-        value === "withContent"
-          ? { content: { not: "" } }
-          : value === "empty"
-            ? { content: "" }
-            : { id: { in: [] } },
-      ),
-    });
-  if (targets.length)
-    conditions.push({
-      OR: targets.map((value) =>
-        ["course", "section", "teacher", "homework"].includes(value)
-          ? buildDescriptionWhere("", "all", value)
-          : { id: { in: [] } },
-      ),
-    });
   if (filters.content) conditions.push({ content: ilike(filters.content) });
   if (filters.author)
     conditions.push({ lastEditedBy: userWhere(filters.author) });
@@ -179,6 +170,14 @@ export function moderationHomeworkWhere(
 ): Prisma.HomeworkWhereInput {
   const conditions: Prisma.HomeworkWhereInput[] = [
     buildHomeworkWhere(filters.search),
+    ...choiceConditions(
+      filters.status,
+      ["active", "deleted"],
+      (value) => ({
+        deletedAt: value === "active" ? null : { not: null },
+      }),
+      "all",
+    ),
   ];
   if (filters.content) conditions.push({ title: ilike(filters.content) });
   if (filters.author) conditions.push({ createdBy: userWhere(filters.author) });
@@ -202,26 +201,25 @@ export function moderationHomeworkWhere(
         submissionDueAt,
       })),
     );
-  const statuses = tableFilterValues(filters.status).filter(
-    (value) => value !== "all",
-  );
-  if (statuses.length)
-    conditions.push({
-      OR: statuses.flatMap((value): Prisma.HomeworkWhereInput[] =>
-        value === "active"
-          ? [{ deletedAt: null }]
-          : value === "deleted"
-            ? [{ deletedAt: { not: null } }]
-            : [],
-      ),
-    });
   return { AND: conditions };
 }
 
 export function moderationSuspensionWhere(
   filters: Filters,
 ): Prisma.UserSuspensionWhereInput {
-  const conditions: Prisma.UserSuspensionWhereInput[] = [];
+  const conditions: Prisma.UserSuspensionWhereInput[] = [
+    ...choiceConditions(
+      filters.status,
+      ["active", "lifted"],
+      (value) => ({
+        liftedAt: value === "active" ? null : { not: null },
+      }),
+      "all",
+    ),
+    ...choiceConditions(filters.permanent, ["true", "false"], (value) => ({
+      expiresAt: value === "true" ? null : { not: null },
+    })),
+  ];
   if (filters.search)
     conditions.push({
       OR: [
@@ -241,29 +239,5 @@ export function moderationSuspensionWhere(
     conditions.push(
       dateTableWhere(filters, "expiresAt", (expiresAt) => ({ expiresAt })),
     );
-  const statuses = tableFilterValues(filters.status).filter(
-    (value) => value !== "all",
-  );
-  if (statuses.length)
-    conditions.push({
-      OR: statuses.flatMap((value): Prisma.UserSuspensionWhereInput[] =>
-        value === "active"
-          ? [{ liftedAt: null }]
-          : value === "lifted"
-            ? [{ liftedAt: { not: null } }]
-            : [],
-      ),
-    });
-  if (filters.permanent)
-    conditions.push({
-      OR: tableFilterValues(filters.permanent).flatMap(
-        (value): Prisma.UserSuspensionWhereInput[] =>
-          value === "true"
-            ? [{ expiresAt: null }]
-            : value === "false"
-              ? [{ expiresAt: { not: null } }]
-              : [],
-      ),
-    });
   return conditions.length ? { AND: conditions } : {};
 }

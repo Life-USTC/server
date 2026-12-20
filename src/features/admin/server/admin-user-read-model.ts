@@ -1,8 +1,9 @@
-import type { Prisma, PrismaClient } from "@/generated/prisma/client";
-import { prisma as defaultPrisma } from "@/lib/db/prisma";
-import { ilike } from "@/lib/query-filter-helpers";
-import { dateTableWhere } from "@/lib/table-filter-query";
-import { tableFilterValues } from "@/lib/table-filters";
+import { Prisma, type UserSuspension } from "@/generated/prisma/client";
+import { activeSuspensionSql } from "@/lib/auth/active-suspension";
+import { prisma } from "@/lib/db/prisma";
+import { countedPageSql, type PageRow, selectPageSql } from "@/lib/db/sql-page";
+import { containsSql, dateTableFilterSql } from "@/lib/db/sql-table-filter";
+import { tableFilterChoices } from "@/lib/table-filter-query";
 
 type AdminUsersParsedQuery = {
   pagination: {
@@ -15,36 +16,6 @@ type AdminUsersParsedQuery = {
   };
 };
 
-type AdminUserReadPrisma = Pick<PrismaClient, "user">;
-
-type AdminUserListRow = {
-  createdAt: Date;
-  email: string;
-  id: string;
-  isAdmin: boolean;
-  name: string | null;
-  username: string | null;
-  suspensions?: Array<{
-    expiresAt: Date | null;
-    id: string;
-    reason: string | null;
-  }>;
-};
-
-export type AdminUserListItem = {
-  createdAt: Date;
-  email: string | null;
-  id: string;
-  isAdmin: boolean;
-  name: string | null;
-  username: string | null;
-  activeSuspension?: {
-    expiresAt: Date | null;
-    id: string;
-    reason: string | null;
-  } | null;
-};
-
 const adminUserListSelect = {
   id: true,
   name: true,
@@ -54,169 +25,130 @@ const adminUserListSelect = {
   createdAt: true,
 } satisfies Prisma.UserSelect;
 
-function normalizeAdminUsersSearch(search: string | null | undefined) {
-  return search?.trim() ?? "";
+type UserSummary = Prisma.UserGetPayload<{
+  select: typeof adminUserListSelect;
+}>;
+type Suspension = Pick<UserSuspension, "id" | "reason" | "expiresAt">;
+type UserRow = PageRow<
+  | UserSummary
+  | (UserSummary & { suspensionId: string | null } & Omit<Suspension, "id">)
+>;
+type UserListItem = UserSummary & { activeSuspension?: Suspension | null };
+
+const order = Prisma.sql`p."createdAt" DESC, p.id DESC`;
+
+// Selecting both values removes the condition. Unknown values cannot widen
+// the result when neither valid choice was supplied.
+function choice(
+  raw: string | undefined,
+  yes: string,
+  no: string,
+  condition: Prisma.Sql,
+) {
+  const choices = tableFilterChoices(raw, [yes, no]);
+  if (!choices || choices.length === 2) return null;
+  if (!choices.length) return Prisma.sql`FALSE`;
+  return choices[0] === yes ? condition : Prisma.sql`NOT (${condition})`;
 }
 
-function adminUserDisplayNameWhere(value: string): Prisma.UserWhereInput {
-  return {
-    OR: [
-      { name: ilike(value) },
-      { name: "", username: ilike(value) },
-      {
-        name: "",
-        OR: [{ username: null }, { username: "" }],
-        email: ilike(value),
-      },
-      {
-        name: "",
-        OR: [{ username: null }, { username: "" }],
-        email: "",
-        id: ilike(value),
-      },
-    ],
-  };
-}
+function eligibleUsers(query: AdminUsersParsedQuery["query"]) {
+  const search = query?.search?.trim();
+  const filters = query?.filters ?? {};
+  const where: Prisma.Sql[] = [];
+  if (search) {
+    const columns = [
+      Prisma.sql`u.id`,
+      Prisma.sql`u.name`,
+      Prisma.sql`u.username`,
+      Prisma.sql`u.email`,
+    ];
+    where.push(
+      Prisma.sql`(${Prisma.join(
+        columns.map((field) => containsSql(field, search)),
+        " OR ",
+      )})`,
+    );
+  }
+  if (filters.name) {
+    const display = Prisma.sql`COALESCE(NULLIF(u.name, ''), NULLIF(u.username, ''), NULLIF(u.email, ''), u.id)`;
+    where.push(containsSql(display, filters.name));
+  }
+  if (filters.username)
+    where.push(containsSql(Prisma.sql`u.username`, filters.username));
+  if (filters.email)
+    where.push(containsSql(Prisma.sql`u.email`, filters.email));
+  // Under RLS even a broad ILIKE can look highly selective to the planner.
+  // Build the active ID set for text filters to avoid one lookup per user.
+  // Otherwise allow indexed lookups in page order.
+  const materialize = where.length ? Prisma.sql`MATERIALIZED` : Prisma.empty;
+  const role = choice(filters.role, "admin", "user", Prisma.sql`u."isAdmin"`);
+  const suspended = choice(
+    filters.suspension,
+    "suspended",
+    "clear",
+    Prisma.sql`EXISTS (SELECT 1 FROM active_users a WHERE a."userId" = u.id)`,
+  );
+  const created = dateTableFilterSql(
+    Prisma.sql`u."createdAt"`,
+    filters,
+    "createdAt",
+  );
+  if (role) where.push(role);
+  if (suspended) where.push(suspended);
+  if (created) where.push(created);
 
-export function buildAdminUsersWhere(
-  search: string | null | undefined,
-  filters: Record<string, string> = {},
-): Prisma.UserWhereInput {
-  const normalized = normalizeAdminUsersSearch(search);
-  const searchWhere: Prisma.UserWhereInput = normalized
-    ? {
-        OR: [
-          { id: ilike(normalized) },
-          { name: ilike(normalized) },
-          { username: ilike(normalized) },
-          { email: ilike(normalized) },
-        ],
-      }
-    : {};
-  if (
-    !Object.entries(filters).some(([key, value]) => key !== "search" && value)
-  )
-    return searchWhere;
-  const roles = tableFilterValues(filters.role);
-  const suspension = tableFilterValues(filters.suspension);
-  const active: Prisma.UserSuspensionWhereInput = {
-    liftedAt: null,
-    OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-  };
-  return {
-    AND: [
-      searchWhere,
-      ...(filters.name ? [adminUserDisplayNameWhere(filters.name)] : []),
-      ...(filters.username ? [{ username: ilike(filters.username) }] : []),
-      ...(filters.email ? [{ email: ilike(filters.email) }] : []),
-      ...(roles.length
-        ? [
-            {
-              OR: roles.flatMap((role) =>
-                role === "admin"
-                  ? [{ isAdmin: true }]
-                  : role === "user"
-                    ? [{ isAdmin: false }]
-                    : [],
-              ),
-            },
-          ]
-        : []),
-      ...(suspension.length
-        ? [
-            {
-              OR: suspension.flatMap((status): Prisma.UserWhereInput[] =>
-                status === "suspended"
-                  ? [{ suspensions: { some: active } }]
-                  : status === "clear"
-                    ? [{ suspensions: { none: active } }]
-                    : [],
-              ),
-            },
-          ]
-        : []),
-      dateTableWhere(filters, "createdAt", (createdAt) => ({ createdAt })),
-    ],
-  };
-}
-
-export function toAdminUserListItem(user: AdminUserListRow): AdminUserListItem {
-  const activeSuspension = user.suspensions?.[0];
-
-  return {
-    id: user.id,
-    name: user.name,
-    username: user.username,
-    isAdmin: user.isAdmin,
-    email: user.email,
-    createdAt: user.createdAt,
-    ...(user.suspensions === undefined
-      ? {}
-      : {
-          activeSuspension: activeSuspension
-            ? {
-                id: activeSuspension.id,
-                reason: activeSuspension.reason,
-                expiresAt: activeSuspension.expiresAt,
-              }
-            : null,
-        }),
-  };
-}
-
-function buildAdminUserListSelect(includeActiveSuspension: boolean) {
-  if (!includeActiveSuspension) return adminUserListSelect;
-
-  return {
-    ...adminUserListSelect,
-    suspensions: {
-      where: {
-        liftedAt: null,
-        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-      },
-      select: { id: true, reason: true, expiresAt: true },
-      orderBy: { createdAt: "desc" },
-      take: 1,
-    },
-  } satisfies Prisma.UserSelect;
+  const activeUsers = suspended
+    ? Prisma.sql`WITH active_users AS ${materialize} (
+        SELECT s."userId" FROM "UserSuspension" s WHERE ${activeSuspensionSql}
+      )`
+    : Prisma.empty;
+  return Prisma.sql`
+    ${activeUsers}
+    SELECT u.id, u.name, u.username, u.email, u."isAdmin", u."createdAt"
+    FROM "User" u
+    ${where.length ? Prisma.sql`WHERE ${Prisma.join(where, " AND ")}` : Prisma.empty}
+  `;
 }
 
 export async function listAdminUsers({
   pagination,
   query,
   includeActiveSuspension = false,
-  prismaClient = defaultPrisma,
-}: AdminUsersParsedQuery & {
-  includeActiveSuspension?: boolean;
-  prismaClient?: AdminUserReadPrisma;
-}) {
-  const where = buildAdminUsersWhere(query?.search, query?.filters);
-
-  const [users, total] = await Promise.all([
-    prismaClient.user.findMany({
-      where,
-      select: buildAdminUserListSelect(includeActiveSuspension),
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      skip: pagination.skip,
-      take: pagination.pageSize,
-    }) as Promise<AdminUserListRow[]>,
-    prismaClient.user.count({ where }),
-  ]);
-
+}: AdminUsersParsedQuery & { includeActiveSuspension?: boolean }) {
+  const eligible = eligibleUsers(query);
+  // Load the badge only for the selected page. The unique index on open
+  // suspensions guarantees the join cannot multiply users.
+  const sql = includeActiveSuspension
+    ? Prisma.sql`
+      ${countedPageSql(eligible, order, pagination)}
+      SELECT page_total.total, p.*, s.id AS "suspensionId", s.reason, s."expiresAt"
+      FROM page_total
+      LEFT JOIN page_rows p ON true
+      LEFT JOIN "UserSuspension" s ON s."userId" = p.id AND ${activeSuspensionSql}
+      ORDER BY ${order}
+    `
+    : selectPageSql(eligible, order, pagination);
+  const rows = await prisma.$queryRaw<UserRow[]>(sql);
   return {
-    total,
-    users: users.map(toAdminUserListItem),
+    total: Number(rows[0].total),
+    users: rows.flatMap<UserListItem>((row) => {
+      if (row.id === null) return [];
+      const { total: _, ...data } = row;
+      if (!("suspensionId" in data)) return [data];
+      const { suspensionId, reason, expiresAt, ...user } = data;
+      return [
+        {
+          ...user,
+          activeSuspension:
+            suspensionId === null
+              ? null
+              : { id: suspensionId, reason, expiresAt },
+        },
+      ];
+    }),
   };
 }
 
-export async function getAdminUserListItem(
-  id: string,
-  prismaClient: AdminUserReadPrisma = defaultPrisma,
-) {
-  const user = (await prismaClient.user.findUnique({
-    where: { id },
-    select: adminUserListSelect,
-  })) as AdminUserListRow | null;
-
-  return user ? toAdminUserListItem(user) : null;
+export function getAdminUserListItem(id: string) {
+  return prisma.user.findUnique({ where: { id }, select: adminUserListSelect });
 }

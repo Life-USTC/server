@@ -1,7 +1,22 @@
+import { tableFilterValues } from "@/lib/table-filters";
 import { parseDateInput } from "@/lib/time/parse-date-input";
 import { nextShanghaiMidnightMs } from "@/lib/time/shanghai-format";
 
 type FilterValues = Record<string, string | null | undefined>;
+
+// Preserve the distinction between an omitted filter and a list of unknown
+// choices. An empty result must match nothing in both Prisma and raw SQL.
+export function tableFilterChoices<const Choice extends string>(
+  raw: string | undefined,
+  allowed: readonly Choice[],
+  unfiltered?: "all",
+) {
+  if (!raw?.trim()) return undefined;
+  const values = tableFilterValues(raw);
+  if (values.length === 1 && values[0] === unfiltered) return undefined;
+  return allowed.filter((item) => item !== unfiltered && values.includes(item));
+}
+
 export type TableComparison<T> = {
   equals?: T;
   not?: T;
