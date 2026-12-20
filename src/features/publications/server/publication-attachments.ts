@@ -1,0 +1,202 @@
+import type { Element, Root } from "hast";
+import { visit } from "unist-util-visit";
+import { publicationExtension } from "./publication-download";
+import type {
+  PublicPublicationListItem,
+  PublicPublicationObject,
+} from "./publication-public-read-service";
+
+export type PublicationWithAttachments = PublicPublicationListItem & {
+  attachmentAliases: unknown;
+};
+
+// Markdown percent-encodes non-ASCII paths while the manifest may use Unicode.
+// Match the crawler's default-port HTTP upgrade on campus hosts only.
+function documentUrl(value: string, base: string) {
+  if (!value || value.startsWith("#") || value.length > 8192) return;
+  const url = URL.parse(value, base);
+  if (
+    !url ||
+    !["http:", "https:"].includes(url.protocol) ||
+    url.username ||
+    url.password
+  )
+    return;
+  if (
+    url.protocol === "http:" &&
+    !url.port &&
+    /(?:^|\.)ustc\.edu\.cn$/i.test(url.hostname)
+  )
+    url.protocol = "https:";
+  url.hash = "";
+  return url.href.replace(/%[0-9a-f]{2}/gi, (code) => code.toUpperCase());
+}
+
+function sourceName(url: string | null) {
+  if (!url) return;
+  const name = URL.parse(url)?.pathname.split("/").pop();
+  if (!name) return;
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return;
+  }
+}
+
+const opaque =
+  /[a-f\d]{12,}|^(?:[a-f\d_-]{16,}|[a-z]?\d[\d_().（） -]*|(?:附件|文件)[\d .:：_-]*(?:下载[:：]?)?|(?:点击|立即)?(?:下载|查看)(?:附件|文件)?|download(?:file)?|click here)$/i;
+const suffix =
+  /(?:\.(?:pdf|docx?|xlsx?|pptx?|rtf|txt|csv|zip|jpe?g|png|webp|gif|mp[34]))+$/i;
+
+// Only the stem comes from text. Never accept a path, a control character
+// (including bidi overrides) or a caller-supplied extension in a download.
+function readableStem(value: unknown) {
+  if (typeof value !== "string" || value.length > 2048 || !value.trim()) return;
+  if (/^\s*(?:https?|ftp):|[\p{Cc}\p{Cf}]/iu.test(value)) return;
+  const stem = value
+    .normalize("NFC")
+    .trim()
+    .replace(/^附件\s*[:：]\s*/, "")
+    .replace(/[\s;；。]+$/, "")
+    .replace(suffix, "")
+    .replace(/[<>:"/\\|?*]+/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^\.+|\.+$/g, "")
+    .trim();
+  if (
+    !stem ||
+    opaque.test(stem) ||
+    /\.(?:exe|cmd|bat|msi|com|scr|js|vbs|html?|svg|lnk|url|sh|app|jar|php|aspx?|jsp|bin)$/i.test(
+      stem,
+    ) ||
+    /^(?:con|prn|aux|nul|com\d|lpt\d)$/i.test(stem)
+  )
+    return;
+  return Array.from(stem).slice(0, 60).join("").trimEnd();
+}
+
+function linkLabel(link: Element) {
+  let text = "";
+  visit(link, "text", (node) => {
+    text += node.value;
+  });
+  return text.trim();
+}
+
+export function publicationAttachments(
+  publication: PublicationWithAttachments,
+  tree: Root,
+) {
+  const { id, canonicalUrl, revision, objects, attachmentAliases } =
+    publication;
+  const base = revision.sourcePageUrl ?? canonicalUrl;
+  const assets = objects.filter((object) => object.kind === "asset");
+  const byUrl = new Map<string, PublicPublicationObject | null>();
+  function register(url: string, asset: PublicPublicationObject) {
+    const key = documentUrl(url, base);
+    if (!key) return;
+    const existing = byUrl.get(key);
+    byUrl.set(key, existing === undefined || existing === asset ? asset : null);
+  }
+  for (const asset of assets) {
+    if (asset.sourceUrl) register(asset.sourceUrl, asset);
+  }
+  // The crawler emits alternate origins only after verifying identical bytes.
+  // They can select a visible file on this revision, never add one.
+  if (
+    attachmentAliases &&
+    typeof attachmentAliases === "object" &&
+    !Array.isArray(attachmentAliases)
+  ) {
+    const byDigest = new Map(assets.map((asset) => [asset.sha256, asset]));
+    for (const [url, digest] of Object.entries(attachmentAliases)) {
+      const asset = typeof digest === "string" && byDigest.get(digest);
+      if (asset && /^https?:\/\//i.test(url)) register(url, asset);
+    }
+  }
+  const links = new Map<string, Element[]>();
+  if (byUrl.size)
+    visit(tree, "element", (node) => {
+      if (node.tagName !== "a" || typeof node.properties.href !== "string")
+        return;
+      const key = documentUrl(node.properties.href, base);
+      const asset = key && byUrl.get(key);
+      if (!asset) return;
+      const group = links.get(asset.sha256) ?? [];
+      group.push(node);
+      links.set(asset.sha256, group);
+    });
+
+  // Early crawls had no sort order and stored the content hash as filename.
+  // Follow the reading order for those documents, then append unlinked files.
+  if (assets.every(({ sortOrder }) => sortOrder === null)) {
+    const order = new Map(
+      Array.from(links.keys(), (hash, index) => [hash, index]),
+    );
+    assets.sort(
+      (a, b) =>
+        (order.get(a.sha256) ?? links.size) -
+        (order.get(b.sha256) ?? links.size),
+    );
+  }
+
+  const usedNames = new Set<string>();
+  return assets.map((asset, index) => {
+    const anchors = links.get(asset.sha256) ?? [];
+    const names = anchors.flatMap((anchor) => [
+      anchor.properties.title,
+      linkLabel(anchor),
+    ]);
+    const original = sourceName(asset.sourceUrl);
+    const label =
+      [
+        asset.filename,
+        ...names.filter(
+          (name) =>
+            typeof name === "string" &&
+            name.length <= 2048 &&
+            suffix.test(name),
+        ),
+        asset.altText,
+        original && suffix.test(original) ? original : undefined,
+        ...names,
+      ]
+        .map(readableStem)
+        .find(Boolean) ??
+      `${readableStem(revision.title) ?? "Attachment"}${assets.length > 1 ? ` - ${index + 1}` : ""}`;
+    const extension = publicationExtension(asset) || ".bin";
+    let stem = label;
+    for (
+      let number = 2;
+      usedNames.has((stem + extension).toLowerCase());
+      number++
+    )
+      stem = `${label} (${number})`;
+    const filename = stem + extension;
+    usedNames.add(filename.toLowerCase());
+    const url = `${asset.url}?publication=${encodeURIComponent(id)}`;
+    return { asset, anchors, stem, filename, url };
+  });
+}
+
+export function linkPublicationAttachment(
+  anchor: Element,
+  filename: string,
+  url: string,
+) {
+  const [label] = anchor.children;
+  if (anchor.children.length === 1 && label?.type === "text") {
+    const text = label.value.trim();
+    // Keep descriptive prose and images. Some legacy links show only the
+    // URL or an autogenerated filename in the paragraph itself.
+    if (
+      /^https?:\/\/\S+$/i.test(text) ||
+      (text.length <= 2048 && suffix.test(text) && !readableStem(text))
+    )
+      label.value = filename;
+  }
+  anchor.properties.href = url;
+  anchor.properties.download = filename;
+  delete anchor.properties.target;
+  delete anchor.properties.rel;
+}

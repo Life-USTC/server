@@ -67,6 +67,20 @@ function observeImages(element: HTMLDivElement) {
   };
 }
 
+function observeTables(element: HTMLDivElement) {
+  const observer = new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      if (target.scrollWidth > target.clientWidth)
+        target.setAttribute("tabindex", "0");
+      else target.removeAttribute("tabindex");
+    }
+  });
+  for (const container of element.querySelectorAll(".publication-table")) {
+    observer.observe(container);
+  }
+  return () => observer.disconnect();
+}
+
 function retryImages() {
   if (retrying) return;
   for (const image of body.querySelectorAll("img")) {
@@ -89,7 +103,85 @@ function retryImages() {
       <Button bind:ref={retryButton} variant="outline" size="sm" class="aria-disabled:opacity-50" aria-disabled={retrying} onclick={retryImages}>{copy.retryImages}</Button>
     {/if}
   </div>
-  <div bind:this={body} {@attach imageUrls.size > 0 ? observeImages : null} tabindex="-1" class="outline-none">
+  <div bind:this={body} {@attach imageUrls.size > 0 ? observeImages : null} {@attach html.includes("<table") ? observeTables : null} tabindex="-1" class="outline-none">
     <RenderedMarkdown class="publication-body min-w-0 text-base [--paragraph-indent:0]" {html} {emptyLabel} />
   </div>
 </div>
+
+<style>
+  :global(.publication-body) {
+    :global(.publication-table) {
+      --edge: color-mix(in srgb, var(--color-foreground) 14%, transparent);
+      max-width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      background:
+        linear-gradient(to right, var(--color-background) 50%, transparent) left / 2rem 100% local no-repeat,
+        linear-gradient(to left, var(--color-background) 50%, transparent) right / 2rem 100% local no-repeat,
+        linear-gradient(to right, var(--edge), transparent) left / 0.75rem 100% scroll no-repeat,
+        linear-gradient(to left, var(--edge), transparent) right / 0.75rem 100% scroll no-repeat;
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-border) transparent;
+    }
+
+    :global(.publication-table:focus-visible) {
+      outline: 2px solid var(--color-ring);
+      outline-offset: 2px;
+    }
+
+    :global(.publication-table table) {
+      display: table;
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.9375rem;
+      line-height: 1.6;
+      font-variant-numeric: tabular-nums;
+    }
+
+    :global(.publication-table :is(th, td)) {
+      min-width: 6.5em;
+      border: 0;
+      border-block-end: 1px solid var(--color-border);
+      border-inline-end: 1px solid var(--color-border);
+      padding: 0.625rem 0.875rem;
+      vertical-align: middle;
+      overflow-wrap: break-word;
+      text-wrap: pretty;
+    }
+
+    :global(.publication-table table:has(tr > :nth-child(4)) :is(th, td)) {
+      min-width: 8.75em;
+    }
+
+    :global(.publication-table :is(th, td):last-child) {
+      border-inline-end: 0;
+    }
+
+    :global(.publication-table tbody tr:last-child td) {
+      border-block-end: 0;
+    }
+
+    :global(.publication-table td[rowspan]) {
+      background-color: color-mix(in srgb, var(--color-muted) 45%, transparent);
+    }
+
+    :global(.publication-table tbody tr:hover) {
+      background-color: color-mix(in srgb, var(--color-muted) 40%, transparent);
+    }
+
+    :global(p > a[download]:first-child:has(+ br + img[alt=""] + a[download])) {
+      display: block;
+      margin-block-end: 0.5rem;
+    }
+
+    :global(img[alt=""]:has(+ a[download])) {
+      display: inline-block;
+      margin-inline-end: 0.375rem;
+      vertical-align: middle;
+      border: 0;
+      border-radius: 0;
+    }
+  }
+</style>

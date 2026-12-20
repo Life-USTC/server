@@ -13,6 +13,7 @@ import {
   publicationReturnHref,
 } from "@/features/publications/lib/publication-page-navigation";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
+import { formatBytes } from "@/shared/lib/format-bytes";
 import { page } from "$app/state";
 import type { PageServerData } from "../../../routes/news/[id]/$types";
 import PublicationBody from "./PublicationBody.svelte";
@@ -116,14 +117,14 @@ const articleInformation = $derived(
     {/if}
     {#if revision.objects.length > 0}
       <Separator />
-        <section class="grid min-w-0 gap-3" aria-label={copy.attachments}>
-        <h2 class="section-heading">{copy.attachments}</h2>
-        <ul class="grid min-w-0 gap-3">
+      <section class="min-w-0" aria-label={copy.attachments}>
+        <h2 class="section-heading flex items-baseline gap-2">{copy.attachments}<span class="text-sm font-normal tabular-nums text-muted-foreground">{revision.objects.length}</span></h2>
+        <ul class="mt-1 divide-y">
           {#each revision.objects as object, index (`${object.kind}:${object.sha256}`)}
             <li class="min-w-0">
-                <a class="inline-flex max-w-full min-w-0 flex-wrap items-center gap-2 text-primary-text hover:underline" href={object.url} download={object.filename ?? true}>
-                <span class="min-w-0 [overflow-wrap:anywhere]">{object.filename || object.altText || copy.attachmentNumber.replace("{number}", String(index + 1))}</span>
-                  <span class="text-xs text-muted-foreground [overflow-wrap:anywhere]">{object.contentType} · {Math.ceil(object.size / 1024)} KB</span>
+              <a class="group flex min-h-12 items-center gap-3 rounded-sm py-3 text-primary-text" href={object.url} download={object.filename ?? true}>
+                <span class="min-w-0 flex-1 text-sm leading-relaxed underline-offset-4 group-hover:underline [overflow-wrap:anywhere]">{object.filename || copy.attachmentNumber.replace("{number}", String(index + 1))}</span>
+                <span class="shrink-0 text-xs tabular-nums text-muted-foreground">{formatBytes(object.size)}</span>
                 <Download class="size-4 shrink-0" aria-hidden="true" />
               </a>
             </li>

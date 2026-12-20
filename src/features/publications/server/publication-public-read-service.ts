@@ -1,4 +1,3 @@
-import { annotatePublicationImages } from "@/features/publications/lib/publication-image-metadata";
 import { publicationQuery } from "@/features/publications/lib/publication-query";
 import type { PublicationsQuery } from "@/features/publications/lib/publication-read-request-schemas";
 import {
@@ -12,8 +11,14 @@ import { RUNTIME_DATABASE_CONNECTION_TIMEOUT_MS } from "@/lib/db/prisma-adapter"
 import { normalizePagination, type PaginationInput } from "@/lib/pagination";
 import { getCloudflareR2PublicationsBucket } from "@/lib/ports/runtime";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
-import { renderPublicationBody } from "./publication-body-render";
-import { publicationDownload } from "./publication-download";
+import {
+  presentPublicationBody,
+  publicationDownloadStem,
+} from "./publication-body-render";
+import {
+  inspectOfficeExtensions,
+  publicationDownload,
+} from "./publication-download";
 import { publicationObjectKey } from "./publication-ingestion-service";
 import { publicationSearch } from "./publication-search";
 
@@ -511,13 +516,18 @@ function mapObjects(revision: PublicPublicationRevision) {
   return objects;
 }
 
-async function readBodyMarkdown(revision: PublicPublicationRevision) {
+async function readBodyObject(
+  revision: PublicPublicationRevision,
+  kind: "body_markdown" | "body_html",
+) {
+  const maxBytes =
+    kind === "body_markdown" ? PUBLICATION_BODY_MARKDOWN_MAX_BYTES : 512 * 1024;
   const link = revision.objectLinks.find((candidate) => {
     const object = mapObjectLink(candidate);
-    return object?.kind === "body_markdown";
+    return object?.kind === kind;
   });
   const object = link?.object;
-  if (!link || !object || object.size > PUBLICATION_BODY_MARKDOWN_MAX_BYTES) {
+  if (!link || !object || object.size > maxBytes) {
     return null;
   }
 
@@ -539,7 +549,7 @@ async function readBodyMarkdown(revision: PublicPublicationRevision) {
       const chunk = await reader.read();
       if (chunk.done) break;
       total += chunk.value.byteLength;
-      if (total > PUBLICATION_BODY_MARKDOWN_MAX_BYTES) {
+      if (total > maxBytes) {
         await reader.cancel();
         return null;
       }
@@ -763,6 +773,7 @@ async function readPublicPublicationDetail(
       bodyText: string | null;
       extractionMethod: string | null;
       classifierVersion: string | null;
+      attachmentAliases: unknown;
       imageSourceRefs: {
         imageSourceId: string;
         altText: string | null;
@@ -784,6 +795,7 @@ async function readPublicPublicationDetail(
            ) AS source,
            ${publicationRevisionSummaryColumns},
            ${bodyText}, cr."extractionMethod", cr."classifierVersion",
+           cr."rawMetadata"->'attachmentAliases' AS "attachmentAliases",
            COALESCE((
              SELECT jsonb_agg(jsonb_build_object(
                'imageSourceId', ref."imageSourceId", 'altText', ref."altText",
@@ -843,8 +855,22 @@ export async function getPublicPublicationById(
 
   const revision = record.currentRevision;
   const [bodyMarkdown, alsoPublishedIn] = await Promise.all([
-    readBodyMarkdown(revision),
+    readBodyObject(revision, "body_markdown"),
     findAlsoPublishedIn(record),
+    inspectOfficeExtensions(publication.objects, async (file, length) => {
+      const stored = await requirePublicationsBucket().get(
+        publicationObjectKey("asset", file.sha256),
+        { range: { offset: 0, length } },
+      );
+      if (
+        !stored ||
+        stored.size !== file.size ||
+        (stored.httpMetadata?.contentType &&
+          stored.httpMetadata.contentType !== file.contentType)
+      )
+        return null;
+      return stored.body;
+    }),
   ]);
   const images = revision.imageSourceRefs.map((ref) => ({
     id: ref.imageSourceId,
@@ -853,15 +879,19 @@ export async function getPublicPublicationById(
     title: ref.title,
     caption: ref.caption,
   }));
+  const body = await presentPublicationBody(
+    { ...publication, attachmentAliases: revision.attachmentAliases },
+    bodyMarkdown,
+    images,
+    () => readBodyObject(revision, "body_html"),
+  );
   return {
     id: publication.id,
     canonicalUrl: publication.canonicalUrl,
     publicationType: publication.publicationType,
     topics: publication.topics,
     source: publication.source,
-    renderedBodyHtml: bodyMarkdown
-      ? annotatePublicationImages(renderPublicationBody(bodyMarkdown), images)
-      : "",
+    renderedBodyHtml: body.html,
     revision: {
       ...publication.revision,
       images,
@@ -869,7 +899,7 @@ export async function getPublicPublicationById(
       bodyMarkdown,
       extractionMethod: revision.extractionMethod,
       classifierVersion: revision.classifierVersion,
-      objects: publication.objects,
+      objects: body.objects,
     },
     alsoPublishedIn,
   } satisfies PublicPublicationDetail;
@@ -900,15 +930,44 @@ export function requestMatchesEtag(request: Request, etag: string) {
   });
 }
 
-export async function getPublicPublicationObjectResponse(input: {
-  request: Request;
+type StorageRow = Pick<
+  PublicPublicationObjectLink["object"],
+  "r2Key" | "size" | "contentType"
+> & { downloadStem?: () => Promise<string | undefined> };
+
+// An object may be named differently by each article. A caller selects the
+// public article, never the name, and a different article cannot grant access.
+async function readPublicationAsset(
+  id: string,
+  sha256: string,
+): Promise<StorageRow | null> {
+  if (!id || id.length > 128 || id.includes("\0")) return null;
+  const record = await readPublicPublicationDetail(id, false);
+  if (!record) return null;
+  const article = mapPublication(record);
+  const revision = record.currentRevision;
+  if (!article || !revision) return null;
+  const asset = article.objects.find(
+    (object) => object.kind === "asset" && object.sha256 === sha256,
+  );
+  if (!asset) return null;
+  return {
+    r2Key: publicationObjectKey("asset", sha256),
+    size: asset.size,
+    contentType: asset.contentType,
+    downloadStem: () =>
+      publicationDownloadStem(
+        { ...article, attachmentAliases: revision.attachmentAliases },
+        sha256,
+        () => readBodyObject(revision, "body_markdown"),
+      ),
+  };
+}
+
+async function readPublicObject(input: {
   kind: PublicPublicationObject["kind"];
   sha256: string;
-}) {
-  type StorageRow = Pick<
-    PublicPublicationObjectLink["object"],
-    "r2Key" | "size" | "contentType"
-  >;
+}): Promise<StorageRow | undefined> {
   const { publication, revision } = publicPublicationSqlPredicates();
   const [record] = await prisma.$queryRaw<StorageRow[]>`
     SELECT o."r2Key", o.size, o."contentType"
@@ -924,6 +983,22 @@ export async function getPublicPublicationObjectResponse(input: {
           AND ${publication} AND ${revision}
       )
   `;
+  return record;
+}
+
+export async function getPublicPublicationObjectResponse(input: {
+  request: Request;
+  kind: PublicPublicationObject["kind"];
+  sha256: string;
+}) {
+  const articleId =
+    input.kind === "asset"
+      ? new URL(input.request.url).searchParams.get("publication")
+      : null;
+  const record =
+    articleId === null
+      ? await readPublicObject(input)
+      : await readPublicationAsset(articleId, input.sha256);
   if (
     !record ||
     record.r2Key !== publicationObjectKey(input.kind, input.sha256)
@@ -949,6 +1024,7 @@ export async function getPublicPublicationObjectResponse(input: {
     return new Response(null, { status: 304, headers });
   }
 
+  const stem = await record.downloadStem?.().catch(() => undefined);
   const object = await bucket.get(record.r2Key);
   if (!object?.body || object.size !== record.size) return null;
 
@@ -959,6 +1035,7 @@ export async function getPublicPublicationObjectResponse(input: {
     input.sha256,
     record.contentType,
     object.body,
+    stem,
   );
   headers.set("Content-Disposition", disposition);
   headers.set("X-Content-Type-Options", "nosniff");
