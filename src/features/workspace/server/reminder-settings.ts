@@ -193,7 +193,8 @@ export function saveWorkspaceReminder(userId: string, input: RuleWrite) {
     }
     const zones = await tx.$queryRaw<
       { name: string }[]
-    >`SELECT name FROM pg_catalog.pg_timezone_names WHERE name=${timezone}`;
+    >`SELECT name FROM pg_catalog.pg_timezone_names
+       WHERE name=public.workspace_reminder_zone(${timezone})`;
     if (!zones.length || timezone === "Local")
       throw new ReminderError(400, "Invalid IANA time zone");
     const values = {
