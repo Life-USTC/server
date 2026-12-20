@@ -30,7 +30,7 @@ let {
 </script>
 
 <ButtonGroup.Root class="calendar-controls" aria-label={label}>
-  <Button icon={ChevronLeft} variant="outline" size="icon" class="h-11 md:h-8" aria-label={previousLabel} href={previousHref} onclick={previous} />
-  <Button variant="outline" class="h-11 py-0 font-normal md:h-8" href={todayHref} onclick={reset}>{todayLabel}</Button>
-  <Button icon={ChevronRight} variant="outline" size="icon" class="h-11 md:h-8" aria-label={nextLabel} href={nextHref} onclick={next} />
+  <Button icon={ChevronLeft} variant="outline" size="icon" class="size-11 md:size-8" aria-label={previousLabel} href={previousHref} onclick={previous} />
+  <Button variant="outline" class="h-11 min-w-11 px-1.5 py-0 font-normal md:h-8 md:min-w-8 md:px-2" href={todayHref} onclick={reset}>{todayLabel}</Button>
+  <Button icon={ChevronRight} variant="outline" size="icon" class="size-11 md:size-8" aria-label={nextLabel} href={nextHref} onclick={next} />
 </ButtonGroup.Root>

@@ -3,14 +3,9 @@ import type { AppLocale } from "@/i18n/config";
 import { prisma, withUserDbReadSnapshot } from "@/lib/db/prisma";
 import { buildPaginatedResponse } from "@/lib/pagination";
 import {
-  sectionSummarySelect,
-  teacherPublicListSelect,
-} from "./academic-query-includes";
-import {
+  type SectionSummaryRecord,
   toSectionSummaryDto,
-  toTeacherListDto,
 } from "./academic-summary-dto-mappers";
-import { readAggregateFilteredCatalogRows } from "./catalog-aggregate-read";
 import {
   buildCatalogTableQuery,
   type CatalogTableFilters,
@@ -19,6 +14,11 @@ import {
   listSectionTableSummaries,
   listTeacherTableSummaries,
 } from "./catalog-table-read-model";
+import {
+  readSectionSummaryPage,
+  sectionSummaryColumns,
+  sectionSummaryRelations,
+} from "./section-summary-read-model";
 
 type DirectoryInput = {
   joinedSectionIds?: number[];
@@ -35,42 +35,14 @@ export function directoryRead<T>(
   return owner ? withUserDbReadSnapshot(owner, read) : read();
 }
 
-export function directoryTeachers(input: DirectoryInput) {
-  if (
-    !input.filters.list &&
-    !Object.keys(input.filters).some((name) => name.startsWith("sections."))
-  )
-    return listTeacherTableSummaries(input);
-  return readAggregateFilteredCatalogRows(
-    "teachers",
-    input,
-    async (ids, locale) =>
-      (
-        await prisma.teacher.findMany({
-          where: { id: { in: ids } },
-          select: teacherPublicListSelect,
-        })
-      ).map((row) => toTeacherListDto(row, locale)),
-  );
-}
-
-async function readSections(ids: number[], locale: AppLocale) {
-  if (!ids.length) return [];
-  return (
-    await prisma.section.findMany({
-      where: { id: { in: ids } },
-      select: sectionSummarySelect,
-    })
-  ).map((row) => toSectionSummaryDto(row, locale));
-}
+export const directoryTeachers = listTeacherTableSummaries;
 
 const GROUPS_PER_PAGE = 10;
 const GROUP_PREVIEW = 5;
 
-type GroupRow = {
+type GroupRow = SectionSummaryRecord & {
   key: number | null;
   name: string | null;
-  ids: number[];
   count: number;
   total: number;
   sections: number;
@@ -113,22 +85,33 @@ async function groupSections(
       SELECT key, name, count(*)::int AS count,
              array_agg(id ORDER BY position) FILTER (WHERE position <= ${GROUP_PREVIEW}) AS ids
       FROM matches GROUP BY key, name
+    ), page AS (
+      SELECT *, count(*) OVER ()::int AS total,
+             (SELECT count(DISTINCT id)::int FROM matches) AS sections
+      FROM groups ORDER BY ${order} LIMIT ${GROUPS_PER_PAGE}
+      OFFSET LEAST(${(pagination.page - 1) * GROUPS_PER_PAGE},
+        (SELECT greatest(count(*) - 1, 0) / ${GROUPS_PER_PAGE} * ${GROUPS_PER_PAGE} FROM groups))
     )
-    SELECT *, count(*) OVER ()::int AS total,
-           (SELECT count(DISTINCT id)::int FROM matches) AS sections
-    FROM groups ORDER BY ${order} LIMIT ${GROUPS_PER_PAGE}
-    OFFSET LEAST(${(pagination.page - 1) * GROUPS_PER_PAGE},
-      (SELECT greatest(count(*) - 1, 0) / ${GROUPS_PER_PAGE} * ${GROUPS_PER_PAGE} FROM groups))
+    SELECT page.key, page.name, page.count, page.total, page.sections, ${sectionSummaryColumns}
+    FROM page ${sectionSummaryRelations}
+    ORDER BY ${order}, selected.position
   `);
-  const ids = [...new Set(rows.flatMap((row) => row.ids))];
-  const sections = await readSections(ids, locale);
-  const byId = new Map(sections.map((section) => [section.id, section]));
-  const groups = rows.map((row) => ({
-    key: row.key,
-    name: row.name,
-    count: row.count,
-    rows: row.ids.flatMap((id) => byId.get(id) ?? []),
-  }));
+  type Summary = ReturnType<typeof toSectionSummaryDto>;
+  const byId = new Map<number, Summary>();
+  const byGroup = new Map<
+    number | null,
+    Pick<GroupRow, "key" | "name" | "count"> & { rows: Summary[] }
+  >();
+  for (const row of rows) {
+    const { key, name, count } = row;
+    const section = byId.get(row.id) ?? toSectionSummaryDto(row, locale);
+    byId.set(row.id, section);
+    const group = byGroup.get(key) ?? { key, name, count, rows: [] };
+    group.rows.push(section);
+    byGroup.set(key, group);
+  }
+  const groups = [...byGroup.values()];
+  const sections = [...byId.values()].sort((a, b) => a.id - b.id);
   return {
     ...buildPaginatedResponse(
       sections,
@@ -148,7 +131,7 @@ export async function directorySections(input: DirectoryInput) {
     return groupSections(input, groupBy);
   const page =
     list || noSemester
-      ? await readAggregateFilteredCatalogRows("sections", input, readSections)
+      ? await readSectionSummaryPage(input)
       : await listSectionTableSummaries(input);
   return { ...page, grouped: null };
 }

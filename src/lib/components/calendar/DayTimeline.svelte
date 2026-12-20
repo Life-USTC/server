@@ -1,10 +1,13 @@
 <script lang="ts" module>
+import type { ModelIconName } from "#lib/model-icons.js";
 import type { CalendarTone } from "./types";
 
 export type DayTimelineItem = {
   key: string;
   meta: string;
   title: string;
+  model?: ModelIconName;
+  courseName?: string;
   typeLabel?: string;
   href?: string;
   id?: string;
@@ -55,8 +58,9 @@ let {
               {@render itemContent(item)}
             {:else}
               <span class="record-title">
-                <AgendaEventTitle prefix={item.typeLabel} title={item.title} done={item.done} badge={item.badge} />
-                {@render annotation?.(item)}
+                <AgendaEventTitle model={item.model} prefix={item.typeLabel} title={item.title} courseName={item.courseName} done={item.done} badge={item.badge}>
+                  {@render annotation?.(item)}
+                </AgendaEventTitle>
               </span>
               {#if item.place && item.place !== "—"}
                 <span class="place record-meta"><MapPin aria-hidden="true" />{item.place}</span>
@@ -78,7 +82,7 @@ let {
   .subject { gap: .25rem; overflow-wrap: anywhere; }
   a.row:hover .record-title { text-decoration: underline; }
   .place { display: flex; gap: .25rem; }
-  .place :global(svg) { flex: none; width: .875rem; height: .875rem; margin-top: .1875rem; }
+  .place :global(svg) { flex: none; width: 1rem; height: .875rem; margin-top: .1875rem; }
   .row::before, .row::after { content: ""; position: absolute; left: 4.4rem; }
   .row::before { top: 0; bottom: 0; border-left: 1px solid var(--border); }
   li:first-child .row::before { top: 1.375rem; }

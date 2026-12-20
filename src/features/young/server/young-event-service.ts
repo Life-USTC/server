@@ -13,7 +13,12 @@ import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 import { getCanonicalOrigin } from "@/lib/site-url";
 import { parseDateInput } from "@/lib/time/parse-date-input";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
+import { youngWebCategory } from "../lib/young-event-category";
 import { youngEventConflictIntervals } from "../lib/young-event-conflict-intervals";
+import {
+  type YoungEventStatusFacts,
+  youngCreditPhase,
+} from "../lib/young-event-status";
 import { youngModuleLabel } from "../lib/young-module";
 import {
   readYoungCalendarFacts,
@@ -133,8 +138,18 @@ export type YoungEventDetail = YoungEventSummary & {
   rawJson: Prisma.JsonValue;
 };
 
-export type YoungWebEventDetail = Omit<YoungEventDetail, "rawJson"> & {
+export type YoungWebEventSummary = YoungEventSummary & {
+  seriesName?: string | null;
+  sessionCount?: number | null;
+  noticeEndAt?: string | null;
+};
+
+export type YoungWebEventDetail = Omit<
+  YoungEventDetail,
+  "rawJson" | "seriesSessions"
+> & {
   noticeEndAt: string | null;
+  seriesSessions: (YoungSeriesEntry & YoungEventStatusFacts)[];
 };
 
 export type YoungEventListInput = PaginationInput & {
@@ -161,7 +176,7 @@ export type YoungEventPage = PaginatedResponse<YoungEventSummary> & {
 };
 
 type YoungEventWindow = {
-  data: YoungEventSummary[];
+  data: YoungWebEventSummary[];
   pagination: { page: number; pageSize: number; hasNextPage: boolean };
   source: YoungSourceFreshness;
 };
@@ -286,19 +301,43 @@ async function readYoungEventDetail(
     seriesSessions: (Omit<YoungSeriesEntry, "startAt" | "endAt"> & {
       startAt: number | null;
       endAt: number | null;
+      facts?: Omit<
+        YoungEventStatusFacts,
+        "startAt" | "endAt" | "applyStartAt" | "applyEndAt"
+      > & {
+        applyStartAt: number | null;
+        applyEndAt: number | null;
+        publicEndTime: string | null;
+      };
     })[];
+    seriesParentYoungId?: string | null;
     rawJson?: Prisma.JsonValue;
     publicEndTime?: string | null;
   };
 
-  // Only the Web timeline needs this optional school timestamp. Keep the
-  // complete payload out of the Web and structured API projections.
+  // Project only the fields needed for Web status labels. Keep the public
+  // session shape and single detail query shared by the other readers.
   const columns =
     projection === "web"
-      ? Prisma.sql`${eventDetailColumns}, event."rawJson" ->> 'publicEndTime' AS "publicEndTime"`
+      ? Prisma.sql`${eventDetailColumns}, event."seriesParentYoungId", event."rawJson" ->> 'publicEndTime' AS "publicEndTime"`
       : projection === "page"
         ? eventDetailColumns
         : Prisma.sql`${eventDetailColumns}, event."rawJson"`;
+  const sessionFacts =
+    projection === "web"
+      ? Prisma.sql`,
+    'facts', jsonb_build_object(
+      'status', child.status,
+      'activityStatusCode', child."activityStatusCode",
+      'signupStatusCode', child."signupStatusCode",
+      'isActive', child."isActive",
+      'requiresSignup', child."requiresSignup",
+      'sourceMissing', child."sourceMissing",
+      'applyStartAt', (EXTRACT(EPOCH FROM child."applyStartAt") * 1000)::bigint,
+      'applyEndAt', (EXTRACT(EPOCH FROM child."applyEndAt") * 1000)::bigint,
+      'publicEndTime', child."rawJson" ->> 'publicEndTime'
+    )`
+      : Prisma.empty;
   // Epoch milliseconds preserve Prisma's UTC interpretation of child timestamps.
   const [record] = await prisma.$queryRaw<DetailRow[]>`
     SELECT ${columns},
@@ -328,7 +367,7 @@ async function readYoungEventDetail(
             'name', child.name,
             'startAt', (EXTRACT(EPOCH FROM child."startAt") * 1000)::bigint,
             'endAt', (EXTRACT(EPOCH FROM child."endAt") * 1000)::bigint,
-            'location', child.location
+            'location', child.location ${sessionFacts}
           )
           ORDER BY child."startAt" ASC NULLS LAST, child."youngId" ASC
         )
@@ -360,10 +399,11 @@ function withYoungOrganizingUnit(
 }
 
 function toYoungWebEventSummary(
-  record: YoungEventRecord,
+  record: YoungEventRecord & { seriesParentYoungId?: string | null },
   members: YoungOrganizationMember[],
 ) {
   const summary = withYoungOrganizingUnit(record, members);
+  summary.category = youngWebCategory(record);
   if (summary.organizingUnit) {
     summary.departmentId = summary.organizingUnit.sourceId;
     summary.department = summary.organizingUnit.name;
@@ -389,6 +429,14 @@ function organizationsInRole(
 
 function toShanghaiIso(date: Date | null | undefined): string | null {
   return date == null ? null : formatShanghaiTimestamp(date);
+}
+
+function noticeDeadline(value: string | null | undefined) {
+  return value?.includes(":") ? toShanghaiIso(parseDateInput(value)) : null;
+}
+
+function fromEpoch(value: number | null) {
+  return value == null ? null : toShanghaiIso(new Date(value));
 }
 
 /** The places column is upstream-shaped JSON, so narrow it before exposing it. */
@@ -508,6 +556,7 @@ async function readYoungEventRows(
 ) {
   const select = {
     ...YOUNG_EVENT_SELECT,
+    seriesParentYoungId: webList,
     organizationMembers: webList
       ? {
           ...selectOrganization,
@@ -545,6 +594,59 @@ async function readYoungEventRows(
   return [...first, ...rest];
 }
 
+// Batch related titles, counts and optional school deadlines for just this
+// page. Standalone events without an active notice need no additional read.
+async function readWebEventContext(
+  db: Prisma.TransactionClient,
+  records: (YoungEventRecord & { seriesParentYoungId?: string | null })[],
+) {
+  const ids: string[] = [];
+  const notices: string[] = [];
+  for (const row of records) {
+    const inNotice = youngCreditPhase(row)?.inNotice;
+    if (inNotice) notices.push(row.youngId);
+    if (inNotice || row.seriesParentYoungId || row.categoryCode === "1")
+      ids.push(row.youngId);
+  }
+  if (!ids.length) return null;
+  // Only inspect the upstream payload for notices that can expire.
+  const deadline = notices.length
+    ? Prisma.sql`CASE WHEN event."youngId" IN (${Prisma.join(notices)}) THEN event."rawJson" ->> 'publicEndTime' END`
+    : Prisma.sql`NULL::text`;
+  const rows = await db.$queryRaw<
+    {
+      youngId: string;
+      seriesName: string | null;
+      sessionCount: number | null;
+      publicEndTime: string | null;
+    }[]
+  >`
+    SELECT event."youngId", parent.name AS "seriesName",
+      CASE WHEN event."categoryCode" = '1' THEN (
+        SELECT count(*)::int FROM "YoungEvent" child
+        WHERE child."seriesParentYoungId" = event."youngId"
+      ) END AS "sessionCount",
+      ${deadline} AS "publicEndTime"
+    FROM "YoungEvent" event
+    LEFT JOIN "YoungEvent" parent
+      ON parent."youngId" = event."seriesParentYoungId" AND parent."categoryCode" = '1'
+    WHERE event."youngId" IN (${Prisma.join(ids)})
+  `;
+  return new Map(
+    rows.map(
+      ({ youngId, seriesName, sessionCount, publicEndTime }) =>
+        [
+          youngId,
+          {
+            seriesName,
+            sessionCount,
+            noticeEndAt: noticeDeadline(publicEndTime),
+          },
+        ] as const,
+    ),
+  );
+}
+
 export function listYoungEvents(
   input?: YoungEventListInput,
 ): Promise<YoungEventPage>;
@@ -566,7 +668,11 @@ export async function listYoungEvents(
     cachedCatalogRuntimeData(
       "catalog:young-events-list",
       JSON.stringify({
-        shape: mode === "window" ? "summary-window-v5" : "summary-v4",
+        shape: webList
+          ? "web-window-v6"
+          : mode === "window"
+            ? "summary-window-v5"
+            : "summary-v4",
         webList,
         preferred,
         where,
@@ -586,12 +692,17 @@ export async function listYoungEvents(
               skip,
               pageSize + 1,
             );
+            const visible = records.slice(0, pageSize);
+            const context = webList
+              ? await readWebEventContext(db, visible)
+              : null;
             return {
-              data: records.slice(0, pageSize).map((record) => {
+              data: visible.map((record) => {
                 const members = record.organizationMembers ?? [];
                 return webList
                   ? {
                       ...toYoungWebEventSummary(record, members),
+                      ...context?.get(record.youngId),
                       organizers: organizationsInRole(members, "organizer"),
                     }
                   : withYoungOrganizingUnit(record, members);
@@ -698,7 +809,7 @@ export async function getYoungEvent(
     JSON.stringify({
       shape:
         projection === "web"
-          ? "web-v6"
+          ? "web-v7"
           : includeRawJson
             ? "summary-v5"
             : "page-v4",
@@ -745,12 +856,23 @@ export async function getYoungEvent(
           ? { youngId: seriesParent.youngId, name: seriesParent.name }
           : null,
         seriesSessions: seriesSessions.map(
-          ({ youngId, name, startAt, endAt, location }) => ({
+          ({ youngId, name, startAt, endAt, location, facts }) => ({
             youngId,
             name,
-            startAt: toShanghaiIso(startAt == null ? null : new Date(startAt)),
-            endAt: toShanghaiIso(endAt == null ? null : new Date(endAt)),
+            startAt: fromEpoch(startAt),
+            endAt: fromEpoch(endAt),
             location,
+            ...(facts && {
+              status: facts.status,
+              activityStatusCode: facts.activityStatusCode,
+              signupStatusCode: facts.signupStatusCode,
+              requiresSignup: facts.requiresSignup,
+              isActive: facts.isActive,
+              sourceMissing: facts.sourceMissing,
+              applyStartAt: fromEpoch(facts.applyStartAt),
+              applyEndAt: fromEpoch(facts.applyEndAt),
+              noticeEndAt: noticeDeadline(facts.publicEndTime),
+            }),
           }),
         ),
         sponsors: organizationsInRole(members, "sponsor", departmentNames),
@@ -764,11 +886,7 @@ export async function getYoungEvent(
             ? null
             : renderYoungEventHtml(participationNotes),
         ...(projection === "web"
-          ? {
-              noticeEndAt: publicEndTime?.includes(":")
-                ? toShanghaiIso(parseDateInput(publicEndTime))
-                : null,
-            }
+          ? { noticeEndAt: noticeDeadline(publicEndTime) }
           : {}),
         ...(includeRawJson ? { rawJson: rawJson ?? null } : {}),
       };

@@ -142,6 +142,7 @@ requirements:
     when: The home reads its two bounded activity groups under the application database role.
     then:
     - Concrete sessions survive the limit independently of earlier long ranges, with deterministic ties.
+    - Linked activity titles use the same ticket icon and wrapping as the activity directory.
     - Shanghai-midnight classification and all original activity timestamps remain accurate without writes.
 - id: overview.public-notice-headlines
   category: behavior
@@ -291,6 +292,8 @@ requirements:
     when: The subscriber switches between Today and Next 7 days by keyboard or touch.
     then:
     - Today shows times, titles and available locations in chronological order, with ongoing and overdue items marked.
+    - In both views linked titles show the same icons as the personal calendar. Homework and exams
+      show the course name below the title in smaller text when available.
     - Next 7 days covers today and the next six Shanghai dates. The current focus precedes outstanding
       deadlines and upcoming events. Completed tasks are absent from both views.
     - Selecting a todo in either view opens that exact task even when another has the same title.

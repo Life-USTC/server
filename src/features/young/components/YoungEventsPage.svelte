@@ -6,7 +6,7 @@ import CollectionPage from "#lib/components/CollectionPage.svelte";
 import DirectoryTabs from "#lib/components/DirectoryTabs.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
-import ModelIcon from "#lib/components/ModelIcon.svelte";
+import ModelLabel from "#lib/components/ModelLabel.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
 import TableFilterFields from "#lib/components/TableFilterFields.svelte";
@@ -16,20 +16,24 @@ import Table from "#lib/components/ui/table/table.svelte";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import { publicSearchAliases } from "@/features/search/lib/public-search";
 import type {
-  YoungEventSummary,
   YoungOrganizerSummary,
   YoungSourceFreshness,
+  YoungWebEventSummary,
 } from "@/features/young/server/young-event-service";
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
 import { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
 import type { YoungListPageCopy } from "@/lib/shell/page-copy";
 import { activeTableFilters } from "@/lib/table-filters";
 import { page as appPage } from "$app/state";
+import {
+  youngCategoryLabel,
+  youngSessionCount,
+} from "../lib/young-event-category";
 import { createYoungEventClock } from "../lib/young-event-clock.svelte";
 import {
   groupYoungEventsByStartDate,
-  youngCapacity,
   youngDateRange,
+  youngEventCapacity,
   youngLegacyOrganizerLabel,
   youngListDayLabel,
   youngListTimeLabel,
@@ -50,7 +54,7 @@ type Props = {
   organizerScope?: string;
   categories: string[];
   copy: YoungListPageCopy;
-  data: YoungEventSummary[];
+  data: YoungWebEventSummary[];
   tableFilters: Record<string, string>;
   organizers: Pick<YoungOrganizerSummary, "id" | "name">[];
   source: YoungSourceFreshness;
@@ -117,7 +121,7 @@ const descriptionParts = $derived(
 );
 const locale = $derived(appPage.data.locale === "en-us" ? "en-us" : "zh-cn");
 const groups = $derived(groupYoungEventsByStartDate(data));
-function eventTime(event: YoungEventSummary) {
+function eventTime(event: YoungWebEventSummary) {
   return (
     youngDateRange(event.startAt, event.endAt, youngCopy) ??
     (event.isActive ? youngCopy.unknownTime : youngCopy.unknownValue)
@@ -126,14 +130,19 @@ function eventTime(event: YoungEventSummary) {
 const shell = getShellCopy();
 </script>
 
-{#snippet metaBadges(event: YoungEventSummary)}
+{#snippet metaBadges(event: YoungWebEventSummary)}
   {@const legacyOrganizer = youngLegacyOrganizerLabel(event)}
+  {@const type = youngCategoryLabel(event.category, youngCopy)}
+  {@const category = event.sessionCount ? `${type} · ${youngSessionCount(event.sessionCount, youngCopy)}` : type}
   <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-    {#each [event.category, event.module, event.activityLevel] as value, index (index)}
+    {#each [category, event.module, event.activityLevel] as value, index (index)}
       {#if value?.trim()}
         <Badge variant="outline" class="h-auto max-w-full whitespace-normal [overflow-wrap:anywhere]">{value}</Badge>
       {/if}
     {/each}
+    {#if event.seriesName}
+      <span class="basis-full text-xs text-muted-foreground wrap-anywhere">{youngCopy.seriesParent} · {event.seriesName}</span>
+    {/if}
     {#if (event.department || event.departmentId) && !organizerScope}
       <span class="text-xs text-muted-foreground [overflow-wrap:anywhere]">{event.department ?? event.departmentId}</span>
     {:else if event.organizers?.length && !organizerScope}
@@ -148,7 +157,7 @@ const shell = getShellCopy();
   </div>
 {/snippet}
 
-{#snippet statusBadge(event: YoungEventSummary)}
+{#snippet statusBadge(event: YoungWebEventSummary)}
   <YoungEventStatus status={youngEventStatus(event, now(), youngCopy)} />
 {/snippet}
 
@@ -201,18 +210,16 @@ const shell = getShellCopy();
         <tr>
           <td class="wrap-anywhere">
             <a class="record-title underline-offset-4 hover:underline" href={youngDetailHref(event.youngId)}>
-              <ModelIcon model="activity" />{event.name}
+              <ModelLabel model="activity">{event.name}</ModelLabel>
             </a>
             {@render metaBadges(event)}
           </td>
-          <td class="tabular-nums">{eventTime(event)}</td>
-          <td class="wrap-anywhere">{event.location ?? ""}</td>
+          <td class="text-balance tabular-nums">{eventTime(event)}</td>
+          <td class="min-w-32 text-balance wrap-anywhere">{event.location ?? ""}</td>
           <td class="tabular-nums">
-            {#if event.appliedCount != null || event.capacity != null}
-              {youngCapacity(event.appliedCount, event.capacity, youngCopy.unknownValue)}
-            {/if}
+            {youngEventCapacity(event, youngCopy.unknownValue) ?? ""}
           </td>
-          <td>{@render statusBadge(event)}</td>
+          <td class="min-w-32">{@render statusBadge(event)}</td>
           <td><SaveButton compact type="event" id={event.youngId} name={event.name} /></td>
         </tr>
       {:else}
@@ -264,19 +271,24 @@ const shell = getShellCopy();
             <Item.Group rows role="list">
               {#each group.events as event (event.youngId)}
                 <div role="listitem">
-                  <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center"><MobileListCard href={youngDetailHref(event.youngId)}>
-                    <Item.Content class="min-w-0 gap-1.5">
-                      <div class="flex flex-wrap items-start gap-2">
-                        <Item.Title class="block min-w-32 flex-1 line-clamp-none"><ModelIcon model="activity" />{event.name}</Item.Title>
-                        {@render statusBadge(event)}
-                      </div>
-                      <p class="record-meta wrap-anywhere">
-                        <span class="tabular-nums">{youngListTimeLabel(event.startAt, event.isActive, youngCopy)}</span>
-                        {#if event.location} · {event.location}{/if}
-                      </p>
-                      {@render metaBadges(event)}
-                    </Item.Content>
-                  </MobileListCard><SaveButton compact type="event" id={event.youngId} name={event.name} /></div>
+                  <div class="flex flex-wrap items-center justify-end">
+                    <MobileListCard class="flex-[1_1_10rem]" href={youngDetailHref(event.youngId)}>
+                      <Item.Content class="min-w-0 gap-1.5">
+                        <div class="flex flex-wrap items-start gap-2">
+                          <Item.Title class="block min-w-0 flex-[1_1_8rem] line-clamp-none">
+                            <ModelLabel model="activity">{event.name}</ModelLabel>
+                          </Item.Title>
+                          {@render statusBadge(event)}
+                        </div>
+                        <p class="record-meta wrap-anywhere">
+                          <span class="tabular-nums">{youngListTimeLabel(event.startAt, event.isActive, youngCopy)}</span>
+                          {#if event.location} · {event.location}{/if}
+                        </p>
+                        {@render metaBadges(event)}
+                      </Item.Content>
+                    </MobileListCard>
+                    <SaveButton compact type="event" id={event.youngId} name={event.name} />
+                  </div>
                 </div>
               {/each}
             </Item.Group>

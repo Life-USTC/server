@@ -80,7 +80,9 @@ requirements:
     when: The user selects an empty date and then a date containing events.
     then:
     - The timeline shows the selected date's empty state or time, title and available location.
-    - Previous month, today, next month and calendar actions remain accessible.
+    - The stacked agenda keeps its accessible date without repeating the date below the grid.
+      The side-by-side agenda shows the date above its own column.
+    - Previous month, today, next month and calendar actions share a visible height and remain accessible.
 - id: calendar.week-starts-sunday
   category: presentation
   rule: All academic, personal activity and public activity calendar grids start on Sunday and end on Saturday. Date cells
@@ -121,6 +123,8 @@ requirements:
     then:
     - All five event kinds are visible with their correct campus times and titles in both timezones.
     - The agenda places the 09:00 class, 12:00 homework, 13:00 exam and 15:00 todo in chronological order.
+    - Each linked title carries its destination icon. Homework and exam titles have a smaller course
+      name underneath when available, including events outside the selected semester.
     - Course, exam and activity cards retain their respective navigation destinations.
 - id: calendar.personal-event-consistency
   category: consistency

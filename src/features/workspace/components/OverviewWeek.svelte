@@ -57,10 +57,11 @@ function dateLabel(key: string) {
     class="-mx-2 grid min-w-0 gap-1 rounded-lg px-2 py-2 hover:bg-muted/50"
   >
     <span class="record-title wrap-anywhere">
-      <AgendaEventTitle prefix={item.typeLabel ?? item.label} title={item.title} badge={item.badge} />
-      {#if overdue}
-        <Badge class="ms-1 align-middle" variant="status-overdue">{copy.homeworks.overdueLabel}</Badge>
-      {/if}
+      <AgendaEventTitle model={item.model} prefix={item.typeLabel ?? item.label} title={item.title} courseName={item.courseName} badge={item.badge}>
+        {#if overdue}
+          <Badge class="ms-1 align-middle" variant="status-overdue">{copy.homeworks.overdueLabel}</Badge>
+        {/if}
+      </AgendaEventTitle>
     </span>
     <span class="record-meta flex min-w-0 flex-wrap items-baseline gap-x-2">
       <time datetime={item.dateKey}>{dateLabel(item.dateKey)}</time>

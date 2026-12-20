@@ -1,6 +1,8 @@
 <script lang="ts">
+import { ChevronRightIcon } from "@lucide/svelte";
 import { onMount } from "svelte";
 import DetailPoster from "#lib/components/DetailPoster.svelte";
+import MobileListCard from "#lib/components/MobileListCard.svelte";
 import ModelIcon from "#lib/components/ModelIcon.svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import Panel from "#lib/components/Panel.svelte";
@@ -8,6 +10,7 @@ import RenderedMarkdown from "#lib/components/RenderedMarkdown.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
+import * as Item from "#lib/components/ui/item/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { UNION_TICKETING_LINK } from "@/features/catalog-links/lib/catalog-link-catalog-official-services";
 import {
@@ -22,14 +25,22 @@ import type {
 } from "@/features/young/server/young-event-service";
 import type { AppLocale } from "@/i18n/config";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
+import {
+  youngCategories,
+  youngCategoryLabel,
+  youngSeriesWithoutSignupWindow,
+  youngSessionCount,
+} from "../lib/young-event-category";
 import { createYoungEventClock } from "../lib/young-event-clock.svelte";
 import {
-  youngCapacity,
   youngDateRange,
+  youngDateTime,
+  youngEventCapacity,
   youngLegacyOrganizerLabel,
   youngMentionsUnionTicketing,
 } from "../lib/young-event-display";
 import { youngEventStatus } from "../lib/young-event-status";
+import { youngDetailHref } from "../lib/young-navigation";
 import {
   youngOrganizationFilter,
   youngOrganizerHref,
@@ -93,7 +104,11 @@ const badges = $derived(
     ]),
   ].filter((value): value is string => value != null && value !== ""),
 );
-const now = createYoungEventClock(() => [event], "timeline");
+const series = $derived(event.category === youngCategories.series);
+const sessions = $derived(event.seriesSessions);
+const perSession = $derived(youngSeriesWithoutSignupWindow(event));
+const chooseSession = $derived(perSession && sessions.length > 0);
+const now = createYoungEventClock(() => [event, ...sessions], "timeline");
 const status = $derived(youngEventStatus(event, now(), youngCopy));
 const placeLabel = $derived(
   event.location ??
@@ -104,9 +119,7 @@ const placeLabel = $derived(
     null,
 );
 const capacityLabel = $derived(
-  event.appliedCount != null || event.capacity != null
-    ? youngCapacity(event.appliedCount, event.capacity, youngCopy.unknownValue)
-    : null,
+  youngEventCapacity(event, youngCopy.unknownValue),
 );
 const organizers = $derived(event.organizers ?? []);
 const sponsors = $derived(event.sponsors ?? []);
@@ -134,9 +147,17 @@ const showTicketing = $derived(
       <DetailPoster src={event.imageUrl} name={event.name} label={youngCopy.poster} failedLabel={youngCopy.posterFailed} retryLabel={copy.comments.retry} />
     {/key}
   {/if}
-<div class="page-frame page-frame-content detail-frame-gutter relative pb-6" class:page-top-inset={!event.imageUrl}>
+<div class={["page-frame page-frame-content detail-frame-gutter relative pb-6", !event.imageUrl && "page-top-inset"]}>
   <div class="grid min-w-0 gap-4 border-b pb-6">
-    <PageHeader eyebrow={youngCopy.eventName} title={event.name}>
+    <PageHeader eyebrow={youngCategoryLabel(event.category, youngCopy) ?? youngCopy.eventName} title={event.name}>
+      {#snippet belowTitle()}
+        {#if event.seriesParent}
+          <p class="mt-1 text-sm text-muted-foreground wrap-anywhere">
+            {youngCopy.seriesParent} ·
+            <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={youngDetailHref(event.seriesParent.youngId)}>{event.seriesParent.name}</a>
+          </p>
+        {/if}
+      {/snippet}
       {#snippet actions()}<SaveButton type="event" id={event.youngId} name={event.name} />{/snippet}
     </PageHeader>
     <div class="grid min-w-0 gap-4">
@@ -171,16 +192,12 @@ const showTicketing = $derived(
             {:else}{legacyOrganizer}{/if}
           </dd>
         {/if}
-        {#if event.seriesParent}
-          <dt>{youngCopy.seriesParent}</dt>
-          <dd><a class="text-primary-text underline underline-offset-4" href={`/catalog/young-events/${encodeURIComponent(event.seriesParent.youngId)}`}><ModelIcon model="activity" />{event.seriesParent.name}</a></dd>
-        {/if}
         {#if placeLabel}
           <dt>{youngCopy.location}</dt><dd>{placeLabel}</dd>
         {/if}
-        {#if event.requiresSignup === false}
+        {#if !perSession && event.requiresSignup === false}
           <dt>{youngCopy.signupRequirement}</dt><dd>{youngCopy.signupNotRequired}</dd>
-        {:else if event.requiresSignup && !event.applyStartAt && !event.applyEndAt}
+        {:else if !perSession && event.requiresSignup && !event.applyStartAt && !event.applyEndAt}
           <dt>{youngCopy.signupWindow}</dt><dd>{youngCopy.timeline.undated}</dd>
         {/if}
         {#if capacityLabel}
@@ -192,8 +209,11 @@ const showTicketing = $derived(
       </dl>
       <YoungSourceNotice {source} labels={youngCopy} />
       <div class="flex flex-wrap items-center gap-2 [&>.subscription-facts]:basis-full">
+        {#if chooseSession}
+          <Button variant="primary" href="#sessions">{youngCopy.viewSessions} · {youngSessionCount(sessions.length, youngCopy)}</Button>
+        {/if}
         <Button
-          variant="primary"
+          variant={chooseSession ? "outline" : "primary"}
           href={signupHref}
           rel="noreferrer noopener"
           target="_blank"
@@ -220,25 +240,45 @@ const showTicketing = $derived(
 
 <div class="page-frame page-frame-content detail-frame-gutter pb-6">
   <div class="grid min-w-0 gap-8">
-    {#if event.seriesSessions?.length}
+    {#if series || sessions.length}
       <Panel>
         {#snippet header()}
-          <h2 class="section-heading">{youngCopy.seriesSessions}</h2>
+          <h2 id="sessions" class="section-heading scroll-mt-20 lg:scroll-mt-4" tabindex="-1">
+            {youngCopy.seriesSessions}
+            {#if sessions.length}
+              <span class="ml-1 text-sm font-normal text-muted-foreground">{youngSessionCount(sessions.length, youngCopy)}</span>
+            {/if}
+          </h2>
         {/snippet}
-        <ul class="divide-y">
-          {#each event.seriesSessions as session (session.youngId)}
-            {@const time = youngDateRange(session.startAt, session.endAt, youngCopy)}
-            <li class="grid gap-1 py-3 first:pt-0 last:pb-0">
-              <a class="font-medium text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current [overflow-wrap:anywhere]" href={`/catalog/young-events/${encodeURIComponent(session.youngId)}`}><ModelIcon model="activity" />{session.name}</a>
-              {#if time || session.location}
-                <div class="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-                  {#if time}<span>{time}</span>{/if}
-                  {#if session.location}<span>{session.location}</span>{/if}
-                </div>
-              {/if}
-            </li>
-          {/each}
-        </ul>
+        {#if sessions.length}
+          <ul class="divide-y">
+            {#each sessions as session (session.youngId)}
+              {@const phase = youngEventStatus(session, now(), youngCopy)}
+              <li>
+                <MobileListCard href={youngDetailHref(session.youngId)} class="items-center px-0">
+                  <Item.Content class="min-w-0">
+                    <div class="flex flex-wrap items-start gap-2">
+                      <Item.Title class="min-w-32 flex-1 line-clamp-none text-primary-text wrap-anywhere">{session.name}</Item.Title>
+                      <YoungEventStatus status={phase} />
+                    </div>
+                    <p class="record-meta wrap-anywhere">
+                      <span class="tabular-nums">{youngDateRange(session.startAt, session.endAt, youngCopy) ?? youngCopy.timeline.undated}</span>
+                      {#if session.location} · {session.location}{/if}
+                    </p>
+                    {#if phase.milestone}
+                      <p class="text-xs text-muted-foreground tabular-nums">
+                        {phase.milestone.label} · <time datetime={phase.milestone.at}>{youngDateTime(phase.milestone.at)}</time>
+                      </p>
+                    {/if}
+                  </Item.Content>
+                  <ChevronRightIcon class="size-4 text-muted-foreground" aria-hidden="true" />
+                </MobileListCard>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="text-sm text-muted-foreground">{youngCopy.noSessionsListed}</p>
+        {/if}
       </Panel>
     {/if}
     {#if event.description}

@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { tableFilterValues } from "@/lib/table-filters";
+import { youngCategories } from "../lib/young-event-category";
 import {
   youngEventChoiceFields,
   youngEventNumberFields,
@@ -27,6 +28,24 @@ export function youngNumberWhere(values: Record<string, string>, name: string) {
   }
 }
 
+// Match the same categories as youngWebCategory before pagination.
+function categoryWhere(values: string[]): Prisma.YoungEventWhereInput {
+  const matches: Prisma.YoungEventWhereInput[] = [
+    {
+      seriesParentYoungId: null,
+      category: { in: values },
+      OR: [{ categoryCode: null }, { categoryCode: { notIn: ["0", "1"] } }],
+    },
+  ];
+  if (values.includes(youngCategories.session))
+    matches.push({ seriesParentYoungId: { not: null } });
+  if (values.includes(youngCategories.series))
+    matches.push({ seriesParentYoungId: null, categoryCode: "1" });
+  if (values.includes(youngCategories.standalone))
+    matches.push({ seriesParentYoungId: null, categoryCode: "0" });
+  return { OR: matches };
+}
+
 export function buildYoungTableWhere(
   values: Record<string, string>,
   statusLabels?: { statusOpen: string; statusClosed: string },
@@ -51,19 +70,23 @@ export function buildYoungTableWhere(
     }
     where.OR = statuses;
   }
+  const constraints: Prisma.YoungEventWhereInput[] = [];
   for (const name of youngEventChoiceFields) {
     const options = tableFilterValues(values[name]).map((value) =>
       name === "category" ? decodeURIComponent(value) : value,
     );
     if (name === "active") {
       if (options.length === 1) where.isActive = options[0] === "true";
+    } else if (name === "category" && options.length) {
+      constraints.push(categoryWhere(options));
     } else if (name === "organizerId" && options.length) {
       const organizer = youngOrganizerWhere(options);
-      if (organizer.OR) where.AND = [organizer];
+      if (organizer.OR) constraints.push(organizer);
       else Object.assign(where, organizer);
     } else if (options.length)
       where[name] = options.length === 1 ? options[0] : { in: options };
   }
+  if (constraints.length) where.AND = constraints;
   for (const name of youngEventNumberFields) {
     const condition = youngNumberWhere(values, name);
     if (condition) where[name] = condition;

@@ -62,7 +62,9 @@ const cells = $derived(
       events: day.events.map((event) => ({
         title: event.typeLabel
           ? `${event.typeLabel}｜${event.title}`
-          : event.title,
+          : event.courseName
+            ? `${event.title}｜${event.courseName}`
+            : event.title,
         color: calendarColor(event.done ? "neutral" : event.tone),
         badge: event.badge,
       })),
@@ -75,23 +77,23 @@ const cells = $derived(
   <MonthGrid selected={picked} onselect={pick} {weekdays} days={cells} />
   {#if selected}
     <section id={`agenda-${selected.key}`} aria-label={selected.dateLabel}>
-      <h2 class="section-heading flex flex-wrap items-baseline gap-x-2 border-b pb-2">
-        {#if selected.isToday}
-          {todayLabel}
-          <time class="record-meta" datetime={today}>
-            {formatCampusDate(today, selected.dateLabel, locale, { weekday: "short", month: "short", day: "numeric" })}
-          </time>
-        {:else}
-          <AgendaDate date={selected.key} {today} {locale} {weekLabels} />
-        {/if}
+      <h2 class="sr-only xl:@min-[54rem]/calendar:not-sr-only xl:@min-[54rem]/calendar:mb-2">
+        <span class="section-heading flex flex-wrap items-baseline gap-x-2 border-b pb-2">
+          {#if selected.isToday}
+            {todayLabel}
+            <time class="record-meta" datetime={today}>
+              {formatCampusDate(today, selected.dateLabel, locale, { weekday: "short", month: "short", day: "numeric" })}
+            </time>
+          {:else}
+            <AgendaDate date={selected.key} {today} {locale} {weekLabels} />
+          {/if}
+        </span>
       </h2>
-      <div class="pt-2">
-        {#if selected.events.length || status === "ready"}
-          <DayTimeline items={selected.events} {locale} {emptyLabel} />
-        {:else if status === "loading"}
-          <p class="record-meta" role="status">{loadingLabel}</p>
-        {/if}
-      </div>
+      {#if selected.events.length || status === "ready"}
+        <DayTimeline items={selected.events} {locale} {emptyLabel} />
+      {:else if status === "loading"}
+        <p class="record-meta" role="status">{loadingLabel}</p>
+      {/if}
     </section>
   {/if}
 </div>

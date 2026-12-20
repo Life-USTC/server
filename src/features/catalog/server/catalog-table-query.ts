@@ -12,7 +12,7 @@ const column = (alias: string, field: string) =>
 const nameContains = (alias: string, value: string) =>
   Prisma.sql`(${contains(column(alias, "nameCn"), value)} OR ${contains(column(alias, "nameEn"), value)})`;
 const teacherCount = Prisma.sql`(SELECT COUNT(*) FROM "_SectionTeachers" AS "st" WHERE "st"."A" = "s"."id")`;
-const sectionCount = Prisma.sql`(SELECT COUNT(*) FROM "_SectionTeachers" AS "st" JOIN "Section" AS "active" ON "active"."id" = "st"."A" WHERE "st"."B" = "t"."id" AND "active"."retiredAt" IS NULL)`;
+export const activeSectionCount = Prisma.sql`(SELECT COUNT(*) FROM "_SectionTeachers" AS "st" JOIN "Section" AS "active" ON "active"."id" = "st"."A" WHERE "st"."B" = "t"."id" AND "active"."retiredAt" IS NULL)`;
 const teacherContains = (value: string) =>
   Prisma.sql`EXISTS (SELECT 1 FROM "_SectionTeachers" AS "st" JOIN "Teacher" AS "t" ON "t"."id" = "st"."B" WHERE "st"."A" = "s"."id" AND ${nameContains("t", value)})`;
 
@@ -121,7 +121,12 @@ function teacherConditions(filters: CatalogTableFilters) {
     conditions.push(
       Prisma.sql`(${nameContains("t", filters.search)} OR ${contains(column("t", "code"), filters.search)})`,
     );
-  addNumeric(conditions, filters, "sectionCount", sectionCount);
+  addNumeric(
+    conditions,
+    filters,
+    "sectionCount",
+    Prisma.sql`coalesce(teaching.sections, 0)`,
+  );
   return conditions;
 }
 
@@ -150,11 +155,15 @@ function sectionQuery(
   addIds(conditions, filters, "jwIds", column("s", "jwId"));
   if (filters.teacherId || filters.teacherCode) {
     const teacherConditions: Prisma.Sql[] = [];
-    addIds(teacherConditions, filters, "teacherId", column("t", "id"));
+    // The membership already holds the instructor ID. Only a code lookup
+    // needs the teacher table, and both filters must match the same person.
+    addIds(teacherConditions, filters, "teacherId", column("st", "B"));
     if (filters.teacherCode)
       teacherConditions.push(Prisma.sql`"t"."code" = ${filters.teacherCode}`);
     conditions.push(
-      Prisma.sql`EXISTS (SELECT 1 FROM "_SectionTeachers" AS "st" JOIN "Teacher" AS "t" ON "t"."id" = "st"."B" WHERE "st"."A" = "s"."id" AND ${conjunction(teacherConditions)})`,
+      Prisma.sql`EXISTS (SELECT 1 FROM "_SectionTeachers" AS "st"
+        ${filters.teacherCode ? Prisma.sql`JOIN "Teacher" AS "t" ON "t"."id" = "st"."B"` : Prisma.empty}
+        WHERE "st"."A" = "s"."id" AND ${conjunction(teacherConditions)})`,
     );
   }
 
@@ -254,7 +263,17 @@ export function buildCatalogTableQuery(
   if (kind === "teachers")
     return {
       id: column("t", "id"),
-      from: Prisma.sql`"Teacher" AS "t"`,
+      from:
+        filters.sectionCount === undefined
+          ? Prisma.sql`"Teacher" AS "t"`
+          : Prisma.sql`"Teacher" AS "t"
+          LEFT JOIN (
+            SELECT st."B", count(*) AS sections
+            FROM "_SectionTeachers" st
+            JOIN "Section" active ON active.id = st."A"
+            WHERE active."retiredAt" IS NULL
+            GROUP BY st."B"
+          ) teaching ON teaching."B" = t.id`,
       where: conjunction(teacherConditions(filters)),
       orderBy: Prisma.sql`"t"."nameCn" ASC, "t"."jwId" ASC`,
       filters,
@@ -263,7 +282,7 @@ export function buildCatalogTableQuery(
   return {
     id: column("s", "id"),
     from: Prisma.sql`"Section" AS "s"
-      JOIN "Course" AS "c" ON "c"."id" = "s"."courseId"
+      LEFT JOIN "Course" AS "c" ON "c"."id" = "s"."courseId"
       LEFT JOIN "Semester" AS "m" ON "m"."id" = "s"."semesterId"
       LEFT JOIN "Campus" AS "p" ON "p"."id" = "s"."campusId"
       LEFT JOIN "Department" AS "d" ON "d"."id" = "s"."openDepartmentId"

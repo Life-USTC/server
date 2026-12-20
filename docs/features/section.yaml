@@ -43,6 +43,9 @@ requirements:
     - Same-field metadata choices combine with OR and different fields combine with AND.
     - Structured text and credit controls override matching search tags; other tags and stable sorting remain effective.
     - Zero teacher counts and filtered page totals remain correct.
+    - In Web links, multiple teacherId, courseJwId or semesterJwId values select any matching ID within
+      each field. Direct, grouped and related directory reads intersect fields on the same section.
+      Each preview shares a snapshot with its group count and exact total.
 - id: section.gaoxin-campus-name
   category: consistency
   rule: Academic campus names use Gaoxin Campus in English for 高新区 when the registrar still supplies

@@ -75,7 +75,8 @@ const personalDays = $derived(
   personalTimelineByDay(personal.items, dates[0], dates[dates.length - 1], {
     termDays,
     badges: copy.subscriptions.kindBadge,
-    examLabel: copy.CalendarEventCard.exam,
+    labels: copy.CalendarEventCard,
+    courseNamesBySection: calendar?.courseNamesBySection,
   }),
 );
 const days = $derived(

@@ -20,6 +20,44 @@ test.beforeEach(async ({ page }) => {
   ).toBeOK();
 });
 
+test("directory links keep all selected IDs and restrict teachers to matching classes", async ({
+  page,
+}) => {
+  const main = page.locator("main");
+  const item = (id: number) =>
+    main.locator(`a[href="/catalog/sections/${id}"]:visible`).first();
+  for (const [filter, matches, excluded] of [
+    ["teacherId=1,3", [9902001, 9902003, 9902004], 9902002],
+    ["courseJwId=9901002,9901003", [9902002, 9902003], 9902001],
+    ["semesterJwId=9900000,9900999", [9902004, 9902005], 9902001],
+  ] as const) {
+    await page.goto(`/catalog/sections?${filter}`);
+    for (const id of matches) await expect(item(id)).toBeVisible();
+    await expect(item(excluded)).toHaveCount(0);
+    await expect(item(9902006)).toHaveCount(0);
+  }
+
+  // Both instructors teach the same matching class. Neither another
+  // instructor in that term nor a class in a different term qualifies.
+  await page.goto(
+    "/catalog/teachers?sections.teacherId=2&sections.semesterJwId=9900001",
+  );
+  for (const id of [1, 2]) {
+    await expect(
+      main.locator(`a[href="/catalog/teachers/${id}"]:visible`).first(),
+    ).toBeVisible();
+  }
+  await expect(
+    main.locator('a[href="/catalog/teachers/3"]:visible'),
+  ).toHaveCount(0);
+  await page.goto(
+    "/catalog/teachers?sections.teacherId=2&sections.semesterJwId=9900000",
+  );
+  await expect(
+    main.locator('a[href="/catalog/teachers/1"]:visible'),
+  ).toHaveCount(0);
+});
+
 test("a co-taught section has one schedule favorite and its teachers keep their own stars", async ({
   page,
 }) => {

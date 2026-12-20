@@ -106,6 +106,7 @@ export async function getWorkspaceOverviewData(
   const {
     calendarSemesterNavList,
     calendarSemesterPicker,
+    courseNamesBySection,
     currentTermName,
     workspaceSections,
     hasAnySelection,
@@ -203,6 +204,7 @@ export async function getWorkspaceOverviewData(
     semesterTodos,
     calendarSemesterPicker,
     calendarSemesterNavList,
+    courseNamesBySection,
     activeCalendarSemesterId,
     defaultCalendarSemesterId,
     activeCalendarSemesterName,

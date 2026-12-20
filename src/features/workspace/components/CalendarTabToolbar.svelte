@@ -51,7 +51,7 @@ let personalCalendarLink = $state<PersonalCalendarLinkButton>();
       reset={() => selectDay(today)}
     />
     <div class="calendar-controls xl:hidden">
-      <MoreActionsMenu label={copy.workspace.calendarMoreActions}>
+      <MoreActionsMenu label={copy.workspace.calendarMoreActions} class="size-11 md:size-8">
         <DropdownMenu.Group>
           <DropdownMenu.Item>
             {#snippet render({ props })}

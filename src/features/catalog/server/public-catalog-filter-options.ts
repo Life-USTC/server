@@ -2,7 +2,7 @@ import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runt
 import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { toLocalizedCampusName } from "@/lib/academic-campus";
-import { getPrisma } from "@/lib/db/prisma";
+import { prisma } from "@/lib/db/prisma";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { getUserRlsTransactionClient } from "@/lib/db/rls-context";
 import { toLocalizedNameDto } from "@/lib/localized-name";
@@ -14,7 +14,29 @@ type NamedOption = {
   nameEn: string | null;
 };
 type CourseOptionRow = NamedOption & { optionGroup: CourseOptionGroup };
-const optionSelect = { id: true, nameCn: true, nameEn: true } as const;
+type SectionOptions = {
+  semesters: Pick<NamedOption, "id" | "nameCn">[];
+  campuses: (NamedOption & { jwId: number })[];
+  departments: NamedOption[];
+  categories: NamedOption[];
+  educationLevels: NamedOption[];
+  classTypes: NamedOption[];
+};
+
+// Each small lookup keeps its own existence test and order. A cold cache
+// needs just one snapshot without a cross product of independent options.
+function optionsArray(query: Prisma.Sql) {
+  return Prisma.sql`(SELECT coalesce(json_agg(o), '[]') FROM (${query}) o)`;
+}
+
+function activeCourseOptions(table: Prisma.Sql, key: Prisma.Sql) {
+  return optionsArray(Prisma.sql`
+    SELECT o.id, o."nameCn", o."nameEn" FROM ${table} o
+    WHERE EXISTS (
+      SELECT 1 FROM "Course" c JOIN "Section" s ON s."courseId" = c.id
+      WHERE ${key} = o.id AND s."retiredAt" IS NULL
+    ) ORDER BY o."nameCn"`);
+}
 
 // Keep Prisma's computed-field proxies out of SvelteKit page data and the cache.
 function localizedOption(row: NamedOption, locale: AppLocale) {
@@ -36,7 +58,7 @@ const courseOptionsQuery = Prisma.sql`
 
 async function readCourseFilterOptions(locale: AppLocale) {
   const rows = getUserRlsTransactionClient()
-    ? await getPrisma(locale).$queryRaw<CourseOptionRow[]>(courseOptionsQuery)
+    ? await prisma.$queryRaw<CourseOptionRow[]>(courseOptionsQuery)
     : await withRuntimeDatabaseAdapter("app", async (adapter) => {
         const result = await adapter.queryRaw({
           sql: courseOptionsQuery.text,
@@ -82,52 +104,32 @@ export function getSectionListFilterOptions(locale: AppLocale, origin: string) {
     "options-v2",
     origin,
     async () => {
-      const prisma = getPrisma(locale);
-      const [
+      const [options] = await prisma.$queryRaw<SectionOptions[]>`
+        SELECT
+          ${optionsArray(Prisma.sql`
+            SELECT id, "nameCn" FROM "Semester" ORDER BY "jwId" DESC LIMIT 100
+          `)} AS semesters,
+          ${optionsArray(Prisma.sql`
+            SELECT id, "nameCn", "nameEn", "jwId" FROM "Campus" o
+            WHERE EXISTS (SELECT 1 FROM "Section" s WHERE s."campusId" = o.id AND s."retiredAt" IS NULL)
+            ORDER BY "nameCn"
+          `)} AS campuses,
+          ${optionsArray(Prisma.sql`
+            SELECT id, "nameCn", "nameEn" FROM "Department" o
+            WHERE EXISTS (SELECT 1 FROM "Section" s WHERE s."openDepartmentId" = o.id AND s."retiredAt" IS NULL)
+            ORDER BY "nameCn"
+          `)} AS departments,
+          ${activeCourseOptions(Prisma.sql`"CourseCategory"`, Prisma.sql`c."categoryId"`)} AS categories,
+          ${activeCourseOptions(Prisma.sql`"EducationLevel"`, Prisma.sql`c."educationLevelId"`)} AS "educationLevels",
+          ${activeCourseOptions(Prisma.sql`"ClassType"`, Prisma.sql`c."classTypeId"`)} AS "classTypes"`;
+      const {
         semesters,
         campuses,
         departments,
         categories,
         educationLevels,
         classTypes,
-      ] = await Promise.all([
-        prisma.semester.findMany({
-          select: { id: true, nameCn: true },
-          take: 100,
-          orderBy: { jwId: "desc" },
-        }),
-        prisma.campus.findMany({
-          select: { ...optionSelect, jwId: true },
-          where: { sections: { some: { retiredAt: null } } },
-          orderBy: { nameCn: "asc" },
-        }),
-        prisma.department.findMany({
-          select: optionSelect,
-          where: { sections: { some: { retiredAt: null } } },
-          orderBy: { nameCn: "asc" },
-        }),
-        prisma.courseCategory.findMany({
-          select: optionSelect,
-          where: {
-            courses: { some: { sections: { some: { retiredAt: null } } } },
-          },
-          orderBy: { nameCn: "asc" },
-        }),
-        prisma.educationLevel.findMany({
-          select: optionSelect,
-          where: {
-            courses: { some: { sections: { some: { retiredAt: null } } } },
-          },
-          orderBy: { nameCn: "asc" },
-        }),
-        prisma.classType.findMany({
-          select: optionSelect,
-          where: {
-            courses: { some: { sections: { some: { retiredAt: null } } } },
-          },
-          orderBy: { nameCn: "asc" },
-        }),
-      ]);
+      } = options;
       const localize = (row: NamedOption) => localizedOption(row, locale);
       return {
         campuses: campuses.map((campus) => ({
@@ -150,20 +152,21 @@ export function getTeacherListFilterOptions(locale: AppLocale, origin: string) {
     "options-v2",
     origin,
     async () => {
-      const prisma = getPrisma(locale);
-      const [departments, teacherTitles] = await Promise.all([
-        prisma.department.findMany({
-          where: { teachers: { some: {} } },
-          select: optionSelect,
-          orderBy: { nameCn: "asc" },
-        }),
-        prisma.teacherTitle.findMany({
-          where: { teachers: { some: {} } },
-          select: optionSelect,
-          orderBy: { nameCn: "asc" },
-        }),
-      ]);
-      return { departments, teacherTitles };
+      const [options] = await prisma.$queryRaw<
+        { departments: NamedOption[]; teacherTitles: NamedOption[] }[]
+      >`
+        SELECT
+          ${optionsArray(Prisma.sql`
+            SELECT id, "nameCn", "nameEn" FROM "Department" o
+            WHERE EXISTS (SELECT 1 FROM "Teacher" t WHERE t."departmentId" = o.id)
+            ORDER BY "nameCn"
+          `)} AS departments,
+          ${optionsArray(Prisma.sql`
+            SELECT id, "nameCn", "nameEn" FROM "TeacherTitle" o
+            WHERE EXISTS (SELECT 1 FROM "Teacher" t WHERE t."teacherTitleId" = o.id)
+            ORDER BY "nameCn"
+          `)} AS "teacherTitles"`;
+      return options;
     },
   );
 }
