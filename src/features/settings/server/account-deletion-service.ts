@@ -1,10 +1,7 @@
 import { type AuditLogParams, fireAuditLog } from "@/lib/audit/write-audit-log";
 import { authPrisma } from "@/lib/db/auth-prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
-import {
-  getAccountActivityDeletionKey,
-  recordAccountActivityLifecycle,
-} from "@/lib/metrics/account-activity-producer";
+import { writeAccountDeletedAnalytics } from "@/lib/metrics/analytics-engine";
 
 type DeleteOwnAccountResult =
   | { ok: true }
@@ -27,18 +24,16 @@ export async function deleteOwnAccount(
 
   try {
     const auditId = crypto.randomUUID();
-    const accountKey = await getAccountActivityDeletionKey(userId);
     const [row] = await runSerializableTransaction(
-      async (tx) => {
-        const result = await tx.$queryRaw<
-          Array<{
-            status:
-              | "cannot_remove_last_admin"
-              | "deleted"
-              | "not_found"
-              | "unauthorized";
-          }>
-        >`SELECT public.delete_own_account(
+      (tx) => tx.$queryRaw<
+        Array<{
+          status:
+            | "cannot_remove_last_admin"
+            | "deleted"
+            | "not_found"
+            | "unauthorized";
+        }>
+      >`SELECT public.delete_own_account(
           ${userId},
           ${auditId},
           ${audit.channel ?? "web"},
@@ -46,17 +41,7 @@ export async function deleteOwnAccount(
           ${audit.userAgent ?? null},
           ${audit.sessionId},
           ${audit.requestId ?? null}
-        ) AS status`;
-        // Account deletion and the durable tombstone commit together.
-        if (result[0]?.status === "deleted" && accountKey) {
-          await tx.$executeRaw`
-            INSERT INTO public."AccountActivityDeletionOutbox" ("accountKey")
-            VALUES (${accountKey})
-            ON CONFLICT DO NOTHING
-          `;
-        }
-        return result;
-      },
+        ) AS status`,
       "Failed to delete account",
       authPrisma,
     );
@@ -76,7 +61,7 @@ export async function deleteOwnAccount(
     if (row.status === "unauthorized") {
       return { ok: false, reason: "unauthorized" };
     }
-    recordAccountActivityLifecycle("account.deleted", userId);
+    writeAccountDeletedAnalytics();
     return { ok: true };
   } catch (error) {
     await fireAuditLog({

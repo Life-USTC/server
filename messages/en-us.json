@@ -3358,7 +3358,7 @@
             "We apply reasonable technical and organizational safeguards to protect data.",
             "Data is retained only as long as needed for service purposes or legal obligations.",
             "Sensitive-operation audits record the action type, outcome, channel, and necessary account or OAuth client attribution, but not content bodies, tokens, secrets, or search text. IP and device details are anonymized after 30 days, request/session/grant correlation identifiers after 90 days, and audit events are deleted after 400 days.",
-            "We use keyed account digests and active dates to count returning signed-in users. We routinely remove active dates after 35 days and clear them when an account is deleted.",
+            "We estimate active and returning accounts with a code that changes monthly. Only registration and activity measurements use this code. Feature usage, favorites and Web visit durations omit it. Cloudflare Analytics Engine retains these records for three months. Deleting an account stops new activity records. Existing records expire at the end of the retention period. Earlier account activity records are held separately and are no longer used for reporting.",
             "Public dashboards show aggregate figures for registrations, activity, return visits, visible time, and favorites. They exclude account identifiers, individual browsing history, and saved items. Public profile contributions exclude your homework completion state.",
             "You can update or remove parts of your profile through account settings."
           ]

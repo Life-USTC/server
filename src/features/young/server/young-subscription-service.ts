@@ -7,7 +7,7 @@ import {
   type PageRow,
   selectPageSql,
 } from "@/lib/db/sql-page";
-import { recordFavoriteChange } from "@/lib/metrics/account-activity-producer";
+import { recordFavoriteChange } from "@/lib/metrics/favorite-change";
 import { normalizePagination, type PaginationInput } from "@/lib/pagination";
 import {
   canonicalYoungOrganizationSourceId,

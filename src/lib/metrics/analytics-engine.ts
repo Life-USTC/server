@@ -1,6 +1,7 @@
 import { APP_LOCALES, type AppLocale } from "@/i18n/config";
 import {
   getCloudflareAnalyticsEngineDataset,
+  getCloudflareRuntimeContext,
   getCloudflareRuntimeEnvInput,
 } from "@/lib/adapters/cloudflare-runtime";
 import { resolveApiRouteFamily } from "@/lib/log/api-observability-path";
@@ -19,6 +20,7 @@ import type {
 } from "@/lib/metrics/page-request-attribution";
 import type { RouteId } from "$app/types";
 import { FEATURE_OPERATION_LABELS } from "./feature-operation-labels";
+import { accountReachPoint, favoriteSnapshotPoint } from "./usage-points";
 
 type FeatureOperationAnalyticsInput = Record<
   keyof typeof FEATURE_OPERATION_LABELS,
@@ -237,7 +239,7 @@ export type QueueBatchAnalyticsInput = {
   maxAttempts: number;
   outcome: "error" | "partial" | "retry" | "success";
   processed: number;
-  queue: "account-activity" | "audit" | "calendar" | "unknown";
+  queue: "audit" | "calendar" | "unknown";
   retried: number;
   messageType: string;
 };
@@ -434,17 +436,8 @@ const API_AUTH_MODES = new Set([
 ]);
 const API_EVENTS = new Set(["error", "finish"]);
 const AUDIT_EVENTS = new Set(["error", "success"]);
-const QUEUE_NAMES = new Set([
-  "account-activity",
-  "audit",
-  "calendar",
-  "unknown",
-]);
-const QUEUE_MESSAGE_TYPES = new Set([
-  "account-activity.v1",
-  "audit-log.write.v1",
-  "unknown",
-]);
+const QUEUE_NAMES = new Set(["audit", "calendar", "unknown"]);
+const QUEUE_MESSAGE_TYPES = new Set(["audit-log.write.v1", "unknown"]);
 const QUEUE_OUTCOMES = new Set(["error", "partial", "retry", "success"]);
 const SCHEDULED_EVENTS = new Set(["error", "finish", "unknown"]);
 const RUNTIME_ISSUE_FAMILIES = [
@@ -472,11 +465,9 @@ const RUNTIME_ISSUE_FAMILIES = [
  * Keep this list aligned with `ScheduledTask` in worker-entrypoint-observability.
  */
 const SCHEDULED_TASKS = new Set([
-  "account-activity-deletion-replay",
   "auth-and-audit-retention",
   "auth-record-cleanup",
   "favorite-snapshot",
-  "prometheus-activity-refresh",
   "upload-pending-cleanup",
   "weather-refresh-ustc-gaoxin",
   "weather-refresh-ustc-main",
@@ -930,12 +921,14 @@ function normalizeFields<T>(
   }
 }
 
-function writeAnalyticsDataPoint(input: {
-  blobs: string[];
-  doubles: number[];
-  indexes: string[];
-}) {
-  const dataset = getCloudflareAnalyticsEngineDataset();
+function writeAnalyticsDataPoint(
+  input: {
+    blobs: string[];
+    doubles: number[];
+    indexes: string[];
+  },
+  dataset = getCloudflareAnalyticsEngineDataset(),
+) {
   if (
     !dataset ||
     typeof dataset !== "object" ||
@@ -953,6 +946,69 @@ function writeAnalyticsDataPoint(input: {
   } catch (error) {
     logAnalyticsWriteFailure(dataset, error);
   }
+}
+
+// Only this event family has a linking key. Never tag feature calls, visits,
+// lifecycle totals or favorite changes with it, even within the same request.
+export function getAccountReachWriter() {
+  const dataset = getCloudflareAnalyticsEngineDataset();
+  const secret = getCloudflareRuntimeContext()?.env?.ACCOUNT_ACTIVITY_KEY;
+  if (!dataset || typeof secret !== "string" || secret.trim().length < 64)
+    return;
+
+  // Capture the binding while the request is current. Streaming responses
+  // may release their request scope before the cleanup callback runs.
+  return (
+    kind: "active" | "registered",
+    userId: string,
+    occurredAt: number,
+  ) => {
+    if (!userId) return;
+    try {
+      writeAnalyticsDataPoint(
+        accountReachPoint(secret.trim(), kind, userId, occurredAt),
+        dataset,
+      );
+    } catch {
+      // Never fall back to the account ID or fail the business request.
+    }
+  };
+}
+
+export function writeAccountCreatedAnalytics(userId: string) {
+  writeAnalyticsDataPoint({
+    indexes: ["account-lifecycle"],
+    blobs: ["account_lifecycle_v1", "created"],
+    doubles: [1],
+  });
+  getAccountReachWriter()?.("registered", userId, Date.now());
+}
+
+export function writeAccountDeletedAnalytics() {
+  writeAnalyticsDataPoint({
+    indexes: ["account-lifecycle"],
+    blobs: ["account_lifecycle_v1", "deleted"],
+    doubles: [1],
+  });
+}
+
+export function writeFavoriteChangeAnalytics(
+  kind: "section" | "event" | "organizer",
+  action: "add" | "remove",
+  quantity: number,
+) {
+  if (!Number.isSafeInteger(quantity) || quantity <= 0) return;
+  writeAnalyticsDataPoint({
+    indexes: ["favorite-change"],
+    blobs: ["favorite_change_v1", kind, action],
+    doubles: [quantity],
+  });
+}
+
+export function writeFavoriteSnapshotAnalytics(
+  rows: readonly { kind: string; items: bigint; owners: bigint }[],
+) {
+  writeAnalyticsDataPoint(favoriteSnapshotPoint(rows));
 }
 
 export function writeWebVisitAnalytics(seconds: number) {

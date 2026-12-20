@@ -144,7 +144,6 @@ export type CloudflareKVNamespace = {
 };
 
 type CloudflareRuntimeEnv = Record<string, unknown> & {
-  ACCOUNT_ACTIVITY_QUEUE?: CloudflareQueue;
   ANALYTICS?: CloudflareAnalyticsEngineDataset;
   AUDIT_LOG_WRITES?: CloudflareQueue;
   ASSETS?: CloudflareAssetsBinding;

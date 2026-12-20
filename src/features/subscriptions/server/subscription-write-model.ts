@@ -2,7 +2,7 @@ import { scheduleInvalidateUserCalendarExportCache } from "@/features/calendar/s
 import type { AppLocale } from "@/i18n/config";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import { prisma, withUserDbContext } from "@/lib/db/prisma";
-import { recordFavoriteChange } from "@/lib/metrics/account-activity-producer";
+import { recordFavoriteChange } from "@/lib/metrics/favorite-change";
 import { getUserCalendarSubscription } from "./subscription-calendar-read-model";
 import { uniqueSectionIds } from "./subscription-section-id-helpers";
 import {

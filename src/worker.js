@@ -88,11 +88,6 @@ import {
   resolveWorkerQueue,
   setTrustedRequestIdHeader,
 } from "./lib/log/worker-entrypoint-observability";
-import {
-  consumeAccountActivity,
-  maintainAccountActivity,
-} from "./lib/metrics/account-activity-consumer";
-import { replayAccountActivityDeletions } from "./lib/metrics/account-activity-deletion-outbox";
 import { observeHttpFeature } from "./lib/metrics/feature-http-operation";
 import { VISIT_PATH } from "./lib/metrics/web-visit";
 import { handleWebVisit } from "./lib/metrics/web-visit-handler";
@@ -683,9 +678,6 @@ export default {
         env,
         () =>
           runWithObservability(() => {
-            if (queue === "account-activity") {
-              return consumeAccountActivity(batch, env.OBSERVABILITY_DB);
-            }
             if (queue === "audit") {
               return handleAuditLogWriteBatch(batch);
             }
@@ -770,17 +762,11 @@ export default {
             );
             return backfillPublicationAnalysis(prisma);
           }),
-          run("account-activity-deletion-replay", async () => {
-            const replayed = await replayAccountActivityDeletions(
-              env.OBSERVABILITY_DB,
-            );
-            return replayed > 0 ? { replayed } : undefined;
-          }),
           run("favorite-snapshot", async () => {
             const { refreshFavoriteSnapshot } = await import(
               "./lib/metrics/favorite-snapshot"
             );
-            return refreshFavoriteSnapshot(env.OBSERVABILITY_DB);
+            return refreshFavoriteSnapshot();
           }),
           run("workspace-notifications", async () => {
             const { runWorkspaceNotificationCron } = await import(
@@ -800,7 +786,7 @@ export default {
         );
       case AUTH_RECORD_CLEANUP_CRON:
         return run("auth-and-audit-retention", async () => {
-          const [authRecords, auditLog, oauthUsage, observability, activity] =
+          const [authRecords, auditLog, oauthUsage, observability] =
             await Promise.all([
               cleanupExpiredAuthRecords(maintenancePrisma),
               maintainAuditLogRetention(maintenancePrisma),
@@ -810,7 +796,6 @@ export default {
               Date.parse(env.LEGACY_OBSERVABILITY_RETENTION_UNTIL ?? "")
                 ? maintainObservabilityRetention(maintenancePrisma)
                 : undefined,
-              maintainAccountActivity(env.OBSERVABILITY_DB),
             ]);
           if (!auditLog.auditRetentionComplete) {
             throw new Error(
@@ -824,7 +809,6 @@ export default {
             ...auditLog,
             ...oauthUsage,
             ...observability,
-            ...activity,
             ...youngObservations,
           };
         });

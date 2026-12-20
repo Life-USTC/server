@@ -47,7 +47,6 @@ export default defineConfig({
     command: [
       "bun scripts/check-playwright-database.ts",
       ...(process.env.PLAYWRIGHT_PREBUILT === "1" ? [] : ["bun run build"]),
-      "node node_modules/wrangler/bin/wrangler.js d1 migrations apply OBSERVABILITY_DB --local --config wrangler.dev.jsonc --persist-to .agent-work/playwright",
       previewCommand,
     ].join(" && "),
     url: `${baseURL}/api/health`,
