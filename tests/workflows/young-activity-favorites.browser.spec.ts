@@ -378,7 +378,9 @@ test("each activity and organizer page keeps a consistent snapshot across a with
       manager.getByText("Superseded", { exact: true }),
     ).toBeVisible();
 
-    // Each directory has an independent snapshot. Pause both before the withdrawal.
+    // Stop background reads. Each directory must hold its own snapshot
+    // before either collection loses a follow.
+    await page.goto("about:blank");
     await db.query('BEGIN; LOCK TABLE "YoungEvent" IN ACCESS EXCLUSIVE MODE');
     const pending = Promise.all([
       page.request.get("/catalog/young-events/__data.json?list=tracked&page=2"),
@@ -392,8 +394,9 @@ test("each activity and organizer page keeps a consistent snapshot across a with
           async () =>
             (
               await db.query(
-                `SELECT count(DISTINCT pid)>=2 AS waiting FROM pg_locks WHERE NOT granted
-             AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`,
+                `SELECT count(DISTINCT pid) >= 2 AS waiting FROM pg_locks
+             WHERE relation = '"YoungEvent"'::regclass AND mode = 'AccessShareLock'
+               AND NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`,
               )
             ).rows[0].waiting,
         )

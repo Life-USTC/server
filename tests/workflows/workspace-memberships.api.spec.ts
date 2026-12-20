@@ -171,9 +171,9 @@ test("one overview keeps the same role across a concurrent change and the next s
           async () =>
             (
               await db.query(`
-        SELECT EXISTS (SELECT FROM pg_locks WHERE NOT granted
-          AND relation='"Homework"'::regclass
-          AND pg_backend_pid()=ANY(pg_blocking_pids(pid))) AS waiting`)
+        SELECT EXISTS (SELECT FROM pg_locks
+          WHERE relation = '"Homework"'::regclass AND mode = 'AccessShareLock'
+            AND NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS waiting`)
             ).rows[0].waiting,
         )
         .toBe(true);
@@ -380,8 +380,9 @@ test("an overview keeps homework roles, visible comments and tasks together acro
           async () =>
             (
               await db.query(`SELECT EXISTS(
-        SELECT FROM pg_locks WHERE NOT granted AND relation='"Todo"'::regclass
-          AND pg_backend_pid()=ANY(pg_blocking_pids(pid))
+        SELECT FROM pg_locks
+          WHERE relation = '"Todo"'::regclass AND mode = 'AccessShareLock'
+            AND NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
       ) AS waiting`)
             ).rows[0].waiting,
         )

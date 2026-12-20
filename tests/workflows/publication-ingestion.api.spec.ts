@@ -225,8 +225,8 @@ test("publication retries and repairs preserve the winning revision and its hist
         // Both responses finished while this transaction still blocked the reads.
         const pending = await db.query(
           `SELECT DISTINCT pid FROM pg_locks
-           WHERE relation = '"Publication"'::regclass AND NOT granted
-             AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`,
+           WHERE relation = '"Publication"'::regclass AND mode = 'AccessShareLock'
+             AND NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`,
         );
         expect(pending.rows).toHaveLength(2);
       } finally {

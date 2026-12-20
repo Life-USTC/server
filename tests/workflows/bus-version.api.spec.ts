@@ -40,8 +40,14 @@ test("competing timetable actions preserve the winner and audit only committed c
     }
     await db.query('ALTER TABLE "AuditLog" DROP CONSTRAINT fail_version_audit');
 
-    const waiting = `SELECT count(DISTINCT pid)::int AS n FROM pg_locks
-      WHERE NOT granted AND pid IN (SELECT pid FROM pg_locks WHERE relation = '"BusScheduleVersion"'::regclass)`;
+    // The second writer queues behind the first. Follow only this session's
+    // chain, since another database can have the same relation OID.
+    const waiting = `WITH RECURSIVE queue(pid) AS (
+      SELECT pg_backend_pid()
+      UNION
+      SELECT l.pid FROM queue q JOIN pg_locks l ON q.pid = ANY(pg_blocking_pids(l.pid))
+      WHERE NOT l.granted
+    ) SELECT count(*)::int - 1 AS waiting FROM queue`;
     for (const [id, first, second, rejected] of [
       ["89210", activate, remove, 400],
       ["89211", remove, activate, 404],
@@ -54,12 +60,12 @@ test("competing timetable actions preserve the winner and audit only committed c
       const options = { headers, form: { id } };
       const winner = request.post(first, options);
       await expect
-        .poll(async () => (await db.query(waiting)).rows[0].n)
+        .poll(async () => (await db.query(waiting)).rows[0].waiting)
         .toBe(1);
       const loser = request.post(second, options);
       try {
         await expect
-          .poll(async () => (await db.query(waiting)).rows[0].n)
+          .poll(async () => (await db.query(waiting)).rows[0].waiting)
           .toBe(2);
       } finally {
         await db.query("COMMIT");
