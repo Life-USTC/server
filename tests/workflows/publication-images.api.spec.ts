@@ -15,6 +15,124 @@ function sha256(value: string | Buffer) {
   return createHash("sha256").update(value).digest("hex");
 }
 
+test("download archived attachments with safe extensions and unchanged content types", async ({
+  request,
+}) => {
+  const runId = randomUUID();
+  const host = "publication-download.example";
+  const sourceId = "publication-download-workflow";
+  function entry(name: string) {
+    const header = Buffer.alloc(30);
+    header.write("PK\x03\x04");
+    header.writeUInt16LE(name.length, 26);
+    return header.toString("latin1") + name;
+  }
+  const prefix = entry("[Content_Types].xml");
+  const compound = `${"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1".padEnd(28, "\0")}\xfe\xff\x09\x00`;
+  const word = `${compound.padEnd(512, "\0")}\xec\xa5`;
+  const mp4 = "\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41";
+  const office = "application/vnd.openxmlformats-officedocument.";
+  const files = [
+    [
+      "application/msword",
+      entry("docProps/app.xml") + entry("word/document.xml"),
+      ".docx",
+    ],
+    ["text/plain", prefix + entry("word/document.xml"), ".docx"],
+    ["application/vnd.ms-excel", entry("xl/workbook.xml"), ".xlsx"],
+    [
+      "application/octet-stream",
+      prefix + entry("ppt/presentation.xml"),
+      ".pptx",
+    ],
+    [`${office}spreadsheetml.sheet`, "workbook", ".xlsx"],
+    ["text/plain", prefix + entry("word/") + entry("xl/"), ".txt"],
+    ["text/plain", `${prefix}word/document.xml`, ".txt"],
+    ["application/octet-stream", entry("random.zip"), ""],
+    ["application/octet-stream", compound, ""],
+    ["application/octet-stream", word, ".doc"],
+    ["application/msword", "{\\rtf1\\ansi}", ".rtf"],
+    ["application/pdf", mp4, ".mp4"],
+    ["application/pdf", "\x00\x00\x00\x10ftypisom1234avc1", ".pdf"],
+    ["application/pdf", "\x00\x00\x10\x20ftypisom1234avc1", ".pdf"],
+    ["application/pdf", `%PDF-${"x".repeat(96 * 1024)}`, ".pdf"],
+    ["text/plain", "ordinary word/document.xml", ".txt"],
+  ].map(([contentType, start, extension]) => {
+    const bytes = Buffer.from(start + runId, "latin1");
+    return {
+      bytes,
+      extension,
+      manifest: {
+        kind: "asset",
+        sha256: sha256(bytes),
+        size: bytes.length,
+        contentType,
+        filename: 'unsafe"; name="reader.html',
+      },
+    };
+  });
+  const observedAt = "2025-03-01T12:00:00Z";
+  const batchId = randomUUID();
+  const response = await request.post(batches, {
+    headers: ingestionHeaders,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: runId,
+      batchId,
+      observedAt,
+      sources: [{ id: sourceId, name: "Downloads", allowedHosts: [host] }],
+      items: [
+        {
+          sourceId,
+          canonicalUrl: `https://${host}/${runId}`,
+          publicationType: "notice",
+          title: "Publication attachments",
+          observedAt,
+          revisionHash: sha256(runId),
+          imageSources: {},
+          objects: files.map(({ manifest }) => manifest),
+        },
+      ],
+    },
+  });
+  await expect(response).toBeOK();
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers: ingestionHeaders,
+    data: {
+      batchId,
+      objects: files.map(({ manifest: { kind, sha256 } }) => ({
+        kind,
+        sha256,
+      })),
+    },
+  });
+  await expect(plan).toBeOK();
+  for (const upload of (await plan.json()).objects) {
+    const file = files.find(
+      ({ manifest }) => manifest.sha256 === upload.sha256,
+    );
+    if (!file) throw new Error("Unexpected upload");
+    await expect(
+      await request.put(upload.uploadUrl, {
+        headers: { ...ingestionHeaders, ...upload.requiredHeaders },
+        data: file.bytes,
+      }),
+    ).toBeOK();
+  }
+  for (const { manifest, extension, bytes } of files) {
+    const path = `/api/publications/objects/asset/${manifest.sha256}`;
+    const download = await request.get(path);
+    await expect(download).toBeOK();
+    expect(download.headers()).toMatchObject({
+      "content-type": manifest.contentType,
+      "content-disposition": `attachment; filename="publication-asset-${manifest.sha256.slice(0, 16)}${extension}"`,
+      "x-content-type-options": "nosniff",
+    });
+    expect(await download.body()).toEqual(bytes);
+  }
+});
+
 test("retry an image import after a conflicting URL without leaking the rejected batch", async ({
   request,
 }) => {

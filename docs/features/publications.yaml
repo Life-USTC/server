@@ -339,13 +339,17 @@ requirements:
   category: privacy
   rule: Verified image/audio/video media objects may render inline. All other kinds and HTML media download
     with a generated kind-and-hash filename, never a crawler-provided filename. Responses declare their
-    canonical Content-Type and nosniff.
+    canonical Content-Type and nosniff. Generate a safe extension for Office downloads. An unambiguous
+    Office, RTF or MP4 signature in the first 8 KiB of a verified asset can correct its extension
+    while keeping the original Content-Type.
   acceptance:
-    given: Real stored media, HTML, Markdown, raw-page and PDF asset objects have hostile crawler filenames.
-    when: Public object routes read all eight kind/MIME cases.
+    given: Stored objects include hostile filenames, incorrectly labeled Office and video attachments,
+      ordinary text, a PDF and a ZIP with conflicting Office markers.
+    when: Public object routes stream the verified bytes.
     then:
     - Only supported media MIME families render inline; other cases receive generated safe attachment names.
     - Content-Type and nosniff match the object and hostile filenames cannot add response headers.
+    - Known Office and MP4 formats keep usable extensions. Conflicting or insufficient evidence preserves the default.
     - Returned bytes equal the verified stored fixture.
 - id: publications.read-transport-boundary
   category: behavior

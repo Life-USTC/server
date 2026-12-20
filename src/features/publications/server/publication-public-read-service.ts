@@ -12,6 +12,7 @@ import { RUNTIME_DATABASE_CONNECTION_TIMEOUT_MS } from "@/lib/db/prisma-adapter"
 import { normalizePagination, type PaginationInput } from "@/lib/pagination";
 import { getCloudflareR2PublicationsBucket } from "@/lib/ports/runtime";
 import { renderPublicationBody } from "./publication-body-render";
+import { publicationDownload } from "./publication-download";
 import { publicationObjectKey } from "./publication-ingestion-service";
 
 const PUBLIC_PUBLICATION_TYPES = ["news", "notice"] as const;
@@ -886,45 +887,6 @@ export function requestMatchesEtag(request: Request, etag: string) {
   });
 }
 
-function objectFilename(
-  kind: PublicPublicationObject["kind"],
-  sha256: string,
-  contentType: string,
-) {
-  const extension =
-    contentType === "application/pdf"
-      ? ".pdf"
-      : contentType === "text/plain"
-        ? ".txt"
-        : contentType === "image/jpeg"
-          ? ".jpg"
-          : contentType === "image/png"
-            ? ".png"
-            : contentType === "image/webp"
-              ? ".webp"
-              : contentType === "image/gif"
-                ? ".gif"
-                : contentType === "video/mp4"
-                  ? ".mp4"
-                  : contentType === "audio/mpeg"
-                    ? ".mp3"
-                    : "";
-  return `publication-${kind}-${sha256.slice(0, 16)}${extension}`;
-}
-
-function objectContentDisposition(
-  kind: PublicPublicationObject["kind"],
-  sha256: string,
-  contentType: string,
-) {
-  const canRenderInline =
-    kind === "media" &&
-    /^(image|audio|video)\//.test(contentType) &&
-    contentType !== "text/html";
-  if (canRenderInline) return "inline";
-  return `attachment; filename="${objectFilename(kind, sha256, contentType)}"`;
-}
-
 export async function getPublicPublicationObjectResponse(input: {
   request: Request;
   kind: PublicPublicationObject["kind"];
@@ -979,10 +941,13 @@ export async function getPublicPublicationObjectResponse(input: {
 
   headers.set("Content-Type", record.contentType);
   headers.set("Content-Length", String(object.size));
-  headers.set(
-    "Content-Disposition",
-    objectContentDisposition(input.kind, input.sha256, record.contentType),
+  const { body, disposition } = await publicationDownload(
+    input.kind,
+    input.sha256,
+    record.contentType,
+    object.body,
   );
+  headers.set("Content-Disposition", disposition);
   headers.set("X-Content-Type-Options", "nosniff");
-  return new Response(object.body, { headers });
+  return new Response(body, { headers });
 }
