@@ -402,8 +402,10 @@ requirements:
       is unchanged. Bidirectional control characters still disqualify a label.
     - A WPS export can use the Word extension when its compound directory points to a verified Word
       header within the probe. The source suffix or a stream name alone cannot select the extension.
-    - Detail may check the first 8 KiB of up to six legacy Office files for extension corrections.
-      Unavailable probes leave the article readable. Downloads always check ambiguous formats independently.
+    - Detail checks at most the first 8 KiB of each ambiguous legacy Office file, with up to six
+      concurrent reads. The first visit and repeat visits show the same extensions on longer lists.
+      An unavailable probe leaves the article readable and does not prevent other files from being checked.
+      Downloads always check ambiguous formats independently.
     - Known Office and MP4 formats keep usable extensions. Conflicting or insufficient evidence preserves the default.
     - Returned bytes equal the verified stored fixture.
 - id: publications.read-transport-boundary
