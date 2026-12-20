@@ -1,5 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import { campusAliasMatch } from "@/lib/academic-campus";
+import { containsSql as contains } from "@/lib/db/sql-table-filter";
 import { searchTerms } from "@/lib/query-filter-helpers";
 import { parseSectionSearchQuery } from "./section-search-parser";
 
@@ -8,8 +9,6 @@ export type CatalogTableKind = "courses" | "teachers" | "sections";
 
 const column = (alias: string, field: string) =>
   Prisma.raw(`"${alias}"."${field}"`);
-const contains = (expression: Prisma.Sql, value: string) =>
-  Prisma.sql`${expression} ILIKE ${`%${value}%`}`;
 const nameContains = (alias: string, value: string) =>
   Prisma.sql`(${contains(column(alias, "nameCn"), value)} OR ${contains(column(alias, "nameEn"), value)})`;
 const teacherCount = Prisma.sql`(SELECT COUNT(*) FROM "_SectionTeachers" AS "st" WHERE "st"."A" = "s"."id")`;

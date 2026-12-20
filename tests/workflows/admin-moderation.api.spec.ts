@@ -241,3 +241,74 @@ test("an overlapping edit cannot mix a comment, author and total from different 
     await db.end();
   }
 });
+
+test("an unknown category cannot expand a queue or trigger an anonymous reveal", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  await db.connect();
+  const id = crypto.randomUUID();
+  const marker = `filtered-${crypto.randomUUID()}`;
+  const revealCount = async () =>
+    (
+      await db.query(
+        `SELECT id FROM "AuditLog" WHERE action='admin_comment_identity_reveal' AND "targetId"=$1`,
+        [id],
+      )
+    ).rowCount;
+  try {
+    await expect(await request.post("/api/auth/sign-in/email", login)).toBeOK();
+    await db.query(insertComment, [id, marker]);
+    await db.query(
+      `INSERT INTO "Homework"(id,title,"sectionId","updatedAt")
+       SELECT $1,$2,id,now() FROM "Section" LIMIT 1`,
+      [id, marker],
+    );
+    await db.query(
+      `INSERT INTO "Description"(id,content,"homeworkId","updatedAt") VALUES ($1,$2,$1,now())`,
+      [id, marker],
+    );
+    await db.query(
+      `INSERT INTO "UserSuspension"(id,"userId",reason)
+       SELECT $1,id,$2 FROM "User" WHERE email='dev-user@debug.local'`,
+      [id, marker],
+    );
+    const fields = [
+      ["comments", "isAnonymous", "true"],
+      ["comments", "status", "active"],
+      ["descriptions", "descriptionContent", "withContent"],
+      ["descriptions", "descriptionTarget", "homework"],
+      ["homeworks", "status", "active"],
+      ["suspensions", "status", "active"],
+      ["suspensions", "permanent", "true"],
+    ];
+    for (const selected of [false, true]) {
+      for (const [tab, key, valid] of fields) {
+        const params = new URLSearchParams({
+          tab,
+          search: marker,
+          status: "all",
+          [key]: selected ? `unknown,${valid}` : "unknown",
+        });
+        const response = await request.get(
+          `${moderation}/__data.json?${params}`,
+        );
+        await expect(response).toBeOK();
+        const node = (await response.json()).nodes.at(-1);
+        expect(node.type).toBe("data");
+        expect(JSON.stringify(node.data).includes(id), `${tab} ${key}`).toBe(
+          selected,
+        );
+      }
+      expect(await revealCount()).toBe(selected ? 2 : 0);
+    }
+  } finally {
+    await db.query('DELETE FROM "UserSuspension" WHERE id=$1', [id]);
+    await db.query('DELETE FROM "Description" WHERE id=$1', [id]);
+    await db.query('DELETE FROM "Homework" WHERE id=$1', [id]);
+    await db.query('DELETE FROM "Comment" WHERE id=$1', [id]);
+    await db.end();
+  }
+});

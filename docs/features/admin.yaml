@@ -29,6 +29,11 @@ requirements:
     - Excluding a day matches dates before its Shanghai midnight or at and after the next midnight.
       Missing dates do not match. Description edits use the update time when the edit time is missing.
     - User count and disjoint pages include exactly the twenty-five matches and exclude role and Shanghai-day decoys. Equal creation timestamps use descending unique IDs to preserve row order after profile edits.
+    - An unknown option alone matches no rows and cannot trigger an anonymous-author reveal. A mix of
+      known and unknown values matches just the known choices.
+    - The user rows, total and active suspension details reflect one snapshot and cutoff. A concurrent
+      suspension appears on the next request. The REST user list preserves its total beyond the last
+      page and omits suspension details.
     - User name filters match only the first populated display field; separate username and email filters still match their own fields.
 - id: admin.moderation-centralized
   category: presentation

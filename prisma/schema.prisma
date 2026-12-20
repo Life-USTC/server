@@ -1027,6 +1027,8 @@ model User {
 
   publicationRuns    IngestionRun[]
   publicationBatches IngestionBatch[]
+
+  @@index([createdAt, id])
 }
 
 model UserUstcIdentity {
