@@ -4,12 +4,18 @@ export const savedItemPaths = {
   course: "/catalog/courses",
   teacher: "/catalog/teachers",
   event: "/catalog/young-events",
+  organizer: "/catalog/young-organizers",
   publication: "/news",
   room: "/catalog/rooms",
 } as const;
 
 export type SavedItemType = keyof typeof savedItemPaths;
 export type SavedTarget = { type: SavedItemType; id: string };
+export type EventReminders = {
+  remindSignup: boolean;
+  remindDeadline: boolean;
+  remindStart: boolean;
+};
 export type SavedItemState = SavedTarget & { saved: boolean };
 
 export function savedTargetPath({ type, id }: SavedTarget) {

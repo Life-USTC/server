@@ -1,5 +1,6 @@
 <script lang="ts">
 import PageHeader from "#lib/components/PageHeader.svelte";
+import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import type {
   YoungEventPage,
   YoungOrganizerSummary,
@@ -8,7 +9,6 @@ import type {
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
 import type { YoungListPageCopy } from "@/lib/shell/page-copy";
 import YoungEventsPage from "./YoungEventsPage.svelte";
-import YoungSubscriptionControl from "./YoungSubscriptionControl.svelte";
 
 type Props = {
   copy: YoungListPageCopy;
@@ -37,7 +37,7 @@ const youngCopy = $derived(copy.youngEvents);
   {#snippet header()}
     <PageHeader title={organizer.name} eyebrow={youngCopy.organizer} actionsClass="justify-start sm:justify-end">
       {#snippet actions()}
-        <YoungSubscriptionControl compact id={organizer.id} kind="organizers" copy={youngCopy.workspace} />
+        <SaveButton type="organizer" id={organizer.id} name={organizer.name} />
       {/snippet}
     </PageHeader>
   {/snippet}

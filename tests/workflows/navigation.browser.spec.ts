@@ -204,7 +204,7 @@ test("Back restores a missing course bookmark without reloading the document", a
   expect(documents).toEqual([]);
 });
 
-test("activity tracking and schedule membership open within their own directories", async ({
+test("saved events and classes open within their own directories", async ({
   page,
   isMobile,
 }) => {
@@ -219,11 +219,13 @@ test("activity tracking and schedule membership open within their own directorie
     }),
   ).toBeOK();
   await page.goto("/workspace/subscriptions/activities");
-  await expect(page).toHaveURL("/catalog/young-events?list=tracked");
+  await expect(page).toHaveURL(
+    "/catalog/young-events?list=saved&include=organizers",
+  );
   const selection = page.locator(
     '[data-directory-lists] [aria-current="page"]',
   );
-  await expect(selection).toHaveText("Tracked");
+  await expect(selection).toHaveText("Saved");
   if (isMobile)
     await page.getByRole("button", { name: "Menu", exact: true }).tap();
   const nav = page.locator("[data-shell-navigation]");
@@ -237,8 +239,10 @@ test("activity tracking and schedule membership open within their own directorie
   ).toBeVisible();
   await expect(nav.locator('a[href*="?view=organizers"]')).toHaveCount(0);
   await nav.locator('a[href="/catalog/sections"]').click();
-  await page.locator('[data-directory-lists] a[href*="list=joined"]').click();
-  await expect(page).toHaveURL("/catalog/sections?list=joined");
+  await page
+    .locator('[data-directory-lists] a[href="/catalog/sections?list=saved"]')
+    .click();
+  await expect(page).toHaveURL("/catalog/sections?list=saved");
   if (isMobile)
     await page.getByRole("button", { name: "Menu", exact: true }).tap();
   await expect(nav.locator('a[href="/workspace/calendar"]')).toBeVisible();

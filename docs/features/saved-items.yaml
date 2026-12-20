@@ -1,6 +1,6 @@
 kind: feature
 id: saved-items
-name: Personal bookmarks
+name: Personal favorites
 areas:
 - workspace
 - catalog
@@ -9,65 +9,75 @@ policy_refs:
 - rendering-and-cache
 - permission-ui
 access:
-  anon: Cannot read personal state or change bookmarks.
-  user: May read, save and remove only their own bookmarks.
+  anon: Cannot read personal state or change favorites.
+  user: May read, save and remove only their own favorites.
   admin: The same owner restriction applies.
-  agent: The target resource must grant workspace.saved-item read or write access.
+  agent: The delegated grant must cover workspace.saved-item and the corresponding subscription scope for sections, events and organizers.
 requirements:
 - id: saved-items.owner-state
   category: authorization
-  rule: The authenticated principal owns each saved target. A bookmark never changes a class role, event subscription, organizer follow, calendar, reminder or pin. Subscription grants do not grant bookmark access.
+  rule: The authenticated principal owns each saved target. A saved section, event or organizer is the corresponding subscription or follow. The saved-item surface requires its own grant and the target's read or write permission.
   acceptance:
     given: Two accounts, a signed-out visitor and delegated clients with distinct resources and scopes.
     when: They save, read or remove the same public record.
     then:
     - Session writes reject a mismatched expected viewer. Delegated calls enforce the audience and operation scope.
     - A second save keeps the original time, including concurrent saves. A second removal succeeds with saved false.
-    - Another owner cannot observe or remove the first owner's bookmark. Private responses are never shared.
-    - Removing a bookmark preserves schedule membership and reminders. Leaving a schedule preserves bookmarks.
+    - Another owner cannot observe or remove the first owner's favorite. Private responses are never shared.
+    - A delegated client needs workspace.subscription for a section and workspace.young-subscription for an event or organizer. Mixed searches omit inaccessible types before counting and paging. Explicit requests for those types are rejected.
+    - Saving a class adds its schedule, exams, homework and applicable notifications. Saving an event includes it on calendars when timed and enables signup, deadline and start reminders by default. Removing either ends the corresponding subscription.
+    - Existing memberships, direct event subscriptions and organizer follows appear automatically. A saved class or event without a subscription gains one. Existing roles and explicit reminder choices survive migration and repeated saves.
+    - Saving an organizer enables updates. Each of its events has a separate star. Saving courses, teachers, publications or rooms adds no class or event. Website pins retain their own order.
 - id: saved-items.directory
   category: consistency
-  rule: Use course and section jwId, teacher id, publication id, Young event youngId and normalized map code. Each item opens its public detail page.
+  rule: Use course and section jwId, teacher id, publication id, Young event youngId, organizerId and normalized map code. Open the public detail when available.
   acceptance:
-    given: Bookmarks across directories, a renamed record and a publication that has been withdrawn.
+    given: Favorites across directories, a renamed record and a publication that has been withdrawn.
     when: A reader filters by type or searches titles, codes and related labels.
     then:
     - Visible results use current public labels, descending saved time and a deterministic tie breaker. Counts and entries share a snapshot.
     - Search matches literal text without regard to case. A section appears once even when several teachers match. A type filter limits the lookup to the selected directory.
     - A new save requires an existing target. Withdrawn articles are absent from search and state and can still be removed by ID.
-    - No operation converts legacy memberships, follows or pins to bookmarks.
+    - An organizer whose last activity disappeared keeps a distinct link to its entry in the owner's saved organizers.
 - id: saved-items.web-scopes
   category: presentation
-  rule: Each supported directory has a saved selection. The cross-directory view at /search?list=saved accepts q and type. A bookmark uses the same public detail URL regardless of its entry point.
+  rule: Each supported directory has a saved selection. The cross-directory view at /search?list=saved accepts q and type. Each target has one star and one state across entry points. Role and reminder editors manage settings for a saved target.
   acceptance:
     given: One viewer has saved a co-taught class and one instructor. A second viewer has saved neither.
-    when: The first viewer changes the bookmark in a teacher group, follows a related-teachers link and opens the saved-teachers view.
+    when: The first viewer changes the class star in a teacher group, follows a related-teachers link and opens the saved-teachers view.
     then:
-    - The star stays synchronized across groups. The teacher bookmark and class membership are unchanged.
+    - The star and class membership stay synchronized across groups. The teacher favorite stays unchanged.
     - The related teachers match all sections.* predicates on a single section. A top-level list=saved constrains the teachers independently.
     - A teacher is listed once. A section may appear in each teaching group and counts once toward the section total.
     - A sign-in returns to the selected URL. An account change discards old state. An unavailable state remains retryable.
-    - Removing a bookmark refreshes the personal selection. A failed write never displays a confirmed success.
+    - Removing a favorite refreshes the personal selection. A failed write never displays a confirmed success.
 capabilities:
   saved-items:
-    title: Read and update bookmarks
+    title: Read and update favorites
     auth: user
     links:
       models:
       - User
       - SavedItem
+      - UserSectionSubscription
+      - UserYoungEventSubscription
+      - UserYoungOrganizerSubscription
+      - UserYoungSchoolOrganizerFavorite
     web:
       pages:
       - /catalog/sections
       - /catalog/courses
       - /catalog/teachers
       - /catalog/young-events
+      - /catalog/young-organizers
       - /catalog/rooms
       - /news
       - /search
     rest:
       routes:
       - path: /api/workspace/saved-items
+        notes:
+        - Request application/vnd.life-ustc.favorites+json in Accept to include organizers. Default JSON keeps the original six types. Explicitly requesting type organizer also selects the expanded response. The chosen types and the caller's permissions both apply before counting.
       - path: /api/workspace/saved-items/{type}/{id}
     graphql:
       fields:

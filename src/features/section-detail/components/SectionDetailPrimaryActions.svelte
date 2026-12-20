@@ -1,7 +1,6 @@
 <script lang="ts">
 import CalendarIcon from "@lucide/svelte/icons/calendar";
-import CalendarCheckIcon from "@lucide/svelte/icons/calendar-check";
-import CalendarPlusIcon from "@lucide/svelte/icons/calendar-plus";
+import PencilIcon from "@lucide/svelte/icons/pencil";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import type { SectionSubscriptionCopy } from "@/features/section-detail/server/section-detail-page-copy";
@@ -9,8 +8,6 @@ import type { SubscriptionKind } from "@/features/subscriptions/lib/subscription
 
 type SectionActionsCopy = {
   addToCalendar: string;
-  subscribeSuccess: string;
-  subscribeLabel: string;
   subscriptions: SectionSubscriptionCopy;
 };
 
@@ -32,12 +29,13 @@ export let viewer: {
     <Skeleton class="h-9 w-28" />
   {:else if retired && !viewer.isSubscribed}
     <Button icon={CalendarIcon} variant="outline" onclick={onOpenCalendar}>{sectionCopy.addToCalendar}</Button>
-  {:else if !viewer.failed}
+  {:else if !viewer.failed && viewer.isSubscribed}
     <form class={stretched ? "w-full" : undefined} method="GET">
       <input name="subscribe" type="hidden" value="1" />
       <Button
-        icon={viewer.isSubscribed ? CalendarCheckIcon : CalendarPlusIcon}
-        variant={viewer.isSubscribed ? "secondary" : "default"}
+        icon={PencilIcon}
+        variant="outline"
+        aria-label={sectionCopy.subscriptions.manageSubscription}
         class={stretched ? "w-full whitespace-normal" : "max-w-full whitespace-normal"}
         aria-haspopup="dialog"
         type="submit"
@@ -49,9 +47,7 @@ export let viewer: {
         }}
       >
         <span class="min-w-0 [overflow-wrap:anywhere]">
-          {viewer.isSubscribed && viewer.subscriptionKind
-            ? `${sectionCopy.subscribeSuccess} · ${sectionCopy.subscriptions.kindEditor[viewer.subscriptionKind]}`
-            : viewer.isSubscribed ? sectionCopy.subscribeSuccess : sectionCopy.subscribeLabel}
+          {viewer.subscriptionKind ? sectionCopy.subscriptions.kindEditor[viewer.subscriptionKind] : sectionCopy.subscriptions.manageSubscription}
         </span>
       </Button>
     </form>

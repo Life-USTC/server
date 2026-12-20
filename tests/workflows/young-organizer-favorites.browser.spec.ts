@@ -14,14 +14,16 @@ test("find a school organizer, follow it and unfollow it", async ({
   });
   await page.goto("/catalog/young-events/organizers?search=Organizer%20A");
   const main = page.getByRole("main");
-  const favorite = main.getByRole("button", { name: "Follow organizer" });
+  const favorite = main.getByRole("button", {
+    name: "Save Organizer A",
+    exact: true,
+  });
   const remove = main.getByRole("button", {
-    name: "Unfollow organizer",
+    name: "Unsave Organizer A",
   });
   await main.getByRole("link", { name: "Organizer A", exact: true }).click();
   await expect(page).toHaveURL((url) => url.pathname === detail);
-  await expect(favorite).toBeEnabled();
-  await favorite.click();
+  await main.getByRole("link", { name: "Sign in to save Organizer A" }).click();
   await expect(page).toHaveURL(
     (url) =>
       url.pathname === "/account/sign-in" &&
@@ -44,6 +46,14 @@ test("find a school organizer, follow it and unfollow it", async ({
     await expect(favorite).toBeEnabled();
     await favorite.click();
     await expect(remove).toBeEnabled();
+    expect((await (await page.request.get(endpoint)).json()).subscribed).toBe(
+      true,
+    );
+    await page.goto("/search?list=saved&type=organizer");
+    await expect(main.locator(`a[href="${detail}"]`)).toContainText(
+      "Organizer A",
+    );
+    await page.goto(detail);
     await page.reload();
     await expect(remove).toBeEnabled();
 
@@ -53,7 +63,7 @@ test("find a school organizer, follow it and unfollow it", async ({
     const row = main.getByRole("listitem").filter({
       has: page.getByRole("link", { name: "Organizer A", exact: true }),
     });
-    await row.getByRole("button", { name: "Unfollow organizer" }).click();
+    await row.getByRole("button", { name: "Unsave Organizer A" }).click();
     await expect(saved).toHaveCount(0);
     await page.goto(detail);
     await expect(favorite).toBeEnabled();

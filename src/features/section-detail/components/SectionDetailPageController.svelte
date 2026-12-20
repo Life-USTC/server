@@ -7,6 +7,7 @@ import { Button } from "#lib/components/ui/button/index.js";
 import { Separator } from "#lib/components/ui/separator/index.js";
 import { updateHomeworkCompletion } from "@/features/homeworks/lib/homework-completion-client";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
+import { getSavedControls } from "@/features/saved-items/lib/saved-controls";
 import { detailPageModule } from "@/features/section-detail/lib/detail-page-module.svelte";
 import {
   primaryName,
@@ -72,6 +73,7 @@ function set<K extends keyof typeof model>(key: K) {
 }
 
 const shellViewer = getShellViewer();
+const savedControl = getSavedControls();
 let personalLoading = $state(true);
 let initialHomeworkId = untrack(() => data.focusedHomeworkId ?? null);
 let personalFailed = $state(false);
@@ -218,7 +220,19 @@ function closeSubscribeDialog() {
   model.showSubscribeDialog = false;
 }
 
-function subscriptionChanged(action: "subscribe" | "unsubscribe" | "role") {
+function favoriteChanged(saved: boolean) {
+  subscriptionChanged(saved ? "subscribe" : "unsubscribe", true);
+}
+
+function subscriptionChanged(
+  action: "subscribe" | "unsubscribe" | "role",
+  fromStar = false,
+) {
+  if (!fromStar && action !== "role")
+    savedControl($shellViewer.viewer?.id, {
+      type: "section",
+      id: String(data.section.jwId),
+    }).refresh();
   closeSubscribeDialog();
   void loadPersonalData();
   void shellViewer.retry();
@@ -422,6 +436,7 @@ const pageContent = $derived({
           formError={form?.error}
           onOpenCalendar={openCalendarDialog}
           onOpenSubscribe={openSubscribeDialog}
+          onFavoriteChange={favoriteChanged}
           section={data.section}
           {sectionCopy}
           {viewer}
@@ -463,8 +478,10 @@ const pageContent = $derived({
     {#if showPersonalStatus}
     <div class="sticky bottom-0 z-10 bg-background md:hidden">
       <Separator />
-      <div class="detail-frame-gutter grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 py-3">
-        <SaveButton type="section" id={data.section.jwId} name={courseName} />
+      <div class="detail-frame-gutter flex items-center justify-end gap-2 py-3">
+        {#if data.section.retiredAt == null || viewer.isSubscribed}
+          <SaveButton type="section" id={data.section.jwId} name={courseName} onchange={favoriteChanged} />
+        {/if}
         <SectionDetailPrimaryActions
           onOpenCalendar={openCalendarDialog}
           onOpenSubscribe={openSubscribeDialog}

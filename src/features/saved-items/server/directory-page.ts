@@ -9,7 +9,7 @@ import { getMessages } from "@/i18n/messages.server";
 import { directoryHref } from "@/lib/navigation/directory";
 import type { SavedItemType } from "../lib/saved-target";
 import { listSavedItems } from "./saved-items";
-import { savedItemSearchParams } from "./schema";
+import { savedItemSearchParams, savedItemType } from "./schema";
 
 export async function loadPersonalDirectory(
   url: URL,
@@ -18,12 +18,11 @@ export async function loadPersonalDirectory(
   type?: SavedItemType,
 ) {
   const q = url.searchParams;
-  const list = q.get("list");
+  const includeOrganizers = q.get("include") === "organizers";
   const global = url.pathname === "/search";
   const key = global ? "q" : "search";
   const input = savedItemSearchParams.safeParse({
     type: global ? q.get("type") || undefined : type,
-
     search: q.get(key) ?? undefined,
   });
   if (
@@ -37,28 +36,39 @@ export async function loadPersonalDirectory(
   const { search = "" } = input.data;
   const page = Math.min(Number(q.get("page") ?? 1), CATALOG_WEB_MAX_PAGE);
   const context = { owner, search, key, global, type: input.data.type };
-  if (list === "tracked" || list === "following") {
+  if (type === "event" || type === "organizer") {
     const copy = getMessages(locale).youngEvents.workspace;
     const selection =
-      list === "following"
+      type === "organizer"
         ? ({
-            list,
+            layout: "organizers",
             ...(await listFollowedOrganizers(owner, page, search)),
             copy,
           } as const)
         : ({
-            list,
-            ...(await listTrackedEvents(owner, page, search)),
+            layout: "events",
+            includeOrganizers,
+            ...(await listTrackedEvents(
+              owner,
+              page,
+              search,
+              includeOrganizers,
+            )),
             copy,
           } as const);
     const last = Math.max(1, selection.pagination.totalPages);
     if (page > last) redirect(303, directoryHref(url, { page: last }));
     return { ...selection, ...context };
   }
-  const saved = await listSavedItems(owner, { ...input.data, page }, locale);
+  const saved = await listSavedItems(
+    owner,
+    { ...input.data, page },
+    locale,
+    savedItemType.options,
+  );
   const last = Math.max(1, saved.pagination.totalPages);
   if (page > last) redirect(303, directoryHref(url, { page: last }));
-  return { ...context, ...saved, list: "saved" as const };
+  return { ...context, ...saved, layout: "records" as const };
 }
 
 export type PersonalDirectory = Awaited<

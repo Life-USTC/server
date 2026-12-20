@@ -36,16 +36,10 @@ import {
 } from "../lib/young-organization-filter";
 import YoungEventStatus from "./YoungEventStatus.svelte";
 import YoungEventTimeline from "./YoungEventTimeline.svelte";
+import YoungReminderSettings from "./YoungReminderSettings.svelte";
 import YoungSourceNotice from "./YoungSourceNotice.svelte";
-import YoungSubscriptionControl from "./YoungSubscriptionControl.svelte";
 
 type Props = {
-  subscriptionState?: {
-    subscribed: boolean;
-    remindSignup?: boolean;
-    remindDeadline?: boolean;
-    remindStart?: boolean;
-  };
   copy: {
     comments: Pick<AppPageCopy["comments"], "title" | "retry" | "loadFailed">;
     youngEvents: AppPageCopy["youngEvents"];
@@ -55,7 +49,7 @@ type Props = {
   source: YoungSourceFreshness;
 };
 
-let { subscriptionState, copy, event, locale, source }: Props = $props();
+let { copy, event, locale, source }: Props = $props();
 
 let CommentsPanel = $state<
   | typeof import("@/features/comments/components/CommentsPanel.svelte").default
@@ -216,12 +210,8 @@ const showTicketing = $derived(
             {localizeCatalogLink(UNION_TICKETING_LINK, locale).title}
           </Button>
         {/if}
-        <YoungSubscriptionControl    initialState={subscriptionState}
-          compact
-          id={event.youngId}
-          copy={youngCopy.workspace}
-        />
       </div>
+      <YoungReminderSettings id={event.youngId} copy={youngCopy.workspace} />
 
     </div>
   </div>

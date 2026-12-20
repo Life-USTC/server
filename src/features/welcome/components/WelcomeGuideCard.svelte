@@ -20,7 +20,7 @@ let {
 
 const guides = $derived([
   {
-    href: "/catalog/sections?list=joined",
+    href: "/catalog/sections?list=saved",
     icon: Presentation,
     title: welcomeCopy.guideWorkspaceTitle,
     description: welcomeCopy.guideWorkspaceDescription,

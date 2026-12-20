@@ -130,10 +130,10 @@ function sectionQuery(
   joinedSectionIds?: number[],
 ) {
   const conditions: Prisma.Sql[] = [];
-  // Historical saved and joined records keep their public detail address.
+  // Existing personal favorites include historical sections.
   if (!filters.list) conditions.push(Prisma.sql`"s"."retiredAt" IS NULL`);
   if (filters.noSemester) conditions.push(Prisma.sql`"s"."semesterId" IS NULL`);
-  if (filters.list === "joined")
+  if (filters.list === "saved")
     conditions.push(
       joinedSectionIds
         ? Prisma.sql`"s"."id" = ANY(${joinedSectionIds}::integer[])`
@@ -143,11 +143,6 @@ function sectionQuery(
       ${filters.kind ? Prisma.sql`AND u.kind::text IN (${Prisma.join(filters.kind.split(","))})` : Prisma.empty}
   )`,
     );
-  if (filters.list === "saved")
-    conditions.push(Prisma.sql`EXISTS (
-    SELECT 1 FROM "SavedItem" f
-    WHERE f."sectionJwId" = "s"."jwId" AND f."userId" = current_setting('app.user_id', true)
-  )`);
   addIds(conditions, filters, "courseId", column("s", "courseId"));
   addIds(conditions, filters, "courseJwId", column("c", "jwId"));
   addIds(conditions, filters, "semesterJwId", column("m", "jwId"));

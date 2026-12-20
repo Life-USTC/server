@@ -31,9 +31,9 @@ import {
   setLocalStorageItem,
 } from "@/lib/browser/local-storage";
 import {
-  joinedSectionsPath,
+  savedEventsPath,
   savedSearchPath,
-  trackedEventsPath,
+  savedSectionsPath,
 } from "@/lib/navigation/directory";
 import HomeGuestPanel from "./HomeGuestPanel.svelte";
 import HomeLayoutEditor from "./HomeLayoutEditor.svelte";
@@ -53,12 +53,12 @@ const shellViewer = getShellViewer();
 const shellCopy = getShellCopy();
 const personalLinks = $derived([
   {
-    href: joinedSectionsPath,
+    href: savedSectionsPath,
     icon: modelIcons.section,
     label: shellCopy().nav.subscriptions,
   },
   {
-    href: trackedEventsPath,
+    href: savedEventsPath,
     icon: modelIcons.activity,
     label: shellCopy().nav.activityFavorites,
   },

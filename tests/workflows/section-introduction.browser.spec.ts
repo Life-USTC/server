@@ -86,7 +86,8 @@ test("section information sits beside the agenda on desktop and below it on mobi
       .click();
     await expect.poll(checkLayout).toBe(true);
     const subscribe = await page
-      .getByRole("button", { name: "加入日程", exact: true })
+      .getByRole("link", { name: /^登录后收藏 / })
+      .first()
       .boundingBox();
     expect(subscribe?.x ?? 0).toBeGreaterThan(900);
   }

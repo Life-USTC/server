@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
   ).toBeOK();
 });
 
-test("a co-taught class has one bookmark and its teachers have their own bookmarks", async ({
+test("a co-taught section has one schedule favorite and its teachers keep their own stars", async ({
   page,
 }) => {
   const memberships = "/api/workspace/subscriptions/current";
@@ -42,7 +42,13 @@ test("a co-taught class has one bookmark and its teachers have their own bookmar
       /list=saved/,
     );
     await expect(stars).toHaveCount(2);
-    await expect(page.locator("[data-grouped-by=teacher] li")).toHaveCount(2);
+    await expect(tabs.getByRole("link")).toHaveCount(2);
+    expect(
+      (await (await page.request.get(memberships)).json()).subscription
+        .sections,
+    ).toEqual(
+      expect.arrayContaining([expect.objectContaining({ jwId: 9902001 })]),
+    );
     await page
       .locator('main a[href^="/catalog/teachers?sections.list=saved"]')
       .first()
@@ -65,15 +71,22 @@ test("a co-taught class has one bookmark and its teachers have their own bookmar
     await page.goto("/catalog/sections?list=saved&groupBy=teacher");
     await expect(stars.first()).toHaveAttribute("aria-pressed", "true");
     await stars.last().click();
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm).toContainText("课表、考试和作业");
+    await confirm
+      .getByRole("button", { name: "取消收藏", exact: true })
+      .click();
     await expect(stars).toHaveCount(0);
     await page.goto("/catalog/teachers?list=saved");
     await expect(lin).toBeVisible();
     expect(
       (await (await page.request.get(memberships)).json()).subscription
         .sections,
-    ).toEqual(before);
+    ).toEqual(
+      before.filter((entry: { jwId: number }) => entry.jwId !== 9902001),
+    );
   } finally {
-    await page.request.delete(saved + section);
+    await page.request.put(saved + section);
     await page.request.delete(saved + teacher);
   }
 });
@@ -85,7 +98,7 @@ test("browser history restores a grouped directory without an extra return row",
   await page.setViewportSize(
     isMobile ? { width: 390, height: 640 } : { width: 1320, height: 590 },
   );
-  const source = "/catalog/sections?list=joined&groupBy=teacher";
+  const source = "/catalog/sections?list=saved&groupBy=teacher";
   await page.goto(source);
   const target = page
     .locator('[data-grouped-by=teacher] a[href="/catalog/sections/9902001"]')
@@ -189,6 +202,57 @@ test("global saved search, a single directory and a detail page share the same e
   }
 });
 
+test("one star schedules an event, remembers disabled reminders and removes it from the calendar", async ({
+  page,
+}) => {
+  const youngId = "dev-scenario-young-event";
+  const endpoint = `${saved}event/${youngId}`;
+  const calendar =
+    "/api/workspace/calendar/events?dateFrom=2026-05-09T00:00:00Z&dateTo=2026-05-11T00:00:00Z";
+  const activity = expect.objectContaining({ type: "young_event", youngId });
+  const star = page.locator(`[data-save-target="event/${youngId}"]:visible`);
+  const settings = page.getByRole("button", { name: "提醒设置", exact: true });
+  const deadline = page.getByRole("checkbox", {
+    name: "报名截止前 24 小时提醒",
+  });
+  try {
+    await expect(await page.request.delete(endpoint)).toBeOK();
+    await page.goto(`/catalog/young-events/${youngId}`);
+    await expect(star).toHaveAttribute("aria-pressed", "false");
+    await expect(settings).toHaveCount(0);
+    await star.click();
+    await expect(star).toHaveAttribute("aria-pressed", "true");
+    await settings.click();
+    await expect(
+      page.getByRole("checkbox", { name: "报名开始时提醒" }),
+    ).toBeChecked();
+    await expect(deadline).toBeChecked();
+    await expect(
+      page.getByRole("checkbox", { name: "活动开始前 1 小时提醒" }),
+    ).toBeChecked();
+    await deadline.click();
+    const save = page.getByRole("button", { name: "保存提醒设置" });
+    await save.click();
+    await expect(save).toBeDisabled();
+    await expect(page.getByText("已保存", { exact: true })).toBeVisible();
+    expect(
+      (await (await page.request.get(calendar)).json()).data,
+    ).toContainEqual(activity);
+    await page.goto("/catalog/young-events?list=saved");
+    await settings.click();
+    await expect(deadline).not.toBeChecked();
+    await expect(star).toHaveAttribute("aria-pressed", "true");
+    await star.click();
+    await expect(star).toHaveCount(0);
+    await expect(settings).toHaveCount(0);
+    expect(
+      (await (await page.request.get(calendar)).json()).data,
+    ).not.toContainEqual(activity);
+  } finally {
+    await page.request.delete(endpoint);
+  }
+});
+
 test("a private list cannot remove another viewer's bookmark after a session change", async ({
   page,
   context,
@@ -206,13 +270,17 @@ test("a private list cannot remove another viewer's bookmark after a session cha
     await expect(await page.request.delete(endpoint)).toBeOK();
     const write = page.waitForResponse(`**${endpoint}`);
     await star.press("Enter");
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "取消收藏", exact: true })
+      .click();
     expect((await write).status()).toBe(409);
     await expect(star).toHaveCount(0);
     expect((await (await page.request.get(endpoint)).json()).saved).toBe(false);
   } finally {
     await context.clearCookies();
     await expect(await page.request.post(signIn, user)).toBeOK();
-    await page.request.delete(endpoint);
+    await page.request.put(endpoint);
   }
 });
 
@@ -265,7 +333,7 @@ test("joined roles constrain the same class when grouping and browsing its teach
     '[data-grouped-by=teacher] a[href="/catalog/sections/9902001"]',
   );
   const source =
-    "/catalog/sections?list=joined&groupBy=teacher&sectionCode=IS3003.01";
+    "/catalog/sections?list=saved&groupBy=teacher&sectionCode=IS3003.01";
   await page.goto(`${source}&kind=auditor`);
   await expect(rows).toHaveCount(0);
   await main.getByRole("button", { name: /^筛选 \d+$/ }).click();
@@ -279,7 +347,10 @@ test("joined roles constrain the same class when grouping and browsing its teach
     new URL(page.url()).searchParams.get("kind")?.split(",").sort(),
   ).toEqual(["auditor", "regular"]);
   await expect(
-    main.locator('[data-directory-lists] a[href*="list=saved"]'),
+    main.locator('[data-directory-lists] a[aria-current="page"]'),
+  ).toHaveAttribute("href", /kind=/);
+  await expect(
+    main.locator("[data-directory-lists] a:not([aria-current])"),
   ).not.toHaveAttribute("href", /kind=/);
   await main.getByRole("link", { name: "查看相关教师" }).click();
   await expect(page).toHaveURL(/\/catalog\/teachers\?/);

@@ -44,6 +44,7 @@ let {
   inlineMobileAction,
   onOpenCalendar,
   onOpenSubscribe,
+  onFavoriteChange,
   section,
   sectionCopy,
   viewer,
@@ -54,6 +55,7 @@ let {
   inlineMobileAction: boolean;
   onOpenCalendar: () => void;
   onOpenSubscribe: () => void;
+  onFavoriteChange: (saved: boolean) => void;
   section: SectionHeaderSection;
   sectionCopy: SectionHeaderCopy;
   viewer: SectionHeaderViewer;
@@ -88,7 +90,9 @@ const TeacherIcon = modelIcons.teacher;
     </div>
   {/snippet}
   {#snippet actions()}
-    <SaveButton type="section" id={section.jwId} name={courseName} />
+    {#if section.retiredAt == null || viewer.isSubscribed}
+      <SaveButton type="section" id={section.jwId} name={courseName} onchange={onFavoriteChange} />
+    {/if}
     <SectionDetailPrimaryActions
       onOpenCalendar={onOpenCalendar}
       onOpenSubscribe={onOpenSubscribe}

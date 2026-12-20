@@ -3,6 +3,16 @@ import {
   publicPublicationWhereSql,
 } from "@/features/publications/server/publication-public-read-service";
 import { getRoomMapForValidatedCode } from "@/features/rooms/server/room-map-service";
+import { setUserSectionSubscriptionByJwId } from "@/features/subscriptions/server/subscriptions";
+import {
+  organizerFavoritesSql,
+  organizerHasDetailSql,
+} from "@/features/young/server/young-organizer-favorite-query";
+import {
+  setYoungEventSubscription,
+  setYoungOrganizerSubscription,
+  YoungSubscriptionNotFoundError,
+} from "@/features/young/server/young-subscription-service";
 import { Prisma } from "@/generated/prisma/client";
 import { withUserDbContext, withUserDbReadSnapshot } from "@/lib/db/prisma";
 import {
@@ -11,55 +21,111 @@ import {
   type PageRow,
 } from "@/lib/db/sql-page";
 import { containsSql, escapeLikePattern } from "@/lib/db/sql-table-filter";
+import {
+  type FeatureScopeRequirement,
+  hasRequiredFeatureScope,
+} from "@/lib/oauth/scope-registry";
 import { normalizePagination } from "@/lib/pagination";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 import {
+  type EventReminders,
   type SavedItemType,
   type SavedTarget,
   savedTargetPath,
 } from "../lib/saved-target";
 import { type SavedItemQuery, savedItemType } from "./schema";
 
-const targetColumns = {
-  section: { column: "sectionJwId", numeric: true },
+// These records have no schedule or follow of their own.
+const bookmarkColumns = {
   course: { column: "courseJwId", numeric: true },
   teacher: { column: "teacherId", numeric: true },
   publication: { column: "publicationId", numeric: false },
-  event: { column: "eventYoungId", numeric: false },
   room: { column: "roomCode", numeric: false },
 } as const satisfies Record<
-  SavedItemType,
+  string,
   { column: keyof Prisma.SavedItemWhereInput; numeric: boolean }
 >;
+type BookmarkType = keyof typeof bookmarkColumns;
 
-function targetKey({ type, id }: SavedTarget) {
-  const { column, numeric } = targetColumns[type];
-  return { [column]: numeric ? Number(id) : id };
+export function savedItemRequirement(
+  type: SavedItemType,
+  action: "read" | "write",
+): FeatureScopeRequirement {
+  const feature =
+    type === "section"
+      ? "workspace.subscription"
+      : type === "event" || type === "organizer"
+        ? "workspace.young-subscription"
+        : "workspace.saved-item";
+  return { feature, action };
 }
 
-function bookmarkColumn(type: SavedItemType) {
-  return Prisma.raw(`b."${targetColumns[type].column}"`);
+// All adapters first require workspace.saved-item. Restrict mixed searches
+// before counting or paging so an old grant cannot reveal a membership.
+export function readableSavedTypes(
+  principal:
+    | { kind: "session" }
+    | { kind: "oauth"; scopes: ReadonlySet<string> },
+) {
+  return savedItemType.options.filter(
+    (type) =>
+      principal.kind === "session" ||
+      hasRequiredFeatureScope(
+        principal.scopes,
+        savedItemRequirement(type, "read"),
+      ),
+  );
 }
 
-const publicationJoins = Prisma.sql`LEFT JOIN "Publication" p ON p.id = b."publicationId"
-        LEFT JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
-        LEFT JOIN "PublicationSource" s ON s.id = p."sourceId"`;
+const publicationJoins = Prisma.sql`JOIN "Publication" p ON p.id = b.id
+  LEFT JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
+  LEFT JOIN "PublicationSource" s ON s.id = p."sourceId"`;
 
-// Query only requested kinds. Keep bookmark columns in their native type
-// so each branch can use the matching partial unique index.
+// The domain tables are the only source of class, activity and organizer
+// favorites. Preserve native ID types until combining different directories.
+function savedSource(userId: string, type: SavedItemType) {
+  switch (type) {
+    case "section":
+      return Prisma.sql`SELECT sec."jwId" AS id, u."createdAt" AS "savedAt"
+        FROM "UserSectionSubscription" u JOIN "Section" sec ON sec.id = u."sectionId"
+        WHERE u."userId" = ${userId}`;
+    case "event":
+      return Prisma.sql`SELECT "youngId" AS id, "createdAt" AS "savedAt", "remindSignup", "remindDeadline", "remindStart"
+        FROM "UserYoungEventSubscription" WHERE "userId" = ${userId}`;
+    case "organizer":
+      return Prisma.sql`SELECT "organizerId" AS id, "createdAt" AS "savedAt", name, "sourceId"
+        FROM (${organizerFavoritesSql(userId)}) o`;
+    default: {
+      const key = Prisma.raw(`"${bookmarkColumns[type].column}"`);
+      return Prisma.sql`SELECT ${key} AS id, "savedAt" FROM "SavedItem"
+        WHERE "userId" = ${userId} AND ${key} IS NOT NULL`;
+    }
+  }
+}
+
+function numericKey(type: SavedItemType) {
+  return type === "section" || type === "course" || type === "teacher";
+}
+
 function savedKeysSql(userId: string, type: SavedItemType, ids: string[]) {
-  const column = bookmarkColumn(type);
-  const keys = targetColumns[type].numeric
+  const keys = numericKey(type)
     ? Prisma.sql`${ids}::integer[]`
     : Prisma.sql`${ids}::text[]`;
-  const publication = type === "publication";
+  const visible =
+    type === "publication"
+      ? Prisma.sql`${publicationJoins} WHERE ${publicPublicationWhereSql()}`
+      : Prisma.empty;
   return Prisma.sql`
-    SELECT ${type}::text AS type, ${column}::text AS id
+    SELECT ${type}::text AS type, b.id::text AS id,
+      ${
+        type === "event"
+          ? Prisma.sql`jsonb_build_object(
+        'remindSignup', b."remindSignup", 'remindDeadline', b."remindDeadline", 'remindStart', b."remindStart")`
+          : Prisma.sql`NULL::jsonb`
+      } AS reminders
     FROM unnest(${keys}) t(id)
-    JOIN "SavedItem" b ON ${column} = t.id
-    ${publication ? publicationJoins : Prisma.empty}
-    WHERE b."userId" = ${userId}
-      ${publication ? Prisma.sql`AND ${publicPublicationWhereSql()}` : Prisma.empty}
+    JOIN (${savedSource(userId, type)}) b ON b.id = t.id
+    ${visible}
   `;
 }
 
@@ -72,8 +138,7 @@ export function getSavedItemState(userId: string, target: SavedTarget) {
   });
 }
 
-/** A section can appear under several teachers. Keep the caller's order
- * and duplicates, and read both independent flags in the same statement. */
+/** A section can appear under several teachers. Preserve order and duplicates. */
 export async function directoryStates(userId: string, targets: SavedTarget[]) {
   if (!targets.length) return [];
   const lookups: Prisma.Sql[] = [];
@@ -81,44 +146,41 @@ export async function directoryStates(userId: string, targets: SavedTarget[]) {
     const ids = [
       ...new Set(targets.filter((t) => t.type === type).map((t) => t.id)),
     ];
-    if (!ids.length) continue;
-    lookups.push(savedKeysSql(userId, type, ids));
-    if (type === "section") {
-      lookups.push(Prisma.sql`
-        SELECT 'joined', s."jwId"::text
-        FROM unnest(${ids}::integer[]) t(id)
-        JOIN "Section" s ON s."jwId" = t.id
-        JOIN "UserSectionSubscription" u ON u."sectionId" = s.id
-        WHERE u."userId" = ${userId}
-      `);
-    }
+    if (ids.length) lookups.push(savedKeysSql(userId, type, ids));
   }
   const rows = await withUserDbReadSnapshot(userId, (tx) =>
-    tx.$queryRaw<{ type: SavedItemType | "joined"; id: string }[]>(
+    tx.$queryRaw<(SavedTarget & { reminders: EventReminders | null })[]>(
       Prisma.join(lookups, " UNION ALL "),
     ),
   );
-  // IDs can overlap across directories. Only a section can also be joined.
-  const found = new Set(rows.map(({ type, id }) => `${type}:${id}`));
-  return targets.map(({ type, id }) => ({
-    type,
-    id,
-    saved: found.has(`${type}:${id}`),
-    joined: type === "section" && found.has(`joined:${id}`),
-  }));
+  const found = new Map(
+    rows.map((row) => [`${row.type}:${row.id}`, row.reminders]),
+  );
+  return targets.map(({ type, id }) => {
+    const reminders = found.get(`${type}:${id}`);
+    const saved = reminders !== undefined;
+    // Older tabs still consume joined. It is an alias, never a second flag.
+    return {
+      type,
+      id,
+      saved,
+      joined: type === "section" && saved,
+      ...(reminders ? { reminders } : {}),
+    };
+  });
 }
 
-async function exists(tx: Prisma.TransactionClient, { type, id }: SavedTarget) {
+async function exists(
+  tx: Prisma.TransactionClient,
+  type: BookmarkType,
+  id: string,
+) {
   const select = { id: true };
   switch (type) {
-    case "section":
-      return tx.section.findUnique({ where: { jwId: Number(id) }, select });
     case "course":
       return tx.course.findUnique({ where: { jwId: Number(id) }, select });
     case "teacher":
       return tx.teacher.findUnique({ where: { id: Number(id) }, select });
-    case "event":
-      return tx.youngEvent.findUnique({ where: { youngId: id }, select });
     case "publication":
       return tx.publication.findFirst({
         where: { id, ...publicPublicationWhere() },
@@ -129,27 +191,55 @@ async function exists(tx: Prisma.TransactionClient, { type, id }: SavedTarget) {
   }
 }
 
-/** A missing target is distinct from an already removed personal bookmark. */
 export async function setSavedItem(
   userId: string,
   target: SavedTarget,
   saved: boolean,
 ) {
-  if (saved && target.type === "room") {
-    const map = await getRoomMapForValidatedCode(target.id);
+  const { type, id } = target;
+  const state = { ...target, saved };
+  // Retired classes and organizers without a current event can still be
+  // saved by this owner. A retry may confirm that state but cannot create it.
+  async function unavailableTarget() {
+    if (!saved) return state;
+    return (await getSavedItemState(userId, target)).saved ? state : null;
+  }
+  if (type === "section") {
+    const result = await setUserSectionSubscriptionByJwId({
+      userId,
+      sectionJwId: Number(id),
+      subscribed: saved,
+    });
+    return result ? state : unavailableTarget();
+  }
+  if (type === "event" || type === "organizer") {
+    try {
+      // Empty event settings apply defaults on insert and preserve opt-outs on retries.
+      if (type === "event") await setYoungEventSubscription(userId, id, saved);
+      else await setYoungOrganizerSubscription(userId, id, saved);
+      return state;
+    } catch (error) {
+      if (error instanceof YoungSubscriptionNotFoundError)
+        return unavailableTarget();
+      throw error;
+    }
+  }
+  if (saved && type === "room") {
+    const map = await getRoomMapForValidatedCode(id);
     if (map.status === "unavailable") return null;
   }
-  const key = { userId, ...targetKey(target) };
+  const { column, numeric } = bookmarkColumns[type];
+  const key = { userId, [column]: numeric ? Number(id) : id };
   try {
     return await withUserDbContext(userId, async (tx) => {
       if (saved) {
-        if (!(await exists(tx, target))) return null;
+        if (!(await exists(tx, type, id))) return null;
         // Unique partial indexes serialize concurrent PUTs. Keep the first timestamp.
         await tx.savedItem.createMany({ data: [key], skipDuplicates: true });
       } else {
         await tx.savedItem.deleteMany({ where: key });
       }
-      return { ...target, saved };
+      return state;
     });
   } catch (error) {
     if (
@@ -166,13 +256,13 @@ type SavedRow = {
   id: string;
   savedAt: Date;
   type: SavedItemType;
-  publicId: string;
+  available: boolean;
   title: string;
   subtitle: string | null;
 };
 
 // Each directory defines the joins, search fields and labels for a
-// bookmark (b). Only fixed aliases and target columns become SQL identifiers.
+// favorite (b). Only fixed aliases become SQL identifiers.
 function savedItemTargets(english: boolean, search?: string) {
   const label = (alias: "sc" | "c" | "t" | "d" | "instructor") => {
     const table = Prisma.raw(alias);
@@ -200,7 +290,7 @@ function savedItemTargets(english: boolean, search?: string) {
 
   return {
     section: {
-      joins: Prisma.sql`LEFT JOIN "Section" sec ON sec."jwId" = b."sectionJwId"
+      joins: Prisma.sql`LEFT JOIN "Section" sec ON sec."jwId" = b."numericId"
         LEFT JOIN "Course" sc ON sc.id = sec."courseId"
         LEFT JOIN "Semester" sem ON sem.id = sec."semesterId"`,
       matches: Prisma.sql`${course("sc")} OR ${any(Prisma.sql`sec.code`, Prisma.sql`sem."nameCn"`)}
@@ -211,12 +301,12 @@ function savedItemTargets(english: boolean, search?: string) {
           ${teachers}), ''), NULLIF(sem."nameCn", '')) AS subtitle`,
     },
     course: {
-      joins: Prisma.sql`LEFT JOIN "Course" c ON c."jwId" = b."courseJwId"`,
+      joins: Prisma.sql`LEFT JOIN "Course" c ON c."jwId" = b."numericId"`,
       matches: course("c"),
       labels: Prisma.sql`${label("c")} AS title, c.code AS subtitle`,
     },
     teacher: {
-      joins: Prisma.sql`LEFT JOIN "Teacher" t ON t.id = b."teacherId"
+      joins: Prisma.sql`LEFT JOIN "Teacher" t ON t.id = b."numericId"
         LEFT JOIN "Department" d ON d.id = t."departmentId"`,
       matches: any(
         Prisma.sql`t."nameCn"`,
@@ -227,9 +317,14 @@ function savedItemTargets(english: boolean, search?: string) {
       labels: Prisma.sql`${label("t")} AS title, ${label("d")} AS subtitle`,
     },
     event: {
-      joins: Prisma.sql`LEFT JOIN "YoungEvent" e ON e."youngId" = b."eventYoungId"`,
+      joins: Prisma.sql`LEFT JOIN "YoungEvent" e ON e."youngId" = b.id`,
       matches: any(Prisma.sql`e.name`, Prisma.sql`e.organizer`),
       labels: Prisma.sql`e.name AS title, e.organizer AS subtitle`,
+    },
+    organizer: {
+      joins: Prisma.empty,
+      matches: any(Prisma.sql`b.name`),
+      labels: Prisma.sql`b.name AS title, NULL::text AS subtitle`,
     },
     publication: {
       joins: publicationJoins,
@@ -242,8 +337,8 @@ function savedItemTargets(english: boolean, search?: string) {
     },
     room: {
       joins: Prisma.empty,
-      matches: any(Prisma.sql`b."roomCode"`),
-      labels: Prisma.sql`b."roomCode" AS title, NULL::text AS subtitle`,
+      matches: any(Prisma.sql`b.id`),
+      labels: Prisma.sql`b.id AS title, NULL::text AS subtitle`,
     },
   } satisfies Record<
     SavedItemType,
@@ -251,63 +346,60 @@ function savedItemTargets(english: boolean, search?: string) {
   >;
 }
 
-const orderBy = Prisma.sql`p."savedAt" DESC, p.id`;
+const orderBy = Prisma.sql`p."savedAt" DESC, p.type, p.id`;
 
 export function listSavedItems(
   userId: string,
   input: SavedItemQuery,
-  locale = "zh-cn",
+  locale: string,
+  allowed: readonly SavedItemType[],
 ) {
   const page = normalizePagination(input);
   const targets = savedItemTargets(locale === "en-us", input.search);
-  const types = input.type ? [input.type] : savedItemType.options;
-  const checkArticles = types.includes("publication");
+  const types = allowed.filter((type) => !input.type || type === input.type);
+  if (!types.length) throw new Error("Missing saved item grant");
 
-  // Only unique keys are joined before paging. A teacher match uses
-  // EXISTS so several instructors still yield one section.
-  const joins = input.search
-    ? Prisma.join(
-        types.map((type) => targets[type].joins),
-        " ",
-      )
-    : checkArticles
-      ? targets.publication.joins
-      : Prisma.empty;
-  const filter = input.type
-    ? Prisma.sql`AND ${bookmarkColumn(input.type)} IS NOT NULL`
-    : Prisma.empty;
-  const visible = checkArticles
-    ? Prisma.sql`AND (b."publicationId" IS NULL OR (${publicPublicationWhereSql()}))`
-    : Prisma.empty;
-  const match = input.search
-    ? Prisma.sql`AND (${Prisma.join(
-        types.map((type) => targets[type].matches),
-        " OR ",
-      )})`
-    : Prisma.empty;
-  const eligible = Prisma.sql`SELECT b.* FROM "SavedItem" b ${joins}
-    WHERE b."userId" = ${userId} ${filter} ${visible} ${match}`;
+  // Keep a native numeric key for the catalog joins. Search only the
+  // authorized branches, and defer display joins until after pagination.
+  const eligible = types.map((type) => {
+    const { joins, matches } = targets[type];
+    const keys = numericKey(type)
+      ? Prisma.sql`b.id`
+      : Prisma.sql`NULL::integer`;
+    const organizer =
+      type === "organizer"
+        ? Prisma.sql`b.name, b."sourceId"`
+        : Prisma.sql`NULL::text AS name, NULL::text AS "sourceId"`;
+    const source = Prisma.sql`SELECT b.id::text AS id, ${keys} AS "numericId", b."savedAt", ${organizer}
+      FROM (${savedSource(userId, type)}) b`;
+    return Prisma.sql`SELECT ${type}::text AS type, b.* FROM (${source}) b
+      ${input.search || type === "publication" ? joins : Prisma.empty}
+      WHERE ${type === "publication" ? publicPublicationWhereSql() : Prisma.sql`true`}
+      ${input.search ? Prisma.sql`AND (${matches})` : Prisma.empty}`;
+  });
 
-  // Exactly one target per bookmark makes these branches disjoint.
   const details = types.map((type) => {
     const { joins, labels } = targets[type];
-    return Prisma.sql`SELECT b.id, b."savedAt", ${type}::text AS type, ${bookmarkColumn(type)}::text AS "publicId", ${labels}
-      FROM page_rows b ${joins} WHERE ${bookmarkColumn(type)} IS NOT NULL`;
+    return Prisma.sql`SELECT b.id, b.type, b."savedAt", ${labels},
+      ${type === "organizer" ? organizerHasDetailSql("b") : Prisma.sql`true`} AS available
+      FROM page_rows b ${joins} WHERE b.type = ${type}`;
   });
   return withUserDbContext(userId, async (tx) => {
     const rows = await tx.$queryRaw<PageRow<SavedRow>[]>`
-      ${countedPageSql(eligible, orderBy, page)}
+      ${countedPageSql(Prisma.join(eligible, " UNION ALL "), orderBy, page)}
       SELECT page_total.total, p.*
       FROM page_total LEFT JOIN (${Prisma.join(details, " UNION ALL ")}) p ON true
       ORDER BY ${orderBy}
     `;
     return buildSqlPageResponse(rows, "id", page, (row) => {
-      const target = { type: row.type, id: row.publicId };
+      const target = { type: row.type, id: row.id };
       return {
         ...target,
         title: row.title,
         subtitle: row.subtitle || null,
-        path: savedTargetPath(target),
+        path: row.available
+          ? savedTargetPath(target)
+          : `/catalog/young-organizers?list=saved&search=${encodeURIComponent(row.id)}`,
         savedAt: formatShanghaiTimestamp(row.savedAt),
       };
     });

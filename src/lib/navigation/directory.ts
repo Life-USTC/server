@@ -1,10 +1,10 @@
 /** Every list value denotes a relationship. Absence means the public directory. */
 export const directoryLists = {
-  "/catalog/sections": ["saved", "joined"],
+  "/catalog/sections": ["saved"],
   "/catalog/courses": ["saved"],
   "/catalog/teachers": ["saved"],
-  "/catalog/young-events": ["saved", "tracked"],
-  "/catalog/young-organizers": ["following"],
+  "/catalog/young-events": ["saved"],
+  "/catalog/young-organizers": ["saved"],
   "/catalog/rooms": ["saved"],
   "/catalog/links": ["pinned"],
   "/news": ["saved"],
@@ -12,10 +12,9 @@ export const directoryLists = {
 } as const;
 export type Directory = keyof typeof directoryLists;
 export type DirectoryList = (typeof directoryLists)[Directory][number];
-export const joinedSectionsPath = "/catalog/sections?list=joined";
-export const trackedEventsPath = "/catalog/young-events?list=tracked";
-export const followedOrganizersPath =
-  "/catalog/young-organizers?list=following";
+export const savedSectionsPath = "/catalog/sections?list=saved";
+export const savedEventsPath = "/catalog/young-events?list=saved";
+export const savedOrganizersPath = "/catalog/young-organizers?list=saved";
 export const savedSearchPath = "/search?list=saved";
 
 export function isDirectoryPath(pathname: string) {
@@ -47,20 +46,21 @@ export function directoryHref(
 /** Legacy pages are permanent aliases and cannot override their original scope. */
 export function legacyCollectionHref(url: URL) {
   const query = new URLSearchParams(url.search);
-  let destination = joinedSectionsPath;
+  let destination = savedSectionsPath;
   if (url.pathname.endsWith("/activities")) {
     const view = query.get("view");
     if (view === "notifications") {
       destination = "/workspace/notifications";
     } else if (view === "organizers" || query.get("manage") === "organizers") {
-      destination = followedOrganizersPath;
+      destination = savedOrganizersPath;
       const page =
         query.get("organizerPage") ??
         (view === "organizers" ? query.get("page") : null);
       query.delete("page");
       if (page) query.set("page", page);
     } else {
-      destination = trackedEventsPath;
+      destination = savedEventsPath;
+      query.set("include", "organizers");
     }
     query.delete("manage");
     query.delete("view");

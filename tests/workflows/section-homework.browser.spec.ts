@@ -220,10 +220,9 @@ test.describe("English section navigation", () => {
     ).toHaveAttribute("aria-busy", "false");
     if (isMobile) {
       const title = page.getByRole("main").getByRole("heading", { level: 1 });
-      const membership = page.getByRole("button", {
-        name: "Add to schedule",
-        exact: true,
-      });
+      const membership = page
+        .getByRole("link", { name: /^Sign in to save / })
+        .first();
       const [heading, action] = await Promise.all([
         title.boundingBox(),
         membership.boundingBox(),

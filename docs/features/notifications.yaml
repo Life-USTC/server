@@ -23,7 +23,7 @@ requirements:
     when: The source replaces or moves records, repeats a batch, rolls a change back or restores a previous value.
     then:
     - Start silently and never carry pending notices across a break in membership or tracking.
-    - Saving or removing an independent bookmark never starts or stops notifications.
+    - The star starts or stops the same class, event or organizer updates as the corresponding subscription action. Other saved targets do not start reminders.
     - Affected regular, audit and teaching assistant subscribers see the section status, teacher, timetable,
       exam and homework changes for their specific section. A move considers both old and new sections.
     - Times and rooms from one exam revision stay together. Room order, duplicates, count-only edits,

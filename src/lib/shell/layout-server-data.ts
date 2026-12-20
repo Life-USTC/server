@@ -83,6 +83,13 @@ function createLayoutCopy(locale: AppLocale) {
     shell: {
       primaryDestinations: messages.shell.primaryDestinations,
       directory: messages.shell.directory,
+      sectionRemoval: {
+        unsubscribeTitle: messages.subscriptions.unsubscribeTitle,
+        unsubscribeDescription: messages.subscriptions.unsubscribeDescription,
+        cancelUnsubscribe: messages.subscriptions.cancelUnsubscribe,
+        confirmUnsubscribe: messages.subscriptions.confirmUnsubscribe,
+        optOutError: messages.subscriptions.optOutError,
+      },
       discovery: messages.shell.discovery,
       detailNavigation: messages.shell.detailNavigation,
       closeNavigation: messages.shell.closeNavigation,

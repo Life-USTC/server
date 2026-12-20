@@ -133,7 +133,9 @@ test("the global inbox shows a specific activity change and clears its unread ba
     await expect(
       main.getByRole("link", { name: "Personal calendar" }),
     ).toHaveCount(0);
-    await expect(page).toHaveURL("/catalog/young-events?list=tracked");
+    await expect(page).toHaveURL(
+      "/catalog/young-events?list=saved&include=organizers",
+    );
     await expect(inbox).toHaveAttribute("href", "/workspace/notifications");
     await inbox.click();
     await expect(page).toHaveURL("/workspace/notifications");

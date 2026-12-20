@@ -6,7 +6,8 @@ export const workspaceGraphqlOperationDefinitions = [
   query({
     id: "workspace.saved_item.list.v1",
     title: "List saved items",
-    description: "Search your bookmarks by type and text, newest first.",
+    description:
+      "Search your favorites by type and text, newest first. Includes only authorized types.",
     document: /* GraphQL */ `
       query SavedItems($type: String, $search: String, $page: PageInput) {
         workspace {
@@ -22,7 +23,8 @@ export const workspaceGraphqlOperationDefinitions = [
   query({
     id: "workspace.saved_item.get.v1",
     title: "Check a saved item",
-    description: "Check your bookmark for the public type and ID.",
+    description:
+      "Check your favorite using its public type and ID. Class and Young records also require their subscription scope.",
     document: /* GraphQL */ `
       query SavedItem($type: String!, $id: ID!) {
         workspace { savedItem(type: $type, id: $id) { type id saved } }
@@ -34,7 +36,7 @@ export const workspaceGraphqlOperationDefinitions = [
     id: "workspace.saved_item.set.v1",
     title: "Set a saved item",
     description:
-      "Save or remove a bookmark without changing schedules, reminders or follows.",
+      "Save or remove a favorite. Classes change your schedule, events include reminders and organizers supply updates. These types also require the corresponding subscription write scope.",
     document: /* GraphQL */ `
       mutation SavedItemSet($type: String!, $id: ID!, $saved: Boolean!) {
         savedItemSet(type: $type, id: $id, saved: $saved) { type id saved }

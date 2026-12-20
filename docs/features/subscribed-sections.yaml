@@ -18,7 +18,7 @@ access:
 requirements:
 - id: subscribed-sections.grouped-by-semester
   category: presentation
-  rule: The sections directory at /catalog/sections?list=joined defaults to semester groups. Flat and teacher views preserve the same membership selection.
+  rule: The sections directory at /catalog/sections?list=saved defaults to semester groups. Existing list=joined links resolve to this selection. Flat and teacher views preserve the same membership selection.
   acceptance:
     given: An isolated owner subscribes to two offerings in one semester and one offering in another.
     when: The signed-in owner opens My classes on desktop and mobile.
@@ -40,9 +40,9 @@ requirements:
     Role management, quick add, bulk import and the personal calendar link stay reachable here.
   acceptance:
     given: An isolated owner has three real section subscriptions.
-    when: The owner opens the joined view, filters by role and then switches to the public or saved list.
+    when: The owner opens the saved view, filters by role and then switches to the public list.
     then:
-    - The sidebar identifies Sections throughout. Role filters apply only within the joined selection and follow it to related teachers.
+    - The sidebar identifies Sections throughout. Role filters apply only within the saved selection and follow it to related teachers.
     - No per-section links or section-code child navigation mirror the subscribed offerings.
 capabilities:
   subscribed-sections-tab:

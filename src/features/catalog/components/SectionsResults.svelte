@@ -108,7 +108,7 @@ const shellCopy = getShellCopy();
         <th scope="col" class="w-20" aria-sort={sortDirection("credits")}><CatalogColumnFilter {...columnFilters.credits} idPrefix="desktop-section-credits" /></th>
         <th scope="col" class="w-24" aria-sort={sortDirection("capacity")}><CatalogColumnFilter {...columnFilters.capacity} idPrefix="desktop-section-capacity" /></th>
         <th scope="col" class="w-28" aria-sort={sortDirection("campus")}><CatalogColumnFilter {...columnFilters.campus} idPrefix="desktop-section-campus" /></th>
-        <th class="px-1! text-center" scope="col">{actions ? shellCopy().shell.directory.joined : shellCopy().shell.directory.save}</th>
+        <th class="px-1! text-center" scope="col">{shellCopy().shell.directory.save}</th>
       </tr>
     </thead>
   {/snippet}

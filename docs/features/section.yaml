@@ -291,12 +291,12 @@ requirements:
     - The calendar dialog opens and the subscription actions persist and remove the exact membership.
 - id: section.favorite-role-action
   category: behavior
-  rule: Add to schedule manages membership separately from the bookmark star. After joining, the membership button shows the current role and a localized message links to role management.
+  rule: The star saves the class to the schedule in one step. A separate editor displays the current role and a localized confirmation links to role management.
   acceptance:
     given: A signed-in student opens a class outside their schedule.
     when: The student joins it, follows the notification action and saves a teaching assistant or auditor role.
     then:
-    - The membership button shows the confirmed role. The bookmark state stays unchanged.
+    - The editor shows the confirmed role. The class stays saved. Removing the star requires confirmation and also removes the class from the schedule.
     - Reopening the membership dialog selects the confirmed role and exposes the existing calendar and removal actions.
 - id: section.related-discussion-pages
   category: behavior

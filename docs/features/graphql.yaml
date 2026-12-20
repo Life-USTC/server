@@ -426,6 +426,8 @@ requirements:
     - Combined inbox queries and acknowledgements require additional reminder access for private occurrences.
     - Workspace.savedItems, Workspace.savedItem and savedItemSet enforce saved-items.owner-state.
       Reading requires workspace.saved-item read access. A change requires write access.
+      Classes additionally require workspace.subscription and events and organizers require
+      workspace.young-subscription for the requested action. Apply grants before mixed-list pagination.
     - Workspace.noticeKeywords and workspaceNoticeKeywordSet require workspace.notice-keyword read and write
       respectively. Keyword matches in the combined inbox additionally require keyword read access.
     - Versioned workspaceReminderCreate, workspaceReminderUpdate and workspaceReminderDelete and the

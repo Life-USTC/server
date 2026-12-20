@@ -29,7 +29,7 @@ import {
   youngOrganizerSubscriptionRequestSchema,
   youngWorkspaceQuerySchema,
 } from "@/lib/api/schemas/young-workspace-schemas";
-import { requireAuth } from "@/lib/auth/api-auth";
+import { requireAuth, requireExpectedViewer } from "@/lib/auth/api-auth";
 import { getRequestLocale } from "./request-locale";
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
@@ -71,7 +71,7 @@ export async function getYoungSubscriptionStateRoute(
   request: Request,
   youngId: string,
 ) {
-  const auth = await requireAuth(request, {
+  const auth = await requireExpectedViewer(request, {
     bearerScope: { feature: "workspace.young-subscription", action: "read" },
   });
   if (auth instanceof Response) return auth;
@@ -89,7 +89,7 @@ export async function putYoungSubscriptionRoute(
   id: string,
   kind: "events" | "organizers",
 ) {
-  const auth = await requireAuth(request, {
+  const auth = await requireExpectedViewer(request, {
     bearerScope: { feature: "workspace.young-subscription", action: "write" },
     rateLimit: { action: "workspace.young-subscription:write" },
   });
@@ -180,7 +180,7 @@ export async function getYoungOrganizerStateRoute(
   request: Request,
   organizerId: string,
 ) {
-  const auth = await requireAuth(request, {
+  const auth = await requireExpectedViewer(request, {
     bearerScope: { feature: "workspace.young-subscription", action: "read" },
   });
   if (auth instanceof Response) return auth;

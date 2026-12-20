@@ -54,9 +54,7 @@ const titleId = "calendar-subscription-title";
     <Dialog.Header>
       <Dialog.Title id={titleId} class="flex items-center gap-2"><CalendarDaysIcon aria-hidden="true" class="size-5" />{copy.calendarSheetTitle}</Dialog.Title>
       <Dialog.Description>
-        {scope === "all" && personalScope ? personalScope.description : copy.calendarSheetDescription}
-        {" "}
-        <a
+        {scope === "all" && personalScope ? personalScope.description : copy.calendarSheetDescription} <a
           class="text-primary-text underline underline-offset-4"
           href={ICAL_SUBSCRIBE_GUIDE_HREF}
           rel="noopener noreferrer"
@@ -77,7 +75,7 @@ const titleId = "calendar-subscription-title";
     {/if}
     <section class="grid min-w-0 gap-4 rounded-xl border p-4">
       {#if scope === "all" && personalScope}
-        <a class="text-sm underline underline-offset-4" href="/catalog/sections?list=joined&calendarLink=1">{personalScope.linkLabel}</a>
+        <a class="text-sm underline underline-offset-4" href="/catalog/sections?list=saved&calendarLink=1">{personalScope.linkLabel}</a>
       {:else}
       {#if clipboardMessage}
         <Alert.Root>
@@ -103,7 +101,7 @@ const titleId = "calendar-subscription-title";
       {/each}
       {/if}
       {#if showSubscriptionsLink}
-        <Button class="w-fit" href="/catalog/sections?list=joined" variant="link">
+        <Button class="w-fit" href="/catalog/sections?list=saved" variant="link">
           {copy.viewAllSubscriptions}
         </Button>
       {/if}

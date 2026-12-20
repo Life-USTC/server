@@ -340,14 +340,14 @@ test("dismissed imports stay closed and an obsolete match cannot replace a new s
     });
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await main
-      .getByRole("button", { name: "Add section", exact: true })
+      .getByRole("button", { name: "Save section", exact: true })
       .click();
     await aborted;
   } finally {
     await db.query("ROLLBACK");
     await db.end();
   }
-  await expect(dialog).toHaveAccessibleName("Add section");
+  await expect(dialog).toHaveAccessibleName("Save section");
   await dialog.getByRole("combobox").selectOption({ label: "Spring 2026" });
   await dialog.getByRole("textbox").fill("IS3003");
   await dialog.getByRole("textbox").press("Enter");
@@ -362,11 +362,9 @@ test("dismissed imports stay closed and an obsolete match cannot replace a new s
       name: "Schedule for IS3003.01 (opens in a new tab)",
     }),
   ).toHaveAttribute("href", "/catalog/sections/9902001#schedule");
-  await expect(dialog).toContainText(
-    "All matching sections are already in your schedule.",
-  );
+  await expect(dialog).toContainText("All matches are already saved.");
   await expect(
-    dialog.getByRole("button", { name: "Add (0 selected)" }),
+    dialog.getByRole("button", { name: "Save (0 selected)" }),
   ).toBeDisabled();
   const query = dialog.getByRole("textbox");
   await query.fill("UNKNOWN999999");
@@ -460,10 +458,10 @@ test("a bulk review keeps corrections and saves only newly selected sections", a
     await choice.press("Space");
     await expect(dialog).toHaveAccessibleName("0 sections selected");
     await expect(
-      dialog.getByRole("button", { name: "Add (0 selected)" }),
+      dialog.getByRole("button", { name: "Save (0 selected)" }),
     ).toBeDisabled();
     await choice.press("Space");
-    const save = dialog.getByRole("button", { name: "Add 1 section" });
+    const save = dialog.getByRole("button", { name: "Save 1 section" });
     if (isMobile) {
       await page.evaluate(() => {
         document.documentElement.style.fontSize = "200%";
@@ -575,7 +573,7 @@ test("an empty subscription filter can be corrected without losing other drafts"
   await query.press("Enter");
   await expect(list).toHaveCount(0);
   await expect(main.getByText("No matching sections")).toBeVisible();
-  await expect(main.getByText("No sections in your schedule")).toHaveCount(0);
+  await expect(main.getByText("No saved sections")).toHaveCount(0);
   const applied = main.getByRole("group", { name: "Filters" });
   await expect(applied.getByRole("link")).toHaveCount(3);
   await query.fill("IS3003.01");
@@ -633,18 +631,18 @@ test("a saved section can be kept after an offline unsubscribe attempt", async (
   const manage = page.getByRole("dialog");
   if (isMobile) await enlargeText(page);
   await expectDialogFits(manage);
-  await expect(manage).toHaveAccessibleName("In schedule");
+  await expect(manage).toHaveAccessibleName("Saved");
   await expect(manage).toHaveAccessibleDescription(
     "Cryptographic Engineering: Principles and Practice",
   );
   const remove = manage.getByRole("button", {
-    name: "Remove from schedule",
+    name: "Unsave",
   });
   await remove.click();
   const confirm = page.getByRole("alertdialog");
   await expectDialogFits(confirm);
   const unsubscribe = confirm.getByRole("button", {
-    name: "Remove from schedule",
+    name: "Unsave",
     exact: true,
   });
   await page.context().setOffline(true);
@@ -656,13 +654,13 @@ test("a saved section can be kept after an offline unsubscribe attempt", async (
   } finally {
     await page.context().setOffline(false);
   }
-  await confirm.getByRole("button", { name: "Keep in schedule" }).click();
+  await confirm.getByRole("button", { name: "Keep saved" }).click();
   await expect(confirm).toBeHidden();
   await expect(remove).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(manage).toBeHidden();
   await expect(
-    page.getByRole("button", { name: "In schedule · Regular", exact: true }),
+    page.getByRole("button", { name: "Manage role", exact: true }),
   ).toBeVisible();
 });
 
@@ -675,8 +673,8 @@ test("adding a section to the schedule offers role management and shows the save
   const title = isMobile
     ? "密码工程原理与实践"
     : "Cryptographic Engineering: Principles and Practice";
-  const subscribe = isMobile ? "加入日程" : "Add to schedule";
-  const favorited = isMobile ? "已加入" : "In schedule";
+  const subscribe = isMobile ? "收藏班级" : "Save section";
+  const favorited = isMobile ? "已收藏" : "Saved";
   const roleText = isMobile ? "助教" : "Teaching assistant";
   const manageRole = isMobile ? "管理班级身份" : "Manage role";
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
@@ -702,20 +700,23 @@ test("adding a section to the schedule offers role management and shows the save
       if (isMobile) await page.setViewportSize({ width: 320, height: 640 });
       await page.goto(isMobile ? `${section}?subscribe=1` : section);
       if (isMobile) await enlargeText(page);
-      if (!isMobile)
-        await page
+      const dialog = page.getByRole("dialog");
+      if (isMobile)
+        await dialog
           .getByRole("button", { name: subscribe, exact: true })
           .click();
-      const dialog = page.getByRole("dialog");
-      await dialog
-        .getByRole("button", { name: subscribe, exact: true })
-        .click();
+      else {
+        await page
+          .getByRole("button", { name: `Save ${title}`, exact: true })
+          .click();
+        await expect(dialog).toHaveCount(0);
+      }
 
       const notifications = page.getByRole("region", { name: "Notifications" });
       const notificationTitle = notifications.getByText(
         isMobile
-          ? `已将「${title}」加入日程`
-          : `Added “${title}” to your schedule`,
+          ? `已收藏「${title}」并加入日程`
+          : `Saved “${title}” to your schedule`,
         { exact: true },
       );
       await expect(notificationTitle).toBeVisible();
@@ -770,9 +771,10 @@ test("adding a section to the schedule offers role management and shows the save
         { kind: "teaching_assistant" },
       ]);
       const favorite = page.getByRole("button", {
-        name: `${favorited} · ${roleText}`,
+        name: manageRole,
         exact: true,
       });
+      await expect(favorite).toContainText(roleText);
       await favorite.click();
       await expect(teachingAssistant).toBeChecked();
       await page.keyboard.press("Escape");
@@ -827,13 +829,14 @@ test("a long course name stays inside the subscription list and confirmation", a
     try {
       await page.goto("/workspace/subscriptions");
       const actions = page.getByRole("group", { name, exact: true });
-      const remove = actions.getByRole("button", {
-        name: "Remove from schedule",
+      const remove = page.getByRole("button", {
+        name: `Unsave ${name}`,
+        exact: true,
       });
       await remove.click();
       const dialog = page.getByRole("alertdialog");
       await expect(dialog).toHaveAccessibleDescription(
-        `Removing “${name}” hides its meetings, exams and homework from your schedule. Any bookmark stays saved.`,
+        `Unsaving “${name}” removes its classes, exams and homework from your schedule. Your university enrollment stays the same.`,
       );
       expect(
         await dialog.evaluate((node) => {
@@ -848,7 +851,7 @@ test("a long course name stays inside the subscription list and confirmation", a
         await enlargeText(page);
         await expectDialogFits(dialog);
       }
-      await dialog.getByRole("button", { name: "Keep in schedule" }).click();
+      await dialog.getByRole("button", { name: "Keep saved" }).click();
       await expect(dialog).toBeHidden();
       await page.reload();
       await expect(remove).toBeVisible();

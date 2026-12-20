@@ -21,7 +21,7 @@ let {
   selectDay: (date: string) => void;
 } = $props();
 
-const activitiesManageHref = "/catalog/young-events?list=tracked";
+const activitiesManageHref = "/catalog/young-events?list=saved";
 const copy = $derived(signedData.copy);
 const canOpenFeed = $derived(
   signedData.calendarLinkState || signedData.calendarSubscriptionUrl,

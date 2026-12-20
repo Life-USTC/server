@@ -13,6 +13,7 @@ export const load: PageServerLoad = async (event) => {
         event.url,
         directoryOwner,
         event.locals.locale,
+        "organizer",
       ),
     };
   const [data, layoutData] = await Promise.all([
