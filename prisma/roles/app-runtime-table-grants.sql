@@ -96,9 +96,6 @@ TO life_ustc_runtime;
 -- Only runtime writers may allocate IDs. Catalog import and auth sequences
 -- belong to their separate database identities.
 GRANT USAGE, SELECT ON SEQUENCE
-  "BusRouteStop_id_seq",
-  "BusScheduleVersion_id_seq",
-  "BusTrip_id_seq",
   "WorkspaceReminder_id_seq",
   "SectionTeacher_id_seq"
 TO life_ustc_runtime;
@@ -204,12 +201,8 @@ BEGIN
 END
 $publication_ingestion_runtime_policies$;
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "BusScheduleVersion"
-TO life_ustc_runtime;
-GRANT INSERT, UPDATE ON TABLE "BusCampus", "BusRoute"
-TO life_ustc_runtime;
-GRANT INSERT, DELETE ON TABLE "BusRouteStop", "BusTrip"
-TO life_ustc_runtime;
+-- New published stops are registered only when a user saves a preference.
+GRANT INSERT ON TABLE "BusCampus" TO life_ustc_runtime;
 GRANT UPDATE ("name", "username", "profilePictures", "isAdmin", "calendarFeedToken", "updatedAt") ON TABLE "User"
 TO life_ustc_runtime;
 

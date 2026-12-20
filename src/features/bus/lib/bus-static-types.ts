@@ -1,14 +1,6 @@
 import type { BusCalendar } from "./bus-calendar-types";
 import type { BusLocale } from "./bus-timetable-types";
 
-export type BusImportResult = {
-  versionId: number;
-  versionKey: string;
-  campuses: number;
-  routes: number;
-  trips: number;
-};
-
 export type BusStaticCampus = {
   id: number;
   name: string;

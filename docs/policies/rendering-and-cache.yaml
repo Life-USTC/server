@@ -170,9 +170,9 @@ requirements:
   rationale: Private HTTP delivery is owned by bus.cache-boundaries and bus.preference-hydration-write-gate.
     This requirement owns service/cache separation, including callers that read timetable facts directly.
   acceptance:
-    given: Controlled database boundaries provide one timetable and distinct preferences for two users.
+    given: A published timetable is available and two users have distinct saved preferences.
     when: Actual timetable services and the process cache handle both owners, anonymous reads and a changed
-      preference while retaining the same imported timetable revision.
+      preference while retaining the same published timetable revision.
     then:
     - All calls share exactly the same cached public facts and load trips only once.
     - Static results omit preferences; anonymous results have null preferences and owner calls receive only their fresh personal preference.
@@ -402,7 +402,7 @@ requirements:
   rule: Public catalog reads obtain an opaque generation from a regional Durable Object replica. A request keeps
     that generation across nested hooks, and only the replica choice is reused by the isolate. A write publishes
     a generation after committing and waits for acknowledgement from every replica before completing HTTP invalidation.
-    This applies to the static importer, bus administration and public description changes.
+    This applies to the static importer and public description changes.
     The authority persists the pending generation and schedules a retry before contacting the replicas. If replication
     fails after that point, the pending generation can be published again even if the initiating request has ended.
     Imported-data HTML keys and catalog data keys include the generation. Requests after acknowledgement read the
@@ -782,12 +782,12 @@ cache_contracts:
   - kind: isolate_memory
     representations: [bus_timetable_facts]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [cache_generation, locale, requested_version, date, shape]
+    key_dimensions: [cache_generation, locale, source, shape]
     clock_boundaries: []
   - kind: colo_cache_api
     representations: [bus_timetable_facts]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [cache_generation, locale, requested_version, date, shape, origin]
+    key_dimensions: [cache_generation, locale, source, shape, origin]
     clock_boundaries: []
   - kind: request_projection
     representations: [young_clock_projection]
@@ -825,7 +825,10 @@ cache_contracts:
     ]
   rationale: Writers publish the generation to every replica before acknowledging invalidation. Catalog KV payload reads
     use a 30-second edge TTL separate from payload freshness and retention. Old generation values expire naturally.
-    Academic lists, schedules, bus timetables and organizer directories skip cross-region storage. Academic
+    Academic lists, schedules, projected bus timetables and organizer directories skip cross-region storage.
+    The published shuttle release is shared across travel dates. Retain only its validated source in KV
+    for up to 30 days as an outage fallback, with a 60-second KV edge read. Revalidate before use.
+    The bundled release is the final fallback. Neither extends service beyond a published window. Academic
     and Young API details can opt in. Young source, categories and organizer options use KV outside the
     region near the database. Young facts are locale-neutral.
     Shared values exclude viewer identity. These data tiers serve API readers and response-cache misses.

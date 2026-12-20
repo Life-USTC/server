@@ -1,5 +1,4 @@
 import * as z from "zod";
-import type { BusStaticPayload } from "../lib/bus-types";
 import { busVersionKeySchema } from "../lib/bus-version-key";
 
 const key = z
@@ -72,7 +71,7 @@ function assert(condition: unknown, detail: string): asserts condition {
   if (!condition) throw new Error(`Invalid shuttle calendar: ${detail}`);
 }
 
-export function parseBusCalendar(value: unknown): BusStaticPayload {
+export function parseBusCalendar(value: unknown) {
   const payload = schema.parse(value);
   const { tables, windows } = payload.calendar;
   const stops = new Map(payload.campuses.map((c) => [c.id, JSON.stringify(c)]));

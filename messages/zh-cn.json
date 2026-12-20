@@ -760,8 +760,6 @@
     "usersDescription": "所有用户",
     "oauthTitle": "OAuth 客户端",
     "oauthDescription": "OAuth 应用",
-    "busTitle": "校车管理",
-    "busDescription": "校车时刻表",
     "queues": {
       "comments": "评论",
       "descriptions": "课程简介",
@@ -773,7 +771,6 @@
       "deleted": "已删除",
       "activeSuspensions": "活跃封禁",
       "clientRegistration": "客户端注册与授权",
-      "busImports": "校车时刻表导入",
       "openItems": "待处理",
       "queuesTitle": "队列",
       "queuesDescription": "直接进入变动最频繁的审核视图。",
@@ -784,82 +781,6 @@
       "activeComments": "活跃评论",
       "descriptionEdits": "描述编辑",
       "publishedRecords": "已发布记录"
-    }
-  },
-  "adminBus": {
-    "title": "校车管理",
-    "subtitle": "核对学校通知与线路变化，管理已发布的运行日历。",
-    "versionsTitle": "版本列表",
-    "versionsDescription": "在切换当前时刻表前查看激活版本与历史导入。",
-    "importAction": "确认发布",
-    "importDescription": "将核对过的运行日历设为当前版本。",
-    "importWarning": "已发布版本会保留，可在版本列表中重新激活。",
-    "importSummary": "已导入 {campuses} 个校区、{routes} 条路线、{trips} 个班次",
-    "noVersions": "暂无时刻表版本。",
-    "colTitle": "标题",
-    "colKey": "版本 Key",
-    "colTrips": "班次",
-    "colImported": "导入时间",
-    "colEffective": "生效区间",
-    "colStatus": "状态",
-    "colActions": "操作",
-    "statusActive": "激活",
-    "statusInactive": "未激活",
-    "activateAction": "激活版本",
-    "activateTitle": "激活该时刻表版本？",
-    "activateDescription": "激活“{title}”会立即替换当前公开的校车时刻表。",
-    "confirmActivateAction": "确认激活版本",
-    "deleteAction": "删除版本",
-    "activated": "已激活该版本",
-    "deleted": "已删除该版本",
-    "deleteConfirm": "确定删除该版本？此操作不可撤销。",
-    "deleteTitle": "删除时刻表版本",
-    "deleteDescription": "确定删除“{title}”吗？该未激活时刻表版本会被移除，且无法撤销。",
-    "cancelAction": "取消",
-    "confirmDeleteAction": "删除版本",
-    "actionFailed": "操作失败",
-    "importSuccess": "导入成功",
-    "importFailed": "导入失败",
-    "invalidVersionId": "版本 ID 无效",
-    "versionNotFound": "未找到版本",
-    "cannotDeleteActiveVersion": "不能删除当前激活版本",
-    "filterEffectiveFrom": "生效日期",
-    "filterEffectiveUntil": "失效日期",
-    "filterSource": "导入说明",
-    "reviewAction": "核对新时刻表",
-    "reviewTitle": "待核对的运行日历",
-    "reviewChanged": "时刻表或启用的版本已变化。请刷新页面，重新核对后再发布。",
-    "reviewFailed": "暂时无法读取或验证运行日历。已发布的版本仍然有效。",
-    "noticeTitle": "待核对的学校通知",
-    "noticeHint": "以下公告可能影响班车。请核对通知原文和班次变化。",
-    "source": "原文",
-    "periods": "日期与运行规则",
-    "diff": "班次变化",
-    "removed": "移除的时刻表",
-    "noChange": "班次时间无变化",
-    "dismiss": "返回版本列表",
-    "previewStatus": {
-      "published": "该版本已发布。",
-      "inactive": "该版本已导入，可在版本列表重新激活。",
-      "conflict": "该版本号已用于不同内容。请在静态数据中更新版本号。",
-      "new": "请先核对下列日期、班次和乘车点。"
-    },
-    "day": {
-      "weekday": "工作日",
-      "saturday": "周六",
-      "sunday": "周日",
-      "auto": "按星期",
-      "off": "停运"
-    },
-    "season": {
-      "term": "学期中",
-      "summer": "暑假",
-      "winter": "寒假"
-    },
-    "kind": {
-      "regular": "常规",
-      "holiday": "节假日",
-      "makeup": "调休上班"
     }
   },
   "adminUsers": {
@@ -2933,7 +2854,6 @@
     "scope_account.profile:read": "读取你的账户资料（邮箱还需要 email 权限）",
     "scope_account.profile:write": "更新你的账户资料",
     "scope_catalog.bus:read": "读取公共校车目录",
-    "scope_catalog.bus:write": "管理公共校车目录",
     "scope_catalog.course:read": "读取公共课程目录",
     "scope_catalog.course:write": "管理公共课程目录",
     "scope_catalog.exam:read": "读取公共考试目录",
@@ -3515,7 +3435,7 @@
     },
     "backToBus": "返回时刻表",
     "noData": "暂无班车数据。",
-    "noDataDescription": "请先导入或启用班车时刻表版本后再查看线路图。"
+    "noDataDescription": "该日期没有可显示的校车线路。"
   },
   "shell": {
     "primaryDestinations": {
@@ -3591,7 +3511,6 @@
         "adminUsers": "搜索账户、调整权限并处理封禁",
         "adminModeration": "处理评论、简介、作业与封禁队列",
         "adminOauth": "管理第三方 OAuth 客户端",
-        "adminBus": "导入与发布校车时刻表版本",
         "activityFavorites": "查看跟踪的活动和关注的主办方"
       },
       "clearSearch": "清除搜索"

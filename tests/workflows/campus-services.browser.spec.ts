@@ -539,7 +539,8 @@ async function showUpcoming(page: Page) {
   );
 }
 
-const scheduleTitle = /^\d{4}-\d{2}-\d{2} · (Weekday|Saturday|Sunday)$/;
+const scheduleTitle =
+  /^\d{4}-\d{2}-\d{2} · In term · (Weekday|Saturday|Sunday)$/;
 
 test.describe("guest shuttle journeys", () => {
   test.beforeEach(async ({ page }) => {
@@ -578,8 +579,8 @@ test.describe("guest shuttle journeys", () => {
     ]);
     await expect(live.getByRole("row")).toHaveCount(4);
     await expect(live.getByRole("rowheader")).toHaveText([
-      "东区 → 西区 → 先研院 → 高新",
       "东区 → 北区 → 西区",
+      "东区 → 西区 → 先研院 → 高新",
     ]);
     const highlighted = live.getByRole("rowheader").first().locator("strong");
     await expect(highlighted).toHaveText(["东区", "西区"]);
@@ -588,8 +589,8 @@ test.describe("guest shuttle journeys", () => {
     const north = live.locator("tbody").filter({ hasText: "北区" });
     await expect(north.getByRole("rowheader")).toHaveAttribute("rowspan", "2");
     await expect(north.locator("td:first-of-type")).toHaveText([
-      "18:40",
-      "21:15",
+      "11:35",
+      "12:15",
     ]);
     await chooseCampus(page, "To", "高新");
     await expect(page).toHaveURL("/catalog/bus?from=1&to=6");
@@ -633,6 +634,7 @@ test.describe("guest shuttle journeys", () => {
   test("customize campus shortcuts and keep a default through round trips", async ({
     page,
   }) => {
+    await page.clock.setFixedTime(new Date("2026-12-15T11:00:00+08:00"));
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto("/catalog/bus");
     const main = page.getByRole("main");
@@ -642,7 +644,7 @@ test.describe("guest shuttle journeys", () => {
       .getByRole("button", { name: "Edit", exact: true })
       .click();
     const pins = page.getByRole("group", { name: "Frequent campuses" });
-    await pins.getByRole("button", { name: "高新" }).click();
+    await pins.getByRole("button", { name: "高新", exact: true }).click();
     await pins.getByRole("button", { name: "西区" }).click();
     const done = page
       .getByRole("dialog")
@@ -652,7 +654,9 @@ test.describe("guest shuttle journeys", () => {
     await done.click();
     await page.reload();
     await endpoint(page, "From").click();
-    await expect(pins.getByRole("button", { name: "高新" })).toHaveCount(0);
+    await expect(
+      pins.getByRole("button", { name: "高新", exact: true }),
+    ).toHaveCount(0);
     await expect(
       pins.getByRole("button", { name: "太湖路园区" }),
     ).toBeVisible();
@@ -690,35 +694,35 @@ test.describe("guest shuttle journeys", () => {
     await page.clock.setFixedTime(new Date("2026-12-11T23:00:00+08:00"));
     await page.goto("/catalog/bus");
     const summary = page.getByRole("region", { name: "Next departure" });
-    await expect(summary).toContainText("2026-12-13");
+    await expect(summary).toContainText("2026-12-12");
     await expect(summary).toContainText("Beijing time");
     const departure = summary.locator("time");
-    await expect(departure).toHaveText("07:00");
+    await expect(departure).toHaveText("06:50");
     await expect(departure).toHaveAttribute(
       "datetime",
-      "2026-12-12T23:00:00.000Z",
+      "2026-12-11T22:50:00.000Z",
     );
 
     await showSchedule(page);
     const table = page.getByRole("table", { name: "Campus shuttle" });
     const date = page.getByRole("button", { name: scheduleTitle });
     const next = page.getByRole("button", { name: "Next day", exact: true });
-    await expect(date).toHaveText("2026-12-11 · Weekday");
+    await expect(date).toHaveText("2026-12-11 · In term · Weekday");
     await next.click();
-    await expect(date).toHaveText("2026-12-12 · Saturday");
-    await expect(table).toContainText("No trips are scheduled");
+    await expect(date).toHaveText("2026-12-12 · In term · Saturday");
+    await expect(table).toContainText("06:50");
     await date.click();
     await page
       .getByRole("gridcell", { name: "Sunday, December 13, 2026" })
       .click();
-    await expect(date).toHaveText("2026-12-13 · Sunday");
+    await expect(date).toHaveText("2026-12-13 · In term · Sunday");
     await expect(summary).toHaveCount(0);
-    await expect(table.getByRole("cell", { name: "07:00" })).toBeVisible();
+    await expect(table.getByRole("cell", { name: "06:50" })).toBeVisible();
     const trips = table
       .getByRole("row")
       .filter({ has: page.getByRole("cell") });
-    await expect(trips).toHaveCount(5);
-    await expect(trips.first()).toContainText("07:00");
+    await expect(trips).toHaveCount(10);
+    await expect(trips.first()).toContainText("06:50");
     await expect(trips.first()).toHaveCSS("opacity", "1");
     await expect(trips.first()).not.toHaveClass(/bg-muted/);
 
@@ -730,21 +734,21 @@ test.describe("guest shuttle journeys", () => {
       document.documentElement.style.fontSize = "175%";
     });
     await next.click();
-    await expect(date).toHaveText("2026-12-14 · Weekday");
+    await expect(date).toHaveText("2026-12-14 · In term · Weekday");
     // Monday is a weekday too, but at 23:00 Friday its morning trips still matter.
     await expect(table.getByRole("cell", { name: "06:50" })).toBeVisible();
     await page
       .getByRole("button", { name: "Previous day", exact: true })
       .click();
-    await expect(date).toHaveText("2026-12-13 · Sunday");
+    await expect(date).toHaveText("2026-12-13 · In term · Sunday");
     await page.getByRole("button", { name: "Today", exact: true }).click();
-    await expect(date).toHaveText("2026-12-11 · Weekday");
+    await expect(date).toHaveText("2026-12-11 · In term · Weekday");
     await expect(table).toContainText("No more departures today");
-    await expect(table.getByRole("cell", { name: "07:00" })).toHaveCount(0);
+    await expect(table.getByRole("cell", { name: "06:50" })).toHaveCount(0);
   });
 
   test("browse across the first effective shuttle date", async ({ page }) => {
-    await page.clock.setFixedTime(new Date("2026-04-21T23:00:00+08:00"));
+    await page.clock.setFixedTime(new Date("2026-07-31T23:00:00+08:00"));
     await page.goto("/catalog/bus");
     await showSchedule(page);
     const unavailable = page.getByText(
@@ -753,23 +757,23 @@ test.describe("guest shuttle journeys", () => {
     await expect(unavailable).toBeVisible();
     await page.getByRole("button", { name: "Next day", exact: true }).click();
     await expect(unavailable).toHaveCount(0);
-    await expect(page.getByRole("cell", { name: "06:50" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "07:30" })).toBeVisible();
     await page
       .getByRole("button", { name: "Previous day", exact: true })
       .click();
     await expect(unavailable).toBeVisible();
-    await expect(page.getByRole("cell", { name: "06:50" })).toHaveCount(0);
+    await expect(page.getByRole("cell", { name: "07:30" })).toHaveCount(0);
   });
 
   test("filter the shuttle timetable without changing the live departure", async ({
     page,
     isMobile,
   }) => {
-    await page.clock.setFixedTime(new Date("2026-12-15T11:00:00+08:00"));
+    await page.clock.setFixedTime(new Date("2026-12-15T20:05:00+08:00"));
     await page.goto("/catalog/bus");
     const table = page.getByRole("table", { name: "Campus shuttle" });
-    const gaoxinTrip = table.getByRole("cell", { name: "12:50", exact: true });
-    const northTrip = table.getByRole("cell", { name: "18:40", exact: true });
+    const gaoxinTrip = table.getByRole("cell", { name: "21:20", exact: true });
+    const northTrip = table.getByRole("cell", { name: "20:10", exact: true });
     const lateNorthTrip = table.getByRole("cell", {
       name: "21:15",
       exact: true,
@@ -798,7 +802,7 @@ test.describe("guest shuttle journeys", () => {
 
     await expect(liveDeparture).toHaveAttribute(
       "datetime",
-      "2026-12-15T04:50:00.000Z",
+      "2026-12-15T12:10:00.000Z",
     );
     await showSchedule(page);
     await expect(gaoxinTrip).toBeVisible();
@@ -809,38 +813,37 @@ test.describe("guest shuttle journeys", () => {
       "Arrives",
     ]);
     await expect(table.getByRole("rowheader")).toHaveText([
-      "东区 → 西区 → 先研院 → 高新",
       "东区 → 北区 → 西区",
       "东区 → 西区 → 先研院 → 高新",
+      "东区 → 北区 → 西区",
     ]);
-    await expect(
-      table.getByRole("rowheader").nth(1).locator("strong"),
-    ).toHaveText(["东区", "西区"]);
-    await expect(table.getByRole("rowheader").nth(1)).toHaveAttribute(
-      "rowspan",
-      "2",
-    );
+    const firstRoute = table.getByRole("rowheader").first();
+    await expect(firstRoute.locator("strong")).toHaveText(["东区", "西区"]);
+    await expect(firstRoute).toHaveAttribute("rowspan", "2");
     await expect(table.getByRole("row").locator("td:first-of-type")).toHaveText(
-      ["12:50", "18:40", "21:15", "21:20"],
+      ["20:10", "21:15", "21:20", "22:05", "22:10"],
     );
     await expect(table.locator("td:last-child")).toHaveText([
-      "13:00",
-      "18:50",
-      "21:25",
+      "~20:20",
+      "~21:25",
       "21:30",
+      "22:15",
+      "~22:20",
     ]);
     const estimateHint = page.getByText("~ marks an estimated time");
-    await expect(estimateHint).toHaveCount(0);
+    await expect(estimateHint).toBeVisible();
     const ordinaryBackground = await lateNorthRow.evaluate(
       (row) => getComputedStyle(row).backgroundColor,
     );
-    await expect(rowForDeparture("12:50")).not.toHaveCSS(
+    await expect(rowForDeparture("20:10")).not.toHaveCSS(
       "background-color",
       ordinaryBackground,
     );
 
     await routes.click();
-    await routePicker.getByRole("checkbox", { name: /北区/ }).check();
+    await routePicker
+      .getByRole("checkbox", { name: /^东区.*北区.*西区$/ })
+      .check();
     await page.keyboard.press("Escape");
     await expect(gaoxinTrip).toBeVisible();
     await applyDraft();
@@ -863,7 +866,7 @@ test.describe("guest shuttle journeys", () => {
     await stopPicker
       .getByRole("combobox", { name: /^北区 · Arrive at/ })
       .selectOption("gte");
-    await northArrival.fill("19:00");
+    await northArrival.fill("21:00");
     await page.keyboard.press("Escape");
     await expect(gaoxinTrip).toBeVisible();
     await expect(northTrip).toBeVisible();
@@ -871,12 +874,15 @@ test.describe("guest shuttle journeys", () => {
     await expect(gaoxinTrip).toHaveCount(0);
     await expect(northTrip).toHaveCount(0);
     await expect(lateNorthTrip).toBeVisible();
-    await expect(lateNorthRow.getByRole("cell")).toHaveText(["21:15", "21:25"]);
-    await expect(estimateHint).toHaveCount(0);
+    await expect(lateNorthRow.getByRole("cell")).toHaveText([
+      "21:15",
+      "~21:25",
+    ]);
+    await expect(estimateHint).toBeVisible();
     await expect(table.getByRole("rowheader")).toHaveText([
       "东区 → 北区 → 西区",
     ]);
-    await expect(table.getByRole("rowheader")).toHaveAttribute("rowspan", "1");
+    await expect(table.getByRole("rowheader")).toHaveAttribute("rowspan", "2");
     await expect(lateNorthRow).not.toHaveCSS(
       "background-color",
       ordinaryBackground,
@@ -903,7 +909,7 @@ test.describe("guest shuttle journeys", () => {
     await showUpcoming(page);
     await expect(liveDeparture).toHaveAttribute(
       "datetime",
-      "2026-12-15T04:50:00.000Z",
+      "2026-12-15T12:10:00.000Z",
     );
     await showSchedule(page);
     await expect(routes).toBeVisible();
@@ -925,10 +931,10 @@ test.describe("guest shuttle journeys", () => {
     await chooseCampus(page, "From", "北区");
     await expect(rowForDeparture("~21:20").getByRole("cell")).toHaveText([
       "~21:20",
-      "21:25",
+      "~21:25",
     ]);
     await expect(estimateHint).toBeVisible();
-    await chooseCampus(page, "To", "南区");
+    await chooseCampus(page, "To", "太湖路园区");
     await expect(table).toContainText("No routes serve that stop pair");
     await expect(reverse).toHaveCount(0);
     await expect(filterEmpty).toHaveCount(0);
@@ -983,12 +989,12 @@ test.describe("guest shuttle journeys", () => {
       await context.setOffline(false);
     }
     await summary.getByRole("button", { name: "Reload" }).click();
-    await expect(departure).toHaveText("~22:18");
+    await expect(departure).toHaveText("21:25");
     await expect(summary).toContainText("~ marks an estimated time");
     await expectJourney(page, "西区", "东区");
     await expect(summary).toHaveAttribute("aria-busy", "false");
     await page.reload();
-    await expect(departure).toHaveText("~22:18");
+    await expect(departure).toHaveText("21:25");
 
     for (const side of ["From", "To"] as const) {
       await endpoint(page, side).click();
@@ -1031,6 +1037,7 @@ test.describe("shuttle preferences", () => {
   const api = "/api/workspace/bus-preferences";
 
   test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-12-15T11:00:00+08:00"));
     await expect(
       await page.request.post("/api/auth/sign-in/email", {
         data: { email: "dev-user@debug.local", password: "dev-debug-password" },

@@ -130,7 +130,7 @@ requirements:
 - id: ui.other-collection-order
   category: presentation
   topic: list-table
-  rule: Link and publication-source directories, workspace uploads, the three activity-reminder views, and administrative users, bus, OAuth and four moderation lists put their page heading before summaries and records; available endless-scroll controls follow the records. Data-column filters belong to their column headers; extra properties without displayed columns and the single Apply filters action belong to the page toolbar. Shared searches retain their whole-collection scope. Link directories share one search/Apply/filter-dialog toolbar before both responsive result layouts; mobile column filters and extra properties are consolidated in that dialog. Workspace uploads instead share one visible filename-search/common-upload-date/more-byte-size/applied-condition toolbar across table and card views. One native GET Apply and adjacent Reset operate on its retained draft, including from the More panel; quota information precedes this collection panel. Applied-chip removal clears only its own field and comparison bounds, pending responses preserve newer drafts, and no-files and no-match messages are distinct. Their layout uses the shared primitives required by ui.layout-principles-4.
+  rule: Link and publication-source directories, workspace uploads, the three activity-reminder views, and administrative users, OAuth and four moderation lists put their page heading before summaries and records; available endless-scroll controls follow the records. Data-column filters belong to their column headers; extra properties without displayed columns and the single Apply filters action belong to the page toolbar. Shared searches retain their whole-collection scope. Link directories share one search/Apply/filter-dialog toolbar before both responsive result layouts; mobile column filters and extra properties are consolidated in that dialog. Workspace uploads instead share one visible filename-search/common-upload-date/more-byte-size/applied-condition toolbar across table and card views. One native GET Apply and adjacent Reset operate on its retained draft, including from the More panel; quota information precedes this collection panel. Applied-chip removal clears only its own field and comparison bounds, pending responses preserve newer drafts, and no-files and no-match messages are distinct. Their layout uses the shared primitives required by ui.layout-principles-4.
   acceptance:
     given: Isolated uploads, subscriptions, notifications, accounts and moderation records populate the thirteen directory/workspace/administrative views alongside the application link registry and publication source fixture.
     when: A browser opens each view at mobile and desktop widths.
@@ -227,7 +227,7 @@ requirements:
 - id: ui.other-browse-responsive-lists
   category: presentation
   topic: list-table
-  rule: Link/source directories, uploads, the three activity-reminder views, and administrative users, bus, OAuth and four moderation lists display compact records within the narrow viewport without horizontal document overflow.
+  rule: Link/source directories, uploads, the three activity-reminder views, and administrative users, OAuth and four moderation lists display compact records within the narrow viewport without horizontal document overflow.
   acceptance:
     given: Long-name isolated records populate each directory/workspace/administrative collection alongside the application link registry and publication source fixture.
     when: A browser opens all thirteen views at 320 and 390 pixels and scrolls each rendered record into view.
@@ -267,9 +267,9 @@ requirements:
   rule: Desktop table rows in the same list reserve the same secondary-line space when optional secondary text
     is absent, except that an unsuspended user shows a single-line status badge aligned with its role badge.
     Active user suspensions keep their centered badge and expiry or permanent explanation; longer content must remain accessible without clipping controls.
-  rationale: The current optional secondary text fields in desktop table rows are bus-version source messages, comment moderation notes, suspension usernames, and user suspension details; other table rows use single-line fields or required secondary facts.
+  rationale: The current optional secondary text fields in desktop table rows are comment moderation notes, suspension usernames, and user suspension details; other table rows use single-line fields or required secondary facts.
   acceptance:
-    given: Isolated administrative rows populate, omit and lengthen each optional secondary field across bus versions, comments, suspensions and users.
+    given: Isolated administrative rows populate, omit and lengthen each optional secondary field across comments, suspensions and users.
     when: A desktop browser measures the secondary line, exposes long content and scrolls each row action into view.
     then:
     - Missing secondary text retains the populated line height except for the single-line clear user status; active user suspensions retain their expiry or permanent explanation. Long text remains available through the shared truncation interaction, and row controls remain fully visible.
@@ -317,7 +317,7 @@ requirements:
     given: Isolated database fixtures populate Young lists, uploads, section homework/exam/calendar tables, workspace homework/exam/todo/subscription tables, homework/todo facts, source directories and all seven administrative table types; signed-in and anonymous link directories and the full bus timetable provide their actual records.
     when: A desktop browser measures every rendered header and populated body cell, opens both task detail overlays and enables departed trips in the public bus planner.
     then:
-    - Each table retains its expected columns; text, facts, subscription/source/bus-version measures and status/action/temporal columns align left in every header and row.
+    - Each table retains its expected columns; text, facts, subscription/source measures and status/action/temporal columns align left in every header and row.
     - Bus stop headers and their times align left at the origin, intermediate stops and destination.
 - id: ui.numeric-measure-table-alignment
   category: presentation
@@ -345,7 +345,7 @@ requirements:
   rationale: Icon-only controls retain their intentional action-label tooltips; those communicate the control's purpose rather than duplicate clipped cell content. The shared text truncation primitive is exercised with a fitting status detail as well as plain numeric/status cells and action controls.
   acceptance:
     given: Isolated administrative tables contain fitting trip counts, role and moderation badges, a permanent suspension detail and icon-only actions.
-    when: The browser hovers the numeric/status cells and focuses fitting text and action controls across bus, comment, suspension and user tables.
+    when: The browser hovers the numeric/status cells and focuses fitting text and action controls across comment, suspension and user tables.
     then:
     - Fitting cell content has no native title or truncation tooltip; icon controls expose only the intentional tooltip matching their accessible action label.
 - id: ui.data-table-cells-7
@@ -520,12 +520,12 @@ requirements:
 - id: ui.model-property-priority-admin-views
   category: presentation
   topic: model-property-priority
-  rule: Administrative bus, moderation, OAuth-client and user views preserve every declared identifying,
+  rule: Administrative moderation, OAuth-client and user views preserve every declared identifying,
     secondary and internal field priority in both responsive layouts.
   acceptance:
     given: Isolated administrative records include distinct content, target, author, status and timestamps,
       including descriptions with an explicit edit time and a missing edit time.
-    when: English and Chinese browsers inspect all eight administrative presentation views at mobile and
+    when: English and Chinese browsers inspect all administrative presentation views at mobile and
       desktop widths against the feature declarations.
     then:
     - Each view places its identifying content in the title or first identifying table cell and exposes

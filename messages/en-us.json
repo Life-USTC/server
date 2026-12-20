@@ -760,8 +760,6 @@
     "usersDescription": "All users",
     "oauthTitle": "OAuth Clients",
     "oauthDescription": "OAuth apps",
-    "busTitle": "Bus Management",
-    "busDescription": "Bus timetables",
     "queues": {
       "comments": "Comments",
       "descriptions": "Descriptions",
@@ -773,7 +771,6 @@
       "deleted": "deleted",
       "activeSuspensions": "active suspensions",
       "clientRegistration": "Client registration and consent",
-      "busImports": "Campus bus schedule imports",
       "openItems": "Open items",
       "queuesTitle": "Queues",
       "queuesDescription": "Jump directly into moderation views with the highest operational churn.",
@@ -784,82 +781,6 @@
       "activeComments": "Active comments",
       "descriptionEdits": "Description edits",
       "publishedRecords": "Published records"
-    }
-  },
-  "adminBus": {
-    "title": "Shuttle Bus Management",
-    "subtitle": "Review university notices, compare trips and manage published calendars.",
-    "versionsTitle": "Timetable Versions",
-    "versionsDescription": "Review active and historical imports before changing the active timetable.",
-    "importAction": "Confirm publication",
-    "importDescription": "Make the reviewed operating calendar the active version.",
-    "importWarning": "You can restore a previous version from the version list.",
-    "importSummary": "Imported {campuses} campuses, {routes} routes, {trips} trips",
-    "noVersions": "No timetable versions yet.",
-    "colTitle": "Title",
-    "colKey": "Version Key",
-    "colTrips": "Trips",
-    "colImported": "Imported",
-    "colEffective": "Effective",
-    "colStatus": "Status",
-    "colActions": "Actions",
-    "statusActive": "Active",
-    "statusInactive": "Inactive",
-    "activateAction": "Activate version",
-    "activateTitle": "Activate timetable version?",
-    "activateDescription": "Activating {title} immediately replaces the public shuttle timetable.",
-    "confirmActivateAction": "Activate version",
-    "deleteAction": "Delete version",
-    "activated": "Version activated",
-    "deleted": "Version deleted",
-    "deleteConfirm": "Delete this version? This cannot be undone.",
-    "deleteTitle": "Delete timetable version",
-    "deleteDescription": "Delete {title}? This removes the inactive timetable version and cannot be undone.",
-    "cancelAction": "Cancel",
-    "confirmDeleteAction": "Delete version",
-    "actionFailed": "Action failed",
-    "importSuccess": "Import successful",
-    "importFailed": "Import failed",
-    "invalidVersionId": "Invalid version id",
-    "versionNotFound": "Version not found",
-    "cannotDeleteActiveVersion": "Cannot delete active version",
-    "filterEffectiveFrom": "Effective from",
-    "filterEffectiveUntil": "Effective until",
-    "filterSource": "Import note",
-    "reviewAction": "Review timetable",
-    "reviewTitle": "Operating calendar review",
-    "reviewChanged": "The timetable or active version changed. Refresh and review again before publishing.",
-    "reviewFailed": "The calendar could not be loaded or validated. The published version is unchanged.",
-    "noticeTitle": "University notices to check",
-    "noticeHint": "These notices may affect shuttles. Check the original notices against the timetable changes.",
-    "source": "Source",
-    "periods": "Operating periods and rules",
-    "diff": "Trip changes",
-    "removed": "Removed tables",
-    "noChange": "Trip times unchanged",
-    "dismiss": "Back to versions",
-    "previewStatus": {
-      "published": "This version is already published.",
-      "inactive": "This version has been imported. Restore it from the version list.",
-      "conflict": "This version key already identifies different content. Change the key in Static.",
-      "new": "Check the dates, trips and boarding details before publishing."
-    },
-    "day": {
-      "weekday": "Weekday",
-      "saturday": "Saturday",
-      "sunday": "Sunday",
-      "auto": "By day",
-      "off": "Suspended"
-    },
-    "season": {
-      "term": "In term",
-      "summer": "Summer break",
-      "winter": "Winter break"
-    },
-    "kind": {
-      "regular": "Regular",
-      "holiday": "Holiday",
-      "makeup": "Makeup workday"
     }
   },
   "adminUsers": {
@@ -1715,7 +1636,7 @@
     },
     "backToBus": "Back to timetable",
     "noData": "No schedule data available.",
-    "noDataDescription": "Import or activate a bus timetable version to show the map."
+    "noDataDescription": "No shuttle routes are available for this date."
   },
   "publicProfile": {
     "idLabel": "User",
@@ -3340,7 +3261,6 @@
     "scope_account.profile:read": "Read your account profile (email also requires the email scope)",
     "scope_account.profile:write": "Update your account profile",
     "scope_catalog.bus:read": "Read the public shuttle catalog",
-    "scope_catalog.bus:write": "Manage the public shuttle catalog",
     "scope_catalog.course:read": "Read the public course catalog",
     "scope_catalog.course:write": "Manage the public course catalog",
     "scope_catalog.exam:read": "Read the public exam catalog",
@@ -3591,7 +3511,6 @@
         "adminUsers": "Search accounts, manage roles, and handle suspensions",
         "adminModeration": "Review comment, description, homework, and suspension queues",
         "adminOauth": "Manage third-party OAuth clients",
-        "adminBus": "Import and publish shuttle timetable versions",
         "activityFavorites": "Find tracked events and organizers you follow"
       },
       "clearSearch": "Clear search"

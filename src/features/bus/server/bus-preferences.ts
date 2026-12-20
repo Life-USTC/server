@@ -1,8 +1,9 @@
-import { prisma, withUserDbContext } from "@/lib/db/prisma";
+import { withUserDbContext } from "@/lib/db/prisma";
 import type {
   BusPreferencePayload,
   BusUserPreferenceSummary,
 } from "../lib/bus-types";
+import { getPublishedBusRelease } from "./bus-release";
 
 type SaveBusPreferenceResult =
   | { ok: true; preference: BusUserPreferenceSummary }
@@ -40,9 +41,19 @@ export async function saveBusPreference(
 ): Promise<SaveBusPreferenceResult> {
   userId = userId.trim();
   if (!userId) throw new Error("Bus preference user ID is required");
-  const validationError = await validatePreferredBusCampuses(payload);
-  if (validationError) {
-    return { ok: false, error: validationError };
+  const { preferredOriginCampusId: from, preferredDestinationCampusId: to } =
+    payload;
+  const campuses =
+    from === null && to === null
+      ? []
+      : (await getPublishedBusRelease("zh-cn")).campuses.filter(
+          ({ id }) => id === from || id === to,
+        );
+  if (from !== null && !campuses.some(({ id }) => id === from)) {
+    return { ok: false, error: "Unknown preferred origin campus" };
+  }
+  if (to !== null && !campuses.some(({ id }) => id === to)) {
+    return { ok: false, error: "Unknown preferred destination campus" };
   }
 
   const data = {
@@ -51,51 +62,29 @@ export async function saveBusPreference(
     showDepartedTrips: payload.showDepartedTrips,
   };
 
-  await withUserDbContext(userId, (tx) =>
-    tx.busUserPreference.upsert({
+  await withUserDbContext(userId, async (tx) => {
+    // Preference FKs may reference stops introduced by a newer publication.
+    if (campuses.length) {
+      await tx.busCampus.createMany({
+        data: campuses.map(({ id, nameCn, nameEn, latitude, longitude }) => ({
+          id,
+          nameCn,
+          nameEn,
+          latitude,
+          longitude,
+        })),
+        skipDuplicates: true,
+      });
+    }
+    await tx.busUserPreference.upsert({
       where: { userId },
       create: { userId, ...data },
       update: data,
-    }),
-  );
+    });
+  });
 
   return {
     ok: true,
     preference: { ...data } satisfies BusUserPreferenceSummary,
   };
-}
-
-async function validatePreferredBusCampuses(payload: BusPreferencePayload) {
-  const campusIds = Array.from(
-    new Set(
-      [
-        payload.preferredOriginCampusId,
-        payload.preferredDestinationCampusId,
-      ].filter((id): id is number => id !== null),
-    ),
-  );
-
-  if (campusIds.length === 0) return null;
-
-  const campuses = await prisma.busCampus.findMany({
-    where: { id: { in: campusIds } },
-    select: { id: true },
-  });
-  const knownCampusIds = new Set(campuses.map((campus) => campus.id));
-
-  if (
-    payload.preferredOriginCampusId !== null &&
-    !knownCampusIds.has(payload.preferredOriginCampusId)
-  ) {
-    return "Unknown preferred origin campus";
-  }
-
-  if (
-    payload.preferredDestinationCampusId !== null &&
-    !knownCampusIds.has(payload.preferredDestinationCampusId)
-  ) {
-    return "Unknown preferred destination campus";
-  }
-
-  return null;
 }

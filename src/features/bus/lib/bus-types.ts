@@ -14,12 +14,11 @@ export type {
   BusTripSlot,
 } from "@/features/bus/lib/bus-route-types";
 export type {
-  BusImportResult,
   BusStaticCampus,
   BusStaticPayload,
   BusStaticRoute,
   BusStaticRouteSchedule,
-} from "@/features/bus/lib/bus-static-import-types";
+} from "@/features/bus/lib/bus-static-types";
 export type {
   BusCampusSummary,
   BusLocale,

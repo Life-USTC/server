@@ -725,9 +725,6 @@ const AUDIT_ACTIONS = new Set([
   "account_sign_in",
   "account_sign_out",
   "account_unlink",
-  "admin_bus_import",
-  "admin_bus_version_activate",
-  "admin_bus_version_delete",
   "admin_comment_moderate",
   "admin_description_moderate",
   "admin_oauth_client_create",
@@ -754,7 +751,6 @@ const AUDIT_ACTIONS = new Set([
 ]);
 const AUDIT_TARGET_TYPES = new Set([
   "account",
-  "bus_schedule_version",
   "calendar_feed",
   "comment",
   "description",

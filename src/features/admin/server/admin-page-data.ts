@@ -1,4 +1,3 @@
-export { getAdminBusPage } from "@/features/admin/server/admin-bus-page-data";
 export { getAdminSummary } from "@/features/admin/server/admin-home-page-data";
 export { getAdminModerationPage } from "@/features/admin/server/admin-moderation-page-data";
 export { getAdminOAuthPage } from "@/features/admin/server/admin-oauth-page-data";
