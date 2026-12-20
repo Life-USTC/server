@@ -90,6 +90,30 @@ const viewer = $derived({
 const personalReady = $derived(!personalLoading && !personalFailed);
 const showPersonalStatus = $derived(personalReady && viewer.signedIn === true);
 
+// On narrow screens the viewer's homework appears above the public facts.
+// Measure immediately before that update so a reader who moved on stays put.
+async function finishPersonalLoad() {
+  const overview =
+    document.querySelector<HTMLDetailsElement>("#overview[open]");
+  const shell = overview?.closest<HTMLElement>("[data-shell-scroll-container]");
+  const before = overview?.getBoundingClientRect();
+  personalLoading = false;
+  if (
+    !overview ||
+    !shell ||
+    !before ||
+    getComputedStyle(shell).overflowY !== "auto"
+  )
+    return;
+
+  const viewport = shell.getBoundingClientRect();
+  if (before.bottom <= viewport.top || before.top >= viewport.bottom) return;
+  await tick();
+  if (overview.isConnected && overview.open) {
+    shell.scrollTop += overview.getBoundingClientRect().top - before.top;
+  }
+}
+
 async function loadPersonalData() {
   if ($shellViewer.status !== "ready") {
     personalFailed = $shellViewer.status === "error";
@@ -120,7 +144,7 @@ async function loadPersonalData() {
   } catch {
     if (!controller.signal.aborted) personalFailed = true;
   } finally {
-    if (!controller.signal.aborted) personalLoading = false;
+    if (!controller.signal.aborted) await finishPersonalLoad();
   }
 }
 

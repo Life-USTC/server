@@ -64,6 +64,51 @@ test("section introduction keeps its context readable beside or below the course
   ).toBe(true);
 });
 
+test("section facts opened before hydration stay open only for this section", async ({
+  page,
+}) => {
+  const startup = Promise.withResolvers<void>();
+  await page.route("**/_app/immutable/entry/start.*.js", async (route) => {
+    await startup.promise;
+    await route.continue();
+  });
+  const more = page.getByText("更多班级信息", { exact: true });
+  const hours = page.getByText("总学时", { exact: true });
+  const top = () => more.evaluate((el) => el.getBoundingClientRect().top);
+  let openedAt: number;
+  try {
+    await page.goto("/catalog/sections/9902001", { waitUntil: "commit" });
+    await page.evaluate(() => document.fonts.ready);
+    await more.focus();
+    await page.keyboard.press("Enter");
+    await expect(hours).toBeVisible();
+    openedAt = await top();
+  } finally {
+    startup.resolve();
+  }
+
+  await expect(page.locator("[data-detail-scroll-container]")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+  await expect(hours).toBeVisible();
+  await expect(more).toBeInViewport();
+  expect(Math.abs((await top()) - openedAt)).toBeLessThanOrEqual(1);
+  await expect(more).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(hours).toBeHidden();
+  await more.click();
+  await expect(hours).toBeVisible();
+
+  await page
+    .getByRole("complementary", { name: "班级信息" })
+    .getByRole("link", { name: /^2025年秋季学期/ })
+    .click();
+  await expect(page).toHaveURL(/\/catalog\/sections\/9902005$/);
+  await expect(more).toBeVisible();
+  await expect(hours).toBeHidden();
+});
+
 test("section materials show the textbook ISBN and reference under the introduction", async ({
   page,
 }) => {
