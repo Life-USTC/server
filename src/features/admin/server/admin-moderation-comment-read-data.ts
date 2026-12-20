@@ -1,23 +1,16 @@
 import type { Prisma } from "@/generated/prisma/client";
-import { withUserDbContext } from "@/lib/db/prisma";
-import {
-  auditCommentIdentityRead,
-  requireCommentIdentityModerator,
-} from "./admin-comment-identity-read";
+import { readModerationComments } from "./admin-comment-identity-read";
+import { newestFirst } from "./admin-moderation-order";
 
-export async function listModerationComments({
-  commentWhere,
-  pageSize,
-  adminUserId,
-}: {
-  commentWhere: Prisma.CommentWhereInput;
-  pageSize: number;
-  adminUserId: string;
-}) {
-  return withUserDbContext(adminUserId, async (tx) => {
-    await requireCommentIdentityModerator(tx, adminUserId);
-    const comments = await tx.comment.findMany({
-      where: commentWhere,
+export function listModerationComments(
+  tx: Prisma.TransactionClient,
+  adminUserId: string,
+  where: Prisma.CommentWhereInput,
+  take: number,
+) {
+  return readModerationComments(tx, adminUserId, "web", () =>
+    tx.comment.findMany({
+      where,
       select: {
         id: true,
         body: true,
@@ -57,15 +50,8 @@ export async function listModerationComments({
           },
         },
       },
-      orderBy: { createdAt: "desc" },
-      take: pageSize,
-    });
-    await auditCommentIdentityRead({
-      adminUserId,
-      channel: "web",
-      client: tx,
-      comments,
-    });
-    return comments;
-  });
+      orderBy: newestFirst,
+      take,
+    }),
+  );
 }

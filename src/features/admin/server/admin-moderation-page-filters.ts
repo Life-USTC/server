@@ -1,20 +1,12 @@
 import type { AdminCommentStatusFilter } from "@/features/admin/lib/admin-moderation-filters";
+import { moderationTabs } from "@/features/admin/lib/moderation-display-types";
 import type { CommentStatus, Prisma } from "@/generated/prisma/client";
+import { activeSuspensionWhere } from "@/lib/auth/active-suspension";
 import { ilike } from "@/lib/query-filter-helpers";
-
-const MODERATION_TABS = new Set([
-  "comments",
-  "descriptions",
-  "homeworks",
-  "suspensions",
-]);
-type ModerationTab = "comments" | "descriptions" | "homeworks" | "suspensions";
 
 export function getModerationFilters(url: URL) {
   const tabParam = url.searchParams.get("tab") ?? "comments";
-  const tab = (
-    MODERATION_TABS.has(tabParam) ? tabParam : "comments"
-  ) as ModerationTab;
+  const tab = moderationTabs.find((value) => value === tabParam) ?? "comments";
   const descriptionContentParam =
     url.searchParams.get("descriptionContent") ?? "withContent";
   const descriptionTargetParam =
@@ -39,10 +31,7 @@ export function buildCommentWhere(
     return {
       user: {
         suspensions: {
-          some: {
-            liftedAt: null,
-            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-          },
+          some: activeSuspensionWhere(new Date()),
         },
       },
     };

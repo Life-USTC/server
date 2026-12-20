@@ -1,4 +1,5 @@
 import type { Snippet } from "svelte";
+import type { ModerationTab } from "@/features/admin/lib/moderation-display-types";
 import type { SubmitFunction } from "$app/forms";
 import type {
   AdminModerationComment,
@@ -11,11 +12,7 @@ import type {
   AdminModerationDescriptionOption,
 } from "./admin-moderation-description-types";
 
-export type AdminModerationTab =
-  | "comments"
-  | "descriptions"
-  | "homeworks"
-  | "suspensions";
+export type AdminModerationTab = ModerationTab;
 
 export type AdminModerationCopy = AdminModerationCommentsCopy &
   AdminModerationDescriptionCopy & {

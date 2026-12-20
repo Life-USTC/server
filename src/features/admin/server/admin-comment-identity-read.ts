@@ -1,40 +1,29 @@
 import { error } from "@sveltejs/kit";
 import type { Prisma } from "@/generated/prisma/client";
 import { writeAuditLogs } from "@/lib/audit/write-audit-log";
+import { activeSuspensionWhere } from "@/lib/auth/active-suspension";
 
-export async function requireCommentIdentityModerator(
-  client: Prisma.TransactionClient,
+export async function readModerationComments<
+  T extends { id: string; isAnonymous: boolean },
+>(
+  tx: Prisma.TransactionClient,
   adminUserId: string,
+  channel: "web" | "rest",
+  load: () => Promise<T[]>,
 ) {
-  const now = new Date();
-  const user = await client.user.findUnique({
-    where: { id: adminUserId },
-    select: { isAdmin: true },
-  });
-  const suspension = await client.userSuspension.findFirst({
+  const moderator = await tx.user.findFirst({
     where: {
-      userId: adminUserId,
-      liftedAt: null,
-      OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      id: adminUserId,
+      isAdmin: true,
+      suspensions: { none: activeSuspensionWhere(new Date()) },
     },
     select: { id: true },
   });
-  if (!user?.isAdmin || suspension) error(403, "Forbidden");
-}
+  if (!moderator) error(403, "Forbidden");
 
-export async function auditCommentIdentityRead({
-  adminUserId,
-  channel,
-  client,
-  comments,
-}: {
-  adminUserId: string;
-  channel: "web" | "rest";
-  client: Prisma.TransactionClient;
-  comments: { id: string; isAnonymous: boolean }[];
-}) {
-  // The transaction must commit this record before any identity leaves the service.
-  // Record the inspected comment, never its anonymous author's identity fields.
+  const comments = await load();
+  // The same transaction must commit the audit before identities can leave
+  // the service. Only the comment ID belongs in the audit target.
   await writeAuditLogs(
     comments
       .filter((comment) => comment.isAnonymous)
@@ -45,6 +34,7 @@ export async function auditCommentIdentityRead({
         targetType: "comment",
         targetId: comment.id,
       })),
-    client,
+    tx,
   );
+  return comments;
 }
