@@ -1,0 +1,125 @@
+import type { PublicationObjectKind } from "@/generated/prisma/enums";
+
+const office = "application/vnd.openxmlformats-officedocument.";
+const extensions = new Map([
+  ["application/pdf", ".pdf"],
+  ["text/plain", ".txt"],
+  ["image/jpeg", ".jpg"],
+  ["image/png", ".png"],
+  ["image/webp", ".webp"],
+  ["image/gif", ".gif"],
+  ["video/mp4", ".mp4"],
+  ["audio/mpeg", ".mp3"],
+  ["application/msword", ".doc"],
+  ["application/vnd.ms-excel", ".xls"],
+  ["application/vnd.ms-powerpoint", ".ppt"],
+  [`${office}wordprocessingml.document`, ".docx"],
+  [`${office}spreadsheetml.sheet`, ".xlsx"],
+  [`${office}presentationml.presentation`, ".pptx"],
+  ["application/rtf", ".rtf"],
+  ["application/zip", ".zip"],
+]);
+
+const legacyLabels = new Set([
+  "text/plain",
+  "application/octet-stream",
+  "application/pdf",
+  "application/msword",
+  "application/vnd.ms-excel",
+  "application/vnd.ms-powerpoint",
+]);
+
+const zipHeader = "PK\x03\x04";
+
+function officeExtension(data: string, fallback: string) {
+  // Match names in ZIP local headers. A substring in compressed data or an
+  // arbitrary ZIP is not enough to select an Office application.
+  const formats = new Set<string>();
+  let packaged = false;
+  for (
+    let i = 0;
+    i >= 0 && i + 30 <= data.length;
+    i = data.indexOf(zipHeader, i + 30)
+  ) {
+    const length = data.charCodeAt(i + 26) | (data.charCodeAt(i + 27) << 8);
+    if (i + 30 + length > data.length) break;
+    const name = data.slice(i + 30, i + 30 + length);
+    if (name === "[Content_Types].xml" || name.startsWith("docProps/")) {
+      packaged = true;
+    }
+    if (name.startsWith("word/")) formats.add(".docx");
+    if (name.startsWith("xl/")) formats.add(".xlsx");
+    if (name.startsWith("ppt/")) formats.add(".pptx");
+  }
+  const [format] = formats;
+  if (formats.size === 1 && (packaged || format === `${fallback}x`)) {
+    return format;
+  }
+  return fallback;
+}
+
+// Keep the canonical Content-Type. Only the generated suffix can be refined.
+function documentExtension(bytes: Uint8Array, fallback: string) {
+  // Preserve byte offsets even if the binary prefix contains a UTF-8 sequence.
+  const data = String.fromCharCode(...bytes);
+  if (data.startsWith(zipHeader)) return officeExtension(data, fallback);
+  if (data.startsWith("{\\rtf1")) return ".rtf";
+  // A compound file header and a Word file information block in sector zero.
+  if (
+    data.startsWith("\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1") &&
+    data.startsWith("\xfe\xff\x09\x00", 28) &&
+    data.startsWith("\xec\xa5", 512)
+  ) {
+    return ".doc";
+  }
+  if (data.startsWith("ftypisom", 4)) {
+    const size = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0);
+    if (size >= 20 && size <= data.length && size % 4 === 0) {
+      for (let i = 16; i < size; i += 4) {
+        if (data.startsWith("avc1", i)) return ".mp4";
+      }
+    }
+  }
+  return fallback;
+}
+
+async function prefix(stream: ReadableStream<Uint8Array>) {
+  const bytes = new Uint8Array(8192);
+  const reader = stream.getReader();
+  let used = 0;
+  try {
+    while (used < bytes.length) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      const part = chunk.value.subarray(0, bytes.length - used);
+      bytes.set(part, used);
+      used += part.length;
+    }
+  } finally {
+    // Cancelling a tee branch settles only after the response branch closes.
+    // Waiting for it here would prevent the first response byte from leaving.
+    void reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+  return bytes.subarray(0, used);
+}
+
+export async function publicationDownload(
+  kind: PublicationObjectKind,
+  sha256: string,
+  contentType: string,
+  stream: ReadableStream<Uint8Array>,
+) {
+  if (kind === "media" && /^(image|audio|video)\//.test(contentType)) {
+    return { body: stream, disposition: "inline" };
+  }
+  let body = stream;
+  let extension = extensions.get(contentType) ?? "";
+  if (kind === "asset" && legacyLabels.has(contentType)) {
+    const [probe, download] = stream.tee();
+    body = download;
+    extension = documentExtension(await prefix(probe), extension);
+  }
+  const name = `publication-${kind}-${sha256.slice(0, 16)}${extension}`;
+  return { body, disposition: `attachment; filename="${name}"` };
+}
