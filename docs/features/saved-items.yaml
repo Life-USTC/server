@@ -33,6 +33,7 @@ requirements:
     when: A reader filters by type or searches titles, codes and related labels.
     then:
     - Visible results use current public labels, descending saved time and a deterministic tie breaker. Counts and entries share a snapshot.
+    - Search matches literal text without regard to case. A section appears once even when several teachers match. A type filter limits the lookup to the selected directory.
     - A new save requires an existing target. Withdrawn articles are absent from search and state and can still be removed by ID.
     - No operation converts legacy memberships, follows or pins to bookmarks.
 capabilities:

@@ -1,15 +1,24 @@
-import { publicPublicationWhere } from "@/features/publications/server/publication-public-read-service";
+import {
+  publicPublicationWhere,
+  publicPublicationWhereSql,
+} from "@/features/publications/server/publication-public-read-service";
 import { getRoomMapForValidatedCode } from "@/features/rooms/server/room-map-service";
 import { Prisma } from "@/generated/prisma/client";
-import { withUserDbContext, withUserDbReadSnapshot } from "@/lib/db/prisma";
-import { querySnapshotPage } from "@/lib/query-pagination";
+import { withUserDbContext } from "@/lib/db/prisma";
+import {
+  buildSqlPageResponse,
+  countedPageSql,
+  type PageRow,
+} from "@/lib/db/sql-page";
+import { containsSql, escapeLikePattern } from "@/lib/db/sql-table-filter";
+import { normalizePagination } from "@/lib/pagination";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 import {
   type SavedItemType,
   type SavedTarget,
   savedTargetPath,
 } from "../lib/saved-target";
-import type { SavedItemQuery } from "./schema";
+import { type SavedItemQuery, savedItemType } from "./schema";
 
 const targetColumns = {
   section: "sectionJwId",
@@ -112,151 +121,157 @@ export async function setSavedItem(
   }
 }
 
-const name = { nameCn: true, nameEn: true } as const;
-const select = {
-  savedAt: true,
-  section: {
-    select: {
-      jwId: true,
-      code: true,
-      semester: { select: { nameCn: true } },
-      course: { select: name },
-      teachers: { select: name, orderBy: { id: "asc" } },
-    },
-  },
-  course: { select: { jwId: true, code: true, ...name } },
-  teacher: { select: { id: true, ...name, department: { select: name } } },
-  event: { select: { youngId: true, name: true, organizer: true } },
-  publication: {
-    select: {
-      id: true,
-      title: true,
-      currentRevision: { select: { title: true } },
-      source: { select: { name: true } },
-    },
-  },
-  roomCode: true,
-} satisfies Prisma.SavedItemSelect;
+type SavedRow = {
+  id: string;
+  savedAt: Date;
+  type: SavedItemType;
+  publicId: string;
+  title: string;
+  subtitle: string | null;
+};
 
-type SavedRow = Prisma.SavedItemGetPayload<{ select: typeof select }>;
-function summarize(row: SavedRow, english: boolean) {
-  const label = (v: { nameCn: string; nameEn: string | null }) =>
-    (english && v.nameEn) || v.nameCn;
-  function item(
-    type: SavedItemType,
-    publicId: number | string,
-    title: string,
-    subtitle?: string | null,
-  ) {
-    const target = { type, id: String(publicId) };
-    return {
-      ...target,
-      title,
-      subtitle: subtitle || null,
-      path: savedTargetPath(target),
-      savedAt: formatShanghaiTimestamp(row.savedAt),
-    };
-  }
-  const { section, course, teacher, event, publication, roomCode } = row;
-  if (section)
-    return item(
-      "section",
-      section.jwId,
-      label(section.course),
-      [
-        section.code,
-        section.teachers.map(label).join(", "),
-        section.semester?.nameCn,
-      ]
-        .filter(Boolean)
-        .join(" · "),
-    );
-  if (course) return item("course", course.jwId, label(course), course.code);
-  if (teacher)
-    return item(
-      "teacher",
-      teacher.id,
-      label(teacher),
-      teacher.department && label(teacher.department),
-    );
-  if (event) return item("event", event.youngId, event.name, event.organizer);
-  if (publication?.currentRevision)
-    return item(
-      "publication",
-      publication.id,
-      publication.currentRevision.title ?? publication.title,
-      publication.source.name,
-    );
-  if (roomCode) return item("room", roomCode, roomCode);
-  throw new Error("Saved item without a visible target");
-}
-
-function matching(search: string): Prisma.SavedItemWhereInput {
-  const text = {
-    contains: search.replace(/[\\%_]/g, "\\$&"),
-    mode: "insensitive",
-  } as const;
-  const named = { OR: [{ nameCn: text }, { nameEn: text }] };
-  const course = { OR: [...named.OR, { code: text }] };
-  return {
-    OR: [
-      {
-        section: {
-          is: {
-            OR: [
-              { code: text },
-              { course },
-              { teachers: { some: named } },
-              { semester: { nameCn: text } },
-            ],
-          },
-        },
-      },
-      { course: { is: course } },
-      { teacher: { is: { OR: [...named.OR, { department: named }] } } },
-      { event: { is: { OR: [{ name: text }, { organizer: text }] } } },
-      {
-        publication: {
-          is: {
-            OR: [
-              { title: text },
-              { currentRevision: { title: text } },
-              { source: { name: text } },
-            ],
-          },
-        },
-      },
-      { roomCode: text },
-    ],
+// Each directory defines the joins, search fields and labels for a
+// bookmark (b). Only fixed aliases and target columns become SQL identifiers.
+function savedItemTargets(english: boolean, search?: string) {
+  const label = (alias: "sc" | "c" | "t" | "d" | "instructor") => {
+    const table = Prisma.raw(alias);
+    return english
+      ? Prisma.sql`COALESCE(NULLIF(${table}."nameEn", ''), ${table}."nameCn")`
+      : Prisma.sql`${table}."nameCn"`;
   };
+  const literal = escapeLikePattern(search ?? "");
+  const any = (...fields: Prisma.Sql[]) =>
+    Prisma.join(
+      fields.map((field) => containsSql(field, literal)),
+      " OR ",
+    );
+  const course = (name: "c" | "sc") => {
+    const alias = Prisma.raw(name);
+    return any(
+      Prisma.sql`${alias}.code`,
+      Prisma.sql`${alias}."nameCn"`,
+      Prisma.sql`${alias}."nameEn"`,
+    );
+  };
+  const teachers = Prisma.sql`
+    FROM "_SectionTeachers" st JOIN "Teacher" instructor ON instructor.id = st."B"
+    WHERE st."A" = sec.id`;
+
+  return {
+    section: {
+      joins: Prisma.sql`LEFT JOIN "Section" sec ON sec."jwId" = b."sectionJwId"
+        LEFT JOIN "Course" sc ON sc.id = sec."courseId"
+        LEFT JOIN "Semester" sem ON sem.id = sec."semesterId"`,
+      matches: Prisma.sql`${course("sc")} OR ${any(Prisma.sql`sec.code`, Prisma.sql`sem."nameCn"`)}
+        OR EXISTS (SELECT 1 ${teachers}
+          AND (${any(Prisma.sql`instructor."nameCn"`, Prisma.sql`instructor."nameEn"`)}))`,
+      labels: Prisma.sql`${label("sc")} AS title, concat_ws(' · ', NULLIF(sec.code, ''),
+        NULLIF((SELECT string_agg(${label("instructor")}, ', ' ORDER BY instructor.id)
+          ${teachers}), ''), NULLIF(sem."nameCn", '')) AS subtitle`,
+    },
+    course: {
+      joins: Prisma.sql`LEFT JOIN "Course" c ON c."jwId" = b."courseJwId"`,
+      matches: course("c"),
+      labels: Prisma.sql`${label("c")} AS title, c.code AS subtitle`,
+    },
+    teacher: {
+      joins: Prisma.sql`LEFT JOIN "Teacher" t ON t.id = b."teacherId"
+        LEFT JOIN "Department" d ON d.id = t."departmentId"`,
+      matches: any(
+        Prisma.sql`t."nameCn"`,
+        Prisma.sql`t."nameEn"`,
+        Prisma.sql`d."nameCn"`,
+        Prisma.sql`d."nameEn"`,
+      ),
+      labels: Prisma.sql`${label("t")} AS title, ${label("d")} AS subtitle`,
+    },
+    event: {
+      joins: Prisma.sql`LEFT JOIN "YoungEvent" e ON e."youngId" = b."eventYoungId"`,
+      matches: any(Prisma.sql`e.name`, Prisma.sql`e.organizer`),
+      labels: Prisma.sql`e.name AS title, e.organizer AS subtitle`,
+    },
+    publication: {
+      joins: Prisma.sql`LEFT JOIN "Publication" p ON p.id = b."publicationId"
+        LEFT JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
+        LEFT JOIN "PublicationSource" s ON s.id = p."sourceId"`,
+      matches: any(
+        Prisma.sql`p.title`,
+        Prisma.sql`cr.title`,
+        Prisma.sql`s.name`,
+      ),
+      labels: Prisma.sql`COALESCE(cr.title, p.title) AS title, s.name AS subtitle`,
+    },
+    room: {
+      joins: Prisma.empty,
+      matches: any(Prisma.sql`b."roomCode"`),
+      labels: Prisma.sql`b."roomCode" AS title, NULL::text AS subtitle`,
+    },
+  } satisfies Record<
+    SavedItemType,
+    { joins: Prisma.Sql; matches: Prisma.Sql; labels: Prisma.Sql }
+  >;
 }
+
+const orderBy = Prisma.sql`p."savedAt" DESC, p.id`;
 
 export function listSavedItems(
   userId: string,
   input: SavedItemQuery,
   locale = "zh-cn",
 ) {
-  const where: Prisma.SavedItemWhereInput = {
-    userId,
-    ...(input.type ? { [targetColumns[input.type]]: { not: null } } : {}),
-    AND: [visible(), ...(input.search ? [matching(input.search)] : [])],
-  };
-  return withUserDbReadSnapshot(userId, async (tx) => {
-    const page = await querySnapshotPage(
-      input,
-      (skip, take) =>
-        tx.savedItem.findMany({
-          where,
-          select,
-          orderBy: [{ savedAt: "desc" }, { id: "asc" }],
-          skip,
-          take,
-        }),
-      () => tx.savedItem.count({ where }),
-    );
-    return {
-      ...page,
-      data: page.data.map((row) => summarize(row, locale === "en-us")),
-    };
+  const page = normalizePagination(input);
+  const targets = savedItemTargets(locale === "en-us", input.search);
+  const types = input.type ? [input.type] : savedItemType.options;
+  const key = (type: SavedItemType) => Prisma.raw(`b."${targetColumns[type]}"`);
+  const checkArticles = types.includes("publication");
+
+  // Only unique keys are joined before paging. A teacher match uses
+  // EXISTS so several instructors still yield one section.
+  const joins = input.search
+    ? Prisma.join(
+        types.map((type) => targets[type].joins),
+        " ",
+      )
+    : checkArticles
+      ? targets.publication.joins
+      : Prisma.empty;
+  const filter = input.type
+    ? Prisma.sql`AND ${key(input.type)} IS NOT NULL`
+    : Prisma.empty;
+  const visible = checkArticles
+    ? Prisma.sql`AND (b."publicationId" IS NULL OR (${publicPublicationWhereSql()}))`
+    : Prisma.empty;
+  const match = input.search
+    ? Prisma.sql`AND (${Prisma.join(
+        types.map((type) => targets[type].matches),
+        " OR ",
+      )})`
+    : Prisma.empty;
+  const eligible = Prisma.sql`SELECT b.* FROM "SavedItem" b ${joins}
+    WHERE b."userId" = ${userId} ${filter} ${visible} ${match}`;
+
+  // Exactly one target per bookmark makes these branches disjoint.
+  const details = types.map((type) => {
+    const { joins, labels } = targets[type];
+    return Prisma.sql`SELECT b.id, b."savedAt", ${type}::text AS type, ${key(type)}::text AS "publicId", ${labels}
+      FROM page_rows b ${joins} WHERE ${key(type)} IS NOT NULL`;
+  });
+  return withUserDbContext(userId, async (tx) => {
+    const rows = await tx.$queryRaw<PageRow<SavedRow>[]>`
+      ${countedPageSql(eligible, orderBy, page)}
+      SELECT page_total.total, p.*
+      FROM page_total LEFT JOIN (${Prisma.join(details, " UNION ALL ")}) p ON true
+      ORDER BY ${orderBy}
+    `;
+    return buildSqlPageResponse(rows, "id", page, (row) => {
+      const target = { type: row.type, id: row.publicId };
+      return {
+        ...target,
+        title: row.title,
+        subtitle: row.subtitle || null,
+        path: savedTargetPath(target),
+        savedAt: formatShanghaiTimestamp(row.savedAt),
+      };
+    });
   });
 }

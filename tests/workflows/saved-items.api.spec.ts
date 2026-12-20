@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import {
   Client as McpClient,
   StreamableHTTPClientTransport,
@@ -170,6 +170,97 @@ test("bookmarks are private, idempotent, searchable and independent of class and
   }
 });
 
+test("tied bookmarks count a section once and search only the selected directory", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing disposable database");
+  const signed = await request.post("/api/auth/sign-in/email", login);
+  await expect(signed).toBeOK();
+  const owner = (await signed.json()).user.id;
+  const db = new Client({ connectionString });
+  const prefix = randomUUID();
+  const code = "LAB_50%\\A";
+  const section = randomInt(100_000_000, 200_000_000);
+  const jwId = section + 1;
+  await db.connect();
+  try {
+    await db.query(
+      `INSERT INTO "Section" (id, "jwId", code, "courseId")
+       SELECT $1, $2, $3, id FROM "Course" WHERE "jwId"=9901002`,
+      [section, jwId, code],
+    );
+    await db.query(
+      'INSERT INTO "_SectionTeachers" ("A","B") VALUES ($1,2),($1,1)',
+      [section],
+    );
+    await db.query(
+      `INSERT INTO "SavedItem" (id, "userId", "courseJwId", "sectionJwId")
+       VALUES ($1,$3,9901002,NULL),($2,$3,NULL,$4)`,
+      [`${prefix}b`, `${prefix}a`, owner, jwId],
+    );
+
+    const first = await request.get(listing, {
+      params: { pageSize: 1 },
+      headers: { "accept-language": "en-US" },
+    });
+    expect(await first.json()).toMatchObject({
+      data: [
+        {
+          type: "section",
+          id: String(jwId),
+          title: "Introduction to Astrophysics",
+          subtitle: `${code} · Lin Jingqiang, Wang Wei`,
+          path: `/catalog/sections/${jwId}`,
+        },
+      ],
+      pagination: { page: 1, pageSize: 1, total: 2, totalPages: 2 },
+    });
+    const second = await request.get(listing, {
+      params: { pageSize: 1, page: 2 },
+    });
+    expect(await second.json()).toMatchObject({
+      data: [{ type: "course", id: "9901002", title: "天体物理概观" }],
+      pagination: { page: 2, total: 2 },
+    });
+    for (const search of ["%", "_", "\\", "nG"]) {
+      const page = await request.get(listing, {
+        params: { search, pageSize: 1 },
+      });
+      expect(await page.json()).toMatchObject({
+        data: [{ type: "section", id: String(jwId) }],
+        pagination: { total: 1, totalPages: 1 },
+      });
+    }
+    // A section lookup can finish while the other directories are locked.
+    await db.query("BEGIN");
+    try {
+      await db.query(
+        'LOCK TABLE "Publication", "YoungEvent" IN ACCESS EXCLUSIVE MODE',
+      );
+      const past = await request.get(listing, {
+        params: { type: "section", search: "nG", page: 2, pageSize: 1 },
+        timeout: 10_000,
+      });
+      expect(await past.json()).toEqual({
+        data: [],
+        pagination: { page: 2, pageSize: 1, total: 1, totalPages: 1 },
+      });
+    } finally {
+      await db.query("ROLLBACK");
+    }
+  } finally {
+    await db.query('DELETE FROM "SavedItem" WHERE id=ANY($1)', [
+      [`${prefix}a`, `${prefix}b`],
+    ]);
+    await db.query('DELETE FROM "Section" WHERE id=$1 AND "jwId"=$2', [
+      section,
+      jwId,
+    ]);
+    await db.end();
+  }
+});
+
 test("a retracted article immediately leaves bookmark results and can still be removed", async ({
   request,
 }) => {
@@ -231,6 +322,30 @@ test("a retracted article immediately leaves bookmark results and can still be r
         path: `/news/${publicationId}`,
       },
     ]);
+    // Search can match the original title, but the label and visibility
+    // must come from the current public revision.
+    const revision = `UPDATE "PublicationRevision"
+      SET title='New semester', "isTombstone"=$2 WHERE "publicationId"=$1`;
+    await db.query(revision, [publicationId, false]);
+    const original = await request.get(listing, {
+      params: { search: "Academic" },
+    });
+    expect(await original.json()).toMatchObject({
+      data: [
+        { id: publicationId, title: "New semester", subtitle: "Public office" },
+      ],
+      pagination: { total: 1 },
+    });
+    await db.query(revision, [publicationId, true]);
+    const withdrawn = await request.get(listing, {
+      params: { search: "New semester", pageSize: 1 },
+    });
+    expect(await withdrawn.json()).toMatchObject({
+      data: [],
+      pagination: { total: 0 },
+    });
+    expect((await (await request.get(target)).json()).saved).toBe(false);
+    await db.query(revision, [publicationId, false]);
     await db.query('UPDATE "Publication" SET "deletedAt"=now() WHERE id=$1', [
       publicationId,
     ]);
