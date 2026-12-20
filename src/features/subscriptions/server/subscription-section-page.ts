@@ -3,8 +3,13 @@ import { restoreSectionDates } from "@/features/catalog/server/section-course-sq
 import { Prisma } from "@/generated/prisma/client";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { withUserDbContext } from "@/lib/db/prisma";
-import { countedPageSql, type PageRow } from "@/lib/db/sql-page";
-import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
+import {
+  buildSqlPageResponse,
+  countedPageSql,
+  mapSqlPage,
+  type PageRow,
+} from "@/lib/db/sql-page";
+import { normalizePagination } from "@/lib/pagination";
 import type { SubscriptionKind } from "../lib/subscription-kind";
 import {
   pageSectionsSql,
@@ -79,13 +84,7 @@ async function membershipPage<T>(
       ${membershipDetailsSql(includeTeachers)}
     `,
   );
-  const data = rows.flatMap((row) => (row.kind === null ? [] : [project(row)]));
-  return buildPaginatedResponse(
-    data,
-    page.page,
-    page.pageSize,
-    Number(rows[0].total),
-  );
+  return buildSqlPageResponse(rows, "kind", page, project);
 }
 
 export function listSubscribedMembershipPage(
@@ -133,11 +132,14 @@ export async function readCalendarMemberships(userId: string, today?: string) {
     `,
   );
   if (!rows.length) return null;
+  const { data: sections, total: sectionCount } = mapSqlPage(
+    rows,
+    "kind",
+    calendarMembership,
+  );
   return {
-    sectionCount: Number(rows[0].total),
+    sectionCount,
     currentSemesterSectionCount: Number(rows[0].currentTotal),
-    sections: rows.flatMap((row) =>
-      row.kind === null ? [] : [calendarMembership(row)],
-    ),
+    sections,
   };
 }

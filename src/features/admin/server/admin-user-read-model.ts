@@ -1,7 +1,12 @@
 import { Prisma, type UserSuspension } from "@/generated/prisma/client";
 import { activeSuspensionSql } from "@/lib/auth/active-suspension";
 import { prisma } from "@/lib/db/prisma";
-import { countedPageSql, type PageRow, selectPageSql } from "@/lib/db/sql-page";
+import {
+  countedPageSql,
+  mapSqlPage,
+  type PageRow,
+  selectPageSql,
+} from "@/lib/db/sql-page";
 import { containsSql, dateTableFilterSql } from "@/lib/db/sql-table-filter";
 import { tableFilterChoices } from "@/lib/table-filter-query";
 
@@ -29,10 +34,9 @@ type UserSummary = Prisma.UserGetPayload<{
   select: typeof adminUserListSelect;
 }>;
 type Suspension = Pick<UserSuspension, "id" | "reason" | "expiresAt">;
-type UserRow = PageRow<
+type UserRow =
   | UserSummary
-  | (UserSummary & { suspensionId: string | null } & Omit<Suspension, "id">)
->;
+  | (UserSummary & { suspensionId: string | null } & Omit<Suspension, "id">);
 type UserListItem = UserSummary & { activeSuspension?: Suspension | null };
 
 const order = Prisma.sql`p."createdAt" DESC, p.id DESC`;
@@ -128,25 +132,23 @@ export async function listAdminUsers({
       ORDER BY ${order}
     `
     : selectPageSql(eligible, order, pagination);
-  const rows = await prisma.$queryRaw<UserRow[]>(sql);
-  return {
-    total: Number(rows[0].total),
-    users: rows.flatMap<UserListItem>((row) => {
-      if (row.id === null) return [];
-      const { total: _, ...data } = row;
-      if (!("suspensionId" in data)) return [data];
-      const { suspensionId, reason, expiresAt, ...user } = data;
-      return [
-        {
-          ...user,
-          activeSuspension:
-            suspensionId === null
-              ? null
-              : { id: suspensionId, reason, expiresAt },
-        },
-      ];
-    }),
-  };
+  const rows = await prisma.$queryRaw<PageRow<UserRow>[]>(sql);
+  const { data: users, total } = mapSqlPage(
+    rows,
+    "id",
+    (row: UserRow): UserListItem => {
+      if (!("suspensionId" in row)) return row;
+      const { suspensionId, reason, expiresAt, ...user } = row;
+      return {
+        ...user,
+        activeSuspension:
+          suspensionId === null
+            ? null
+            : { id: suspensionId, reason, expiresAt },
+      };
+    },
+  );
+  return { total, users };
 }
 
 export function getAdminUserListItem(id: string) {

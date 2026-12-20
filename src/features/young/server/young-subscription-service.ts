@@ -1,13 +1,14 @@
 import { scheduleInvalidateUserCalendarExportCache } from "@/features/calendar/server/calendar-export-invalidation";
 import { Prisma } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
-import { countedPageSql, type PageRow, selectPageSql } from "@/lib/db/sql-page";
-import { recordFavoriteChange } from "@/lib/metrics/account-activity-producer";
 import {
-  buildPaginatedResponse,
-  normalizePagination,
-  type PaginationInput,
-} from "@/lib/pagination";
+  buildSqlPageResponse,
+  countedPageSql,
+  type PageRow,
+  selectPageSql,
+} from "@/lib/db/sql-page";
+import { recordFavoriteChange } from "@/lib/metrics/account-activity-producer";
+import { normalizePagination, type PaginationInput } from "@/lib/pagination";
 import {
   canonicalYoungOrganizationSourceId,
   youngOrganizationSourceId,
@@ -135,26 +136,14 @@ export async function listYoungEventSubscriptions(
       ORDER BY ${orderBy}
     `,
   );
-  const data = rows.flatMap((row) =>
-    row.youngId === null
-      ? []
-      : [
-          {
-            youngId: row.youngId,
-            createdAt: row.subscribedAt,
-            remindSignup: row.remindSignup,
-            remindDeadline: row.remindDeadline,
-            remindStart: row.remindStart,
-            event: toYoungEventSummary(row),
-          },
-        ],
-  );
-  return buildPaginatedResponse(
-    data,
-    pagination.page,
-    pagination.pageSize,
-    Number(rows[0].total),
-  );
+  return buildSqlPageResponse(rows, "youngId", pagination, (row) => ({
+    youngId: row.youngId,
+    createdAt: row.subscribedAt,
+    remindSignup: row.remindSignup,
+    remindDeadline: row.remindDeadline,
+    remindStart: row.remindStart,
+    event: toYoungEventSummary(row),
+  }));
 }
 
 export async function getYoungEventSubscription(
@@ -266,16 +255,15 @@ export async function listYoungOrganizerSubscriptions(
     const rows = await tx.$queryRaw<
       PageRow<OrganizerFavorite, "organizerId">[]
     >(selectPageSql(organizerFavoritesSql(userId), favoriteOrder, pagination));
-    const data = rows.flatMap((row) => {
-      if (row.organizerId === null) return [];
-      const { organizerId, createdAt, name } = row;
-      return [{ organizerId, createdAt, organizer: { id: organizerId, name } }];
-    });
-    return buildPaginatedResponse(
-      data,
-      pagination.page,
-      pagination.pageSize,
-      Number(rows[0].total),
+    return buildSqlPageResponse(
+      rows,
+      "organizerId",
+      pagination,
+      ({ organizerId, createdAt, name }) => ({
+        organizerId,
+        createdAt,
+        organizer: { id: organizerId, name },
+      }),
     );
   });
 }

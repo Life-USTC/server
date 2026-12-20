@@ -1,7 +1,11 @@
 import { Prisma } from "@/generated/prisma/client";
 import { withUserDbReadSnapshot } from "@/lib/db/prisma";
-import { type PageRow, selectPageSql } from "@/lib/db/sql-page";
-import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
+import {
+  buildSqlPageResponse,
+  type PageRow,
+  selectPageSql,
+} from "@/lib/db/sql-page";
+import { normalizePagination } from "@/lib/pagination";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 import type { YoungEventRecord } from "./young-event-service";
 import {
@@ -82,32 +86,11 @@ export async function listTrackedEvents(
       ORDER BY ${eventOrder}
     `;
 
-    return buildPaginatedResponse(
-      rows.flatMap((row) => {
-        if (row.youngId === null) return [];
-        const {
-          youngId,
-          name,
-          startAt,
-          location,
-          organizerNames,
-          directFavorite,
-        } = row;
-        return [
-          {
-            youngId,
-            name,
-            startAt: startAt ? formatShanghaiTimestamp(startAt) : null,
-            location,
-            organizerNames: organizerNames.sort(),
-            directFavorite,
-          },
-        ];
-      }),
-      events.page,
-      events.pageSize,
-      Number(rows[0].total),
-    );
+    return buildSqlPageResponse(rows, "youngId", events, (row) => ({
+      ...row,
+      startAt: row.startAt ? formatShanghaiTimestamp(row.startAt) : null,
+      organizerNames: row.organizerNames.sort(),
+    }));
   });
 }
 
@@ -131,15 +114,11 @@ export async function listFollowedOrganizers(
       ORDER BY ${favoriteOrder}
     `;
 
-    return buildPaginatedResponse(
-      managed.flatMap((row) => {
-        if (row.organizerId === null) return [];
-        const { organizerId, name, hasDetail } = row;
-        return [{ organizerId, name, hasDetail }];
-      }),
-      organizers.page,
-      organizers.pageSize,
-      Number(managed[0].total),
+    return buildSqlPageResponse(
+      managed,
+      "organizerId",
+      organizers,
+      (row) => row,
     );
   });
 }

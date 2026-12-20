@@ -1,7 +1,7 @@
 import { Prisma } from "@/generated/prisma/client";
 import { getViewerContext } from "@/lib/auth/viewer-context";
 import { prisma } from "@/lib/db/prisma";
-import { countedPageSql, type PageRow } from "@/lib/db/sql-page";
+import { countedPageSql, mapSqlPage, type PageRow } from "@/lib/db/sql-page";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import {
   homeworkDescriptionJoin,
@@ -110,22 +110,16 @@ async function readSectionHomeworks(
     ORDER BY ${homeworkOrder}
   `,
   );
-  const data = rows.flatMap((row) => {
-    if (row.id === null) return [];
-    const { total: _, content, focused, ...homework } = row;
-    return [
-      {
-        item: homeworkItemResponse(homework),
-        content,
-        focused: focused && restoreHomeworkDetails(focused),
-      },
-    ];
-  });
-  return {
-    data,
-    total: Number(rows[0].total),
-    subscriptionKind: rows[0].subscriptionKind,
-  };
+  const result = mapSqlPage(
+    rows,
+    "id",
+    ({ content, focused, ...homework }: ListRow) => ({
+      item: homeworkItemResponse(homework),
+      content,
+      focused: focused && restoreHomeworkDetails(focused),
+    }),
+  );
+  return { ...result, subscriptionKind: rows[0].subscriptionKind };
 }
 
 export async function listSectionHomeworkItems(

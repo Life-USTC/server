@@ -6,7 +6,12 @@ import {
 import { Prisma } from "@/generated/prisma/client";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { subscribedScheduleEntrySchema } from "@/lib/api/schemas/schedule-response-schema-core";
-import { countedPageSql, type PageRow, type RowRange } from "@/lib/db/sql-page";
+import {
+  countedPageSql,
+  mapSqlPage,
+  type PageRow,
+  type RowRange,
+} from "@/lib/db/sql-page";
 import { toLocalizedNameDto } from "@/lib/localized-name";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
@@ -194,12 +199,10 @@ async function readSchedules<S extends AcademicScope>(
     ORDER BY ${orderBy}
   `,
   );
-  const data = rows.flatMap((row) => {
-    if (row.id === null) return [];
-    const { total: _, section, ...meeting } = row;
-    return [{ ...meeting, section: restoreSection(section, locale) }];
-  });
-  return { data, total: Number(rows[0].total) };
+  return mapSqlPage(rows, "id", ({ section, ...meeting }) => ({
+    ...meeting,
+    section: restoreSection(section, locale),
+  }));
 }
 
 export async function listCalendarSchedules({

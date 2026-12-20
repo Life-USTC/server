@@ -8,7 +8,7 @@ import type {
   YoungEvent,
 } from "@/generated/prisma/client";
 import { prisma, withUserDbReadSnapshot } from "@/lib/db/prisma";
-import { countedPageSql, type PageRow } from "@/lib/db/sql-page";
+import { countedPageSql, mapSqlPage, type PageRow } from "@/lib/db/sql-page";
 import { readModerationComments } from "./admin-comment-identity-read";
 import type { adminDescriptionInclude } from "./admin-description-projection";
 import {
@@ -80,13 +80,7 @@ async function moderationPage<T extends { id: string }>(
     ${joins}
     ORDER BY ${order}
   `;
-  const data = [];
-  for (const row of rows) {
-    if (row.id === null) continue;
-    const { total: _, ...item } = row;
-    data.push(item);
-  }
-  return { data, total: Number(rows[0].total) };
+  return mapSqlPage(rows, "id", (row) => row);
 }
 
 export function listAdminModerationComments(

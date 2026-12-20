@@ -1,5 +1,8 @@
 import { Prisma } from "@/generated/prisma/client";
-import type { normalizePagination } from "@/lib/pagination";
+import {
+  buildPaginatedResponse,
+  type normalizePagination,
+} from "@/lib/pagination";
 
 type Page = Pick<ReturnType<typeof normalizePagination>, "pageSize" | "skip">;
 export type RowRange = Page | { limit: number } | "all";
@@ -65,4 +68,38 @@ export function selectPageSql(
     LEFT JOIN page_rows p ON true
     ORDER BY ${orderBy}
   `;
+}
+
+/** Counted pages always return the total. The null key marks the one
+ * placeholder row for an empty page. Strip the bigint before projecting
+ * items so it can't leak into an API response via object spread. */
+export function mapSqlPage<
+  Key extends string,
+  Row extends Record<Key, number | string>,
+  Item,
+>(rows: readonly PageRow<Row, Key>[], key: Key, project: (row: Row) => Item) {
+  const isItem = (item: Record<string, unknown>): item is Row =>
+    item[key] != null;
+  const data: Item[] = [];
+  for (const { total: _, ...item } of rows) {
+    if (isItem(item)) data.push(project(item));
+  }
+  return { data, total: Number(rows[0].total) };
+}
+
+export function buildSqlPageResponse<
+  Key extends string,
+  Row extends Record<Key, number | string>,
+  Item,
+>(
+  rows: readonly PageRow<Row, Key>[],
+  key: Key,
+  {
+    page,
+    pageSize,
+  }: Pick<ReturnType<typeof normalizePagination>, "page" | "pageSize">,
+  project: (row: Row) => Item,
+) {
+  const { data, total } = mapSqlPage(rows, key, project);
+  return buildPaginatedResponse(data, page, pageSize, total);
 }
