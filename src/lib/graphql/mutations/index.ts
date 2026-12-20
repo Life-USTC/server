@@ -96,7 +96,8 @@ export const graphqlMutationTypeDefs = /* GraphQL */ `
     text: String!
     frequency: String!
     weekday: Int
-    timeOfDay: String!
+    timeOfDay: String
+    cronExpression: String
     timezone: String!
     endDate: String
     paused: Boolean!
@@ -106,7 +107,8 @@ export const graphqlMutationTypeDefs = /* GraphQL */ `
     text: String!
     frequency: String!
     weekday: Int
-    timeOfDay: String!
+    timeOfDay: String
+    cronExpression: String
     timezone: String!
     endDate: String
     paused: Boolean!

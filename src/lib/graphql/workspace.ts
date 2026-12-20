@@ -414,6 +414,7 @@ export const graphqlScopeTypeDefs = /* GraphQL */ `
     frequency: String!
     weekday: Int
     timeOfDay: String!
+    cronExpression: String
     timezone: String!
     endDate: String
     paused: Boolean!

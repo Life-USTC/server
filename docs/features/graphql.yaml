@@ -430,6 +430,8 @@ requirements:
       respectively. Keyword matches in the combined inbox additionally require keyword read access.
     - Versioned workspaceReminderCreate, workspaceReminderUpdate and workspaceReminderDelete and the
       Workspace.reminders list enforce notifications.personal-reminders with workspace.reminder grants.
+      Cron rules take cronExpression instead of a clock. They return the original five-field schedule,
+      the first selected daily clock, the rule time zone and the next eligible instant.
     - Workspace.notificationPreferences and workspaceNotificationPreferenceSet enforce notifications.channels
       with separate workspace.notification-preference read and write access.
     - Workspace.weatherReminders and workspaceWeatherRemindersSet enforce notifications.weather and use

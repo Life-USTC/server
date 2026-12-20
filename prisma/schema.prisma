@@ -2446,6 +2446,7 @@ model WorkspaceReminder {
   frequency   String
   weekday     Int?
   timeOfDay   String
+  cron        Json?
   timezone    String
   endDate     DateTime? @db.Date
   paused      Boolean @default(false)

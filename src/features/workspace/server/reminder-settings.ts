@@ -1,3 +1,4 @@
+import { parseReminderCron } from "@/features/workspace/lib/reminder-cron";
 import { lockYoungSubscriptionUser } from "@/features/young/server/young-subscription-service";
 import {
   type NotificationPreference,
@@ -114,11 +115,18 @@ export async function refreshPersonalReminders(
 type ReminderRow = Omit<WorkspaceReminder, "requestId" | "userId">;
 
 function rule(row: ReminderRow): Reminder {
+  const frequency = row.frequency;
+  if (frequency !== "daily" && frequency !== "weekly" && frequency !== "cron")
+    throw new Error("Unknown reminder frequency");
+  const expression = (row.cron as Prisma.JsonObject | null)?.expression;
+  if (frequency === "cron" && typeof expression !== "string")
+    throw new Error("Missing reminder expression");
   return {
     id: row.id,
     version: row.version,
     text: row.text,
-    frequency: row.frequency === "weekly" ? "weekly" : "daily",
+    frequency,
+    ...(typeof expression === "string" && { cronExpression: expression }),
     weekday: row.weekday,
     timeOfDay: row.timeOfDay,
     timezone: row.timezone,
@@ -131,6 +139,7 @@ function rule(row: ReminderRow): Reminder {
 export function listWorkspaceReminders(
   userId: string,
   input: PaginationInput = {},
+  includeCron = true,
 ) {
   const pagination = normalizePagination(input);
   return withUserDbContext(userId, async (tx) => {
@@ -138,8 +147,8 @@ export function listWorkspaceReminders(
     await refreshPersonalReminders(tx, new Date());
     const rows = await tx.$queryRaw<PageRow<ReminderRow>[]>(
       selectPageSql(
-        Prisma.sql`SELECT id, version, text, frequency, weekday, "timeOfDay", timezone, "endDate", paused, "nextAt"
-          FROM "WorkspaceReminder" WHERE "userId"=${userId}`,
+        Prisma.sql`SELECT id, version, text, frequency, weekday, "timeOfDay", timezone, "endDate", paused, "nextAt", cron
+          FROM "WorkspaceReminder" WHERE "userId"=${userId} ${includeCron ? Prisma.empty : Prisma.sql`AND cron IS NULL`}`,
         Prisma.sql`p.id`,
         pagination,
       ),
@@ -153,11 +162,13 @@ async function requireCurrentRule(
   userId: string,
   id: number,
   version: number,
+  includeCron: boolean,
 ) {
   const row = await tx.workspaceReminder.findUnique({
     where: { userId_id: { userId, id } },
   });
-  if (!row) throw new ReminderError(404, "Reminder not found");
+  if (!row || (!includeCron && row.cron !== null))
+    throw new ReminderError(404, "Reminder not found");
   if (row.version !== version)
     throw new ReminderError(409, "Reminder has changed");
   return row;
@@ -165,17 +176,41 @@ async function requireCurrentRule(
 
 type RuleWrite = ReminderDraft | (ReminderEdit & { id: number });
 
-export function saveWorkspaceReminder(userId: string, input: RuleWrite) {
-  const { text, frequency, weekday, timeOfDay, timezone, endDate, paused } =
-    input;
-  if ((frequency === "daily") !== (weekday === null))
+export function saveWorkspaceReminder(
+  userId: string,
+  input: RuleWrite,
+  includeCron = true,
+) {
+  const { text, frequency, weekday, timezone, endDate, paused } = input;
+  if ((frequency === "weekly") !== (weekday !== null))
     throw new ReminderError(400, "Only weekly reminders require a weekday");
+  const cron =
+    frequency === "cron" && includeCron
+      ? parseReminderCron(input.cronExpression ?? "")
+      : null;
+  if (frequency === "cron" ? !cron : input.cronExpression !== undefined)
+    throw new ReminderError(400, "Invalid five-field cron expression");
+  // Keep a clock for switching back to daily or weekly. The cron trigger
+  // uses every selected time in the compiled plan.
+  const timeOfDay = cron
+    ? [cron.hours[0], cron.minutes[0]]
+        .map((n) => String(n).padStart(2, "0"))
+        .join(":")
+    : input.timeOfDay;
+  if (!timeOfDay || (cron && input.timeOfDay && input.timeOfDay !== timeOfDay))
+    throw new ReminderError(400, "Invalid reminder time");
   if (endDate?.startsWith("0000-"))
     throw new ReminderError(400, "Invalid end date");
   return withUserDbContext(userId, async (tx) => {
     await lockYoungSubscriptionUser(tx, userId);
     if ("id" in input) {
-      await requireCurrentRule(tx, userId, input.id, input.version);
+      await requireCurrentRule(
+        tx,
+        userId,
+        input.id,
+        input.version,
+        includeCron,
+      );
     } else {
       const existing = await tx.workspaceReminder.findUnique({
         where: { userId_requestId: { userId, requestId: input.requestId } },
@@ -185,6 +220,7 @@ export function saveWorkspaceReminder(userId: string, input: RuleWrite) {
         if (
           result.text !== text ||
           result.frequency !== frequency ||
+          result.cronExpression !== cron?.expression ||
           result.weekday !== weekday ||
           result.timeOfDay !== timeOfDay ||
           result.timezone !== timezone ||
@@ -206,6 +242,7 @@ export function saveWorkspaceReminder(userId: string, input: RuleWrite) {
       frequency,
       weekday,
       timeOfDay,
+      cron: cron ?? Prisma.DbNull,
       timezone,
       endDate: endDate ? new Date(endDate) : null,
       paused,
@@ -229,10 +266,11 @@ export function deleteWorkspaceReminder(
   userId: string,
   id: number,
   version: number,
+  includeCron = true,
 ) {
   return withUserDbContext(userId, async (tx) => {
     await lockYoungSubscriptionUser(tx, userId);
-    await requireCurrentRule(tx, userId, id, version);
+    await requireCurrentRule(tx, userId, id, version, includeCron);
     await tx.workspaceReminder.delete({ where: { userId_id: { userId, id } } });
     return { id, success: true };
   });
