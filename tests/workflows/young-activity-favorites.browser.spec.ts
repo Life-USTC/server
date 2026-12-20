@@ -392,7 +392,9 @@ test("activity and organizer pages keep the same snapshot across a withdrawal", 
       manager.getByText("Superseded", { exact: true }),
     ).toBeVisible();
 
-    // Pause the in-flight read, then move both lists back onto one page.
+    // Stop background page requests before pausing the data read. Another
+    // session waiting to write to YoungEvent must not release this barrier.
+    await page.goto("about:blank");
     await db.query('BEGIN; LOCK TABLE "YoungEvent" IN ACCESS EXCLUSIVE MODE');
     const pending = page.request.get(`${favoritesPage}/__data.json?${query}`);
     try {
@@ -401,8 +403,9 @@ test("activity and organizer pages keep the same snapshot across a withdrawal", 
           async () =>
             (
               await db.query(
-                `SELECT EXISTS(SELECT FROM pg_locks WHERE NOT granted
-             AND pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS waiting`,
+                `SELECT EXISTS(SELECT FROM pg_locks
+             WHERE relation = '"YoungEvent"'::regclass AND mode = 'AccessShareLock'
+               AND NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS waiting`,
               )
             ).rows[0].waiting,
         )

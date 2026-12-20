@@ -1221,7 +1221,8 @@ test("a personal calendar rebuild sees one snapshot while a saved section change
           async () =>
             (
               await db.query(`SELECT 1 FROM pg_locks
-        WHERE relation='"Schedule"'::regclass AND NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid))`)
+        WHERE relation = '"Schedule"'::regclass AND mode = 'AccessShareLock'
+          AND NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`)
             ).rowCount,
           { intervals: [20, 50, 100], timeout: 3500 },
         )
@@ -1271,8 +1272,8 @@ test("the first reminder refresh cannot revive a completed, removed or reschedul
     const waiting = async () =>
       (
         await db.query(`SELECT count(*)::int AS n FROM pg_locks
-          WHERE relation='"CampusNotification"'::regclass AND NOT granted
-            AND pg_backend_pid()=ANY(pg_blocking_pids(pid))`)
+          WHERE relation = '"CampusNotification"'::regclass AND mode = 'RowExclusiveLock'
+            AND NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`)
       ).rows[0].n;
     for (const operation of ["complete", "remove", "clear deadline"]) {
       const created = await request.post(todos, {
