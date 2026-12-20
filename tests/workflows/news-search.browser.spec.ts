@@ -56,7 +56,7 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
       .getByRole("option");
     await expect(bus).toContainText(shuttle);
     await expect(bus).toContainText(name);
-    await input.fill("上周东校区的校车怎么安排");
+    await input.fill("上周东校区的校车时间");
     await expect(
       dialog.getByText("未找到相关结果", { exact: true }),
     ).toBeVisible();

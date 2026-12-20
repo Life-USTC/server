@@ -111,6 +111,7 @@ const kinds = new Map<string, "notice" | "news">([
   ["通知", "notice"],
   ["公告", "notice"],
   ["通告", "notice"],
+  ["通知公告", "notice"],
   ["新闻", "news"],
   ["报道", "news"],
   ["notices", "notice"],
@@ -118,9 +119,17 @@ const kinds = new Map<string, "notice" | "news">([
   ["news", "news"],
 ]);
 const actions = new Map<string, Focus>([
-  ...["申请", "申报", "评选", "报名", "能报", "可报", "applications"].map(
-    (word) => [word, "application"] as const,
-  ),
+  ...[
+    "申请",
+    "申报",
+    "评选",
+    "报名",
+    "能报",
+    "可报",
+    "申请截止",
+    "报名截止",
+    "applications",
+  ].map((word) => [word, "application"] as const),
   ...[
     "名单",
     "公示",
@@ -136,8 +145,10 @@ const actions = new Map<string, Focus>([
     "怎么安排",
     "是怎么安排",
     "时刻表",
+    "时刻",
     "时间表",
     "运行安排",
+    "运行时间",
     "调整",
     "开放时间",
     "开放安排",
@@ -145,6 +156,7 @@ const actions = new Map<string, Focus>([
     "几点闭馆",
     "什么时候开门",
     "什么时候到",
+    "几点到",
     "怎么坐",
     "什么时候发车",
     "几点开",
@@ -182,6 +194,13 @@ const vocabulary = [
   "有无",
   "相关",
   "关于",
+  "有关",
+  "学校",
+  "我校",
+  "校内",
+  "校园",
+  "校园里",
+  "学校里",
   "现在",
   "发布",
   "怎么",
@@ -189,6 +208,7 @@ const vocabulary = [
   "能",
   "吗",
   "呢",
+  "呀",
   "如何",
   "会",
   "会不会",
@@ -202,6 +222,9 @@ const vocabulary = [
 ].sort((a, b) => b.length - a.length);
 
 function readWord(word: string) {
+  // A press conference is an event, even though 新闻 + 发布 + 会 are
+  // individually valid parts of a question.
+  if (word.includes("新闻发布会")) return;
   const tokens: string[] = [];
   while (word) {
     const token = vocabulary.find((candidate) => word.startsWith(candidate));
@@ -236,6 +259,8 @@ const englishPhrases = new Map([
   ["west campus", "西校区"],
   ["campus shuttle", "校车"],
   ["campus shuttles", "校车"],
+  ["campus news", "新闻"],
+  ["campus notices", "通知"],
   ["this week", "本周"],
   ["last week", "上周"],
   ["this month", "本月"],
@@ -261,8 +286,10 @@ export function publicationQuery(
   const parsed: PublicationQuery = { topics: [], text: "" };
   const literal: string[] = [];
   let framed = false;
+  let asksTime = false;
   const words = normalized
     .replace(englishPhrase, (match) => englishPhrases.get(match) ?? match)
+    .replace(/\bfor (?=undergraduates?\b)/gu, "")
     .split(/[\s,、]+/u)
     .filter(Boolean);
   for (const raw of words) {
@@ -286,6 +313,7 @@ export function publicationQuery(
     }
     if (year) literal.push(year[0]);
     for (const token of tokens) {
+      if (token === "时间" || token === "安排") asksTime = true;
       const subject = subjects.get(token);
       const period = periods.get(token);
       const type = kinds.get(token);
@@ -307,13 +335,11 @@ export function publicationQuery(
     }
   }
   if (parsed.topics.length + new Set(literal).size > SEARCH_TERM_LIMIT) return;
+  if (asksTime && !parsed.focus && parsed.topics.includes("校车"))
+    parsed.focus = "schedule";
   if (parsed.focus && !parsed.type && (parsed.topics.length || framed))
     parsed.type = "notice";
-  if (
-    !parsed.topics.length &&
-    !framed &&
-    !(parsed.type && (parsed.period || literal.length))
-  ) {
+  if (!parsed.topics.length && !framed && !parsed.type) {
     if (text === query) return;
     return { topics: [], text };
   }

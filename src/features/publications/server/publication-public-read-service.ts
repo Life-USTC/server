@@ -1,4 +1,5 @@
 import { annotatePublicationImages } from "@/features/publications/lib/publication-image-metadata";
+import { publicationQuery } from "@/features/publications/lib/publication-query";
 import type { PublicationsQuery } from "@/features/publications/lib/publication-read-request-schemas";
 import {
   PUBLICATION_SOURCE_UNIVERSITY_LEVEL,
@@ -10,6 +11,7 @@ import { prisma } from "@/lib/db/prisma";
 import { RUNTIME_DATABASE_CONNECTION_TIMEOUT_MS } from "@/lib/db/prisma-adapter";
 import { normalizePagination, type PaginationInput } from "@/lib/pagination";
 import { getCloudflareR2PublicationsBucket } from "@/lib/ports/runtime";
+import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { renderPublicationBody } from "./publication-body-render";
 import { publicationDownload } from "./publication-download";
 import { publicationObjectKey } from "./publication-ingestion-service";
@@ -346,8 +348,13 @@ function publicPublicationWhereSql(filters: PublicationReadFilters) {
 
 // Rank a reprint group by its best match, keeping the university copy as
 // its representative. Apply the offset after both visibility and folding.
-function publicationMatches(filters: PublicationReadFilters) {
+function publicationMatches(filters: PublicationReadFilters, since?: Date) {
   const search = publicationSearch(filters);
+  // An undated university copy can represent a dated reprint. Retain it
+  // until folding, even when restricting the set of candidate dates.
+  const candidates = since
+    ? Prisma.sql`AND (p."publishedAt" >= ${since} OR p."publishedAt" IS NULL)`
+    : Prisma.empty;
   const matches = filters.fold
     ? Prisma.sql`
       SELECT id, "publishedAt", "lastSeenAt", "groupSize", relevance
@@ -368,7 +375,7 @@ function publicationMatches(filters: PublicationReadFilters) {
       FROM "Publication" p
       JOIN "PublicationSource" s ON s.id = p."sourceId"
       JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
-      WHERE ${publicPublicationWhereSql(filters)} AND ${search.condition}
+      WHERE ${publicPublicationWhereSql(filters)} AND ${search.condition} ${candidates}
     ), matches AS (${matches})`;
 }
 
@@ -376,7 +383,29 @@ const matchOrder = Prisma.sql`relevance DESC, "publishedAt" DESC NULLS LAST, "la
 
 // Global search needs a short list, without the total, article bodies or
 // attachments. Pick the same representatives as the folded public list.
-export function searchPublicationHeadlines(query: string, limit: number) {
+export async function searchPublicationHeadlines(query: string, limit: number) {
+  const parsed = publicationQuery(query);
+  if (
+    parsed?.type &&
+    !parsed.period &&
+    !parsed.focus &&
+    !parsed.topics.length &&
+    !parsed.text
+  ) {
+    // Only a category was requested. All scores are equal, so a full page
+    // of dated results from complete Shanghai days is already definitive.
+    const since = shanghaiDayjs().startOf("day").subtract(29, "day").toDate();
+    const recent = await queryHeadlines({ type: parsed.type }, limit, since);
+    if (recent.length === limit && recent.at(-1)?.publishedAt) return recent;
+  }
+  return queryHeadlines({ query }, limit);
+}
+
+function queryHeadlines(
+  filters: PublicationReadFilters,
+  limit: number,
+  since?: Date,
+) {
   return prisma.$queryRaw<
     {
       id: string;
@@ -386,7 +415,7 @@ export function searchPublicationHeadlines(query: string, limit: number) {
       publishedAt: Date | null;
     }[]
   >`
-    ${publicationMatches({ query, fold: true })},
+    ${publicationMatches({ ...filters, fold: true }, since)},
     page AS (
       SELECT * FROM matches ORDER BY ${matchOrder} LIMIT ${limit}
     )

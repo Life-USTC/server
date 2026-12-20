@@ -54,6 +54,10 @@ test("campus questions use the same current, dated and folded evidence on both s
     { title: "关于校园投票的通知", bodyText: "投票地点位于图书馆东侧。" },
     { title: "关于延长图书馆开放时间的通知", days: 4 },
     { title: "报名通知", summary: "最新通知", days: 15 },
+    { title: "校园开放日新闻发布会顺利举行" },
+    { title: "本科生院新闻采编培训圆满结束" },
+    { title: "春季学期教务值班通知", days: null },
+    { title: "春季学期教务值班通知", sourceId: ids[1] },
   ].map(({ days = 0, ...item }, index) => ({
     sourceId: ids[0],
     publicationType: "news",
@@ -154,16 +158,25 @@ test("campus questions use the same current, dated and folded evidence on both s
 
     for (const [q, titles] of [
       ["近7天高新校区校车通知", [shuttle]],
+      ["想看看最近有关高新校区班车时间的通知", [shuttle, items[2].title]],
       ["Today Gaoxin Campus shuttle notices", [shuttle]],
       ["上周本科生的考试通知", [items[15].title, items[16].title]],
       ["最近有哪些量子讲座通知", [items[14].title]],
       ["我想知道本科生能申请哪些奖学金？", [application, items[13].title]],
+      ["本科生奖学金申请截止时间", [application, items[13].title]],
+      ["学校里近期有哪些本科生奖学金可以申请呀？", [application]],
+      [
+        "undergraduate scholarship applications",
+        [application, items[13].title],
+      ],
       ["2027年本科生奖学金通知", [application]],
       ["本科生奖学金的新闻", [report]],
       ["帮我找一下郭奖的公示", [list]],
       ["本科生奖学金评选结果", [list]],
       ["最近图书馆开放时间", [items[23].title]],
       ["录取通知书", [items[19].title]],
+      ["新闻发布会", [items[25].title]],
+      ["本科生院新闻", [items[26].title]],
       ["v3%_build", [items[20].title]],
       [items[12].canonicalUrl, [items[12].title]],
       ["高新校区 校车 未收录名称", []],
@@ -194,13 +207,48 @@ test("campus questions use the same current, dated and folded evidence on both s
         current.data.map((row: { id: string }) => `publication:${row.id}`),
       );
     }
-    const recent = await request.get("/api/search", {
-      params: { q: "最新通知", limit: 1, locale: "zh-cn" },
-    });
-    await expect(recent).toBeOK();
-    expect((await recent.json()).groups[0].items[0].description).toContain(
-      today,
-    );
+    for (const [type, query, recent] of [
+      ["news", "校园新闻", "最近的校园新闻"],
+      ["notice", "通知", "学校最近有什么通知"],
+    ] as const) {
+      const page = async (filters: Record<string, string>) => {
+        const result = await request.get("/api/publications", {
+          params: { pageSize: 5, ...filters, fold: "1" },
+        });
+        await expect(result).toBeOK();
+        return (await result.json()).data.map((row: { id: string }) => row.id);
+      };
+      const expected = await page({ type });
+      expect(expected).toHaveLength(5);
+      expect(await page({ query })).toEqual(expected);
+      expect(await page({ type, query })).toEqual(expected);
+      const response = await request.get("/api/search", {
+        params: { q: recent, limit: 5, locale: "zh-cn" },
+      });
+      await expect(response).toBeOK();
+      const group = (await response.json()).groups[0];
+      expect(group.type).toBe("publications");
+      expect(group.items[0].description).toContain(today);
+      const latest = await page({
+        query: type === "notice" ? "最新通知" : "最新新闻",
+      });
+      expect(group.items.map((item: { id: string }) => item.id)).toEqual(
+        latest.map((id: string) => `publication:${id}`),
+      );
+      // Category-only searches must fill the remainder from older dates
+      // and retain undated reprint representatives in small archives.
+      for (const limit of [5, 25]) {
+        const news = await page({ type, pageSize: String(limit) });
+        const search = await request.get("/api/search", {
+          params: { q: query, limit },
+        });
+        await expect(search).toBeOK();
+        const rows = (await search.json()).groups[0].items;
+        expect(rows.map((item: { id: string }) => item.id)).toEqual(
+          news.map((id: string) => `publication:${id}`),
+        );
+      }
+    }
   } finally {
     await db.query(
       'DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN (SELECT id FROM "Publication" WHERE "sourceId"=ANY($1))',

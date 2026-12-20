@@ -143,7 +143,11 @@ export function publicationSearch(filters: PublicationReadFilters) {
       ${literal}
     )`);
   }
-  const condition = Prisma.join(required, " AND ");
+  // A category query such as “校园新闻” can be fully satisfied by the
+  // reader's explicit type filter in the shared visibility predicate.
+  const condition = required.length
+    ? Prisma.join(required, " AND ")
+    : Prisma.sql`true`;
   if (parsed.focus) {
     // A call for applications is time sensitive. An old title containing
     // every audience qualifier must not displace a newer call for that award.
