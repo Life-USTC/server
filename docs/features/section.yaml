@@ -127,7 +127,7 @@ requirements:
     - The visitor can open each detail route from the header and identify the selected destination.
 - id: section.introduction-information-order
   category: presentation
-  rule: The teaching section starts with campus, credits, assessment, grading scheme and enrollment. The main column opens on a timeline at every width. A second view shows complete exam, homework and class tables in that order. Official course materials, staff, other sections and community contributions appear alongside or below the agenda.
+  rule: A teaching section uses one reading column at every width. A compact summary of campus, credits, assessment, grading scheme and enrollment precedes the agenda. The agenda opens on a timeline and can switch to complete exam, homework and class tables in that order. Official materials, section information, community introduction and discussion follow the agenda.
   acceptance:
     given: A section has official materials, classes, future and elapsed deadlines, and different total and actual contact hours.
     when: A visitor opens the introduction at desktop and mobile widths.
@@ -135,18 +135,20 @@ requirements:
     - The subscription action aligns to the right. Available facts use the same unframed label and value treatment as second-classroom events.
     - The exams, homework and schedule anchors open the corresponding tables. The timeline shows the current Sunday through Saturday, unfinished exams and outstanding assignments. A completed assignment stays visible until its deadline. Archived semesters show all exams and assignments without past classes.
     - Exams use the same campus completion time as the workspace, including overnight, partially timed and undated exams. Classes keep their number from the full schedule.
-    - The secondary content flows below the schedule when the content frame is too narrow. Equal official and section facts are displayed once, and total and actual hours remain distinguishable.
-    - Textbooks and references follow the official introduction with an inline ISBN when available. Teachers, administrative classes, links to other sections and more details share one Section Information group, in that order.
-    - More section information opened before scripts load stays open as account data arrives. Visible facts retain their position in both the page and the desktop detail pane, including on short laptops. Later updates respect a reader who has scrolled away. Pressing Enter again collapses the focused summary. Another section opens with its own details collapsed.
+    - The reading order remains the same with the sidebar open or closed. Equal official and section facts are displayed once, and total and actual hours remain distinguishable.
+    - At 320 pixels with 200% text, long sign-in and calendar labels wrap without widening the reading column. Homework navigation leaves its heading and actions below the topbar.
+    - Textbooks and references follow the official introduction with an inline ISBN when available. Section Information lists teachers, administrative classes, more details and other sections in that order. Empty disclosures are omitted.
+    - More details and other sections start collapsed. Each opens independently, including before scripts load. Account data preserves the open disclosures, focus and reading position in both the page and the desktop detail pane. Later updates respect a reader who has scrolled away. Another section opens with its own details collapsed.
 - id: section.detail-canonical-url
   category: behavior
-  rule: The section detail entry point is /catalog/sections/[jwId]. The sidebar lists Exams, Homework and Schedule in order. They link to anchors on the same page. Existing child URLs and legacy fragments continue to reach the corresponding content.
+  rule: The section detail entry point is /catalog/sections/[jwId]. The sidebar lists Timeline, Exams, Homework and Schedule in order. They link to anchors on the same page. Existing child URLs and legacy fragments continue to reach the corresponding content.
   acceptance:
     given: An isolated Section has a persisted upstream jwId.
     when: A browser opens its entity URL with an extra query and hash.
     then:
     - The detail renders the course name.
     - The canonical URL identifies the teaching section and omits the query and fragment.
+    - Direct links to teachers, additional facts and discussion keep the matching content in view as the agenda loads.
 - id: section.public-teacher-reference
   category: privacy
   applies_to:
@@ -234,15 +236,13 @@ requirements:
     - Mismatched identifiers return an empty page with total zero.
 - id: section.bounded-related-sections
   category: validation
-  rule: Section detail shows at most 20 newest active offerings of the same Course, excluding the current
-    Section, and reports the complete matching count. Equal sort values use a stable unique tie-breaker.
+  rule: The Other sections disclosure counts all active offerings of the same course except the viewed section. Its preview groups up to 20 offerings by semester. The viewed semester comes first, then other semesters by descending start date, with missing dates last. Semester identity breaks date ties. Within a semester the order is section code then unique upstream section ID.
   acceptance:
-    given: A course has 25 newer active offerings with equal semester/code values inserted in reverse
-      jwId order, one older active offering and two retired offerings.
-    when: The actual public Section page reader loads its related-offering preview.
+    given: A course has parallel sections, more than 20 other offerings, semester IDs out of chronological order, tied codes, a missing semester and retired sections.
+    when: The reader expands Other sections on a past offering.
     then:
-    - The complete count is 26 but only the 20 newest active other offerings are returned.
-    - A unique jwId tie-breaker selects the same ordered preview independently of insertion order.
+    - Ranking happens before the preview limit. The selected section and retired records appear in neither the count nor the links.
+    - The preview links identify the semester, section code and available teachers. A truncated preview links to the full course history.
 - id: section.private-section-projection
   category: consistency
   rule: Public Section HTML and page data retain anonymous subscription, homework and permission state
@@ -305,6 +305,7 @@ requirements:
     - Related root pages arrive without selecting a load button. A failed request can be retried.
     - The linked thread appears once and its open reply draft is preserved while more roots load.
     - Instructor discussions identify the instructor and contain only comments about this class. The editor offers these same class-specific targets.
+    - After all targets resolve without comments, the section shows one line of supporting text in the same style as the empty introduction. Sign-in, posting and suspension controls still reflect the viewer.
 - id: section.teacher-assignment-reference
   category: privacy
   applies_to:
@@ -480,6 +481,7 @@ capabilities:
       - Section
       ui:
       - Detail Hero
+      - Layout Principles
       - Detail Two-Column Stream
       - Basic Info Card
     web:

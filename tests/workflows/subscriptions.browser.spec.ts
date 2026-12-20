@@ -742,10 +742,12 @@ test("favoriting a section offers role management and shows the saved role", asy
       if (isMobile) {
         await notificationAction.tap();
       } else {
-        await page
-          .getByRole("complementary", { name: "Section Information" })
-          .getByRole("link", { name: /Fall 2025 IS3003\.02/ })
+        const info = page.getByRole("region", { name: "Section Information" });
+        await info
+          .locator("summary")
+          .filter({ hasText: "Other Sections" })
           .click();
+        await info.getByRole("link", { name: /Fall 2025 IS3003\.02/ }).click();
         await expect(page).toHaveURL("/catalog/sections/9902005");
         await expect(notificationAction).toHaveAttribute(
           "href",

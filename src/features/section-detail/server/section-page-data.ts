@@ -12,7 +12,7 @@ async function readSectionPageCore(jwId: number, locale: AppLocale) {
     id: jwId,
     kind: "section",
     locale,
-    shape: "page-core-v4",
+    shape: "page-core-v5",
     load: () =>
       runCloudflareTraceSpan(
         "catalog.detail.section.query",

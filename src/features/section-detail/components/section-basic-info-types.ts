@@ -19,7 +19,9 @@ export type SectionBasicInfoCopy = {
   credits: string;
   department: string;
   examMode: string;
-  moreDetails: string;
+  moreSectionFacts: string;
+  noSemester: string;
+  notAvailable: string;
   otherSections: string;
   period: string;
   timesPerWeek: string;
@@ -31,6 +33,7 @@ export type SectionBasicInfoCopy = {
   semester: string;
   summaryCapacityMeta: string;
   teachLanguage: string;
+  viewAllCourseSections: string;
 };
 
 export type SectionCommonInfoCopy = {
