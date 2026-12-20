@@ -158,6 +158,18 @@ test("delete a freshly signed-in account and keep an anonymized success audit", 
       expect(session.userId).toBe(userId);
       sessionIds.push(session.id);
     }
+    // The restricted account-deletion function can cascade favorites and
+    // notices without permission to read the owner's inbox.
+    await db.query(
+      `INSERT INTO "UserYoungSchoolOrganizerFavorite" ("userId","organizerId","sourceId",name)
+       VALUES ($1, 'school:' || $1, $1, 'Saved organizer')`,
+      [userId],
+    );
+    await db.query(
+      `INSERT INTO "YoungNotification" (id,"userId",kind,title,body,"dedupeKey","schoolOrganizerSourceIds")
+       VALUES ($1,$1,'organizer_digest','Upcoming','Saved organizer',$1,ARRAY[$1])`,
+      [userId],
+    );
     const [deletingSession, secondSession] = sessionIds;
     expect(deletingSession).not.toBe(secondSession);
     await db.query(
@@ -213,6 +225,8 @@ test("delete a freshly signed-in account and keep an anonymized success audit", 
               EXISTS (SELECT 1 FROM "Account" WHERE "userId" = $1) AS "hasCredential",
               EXISTS (SELECT 1 FROM "Session" WHERE "userId" = $1) AS "hasSession",
               EXISTS (SELECT 1 FROM "Upload" WHERE id = $1) AS "hasFile",
+              EXISTS (SELECT 1 FROM "UserYoungSchoolOrganizerFavorite" WHERE "userId" = $1) AS "hasFavorite",
+              EXISTS (SELECT 1 FROM "YoungNotification" WHERE "userId" = $1) AS "hasDigest",
               EXISTS (SELECT 1 FROM "Comment" WHERE body = $1) AS "hasPost",
               EXISTS (SELECT 1 FROM "AuditLog" WHERE "sessionId" = $2 AND action='comment_create') AS "hasPostAudit"`,
       [userId, secondSession],
@@ -223,6 +237,8 @@ test("delete a freshly signed-in account and keep an anonymized success audit", 
         hasCredential: false,
         hasSession: false,
         hasFile: false,
+        hasFavorite: false,
+        hasDigest: false,
         hasPost: false,
         hasPostAudit: false,
       },
