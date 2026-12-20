@@ -24,7 +24,9 @@ const copy = $derived(data.copy.apiDocs);
 
 let index = $state.raw<ApiDocsIndex>();
 let createReference =
-  $state.raw<typeof import("@scalar/api-reference").createApiReference>();
+  $state.raw<
+    typeof import("@/features/api-docs/lib/api-reference-client").mountApiReference
+  >();
 let loadError = $state(false);
 let mobileNavigationOpen = $state(false);
 let request: AbortController | undefined;
@@ -61,8 +63,10 @@ async function loadSpec() {
     const document: OpenApiDocument = await response.json();
     if (current.signal.aborted) return;
     index = indexApiDocs(document);
-    const { createApiReference } = await import("@scalar/api-reference");
-    if (!current.signal.aborted) createReference = createApiReference;
+    const { mountApiReference } = await import(
+      "@/features/api-docs/lib/api-reference-client"
+    );
+    if (!current.signal.aborted) createReference = mountApiReference;
   } catch (error) {
     if (!current.signal.aborted) showLoadError(error);
   }
@@ -71,28 +75,31 @@ async function loadSpec() {
 function mountReference(node: HTMLDivElement) {
   if (!createReference || !selection) return;
   try {
-    const reference = createReference(node, {
-      content: selection.document,
-      // SvelteKit owns all route and history entries, including Back and Forward.
-      urlRouting: false,
-      localization: { locale: data.locale === "zh-cn" ? "zh-CN" : "en" },
-      layout: "modern",
-      theme: "none",
-      showSidebar: false,
-      showDeveloperTools: "never",
-      hideClientButton: true,
-      hideTestRequestButton: selection.operation?.retired ?? false,
-      hideDarkModeToggle: true,
-      hiddenClients: true,
-      hideModels: true,
-      hideSearch: true,
-      documentDownloadType: "none",
-      withDefaultFonts: false,
-      persistAuth: false,
-      agent: { disabled: true },
-      mcp: { disabled: true },
-    });
-    return () => reference.destroy();
+    return createReference(
+      node,
+      {
+        content: selection.document,
+        // SvelteKit owns all route and history entries, including Back and Forward.
+        urlRouting: false,
+        localization: { locale: data.locale === "zh-cn" ? "zh-CN" : "en" },
+        layout: "modern",
+        theme: "none",
+        showSidebar: false,
+        showDeveloperTools: "never",
+        hideClientButton: true,
+        hideTestRequestButton: selection.operation?.retired ?? false,
+        hideDarkModeToggle: true,
+        hiddenClients: true,
+        hideModels: true,
+        hideSearch: true,
+        documentDownloadType: "none",
+        withDefaultFonts: false,
+        persistAuth: false,
+        agent: { disabled: true },
+        mcp: { disabled: true },
+      },
+      copy,
+    );
   } catch (error) {
     showLoadError(error);
   }

@@ -372,6 +372,8 @@ requirements:
     when: They copy the room map operation link or test the semester lookup.
     then:
     - A long title keeps Copy link separate from Copy as Markdown. The link reopens the selected operation.
+    - Copying the link, Markdown or endpoint URL keeps the control in place and confirms the operation
+      once in the shared bottom-right region. A rejected write reports failure in the page language.
     - Test Request is visible without scrolling or selecting the semester endpoint again.
     - The semester response example includes the start and end dates.
     - Opening the endpoint or tester sends no semester request. Send performs one GET and shows the returned terms.
