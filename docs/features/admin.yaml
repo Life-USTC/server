@@ -242,29 +242,36 @@ requirements:
     - Neither Analytics Engine feature points nor the monitoring exporter include account identifiers.
 - id: admin.product-usage
   category: behavior
-  rule: Report daily registrations, deletions and distinct active accounts separately from rolling
-    windows. For day 1 and day 7, divide registrations returning on that exact Shanghai day by
-    corresponding registrations across up to seven completed return days after collection started.
-    A visible Web tab reports a bounded duration on hide or exit, independently of account activity.
-    A maintenance-only aggregate reads current favorite item and distinct owner counts every ten
-    minutes. D1 receives these totals and observed item changes after commit. Activity days and
-    changes expire on the 35-day cleanup cycle. Public queries expose aggregates only.
+  rule: The product dashboard uses the selected start (inclusive) and end (exclusive) for
+    interval totals. Clip the first and last Shanghai calendar days to those bounds.
+    Distinguish interval counts from stock at the end and explicitly labelled rolling trends.
+    Reuse existing activity days, latest activity, lifecycle events, anonymous foreground
+    intervals, favorite changes and aggregate snapshots. Activity days and changes expire
+    on the 35-day cleanup cycle. Public queries expose aggregates only.
   acceptance:
     given: Observed registrations, signed-in visits, Web foreground intervals and saved favorites.
-    when: Review the product dashboard during rollout, after retries and after complete return days.
+    when: Change either end of the dashboard time range or inspect a historical interval.
     then:
-    - Show the return count, eligible registrations and covered days. Exclude the partial start
-      day and today from return dates. No eligible registrations means no rate.
+    - Recount registrations, deletions and distinct active accounts over the interval.
+      Never add daily unique counts. Mark uncertain activity when later visits and partial
+      dates prevent exact historical deduplication. Missing history is distinct from zero.
+    - For day 1 and day 7, count returns on complete Shanghai dates in the selection and
+      compare with registrations exactly that many days earlier. Show returned and eligible
+      counts and covered days. Exclude the incomplete rollout day and unfinished return dates.
+      In the matrix, compare accounts active on both selected dates with the starting cohort.
+      No eligible accounts means no rate.
     - Web reports only seconds from 1 to 7200, omit credentials and referrers, respect Do Not
       Track and Global Privacy Control, and exclude authentication and authorization screens.
-      Same-site navigation among eligible pages continues the interval. Report the 24-hour
-      sample-weighted mean, median, P90 and visit count. No samples means no duration.
+      Same-site navigation among eligible pages continues the interval. Use completed reports
+      within the selection for sample-weighted mean, median, P90 and visit count. Show raw
+      sample size and leave durations empty without samples.
     - Count sections, directly saved activities and organizers. Deduplicate owners across
-      categories for the total. Count committed additions and removals by changed items today
-      and over seven dates including today. No-ops, reminder edits and queue retries add nothing.
-    - An unavailable or stale snapshot cannot present zero current favorites. Its refresh runs
-      independently of notification work and deletion replay. No account or target IDs leave
-      the private stores in these aggregates.
+      categories for the total. Count committed additions and removals by changed items
+      within the selection. No-ops, reminder edits and queue retries add nothing.
+    - Show the latest available favorite snapshot as of the selected end and its actual
+      timestamp. An unavailable or stale snapshot cannot present zero current favorites.
+      The ten-minute aggregate refresh runs independently of notification work and deletion
+      replay. No account or target IDs leave the private stores in these aggregates.
 - id: admin.cloudflare-observability-cutover
   category: behavior
   rule: Fixed monitoring queries read Analytics Engine and private D1 aggregates. The server has
