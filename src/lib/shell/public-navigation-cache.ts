@@ -20,6 +20,7 @@ function pagePath(pathname: string) {
 
 function lifetime(pathname: string, now: number) {
   if (
+    pathname !== "/catalog/exams" &&
     !pathname.startsWith("/catalog/young-events") &&
     !pathname.startsWith("/catalog/young-organizers") &&
     !pathname.startsWith("/catalog/sections/")

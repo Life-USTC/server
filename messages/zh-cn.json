@@ -182,6 +182,15 @@
     "homework": "作业",
     "todo": "待办"
   },
+  "examCalendar": {
+    "title": "全校考试日历",
+    "description": "按日期查看全校已公布的考试课程和时间。",
+    "count": "{count} 场考试",
+    "single": "1 场考试",
+    "sections": "{count} 个班级",
+    "empty": "当天暂无已公布的考试安排",
+    "emptyMonth": "本月暂无已公布的考试安排"
+  },
   "roomMap": {
     "unknownCampus": "未记录校区",
     "title": "教室位置",

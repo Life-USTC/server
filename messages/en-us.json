@@ -182,6 +182,15 @@
     "homework": "Homework",
     "todo": "To-do"
   },
+  "examCalendar": {
+    "title": "Campus exam calendar",
+    "description": "Browse published exam times for all courses by date.",
+    "count": "{count} exams",
+    "single": "1 exam",
+    "sections": "{count} sections",
+    "empty": "No exams published for this day",
+    "emptyMonth": "No exams published for this month"
+  },
   "roomMap": {
     "unknownCampus": "Campus not recorded",
     "title": "Classroom locations",

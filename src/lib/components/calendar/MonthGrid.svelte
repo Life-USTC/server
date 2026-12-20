@@ -4,6 +4,7 @@ export type MonthDay = {
   label: string;
   isToday?: boolean;
   outside?: boolean;
+  compactLabel?: string;
   events: { title: string; color: string; badge?: string }[];
 };
 </script>
@@ -70,11 +71,15 @@ function accessibleName(day: MonthDay) {
     {/each}
     {#if day.events.length > 2}<span>+{day.events.length - 2}</span>{/if}
   </span>
-  <span class="dots" aria-hidden="true">
-    {#each new Set(day.events.map(event => event.color)) as color (color)}
-      <i style:background={color}></i>
-    {/each}
-  </span>
+  {#if day.compactLabel !== undefined}
+    <span class="compact-label" aria-hidden="true">{day.compactLabel}</span>
+  {:else}
+    <span class="dots" aria-hidden="true">
+      {#each new Set(day.events.map(event => event.color)) as color (color)}
+        <i style:background={color}></i>
+      {/each}
+    </span>
+  {/if}
 {/snippet}
 
 <div class="month-board rounded-lg border" data-slot="month-grid">
@@ -138,6 +143,19 @@ function accessibleName(day: MonthDay) {
   .dots { display: flex; gap: 2px; position: absolute; bottom: .4rem; }
   .dots i { width: .3rem; height: .3rem; border-radius: 50%; }
   .chosen .dots i { outline: 1px solid var(--background); }
+  .compact-label {
+    min-width: 1.75em;
+    height: 1.4em;
+    padding-inline: .2em;
+    border-radius: 999px;
+    font-size: min(.75rem, 5.5cqi);
+    line-height: 1.4;
+    font-weight: 600;
+    background: var(--accent);
+    color: var(--primary-text);
+  }
+  .compact-label:empty { visibility: hidden; }
+  .chosen .compact-label { background: var(--background); }
 
   @container calendar (width < 14rem) {
     .month-board { padding-inline: .125rem; }
@@ -166,7 +184,7 @@ function accessibleName(day: MonthDay) {
         text-align: start;
         padding: .4rem;
       }
-      .dots { display: none; }
+      .dots, .compact-label { display: none; }
       .summaries { display: grid; gap: .1rem; width: 100%; font-size: .75rem; }
       .subscription-role { display: block; font-weight: 600; color: var(--primary-text); }
       .summary {

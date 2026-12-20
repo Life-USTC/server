@@ -16,6 +16,19 @@ access:
   admin: Maintains exam data through admin or import flows, not direct edits on ordinary pages.
   agent: After authorization, can read exams relevant to the current user through REST, GraphQL, and MCP.
 requirements:
+- id: exam.campus-calendar
+  category: behavior
+  rule: The standalone catalog calendar shows published exam dates across all active sections, independently
+    of sign-in and personal subscriptions. The default day is today in Shanghai. Navigation, other pages and
+    the sitemap omit this page, and the response asks crawlers not to index it.
+  acceptance:
+    given: Several sections share a course and exam time. Other exams have different times, no date or a retired section.
+    when: A visitor opens the calendar directly, selects a day, changes months and returns to today.
+    then:
+    - Desktop cells preview course names and compact cells show counts. The selected day's agenda lists every sitting in time order.
+    - Sections with the same course, semester, date, clocks and exam type share one entry with a section count.
+    - Unknown dates and retired sections are absent. Unpublished times stay unknown. An overnight exam continues on the next date until its end, including across months.
+    - The selected date survives reload. Days and months with no published exams retain the calendar controls.
 - id: exam.web-table-filters
   category: presentation
   rule: Workspace exam filters cover course, section, semester, date, completion, start and end time, mode, rooms, type, batch and attendance count. Choices within a field use OR and fields combine with AND. Date and time boundaries are inclusive when requested; attendance counts support numeric comparison and ranges. One top Apply action commits all draft fields.
@@ -155,6 +168,17 @@ requirements:
     - An exam with a 15-digit school identifier appears on the same page as in REST.
       Exam.sourceJwId contains the exact decimal digits returned by REST as jwId.
 capabilities:
+  campus-exam-calendar:
+    title: Campus exam calendar
+    auth: anon
+    links:
+      models:
+      - Exam
+    web:
+      pages:
+      - /catalog/exams
+    rest: unavailable
+    mcp: unavailable
   cross-section-exam-list:
     title: Cross-Section Exam List
     auth: user
