@@ -63,7 +63,7 @@ test("a user can manage private reminders and opt in to QQ without changing the 
     await page
       .getByRole("link", { name: "Manage recurring reminders" })
       .click();
-    await expect(page).toHaveURL(/\/workspace\/notifications\?view=recurring$/);
+    await expect(page).toHaveURL("/workspace/reminders");
     const panel = page.getByRole("region", { name: "Recurring reminders" });
     const button = (name: string) =>
       panel.getByRole("button", { name, exact: true });

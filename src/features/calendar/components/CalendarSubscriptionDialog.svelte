@@ -68,7 +68,7 @@ const titleId = "calendar-subscription-title";
     </Dialog.Header>
     {#if personalScope}
       <fieldset class="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" aria-label={copy.calendarSheetTitle}>
-        {#each [["single", urls[0]?.label], ["all", personalScope.label]] as [value, label]}
+        {#each [["single", urls[0]?.label], ["all", personalScope.label]] as [value, label] (value)}
           <label class="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md px-2 text-sm has-checked:bg-background has-checked:font-medium has-checked:shadow-sm">
             <input type="radio" name="calendar-scope" bind:group={scope} {value} />{label}
           </label>
@@ -77,7 +77,7 @@ const titleId = "calendar-subscription-title";
     {/if}
     <section class="grid min-w-0 gap-4 rounded-xl border p-4">
       {#if scope === "all" && personalScope}
-        <a class="text-sm underline underline-offset-4" href="/workspace/subscriptions?calendarLink=1">{personalScope.linkLabel}</a>
+        <a class="text-sm underline underline-offset-4" href="/catalog/sections?list=joined&calendarLink=1">{personalScope.linkLabel}</a>
       {:else}
       {#if clipboardMessage}
         <Alert.Root>
@@ -87,7 +87,7 @@ const titleId = "calendar-subscription-title";
       {:else if clipboardError}
         <Alert.Message variant="destructive">{clipboardError}</Alert.Message>
       {/if}
-      {#each urls as url}
+      {#each urls as url (url.id)}
         <CalendarSubscriptionUrlRow
           buttonLabel={copy.copyToClipboard}
           copied={url.copied}
@@ -103,7 +103,7 @@ const titleId = "calendar-subscription-title";
       {/each}
       {/if}
       {#if showSubscriptionsLink}
-        <Button class="w-fit" href="/workspace/subscriptions" variant="link">
+        <Button class="w-fit" href="/catalog/sections?list=joined" variant="link">
           {copy.viewAllSubscriptions}
         </Button>
       {/if}

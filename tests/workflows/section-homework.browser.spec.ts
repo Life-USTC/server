@@ -68,10 +68,7 @@ test("section navigation scrolls between the timeline and the full homework list
       homeworkTable.getByRole("button", { name, exact: true });
     const previewButton = (name: string) =>
       timeline.getByRole("button", { name, exact: true });
-    const links =
-      testInfo.project.name === "mobile"
-        ? page.getByRole("navigation", { name: "教学班" })
-        : page.locator('[data-shell-navigation="desktop"]');
+    const links = page.getByRole("navigation", { name: "教学班" });
     await expect(
       links.getByRole("link", { name: "考试", exact: true }),
     ).toHaveAttribute("href", `/catalog/sections/${jwId}#exams`);
@@ -243,16 +240,16 @@ test.describe("English section navigation", () => {
     ).toHaveAttribute("aria-busy", "false");
     if (isMobile) {
       const title = page.getByRole("main").getByRole("heading", { level: 1 });
-      const favorite = page.getByRole("button", {
-        name: "Favorite class",
+      const membership = page.getByRole("button", {
+        name: "Add to schedule",
         exact: true,
       });
       const [heading, action] = await Promise.all([
         title.boundingBox(),
-        favorite.boundingBox(),
+        membership.boundingBox(),
       ]);
       if (!heading || !action) {
-        throw new Error("Missing section title or favorite action");
+        throw new Error("Missing section title or membership action");
       }
       expect(action.y).toBeGreaterThanOrEqual(heading.y + heading.height);
     }

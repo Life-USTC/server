@@ -586,20 +586,38 @@ surface_mappings:
   graphql: homeworkCompletionSet
   bot: 作业 完成/恢复
   cli: workspace homework complete/reopen
+- capability: workspace_saved_item_list
+  web: /search?list=saved
+  rest: GET /api/workspace/saved-items
+  graphql: Workspace.savedItems
+  bot: 我的收藏 [类型] (link only)
+  cli: workspace saved-item list
+- capability: workspace_saved_item_get
+  web: Star on a supported directory record
+  rest: GET /api/workspace/saved-items/:type/:id
+  graphql: Workspace.savedItem
+  bot: —
+  cli: workspace saved-item get <type> <id>
+- capability: workspace_saved_item_set
+  web: Save or remove a record in its directory or detail
+  rest: PUT or DELETE /api/workspace/saved-items/:type/:id
+  graphql: savedItemSet
+  bot: —
+  cli: workspace saved-item add/remove <type> <id>
 - capability: workspace_subscription_add
-  web: /workspace/subscriptions
+  web: /catalog/sections?list=joined
   rest: PATCH /api/workspace/subscriptions
   graphql: subscriptionAdd
   bot: 订阅 添加
   cli: workspace subscription add
 - capability: workspace_subscription_kind_update
-  web: /workspace/subscriptions
+  web: /catalog/sections?list=joined
   rest: PATCH /api/workspace/subscriptions/:jwId
   graphql: subscriptionKindUpdate
   bot: 订阅 身份 <jwId> <普通|助教|旁听>
   cli: workspace subscription kind <jwId> <kind>
 - capability: workspace_calendar_feed_get
-  web: /workspace/subscriptions
+  web: /catalog/sections?list=joined
   rest: GET /api/workspace/subscriptions/current
   graphql: —
   bot: 订阅 链接

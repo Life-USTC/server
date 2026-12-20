@@ -1,3 +1,4 @@
+import { hasPersonalList } from "@/lib/navigation/directory";
 import {
   isPublicNavigationPath,
   isSuccessfulPublicNavigationData,
@@ -20,6 +21,7 @@ function pagePath(pathname: string) {
 function lifetime(pathname: string, now: number) {
   if (
     !pathname.startsWith("/catalog/young-events") &&
+    !pathname.startsWith("/catalog/young-organizers") &&
     !pathname.startsWith("/catalog/sections/")
   ) {
     return 300_000;
@@ -61,7 +63,12 @@ export async function cachedPublicNavigationFetch(
     return response;
   }
   const path = pagePath(url.pathname);
-  if (method !== "GET" || !path || !isPublicNavigationPath(path)) {
+  if (
+    method !== "GET" ||
+    !path ||
+    hasPersonalList(url.searchParams) ||
+    !isPublicNavigationPath(path)
+  ) {
     return original(input, init);
   }
   const mask = url.searchParams.get("x-sveltekit-invalidated");

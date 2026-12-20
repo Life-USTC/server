@@ -48,6 +48,7 @@ export function cachedCatalogListRead<T>(input: {
   pagination: { page: number; pageSize: number };
   shape: string;
 }) {
+  if (input.filters.list || input.filters["sections.list"]) return input.load();
   const namespace = catalogListReadCacheNamespace(input.kind, input.locale);
   return cachedCatalogRuntimeData(
     namespace,

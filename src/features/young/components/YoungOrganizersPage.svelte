@@ -2,6 +2,7 @@
 import BrowseFilters from "#lib/components/BrowseFilters.svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
+import DirectoryTabs from "#lib/components/DirectoryTabs.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
 import ModelIcon from "#lib/components/ModelIcon.svelte";
 import RecordCollection from "#lib/components/RecordCollection.svelte";
@@ -32,7 +33,7 @@ let { copy, data, endless, tableFilters, source }: Props = $props();
 
 const draft = createFilterDraft(() => tableFilters);
 const fields = $derived(youngOrganizerTableFields(copy));
-const clearHref = "/catalog/young-events/organizers";
+const clearHref = "/catalog/young-organizers";
 const activeFilters = $derived(
   activeTableFilters(clearHref, tableFilters, fields, copy.common.tableFilters),
 );
@@ -56,6 +57,7 @@ function eventsHref(id: string) {
   footer={endless.hasMore ? paginationFooter : undefined}
   title={youngCopy.organizersTitle}
 >
+  {#snippet before()}<DirectoryTabs />{/snippet}
   {#snippet toolbar()}
     <BrowseFilters
       formId="young-organizer-filters"

@@ -1,6 +1,5 @@
 import { isHttpError, isRedirect, redirect } from "@sveltejs/kit";
 import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
-
 /**
  * SvelteKit request hooks: locale negotiation, auth routing, CSP nonce,
  * public-SSR headers, and API/page observability for the Cloudflare Worker.
@@ -52,6 +51,7 @@ import {
   classifyPageSsrClass,
   resolvePageCatalogDetailTab,
 } from "@/lib/metrics/page-request-attribution";
+import { hasPersonalList } from "@/lib/navigation/directory";
 import {
   OAUTH_DEVICE_AUTHORIZATION_ENDPOINT_PATH,
   OAUTH_TOKEN_ENDPOINT_PATH,
@@ -399,9 +399,15 @@ if (window.PerformanceObserver?.supportedEntryTypes?.includes("largest-contentfu
     // Unlike browser fetch, the server can see all Set-Cookie headers here,
     // including cookies emitted by SvelteKit resolve and session refresh.
     mutableResponse.headers.delete(PUBLIC_NAVIGATION_HEADER);
+    const personalList = hasPersonalList(event.url.searchParams);
+    if (personalList && !isApiRequest(event.url.pathname)) {
+      mutableResponse.headers.set("Cache-Control", "private, no-store");
+      mutableResponse.headers.set("Cloudflare-CDN-Cache-Control", "no-store");
+    }
     if (
       event.isDataRequest &&
       event.request.method === "GET" &&
+      !personalList &&
       isPublicNavigationPath(event.url.pathname) &&
       mutableResponse.ok &&
       !mutableResponse.headers.has("set-cookie") &&

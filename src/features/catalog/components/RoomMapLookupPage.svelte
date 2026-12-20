@@ -2,6 +2,7 @@
 import MapIcon from "@lucide/svelte/icons/map";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
+import DirectoryTabs from "#lib/components/DirectoryTabs.svelte";
 import { toolbarControlClass } from "#lib/components/toolbar-control.js";
 import * as Accordion from "#lib/components/ui/accordion/index.js";
 import * as Alert from "#lib/components/ui/alert/index.js";
@@ -23,6 +24,7 @@ import type {
   RoomMapCopy,
   RoomMapResult,
 } from "@/features/rooms/lib/room-map-types";
+import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { goto } from "$app/navigation";
 
@@ -104,6 +106,7 @@ function floorLabel(floor: string) {
 </svelte:head>
 
 <CollectionPage description={copy.subtitle} title={copy.title}>
+  {#snippet before()}<DirectoryTabs />{/snippet}
   {#snippet actions()}
     {#each roomShortcuts as link (link.slug)}
       <Button
@@ -165,7 +168,8 @@ function floorLabel(floor: string) {
     <CollectionEmpty class="py-0" title={copy.sampleGuidance} variant="setup">
       <div class="flex flex-wrap gap-2">
         {#each copy.sampleRooms as code (code)}
-          <Button
+          <div class="inline-flex items-center gap-0.5">
+            <Button
             href={roomHref(code)}
             variant="outline"
             size="sm"
@@ -174,6 +178,8 @@ function floorLabel(floor: string) {
           >
             {code}
           </Button>
+            <SaveButton type="room" id={code} name={code} compact />
+          </div>
         {/each}
       </div>
     </CollectionEmpty>
@@ -201,8 +207,10 @@ function floorLabel(floor: string) {
                             <Accordion.Trigger level={5}>{floorLabel(floor.floor)}</Accordion.Trigger>
                             <Accordion.Content>
                               <div class="flex flex-wrap gap-2">
+                                {#if openedFloor.includes(`${entry.building}:${floor.floor}`)}
                                 {#each floor.codes as code (code)}
-                                  <Button
+                                  <div class="inline-flex items-center gap-0.5">
+                                    <Button
                                     href={roomHref(code)}
                                     variant={code === selectedRoom ? "secondary" : "outline"}
                                     size="sm"
@@ -211,7 +219,10 @@ function floorLabel(floor: string) {
                                   >
                                     {code}
                                   </Button>
+                                    <SaveButton type="room" id={code} name={code} compact />
+                                  </div>
                                 {/each}
+                                {/if}
                               </div>
                             </Accordion.Content>
                           </Accordion.Item>

@@ -429,7 +429,7 @@ capabilities:
       pages:
       - /
       - /workspace/calendar
-      - /workspace/subscriptions
+      - /catalog/sections
       - /workspace/exams
       - /workspace/homeworks
       - /workspace/todos
@@ -543,7 +543,6 @@ capabilities:
       - /workspace/homeworks
       - /workspace/todos
       - /workspace/exams
-      - /workspace/subscriptions
       - /catalog/courses
       - /catalog/sections
       - /catalog/teachers

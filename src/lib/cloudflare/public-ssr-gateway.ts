@@ -9,6 +9,7 @@ import { resolveCatalogDetailTabQueryRedirect } from "@/features/catalog/lib/cat
 import { resolveSectionDetailTabQueryRedirect } from "@/features/section-detail/lib/section-detail-tab";
 import { hasRequestAuthSignal } from "@/lib/auth/request-auth-signal";
 import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
+import { hasPersonalList } from "@/lib/navigation/directory";
 import { INTERNAL_ROUTE_PREFIX } from "@/lib/navigation/internal-routes";
 import {
   isPublicNavigationPath,
@@ -88,7 +89,7 @@ const PUBLIC_CATALOG_PATHS = new Set([
   "/catalog/links",
 ]);
 const YOUNG_PUBLIC_PATH =
-  /^\/catalog\/young-events(?:\/(?:organizers(?:\/[^/]+)?|[^/]+))?$/;
+  /^\/catalog\/(?:young-events|young-organizers)(?:\/[^/]+)?$/;
 
 /**
  * `/` is excluded alongside `/account/sign-in` even though both are in
@@ -116,7 +117,7 @@ export function isViewerIndependentPublicPath(pathname: string) {
 /** Pages whose imported facts follow the shared five-minute freshness budget. */
 export const usesImportedCatalogData = (pathname: string) =>
   pathname === "/" ||
-  /^\/catalog\/(?:courses|sections|teachers|young-events)(?:\/|$)/.test(
+  /^\/catalog\/(?:courses|sections|teachers|young-events|young-organizers)(?:\/|$)/.test(
     pathname,
   );
 
@@ -274,6 +275,7 @@ export function isCacheablePublicNavigation(request: Request) {
     request.method !== "GET" ||
     request.headers.has("authorization") ||
     hasRequestAuthSignal(request.headers) ||
+    hasPersonalList(url.searchParams) ||
     !url.pathname.endsWith("/__data.json") ||
     request.headers.get(PUBLIC_NAVIGATION_REFRESH_HEADER) === "1"
   )
@@ -290,7 +292,11 @@ export function resolvePublicSsrMode(
   if (request.headers.has("authorization")) return null;
 
   const url = new URL(request.url);
-  if (url.pathname.endsWith("/__data.json")) return null;
+  if (
+    hasPersonalList(url.searchParams) ||
+    url.pathname.endsWith("/__data.json")
+  )
+    return null;
   if (
     hasRequestAuthSignal(request.headers) &&
     !isViewerIndependentPublicPath(url.pathname)

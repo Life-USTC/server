@@ -41,9 +41,10 @@ test("filter teaching sections by campus and open a course section", async ({
       url.searchParams.get("search") === "ASTRON1501" &&
       Boolean(url.searchParams.get("campusId")),
   );
-  const section = main.getByRole("link", {
-    name: /Introduction to Astrophysics/,
-  });
+  const section = main
+    .locator('a[href="/catalog/sections/9902002"]:visible')
+    .filter({ hasText: "Introduction to Astrophysics" });
+  await expect(section).toHaveAccessibleName(/Introduction to Astrophysics/);
   await expect(section).toHaveAttribute("href", "/catalog/sections/9902002");
   if (isMobile) {
     await expect(section.getByText("2 credits", { exact: true })).toBeVisible();
@@ -62,7 +63,10 @@ test("filter teaching sections by campus and open a course section", async ({
 
   await page.goto("/catalog/sections?search=campus%3AGaoxin");
   await expect(main).toContainText("Gaoxin Campus");
-  await main.getByRole("link", { name: /Environmental Microbiology/ }).click();
+  await main
+    .locator('a[href="/catalog/sections/9902003"]:visible')
+    .filter({ hasText: "Environmental Microbiology" })
+    .click();
   await expect(page).toHaveURL(/\/catalog\/sections\/9902003$/);
   await expect(main.getByText("Gaoxin Campus", { exact: true })).toBeVisible();
 });
@@ -106,7 +110,7 @@ test("catalog model icons identify the same destinations in cards and tables", a
     ],
     [
       "/catalog/young-events/organizers",
-      "/catalog/young-events/organizers/school%3Afixture-young-unit",
+      "/catalog/young-organizers/school%3Afixture-young-unit",
       "users",
     ],
   ];

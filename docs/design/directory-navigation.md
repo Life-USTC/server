@@ -1,0 +1,46 @@
+# 目录地址与导航
+
+## 先确定用户在看什么
+
+| 要表达的内容             | 表达位置            | 示例                                              |
+| ------------------------ | ------------------- | ------------------------------------------------- |
+| 哪类对象                 | 目录路径            | `/catalog/sections`                               |
+| 哪一条记录               | 详情标识            | `/catalog/sections/9902001`                       |
+| 一条记录的独立子页       | 子资源路径          | `/catalog/teachers/1/sections?page=2`             |
+| 同一页里的位置           | 锚点                | `/catalog/sections/9902001#exams`                 |
+| 用户和对象的关系         | `list`              | `/catalog/sections?list=joined`                   |
+| 目录内的条件             | `search` 和字段筛选 | `/catalog/sections?list=saved&search=热力学`      |
+| 结果如何组织             | `groupBy`           | `/catalog/sections?list=saved&groupBy=teacher`    |
+| 借另一类对象筛选当前目录 | 相关目录名前缀      | `/catalog/teachers?sections.list=saved&search=林` |
+| 跨目录检索               | `/search` 和 `q`    | `/search?list=saved&type=teacher&q=林`            |
+
+先确定返回的对象和总数。按教师分组时，结果依然是班级。同一班可在多名教师下出现，班级总量去重。按组分页，每页至多十组，每组预览五条。查看完整组会保留来源条件。打开相关教师时，每名教师只出现一次。所有 `sections.*` 条件须由**同一个班**满足，顶层条件筛选教师。
+
+例如，`/catalog/teachers?sections.list=joined&sections.kind=auditor&sections.semesterJwId=17&list=saved` 查找的是学期 17 我旁听过且我收藏了的教师。去掉顶层 `list` 可以看到这个学期所有旁听过的任课教师。移除班级来源条件就回到全部已收藏教师。
+
+## 关系和入口
+
+| 用户操作                               | 范围                                       | 作用                                                             |
+| -------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------- |
+| 收藏班级、课程、教师、活动、新闻、教室 | 各自目录的 `list=saved`                    | 私人书签，可在 `/search?list=saved` 跨目录查看                   |
+| 加入日程                               | `/catalog/sections?list=joined`            | 管理身份、批量加入和日历订阅，默认按学期，含已加入的历史班级     |
+| 跟踪活动                               | `/catalog/young-events?list=tracked`       | 合并直接跟踪、关注主办方带来的活动，保留原因和直接跟踪的提醒设置 |
+| 关注主办方                             | `/catalog/young-organizers?list=following` | 管理关注，包含目前没有活动的主办方                               |
+| 置顶网站                               | `/catalog/links?list=pinned`               | 保留个人常用网站顺序                                             |
+
+全局导航依次为首页、日程、查课、活动资讯、校园工具。桌面用静态分组和模块直达链接，手机底栏依次打开首页、日历、班级、活动和校车，抽屉提供完整模块入口。班级和教师属于查课，主办方与活动日历属于活动，新闻来源属于新闻。面包屑显示归属，返回链接恢复来处，浏览器后退保留原页面的查询和阅读位置。
+
+首页的「我的班级」「我的活动」「全部收藏」直接打开上述范围。全局搜索与消息入口在顶栏。消息页可切换到周期提醒 `/workspace/reminders` 和关键词订阅 `/workspace/notice-keywords`。上传、设置和有权限的管理入口在账户菜单。分组调整不改变对象地址。
+
+## 路由和兼容
+
+- 范围、筛选和分组改变时从第一页开始。保留适用的条件，清除筛选保留范围与分组。班级身份只属于 `joined`。公开新闻目录沿用 `query`，教室地图沿用 `room`，切换到已收藏时映射为 `search`。
+- `/workspace/subscriptions` 和其 `/sections` 入口转向已加入日程。`/workspace/subscriptions/activities` 转向已跟踪，`view=organizers` 或 `manage=organizers` 转向已关注，使用原主办方页码。旧公开 `/catalog/young-events/organizers` 路径和详情转向 `/catalog/young-organizers`。原来的 API 路径和关系继续有效。
+- `list` 和 `sections.list` 在读取共享缓存前就标记为私人选择。拒绝重复和不适用的范围，未登录回到原地址。服务端按当前用户读取，同一浏览器换号后重新取状态。只有普通公开事实能进入共享缓存。用户在旧标签页发出的收藏请求必须匹配当前账户。
+- 统一查询含义和目标标识。REST 以 `GET /api/workspace/saved-items` 分页检索，在 `/{type}/{id}` 读写单条关系。GraphQL、MCP 与 CLI 使用相同标识。直接使用响应里的 `path` 打开公开详情。Bot 分享固定目录入口，原生客户端保留无法本地表达的查询和锚点，交给可信网页处理。参见[收藏契约](../features/saved-items.yaml)和[接口层级](../policies/interface-hierarchy.yaml)。
+
+## 扩展目录时
+
+在 [directory.ts](../../src/lib/navigation/directory.ts) 登记范围，在 [navigation.ts](../../src/lib/components/shell/navigation.ts) 登记模块与本地入口。新增收藏类型时同步登记[公开详情标识](../../src/features/saved-items/lib/saved-target.ts)与接口契约，并检查匿名访问、跨账户隔离、旧书签、空结果、移动端和刷新返回。示例见[接口用例](../../tests/workflows/directory-navigation.api.spec.ts)和[浏览器用例](../../tests/workflows/directory-navigation.browser.spec.ts)。
+
+布局参考 [Apple 的侧栏与紧凑导航建议](https://developer.apple.com/design/human-interface-guidelines/sidebars)，把稳定模块放到全局导航。[GitHub Projects 的视图](https://docs.github.com/en/issues/planning-and-tracking-with-projects/customizing-views-in-your-project/managing-your-views)展示了同一集合如何切换筛选、排序和分组。集合地址与条件的分工参考 [AIP-132](https://google.aip.dev/132)，以公开标识读写个人关系参考 [GitHub 的星标接口](https://docs.github.com/en/rest/activity/starring)。

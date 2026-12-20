@@ -187,6 +187,12 @@ test("website cards and list share categories, icons, and filters", async ({
 
   await page.reload();
   await expect(list).toBeChecked();
+  await expect(search).toHaveValue("booking");
+  await expect(library).toBeVisible();
+  await expect(language).toHaveCount(0);
+  await main.getByRole("button", { name: "Filter and sort" }).click();
+  await dialog.getByTitle("Clear", { exact: true }).click();
+  await expect(page).toHaveURL("/catalog/links");
   await expect(icons).toHaveCount(expected.length);
   const listUrls = await destinations.evaluateAll((anchors) =>
     [...new Set(anchors.map((anchor) => anchor.getAttribute("href")))].sort(),
@@ -376,6 +382,11 @@ test("an open website directory cannot pin a shortcut for a different account", 
   expect(stale.status()).toBe(409);
   expect(await stale.json()).toEqual({ signedIn: false, links: null });
   await reload.press("Enter");
+  await expect(reload).toBeHidden();
+  await expect(main.getByRole("searchbox")).toHaveValue("Blackboard");
+  await expect(action).toHaveCount(0);
+  await main.getByRole("searchbox").clear();
+  await main.getByRole("button", { name: "Apply filters" }).click();
   await expect(action).toBeEnabled();
 });
 
@@ -467,7 +478,9 @@ test("activity dates and registration stay independent in search results and det
     ["午间音乐会", "Upcoming", "No registration required"],
     ["读书会", "In progress", "Check registration on Young"],
   ]) {
-    const event = page.getByRole("link", { name: new RegExp(name) });
+    const event = page
+      .getByRole("link", { name: new RegExp(name) })
+      .and(page.locator('a[href^="/catalog/young-events/"]'));
     const row = main
       .getByRole("row")
       .or(main.getByRole("listitem"))

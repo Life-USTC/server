@@ -15,6 +15,7 @@ import {
   localizeCatalogLink,
 } from "@/features/catalog-links/lib/catalog-links";
 import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-links";
+import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import type {
   YoungEventDetail,
   YoungSourceFreshness,
@@ -149,7 +150,9 @@ const showTicketing = $derived(
   {/if}
 <div class="page-frame page-frame-content detail-frame-gutter relative pb-6" class:page-top-inset={!event.imageUrl}>
   <div class="grid min-w-0 gap-4 border-b pb-6">
-    <PageHeader eyebrow={youngCopy.eventName} title={event.name} />
+    <PageHeader eyebrow={youngCopy.eventName} title={event.name}>
+      {#snippet actions()}<SaveButton type="event" id={event.youngId} name={event.name} />{/snippet}
+    </PageHeader>
     <div class="grid min-w-0 gap-4">
       <div class="flex min-w-0 flex-wrap items-center gap-2">
         <YoungEventStatus {status} />
@@ -177,7 +180,7 @@ const showTicketing = $derived(
           <dt>{youngCopy.deliveryUnits}</dt>
           <dd>
             {#if event.organizerId}
-              <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={`/catalog/young-events/organizers/${encodeURIComponent(event.organizerId)}`}><ModelIcon model="organizer" />{legacyOrganizer}</a>
+              <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={`/catalog/young-organizers/${encodeURIComponent(event.organizerId)}`}><ModelIcon model="organizer" />{legacyOrganizer}</a>
             {:else}{legacyOrganizer}{/if}
           </dd>
         {/if}

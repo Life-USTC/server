@@ -222,7 +222,7 @@ async function save(next: boolean) {
     <Button variant="outline" onclick={retry}>{copy.retry}</Button>
   {:else}
     <Button
-      class="disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+      class="h-auto max-w-full whitespace-normal [overflow-wrap:anywhere] disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
       disabled={!loaded || busy || waitingForOrganizerViewer}
       variant="outline"
       onclick={() => save(!subscribed)}
@@ -231,7 +231,7 @@ async function save(next: boolean) {
     </Button>
   {/if}
 {:else}
-  <div class="grid gap-3">
+  <div class="grid min-w-0 grid-cols-1 gap-3 [overflow-wrap:anywhere] [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal">
     <div class="flex flex-wrap items-center gap-3">
       {#if failed}
         <span role="alert">{copy.failed}</span>
@@ -265,7 +265,7 @@ async function save(next: boolean) {
           {/snippet}
         </CollapsibleTrigger>
         <CollapsiblePanel>
-          <div class="grid gap-3 pt-3">
+          <div class="grid min-w-0 grid-cols-1 gap-3 pt-3">
             <Field.FieldSet disabled={busy}>
               <Field.FieldLegend class="sr-only">{copy.reminderSettings}</Field.FieldLegend>
               <Field.FieldGroup>

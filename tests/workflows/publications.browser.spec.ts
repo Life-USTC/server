@@ -62,11 +62,14 @@ test("news omits archived site labels without hiding an article or changing the 
         ).toBeVisible();
       }
 
-      await main.getByRole("link", { name: label.title }).click();
+      await main.getByRole("link", { name: label.title, exact: true }).click();
       await expect(
         main.getByRole("heading", { level: 1, name: label.title }),
       ).toBeVisible();
-      await expect(main.getByText(label.title, { exact: true })).toHaveCount(1);
+      const content = main.locator("[data-shell-scroll-container]");
+      await expect(content.getByText(label.title, { exact: true })).toHaveCount(
+        1,
+      );
       await expect(main).not.toContainText(site);
       const response = await request.get(`/api/publications/${label.id}`);
       await expect(response).toBeOK();

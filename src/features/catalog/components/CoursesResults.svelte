@@ -1,9 +1,9 @@
 <script lang="ts">
-import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
 import ModelIcon from "#lib/components/ModelIcon.svelte";
 import RecordCollection from "#lib/components/RecordCollection.svelte";
 import RecordMetadata from "#lib/components/RecordMetadata.svelte";
+import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
 import TruncatedCode from "#lib/components/TruncatedCode.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import * as Item from "#lib/components/ui/item/index.js";
@@ -11,6 +11,7 @@ import {
   catalogLocalizedDisplayName,
   catalogPrimaryName as primaryName,
 } from "@/features/catalog/lib/catalog-list-display";
+import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import { page as routePage } from "$app/state";
 import CatalogColumnFilter from "./CatalogColumnFilter.svelte";
 import CatalogEntityName from "./CatalogEntityName.svelte";
@@ -20,6 +21,7 @@ import type {
   CourseListLabels,
   CourseListRow,
 } from "./catalog-course-list-types";
+import DirectoryEmpty from "./DirectoryEmpty.svelte";
 
 interface Props {
   columnFilters: Record<string, CatalogColumnFilterProps>;
@@ -31,19 +33,21 @@ interface Props {
 let { columnFilters, description, courseLabels, rows }: Props = $props();
 
 const locale = $derived(routePage.data.locale ?? "zh-cn");
+const shellCopy = getShellCopy();
 </script>
 
 <RecordCollection
   {rows}
   rowKey={(course) => course.jwId}
   label={courseLabels.title}
-  columns={5}
+  columns={6}
 >
   {#snippet empty()}
-    <CollectionEmpty title={courseLabels.noCoursesFound} {description} />
+    <DirectoryEmpty title={courseLabels.noCoursesFound} {description} />
   {/snippet}
   {#snippet card(course)}
     {@const courseHref = `/catalog/courses/${course.jwId}`}
+    <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center">
     <MobileListCard href={courseHref}>
       <Item.Content class="min-w-0">
         <Item.Title class="block line-clamp-none">
@@ -58,6 +62,8 @@ const locale = $derived(routePage.data.locale ?? "zh-cn");
         primaryName(course.classType),
       ]} />
     </MobileListCard>
+      <SaveButton compact type="course" id={course.jwId} name={primaryName(course) || course.code} />
+    </div>
   {/snippet}
   {#snippet header()}
     <thead>
@@ -67,6 +73,7 @@ const locale = $derived(routePage.data.locale ?? "zh-cn");
         <th scope="col"><CatalogColumnFilter {...columnFilters.educationLevel} idPrefix="desktop-course-educationLevel" /></th>
         <th scope="col"><CatalogColumnFilter {...columnFilters.category} idPrefix="desktop-course-category" /></th>
         <th scope="col"><CatalogColumnFilter {...columnFilters.classType} idPrefix="desktop-course-classType" /></th>
+        <th class="w-14 px-1! text-center" scope="col">{shellCopy().shell.directory.save}</th>
       </tr>
     </thead>
   {/snippet}
@@ -82,5 +89,6 @@ const locale = $derived(routePage.data.locale ?? "zh-cn");
     <td>{primaryName(course.educationLevel) || "-"}</td>
     <td>{course.category ? catalogLocalizedDisplayName(course.category, locale) : "-"}</td>
     <td>{primaryName(course.classType) || "-"}</td>
+    <td class="px-1! text-center"><SaveButton compact type="course" id={course.jwId} name={primaryName(course) || course.code} /></td>
   {/snippet}
 </RecordCollection>

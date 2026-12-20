@@ -42,13 +42,16 @@ const schoolReasons = Prisma.join(
   " UNION ALL ",
 );
 
-export async function listYoungActivityFavorites(
+export async function listTrackedEvents(
   userId: string,
   eventPage: number,
-  organizerPage: number,
+  search: string,
 ) {
   const events = normalizePagination({ page: eventPage });
-  const organizers = normalizePagination({ page: organizerPage });
+  const term = search
+    ? Prisma.sql`WHERE strpos(lower(e.name),lower(${search}))>0 OR strpos(lower(e.organizer),lower(${search}))>0
+    OR strpos(lower(e.location),lower(${search}))>0 OR EXISTS (SELECT FROM reasons reason WHERE reason.id=e.id AND strpos(lower(reason.name),lower(${search}))>0)`
+    : Prisma.empty;
   const favorites = organizerFavoritesSql(userId);
   return withUserDbReadSnapshot(userId, async (tx) => {
     const rows = await tx.$queryRaw<PageRow<Activity, "youngId">[]>`
@@ -69,7 +72,7 @@ export async function listYoungActivityFavorites(
           SELECT e.id FROM "UserYoungEventSubscription" s
           JOIN "YoungEvent" e ON e."youngId" = s."youngId"
           WHERE s."userId" = ${userId}
-        ) matched JOIN "YoungEvent" e USING (id)
+        ) matched JOIN "YoungEvent" e USING (id) ${term}
       )
       SELECT p.total, p."youngId", e.name, p."startAt", e.location,
         ARRAY(SELECT DISTINCT r.name FROM reasons r WHERE r.id = p.id) AS "organizerNames",
@@ -83,6 +86,25 @@ export async function listYoungActivityFavorites(
       ORDER BY ${eventOrder}
     `;
 
+    return buildSqlPageResponse(rows, "youngId", events, (row) => ({
+      ...row,
+      startAt: row.startAt ? formatShanghaiTimestamp(row.startAt) : null,
+      organizerNames: row.organizerNames.sort(),
+    }));
+  });
+}
+
+export async function listFollowedOrganizers(
+  userId: string,
+  page: number,
+  search: string,
+) {
+  const organizers = normalizePagination({ page });
+  const all = organizerFavoritesSql(userId);
+  const favorites = search
+    ? Prisma.sql`SELECT * FROM (${all}) f WHERE strpos(lower(f.name),lower(${search})) > 0`
+    : all;
+  return withUserDbReadSnapshot(userId, async (tx) => {
     const managed = await tx.$queryRaw<PageRow<Organizer, "organizerId">[]>`
       SELECT p.total, p."organizerId", p.name,
         p."sourceId" IS NULL OR EXISTS (
@@ -92,18 +114,11 @@ export async function listYoungActivityFavorites(
       ORDER BY ${favoriteOrder}
     `;
 
-    return {
-      events: buildSqlPageResponse(rows, "youngId", events, (row) => ({
-        ...row,
-        startAt: row.startAt ? formatShanghaiTimestamp(row.startAt) : null,
-        organizerNames: row.organizerNames.sort(),
-      })),
-      organizers: buildSqlPageResponse(
-        managed,
-        "organizerId",
-        organizers,
-        (row) => row,
-      ),
-    };
+    return buildSqlPageResponse(
+      managed,
+      "organizerId",
+      organizers,
+      (row) => row,
+    );
   });
 }

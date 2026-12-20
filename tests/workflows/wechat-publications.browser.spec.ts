@@ -92,10 +92,10 @@ test("WeChat accounts keep separate news pages and counts on one host", async ({
     ).toBeVisible();
     await main.getByRole("link", { name: /校园开源社/ }).click();
     await expect(
-      main.getByRole("link", { name: items[0].title }),
+      main.getByRole("link", { name: items[0].title, exact: true }),
     ).toBeVisible();
     await expect(main).not.toContainText(items[1].title);
-    await main.getByRole("link", { name: items[0].title }).click();
+    await main.getByRole("link", { name: items[0].title, exact: true }).click();
     await expect(
       main.getByRole("heading", { name: items[0].title }),
     ).toBeVisible();

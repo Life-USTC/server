@@ -1,28 +1,12 @@
-import { error } from "@sveltejs/kit";
-import { loadYoungOrganizerDetailPage } from "@/features/young/server/young-page-load";
-import { updateSocialMetadata } from "@/lib/social-metadata";
+import { redirect } from "@sveltejs/kit";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async (event) => {
-  const [data, layoutData] = await Promise.all([
-    loadYoungOrganizerDetailPage({
-      locals: event.locals,
-      request: event.request,
-      url: event.url,
-      organizerId: event.params.organizerId,
-    }),
-    event.parent(),
-  ]);
-
-  if (data.organizer == null) {
-    error(404, data.copy.youngEvents.organizerNotFound);
-  }
-
-  return {
-    ...data,
-    socialMetadata: updateSocialMetadata(layoutData.socialMetadata, {
-      description: data.copy.youngEvents.organizersDescription,
-      title: `${data.organizer.name} - Life@USTC`,
-    }),
-  };
+export const load: PageServerLoad = ({ url }) => {
+  redirect(
+    308,
+    url.pathname.replace(
+      "/catalog/young-events/organizers",
+      "/catalog/young-organizers",
+    ) + url.search,
+  );
 };

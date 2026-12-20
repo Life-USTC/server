@@ -36,6 +36,18 @@ requirements:
     - Search matches literal text without regard to case. A section appears once even when several teachers match. A type filter limits the lookup to the selected directory.
     - A new save requires an existing target. Withdrawn articles are absent from search and state and can still be removed by ID.
     - No operation converts legacy memberships, follows or pins to bookmarks.
+- id: saved-items.web-scopes
+  category: presentation
+  rule: Each supported directory has a saved selection. The cross-directory view at /search?list=saved accepts q and type. A bookmark uses the same public detail URL regardless of its entry point.
+  acceptance:
+    given: One viewer has saved a co-taught class and one instructor. A second viewer has saved neither.
+    when: The first viewer changes the bookmark in a teacher group, follows a related-teachers link and opens the saved-teachers view.
+    then:
+    - The star stays synchronized across groups. The teacher bookmark and class membership are unchanged.
+    - The related teachers match all sections.* predicates on a single section. A top-level list=saved constrains the teachers independently.
+    - A teacher is listed once. A section may appear in each teaching group and counts once toward the section total.
+    - A sign-in returns to the selected URL. An account change discards old state. An unavailable state remains retryable.
+    - Removing a bookmark refreshes the personal selection. A failed write never displays a confirmed success.
 capabilities:
   saved-items:
     title: Read and update bookmarks
@@ -44,6 +56,15 @@ capabilities:
       models:
       - User
       - SavedItem
+    web:
+      pages:
+      - /catalog/sections
+      - /catalog/courses
+      - /catalog/teachers
+      - /catalog/young-events
+      - /catalog/rooms
+      - /news
+      - /search
     rest:
       routes:
       - path: /api/workspace/saved-items

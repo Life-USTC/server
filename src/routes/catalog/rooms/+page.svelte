@@ -1,14 +1,13 @@
 <script lang="ts">
-import RoomMapLookupPage from "@/features/catalog/components/RoomMapLookupPage.svelte";
+import PersonalDirectoryPage from "@/features/saved-items/components/PersonalDirectoryPage.svelte";
 import type { PageData } from "./$types";
+import PublicDirectory from "./PublicDirectory.svelte";
 
 let { data }: { data: PageData } = $props();
 </script>
 
-<RoomMapLookupPage
-  locale={data.locale}
-  buildings={data.buildings}
-  copy={data.copy}
-  initialRoom={data.initialRoom}
-  initialMap={data.initialMap}
-/>
+{#if data.selection}
+  <PersonalDirectoryPage selection={data.selection} />
+{:else}
+  <PublicDirectory {data} />
+{/if}

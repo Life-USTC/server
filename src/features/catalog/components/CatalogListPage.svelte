@@ -3,6 +3,7 @@ import type { Snippet } from "svelte";
 import BrowseFilters from "#lib/components/BrowseFilters.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
+import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
 import * as NativeSelect from "#lib/components/ui/native-select/index.js";
 import * as ToggleGroup from "#lib/components/ui/toggle-group/index.js";
 import type {
@@ -10,11 +11,19 @@ import type {
   EndlessScrollState,
 } from "@/lib/navigation/endless-list.svelte";
 import type { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
+import { invalidTableRange } from "@/lib/table-filters";
+import { page } from "$app/state";
+import {
+  catalogTableFilterValues,
+  isCatalogListPath,
+} from "../lib/catalog-list-query";
 import CatalogColumnFilter from "./CatalogColumnFilter.svelte";
 import type { CatalogColumnFilterProps } from "./catalog-column-filters";
+import DirectoryViews from "./DirectoryViews.svelte";
 
 let {
   title,
+  sourceLabels,
   endless,
   commonLabels,
   draft,
@@ -24,11 +33,14 @@ let {
   searchLabel,
   searchPlaceholder,
   formId,
+  tools,
+  grouped = false,
   extraFilters,
   columnFilters,
   children,
 }: {
   title: string;
+  sourceLabels?: string[];
   endless: EndlessScrollState;
   commonLabels: {
     clear: string;
@@ -44,10 +56,28 @@ let {
   searchLabel: string;
   searchPlaceholder: string;
   formId: string;
+  tools?: Snippet;
+  grouped?: boolean;
   extraFilters?: Snippet;
   columnFilters: Record<string, CatalogColumnFilterProps>;
   children: Snippet;
 } = $props();
+const shell = getShellCopy();
+const reset = $derived.by(() => {
+  const query = new URLSearchParams();
+  for (const [key, value] of page.url.searchParams) {
+    if (key === "list" || key === "groupBy" || key.startsWith("sections."))
+      query.set(key, value);
+  }
+  return query.size ? `${clearHref}?${query}` : clearHref;
+});
+const range = $derived({
+  invalid: invalidTableRange(
+    Object.values(columnFilters).flatMap((column) => column.fields ?? []),
+    draft.values,
+  ),
+  hint: shell().shell.directory.rangeHint,
+});
 const sortable = $derived(
   Object.values(columnFilters).flatMap(({ label, sorting }) =>
     sorting ? [{ ...sorting, label }] : [],
@@ -63,11 +93,14 @@ function changeSort(sort: string) {
   <EndlessScroll state={endless} labels={commonLabels.endlessScroll} />
 {/snippet}
 
-<CollectionPage {title} footer={endless.hasMore ? pagination : undefined}>
+<CollectionPage {title} footer={!grouped && endless.hasMore ? pagination : undefined}>
+  {#snippet before()}
+    {#if isCatalogListPath(page.url.pathname)}<DirectoryViews {tools} {sourceLabels} filters={catalogTableFilterValues(page.url.pathname,new URLSearchParams(page.url.search))} />{/if}
+  {/snippet}
   {#snippet toolbar()}
     <BrowseFilters
       {formId}
-      {clearHref}
+      clearHref={reset} {range}
       {draft}
       {activeFilters}
       {filterTitle}
