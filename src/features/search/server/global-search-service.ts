@@ -2,6 +2,13 @@ import { sectionSummary } from "@/features/catalog/lib/catalog-list-display";
 import { CATALOG_SEARCH_MIN_LENGTH } from "@/features/catalog/lib/catalog-list-query";
 import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
 import {
+  publicationDetailHref,
+  publicationListHref,
+} from "@/features/publications/lib/publication-page-navigation";
+import { publicationQuery } from "@/features/publications/lib/publication-query";
+import { searchPublicationHeadlines } from "@/features/publications/server/publication-public-read-service";
+import { catalogQuestionText } from "@/features/search/lib/public-search";
+import {
   searchCoursesForGlobal,
   searchSectionsForGlobal,
   searchTeachersForGlobal,
@@ -127,6 +134,36 @@ async function searchCatalogGroups(
   });
 }
 
+/** Read current articles separately from the catalog cache. A withdrawal,
+ * corrected revision or new analysis never needs a catalog import. */
+async function searchPublicationGroups(
+  query: string,
+  locale: AppLocale,
+  limit: number,
+): Promise<GlobalSearchResultGroup[]> {
+  const rows = await searchPublicationHeadlines(query, limit);
+  if (!rows.length) return [];
+  const copy = getMessages(locale).publications;
+  const from = publicationListHref({ query, fold: true });
+  return [
+    {
+      type: "publications",
+      items: rows.map((row) => ({
+        id: `publication:${row.id}`,
+        title: row.title,
+        description: [
+          copy[row.publicationType],
+          row.publishedAt && formatShanghaiDate(row.publishedAt),
+          row.source,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        href: publicationDetailHref(row.id, from),
+      })),
+    },
+  ];
+}
+
 function searchLinkGroups(
   query: string,
   locale: AppLocale,
@@ -144,6 +181,7 @@ function searchLinkGroups(
 
 function orderSearchGroups(
   groups: GlobalSearchResultGroup[],
+  publicationsFirst: boolean,
 ): GlobalSearchResultGroup[] {
   const itemsByType = new Map<
     GlobalSearchResultGroupType,
@@ -155,7 +193,13 @@ function orderSearchGroups(
     itemsByType.set(group.type, items);
   }
 
-  return GLOBAL_SEARCH_GROUP_ORDER.flatMap((type) => {
+  const order = publicationsFirst
+    ? [
+        "publications" as const,
+        ...GLOBAL_SEARCH_GROUP_ORDER.filter((type) => type !== "publications"),
+      ]
+    : GLOBAL_SEARCH_GROUP_ORDER;
+  return order.flatMap((type) => {
     const items = itemsByType.get(type) ?? [];
     return items.length > 0 ? [{ type, items }] : [];
   });
@@ -305,6 +349,7 @@ export async function searchGlobally(input: {
     return { query, groups: [] };
   }
 
+  const subject = catalogQuestionText(query);
   const catalogGroupsPromise = runCloudflareTraceSpan(
     "search.catalog",
     { "search.scope": "catalog" },
@@ -313,7 +358,7 @@ export async function searchGlobally(input: {
         limit,
         locale: input.locale,
         origin: input.origin,
-        query,
+        query: subject,
       }),
   );
   const workspaceGroupsPromise = userId
@@ -332,19 +377,31 @@ export async function searchGlobally(input: {
         return [];
       })
     : Promise.resolve([]);
-  const [catalogGroups, workspaceGroups] = await Promise.all([
-    catalogGroupsPromise,
-    workspaceGroupsPromise,
-  ]);
-  const linkGroups = searchLinkGroups(query, input.locale, limit);
+  const [catalogGroups, workspaceGroups, publicationGroups] = await Promise.all(
+    [
+      catalogGroupsPromise,
+      workspaceGroupsPromise,
+      runCloudflareTraceSpan(
+        "search.publications",
+        { "search.scope": "publications" },
+        () => searchPublicationGroups(query, input.locale, limit),
+      ),
+    ],
+  );
+  const linkGroups = searchLinkGroups(subject, input.locale, limit);
+  const parsed = publicationQuery(query);
 
   return {
     query,
-    groups: orderSearchGroups([
-      ...catalogGroups,
-      ...linkGroups,
-      ...workspaceGroups,
-    ]),
+    groups: orderSearchGroups(
+      [
+        ...catalogGroups,
+        ...linkGroups,
+        ...publicationGroups,
+        ...workspaceGroups,
+      ],
+      Boolean(parsed?.topics.length || parsed?.type),
+    ),
   };
 }
 

@@ -530,12 +530,12 @@
             "in": "query",
             "name": "query",
             "schema": {
-              "description": "Search public titles, summaries or a source URL. Space-separated terms must all match. Full phrases rank before campus abbreviations and synonyms.",
+              "description": "Search public titles, summaries or a source URL. Campus questions can combine topics, news or notice type and a Shanghai publication period. Explicit type takes precedence. Other search terms must all match.",
               "type": "string",
               "minLength": 1,
               "maxLength": 200
             },
-            "description": "Search public titles, summaries or a source URL. Space-separated terms must all match. Full phrases rank before campus abbreviations and synonyms."
+            "description": "Search public titles, summaries or a source URL. Campus questions can combine topics, news or notice type and a Shanghai publication period. Explicit type takes precedence. Other search terms must all match."
           },
           {
             "in": "query",
@@ -598,13 +598,134 @@
     "/api/search": {
       "get": {
         "operationId": "get-api-search",
-        "summary": "Global search across catalog and workspace entities",
+        "summary": "Search the catalog, public news and notices, and optional workspace items",
+        "description": "Returns nonempty groups. The publications group uses the same campus questions and folded reprints as the public news list. Its internal links open the current article with a return link to the filtered list. Only a signed-in viewer with workspace scope can receive personal results.",
         "tags": [
           "Api"
         ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Search text, trimmed to check the 200-character limit. Fewer than two characters returns no groups.",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "example": "最近高新校区的班车怎么安排"
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "description": "Used when q is absent.",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "catalog",
+                "workspace"
+              ],
+              "default": "catalog"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum items per group.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25,
+              "default": 5
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "zh-cn",
+                "en-us"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Response 200"
+            "description": "The trimmed query and ordered result groups.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "query",
+                    "groups"
+                  ],
+                  "properties": {
+                    "query": {
+                      "type": "string"
+                    },
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "type",
+                          "items"
+                        ],
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "example": "publications"
+                          },
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "title",
+                                "description",
+                                "href"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": "string",
+                                  "nullable": true
+                                },
+                                "href": {
+                                  "type": "string"
+                                },
+                                "code": {
+                                  "type": "string"
+                                },
+                                "external": {
+                                  "type": "boolean"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
             "description": "Error response",

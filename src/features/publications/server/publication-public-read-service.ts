@@ -1,19 +1,21 @@
 import { annotatePublicationImages } from "@/features/publications/lib/publication-image-metadata";
+import { publicationQuery } from "@/features/publications/lib/publication-query";
 import type { PublicationsQuery } from "@/features/publications/lib/publication-read-request-schemas";
 import {
   PUBLICATION_SOURCE_UNIVERSITY_LEVEL,
   type PublicationSourceOrganizationLevel,
 } from "@/features/publications/lib/publication-source-levels";
-import { publicSearchTerms } from "@/features/search/lib/public-search";
 import { Prisma } from "@/generated/prisma/client";
 import { isNoticeTopic } from "@/lib/api/schemas/notice-keywords";
 import { prisma } from "@/lib/db/prisma";
 import { RUNTIME_DATABASE_CONNECTION_TIMEOUT_MS } from "@/lib/db/prisma-adapter";
 import { normalizePagination, type PaginationInput } from "@/lib/pagination";
 import { getCloudflareR2PublicationsBucket } from "@/lib/ports/runtime";
+import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { renderPublicationBody } from "./publication-body-render";
 import { publicationDownload } from "./publication-download";
 import { publicationObjectKey } from "./publication-ingestion-service";
+import { publicationSearch } from "./publication-search";
 
 const PUBLIC_PUBLICATION_TYPES = ["news", "notice"] as const;
 const PUBLIC_OBJECT_STATUSES = ["verified", "linked"] as const;
@@ -305,10 +307,6 @@ export function publicPublicationWhere(
   return where;
 }
 
-function escapeLikePattern(value: string) {
-  return value.replace(/[\\%_]/g, (match) => `\\${match}`);
-}
-
 export function publicPublicationSqlPredicates(
   filters: PublicationReadFilters = {},
 ) {
@@ -348,62 +346,15 @@ function publicPublicationWhereSql(filters: PublicationReadFilters) {
   return Prisma.sql`${publication} AND ${revision} AND ${source}`;
 }
 
-// Chinese terms and digits have no case variants. LIKE can skip the
-// locale-dependent case conversion on every summary for these searches.
-function matchOperator(word: string) {
-  return word.toLowerCase() !== word.toUpperCase()
-    ? Prisma.sql`ILIKE`
-    : Prisma.sql`LIKE`;
-}
-
-function publicationSearch({ query, fold }: PublicationReadFilters) {
-  if (!query) return { condition: Prisma.sql`true`, score: Prisma.sql`0` };
-  const pattern = `%${fold ? escapeLikePattern(query) : query}%`;
-  const op = matchOperator(query);
-  const title = Prisma.sql`p."title" ${op} ${pattern}`;
-  const url = Prisma.sql`p."canonicalUrl" ${op} ${pattern}`;
-  const other = Prisma.sql`(p."summary" ${op} ${pattern} OR ${url})`;
-  const groups = publicSearchTerms(query);
-  if (!groups.length || (groups.length === 1 && !groups[0].aliases.length)) {
-    return {
-      condition: Prisma.sql`(${title} OR ${other})`,
-      score: Prisma.sql`CASE WHEN ${title} THEN 1 ELSE 0 END`,
-    };
-  }
-
-  // Keep URL matches literal. An expanded query must cover every term in
-  // a title or summary. A full phrase still wins over a scattered match.
-  const matches = groups.map(({ word, aliases }) => {
-    // Expanded acronyms keep their case so 人工智能 does not find “Air”.
-    const patterns = [word, ...aliases].map((term) => `%${term}%`);
-    const test = Prisma.sql`${matchOperator(word)} ANY(${patterns}::text[])`;
-    const inTitle = Prisma.sql`p."title" ${test}`;
-    return { inTitle, either: Prisma.sql`(${inTitle} OR p."summary" ${test})` };
-  });
-  return {
-    condition: Prisma.sql`(${url} OR (${Prisma.join(
-      matches.map((m) => m.either),
-      " AND ",
-    )}))`,
-    score: Prisma.sql`CASE
-      WHEN ${title} THEN 3
-      WHEN ${other} THEN 2
-      WHEN ${Prisma.join(
-        matches.map((m) => m.inTitle),
-        " AND ",
-      )} THEN 1
-      ELSE 0 END`,
-  };
-}
-
 // Rank a reprint group by its best match, keeping the university copy as
 // its representative. Apply the offset after both visibility and folding.
-async function queryPublicationPage(
-  tx: Prisma.TransactionClient,
-  filters: PublicationReadFilters,
-  pagination: PublicationReadPagination,
-) {
+function publicationMatches(filters: PublicationReadFilters, since?: Date) {
   const search = publicationSearch(filters);
+  // An undated university copy can represent a dated reprint. Retain it
+  // until folding, even when restricting the set of candidate dates.
+  const candidates = since
+    ? Prisma.sql`AND (p."publishedAt" >= ${since} OR p."publishedAt" IS NULL)`
+    : Prisma.empty;
   const matches = filters.fold
     ? Prisma.sql`
       SELECT id, "publishedAt", "lastSeenAt", "groupSize", relevance
@@ -417,27 +368,80 @@ async function queryPublicationPage(
       ) ranked
       WHERE choice = 1`
     : Prisma.sql`SELECT id, "publishedAt", "lastSeenAt", 1::bigint AS "groupSize", score AS relevance FROM filtered`;
-  const order = Prisma.sql`relevance DESC, "publishedAt" DESC NULLS LAST, "lastSeenAt" DESC, id ASC`;
-  const rows = await tx.$queryRaw<
-    { id: string | null; groupSize: bigint | null; total: bigint }[]
-  >(Prisma.sql`
-    WITH filtered AS (
+  return Prisma.sql`WITH filtered AS (
       SELECT p.id, p."normalizedTitle", p."publishedDateShanghai", p."publishedAt", p."lastSeenAt",
         (s."organizationLevel"::text = ${PUBLICATION_SOURCE_UNIVERSITY_LEVEL}) AS "isUniversity",
         ${search.score} AS score
       FROM "Publication" p
       JOIN "PublicationSource" s ON s.id = p."sourceId"
       JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
-      WHERE ${publicPublicationWhereSql(filters)} AND ${search.condition}
-    ), matches AS (${matches}),
+      WHERE ${publicPublicationWhereSql(filters)} AND ${search.condition} ${candidates}
+    ), matches AS (${matches})`;
+}
+
+const matchOrder = Prisma.sql`relevance DESC, "publishedAt" DESC NULLS LAST, "lastSeenAt" DESC, id ASC`;
+
+// Global search needs a short list, without the total, article bodies or
+// attachments. Pick the same representatives as the folded public list.
+export async function searchPublicationHeadlines(query: string, limit: number) {
+  const parsed = publicationQuery(query);
+  if (
+    parsed?.type &&
+    !parsed.period &&
+    !parsed.focus &&
+    !parsed.topics.length &&
+    !parsed.text
+  ) {
+    // Only a category was requested. All scores are equal, so a full page
+    // of dated results from complete Shanghai days is already definitive.
+    const since = shanghaiDayjs().startOf("day").subtract(29, "day").toDate();
+    const recent = await queryHeadlines({ type: parsed.type }, limit, since);
+    if (recent.length === limit && recent.at(-1)?.publishedAt) return recent;
+  }
+  return queryHeadlines({ query }, limit);
+}
+
+function queryHeadlines(
+  filters: PublicationReadFilters,
+  limit: number,
+  since?: Date,
+) {
+  return prisma.$queryRaw<
+    {
+      id: string;
+      title: string;
+      publicationType: "news" | "notice";
+      source: string;
+      publishedAt: Date | null;
+    }[]
+  >`
+    ${publicationMatches({ ...filters, fold: true }, since)},
     page AS (
-      SELECT * FROM matches ORDER BY ${order}
+      SELECT * FROM matches ORDER BY ${matchOrder} LIMIT ${limit}
+    )
+    SELECT page.id,p.title,p."publicationType",s.name AS source,page."publishedAt"
+    FROM page JOIN "Publication" p ON p.id=page.id
+    JOIN "PublicationSource" s ON s.id=p."sourceId"
+    ORDER BY page.relevance DESC, page."publishedAt" DESC NULLS LAST, page."lastSeenAt" DESC, page.id ASC`;
+}
+
+async function queryPublicationPage(
+  tx: Prisma.TransactionClient,
+  filters: PublicationReadFilters,
+  pagination: PublicationReadPagination,
+) {
+  const rows = await tx.$queryRaw<
+    { id: string | null; groupSize: bigint | null; total: bigint }[]
+  >(Prisma.sql`
+    ${publicationMatches(filters)},
+    page AS (
+      SELECT * FROM matches ORDER BY ${matchOrder}
       LIMIT ${pagination.pageSize} OFFSET ${pagination.skip}
     )
     SELECT page.id, page."groupSize", bounds.total
     FROM (SELECT count(*) AS total FROM matches) bounds
     LEFT JOIN page ON true
-    ORDER BY ${order}
+    ORDER BY ${matchOrder}
   `);
   const ids = rows.flatMap(({ id }) => (id === null ? [] : [id]));
   const records = ids.length

@@ -11,6 +11,7 @@ export type GlobalSearchResultGroupType =
   | "courses"
   | "homeworks"
   | "links"
+  | "publications"
   | "sections"
   | "teachers"
   | "todos";
@@ -30,6 +31,7 @@ export const GLOBAL_SEARCH_GROUP_ORDER: GlobalSearchResultGroupType[] = [
   "teachers",
   "courses",
   "links",
+  "publications",
   "homeworks",
   "todos",
 ];

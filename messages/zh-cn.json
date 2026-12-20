@@ -156,18 +156,22 @@
     "allResults": "查看全部",
     "viewAllResults": "查看全部搜索结果",
     "examplesLabel": "试试这些",
+    "browsePublications": "在新闻页筛选和订阅",
+    "shuttleTimetable": "查看校车时刻表",
     "clearSearch": "清空搜索",
     "examples": {
       "courses": "线性代数",
       "sections": "IS3003",
       "teachers": "王伟",
-      "links": "VPN"
+      "links": "VPN",
+      "publications": "高新校区班车"
     },
     "groups": {
       "courses": "课程",
       "sections": "班级",
       "teachers": "教师",
       "links": "链接",
+      "publications": "新闻与通知",
       "homeworks": "作业",
       "todos": "待办"
     }
@@ -3372,7 +3376,7 @@
     "pendingFilters": "更改尚未应用。",
     "foldedNewestFirst": "已合并同名同日转载，按发布时间由新到旧，无日期的置后。",
     "newestFirst": "按发布时间由新到旧，无发布时间的置后。",
-    "noMatchDescription": "试试减少关键词或移除筛选条件。支持搜索标题、摘要或来源网址。",
+    "noMatchDescription": "试试减少关键词或移除筛选条件。可以搜索标题、摘要、来源网址，也可以问「最近高新校区的班车怎么安排」。",
     "noMatchTitle": "没有符合筛选条件的新闻或通知",
     "title": "新闻与通知",
     "pageTitle": "校园新闻与通知",
@@ -3385,6 +3389,24 @@
     "source": "来源",
     "search": "搜索",
     "searchPlaceholder": "搜索新闻公告…",
+    "searchInterpretation": "按以下条件搜索",
+    "searchFocus": {
+      "application": "优先显示申请与评选信息",
+      "results": "优先显示结果公示",
+      "schedule": "优先显示时间安排"
+    },
+    "searchPeriods": {
+      "today": "今天",
+      "yesterday": "昨天",
+      "week": "本周",
+      "lastWeek": "上周",
+      "month": "本月",
+      "lastMonth": "上月",
+      "year": "今年",
+      "lastYear": "去年",
+      "sevenDays": "近 7 天",
+      "thirtyDays": "近 30 天"
+    },
     "alsoSearch": "同时搜索",
     "applyFilters": "应用筛选",
     "clearFilters": "重置",

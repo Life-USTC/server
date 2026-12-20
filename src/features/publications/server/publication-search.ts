@@ -1,0 +1,191 @@
+import {
+  mainPublicationTopic,
+  type PublicationPeriod,
+  type PublicationQuery,
+  publicationQuery,
+  topicNames,
+} from "@/features/publications/lib/publication-query";
+import { publicSearchTerms } from "@/features/search/lib/public-search";
+import { Prisma } from "@/generated/prisma/client";
+import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
+import type { PublicationReadFilters } from "./publication-public-read-service";
+
+function escapeLikePattern(value: string) {
+  return value.replace(/[\\%_]/g, (match) => `\\${match}`);
+}
+
+// Chinese terms and digits have no case variants. LIKE can skip the
+// locale-dependent case conversion on every summary for these searches.
+function matchOperator(word: string) {
+  return word.toLowerCase() !== word.toUpperCase()
+    ? Prisma.sql`ILIKE`
+    : Prisma.sql`LIKE`;
+}
+
+function termMatch(word: string, aliases: string[]) {
+  // Preserve case in expanded acronyms so 人工智能 cannot match “Air”.
+  const patterns = [word, ...aliases].map((term) => `%${term}%`);
+  const test = Prisma.sql`${matchOperator(word)} ANY(${patterns}::text[])`;
+  const inTitle = Prisma.sql`p.title ${test}`;
+  return { inTitle, either: Prisma.sql`(${inTitle} OR p.summary ${test})` };
+}
+
+function phraseSearch({ query, fold }: PublicationReadFilters) {
+  if (!query) return { condition: Prisma.sql`true`, score: Prisma.sql`0` };
+  const pattern = `%${fold ? escapeLikePattern(query) : query}%`;
+  const op = matchOperator(query);
+  const title = Prisma.sql`p."title" ${op} ${pattern}`;
+  const url = Prisma.sql`p."canonicalUrl" ${op} ${pattern}`;
+  const other = Prisma.sql`(p."summary" ${op} ${pattern} OR ${url})`;
+  const groups = publicSearchTerms(query);
+  if (!groups.length || (groups.length === 1 && !groups[0].aliases.length)) {
+    return {
+      condition: Prisma.sql`(${title} OR ${other})`,
+      score: Prisma.sql`CASE WHEN ${title} THEN 1 ELSE 0 END`,
+    };
+  }
+
+  // Keep URL matches literal. An expanded query must cover every term in
+  // a title or summary. A full phrase still wins over a scattered match.
+  const matches = groups.map(({ word, aliases }) => termMatch(word, aliases));
+  return {
+    condition: Prisma.sql`(${url} OR (${Prisma.join(
+      matches.map((m) => m.either),
+      " AND ",
+    )}))`,
+    score: Prisma.sql`CASE
+      WHEN ${title} THEN 3
+      WHEN ${other} THEN 2
+      WHEN ${Prisma.join(
+        matches.map((m) => m.inTitle),
+        " AND ",
+      )} THEN 1
+      ELSE 0 END`,
+  };
+}
+
+function periodFilter(period: PublicationPeriod) {
+  const today = shanghaiDayjs().startOf("day");
+  const week = today.subtract((today.day() + 6) % 7, "day");
+  const month = today.startOf("month");
+  const year = today.startOf("year");
+  const tomorrow = today.add(1, "day");
+  const [start, end] = {
+    today: [today, tomorrow],
+    yesterday: [today.subtract(1, "day"), today],
+    week: [week, tomorrow],
+    lastWeek: [week.subtract(1, "week"), week],
+    month: [month, tomorrow],
+    lastMonth: [month.subtract(1, "month"), month],
+    year: [year, tomorrow],
+    lastYear: [year.subtract(1, "year"), year],
+    sevenDays: [today.subtract(6, "day"), tomorrow],
+    thirtyDays: [today.subtract(29, "day"), tomorrow],
+  }[period];
+  return Prisma.sql`p."publishedAt" >= ${start.toDate()} AND p."publishedAt" < ${end.toDate()}`;
+}
+
+// Rank evidence in the title, never infer eligibility or an open deadline.
+const focusSignals = {
+  application: Prisma.sql`p.title ~ '申请|申报|报名|评选|遴选|招募'`,
+  results: Prisma.sql`p.title ~ '结果|公示|名单|获奖|入选|公布'`,
+  schedule: Prisma.sql`p.title ~ '安排|时刻|调整|时间|增开|停运|发车|运行|开放|开馆|闭馆'`,
+};
+
+// Look for positive evidence in the same small, indexed set of revisions.
+// A place used as an event venue is not evidence of its opening hours.
+function topicEvidence(parsed: PublicationQuery) {
+  if (parsed.focus === "application")
+    return Prisma.sql`AND "keywordText" ~ '申请|申报|报名|评选|遴选|招募|选拔|评定'`;
+  if (parsed.focus === "schedule" && parsed.topics.includes("图书馆"))
+    return Prisma.sql`AND "keywordText" ~ '开馆|闭馆|开放时间|开放安排|开放时段|延长开放|暂停开放|开放服务'`;
+  return Prisma.empty;
+}
+
+export function publicationSearch(filters: PublicationReadFilters) {
+  const { query } = filters;
+  if (!query) return phraseSearch(filters);
+  const parsed = publicationQuery(query, filters.type);
+  if (!parsed) return phraseSearch(filters);
+  if (!parsed.topics.length && !parsed.period && !parsed.type)
+    return phraseSearch({ ...filters, query: parsed.text });
+  const required: Prisma.Sql[] = [];
+  if (parsed.period) required.push(periodFilter(parsed.period));
+  if (parsed.type && !filters.type)
+    required.push(
+      Prisma.sql`p."publicationType"=${parsed.type}::"PublicationType"`,
+    );
+  const words = publicSearchTerms(parsed.text).map(({ word, aliases }) =>
+    termMatch(word, aliases),
+  );
+  required.push(...words.map((m) => m.either));
+  // Result announcements often quote the original call for applications.
+  if (parsed.focus === "application")
+    required.push(Prisma.sql`p.title !~ '结果|公示|名单|颁奖|评选出|获奖'`);
+  if (parsed.focus === "results")
+    required.push(
+      Prisma.sql`(${focusSignals.results} OR p.summary ~ '结果|公示|名单|获奖|入选|公布')`,
+    );
+  const subjects = parsed.topics.map((topic) =>
+    termMatch(topic, topicNames(topic)),
+  );
+  if (subjects.length) {
+    // Start with the GIN index. Also retain ordinary text matches, including
+    // revisions whose historical analysis is still pending. Avoid checking
+    // every synonym against the entire archive for a structured question.
+    const literal =
+      !parsed.period && !parsed.type
+        ? Prisma.sql`UNION ALL SELECT p."currentRevisionId" FROM "Publication" p WHERE ${phraseSearch(filters).condition}`
+        : Prisma.empty;
+    required.push(Prisma.sql`p."currentRevisionId" IN (
+      SELECT "revisionId" FROM "PublicationAnalysis" WHERE topics @> ${parsed.topics}::text[]
+      ${topicEvidence(parsed)}
+      ${literal}
+    )`);
+  }
+  // A category query such as “校园新闻” can be fully satisfied by the
+  // reader's explicit type filter in the shared visibility predicate.
+  const condition = required.length
+    ? Prisma.join(required, " AND ")
+    : Prisma.sql`true`;
+  if (parsed.focus) {
+    // A call for applications is time sensitive. An old title containing
+    // every audience qualifier must not displace a newer call for that award.
+    const main = mainPublicationTopic(parsed.topics);
+    const subject = main
+      ? subjects[parsed.topics.indexOf(main)].inTitle
+      : Prisma.sql`true`;
+    const signal = focusSignals[parsed.focus];
+    const undergrad = parsed.topics.includes("本科生");
+    const graduate = parsed.topics.includes("研究生");
+    const audience =
+      undergrad === graduate
+        ? Prisma.sql`false`
+        : undergrad
+          ? Prisma.sql`p.title ~ '研究生|硕士生|博士生' AND p.title !~ '本科|本研'`
+          : Prisma.sql`p.title ~ '本科生' AND p.title !~ '研究生|硕士生|博士生|本研'`;
+    return {
+      condition,
+      score: Prisma.sql`CASE WHEN ${audience} THEN -1
+      WHEN ${signal} AND ${subject} THEN 3
+      WHEN ${signal} THEN 2 WHEN ${subject} THEN 1 ELSE 0 END`,
+    };
+  }
+  const titleTerms = [...subjects, ...words].map((m) => m.inTitle);
+  // For “最新通知” a literal occurrence of 最新通知 in a summary must not
+  // put an older notice ahead of today's announcements.
+  if (!titleTerms.length) return { condition, score: Prisma.sql`0` };
+  const title = Prisma.join(titleTerms, " AND ");
+  const phrase = `%${escapeLikePattern(query)}%`;
+  if (subjects.length === 1 && !words.length)
+    return {
+      condition,
+      score: Prisma.sql`CASE WHEN ${title} THEN 1 ELSE 0 END`,
+    };
+  return {
+    condition,
+    score: Prisma.sql`CASE WHEN p.title ${matchOperator(query)} ${phrase} THEN 3
+        WHEN p.summary ${matchOperator(query)} ${phrase} THEN 2
+        WHEN ${title} THEN 1 ELSE 0 END`,
+  };
+}

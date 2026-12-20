@@ -2,6 +2,42 @@ import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
 
+test("global campus questions preserve the requested teacher, course, link and original text", async ({
+  request,
+}) => {
+  for (const [q, code] of [
+    ["帮我查一下线性代数？", "MATH2001.01"],
+    ["请问谁教线性代数？", "MATH2001.01"],
+    ["线性代数有哪些教学班", "MATH2001.01"],
+    ["王伟老师有哪些课", "IS3003.01"],
+    ["我想找王伟老师的天体物理", "ASTRON1501.01"],
+  ]) {
+    const result = await request.get("/api/search", {
+      params: { q, locale: "zh-cn" },
+    });
+    await expect(result).toBeOK();
+    const response = await result.json();
+    expect(response.query).toBe(q);
+    expect(response.groups[0].type).toBe("sections");
+    expect(response.groups[0].items).toContainEqual(
+      expect.objectContaining({ code }),
+    );
+    if (q.includes("天体物理"))
+      expect(response.groups[0].items).toHaveLength(1);
+  }
+  const link = await request.get("/api/search", {
+    params: { q: "VPN 入口在哪？" },
+  });
+  await expect(link).toBeOK();
+  expect((await link.json()).groups[0].items).toContainEqual(
+    expect.objectContaining({
+      id: "link:web-vpn",
+      href: "https://wvpn.ustc.edu.cn/",
+      external: true,
+    }),
+  );
+});
+
 test("news search ranks public matches and follows revisions and withdrawals", async ({
   request,
 }) => {
@@ -70,6 +106,14 @@ test("news search ranks public matches and follows revisions and withdrawals", a
       }
     }
 
+    const query = { q: "2027 保研", locale: "zh-cn", limit: 3 };
+    const global = await request.get("/api/search", { params: query });
+    await expect(global).toBeOK();
+    const { groups } = await global.json();
+    expect(groups[0].type).toBe("publications");
+    expect(
+      groups[0].items.map((item: { title: string }) => item.title),
+    ).toEqual(items.slice(0, 3).map((item) => item.title));
     const acronym = await request.get("/api/publications", {
       params: { ...params, query: "人工智能" },
     });
@@ -113,6 +157,12 @@ test("news search ranks public matches and follows revisions and withdrawals", a
     expect(await remaining.json()).toMatchObject({
       pagination: { total: 1 },
       data: [{ canonicalUrl: items[2].canonicalUrl }],
+    });
+    const refreshed = await request.get("/api/search", { params: query });
+    await expect(refreshed).toBeOK();
+    expect((await refreshed.json()).groups[0]).toMatchObject({
+      type: "publications",
+      items: [{ title: items[2].title }],
     });
   } finally {
     const db = new Client({ connectionString });

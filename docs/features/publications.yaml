@@ -52,7 +52,7 @@ requirements:
       intact. A newer revision, withdrawal or newer analysis cannot be overwritten by stale work.
 - id: publications.public-search
   category: behavior
-  rule: News search uses the visible current title, summary and canonical URL. A full phrase in the
+  rule: Literal news search uses the visible current title, summary and canonical URL. A full phrase in the
     title ranks first, followed by a phrase in another field, all terms in the title, and all terms
     across the title and summary. Source URLs only match the original query. Within each tier use
     publication date descending with undated items last, last observation descending and stable ID.
@@ -65,6 +65,24 @@ requirements:
     - Only whole terms expand. More than six distinct terms, URLs or SQL patterns use the existing phrase behavior.
     - Source, organization and type constraints apply before grouping. Pages beyond the end keep the exact total.
     - The next uncached read reflects committed edits or withdrawals. No second index needs synchronization.
+- id: publications.campus-questions
+  category: behavior
+  rule: Interpret common campus questions in the news list and the publications group in global
+    search. Combine recognized topics on the current revision, optional type and Shanghai publication
+    period. Keep unfamiliar names and years as required terms. An explicit type filter overrides
+    an inferred type. Rank relevant calls, result lists or schedules by title evidence and recency.
+  acceptance:
+    given: Different campuses, audiences, scholarships, reports and notices appear in the archive.
+    when: Search for 最近高新校区的班车怎么安排, 本科生有哪些奖学金可以申请 and 上周本科生的考试通知.
+    then:
+    - The first query requires both campus and shuttle within the last 30 Shanghai dates, including
+      today. The last query covers the previous Monday through Sunday. Undated items cannot match a period.
+    - A request to apply excludes known award results even when they quote the original call.
+      A library used as a venue is insufficient to answer an opening hours question. Results do not
+      assert current eligibility, application status or departure times. The list displays the interpretation.
+    - Original URLs, over-limit phrases and patterns bypass interpretation. A negative qualifier or
+      unfamiliar name cannot silently disappear. The web list suggests a primary topic when one is
+      clear. A search never writes a subscription.
 - id: publications.reprint-folding
   category: presentation
   rule: Publication lists default to unfolded rows. Explicit fold=1 groups matching normalized titles
@@ -769,11 +787,12 @@ capabilities:
         method: GET
         notes:
         - Defaults to non-deleted news and notices; optional type accepts only news or notice.
-        - Returns the effective publicationType and public topics. Optional keyword uses publications.notice-analysis.
+        - Returns the effective publicationType. The opt-in publications media type adds public topics.
+          Optional keyword uses publications.notice-analysis.
         - Supports source, organizationLevel, query, page, and pageSize filters. source and organizationLevel
           accept a list in either the comma-separated or the repeated-parameter form (see source-filtering).
-          query searches the indexed canonical URL, title, and summary fields; raw crawler metadata and
-          archive HTML are never exposed.
+          query searches the indexed canonical URL, title and summary fields and understands campus
+          questions using current analysis. Raw crawler metadata and archive HTML are never exposed.
         - 'Optional fold=1 (issue #1068, opt-in, default off) groups reprints of the same article across
           sections by normalized title and published date, returning one representative row per group
           with an optional foldGroup.siblingCount when the group has 2+ members.'
