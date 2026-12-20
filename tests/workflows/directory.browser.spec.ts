@@ -180,7 +180,7 @@ test("Young search keeps independent organization scopes and repeated categories
   await expect(page).toHaveURL(path);
   await expect(search).toHaveValue("");
   await expect(
-    main.getByRole("link", { name: /Fixture activity series/ }),
+    main.getByRole("link", { name: /^Fixture activity series/ }),
   ).toBeVisible();
 });
 
@@ -193,11 +193,12 @@ test("a visible legacy organizer counts all its activities, including school ass
   const youngId = randomUUID();
   const organizer = "dev-scenario-young-organizer";
   const path = "/catalog/young-events";
-  const directory = `${path}/organizers`;
+  const directory = "/catalog/young-organizers";
   const main = page.getByRole("main");
 
   // The seeded activity lists Organizer A as both a host and a sponsor.
-  await page.goto(`${directory}?search=Organizer%20A`);
+  await page.goto(`${path}/organizers?search=Organizer%20A`);
+  await expect(page).toHaveURL(`${directory}?search=Organizer%20A`);
   await expect(
     main.getByRole("link", { name: /^Organizer A .*Signup list 1$/ }),
   ).toBeVisible();
@@ -311,10 +312,10 @@ test("Young module filters preserve old links and show full names on lists and c
         .join(",") === "m,t",
   );
   await expect(
-    main.getByRole("link", { name: /五育活动 · 吉他排练/ }),
+    main.getByRole("link", { name: /^五育活动 · 吉他排练/ }),
   ).toBeVisible();
   await expect(
-    main.getByRole("link", { name: /五育活动 · 冬季长跑/ }),
+    main.getByRole("link", { name: /^五育活动 · 冬季长跑/ }),
   ).toBeVisible();
   await expect(
     main.getByText("五育活动 · 志愿服务", { exact: true }),

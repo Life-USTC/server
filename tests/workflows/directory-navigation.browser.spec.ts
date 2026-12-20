@@ -308,6 +308,19 @@ test("narrow navigation keeps the current module and local link in view", async 
           .toBe(true);
       }
     }
+    await page.goto("/catalog/sections/9902001");
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+    const tabs = page.locator("[data-local-navigation] [data-detail-page]");
+    await expect(tabs).toHaveCount(4);
+    await expect
+      .poll(() =>
+        tabs.evaluateAll((items) =>
+          items.every((item) => item.scrollWidth <= item.clientWidth),
+        ),
+      )
+      .toBe(true);
   } finally {
     await page.request.post("/api/account/preferences", {
       data: { locale: "zh-cn" },

@@ -21,7 +21,7 @@ const detail = $derived(
   detailNavigation(page.data, page.url.pathname, shellCopy()),
 );
 </script>
-<section class="grid min-h-full grid-rows-[auto_minmax(0,1fr)] bg-card lg:h-full lg:min-h-0" data-slot="detail-page-layout">
+<section class="grid min-h-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)] bg-card lg:h-full lg:min-h-0" data-slot="detail-page-layout">
   <div class="page-top-inset detail-frame-gutter border-b bg-card"><div class="page-frame page-frame-content">
     {@render header()}
     {#if detail}
