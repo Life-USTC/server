@@ -27,6 +27,22 @@ test("read merged article tables and download named files from the body or attac
     "|---|---|",
     "| 费用 | |",
     "",
+    "| | |",
+    "|---|---|",
+    `| |  | | --- | | 各单位请注意：  　　第一项 [预算目录](${file})    第二项 \\| 截止日期 [不安全](javascript:alert%281%29) | |`,
+    "",
+    "| | |",
+    "|---|---|",
+    "| 统计 |  |  | | --- | --- | | **地区** | **人数** | | 东区 | 15 | | 西区 | 7 | |",
+    "",
+    "| 周一 | 周二 |",
+    "|---|---|",
+    "| |  | | --- | | 早会 | | 研讨 | |  | | --- | | 读书会 | |",
+    "",
+    "| 类型 | 参数 |",
+    "|---|---|",
+    "| 选项 | A\\|B | 还可选 `C    D` |",
+    "",
     "| 日期 | 时间 | 地点 | 院系 | 校区 | 主题 |",
     "|---|---|---|---|---|---|",
     "| 12月15日 | 09:00–10:30 | 教学楼 | 信息学院 | 东区 | 研究生新生培训 |",
@@ -191,6 +207,27 @@ test("read merged article tables and download named files from the body or attac
     }),
   ).toBe(1);
   const article = page.locator(".publication-body");
+  await expect(
+    article.getByText("各单位请注意：", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    article.getByText("第二项 | 截止日期", { exact: false }),
+  ).toBeVisible();
+  const budget = article.getByRole("link", { name: "预算目录" });
+  await expect(budget).toHaveAttribute("href", path);
+  await expect(budget).toHaveAttribute("download", name);
+  await expect(article.locator('a[href^="javascript:"]')).toHaveCount(0);
+  await expect(article.getByRole("row", { name: "东区 15" })).toHaveCount(1);
+  await expect(article.getByRole("columnheader", { name: "人数" })).toHaveCount(
+    1,
+  );
+  const agenda = article.getByRole("table").filter({ hasText: "周一" });
+  await expect(agenda.getByRole("cell")).toHaveText(["早会 研讨", "读书会"]);
+  await expect(agenda.getByRole("cell").first().locator("br")).toHaveCount(1);
+  await expect(
+    article.getByRole("cell", { name: "A|B | 还可选 C D" }),
+  ).toHaveCount(1);
+  await expect(article).not.toContainText("---");
   const wide = article.locator(".publication-table").last();
   if (await wide.evaluate((node) => node.scrollWidth > node.clientWidth)) {
     await expect(wide).toHaveAttribute("tabindex", "0");
@@ -236,6 +273,7 @@ test("read merged article tables and download named files from the body or attac
   );
   for (const link of [
     table.getByRole("link", { name }),
+    budget,
     list.getByRole("link").first(),
   ]) {
     await expect(link).toHaveAttribute("href", path);
