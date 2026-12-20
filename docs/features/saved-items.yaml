@@ -1,0 +1,65 @@
+kind: feature
+id: saved-items
+name: Personal bookmarks
+areas:
+- workspace
+- catalog
+policy_refs:
+- interface-hierarchy
+- rendering-and-cache
+- permission-ui
+access:
+  anon: Cannot read personal state or change bookmarks.
+  user: May read, save and remove only their own bookmarks.
+  admin: The same owner restriction applies.
+  agent: The target resource must grant workspace.saved-item read or write access.
+requirements:
+- id: saved-items.owner-state
+  category: authorization
+  rule: The authenticated principal owns each saved target. A bookmark never changes a class role, event subscription, organizer follow, calendar, reminder or pin. Subscription grants do not grant bookmark access.
+  acceptance:
+    given: Two accounts, a signed-out visitor and delegated clients with distinct resources and scopes.
+    when: They save, read or remove the same public record.
+    then:
+    - Session writes reject a mismatched expected viewer. Delegated calls enforce the audience and operation scope.
+    - A second save keeps the original time, including concurrent saves. A second removal succeeds with saved false.
+    - Another owner cannot observe or remove the first owner's bookmark. Private responses are never shared.
+    - Removing a bookmark preserves schedule membership and reminders. Leaving a schedule preserves bookmarks.
+- id: saved-items.directory
+  category: consistency
+  rule: Use course and section jwId, teacher id, publication id, Young event youngId and normalized map code. Each item opens its public detail page.
+  acceptance:
+    given: Bookmarks across directories, a renamed record and a publication that has been withdrawn.
+    when: A reader filters by type or searches titles, codes and related labels.
+    then:
+    - Visible results use current public labels, descending saved time and a deterministic tie breaker. Counts and entries share a snapshot.
+    - A new save requires an existing target. Withdrawn articles are absent from search and state and can still be removed by ID.
+    - No operation converts legacy memberships, follows or pins to bookmarks.
+capabilities:
+  saved-items:
+    title: Read and update bookmarks
+    auth: user
+    links:
+      models:
+      - User
+      - SavedItem
+    rest:
+      routes:
+      - path: /api/workspace/saved-items
+      - path: /api/workspace/saved-items/{type}/{id}
+    graphql:
+      fields:
+      - parent: Workspace
+        name: savedItems
+        required_scopes: [workspace.saved-item:read]
+      - parent: Workspace
+        name: savedItem
+        required_scopes: [workspace.saved-item:read]
+      - parent: Mutation
+        name: savedItemSet
+        required_scopes: [workspace.saved-item:write]
+    mcp:
+      tools:
+      - name: workspace_saved_item_list
+      - name: workspace_saved_item_get
+      - name: workspace_saved_item_set

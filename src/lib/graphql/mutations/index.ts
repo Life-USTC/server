@@ -1,8 +1,11 @@
+import { setSavedItem } from "@/features/saved-items/server/saved-items";
+import { savedTarget } from "@/features/saved-items/server/schema";
 import {
   personalInboxAccess,
   readWorkspaceNotification,
 } from "@/features/workspace/server/workspace-notification-service";
 import type { GraphqlContext } from "../context";
+import { badMutationInput, mutationNotFound } from "../mutation-errors";
 import { requireGraphqlMutation } from "../mutation-guard";
 import {
   commentReactionTypeResolver,
@@ -379,6 +382,8 @@ export const graphqlMutationTypeDefs = /* GraphQL */ `
     todoCreate(input: CreateTodoInput!): TodoMutationPayload!
     todoUpdate(id: ID!, input: UpdateTodoInput!): TodoMutationPayload!
     workspaceNotificationRead(id: ID!): DeleteMutationPayload!
+    """Set a private bookmark without changing subscriptions or alerts."""
+    savedItemSet(type: String!, id: ID!, saved: Boolean!): SavedItemState!
     workspaceNoticeKeywordSet(keyword: String!, subscribed: Boolean!): NoticeKeywordState!
     workspaceNotificationPreferenceSet(input:SetNotificationPreferenceInput!): WorkspaceNotificationPreference!
     workspaceReminderCreate(input:CreateWorkspaceReminderInput!): WorkspaceReminder!
@@ -469,6 +474,21 @@ export const graphqlMutationResolvers = {
         requireMutationId(args.id, "notification id"),
         personalInboxAccess(principal),
       );
+    },
+    async savedItemSet(
+      _root: unknown,
+      { saved, ...args }: { type: string; id: string; saved: boolean },
+      context: GraphqlContext,
+    ) {
+      const { userId } = await requireGraphqlMutation(
+        context,
+        "workspace.saved-item",
+      );
+      const target = savedTarget.safeParse(args);
+      if (!target.success) badMutationInput("Invalid saved item target");
+      const state = await setSavedItem(userId, target.data, saved);
+      if (!state) mutationNotFound("Saved item target not found");
+      return state;
     },
     ...reminderMutationResolvers,
     ...todoMutationResolvers,
