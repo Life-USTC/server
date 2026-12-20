@@ -13,6 +13,7 @@ import {
 } from "@/features/young/server/young-event-service";
 import {
   badRequest,
+  errorResponse,
   handleRouteError,
   notFound,
   parseRouteParams,
@@ -32,6 +33,7 @@ import {
   youngOrganizerSummarySchema,
   youngOrganizersQuerySchema,
 } from "@/lib/api/schemas/young-event-schemas";
+import { logRouteFailure } from "@/lib/log/app-logger";
 import { PUBLIC_CATALOG_HEADERS } from "@/lib/public-cache-control";
 
 export async function getYoungEventsRoute(request: Request) {
@@ -181,11 +183,16 @@ export async function getYoungEventImageByPathRoute(
       return response;
     }
     if (error instanceof YoungEventImageOriginError) {
-      const response = handleRouteError(
-        "Failed to fetch young event image from origin",
-        error,
-        502,
-      );
+      const message = "Failed to fetch young event image from origin";
+      logRouteFailure(message, 502, error, {
+        source: "route-handler",
+        event: "young.image.origin-failure",
+        originFailureReason: error.reason,
+        ...(error.upstreamStatus === undefined
+          ? {}
+          : { upstreamStatus: error.upstreamStatus }),
+      });
+      const response = errorResponse(message, 502);
       response.headers.set("Cache-Control", "public, max-age=60");
       return response;
     }

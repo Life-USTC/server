@@ -692,7 +692,11 @@ test("archive a publication image, revalidate it and remove it in a new revision
   expect(oversized.status()).toBe(400);
   expect(await oversized.json()).toMatchObject({ code: "response_too_large" });
 
-  const archived = await request.put(archivePath, upload);
+  // A valid but incorrect declaration must not override the PNG signature.
+  const archived = await request.put(archivePath, {
+    ...upload,
+    headers: { ...upload.headers, "Content-Type": "image/jpeg" },
+  });
   await expect(archived).toBeOK();
   expect(await archived.json()).toEqual({ status: "archived" });
   const duplicate = await request.put(archivePath, upload);
@@ -711,6 +715,18 @@ test("archive a publication image, revalidate it and remove it in a new revision
   const revalidated = await request.get(imagePath, conditional);
   expect(revalidated.status()).toBe(304);
   expect(revalidated.headers().etag).toBe(etag);
+  for (const condition of ["*", `"older", W/${etag}`]) {
+    const unchanged = await request.get(imagePath, {
+      headers: { "If-None-Match": condition },
+    });
+    expect(unchanged.status()).toBe(304);
+    expect(unchanged.headers().etag).toBe(etag);
+  }
+  const replaced = await request.get(imagePath, {
+    headers: { "If-None-Match": '"older"' },
+  });
+  await expect(replaced).toBeOK();
+  expect(await replaced.body()).toEqual(onePixelPng);
 
   const secondDate = "2025-01-02T12:00:00Z";
   const updated = await request.post(batches, {
