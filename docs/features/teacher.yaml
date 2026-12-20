@@ -24,7 +24,9 @@ requirements:
     when: The public Web table service combines display-field filters and pages through each count comparison.
     then:
     - Every comparison returns the exact ordered records and total across page boundaries.
-    - All displayed text and metadata filters intersect; title options cover the available teacher directory.
+    - All displayed text and metadata filters intersect. Title options cover the available teacher directory.
+    - Related filters select all instructors of matching sections. Each teacher appears once, with a
+      count of all their active sections. Unrelated classes cannot satisfy part of a combined filter.
     - The response retains the established public projection.
 - id: teacher.list-hides-sparse-columns
   category: presentation
