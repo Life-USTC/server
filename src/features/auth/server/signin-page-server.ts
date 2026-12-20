@@ -33,21 +33,27 @@ export async function loadSignInPage({
   const params = url.searchParams;
   // Provider extensions can share names with the sign-in page's controls.
   const oauthContinuation =
-    params.has("sig") &&
-    params.has("client_id") &&
-    params.has("redirect_uri") &&
-    Boolean(await verifyOAuthProviderSignedQuery(params.toString()));
+    params.has("sig") && params.has("client_id") && params.has("redirect_uri")
+      ? await verifyOAuthProviderSignedQuery(params.toString())
+      : null;
   const callbackUrl = oauthContinuation
     ? buildCurrentPathCallbackUrl("/oauth/authorize", params)
     : resolveSignInCallbackUrl(Object.fromEntries(params));
   const returningToConsent =
     new URL(callbackUrl, url.origin).pathname === "/oauth/authorize";
-  const reauthentication = !oauthContinuation && params.get("reauth") === "1";
   const session = hasRequestAuthSignal(request.headers)
     ? await import("@/lib/auth/core").then(({ getSessionFromHeaders }) =>
         getSessionFromHeaders(request.headers),
       )
     : null;
+  // The native client can request a fresh session even in a signed-in browser.
+  // Only the provider's verified prompt controls an OAuth continuation.
+  const reauthentication = oauthContinuation
+    ? Boolean(
+        session?.user &&
+          oauthContinuation.get("prompt")?.split(/\s+/).includes("login"),
+      )
+    : params.get("reauth") === "1";
   if (session?.user && !reauthentication) {
     throw redirect(303, callbackUrl);
   }
