@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 import { Client } from "pg";
 
 const keywords = "/api/workspace/notice-keywords";
+const topicMedia = "application/vnd.life-ustc.publications+json";
+const withTopics = { headers: { Accept: topicMedia } };
 const inbox = "/api/workspace/notifications";
 const batches = "/api/ingestion/publications/batches";
 const headers = {
@@ -98,7 +100,21 @@ test("classification, topic history and subscriptions follow the current public 
       publicationType: "notice",
       topics: ["校车", "东校区", "高新校区"],
     };
-    expect(await (await request.get(detail)).json()).toMatchObject(derived);
+    const legacy = await request.get(detail);
+    expect(legacy.headers().vary).toContain("Accept");
+    expect(legacy.headers()["content-type"]).toContain("application/json");
+    expect(await legacy.json()).not.toHaveProperty("topics");
+    const plain = await request.get("/api/publications", {
+      headers: { Accept: `application/json, ${topicMedia};q=0.3` },
+      params: { source: sourceId, keyword: "班车" },
+    });
+    const plainRows = (await plain.json()).data;
+    expect(plainRows).toHaveLength(1);
+    expect(plainRows[0]).not.toHaveProperty("topics");
+    const enriched = await request.get(detail, withTopics);
+    expect(enriched.headers().vary).toContain("Accept");
+    expect(enriched.headers()["content-type"]).toContain(topicMedia);
+    expect(await enriched.json()).toMatchObject(derived);
     const snapshot = async () =>
       (
         await db.query(
@@ -125,7 +141,9 @@ test("classification, topic history and subscriptions follow the current public 
       { status: "unchanged", revisionId, publicationId },
     ]);
     expect(await snapshot()).toEqual(before);
-    expect(await (await request.get(detail)).json()).toMatchObject(derived);
+    expect(await (await request.get(detail, withTopics)).json()).toMatchObject(
+      derived,
+    );
     const {
       rows: [removed],
     } = await db.query(
@@ -172,12 +190,17 @@ test("classification, topic history and subscriptions follow the current public 
         await request.get("/__scheduled", { params: { cron: "*/10 * * * *" } }),
       ).toBeOK();
       expect(await snapshot()).toEqual(before);
-      expect(await (await request.get(detail)).json()).toMatchObject(derived);
+      expect(
+        await (await request.get(detail, withTopics)).json(),
+      ).toMatchObject(derived);
     }
     const history = await request.get("/api/publications", {
+      ...withTopics,
       params: { source: sourceId, type: "notice", keyword: "班车", fold: 1 },
     });
     await expect(history).toBeOK();
+    expect(history.headers()["content-type"]).toContain(topicMedia);
+    expect(history.headers().vary).toContain("Accept");
     expect((await history.json()).data).toEqual([
       expect.objectContaining({ ...derived, id: publicationId }),
     ]);
@@ -282,7 +305,10 @@ test("classification, topic history and subscriptions follow the current public 
     ).toEqual(receipt);
     expect(
       await (
-        await request.get(`/api/publications/${report.publicationId}`)
+        await request.get(
+          `/api/publications/${report.publicationId}`,
+          withTopics,
+        )
       ).json(),
     ).toMatchObject({
       publicationType: "news",
@@ -290,7 +316,10 @@ test("classification, topic history and subscriptions follow the current public 
     });
     expect(
       await (
-        await request.get(`/api/publications/${traffic.publicationId}`)
+        await request.get(
+          `/api/publications/${traffic.publicationId}`,
+          withTopics,
+        )
       ).json(),
     ).toMatchObject({ topics: [] });
     expect(

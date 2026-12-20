@@ -30,6 +30,8 @@ import {
   publicPublicationDetailSchema,
   publicPublicationSourceDirectoryResponseSchema,
   publicPublicationsResponseSchema,
+  publicPublicationsWithTopicsSchema,
+  publicPublicationWithTopicsSchema,
 } from "@/lib/api/schemas/response-schemas";
 import { logRouteFailure } from "@/lib/log/app-logger";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
@@ -39,6 +41,30 @@ const PUBLICATION_LIST_PAGINATION = {
   defaultPageSize: 20,
   maxPageSize: 50,
 };
+
+// Existing JSON clients use closed schemas. Only an explicit media type opts
+// into the richer representation, never a browser's wildcard Accept header.
+const TOPIC_JSON = "application/vnd.life-ustc.publications+json";
+const jsonHeaders = { ...PUBLICATION_READ_CACHE_HEADERS, Vary: "Accept" };
+const topicHeaders = {
+  ...jsonHeaders,
+  "Content-Type": `${TOPIC_JSON}; charset=utf-8`,
+};
+
+function wantsTopics(request: Request) {
+  const accept = request.headers.get("Accept")?.toLowerCase() ?? "";
+  let topics = 0;
+  let json = 0;
+  for (const range of accept.split(",")) {
+    const [type, ...params] = range.split(";").map((s) => s.trim());
+    const weight = params.find((p) => p.startsWith("q="));
+    const q = weight === undefined ? 1 : Number(weight.slice(2));
+    if (!(q > 0 && q <= 1)) continue;
+    if (type === TOPIC_JSON) topics = Math.max(topics, q);
+    if (type === "application/json") json = Math.max(json, q);
+  }
+  return topics > 0 && topics >= json;
+}
 
 export async function getPublicationsRoute(request: Request) {
   const parsed = parseRouteQuery(
@@ -57,9 +83,15 @@ export async function getPublicationsRoute(request: Request) {
       filters: parsed.query,
       pagination: parsed.pagination,
     });
-    return schemaJsonResponse(publicPublicationsResponseSchema, result, {
-      headers: PUBLICATION_READ_CACHE_HEADERS,
-    });
+    if (wantsTopics(request))
+      return schemaJsonResponse(publicPublicationsWithTopicsSchema, result, {
+        headers: topicHeaders,
+      });
+    return schemaJsonResponse(
+      publicPublicationsResponseSchema,
+      { ...result, data: result.data.map(({ topics: _, ...row }) => row) },
+      { headers: jsonHeaders },
+    );
   } catch (error) {
     return handleRouteError("Failed to fetch publications", error);
   }
@@ -79,7 +111,7 @@ export async function getPublicationSourcesRoute(_request: Request) {
 }
 
 export async function getPublicPublicationRoute(
-  _request: Request,
+  request: Request,
   params: { id: string },
 ) {
   const parsed = await parseRouteParams(
@@ -92,8 +124,13 @@ export async function getPublicPublicationRoute(
   try {
     const result = await getPublicPublicationById(parsed.id);
     if (!result) return notFound("Publication not found");
-    return schemaJsonResponse(publicPublicationDetailSchema, result, {
-      headers: PUBLICATION_READ_CACHE_HEADERS,
+    if (wantsTopics(request))
+      return schemaJsonResponse(publicPublicationWithTopicsSchema, result, {
+        headers: topicHeaders,
+      });
+    const { topics: _, ...article } = result;
+    return schemaJsonResponse(publicPublicationDetailSchema, article, {
+      headers: jsonHeaders,
     });
   } catch (error) {
     if (error instanceof PublicationReadStorageUnavailableError) {

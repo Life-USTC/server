@@ -568,11 +568,16 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "By default, the original JSON response. Request application/vnd.life-ustc.publications+json in Accept to also receive topics on each article.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/publicPublicationsResponseSchema"
+                }
+              },
+              "application/vnd.life-ustc.publications+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/publicPublicationsWithTopicsSchema"
                 }
               }
             }
@@ -3674,11 +3679,16 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "By default, the original JSON response. Request application/vnd.life-ustc.publications+json in Accept to also receive topics on each article.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/publicPublicationDetailSchema"
+                }
+              },
+              "application/vnd.life-ustc.publications+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/publicPublicationWithTopicsSchema"
                 }
               }
             }
@@ -14676,13 +14686,6 @@
                     "siblingCount"
                   ],
                   "additionalProperties": false
-                },
-                "topics": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  },
-                  "description": "Suggested public topics from the current article, independent of subscriptions."
                 }
               },
               "required": [
@@ -21764,13 +21767,6 @@
               ],
               "additionalProperties": false
             }
-          },
-          "topics": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Suggested public topics from the current article, independent of subscriptions."
           }
         },
         "required": [
@@ -50252,6 +50248,109 @@
         "required": [
           "keyword",
           "subscribed"
+        ],
+        "additionalProperties": false
+      },
+      "publicPublicationsWithTopicsSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "$ref": "#/components/schemas/publicPublicationsResponseSchema/properties/data/items/properties/id"
+                },
+                "canonicalUrl": {
+                  "$ref": "#/components/schemas/publicPublicationsResponseSchema/properties/data/items/properties/canonicalUrl"
+                },
+                "publicationType": {
+                  "$ref": "#/components/schemas/publicPublicationsResponseSchema/properties/data/items/properties/publicationType"
+                },
+                "source": {
+                  "$ref": "#/components/schemas/publicPublicationsResponseSchema/properties/data/items/properties/source"
+                },
+                "revision": {
+                  "$ref": "#/components/schemas/publicPublicationsResponseSchema/properties/data/items/properties/revision"
+                },
+                "objects": {
+                  "$ref": "#/components/schemas/publicPublicationsResponseSchema/properties/data/items/properties/objects"
+                },
+                "foldGroup": {
+                  "$ref": "#/components/schemas/publicPublicationsResponseSchema/properties/data/items/properties/foldGroup"
+                },
+                "topics": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Public topics from the current article, independent of subscriptions. Empty when unmatched or pending."
+                }
+              },
+              "required": [
+                "id",
+                "canonicalUrl",
+                "publicationType",
+                "source",
+                "revision",
+                "objects",
+                "topics"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/publicPublicationsResponseSchema/properties/pagination"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "additionalProperties": false
+      },
+      "publicPublicationWithTopicsSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/publicPublicationDetailSchema/properties/id"
+          },
+          "canonicalUrl": {
+            "$ref": "#/components/schemas/publicPublicationDetailSchema/properties/canonicalUrl"
+          },
+          "publicationType": {
+            "$ref": "#/components/schemas/publicPublicationDetailSchema/properties/publicationType"
+          },
+          "source": {
+            "$ref": "#/components/schemas/publicPublicationDetailSchema/properties/source"
+          },
+          "renderedBodyHtml": {
+            "$ref": "#/components/schemas/publicPublicationDetailSchema/properties/renderedBodyHtml"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/publicPublicationDetailSchema/properties/revision"
+          },
+          "alsoPublishedIn": {
+            "$ref": "#/components/schemas/publicPublicationDetailSchema/properties/alsoPublishedIn"
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Public topics from the current article, independent of subscriptions. Empty when unmatched or pending."
+          }
+        },
+        "required": [
+          "id",
+          "canonicalUrl",
+          "publicationType",
+          "source",
+          "renderedBodyHtml",
+          "revision",
+          "alsoPublishedIn",
+          "topics"
         ],
         "additionalProperties": false
       }

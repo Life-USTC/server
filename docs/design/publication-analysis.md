@@ -10,6 +10,8 @@
 
 [主题词](../../src/features/publications/lib/notice-topics.ts)独立于分类，允许一篇文章命中多个主题。标题和开头均可提供主题，开头忽略联系地址，对奖学金要求有申请、评审或颁发等语境。按[别名](../../src/lib/api/schemas/notice-keywords.ts)归一后，已知主题查询带 GIN 索引的标签数组。其他词对同一篇文章的文本做 NFKC、大小写和空白归一化后按字面查找，百分号和下划线无特殊含义。列表的 `keyword` 可与 `type`、来源、搜索词和转载折叠组合。详情与列表都只展示当前公开版本。
 
+网页直接展示主题。REST 的 `GET /api/publications` 和 `GET /api/publications/{id}` 默认沿用原有的严格 JSON 格式。客户端发送 `Accept: application/vnd.life-ustc.publications+json` 后，每篇文章多一个 `topics` 字符串数组。尚未处理或未命中主题时返回空数组。两种格式都能用 `keyword` 筛选列表，实际分类均由 `publicationType` 表示。
+
 ## 训练和检验
 
 在有权读取的校园网站归档上运行[训练器](../../scripts/publications/train-notice-model.ts)。它用只读连接打开 SQLite，将训练和验证计数写入标准错误，将候选权重写入标准输出。
