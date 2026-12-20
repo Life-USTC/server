@@ -193,15 +193,26 @@ test("publication retries and repairs preserve the winning revision and its hist
 
     await test.step("serve the Home fallback before notice reads recover", async () => {
       const path = "/_internal/home/notices";
-      // Home lists only the latest headlines. Other sources can outrank our undated notice.
+      // Home must use the public list order, including ties and undated items.
       const before = await request.get(path);
       await expect(before).toBeOK();
       const healthy = await before.json();
-      expect(healthy.notices).toContainEqual(
-        expect.objectContaining({
-          href: expect.stringMatching(/^\/news\/.+/),
-          title: expect.any(String),
-        }),
+      const list = await request.get("/api/publications?pageSize=5");
+      await expect(list).toBeOK();
+      const { data } = await list.json();
+      expect(data.length).toBeGreaterThan(0);
+      expect(healthy.notices).toMatchObject(
+        data.map(
+          (row: {
+            id: string;
+            source: { name: string };
+            revision: { title: string };
+          }) => ({
+            href: `/news/${row.id}`,
+            meta: row.source.name,
+            title: row.revision.title,
+          }),
+        ),
       );
 
       await db.query("BEGIN");

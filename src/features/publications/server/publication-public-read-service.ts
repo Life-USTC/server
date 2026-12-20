@@ -708,34 +708,28 @@ export async function listPublicationHeadlines(limit: number) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 20) {
     throw new RangeError("Publication headline limit must be between 1 and 20");
   }
-  const records = await prisma.publication.findMany({
-    where: publicPublicationWhere(),
-    select: {
-      id: true,
-      source: { select: { name: true } },
-      currentRevision: { select: { title: true, publishedAt: true } },
-    },
-    orderBy: [
-      { publishedAt: { sort: "desc", nulls: "last" } },
-      { lastSeenAt: "desc" },
-      { id: "asc" },
-    ],
-    take: limit,
-  });
-  return records.flatMap((record) =>
-    record.currentRevision
-      ? [
-          {
-            id: record.id,
-            source: record.source,
-            revision: {
-              title: record.currentRevision.title ?? "",
-              publishedAt: record.currentRevision.publishedAt,
-            },
-          },
-        ]
-      : [],
-  );
+  // The planner needs the small bound to prefer the ordered index, even
+  // for a generic plan. Only interpolate the checked integer in [1, 20].
+  const rows = await prisma.$queryRaw<
+    {
+      id: string;
+      sourceName: string;
+      title: string | null;
+      publishedAt: Date | null;
+    }[]
+  >`
+    SELECT p.id, s.name AS "sourceName", cr.title, cr."publishedAt"
+    FROM "Publication" p
+    JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
+    JOIN "PublicationSource" s ON s.id = p."sourceId"
+    WHERE ${publicPublicationWhereSql()}
+    ORDER BY p."publishedAt" DESC NULLS LAST, p."lastSeenAt" DESC, p.id
+    LIMIT ${Prisma.raw(String(limit))}`;
+  return rows.map(({ id, sourceName, title, publishedAt }) => ({
+    id,
+    source: { name: sourceName },
+    revision: { title: title ?? "", publishedAt },
+  }));
 }
 
 /** A bounded public-only existence read for the page's no-data/no-match copy. */
