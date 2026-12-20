@@ -3,6 +3,64 @@ import { Client } from "pg";
 
 test.use({ locale: "en-US" });
 
+test.describe("Chinese moderation", () => {
+  test.use({ locale: "zh-CN" });
+
+  test("shared descriptions keep the target and use one name throughout moderation", async ({
+    page,
+    isMobile,
+  }) => {
+    await expect(
+      await page.request.post("/api/auth/sign-in/email", {
+        data: {
+          email: "dev-admin@debug.local",
+          password: "dev-admin-password",
+        },
+      }),
+    ).toBeOK();
+    const queue = "/admin/moderation?tab=descriptions";
+    await page.goto(`${queue}&descriptionTarget=teacher`);
+    await expect(
+      page.getByRole("heading", { name: "简介", exact: true }),
+    ).toBeVisible();
+    if (!isMobile)
+      await expect(
+        page.getByRole("link", { name: "简介", exact: true }),
+      ).toBeVisible();
+    const manage = page
+      .getByRole("button", { name: "管理简介", exact: true })
+      .first();
+    await manage.click();
+    const dialog = page.getByRole("dialog", { name: "管理简介", exact: true });
+    await expect(
+      dialog.getByRole("link", { name: "打开目标" }),
+    ).toHaveAttribute("href", /^\/catalog\/teachers\//);
+    const field = dialog.getByRole("textbox", {
+      name: "简介内容",
+      exact: true,
+    });
+    const original = await field.inputValue();
+    const save = dialog.getByRole("button", { name: "确认", exact: true });
+    await field.fill("每周课后答疑。");
+    await save.click();
+    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByRole("status").filter({ hasText: /^简介已更新$/ }),
+    ).toHaveCount(1);
+    await manage.click();
+    await expect(field).toHaveValue("每周课后答疑。");
+    await field.fill(original);
+    await save.click();
+    await expect(dialog).toBeHidden();
+    await page.goto(`${queue}&search=${crypto.randomUUID()}`);
+    await expect(
+      page
+        .getByText("没有找到简介。", { exact: true })
+        .filter({ visible: true }),
+    ).toBeVisible();
+  });
+});
+
 test("a moderator cancels, then deletes only the named homework once", async ({
   page,
 }, testInfo) => {
