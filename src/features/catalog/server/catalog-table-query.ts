@@ -11,7 +11,17 @@ const column = (alias: string, field: string) =>
   Prisma.raw(`"${alias}"."${field}"`);
 const nameContains = (alias: string, value: string) =>
   Prisma.sql`(${contains(column(alias, "nameCn"), value)} OR ${contains(column(alias, "nameEn"), value)})`;
-const teacherCount = Prisma.sql`(SELECT COUNT(*) FROM "_SectionTeachers" AS "st" WHERE "st"."A" = "s"."id")`;
+const sectionTeachers = (id: Prisma.Sql) =>
+  Prisma.sql`FROM "_SectionTeachers" membership WHERE membership."A" = ${id}`;
+const teacherCount = (id: Prisma.Sql) =>
+  Prisma.sql`(SELECT count(*) ${sectionTeachers(id)})`;
+const hasTeacher = Prisma.sql`EXISTS (SELECT 1 ${sectionTeachers(column("s", "id"))})`;
+const presencePredicates = {
+  assigned: hasTeacher,
+  unassigned: Prisma.sql`NOT ${hasTeacher}`,
+  all: Prisma.sql`TRUE`,
+  none: Prisma.sql`FALSE`,
+};
 export const activeSectionCount = Prisma.sql`(SELECT COUNT(*) FROM "_SectionTeachers" AS "st" JOIN "Section" AS "active" ON "active"."id" = "st"."A" WHERE "st"."B" = "t"."id" AND "active"."retiredAt" IS NULL)`;
 const teacherContains = (value: string) =>
   Prisma.sql`EXISTS (SELECT 1 FROM "_SectionTeachers" AS "st" JOIN "Teacher" AS "t" ON "t"."id" = "st"."B" WHERE "st"."A" = "s"."id" AND ${nameContains("t", value)})`;
@@ -70,6 +80,30 @@ function addNumeric(
         Prisma.sql`${expression} BETWEEN ${value} AND ${Number(filters[`${key}Max`])}`,
       );
       break;
+  }
+}
+
+// A class has a non-negative integer number of teachers. At the zero
+// boundary, PostgreSQL can check membership in bulk instead of counting
+// assignments separately for each class in the page and total queries.
+function teacherPresence(filters: CatalogTableFilters) {
+  if (filters.teacherCount === undefined) return;
+  const count = Number(filters.teacherCount);
+  const op = filters.teacherCountOp ?? "eq";
+  if (count === 0) {
+    if (op === "gte") return "all";
+    if (op === "lt") return "none";
+    if (op === "ne" || op === "gt") return "assigned";
+    if (
+      op === "eq" ||
+      op === "lte" ||
+      (op === "between" && Number(filters.teacherCountMax) === 0)
+    )
+      return "unassigned";
+  }
+  if (count === 1) {
+    if (op === "gte") return "assigned";
+    if (op === "lt") return "unassigned";
   }
 }
 
@@ -135,8 +169,6 @@ function sectionQuery(
   joinedSectionIds?: number[],
 ) {
   const conditions: Prisma.Sql[] = [];
-  // Historical saved and joined records keep their public detail address.
-  if (!filters.list) conditions.push(Prisma.sql`"s"."retiredAt" IS NULL`);
   if (filters.noSemester) conditions.push(Prisma.sql`"s"."semesterId" IS NULL`);
   if (filters.list === "joined")
     conditions.push(
@@ -158,13 +190,22 @@ function sectionQuery(
   addIds(conditions, filters, "semesterJwId", column("m", "jwId"));
   addIds(conditions, filters, "ids", column("s", "id"));
   addIds(conditions, filters, "jwIds", column("s", "jwId"));
-  if (filters.teacherId || filters.teacherCode) {
+  const byTeacher = filters.teacherId || filters.teacherCode;
+  if (byTeacher) {
     const teacherConditions: Prisma.Sql[] = [];
     // The membership already holds the instructor ID. Only a code lookup
     // needs the teacher table, and both filters must match the same person.
     addIds(teacherConditions, filters, "teacherId", column("st", "B"));
     if (filters.teacherCode)
       teacherConditions.push(Prisma.sql`"t"."code" = ${filters.teacherCode}`);
+    // Count all co-teachers of the matched assignment, without looking up
+    // the teacher count for every unrelated section.
+    addNumeric(
+      teacherConditions,
+      filters,
+      "teacherCount",
+      teacherCount(column("st", "A")),
+    );
     conditions.push(
       Prisma.sql`EXISTS (SELECT 1 FROM "_SectionTeachers" AS "st"
         ${filters.teacherCode ? Prisma.sql`JOIN "Teacher" AS "t" ON "t"."id" = "st"."B"` : Prisma.empty}
@@ -181,7 +222,6 @@ function sectionQuery(
     conditions.push(nameContains("c", filters.courseName));
   for (const key of ["credits", "stdCount", "limitCount"])
     addNumeric(conditions, filters, key, column("s", key));
-  addNumeric(conditions, filters, "teacherCount", teacherCount);
 
   // Explicit controls retain precedence over the same advanced-search tag.
   const parsed = parseSectionSearchQuery(filters.search ?? "");
@@ -228,6 +268,27 @@ function sectionQuery(
       );
     }
   }
+  const sortKey = (filters.sort ?? parsed.sort ?? "").toLowerCase();
+  // Aggregate the full membership table only for an unrestricted count
+  // filter or sort. A course, term or personal selection can use its own IDs.
+  const unrestricted = !filters.list && conditions.length === 0;
+  const presence =
+    unrestricted && sortKey !== "teacher"
+      ? teacherPresence(filters)
+      : undefined;
+  const joinCounts =
+    unrestricted &&
+    !presence &&
+    (sortKey === "teacher" || filters.teacherCount !== undefined);
+  const count = joinCounts
+    ? Prisma.sql`coalesce(staff.teachers, 0)`
+    : teacherCount(column("s", "id"));
+  if (!byTeacher) {
+    if (presence) conditions.push(presencePredicates[presence]);
+    else addNumeric(conditions, filters, "teacherCount", count);
+  }
+  // Historical saved and joined records keep their public detail address.
+  if (!filters.list) conditions.push(Prisma.sql`"s"."retiredAt" IS NULL`);
   const sorts: Record<string, Prisma.Sql> = {
     credits: column("s", "credits"),
     credit: column("s", "credits"),
@@ -237,10 +298,10 @@ function sectionQuery(
     coursename: column("c", "nameCn"),
     code: column("s", "code"),
     sectioncode: column("s", "code"),
-    teacher: teacherCount,
+    teacher: count,
     campus: column("p", "nameCn"),
   };
-  const sort = sorts[(filters.sort ?? parsed.sort ?? "").toLowerCase()];
+  const sort = sorts[sortKey];
   const direction =
     (filters.order ?? parsed.order) === "desc"
       ? Prisma.sql`DESC`
@@ -248,7 +309,17 @@ function sectionQuery(
   const orderBy = sort
     ? Prisma.sql`${sort} ${direction}, "s"."jwId" ASC`
     : Prisma.sql`"m"."jwId" DESC, "s"."jwId" ASC`;
-  return { conditions, orderBy };
+  const teacherCounts = joinCounts
+    ? Prisma.sql`LEFT JOIN (
+        SELECT "A", count(*) AS teachers FROM "_SectionTeachers" GROUP BY "A"
+      ) staff ON staff."A" = s.id`
+    : Prisma.empty;
+  // The unassigned list is sparse. For the much larger assigned list,
+  // a limited ordered page avoids numbering almost the entire catalog.
+  const singlePass = Boolean(
+    byTeacher || joinCounts || presence === "unassigned",
+  );
+  return { conditions, orderBy, teacherCounts, singlePass };
 }
 
 /** Only static SQL identifiers/operators are interpolated; all form values are bound. */
@@ -260,6 +331,7 @@ export function buildCatalogTableQuery(
   if (kind === "courses")
     return {
       id: column("c", "id"),
+      singlePass: false,
       from: Prisma.sql`"Course" AS "c"`,
       where: conjunction(courseConditions(filters)),
       orderBy: Prisma.sql`"c"."code" ASC, "c"."jwId" ASC`,
@@ -268,6 +340,9 @@ export function buildCatalogTableQuery(
   if (kind === "teachers")
     return {
       id: column("t", "id"),
+      singlePass:
+        filters.sectionCount !== undefined ||
+        Object.keys(filters).some((key) => key.startsWith("sections.")),
       from:
         filters.sectionCount === undefined
           ? Prisma.sql`"Teacher" AS "t"`
@@ -283,10 +358,15 @@ export function buildCatalogTableQuery(
       orderBy: Prisma.sql`"t"."nameCn" ASC, "t"."jwId" ASC`,
       filters,
     };
-  const { conditions, orderBy } = sectionQuery(filters, joinedSectionIds);
+  const { conditions, orderBy, teacherCounts, singlePass } = sectionQuery(
+    filters,
+    joinedSectionIds,
+  );
   return {
     id: column("s", "id"),
+    singlePass,
     from: Prisma.sql`"Section" AS "s"
+      ${teacherCounts}
       LEFT JOIN "Course" AS "c" ON "c"."id" = "s"."courseId"
       LEFT JOIN "Semester" AS "m" ON "m"."id" = "s"."semesterId"
       LEFT JOIN "Campus" AS "p" ON "p"."id" = "s"."campusId"

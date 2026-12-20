@@ -293,6 +293,45 @@ test("filter and page the same public catalog across REST, GraphQL and MCP", asy
       ids: [3, 2],
     },
     { kind: "section", filter: { teacherCount: 0 }, ids: [5] },
+    // One co-taught section, three with one teacher and one without.
+    // A retired section without teachers is never a discovery result.
+    ...[
+      { teacherCount: 0, teacherCountOp: "lte" },
+      { teacherCount: 1, teacherCountOp: "lt" },
+      { teacherCount: 0, teacherCountOp: "between", teacherCountMax: 0 },
+    ].map((filter) => ({ kind: "section", filter, ids: [5] })),
+    ...[
+      { teacherCount: 0, teacherCountOp: "ne" },
+      { teacherCount: 0, teacherCountOp: "gt" },
+      { teacherCount: 1, teacherCountOp: "gte" },
+    ].map((filter) => ({ kind: "section", filter, ids: [2, 1, 4, 3] })),
+    {
+      kind: "section",
+      filter: { teacherCount: 0, teacherCountOp: "gte" },
+      ids: [2, 1, 4, 3, 5],
+    },
+    {
+      kind: "section",
+      filter: { teacherCount: 0, teacherCountOp: "lt" },
+      ids: [],
+    },
+    { kind: "section", filter: { teacherId: 1, teacherCount: 2 }, ids: [2] },
+    {
+      kind: "section",
+      filter: { teacherCode: "T2401001", teacherCount: 1 },
+      ids: [3],
+    },
+    {
+      kind: "section",
+      filter: {
+        teacherCount: 1,
+        teacherCountOp: "between",
+        teacherCountMax: 2,
+        sort: "teacher",
+        order: "asc",
+      },
+      ids: [1, 4, 3, 2],
+    },
   ];
   try {
     await client.connect(

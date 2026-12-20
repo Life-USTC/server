@@ -31,7 +31,7 @@ export function catalogIdPageSql(
       .filter(([, value]) => value != null)
       .map(([key, value]) => [key, String(value)]),
   );
-  const { id, from, where, orderBy } = buildCatalogTableQuery(
+  const { id, from, where, orderBy, singlePass } = buildCatalogTableQuery(
     kind,
     filters,
     joinedSectionIds,
@@ -39,14 +39,7 @@ export function catalogIdPageSql(
   const eligible = Prisma.sql`FROM ${from} WHERE ${where}`;
   // Reuse the relation scan for the page and exact total. Only keep the
   // selected IDs. Simpler predicates can stop early on an ordered index.
-  const relatedTeachers =
-    kind === "teachers" &&
-    (filters.sectionCount !== undefined ||
-      Object.keys(filters).some((key) => key.startsWith("sections.")));
-  if (
-    relatedTeachers ||
-    (kind === "sections" && (filters.teacherId || filters.teacherCode))
-  ) {
+  if (singlePass) {
     return Prisma.sql`
       SELECT coalesce(array_agg(id ORDER BY position) FILTER (
                WHERE position > ${pagination.skip} AND position <= ${pagination.skip + pagination.pageSize}
