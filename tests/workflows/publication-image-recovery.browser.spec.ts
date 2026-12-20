@@ -20,13 +20,14 @@ test("read an article during image failure and retry only its visible failed ima
 }) => {
   const id = randomUUID();
   const host = "publication-image-recovery.example";
-  const [cover, unavailable, missing, healthy, hidden, placeholder] = [
+  const [cover, unavailable, missing, healthy, hidden, placeholder, plan] = [
     "cover",
     "layout",
     "route",
     "entrance",
     "hidden",
     "placeholder",
+    "campus-plan",
   ].map((name) => {
     const origin = `https://${host}/${id}/${name}.png`;
     const hash = sha256(origin);
@@ -44,6 +45,17 @@ test("read an article during image failure and retry only its visible failed ima
       `[![Placeholder](${placeholder.path})](${placeholder.origin})`,
       `[![Wider view](${cover.path})](${cover.origin}?size=large)`,
       "[More campus news](/news)",
+      [
+        "| | |",
+        "| --- | --- |",
+        `| ![](${plan.path}) Hall plan | [![West gate](${cover.path})](${cover.origin}?size=large) West gate |`,
+        `| ![North gate](${cover.path}) | ![](${cover.path}) |`,
+      ].join("\n"),
+      [
+        "| Route | Map |",
+        "| --- | --- |",
+        `| [![Directions](${cover.path})](/news) | ![Not registered](${placeholder.path}) |`,
+      ].join("\n"),
     ].join("\n\n"),
   );
   const object = {
@@ -75,7 +87,7 @@ test("read an article during image failure and retry only its visible failed ima
           observedAt,
           objects: [object],
           imageSources: Object.fromEntries(
-            [cover, unavailable, missing, healthy, hidden].map(
+            [cover, unavailable, missing, healthy, hidden, plan].map(
               ({ hash, origin }) => [hash, origin],
             ),
           ),
@@ -110,16 +122,19 @@ test("read an article during image failure and retry only its visible failed ima
     await batch.json(),
   ).results;
   expect(created.status).toBe("created");
-  const plan = await request.post("/api/ingestion/publications/objects/plan", {
-    headers,
-    data: {
-      batchId: id,
-      objects: [{ kind: object.kind, sha256: object.sha256 }],
+  const uploadPlan = await request.post(
+    "/api/ingestion/publications/objects/plan",
+    {
+      headers,
+      data: {
+        batchId: id,
+        objects: [{ kind: object.kind, sha256: object.sha256 }],
+      },
     },
-  });
-  await expect(plan).toBeOK();
+  );
+  await expect(uploadPlan).toBeOK();
   const [upload] = publicationObjectPlanResponseSchema.parse(
-    await plan.json(),
+    await uploadPlan.json(),
   ).objects;
   if (!upload.uploadUrl) throw new Error("Missing fixture Markdown upload URL");
   const uploaded = await request.put(upload.uploadUrl, {
@@ -141,12 +156,14 @@ test("read an article during image failure and retry only its visible failed ima
   const labels = isMobile
     ? {
         locale: "zh-cn",
+        open: "查看原图",
         failed: "部分正文图片加载失败。",
         retry: "重试图片",
         retrying: "正在重新加载正文图片…",
       }
     : {
         locale: "en-us",
+        open: "Open image",
         failed: "Some article images didn’t load.",
         retry: "Retry images",
         retrying: "Retrying article images…",
@@ -180,6 +197,7 @@ test("read an article during image failure and retry only its visible failed ima
     healthy: 0,
     hidden: 0,
     placeholder: 0,
+    plan: 0,
   };
   const imageResponse = { contentType: "image/png", body: png };
   await page.route(`**${cover.path}`, (route) => route.fulfill(imageResponse));
@@ -189,10 +207,14 @@ test("read an article during image failure and retry only its visible failed ima
     ["healthy", healthy, 200],
     ["hidden", hidden, 403],
     ["placeholder", placeholder, 404],
+    ["plan", plan, 502],
   ] as const) {
     await page.route(`**${image.path}`, async (route) => {
       attempts[name]++;
-      if ((name === "layout" || name === "route") && attempts[name] > 1) {
+      if (
+        (name === "layout" || name === "route" || name === "plan") &&
+        attempts[name] > 1
+      ) {
         await retryResponse.promise;
         await route.fulfill(imageResponse);
       } else {
@@ -221,6 +243,7 @@ test("read an article during image failure and retry only its visible failed ima
     healthy: 1,
     hidden: 1,
     placeholder: 1,
+    plan: 1,
   };
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -258,6 +281,26 @@ test("read an article during image failure and retry only its visible failed ima
     await expect(
       page.getByRole("link", { name: "Placeholder", exact: true }),
     ).toHaveAttribute("href", placeholder.origin);
+    const gallery = page.getByRole("table").filter({ hasText: "Hall plan" });
+    const zoom = gallery.getByRole("link", {
+      name: `${labels.open} · Hall plan`,
+    });
+    await expect(zoom).toHaveAttribute("href", plan.path);
+    await expect(zoom).toHaveAttribute("target", "_blank");
+    await expect(gallery.locator("a a")).toHaveCount(0);
+    await expect(
+      gallery.getByRole("link", { name: "West gate", exact: true }),
+    ).toHaveAttribute("href", `${cover.origin}?size=large`);
+    await expect(
+      gallery.getByRole("link", { name: new RegExp(labels.open) }),
+    ).toHaveCount(4);
+    await expect(gallery).toHaveCSS("table-layout", "fixed");
+    const routes = page.getByRole("table").filter({ hasText: "Route" });
+    await expect(routes).toHaveCSS("table-layout", "auto");
+    await expect(routes.getByRole("link")).toHaveCount(1);
+    await expect(
+      routes.getByRole("link", { name: "Directions" }),
+    ).toHaveAttribute("href", "/news");
     const intact = await entrance.elementHandle();
     await retry.focus();
     await retry.press("Enter");
@@ -267,6 +310,7 @@ test("read an article during image failure and retry only its visible failed ima
     await retry.press("Enter");
     expectedAttempts.layout = 2;
     expectedAttempts.route = 2;
+    expectedAttempts.plan = 2;
     await expect.poll(() => attempts).toEqual(expectedAttempts);
     retryResponse.resolve();
     await expect(retry).toHaveCount(0);
@@ -291,6 +335,17 @@ test("read an article during image failure and retry only its visible failed ima
     await page.keyboard.press("Tab");
     const articleLink = page.getByRole("link", { name: "Library route" });
     await expect(articleLink).toBeFocused();
+    await expect(zoom.locator("img")).toHaveJSProperty("naturalWidth", 1);
+    await zoom.focus();
+    await page
+      .context()
+      .route(`**${plan.path}`, (request) => request.fulfill(imageResponse));
+    const popup = page.waitForEvent("popup");
+    await zoom.press("Enter");
+    const fullSize = await popup;
+    await expect(fullSize).toHaveURL(plan.path);
+    await expect(fullSize.locator("img")).toHaveJSProperty("naturalWidth", 1);
+    await fullSize.close();
     await articleLink.press("Enter");
     await expect(page).toHaveURL(/\/news$/);
     await expect(retry).toHaveCount(0);

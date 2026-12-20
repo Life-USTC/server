@@ -218,6 +218,9 @@ requirements:
     - Body blocks preserve source order; image metadata and captions render as plain text without active HTML.
     - Wide tables scroll within the article on desktop and mobile. Empty synthetic headers are removed,
       bold heading rows become column headers and schedule cells retain complete clock ranges.
+    - A registered image in a table can open at its public URL. Existing actions retain their targets.
+      A linked external image rendition also offers a separate way to open the archived image.
+      Two-column photo grids align images and captions without cropping. Data tables retain their headers and spans.
     - The body and file list offer the same named download. The list includes file sizes and preserves explicit
       sort order, falling back to the order of first mention. Structured attribution stays visible.
     - Bare file URLs and opaque filenames use the readable label. The detail header omits summaries that

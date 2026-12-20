@@ -67,6 +67,26 @@ function observeImages(element: HTMLDivElement) {
   };
 }
 
+function isPhotoGrid(table: HTMLTableElement) {
+  return (
+    table.rows.length > 0 &&
+    Array.from(table.rows).every(
+      (row) =>
+        row.cells.length === 2 &&
+        Array.from(row.cells).every(
+          (cell) =>
+            cell.tagName === "TD" &&
+            cell.colSpan === 1 &&
+            cell.rowSpan === 1 &&
+            cell.children.length === 1 &&
+            cell.firstElementChild?.matches(
+              "a.publication-zoom, span.publication-rendition",
+            ),
+        ),
+    )
+  );
+}
+
 function observeTables(element: HTMLDivElement) {
   const observer = new ResizeObserver((entries) => {
     for (const { target } of entries) {
@@ -76,6 +96,12 @@ function observeTables(element: HTMLDivElement) {
     }
   });
   for (const container of element.querySelectorAll(".publication-table")) {
+    const table = container.querySelector("table");
+    if (table && isPhotoGrid(table)) {
+      table.classList.add("publication-photos");
+      if (!table.textContent?.trim())
+        table.classList.add("publication-photos-plain");
+    }
     observer.observe(container);
   }
   return () => observer.disconnect();
@@ -169,6 +195,68 @@ function retryImages() {
 
     :global(.publication-table tbody tr:hover) {
       background-color: color-mix(in srgb, var(--color-muted) 40%, transparent);
+    }
+
+    :global(.publication-table .publication-zoom) {
+      display: block;
+      width: fit-content;
+      max-width: 100%;
+      border-radius: var(--radius-md);
+      cursor: zoom-in;
+    }
+
+    :global(.publication-table .publication-zoom:focus-visible) {
+      outline: 2px solid var(--color-ring);
+      outline-offset: 2px;
+    }
+
+    :global(.publication-rendition > .publication-zoom) {
+      float: inline-end;
+      display: grid;
+      place-items: center;
+      width: 1.625rem;
+      height: 1.625rem;
+      margin-inline-start: 0.25rem;
+      background: var(--color-muted);
+      color: var(--color-foreground);
+      text-decoration: none;
+    }
+
+    :global(.publication-rendition > .publication-zoom::before) {
+      content: "⤢";
+      font-size: 1.25rem;
+      line-height: 1;
+    }
+
+    :global(.publication-photos) {
+      table-layout: fixed;
+    }
+
+    :global(.publication-photos td) {
+      min-width: 0;
+      padding: clamp(0.5rem, 1.5vw, 1rem);
+      vertical-align: top;
+      overflow-wrap: anywhere;
+      font-size: 0.875rem;
+      line-height: 1.9;
+    }
+
+    :global(.publication-photos td > .publication-zoom) {
+      width: 100%;
+    }
+
+    :global(.publication-photos img) {
+      width: 100%;
+      aspect-ratio: 3 / 2;
+      object-fit: contain;
+      background: var(--color-muted);
+      margin-block-end: 0.5rem;
+    }
+
+    :global(.publication-photos-plain img) {
+      max-width: 22rem;
+      aspect-ratio: 4 / 3;
+      margin: 0 auto;
     }
 
     :global(p > a[download]:first-child:has(+ br + img[alt=""] + a[download])) {
