@@ -1346,6 +1346,16 @@
         "changed": "设置已在别处更新，已重新加载。请确认后重试。",
         "failed": "保存失败，设置已还原。请重试。",
         "saved": "已保存通知设置",
+        "weather": {
+          "daily": "每日天气",
+          "rain": "降雨提醒",
+          "main": "本部",
+          "gaoxin": "高新校区",
+          "both": "双校区",
+          "campus": "校区",
+          "time": "时间（北京时间）",
+          "explanation": "开启天气提醒后，也可同步到 QQ。降雨提醒只在实况显示开始下雨或雨停时发送。"
+        },
         "manage": "管理周期提醒"
       }
     },
@@ -2897,8 +2907,8 @@
     "scope_workspace.young-subscription:write": "管理你跟踪的活动和关注的主办方",
     "scope_workspace.notification:read": "读取你的课程、考试、作业、待办和活动通知",
     "scope_workspace.notification:write": "将你的消息中心通知标为已读",
-    "scope_workspace.notification-preference:read": "查看你的站内、QQ 和 iOS 通知偏好",
-    "scope_workspace.notification-preference:write": "更改你的通知渠道和接收类别",
+    "scope_workspace.notification-preference:read": "查看你的通知渠道和天气提醒设置",
+    "scope_workspace.notification-preference:write": "更改你的通知渠道、接收类别和天气提醒",
     "scope_workspace.notice-keyword:read": "查看你订阅的通知关键词和相关消息",
     "scope_workspace.notice-keyword:write": "订阅或取消订阅通知关键词",
     "scope_workspace.reminder:read": "查看你的私人周期提醒及其消息内容",
@@ -3681,6 +3691,9 @@
       "removed": "已取消订阅"
     },
     "campusKinds": {
+      "weather_daily": "每日天气",
+      "weather_rain_start": "开始下雨",
+      "weather_rain_stop": "雨停了",
       "keyword_notice": "关键词通知",
       "recurring": "周期提醒",
       "teachers_changed": "任课教师变更",

@@ -5,12 +5,14 @@ import {
   saveWorkspaceReminder,
   setNotificationPreference,
 } from "@/features/workspace/server/reminder-settings";
+import { setWeatherReminders } from "@/features/workspace/server/weather-reminders";
 import {
   createReminderInput,
   deleteReminderInput,
   notificationPreferenceInput,
   ruleId,
   updateReminderInput,
+  weatherReminderSchema,
 } from "@/lib/api/schemas/workspace-reminders";
 import type { GraphqlContext } from "../context";
 import { badMutationInput, mutationNotFound } from "../mutation-errors";
@@ -39,6 +41,19 @@ export const reminderMutationResolvers = {
       "workspace.notice-keyword",
     );
     return write(() => setNoticeKeyword(userId, args));
+  },
+  async workspaceWeatherRemindersSet(
+    _parent: unknown,
+    args: { input: unknown },
+    context: GraphqlContext,
+  ) {
+    const { userId } = await requireGraphqlMutation(
+      context,
+      "workspace.notification-preference",
+    );
+    const parsed = weatherReminderSchema.safeParse(args.input);
+    if (!parsed.success) badMutationInput("Invalid weather reminders");
+    return write(() => setWeatherReminders(userId, parsed.data));
   },
   async workspaceNotificationPreferenceSet(
     _parent: unknown,

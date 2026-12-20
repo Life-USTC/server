@@ -21,6 +21,7 @@ import {
   reminderDeletedSchema,
   reminderPageSchema,
   reminderSchema,
+  weatherReminderSchema,
 } from "@/lib/api/schemas/workspace-reminders";
 import {
   youngEventSubscriptionListSchema,
@@ -86,6 +87,12 @@ const TOOL_OUTPUT_SCHEMAS: Record<string, McpToolOutputSchema> = {
   ),
   workspace_young_organizer_subscription_set: objectOutputSchemaFromApi(
     youngOrganizerSubscriptionStateSchema,
+  ),
+  workspace_weather_reminders_get: objectOutputSchemaFromApi(
+    weatherReminderSchema,
+  ),
+  workspace_weather_reminders_set: objectOutputSchemaFromApi(
+    weatherReminderSchema,
   ),
   workspace_notification_preferences_get: objectOutputSchemaFromApi(
     notificationPreferencesSchema,

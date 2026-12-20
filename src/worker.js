@@ -742,17 +742,30 @@ export default {
     }
 
     switch (controller.cron) {
-      case PERSONAL_REMINDER_CRON:
-        return run("personal-reminders", async () => {
-          const { runWorkspaceNotificationCron } = await import(
-            "./features/workspace/server/workspace-notification-cron"
-          );
-          return runWorkspaceNotificationCron(
-            maintenancePrisma,
-            new Date(),
-            true,
-          );
-        });
+      case PERSONAL_REMINDER_CRON: {
+        const results = await Promise.allSettled([
+          run("personal-reminders", async () => {
+            const { runWorkspaceNotificationCron } = await import(
+              "./features/workspace/server/workspace-notification-cron"
+            );
+            return runWorkspaceNotificationCron(
+              maintenancePrisma,
+              new Date(),
+              true,
+            );
+          }),
+          run("weather-reminders", async () => {
+            const { runWeatherReminderCron } = await import(
+              "./features/workspace/server/weather-reminder-cron"
+            );
+            return runWeatherReminderCron(maintenancePrisma);
+          }),
+        ]);
+        for (const result of results) {
+          if (result.status === "rejected") throw result.reason;
+        }
+        return;
+      }
       case TEN_MINUTE_CRON: {
         // Drain independent tasks before propagating any failure to Cloudflare.
         const results = await Promise.allSettled([

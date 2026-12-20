@@ -67,6 +67,32 @@ export const workspaceGraphqlOperationDefinitions = [
     openWorld: false,
   }),
   query({
+    id: "workspace.weather_reminders.get.v1",
+    title: "Read weather reminders",
+    description:
+      "Read your daily forecast and rain transition settings, including QQ delivery.",
+    document: /* GraphQL */ `
+      query WorkspaceWeatherReminders {
+        workspace { weatherReminders { version dailyEnabled dailyTime dailyCampus dailyQQ rainEnabled rainCampus rainQQ } }
+      }
+    `,
+    scopes: ["workspace.notification-preference:read"],
+  }),
+  mutation({
+    id: "workspace.weather_reminders.set.v1",
+    title: "Set weather reminders",
+    description:
+      "Set your Shanghai daily forecast clock and rain observations. QQ can mirror an enabled inbox reminder.",
+    document: /* GraphQL */ `
+      mutation WorkspaceWeatherRemindersSet($input: SetWeatherRemindersInput!) {
+        workspaceWeatherRemindersSet(input:$input) { version dailyEnabled dailyTime dailyCampus dailyQQ rainEnabled rainCampus rainQQ }
+      }
+    `,
+    scopes: ["workspace.notification-preference:write"],
+    destructive: false,
+    openWorld: false,
+  }),
+  query({
     id: "workspace.notification_preferences.get.v1",
     title: "Read notification preferences",
     description:

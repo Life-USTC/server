@@ -60,6 +60,7 @@ export async function getQQDeliveriesRoute(request: Request) {
   try {
     const feed = await listQQDeliveries(auth.userId, input, {
       categories,
+      weather: unified,
       legacyChangesSince: unified ? input.legacyChangesSince : undefined,
       preferences: canRead(auth, "workspace.notification-preference"),
     });

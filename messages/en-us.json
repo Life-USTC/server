@@ -1753,6 +1753,16 @@
         "changed": "These settings changed elsewhere. Check the refreshed choices and try again.",
         "failed": "Could not save your change. Your previous settings are restored.",
         "saved": "Notification settings saved",
+        "weather": {
+          "daily": "Daily forecast",
+          "rain": "Rain alerts",
+          "main": "Main campus",
+          "gaoxin": "Gaoxin",
+          "both": "Both campuses",
+          "campus": "Campus",
+          "time": "Time (Shanghai)",
+          "explanation": "Enable a weather reminder to also receive it on QQ. Rain alerts use observed changes when rain starts or stops."
+        },
         "manage": "Manage recurring reminders"
       }
     },
@@ -3304,8 +3314,8 @@
     "scope_workspace.young-subscription:write": "Manage your tracked events and followed organizers",
     "scope_workspace.notification:read": "Read your course, exam, homework, to-do and activity notifications",
     "scope_workspace.notification:write": "Mark your campus notifications as read",
-    "scope_workspace.notification-preference:read": "View your inbox, QQ and iOS notification preferences",
-    "scope_workspace.notification-preference:write": "Change your notification channels and categories",
+    "scope_workspace.notification-preference:read": "View your notification channels and weather reminder settings",
+    "scope_workspace.notification-preference:write": "Change your notification channels, categories and weather reminders",
     "scope_workspace.notice-keyword:read": "Read your private notice keywords and related inbox items",
     "scope_workspace.notice-keyword:write": "Follow or remove your notice keywords",
     "scope_workspace.reminder:read": "Read your personal recurring reminders and their messages",
@@ -3689,6 +3699,9 @@
       "removed": "Keyword removed"
     },
     "campusKinds": {
+      "weather_daily": "Daily forecast",
+      "weather_rain_start": "Rain started",
+      "weather_rain_stop": "Rain stopped",
       "keyword_notice": "Keyword alert",
       "recurring": "Recurring reminders",
       "teachers_changed": "Instructors changed",

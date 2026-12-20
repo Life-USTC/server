@@ -706,6 +706,28 @@ test("a linked channel needs its own grant and all three transports share the sa
         },
       }),
     ).toBeOK();
+    const weatherPath = "/api/workspace/weather-reminders";
+    const weather = {
+      dailyEnabled: false,
+      dailyTime: "07:00",
+      dailyCampus: "both",
+      dailyQQ: false,
+      rainEnabled: true,
+      rainCampus: "ustc-main",
+      rainQQ: true,
+      version: 0,
+    };
+    await expect(await request.put(weatherPath, { data: weather })).toBeOK();
+    await db.query(
+      `INSERT INTO "CampusNotification"
+      (id,"userId",kind,title,body,"bodyEn",href,"dedupeKey","sourceId","expiresAt")
+      VALUES ($1,$2,'weather_rain_start','降雨提醒','开始下雨','Rain started','/catalog/weather',$1,'ustc-main',now()+interval '1 hour')`,
+      [id, user.id],
+    );
+    await db.query(
+      `UPDATE "WeatherReminder" SET "rainNoticeId"=$1 WHERE "userId"=$2`,
+      [id, user.id],
+    );
     const allScopes =
       "workspace.notification:read workspace.reminder:write workspace.notification-preference:write workspace.notice-keyword:write";
     for (const [endpoint, scope] of [
@@ -834,6 +856,10 @@ test("a linked channel needs its own grant and all three transports share the sa
             expect(JSON.stringify(delivered)).not.toContain(note);
             expect((await bearer.get(rules)).status()).toBe(401);
             expect((await bearer.get(channels)).status()).toBe(401);
+            expect((await bearer.get(weatherPath)).status()).toBe(401);
+            expect(
+              (await bearer.put(weatherPath, { data: weather })).status(),
+            ).toBe(401);
           } else {
             expect(delivered.nextReminderAt).toBeTruthy();
             expect(delivered.preference.categories).toContain("recurring");
@@ -842,6 +868,10 @@ test("a linked channel needs its own grant and all three transports share the sa
             );
             await expect(await bearer.get(rules)).toBeOK();
             await expect(await bearer.get(channels)).toBeOK();
+            await expect(await bearer.get(weatherPath)).toBeOK();
+            expect(delivered.data).toContainEqual(
+              expect.objectContaining({ kind: "weather_rain_start" }),
+            );
           }
           if (scope === "workspace.todo:read") {
             expect(response.status()).toBe(401);
@@ -877,6 +907,7 @@ test("a linked channel needs its own grant and all three transports share the sa
               data: {
                 query: `query {
               workspace { noticeKeywords reminders { items { id text paused } } notificationPreferences { channel version }
+                weatherReminders {rainCampus version}
                 notifications { items { title } } }
             }`,
               },
@@ -885,6 +916,10 @@ test("a linked channel needs its own grant and all three transports share the sa
             const result = await graph.json();
             expect(result.errors).toBeUndefined();
             expect(result.data.workspace.noticeKeywords).toEqual([id]);
+            expect(result.data.workspace.weatherReminders).toEqual({
+              rainCampus: "ustc-main",
+              version: 1,
+            });
             expect(result.data.workspace.notifications.items).toContainEqual({
               title,
             });
@@ -910,12 +945,14 @@ test("a linked channel needs its own grant and all three transports share the sa
               return answer.data;
             };
             const created = await mutate(
-              `mutation($input:CreateWorkspaceReminderInput!){
+              `mutation($input:CreateWorkspaceReminderInput!, $weather:SetWeatherRemindersInput!){
+               workspaceWeatherRemindersSet(input:$weather){version rainQQ}
                workspaceNoticeKeywordSet(keyword:"班车", subscribed:true){ keyword subscribed }
                workspaceReminderCreate(input:$input){ id version paused }
                workspaceNotificationPreferenceSet(input:{channel:"inbox",categories:["recurring","todo"],version:0}) { version }
             }`,
               {
+                weather: { ...weather, version: 1, rainQQ: false },
                 input: {
                   ...spec,
                   text: "A separate rule",
@@ -923,6 +960,10 @@ test("a linked channel needs its own grant and all three transports share the sa
                 },
               },
             );
+            expect(created.workspaceWeatherRemindersSet).toEqual({
+              version: 2,
+              rainQQ: false,
+            });
             expect(created.workspaceNoticeKeywordSet).toEqual({
               keyword: "校车",
               subscribed: true,
@@ -981,6 +1022,30 @@ test("a linked channel needs its own grant and all three transports share the sa
               }),
             );
             if (scope === allScopes) {
+              const current = await client.callTool({
+                name: "workspace_weather_reminders_get",
+                arguments: { mode: "full" },
+              });
+              expect(current.structuredContent).toMatchObject({
+                rainEnabled: true,
+                rainQQ: false,
+                version: 2,
+              });
+              const disabled = await client.callTool({
+                name: "workspace_weather_reminders_set",
+                arguments: {
+                  ...weather,
+                  version: 2,
+                  rainEnabled: false,
+                  rainQQ: false,
+                  mode: "full",
+                },
+              });
+              expect(disabled.structuredContent).toMatchObject({
+                rainEnabled: false,
+                rainQQ: false,
+                version: 3,
+              });
               const terms = await client.callTool({
                 name: "workspace_notice_keyword_list",
                 arguments: { mode: "full" },
@@ -1071,6 +1136,13 @@ test("a linked channel needs its own grant and all three transports share the sa
       `DELETE FROM "UserNoticeKeyword" WHERE "userId"=$1 AND keyword IN ($2,'校车')`,
       [user.id, id],
     );
+    await db.query(
+      'DELETE FROM "CampusNotification" WHERE "userId"=$1 AND id=$2',
+      [user.id, id],
+    );
+    await db.query('DELETE FROM "WeatherReminder" WHERE "userId"=$1', [
+      user.id,
+    ]);
     await db.query(
       'DELETE FROM "WorkspaceReminder" WHERE "userId"=$1 AND "requestId"=$2',
       [user.id, id],

@@ -41,7 +41,43 @@ test("a user can manage private reminders and opt in to QQ without changing the 
     await expect(qq).toBeEnabled();
     await expect(qq).not.toBeChecked();
     await expect(inbox).toBeChecked();
-    await expect(table.getByRole("switch")).toHaveCount(21);
+    await expect(table.getByRole("switch")).toHaveCount(25);
+    const daily = table.getByRole("switch", { name: "Inbox · Daily forecast" });
+    const copyQQ = table.getByRole("switch", { name: "QQ · Daily forecast" });
+    await expect(daily).not.toBeChecked();
+    await expect(copyQQ).toBeDisabled();
+    await daily.press("Space");
+    await expect(copyQQ).toBeEnabled();
+    await expect(daily).toBeFocused();
+    const time = table.getByLabel("Time (Shanghai)");
+    await expect(time).toHaveValue("07:00");
+    await time.fill("07:35");
+    await time.blur();
+    await expect(copyQQ).toBeEnabled();
+    await table
+      .getByLabel("Daily forecast · Campus")
+      .selectOption("ustc-gaoxin");
+    await expect(copyQQ).toBeEnabled();
+    await copyQQ.click();
+    const rain = table.getByRole("switch", { name: "Inbox · Rain alerts" });
+    await expect(rain).toBeEnabled();
+    await rain.click();
+    await expect(copyQQ).toBeEnabled();
+    await noOverflow();
+    await page.reload();
+    await expect(time).toHaveValue("07:35");
+    await expect(table.getByLabel("Daily forecast · Campus")).toHaveValue(
+      "ustc-gaoxin",
+    );
+    await expect(copyQQ).toBeChecked();
+    await expect(
+      table.getByLabel("Rain alerts · Campus").locator("option"),
+    ).toHaveCount(2);
+    await expect(rain).toBeChecked();
+    await copyQQ.click();
+    await expect(copyQQ).not.toBeChecked();
+    await expect(daily).toBeChecked();
+    await expect(daily).toBeEnabled();
     await noOverflow();
     await qq.press("Space");
     await expect(qq).toBeChecked();
@@ -118,6 +154,9 @@ test("a user can manage private reminders and opt in to QQ without changing the 
     await expect(panel).toContainText("No recurring reminders yet");
     await noOverflow();
   } finally {
+    await db.query('DELETE FROM "WeatherReminder" WHERE "userId"=$1', [
+      user.id,
+    ]);
     await db.query('DELETE FROM "WorkspaceReminder" WHERE "userId"=$1', [
       user.id,
     ]);

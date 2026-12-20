@@ -13,11 +13,16 @@ import {
   setNotificationPreference,
 } from "@/features/workspace/server/reminder-settings";
 import {
+  getWeatherReminders,
+  setWeatherReminders,
+} from "@/features/workspace/server/weather-reminders";
+import {
   createReminderInput,
   deleteReminderInput,
   notificationPreferenceInput,
   ruleId,
   updateReminderInput,
+  weatherReminderSchema,
 } from "@/lib/api/schemas/workspace-reminders";
 import {
   getUserId,
@@ -64,6 +69,32 @@ export function registerReminderTools(server: McpServer) {
     ({ mode, ...body }, extra) =>
       result(
         () => setNoticeKeyword(getUserId(extra.http?.authInfo), body),
+        mode,
+      ),
+  );
+  server.registerTool(
+    "workspace_weather_reminders_get",
+    {
+      description:
+        "Read your daily forecast and rain settings including optional QQ delivery.",
+      inputSchema: { mode: mcpModeInputSchema },
+    },
+    ({ mode }, extra) =>
+      result(() => getWeatherReminders(getUserId(extra.http?.authInfo)), mode),
+  );
+  server.registerTool(
+    "workspace_weather_reminders_set",
+    {
+      description:
+        "Set daily weather (Shanghai time) and rain reminders using the current version. QQ delivery requires an enabled inbox rule.",
+      inputSchema: {
+        ...weatherReminderSchema.shape,
+        mode: mcpModeInputSchema,
+      },
+    },
+    ({ mode, ...body }, extra) =>
+      result(
+        () => setWeatherReminders(getUserId(extra.http?.authInfo), body),
         mode,
       ),
   );

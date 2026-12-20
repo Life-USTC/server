@@ -12,6 +12,10 @@ import {
   setNotificationPreference,
 } from "@/features/workspace/server/reminder-settings";
 import {
+  getWeatherReminders,
+  setWeatherReminders,
+} from "@/features/workspace/server/weather-reminders";
+import {
   handleRouteError,
   jsonResponse,
   parseRouteJsonBody,
@@ -24,6 +28,7 @@ import {
   createReminderInput,
   notificationPreferenceInput,
   updateReminderInput,
+  weatherReminderSchema,
 } from "@/lib/api/schemas/workspace-reminders";
 import { youngWorkspaceQuerySchema } from "@/lib/api/schemas/young-workspace-schemas";
 import { requireExpectedViewer } from "@/lib/auth/api-auth";
@@ -71,6 +76,25 @@ export async function noticeKeywordsRoute(request: Request) {
   );
   if (body instanceof Response) return body;
   return result(() => setNoticeKeyword(auth.userId, body));
+}
+
+export async function weatherRemindersRoute(request: Request) {
+  const read = request.method === "GET";
+  const auth = await requireExpectedViewer(request, {
+    bearerScope: {
+      feature: "workspace.notification-preference",
+      action: read ? "read" : "write",
+    },
+  });
+  if (auth instanceof Response) return auth;
+  if (read) return result(() => getWeatherReminders(auth.userId));
+  const body = await parseRouteJsonBody(
+    request,
+    weatherReminderSchema,
+    "Invalid weather reminders",
+  );
+  if (body instanceof Response) return body;
+  return result(() => setWeatherReminders(auth.userId, body));
 }
 
 export async function notificationPreferencesRoute(request: Request) {
