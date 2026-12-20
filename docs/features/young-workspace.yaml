@@ -74,6 +74,9 @@ requirements:
     then:
     - All transports return the same exact IDs, positions, operational fields and stable page totals.
     - Every matching row appears once; expired and foreign-owner notices never appear, and exhausted pages are empty.
+    - When a reader acknowledges a notification during an unread page request, that page and its total
+      agree on the same read state. The next request reflects the acknowledgement.
+    - Repeated acknowledgements succeed and preserve the first read time. A page past the end keeps the filtered total.
     - Timestamp ties follow the documented ID direction and unread filtering preserves that order.
     - Differently formatted transport timestamps preserve the exact millisecond instant.
 - id: young-workspace.reminders
