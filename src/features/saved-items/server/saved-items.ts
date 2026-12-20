@@ -21,79 +21,91 @@ import {
 import { type SavedItemQuery, savedItemType } from "./schema";
 
 const targetColumns = {
-  section: "sectionJwId",
-  course: "courseJwId",
-  teacher: "teacherId",
-  publication: "publicationId",
-  event: "eventYoungId",
-  room: "roomCode",
-} as const satisfies Record<SavedItemType, keyof Prisma.SavedItemWhereInput>;
+  section: { column: "sectionJwId", numeric: true },
+  course: { column: "courseJwId", numeric: true },
+  teacher: { column: "teacherId", numeric: true },
+  publication: { column: "publicationId", numeric: false },
+  event: { column: "eventYoungId", numeric: false },
+  room: { column: "roomCode", numeric: false },
+} as const satisfies Record<
+  SavedItemType,
+  { column: keyof Prisma.SavedItemWhereInput; numeric: boolean }
+>;
 
 function targetKey({ type, id }: SavedTarget) {
-  switch (type) {
-    case "section":
-      return { sectionJwId: Number(id) };
-    case "course":
-      return { courseJwId: Number(id) };
-    case "teacher":
-      return { teacherId: Number(id) };
-    case "event":
-      return { eventYoungId: id };
-    case "publication":
-      return { publicationId: id };
-    case "room":
-      return { roomCode: id };
-  }
+  const { column, numeric } = targetColumns[type];
+  return { [column]: numeric ? Number(id) : id };
 }
 
-// A retracted publication must disappear from personal results just as it
-// disappears from the public directory. Unsave remains possible by its old ID.
-function visible(): Prisma.SavedItemWhereInput {
-  return {
-    OR: [
-      { publicationId: null },
-      { publication: { is: publicPublicationWhere() } },
-    ],
-  };
+function bookmarkColumn(type: SavedItemType) {
+  return Prisma.raw(`b."${targetColumns[type].column}"`);
+}
+
+const publicationJoins = Prisma.sql`LEFT JOIN "Publication" p ON p.id = b."publicationId"
+        LEFT JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
+        LEFT JOIN "PublicationSource" s ON s.id = p."sourceId"`;
+
+// Query only requested kinds. Keep bookmark columns in their native type
+// so each branch can use the matching partial unique index.
+function savedKeysSql(userId: string, type: SavedItemType, ids: string[]) {
+  const column = bookmarkColumn(type);
+  const keys = targetColumns[type].numeric
+    ? Prisma.sql`${ids}::integer[]`
+    : Prisma.sql`${ids}::text[]`;
+  const publication = type === "publication";
+  return Prisma.sql`
+    SELECT ${type}::text AS type, ${column}::text AS id
+    FROM unnest(${keys}) t(id)
+    JOIN "SavedItem" b ON ${column} = t.id
+    ${publication ? publicationJoins : Prisma.empty}
+    WHERE b."userId" = ${userId}
+      ${publication ? Prisma.sql`AND ${publicPublicationWhereSql()}` : Prisma.empty}
+  `;
 }
 
 export function getSavedItemState(userId: string, target: SavedTarget) {
   return withUserDbContext(userId, async (tx) => {
-    const item = await tx.savedItem.findFirst({
-      where: { userId, ...targetKey(target), ...visible() },
-      select: { id: true },
-    });
-    return { ...target, saved: !!item };
+    const rows = await tx.$queryRaw<SavedTarget[]>(
+      savedKeysSql(userId, target.type, [target.id]),
+    );
+    return { ...target, saved: rows.length > 0 };
   });
 }
 
-/** Page overlays use one snapshot for all visible stars, even for co-teaching. */
-export function directoryStates(userId: string, targets: SavedTarget[]) {
-  return withUserDbReadSnapshot(userId, async (tx) => {
-    const rows = await tx.savedItem.findMany({
-      where: { userId, AND: [visible(), { OR: targets.map(targetKey) }] },
-    });
-    const sectionIds = targets
-      .filter(({ type }) => type === "section")
-      .map(({ id }) => Number(id));
-    const memberships = sectionIds.length
-      ? await tx.userSectionSubscription.findMany({
-          where: { userId, section: { jwId: { in: sectionIds } } },
-          select: { section: { select: { jwId: true } } },
-        })
-      : [];
-    const joined = new Set(
-      memberships.map(({ section }) => String(section.jwId)),
-    );
-    return targets.map((target) => ({
-      ...target,
-      saved: rows.some((row) => {
-        const value = row[targetColumns[target.type]];
-        return value !== null && String(value) === target.id;
-      }),
-      joined: target.type === "section" && joined.has(target.id),
-    }));
-  });
+/** A section can appear under several teachers. Keep the caller's order
+ * and duplicates, and read both independent flags in the same statement. */
+export async function directoryStates(userId: string, targets: SavedTarget[]) {
+  if (!targets.length) return [];
+  const lookups: Prisma.Sql[] = [];
+  for (const type of savedItemType.options) {
+    const ids = [
+      ...new Set(targets.filter((t) => t.type === type).map((t) => t.id)),
+    ];
+    if (!ids.length) continue;
+    lookups.push(savedKeysSql(userId, type, ids));
+    if (type === "section") {
+      lookups.push(Prisma.sql`
+        SELECT 'joined', s."jwId"::text
+        FROM unnest(${ids}::integer[]) t(id)
+        JOIN "Section" s ON s."jwId" = t.id
+        JOIN "UserSectionSubscription" u ON u."sectionId" = s.id
+        WHERE u."userId" = ${userId}
+      `);
+    }
+  }
+  const rows = await withUserDbReadSnapshot(userId, (tx) =>
+    tx.$queryRaw<{ type: SavedItemType | "joined"; id: string }[]>(
+      Prisma.join(lookups, " UNION ALL "),
+    ),
+  );
+  // IDs can overlap across directories. Only a section can also be joined.
+  const found = new Set(rows.map(({ type, id }) => `${type}:${id}`));
+  return targets.map(({ type, id }) => ({
+    type,
+    id,
+    saved: found.has(`${type}:${id}`),
+    joined: type === "section" && found.has(`joined:${id}`),
+  }));
 }
 
 async function exists(tx: Prisma.TransactionClient, { type, id }: SavedTarget) {
@@ -220,9 +232,7 @@ function savedItemTargets(english: boolean, search?: string) {
       labels: Prisma.sql`e.name AS title, e.organizer AS subtitle`,
     },
     publication: {
-      joins: Prisma.sql`LEFT JOIN "Publication" p ON p.id = b."publicationId"
-        LEFT JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
-        LEFT JOIN "PublicationSource" s ON s.id = p."sourceId"`,
+      joins: publicationJoins,
       matches: any(
         Prisma.sql`p.title`,
         Prisma.sql`cr.title`,
@@ -251,7 +261,6 @@ export function listSavedItems(
   const page = normalizePagination(input);
   const targets = savedItemTargets(locale === "en-us", input.search);
   const types = input.type ? [input.type] : savedItemType.options;
-  const key = (type: SavedItemType) => Prisma.raw(`b."${targetColumns[type]}"`);
   const checkArticles = types.includes("publication");
 
   // Only unique keys are joined before paging. A teacher match uses
@@ -265,7 +274,7 @@ export function listSavedItems(
       ? targets.publication.joins
       : Prisma.empty;
   const filter = input.type
-    ? Prisma.sql`AND ${key(input.type)} IS NOT NULL`
+    ? Prisma.sql`AND ${bookmarkColumn(input.type)} IS NOT NULL`
     : Prisma.empty;
   const visible = checkArticles
     ? Prisma.sql`AND (b."publicationId" IS NULL OR (${publicPublicationWhereSql()}))`
@@ -282,8 +291,8 @@ export function listSavedItems(
   // Exactly one target per bookmark makes these branches disjoint.
   const details = types.map((type) => {
     const { joins, labels } = targets[type];
-    return Prisma.sql`SELECT b.id, b."savedAt", ${type}::text AS type, ${key(type)}::text AS "publicId", ${labels}
-      FROM page_rows b ${joins} WHERE ${key(type)} IS NOT NULL`;
+    return Prisma.sql`SELECT b.id, b."savedAt", ${type}::text AS type, ${bookmarkColumn(type)}::text AS "publicId", ${labels}
+      FROM page_rows b ${joins} WHERE ${bookmarkColumn(type)} IS NOT NULL`;
   });
   return withUserDbContext(userId, async (tx) => {
     const rows = await tx.$queryRaw<PageRow<SavedRow>[]>`
