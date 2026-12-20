@@ -3,6 +3,7 @@ import {
   type PublicationSourceOrganizationLevel,
 } from "@/features/publications/lib/publication-source-levels";
 import { prisma } from "@/lib/db/prisma";
+import { observeDatabaseOperation } from "@/lib/metrics/database-operation";
 
 /**
  * A registered source as the public directory shows it (issue #1069).
@@ -79,9 +80,13 @@ export async function listPublicationSourceDirectory(): Promise<PublicPublicatio
   > & {
     publicationCount: bigint;
   };
-  const sources = await prisma.$queryRaw<DirectoryRow[]>`
-    SELECT * FROM public.publication_source_directory()
-  `;
+  const sources = await observeDatabaseOperation(
+    "publications.sources",
+    () =>
+      prisma.$queryRaw<
+        DirectoryRow[]
+      >`SELECT * FROM public.publication_source_directory()`,
+  );
 
   const byLevel = new Map<
     PublicationSourceOrganizationLevel,

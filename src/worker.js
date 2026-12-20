@@ -93,6 +93,7 @@ import {
   analyticsDocument,
 } from "./lib/metrics/analytics-document";
 import { observeHttpFeature } from "./lib/metrics/feature-http-operation";
+import { scheduledTasks } from "./lib/metrics/scheduled-tasks";
 import { VISIT_PATH } from "./lib/metrics/web-visit";
 import { handleWebVisit } from "./lib/metrics/web-visit-handler";
 import { buildContentSecurityPolicy } from "./lib/security/csp";
@@ -755,7 +756,7 @@ export default {
     switch (controller.cron) {
       case PERSONAL_REMINDER_CRON: {
         const results = await Promise.allSettled([
-          run("personal-reminders", async () => {
+          run(scheduledTasks.personalReminders, async () => {
             const { runWorkspaceNotificationCron } = await import(
               "./features/workspace/server/workspace-notification-cron"
             );
@@ -765,7 +766,7 @@ export default {
               true,
             );
           }),
-          run("weather-reminders", async () => {
+          run(scheduledTasks.weatherReminders, async () => {
             const { runWeatherReminderCron } = await import(
               "./features/workspace/server/weather-reminder-cron"
             );
@@ -780,19 +781,19 @@ export default {
       case TEN_MINUTE_CRON: {
         // Drain independent tasks before propagating any failure to Cloudflare.
         const results = await Promise.allSettled([
-          run("publication-analysis", async () => {
+          run(scheduledTasks.publicationAnalysis, async () => {
             const { backfillPublicationAnalysis } = await import(
               "./features/publications/server/publication-backfill"
             );
             return backfillPublicationAnalysis(prisma);
           }),
-          run("favorite-snapshot", async () => {
+          run(scheduledTasks.favoriteSnapshot, async () => {
             const { refreshFavoriteSnapshot } = await import(
               "./lib/metrics/favorite-snapshot"
             );
             return refreshFavoriteSnapshot();
           }),
-          run("workspace-notifications", async () => {
+          run(scheduledTasks.workspaceNotifications, async () => {
             const { runWorkspaceNotificationCron } = await import(
               "./features/workspace/server/workspace-notification-cron"
             );
@@ -805,11 +806,11 @@ export default {
         return;
       }
       case UPLOAD_PENDING_CLEANUP_CRON:
-        return run("upload-pending-cleanup", () =>
+        return run(scheduledTasks.uploadPendingCleanup, () =>
           cleanupStaleUploadPendingStorage(prisma),
         );
       case AUTH_RECORD_CLEANUP_CRON:
-        return run("auth-and-audit-retention", async () => {
+        return run(scheduledTasks.authAndAuditRetention, async () => {
           const [authRecords, auditLog, oauthUsage, observability] =
             await Promise.all([
               cleanupExpiredAuthRecords(maintenancePrisma),
@@ -837,11 +838,11 @@ export default {
           };
         });
       case WEATHER_MAIN_CRON:
-        return run("weather-refresh-ustc-main", () =>
+        return run(scheduledTasks.weatherMain, () =>
           runWeatherCronSnapshot("ustc-main"),
         );
       case WEATHER_GAOXIN_CRON:
-        return run("weather-refresh-ustc-gaoxin", () =>
+        return run(scheduledTasks.weatherGaoxin, () =>
           runWeatherCronSnapshot("ustc-gaoxin"),
         );
       default:

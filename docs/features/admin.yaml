@@ -321,13 +321,18 @@ requirements:
   rule: Analytics Engine runtime issue points contain a fixed event family, level and status class.
     Application diagnostics can carry a validated request correlation identifier. Runtime issue metrics
     exclude paths, content, network identity, credentials and account identifiers. Analytics
-    transport failures produce bounded operational diagnostics.
+    transport failures produce bounded operational diagnostics. Scheduled outcomes use the
+    dispatched task name, including publication analysis. Unknown names share one fallback.
+    Publication page, folded page, headline, source directory and interactive inbox refresh
+    timings carry a fixed operation, outcome and Worker-observed duration.
   acceptance:
     given: Warnings and errors containing arbitrary payloads and request correlation data.
     when: The observability boundary records runtime issues.
     then:
     - Metrics include only the allowed event family, severity and status class.
     - A telemetry delivery failure does not recursively emit issue points.
+    - Timing points exclude SQL, parameters, request or account identifiers, results and errors.
+    - Metrics failures preserve the original operation result or exception.
 capabilities:
   admin-entry:
     title: Admin Entry
