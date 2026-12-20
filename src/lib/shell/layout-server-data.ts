@@ -12,6 +12,7 @@ export type LayoutUserInput = {
 function createLayoutCopy(locale: AppLocale) {
   const messages = getMessages(locale);
   return {
+    analytics: messages.legal.analytics,
     description: messages.metadata.description,
     metadata: {
       social: messages.metadata.social,

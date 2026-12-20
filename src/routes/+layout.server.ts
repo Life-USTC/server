@@ -6,11 +6,13 @@ import {
   layoutUserSummary,
 } from "@/lib/shell/layout-server-data";
 import { isPublicNavigationPath } from "@/lib/shell/public-navigation-contract";
+import { getPublicOrigin } from "@/lib/site-url";
 import { buildSocialMetadata } from "@/lib/social-metadata";
 import type { LayoutServerLoad } from "./$types";
 
 export const load: LayoutServerLoad = async ({ locals, url }) => {
   const copy = buildLayoutCopy(locals.locale);
+  const analyticsId = getOptionalTrimmedEnv("PUBLIC_GA_MEASUREMENT_ID");
   const resolveViewerOnClient =
     !hasPersonalList(url.searchParams) &&
     (locals.publicSsr ||
@@ -25,9 +27,12 @@ export const load: LayoutServerLoad = async ({ locals, url }) => {
     shellTemplate: "standard" as const,
 
     locale: locals.locale,
-    googleAnalyticsMeasurementId: getOptionalTrimmedEnv(
-      "PUBLIC_GA_MEASUREMENT_ID",
-    ),
+    googleAnalyticsMeasurementId:
+      analyticsId &&
+      /^G-[A-Z0-9]+$/u.test(analyticsId) &&
+      url.origin === getPublicOrigin()
+        ? analyticsId
+        : undefined,
     copy,
     socialMetadata: buildSocialMetadata({
       canonicalPath: url.pathname,

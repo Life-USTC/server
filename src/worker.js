@@ -88,6 +88,10 @@ import {
   resolveWorkerQueue,
   setTrustedRequestIdHeader,
 } from "./lib/log/worker-entrypoint-observability";
+import {
+  ANALYTICS_DOCUMENT_PATH,
+  analyticsDocument,
+} from "./lib/metrics/analytics-document";
 import { observeHttpFeature } from "./lib/metrics/feature-http-operation";
 import { VISIT_PATH } from "./lib/metrics/web-visit";
 import { handleWebVisit } from "./lib/metrics/web-visit-handler";
@@ -392,6 +396,13 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
   };
 
   const pathname = new URL(request.url).pathname;
+  if (pathname === ANALYTICS_DOCUMENT_PATH) {
+    return finish(
+      analyticsDocument(request),
+      "dynamic",
+      ANALYTICS_DOCUMENT_PATH,
+    );
+  }
   if (pathname === VISIT_PATH) {
     const response = await handleWebVisit(request, env.USER_WRITE_RATE_LIMITER);
     return finish(response, "dynamic", VISIT_PATH);

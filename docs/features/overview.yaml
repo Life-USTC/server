@@ -30,19 +30,27 @@ requirements:
     - A single redirect targets /catalog/bus, /catalog/links or /workspace/notifications with the tab parameter removed. The destination enforces its usual access rules.
 - id: overview.public-web-analytics
   category: privacy
-  rule: Google Analytics page tracking is available for the public home, search, course and section
-    page groups when PUBLIC_GA_MEASUREMENT_ID is configured. Enable it only for a GA4 web stream
-    with Enhanced Measurement turned off. A shared browser hook reports completed navigation using
-    fixed page titles and canonical page groups. Analytics excludes search text, URL queries, dynamic
-    route identifiers and authorization callbacks.
+  rule: On the configured public origin, load Google Analytics only after the visitor opts
+    in to website analytics. Keep the Google tag in a separate document with a fixed URL and
+    no application content or referrer, including when Enhanced Measurement is on. Report fixed
+    home, search, course and section page groups and limited interaction counts. Do not associate
+    Google Analytics with site accounts or enable Google signals or ad personalization.
   acceptance:
-    given: A browser on a supported public page and a configured GA4 web stream with Enhanced
-      Measurement turned off.
-    when: Enter the site, navigate between supported pages, then follow an authorization flow.
+    given: A public page, a configured GA4 web stream and a browser with no saved choice.
+    when: Decline, opt in from the privacy policy, search, navigate, then withdraw consent.
     then:
-    - A completed supported visit reports only fixed page and source fields.
-    - Search input, entity identifiers, callbacks and sensitive route values do not enter page events.
-    - A missing GA measurement ID starts no third-party tag.
+    - An unset or declined choice, Do Not Track, Global Privacy Control, a missing or invalid
+      measurement ID or a different origin starts no Google tag. The site remains usable.
+    - After consent, each completed supported page visit reports a fixed page group and title.
+      Engagement time only includes visible, focused intervals. Query changes do not repeat a page view.
+      A search, a 90% scroll, form start, submission,
+      outbound click and download click each count at most once per view.
+    - No search text, form content, link target, raw URL, entity ID, account identity or authorization
+      data enters Google events. Personal lists, private pages, errors and authorization callbacks
+      do not run the tag.
+    - Both locales explain cookies, purposes and controls. The browser remembers the choice.
+      Withdrawal stops reporting across open tabs and expires site analytics cookies.
+      These cookies have a maximum lifetime of 90 days.
 - id: overview.decision-page
   category: presentation
   rule: The home page offers day, campus updates and campus services presets. Visitors can reorder

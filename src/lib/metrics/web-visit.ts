@@ -2,14 +2,17 @@ export const VISIT_PATH = "/_internal/visit";
 export const VISIT_SECONDS_HEADER = "x-life-visit-seconds";
 export const MAX_VISIT_SECONDS = 2 * 60 * 60;
 
-/** One continuous foreground interval per tab, across in-app navigation. */
-export function trackForegroundVisit() {
-  if (
+export function trackingProtectionEnabled() {
+  return (
     navigator.doNotTrack === "1" ||
     ("globalPrivacyControl" in navigator &&
       navigator.globalPrivacyControl === true)
-  )
-    return;
+  );
+}
+
+/** One continuous foreground interval per tab, across in-app navigation. */
+export function trackForegroundVisit() {
+  if (trackingProtectionEnabled()) return;
 
   let started: number | undefined;
   function finish() {

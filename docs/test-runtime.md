@@ -114,6 +114,11 @@ Wrangler provides local R2, KV, queue and catalog-generation bindings without
 cloud credentials. The preview needs no analytics database. Stop the private
 PostgreSQL database after testing or interrupted runs.
 
+The default preview has no Google Analytics stream. Run
+`PLAYWRIGHT_GA=1 bun run test google-analytics.browser.spec.ts` to exercise
+the opt-in and withdrawal paths with a test measurement ID. The browser
+blocks the Google script request before it leaves the test process.
+
 ## GraphQL request limits
 
 With the same disposable database and environment, use these commands in

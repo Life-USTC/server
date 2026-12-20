@@ -3320,6 +3320,17 @@
     "scope_admin:write": "Perform admin actions"
   },
   "legal": {
+    "analytics": {
+      "title": "Optional website analytics",
+      "prompt": "May Google Analytics use cookies to measure visits and interactions on public pages? We exclude search terms and form contents.",
+      "policy": "Read the privacy policy",
+      "decline": "Decline",
+      "allow": "Allow analytics",
+      "withdraw": "Withdraw consent",
+      "allowed": "Google Analytics is on in this browser. Withdrawing consent stops reporting and clears the analytics cookies set by this site.",
+      "declined": "Google Analytics is off in this browser. You can turn it back on at any time.",
+      "blocked": "A browser privacy or opt-out signal is active. This site will not load Google Analytics."
+    },
     "privacy": {
       "title": "Privacy Policy",
       "intro": "We value your privacy. This page explains how Life@USTC collects, uses, and protects your information.",
@@ -3331,7 +3342,8 @@
             "Usage data, such as page visits, feature interactions, and error logs to improve service quality.",
             "When you leave or hide a page, the website reports the time it was visible in seconds, capped at two hours. This report includes no account, page address, or content. Browsers with Do Not Track or Global Privacy Control enabled skip these reports.",
             "Content you submit, such as comments, homework records, and uploaded files.",
-            "Analytics data collected via the Google Analytics Google tag (gtag.js), including page views, session duration, client identifiers, and general device/browser information. We do not intentionally send names, email addresses, or similar personally identifiable information to Google Analytics."
+            "Only if you allow it, Google Analytics uses cookies on the public home, search, course and section pages to distinguish browsers and sessions and measure views, time with the page visible and focused, and active users. Google receives browser, device and language information and can infer an approximate region from the IP address of the request.",
+            "We report page categories and whether a visit includes a search, a scroll to 90%, a form start or submission, or a click on an outbound or download link. We exclude search terms, form contents, link destinations, URL parameters, course and section IDs, account identifiers, names and email addresses. Personal lists, sign-in, authorization callbacks and workspace pages do not load this analytics tag."
           ]
         },
         {
@@ -3340,16 +3352,16 @@
             "To provide core features, including sign-in, course browsing, comments, and uploads.",
             "To maintain security and prevent abuse, such as detecting suspicious activity.",
             "To improve the product, including analyzing common issues and optimizing experience.",
-            "To analyze aggregate usage patterns via Google Analytics, helping us understand which features are most used and where to focus improvements."
+            "We use aggregate Google Analytics reports to compare active users, return visits and feature use over time and improve the site. We disable Google signals and ad personalization and do not link analytics to site accounts."
           ]
         },
         {
           "title": "3. Sharing and Disclosure",
           "items": [
             "We do not sell your personal information.",
-            "Data is shared only when necessary to provide the service or required by law.",
+            "We share relevant data to provide the service, when you opt into an optional feature, or when required by law.",
             "If third-party services are used (for example, identity providers), required data is processed under their terms.",
-            "Google Analytics (provided by Google LLC) processes usage data on our behalf. You can opt out using the Google Analytics Opt-out Browser Add-on (https://tools.google.com/dlpage/gaoptout), browser tracking protection, or content blocking."
+            "Google LLC provides Google Analytics and may process this information outside your region. Read [how Google uses information from partner sites](https://policies.google.com/technologies/partner-sites?hl=en)."
           ]
         },
         {
@@ -3357,6 +3369,7 @@
           "items": [
             "We apply reasonable technical and organizational safeguards to protect data.",
             "Data is retained only as long as needed for service purposes or legal obligations.",
+            "Your browser stores your analytics choice locally. Google Analytics cookies set by this site last up to 90 days. Data already received by Google is subject to the retention settings of the analytics property.",
             "Sensitive-operation audits record the action type, outcome, channel, and necessary account or OAuth client attribution, but not content bodies, tokens, secrets, or search text. IP and device details are anonymized after 30 days, request/session/grant correlation identifiers after 90 days, and audit events are deleted after 400 days.",
             "We estimate active and returning accounts with a code that changes monthly. Only registration and activity measurements use this code. Feature usage, favorites and Web visit durations omit it. Cloudflare Analytics Engine retains these records for three months. Deleting an account stops new activity records. Existing records expire at the end of the retention period. Earlier account activity records are held separately and are no longer used for reporting.",
             "Public dashboards show aggregate figures for registrations, activity, return visits, visible time, and favorites. They exclude account identifiers, individual browsing history, and saved items. Public profile contributions exclude your homework completion state.",
@@ -3366,6 +3379,7 @@
         {
           "title": "5. Your Rights",
           "items": [
+            "Declining analytics leaves all site features available. Change your choice at the top of this page at any time. Withdrawing stops reporting from this browser and clears the analytics cookies set by this site. It does not automatically delete data already sent. Do Not Track and Global Privacy Control override prior consent. This choice applies only to Google Analytics. The site processes its own operational metrics separately as described above.",
             "You may access, update, or delete your profile information.",
             "You may request account deletion and related data removal where legally permitted.",
             "You may stop using the service at any time; some historical public content may remain visible under platform rules."
@@ -3376,7 +3390,7 @@
           "items": [
             "We may update this Privacy Policy from time to time.",
             "Material changes will be announced through in-app notice or other reasonable channels.",
-            "This version was last updated on 2026-12-20."
+            "This version was last updated on 2026-12-21."
           ]
         }
       ]
@@ -3391,7 +3405,7 @@
             "Life@USTC provides course, section, comments, and related learning information services.",
             "We may improve, change, suspend, or discontinue parts of the service over time.",
             "Some features may require sign-in.",
-            "We use Google Analytics to collect usage statistics. By using the service, you consent to this data collection as described in our Privacy Policy."
+            "Google Analytics is optional. You can decline or withdraw consent without losing access to any features. See the [Privacy Policy](/privacy) for details and to change your choice."
           ]
         },
         {
@@ -3431,7 +3445,7 @@
           "items": [
             "We may revise these Terms from time to time.",
             "Continued use of the service means you accept the updated Terms.",
-            "This version was last updated on 2026-08-09."
+            "This version was last updated on 2026-12-21."
           ]
         }
       ]

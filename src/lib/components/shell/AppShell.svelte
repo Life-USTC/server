@@ -6,6 +6,7 @@ import {
   isApplePlatform,
   isGlobalSearchShortcut,
 } from "#lib/browser/page-search-shortcut.js";
+import AnalyticsChoice from "#lib/components/shell/AnalyticsChoice.svelte";
 import AppSidebar from "#lib/components/shell/AppSidebar.svelte";
 import AppTopbar from "#lib/components/shell/AppTopbar.svelte";
 import {
@@ -94,6 +95,7 @@ if (typeof window !== "undefined") {
 
 type AppShellData = {
   copy: LayoutCopy;
+  googleAnalyticsMeasurementId?: string;
   locale: "en-us" | "zh-cn";
   resolveViewerOnClient: boolean;
   user: LayoutUserSummary;
@@ -586,6 +588,12 @@ let globalSearchShortcutLabel = $derived(
               : "lg:min-h-0 lg:overflow-y-auto",
           )}
         >
+          {#if data.googleAnalyticsMeasurementId}
+            <AnalyticsChoice
+              measurementId={data.googleAnalyticsMeasurementId}
+              copy={data.copy.analytics}
+            />
+          {/if}
           <div
             class={cn(
               "w-full flex-1",

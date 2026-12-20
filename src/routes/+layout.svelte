@@ -1,10 +1,8 @@
 <script lang="ts">
-import { untrack } from "svelte";
 import { online } from "svelte/reactivity/window";
 import appIconUrl from "#lib/assets/life-ustc-icon-192.png";
 import AppShell from "#lib/components/shell/AppShell.svelte";
 import Toaster from "#lib/components/ui/toast/Toaster.svelte";
-import { trackGoogleAnalyticsNavigation } from "@/lib/metrics/google-analytics";
 import { trackForegroundVisit } from "@/lib/metrics/web-visit";
 import { navigating, page as routePage, updated } from "$app/state";
 import "./svelte.css";
@@ -51,10 +49,6 @@ $effect(() => {
     window.location.reload();
   }
 });
-
-trackGoogleAnalyticsNavigation(
-  untrack(() => data.googleAnalyticsMeasurementId),
-);
 
 // Keep the same timer while navigating between eligible pages. Login,
 // authorization, settings and administration never start a visit.
