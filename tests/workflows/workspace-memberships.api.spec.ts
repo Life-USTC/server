@@ -598,6 +598,7 @@ test("calendar cannot show a title committed with homework completion as pending
   const userId = (await signed.json()).user.id;
   const db = new Client({ connectionString });
   const id = crypto.randomUUID();
+  const finished = crypto.randomUUID();
   const read = async () => {
     const page = await request.get(
       "/api/workspace/calendar/events?pageSize=100",
@@ -611,8 +612,15 @@ test("calendar cannot show a title committed with homework completion as pending
   try {
     await db.query(
       `INSERT INTO "Homework" (id, title, "updatedAt", "sectionId", "submissionDueAt")
-       VALUES ($1,'Before completion',now(),1,(now() AT TIME ZONE 'UTC')+interval '1 day')`,
-      [id],
+       VALUES ($1,'Before completion',now(),1,(now() AT TIME ZONE 'UTC')+interval '1 day'),
+              ($2,'Already completed',now(),1,(now() AT TIME ZONE 'UTC')+interval '1 day')`,
+      [id, finished],
+    );
+    // A missing index entry can bypass the policy. Ensure at least one
+    // completion must be inspected in this calendar window on every plan.
+    await db.query(
+      `INSERT INTO "HomeworkCompletion" ("homeworkId","userId") VALUES ($1,$2)`,
+      [finished, userId],
     );
     const before = await read();
     expect(before).toMatchObject({
@@ -643,7 +651,9 @@ test("calendar cannot show a title committed with homework completion as pending
     await db.query(
       'DROP POLICY IF EXISTS pause_calendar ON "HomeworkCompletion"',
     );
-    await db.query('DELETE FROM "Homework" WHERE id=$1', [id]);
+    await db.query('DELETE FROM "Homework" WHERE id=ANY($1::text[])', [
+      [id, finished],
+    ]);
     await db.end();
   }
 });
