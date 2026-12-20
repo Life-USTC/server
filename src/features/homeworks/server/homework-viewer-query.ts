@@ -16,10 +16,14 @@ export const homeworkOrder = Prisma.sql`p."submissionDueAt", p."createdAt" DESC,
 
 // Keep the public fields explicit. Descriptions and editor identities are
 // selected separately only when requested.
-export const homeworkFields = Prisma.sql`
+export const homeworkColumns = Prisma.sql`
   h.id, h.title, h."isMajor", h."requiresTeam", h."publishedAt", h."submissionStartAt",
   h."submissionDueAt", h."createdAt", h."updatedAt", h."deletedAt", h."sectionId",
-  h."createdById", h."updatedById", h."deletedById",
+  h."createdById", h."updatedById", h."deletedById"
+`;
+
+export const homeworkFields = Prisma.sql`
+  ${homeworkColumns},
   (SELECT count(*) FROM "Comment" comment
    WHERE comment."homeworkId" = h.id AND comment.status <> 'deleted') AS "visibleComments"
 `;

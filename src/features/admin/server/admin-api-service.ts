@@ -9,7 +9,7 @@ import { prisma, withUserDbContext } from "@/lib/db/prisma";
 import { isPrismaUniqueConstraintError } from "@/lib/db/prisma-errors";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { parseDateInput } from "@/lib/time/parse-date-input";
-import { adminDescriptionInclude } from "./admin-description-filters";
+import { adminDescriptionInclude } from "./admin-description-projection";
 import { getAdminDemotionFailure } from "./admin-role-change";
 
 type AdminUpdateUserBody = {

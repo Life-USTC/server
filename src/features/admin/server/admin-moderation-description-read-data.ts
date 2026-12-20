@@ -31,7 +31,7 @@ export function listModerationDescriptions(
       },
       lastEditedBy: { select: { id: true, name: true, username: true } },
     },
-    orderBy: moderationDescriptionOrder,
+    orderBy: moderationDescriptionOrder.prisma,
     take,
   });
 }
