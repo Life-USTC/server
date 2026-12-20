@@ -32,17 +32,10 @@ export { sectionCodeSchema, todoPrioritySchema };
 
 export const mcpModeSchema = z.enum(["default", "full"]);
 export type McpModeInput = z.infer<typeof mcpModeSchema>;
-export const mcpModeInputSchema = mcpModeSchema
-  .default("default")
-  .describe(
-    "default uses compact data and Unix milliseconds. full adds permitted details and readable times.",
-  );
-
-export const mcpLocaleInputSchema = localeSchema
-  .default(DEFAULT_LOCALE)
-  .describe(
-    "Language for localized names: zh-cn (Chinese, default) or en-us (English).",
-  );
+// Describe the shared modes once in server instructions. Every tool still
+// advertises its accepted values and default in the input schema.
+export const mcpModeInputSchema = mcpModeSchema.default("default");
+export const mcpLocaleInputSchema = localeSchema.default(DEFAULT_LOCALE);
 
 export function resolveMcpMode(
   mode: McpModeInput | undefined,

@@ -1,5 +1,9 @@
 import { z } from "zod";
 import {
+  savedItemPageSchema,
+  savedItemStateSchema,
+} from "@/features/saved-items/server/schema";
+import {
   accountClientActivityResponseSchema,
   meResponseSchema,
 } from "@/lib/api/schemas/misc-response-schema-core";
@@ -90,6 +94,9 @@ const TOOL_OUTPUT_SCHEMAS: Record<string, McpToolOutputSchema> = {
     notificationPreferenceSchema,
   ),
   workspace_reminder_list: objectOutputSchemaFromApi(reminderPageSchema),
+  workspace_saved_item_list: objectOutputSchemaFromApi(savedItemPageSchema),
+  workspace_saved_item_get: objectOutputSchemaFromApi(savedItemStateSchema),
+  workspace_saved_item_set: objectOutputSchemaFromApi(savedItemStateSchema),
   workspace_notice_keyword_list: objectOutputSchemaFromApi(noticeKeywordList),
   workspace_notice_keyword_set: objectOutputSchemaFromApi(noticeKeywordState),
   workspace_reminder_create: objectOutputSchemaFromApi(reminderSchema),

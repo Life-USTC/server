@@ -25,6 +25,7 @@ WITH protected(table_name) AS (
   VALUES
     ('Todo'),
     ('CatalogLinkClick'),
+    ('SavedItem'),
     ('WorkspaceLinkPin'),
     ('BusUserPreference'),
     ('CommentReaction'),
@@ -608,6 +609,7 @@ checks(name, passed) AS (
     NULLIF(current_setting('app.user_id', true), '') IS NULL
     AND NOT EXISTS (SELECT 1 FROM public."Todo" LIMIT 1)
     AND NOT EXISTS (SELECT 1 FROM public."CatalogLinkClick" LIMIT 1)
+    AND NOT EXISTS (SELECT 1 FROM public."SavedItem" LIMIT 1)
     AND NOT EXISTS (SELECT 1 FROM public."WorkspaceLinkPin" LIMIT 1)
     AND NOT EXISTS (SELECT 1 FROM public."BusUserPreference" LIMIT 1)
     AND NOT EXISTS (SELECT 1 FROM public."CommentReaction" LIMIT 1)

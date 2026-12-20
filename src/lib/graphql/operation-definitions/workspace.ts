@@ -4,6 +4,47 @@ import { mutation, query } from "./helpers";
 
 export const workspaceGraphqlOperationDefinitions = [
   query({
+    id: "workspace.saved_item.list.v1",
+    title: "List saved items",
+    description: "Search your bookmarks by type and text, newest first.",
+    document: /* GraphQL */ `
+      query SavedItems($type: String, $search: String, $page: PageInput) {
+        workspace {
+          savedItems(type: $type, search: $search, page: $page) {
+            items { type id title subtitle path savedAt }
+            pageInfo { ${pageInfoFields} }
+          }
+        }
+      }
+    `,
+    scopes: ["workspace.saved-item:read"],
+  }),
+  query({
+    id: "workspace.saved_item.get.v1",
+    title: "Check a saved item",
+    description: "Check your bookmark for the public type and ID.",
+    document: /* GraphQL */ `
+      query SavedItem($type: String!, $id: ID!) {
+        workspace { savedItem(type: $type, id: $id) { type id saved } }
+      }
+    `,
+    scopes: ["workspace.saved-item:read"],
+  }),
+  mutation({
+    id: "workspace.saved_item.set.v1",
+    title: "Set a saved item",
+    description:
+      "Save or remove a bookmark without changing schedules, reminders or follows.",
+    document: /* GraphQL */ `
+      mutation SavedItemSet($type: String!, $id: ID!, $saved: Boolean!) {
+        savedItemSet(type: $type, id: $id, saved: $saved) { type id saved }
+      }
+    `,
+    scopes: ["workspace.saved-item:write"],
+    destructive: false,
+    openWorld: false,
+  }),
+  query({
     id: "workspace.notice_keyword.list.v1",
     title: "List notice keywords",
     description:

@@ -2,6 +2,14 @@ import { GraphQLError } from "graphql";
 import { projectAuthenticatedUserProfile } from "@/features/profile/lib/account-profile-projection";
 import { findAuthenticatedUserProfileById } from "@/features/profile/server/profile-read-model";
 import {
+  getSavedItemState,
+  listSavedItems,
+} from "@/features/saved-items/server/saved-items";
+import {
+  savedItemQuery,
+  savedTarget,
+} from "@/features/saved-items/server/schema";
+import {
   InvalidAccountActivityCursorError,
   listOAuthClientActivityPage,
 } from "@/features/settings/server/account-activity";
@@ -373,6 +381,26 @@ export const graphqlScopeTypeDefs = /* GraphQL */ `
     pageInfo: PageInfo!
   }
 
+  type SavedItemState {
+    type: String!
+    id: ID!
+    saved: Boolean!
+  }
+
+  type SavedItem {
+    type: String!
+    id: ID!
+    title: String!
+    subtitle: String
+    path: String!
+    savedAt: DateTime!
+  }
+
+  type SavedItemPage {
+    items: [SavedItem!]!
+    pageInfo: PageInfo!
+  }
+
   type NoticeKeywordState {
     keyword: String!
     subscribed: Boolean!
@@ -426,6 +454,9 @@ export const graphqlScopeTypeDefs = /* GraphQL */ `
   }
 
   type Workspace {
+    """Bookmarks only. Types: section, course, teacher, event, publication, room."""
+    savedItems(type: String, search: String, page: PageInput): SavedItemPage!
+    savedItem(type: String!, id: ID!): SavedItemState!
     noticeKeywords: [String!]!
     reminders(page: PageInput): WorkspaceReminderPage!
     notificationPreferences: [WorkspaceNotificationPreference!]!
@@ -455,6 +486,7 @@ export const graphqlScopeResolvers = {
     MEDIUM: "medium",
     HIGH: "high",
   },
+  SavedItemPage: graphqlPageResolvers,
   WorkspaceReminderPage: graphqlPageResolvers,
   WorkspaceNotificationPage: graphqlPageResolvers,
   TodoPage: graphqlPageResolvers,
@@ -611,6 +643,46 @@ export const graphqlScopeResolvers = {
         action: "read",
       });
       return listWorkspaceReminders(userId, normalizeGraphqlPage(args.page));
+    },
+    savedItems(
+      _workspace: AuthenticatedScopeParent,
+      args: {
+        type?: string | null;
+        search?: string | null;
+        page?: GraphqlPageInput | null;
+      },
+      context: GraphqlContext,
+    ) {
+      const userId = requireViewerUserId(context, {
+        feature: "workspace.saved-item",
+        action: "read",
+      });
+      const parsed = savedItemQuery.safeParse({
+        type: args.type ?? undefined,
+        search: args.search ?? undefined,
+        ...normalizeGraphqlPage(args.page),
+      });
+      if (!parsed.success)
+        throw new GraphQLError("Invalid saved item filters", {
+          extensions: { code: "BAD_USER_INPUT" },
+        });
+      return listSavedItems(userId, parsed.data, context.locale);
+    },
+    savedItem(
+      _workspace: AuthenticatedScopeParent,
+      args: { type: string; id: string },
+      context: GraphqlContext,
+    ) {
+      const userId = requireViewerUserId(context, {
+        feature: "workspace.saved-item",
+        action: "read",
+      });
+      const parsed = savedTarget.safeParse(args);
+      if (!parsed.success)
+        throw new GraphQLError("Invalid saved item target", {
+          extensions: { code: "BAD_USER_INPUT" },
+        });
+      return getSavedItemState(userId, parsed.data);
     },
     async noticeKeywords(
       _workspace: AuthenticatedScopeParent,
