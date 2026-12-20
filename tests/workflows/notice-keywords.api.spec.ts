@@ -167,7 +167,8 @@ test("classification, topic history and subscriptions follow the current public 
       `DELETE FROM "PublicationAnalysis" WHERE "revisionId"=$1 RETURNING version`,
       [revisionId],
     );
-    // Recreate a pre-rollout database even on a repeat run in the same preview.
+    // A previous tick may have exhausted the tail while older work
+    // above its saved position is missing. It must check the entire archive.
     const { getPlatformProxy } = await import("wrangler");
     const worker = await getPlatformProxy<Cloudflare.Env>({
       configPath: "wrangler.dev.jsonc",
@@ -175,8 +176,9 @@ test("classification, topic history and subscriptions follow the current public 
       persist: { path: ".agent-work/playwright/v3" },
     });
     try {
-      await worker.env.PUBLIC_CACHE.delete(
+      await worker.env.PUBLIC_CACHE.put(
         `publication-analysis:complete:v${removed.version}`,
+        JSON.stringify({ before: "!" }),
       );
     } finally {
       await worker.dispose();
@@ -190,6 +192,28 @@ test("classification, topic history and subscriptions follow the current public 
     await db.query(
       `UPDATE "PublicationAnalysis" SET version=1 WHERE "revisionId"=$1`,
       [guide.revisionId],
+    );
+
+    // Force the real scheduler across a page boundary. One revision is
+    // already ahead of this Worker and another has been withdrawn.
+    await db.query(
+      `WITH publications AS (
+        INSERT INTO "Publication"(id,"sourceId","canonicalUrl",title,"publicationType","updatedAt")
+        SELECT $1::text||'-'||n, $1, 'https://notice.example/'||n, '历史报道', 'news', now()
+        FROM generate_series(1,403) n RETURNING id
+      )
+      INSERT INTO "PublicationRevision"(id,"publicationId","revisionHash","observedAt","publicationType","isTombstone")
+      SELECT id,id,repeat('b',64),now(),'news',id=$1||'-2' FROM publications`,
+      [copySource],
+    );
+    await db.query(
+      `UPDATE "Publication" SET "currentRevisionId"=id WHERE "sourceId"=$1`,
+      [copySource],
+    );
+    await db.query(
+      `INSERT INTO "PublicationAnalysis"("revisionId",version,topics,"keywordText")
+       VALUES ($1,$2,'{}','future')`,
+      [`${copySource}-1`, removed.version + 1],
     );
 
     for (const keyword of [
@@ -221,6 +245,17 @@ test("classification, topic history and subscriptions follow the current public 
         withTopics,
       );
       await expect(recovered).toBeOK();
+      const archive = await db.query(
+        `SELECT a.version, count(*)::int AS revisions, min(p.id) AS id
+         FROM "Publication" p LEFT JOIN "PublicationAnalysis" a ON a."revisionId"=p."currentRevisionId"
+         WHERE p."sourceId"=$1 GROUP BY a.version ORDER BY a.version`,
+        [copySource],
+      );
+      expect(archive.rows).toMatchObject([
+        { version: removed.version, revisions: 401 },
+        { version: removed.version + 1, revisions: 1, id: `${copySource}-1` },
+        { version: null, revisions: 1, id: `${copySource}-2` },
+      ]);
       expect(await recovered.json()).toMatchObject({
         publicationType: "notice",
         topics: ["高新校区", "本科生"],

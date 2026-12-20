@@ -246,6 +246,9 @@ export type QueueBatchAnalyticsInput = {
 };
 
 const DATABASE_OPERATIONS = [
+  "publications.analysis_sweep",
+  "publications.analysis_seek",
+  "publications.analysis_apply",
   "publications.page",
   "publications.folded_page",
   "publications.headlines",
