@@ -2,6 +2,26 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
 
+test("the analytics document disallows edge script injection", async ({
+  request,
+}) => {
+  const endpoint = "/_internal/web-analytics";
+  const document = await request.get(endpoint);
+  const head = await request.head(endpoint);
+  for (const response of [document, head]) {
+    const headers = response.headers();
+    expect(response.status()).toBe(200);
+    expect(headers["cache-control"]).toContain("no-store");
+    expect(headers["cache-control"]).toContain("no-transform");
+    expect(headers["referrer-policy"]).toBe("no-referrer");
+    expect(headers["content-security-policy"]).toContain(
+      "script-src https://www.googletagmanager.com;",
+    );
+  }
+  expect(await document.text()).not.toContain("<script");
+  expect(await head.text()).toBe("");
+});
+
 test("foreground reports accept only a bounded duration without credentials or context", async ({
   request,
 }) => {

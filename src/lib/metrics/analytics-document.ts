@@ -15,6 +15,8 @@ export function analyticsDocument(request: Request) {
       : "<!doctype html><title>Analytics</title><body></body>",
     {
       headers: {
+        // Keep Cloudflare from inserting detection scripts and a second analytics beacon.
+        "Cache-Control": "private, no-store, no-transform",
         "Content-Type": "text/html; charset=utf-8",
         "Content-Security-Policy": [
           "default-src 'none'",
