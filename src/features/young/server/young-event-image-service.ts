@@ -108,6 +108,7 @@ export async function getYoungEventImageByPathResponse(input: {
     key,
     input.request,
     YOUNG_EVENT_IMAGE_CACHE_HEADERS,
+    input.defer,
   );
   if ("response" in cached) return cached.response;
 

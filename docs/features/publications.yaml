@@ -345,6 +345,9 @@ requirements:
       Exercise the same-host endpoint with a hostname mismatch and with same-host and cross-host redirects.
     then:
     - Failure creates no archive; success stores exact bytes/type.
+    - The first read of an unverified archive checks its signature even for a matching ETag. A valid
+      image with the wrong type is returned with corrected headers and repaired using its previous ETag.
+      A non-image cannot yield a cache hit or 304.
     - Oversized bodies report response_too_large, non-raster origin data reports content_type, and
       unsuccessful origin HTTP responses report upstream_status with the upstream status.
     - An authenticated archive request that receives origin 429 returns a numeric Retry-After. A longer
