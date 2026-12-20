@@ -1,5 +1,29 @@
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { youngOrganizationSourceId } from "../lib/young-organization-filter";
+
+// Department-only records predate explicit organizing units. Other roles
+// still qualify, even when the department has been superseded.
+export const youngDepartmentFallbackSql = Prisma.sql`
+  e."departmentId" IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM "YoungEventOrganizationMember" unit
+    WHERE unit."eventId" = e.id AND unit.role = 'organizing_unit'
+  )`;
+
+// Each source can match an event more than once. Deduplicate at the scope
+// being counted (directory pair or favorited event).
+export const schoolMembershipSources = [
+  Prisma.sql`
+    SELECT "eventId", "organizationSourceId" AS "sourceId"
+    FROM "YoungEventOrganizationMember"`,
+  Prisma.sql`
+    SELECT e.id AS "eventId", e."departmentId" AS "sourceId"
+    FROM "YoungEvent" e WHERE ${youngDepartmentFallbackSql}`,
+];
+
+export const schoolMembershipsSql = Prisma.join(
+  schoolMembershipSources,
+  " UNION ALL ",
+);
 
 export function schoolOrganizationWhere(sourceIds: string[]): {
   OR: Prisma.YoungEventWhereInput[];
