@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
-import CompactEmpty from "#lib/components/CompactEmpty.svelte";
+import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import type { CommentTargetLoadState } from "@/features/comments/lib/comment-panel-load-data";
@@ -13,6 +13,7 @@ export let highlightedId: string | null;
 export let loading: boolean;
 export let busy: boolean;
 export let showEmpty: boolean;
+export let emptyVariant: "compact" | "quiet" = "compact";
 export let loadingReplyRootId: string | null;
 export let loadingTargetKey: string | null;
 export let continuationBelow = false;
@@ -112,7 +113,7 @@ function hasTargetContinuation(state: CommentTargetLoadState) {
     {@render continuation()}
   {/if}
   {#if showEmpty && comments.length === 0}
-    <CompactEmpty title={commentCopy.emptyTitle} description={commentCopy.emptyDescription} />
+    <CollectionEmpty variant={emptyVariant} title={commentCopy.emptyTitle} description={commentCopy.emptyDescription} />
   {:else}
     <div class="grid min-w-0 gap-4">
       {#each comments as comment (comment.id)}

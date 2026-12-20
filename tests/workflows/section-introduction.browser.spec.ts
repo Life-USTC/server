@@ -4,59 +4,65 @@ import { Client } from "pg";
 
 test.use({ locale: "zh-CN" });
 
-test("section introduction keeps its context readable beside or below the course", async ({
+test("section details follow the agenda in a single column at every width", async ({
   page,
-}, testInfo) => {
-  const mobile = testInfo.project.name === "mobile";
-  await page.setViewportSize({ width: mobile ? 320 : 1180, height: 900 });
+  isMobile,
+}) => {
+  await page.setViewportSize({ width: isMobile ? 320 : 1440, height: 900 });
   await page.goto("/catalog/sections/9902001");
-
-  const agenda = page.getByRole("heading", { name: "课程安排" });
-  const context = page.getByRole("complementary", { name: "班级信息" });
-  const contextIsAlongside = async () => {
-    const [course, details] = await Promise.all([
-      agenda.boundingBox(),
-      context.boundingBox(),
-    ]);
-    return Boolean(
-      course && details && details.x > course.x && details.y <= course.y,
-    );
-  };
-
+  const agenda = page.getByRole("region", { name: "课程安排" });
+  const info = page.getByRole("region", { name: "班级信息" });
+  const introduction = page.getByRole("heading", { name: "简介", exact: true });
+  const comments = page.getByRole("heading", { name: "评论", exact: true });
+  const more = info.getByText("更多班级信息", { exact: true });
+  const related = info.locator("summary").filter({ hasText: "其他班级" });
+  const sibling = info.getByRole("link", {
+    name: /2025年秋季学期.*IS3003\.02/,
+  });
   await expect(agenda).toBeVisible();
   await expect(
-    context.getByRole("heading", { name: "简介", exact: true }),
-  ).toBeVisible();
-  await expect(
-    context.getByRole("heading", { name: "班级信息", level: 2 }),
+    info.getByRole("heading", { name: "班级信息", level: 2 }),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "课程档案" })).toHaveCount(0);
-  await expect(
-    context.getByRole("link", { name: /^2025年秋季学期/ }),
-  ).toHaveAttribute("href", "/catalog/sections/9902005");
-  await expect(
-    context
-      .getByRole("heading", { name: "其他班级" })
-      .or(context.getByText("更多班级信息", { exact: true })),
-  ).toHaveText(["其他班级", "更多班级信息"]);
-  await expect.poll(contextIsAlongside).toBe(false);
-
-  if (!mobile) {
+  await expect(more.or(related)).toHaveText(["更多班级信息", /其他班级\s*1/]);
+  await expect(sibling).toBeHidden();
+  const oneColumn = async () => {
+    const [a, b, c, d] = await Promise.all(
+      [agenda, info, introduction, comments].map((item) => item.boundingBox()),
+    );
+    return Boolean(
+      a &&
+        b &&
+        c &&
+        d &&
+        a.x === b.x &&
+        b.x === c.x &&
+        c.x === d.x &&
+        a.width === b.width &&
+        a.y + a.height <= b.y &&
+        b.y + b.height <= c.y &&
+        c.y + c.height <= d.y,
+    );
+  };
+  await expect.poll(oneColumn).toBe(true);
+  if (!isMobile) {
     await page
       .locator('[data-shell-navigation="desktop"]')
       .getByRole("button", { name: "切换侧边栏" })
       .click();
-    await expect.poll(contextIsAlongside).toBe(true);
+    await expect.poll(oneColumn).toBe(true);
     const subscribe = await page
       .getByRole("button", { name: "收藏班级", exact: true })
       .boundingBox();
     expect(subscribe?.x ?? 0).toBeGreaterThan(900);
-    const secondary = await context.boundingBox();
-    expect(secondary?.width ?? 0).toBeGreaterThanOrEqual(280);
   }
-
-  await context.getByText("更多班级信息", { exact: true }).click();
-  await expect(context.getByText("总学时", { exact: true })).toBeVisible();
+  await related.press("Enter");
+  await expect(sibling).toBeVisible();
+  await expect(sibling).toHaveAttribute("href", "/catalog/sections/9902005");
+  await related.press("Space");
+  await expect(sibling).toBeHidden();
+  await more.click();
+  await expect(info.getByText("总学时", { exact: true })).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -112,13 +118,108 @@ test("section facts opened before hydration stay open only for this section", as
   await more.click();
   await expect(hours).toBeVisible();
 
-  await page
-    .getByRole("complementary", { name: "班级信息" })
-    .getByRole("link", { name: /^2025年秋季学期/ })
-    .click();
+  const related = page.locator("summary").filter({ hasText: "其他班级" });
+  await related.click();
+  await page.getByRole("link", { name: /^2025年秋季学期/ }).click();
   await expect(page).toHaveURL(/\/catalog\/sections\/9902005$/);
-  await expect(more).toBeVisible();
+  await expect(related).toBeVisible();
+  await expect(more).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: /2026年春季学期.*IS3003\.01/ }),
+  ).toBeHidden();
   await expect(hours).toBeHidden();
+});
+
+test("other sections stay open through startup and support keyboard navigation", async ({
+  page,
+}) => {
+  const startup = Promise.withResolvers<void>();
+  await page.route("**/_app/immutable/entry/start.*.js", async (route) => {
+    await startup.promise;
+    await route.continue();
+  });
+  const related = page.locator("summary").filter({ hasText: "其他班级" });
+  const sibling = page.getByRole("link", {
+    name: /2025年秋季学期.*IS3003\.02/,
+  });
+  try {
+    await page.goto("/catalog/sections/9902001", { waitUntil: "commit" });
+    await related.press("Enter");
+    await expect(sibling).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(sibling).toBeFocused();
+  } finally {
+    startup.resolve();
+  }
+  await expect(page.locator("[data-detail-scroll-container]")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+  await expect(sibling).toBeInViewport();
+  await expect(sibling).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/catalog/sections/9902005");
+  await expect(related).toBeVisible();
+  await expect(page.locator("#other-sections")).toHaveJSProperty("open", false);
+});
+
+test("a section with no comments uses the same single line as an empty introduction", async ({
+  page,
+}) => {
+  const invite = "还没有评论，分享你的体验与建议。";
+  for (const signedIn of [false, true]) {
+    if (signedIn) {
+      await expect(
+        await page.request.post("/api/auth/sign-in/email", {
+          data: {
+            email: "dev-user@debug.local",
+            password: "dev-debug-password",
+          },
+        }),
+      ).toBeOK();
+      await expect(
+        await page.request.post("/api/account/preferences", {
+          data: { locale: "zh-cn" },
+        }),
+      ).toBeOK();
+      await page.reload();
+    } else {
+      await page.goto("/catalog/sections/9902004#comments");
+    }
+    const comments = page.locator("#comments");
+    await expect(comments.getByText(invite, { exact: true })).toBeVisible();
+    await expect(comments.getByText("暂无评论", { exact: true })).toHaveCount(
+      0,
+    );
+    await expect(
+      comments.getByRole(signedIn ? "button" : "link", {
+        name: signedIn ? "发布评论" : "登录后评论",
+      }),
+    ).toBeVisible();
+    await expect(page.locator("#other-sections")).toHaveCount(0);
+    const messages = page
+      .getByRole("main")
+      .locator('[data-empty-variant="quiet"]');
+    await expect(messages).toHaveText([/^暂无班级简介/, invite]);
+    const [description, discussion] = await messages.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const { color, fontSize, lineHeight } = getComputedStyle(node);
+        const { x, height } = node.getBoundingClientRect();
+        return { color, fontSize, lineHeight, x, height };
+      }),
+    );
+    expect(discussion).toEqual(description);
+    expect(discussion.height).toBeCloseTo(
+      Number.parseFloat(discussion.lineHeight),
+      0,
+    );
+    if (signedIn) {
+      await comments.getByRole("button", { name: "发布评论" }).click();
+      await expect(comments.getByText(invite)).toBeHidden();
+      await comments.getByRole("button", { name: "取消", exact: true }).click();
+      await expect(comments.getByText(invite)).toBeVisible();
+    }
+  }
 });
 
 test("late homework respects a reader who scrolled away from the facts", async ({
@@ -192,7 +293,7 @@ test("section materials show the textbook ISBN and reference under the introduct
     expect(section).toBeDefined();
     try {
       await page.goto(`/catalog/sections/${jwId}`);
-      const context = page.getByRole("complementary", { name: "班级信息" });
+      const context = page.getByRole("main");
       await expect(
         context.getByText(introduction, { exact: true }),
       ).toBeVisible();

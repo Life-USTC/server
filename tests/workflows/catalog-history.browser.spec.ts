@@ -98,8 +98,15 @@ test("course and teacher histories keep every offering in order across pages", a
   let fixture: Awaited<ReturnType<typeof prepareHistory>> | undefined;
   try {
     fixture = await prepareHistory(db);
-    const { activeJwIds, retiredJwIds, courseJwId, courseName, teacherId } =
-      fixture;
+    const {
+      activeJwIds,
+      retiredJwIds,
+      courseJwId,
+      courseName,
+      teacherId,
+      courseId,
+      termJwIds,
+    } = fixture;
     const href = (jwId: number) => `/catalog/sections/${jwId}`;
     for (const history of [
       `/catalog/courses/${courseJwId}/sections`,
@@ -180,6 +187,56 @@ test("course and teacher histories keep every offering in order across pages", a
     expect(result.data.map((row) => row.jwId).sort((a, b) => a - b)).toEqual(
       activeJwIds,
     );
+
+    await test.step("Rank related sections before limiting the preview", async () => {
+      const selected = courseJwId + 50;
+      const sameTerm = [selected + 2, selected + 1];
+      const spring = selected + 3;
+      // The 2026 seed has a smaller upstream ID than both history terms.
+      await db.query(
+        `INSERT INTO "Section" ("jwId", code, "courseId", "semesterId")
+         SELECT offering.jw, offering.code, $1, term.id FROM (VALUES
+           ($2::int, 'HIST.01', $3::int),
+           ($4::int, 'HIST.03', $3::int),
+           ($5::int, 'HIST.02', $3::int),
+           ($6::int, 'HIST.01', 9900001),
+           ($7::int, 'HIST.01', NULL)
+         ) AS offering(jw, code, semester)
+         LEFT JOIN "Semester" term ON term."jwId" = offering.semester`,
+        [
+          courseId,
+          selected,
+          termJwIds[0],
+          sameTerm[1],
+          sameTerm[0],
+          spring,
+          selected + 4,
+        ],
+      );
+      await page.goto(href(selected));
+      const preview = page.locator("#other-sections");
+      const summary = preview.locator("summary");
+      await expect(summary).toHaveText("Other Sections 20/24");
+      await expect(preview.getByRole("link")).toHaveCount(0);
+      await summary.click();
+      await expect(preview.getByRole("heading")).toHaveText([
+        "Fall 2006",
+        "Spring 2026",
+        "Fall 2009",
+      ]);
+      const links = preview.getByRole("listitem").getByRole("link");
+      await expect(links).toHaveCount(pageSize);
+      expect(
+        await links.evaluateAll((nodes) =>
+          nodes.map((node) => node.getAttribute("href")),
+        ),
+      ).toEqual(
+        [...sameTerm, spring, ...activeJwIds.slice(0, pageSize - 3)].map(href),
+      );
+      await expect(
+        preview.getByRole("link", { name: "View All Sections" }),
+      ).toHaveAttribute("href", `/catalog/courses/${courseJwId}/sections`);
+    });
   } finally {
     try {
       if (fixture) {

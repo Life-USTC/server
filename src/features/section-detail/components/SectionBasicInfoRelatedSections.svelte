@@ -1,57 +1,71 @@
 <script lang="ts">
-import { modelIcons } from "#lib/model-icons.js";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
-import { page as routePage } from "$app/state";
 import type {
   SectionBasicInfo,
   SectionBasicInfoCopy,
   SectionPrimaryName,
+  SectionRelatedSummary,
 } from "./section-basic-info-types";
 
-interface Props {
+let {
+  locale,
+  primaryName,
+  section,
+  sectionCopy,
+}: {
+  locale: string;
   primaryName: SectionPrimaryName;
   section: SectionBasicInfo;
   sectionCopy: SectionBasicInfoCopy;
-}
+} = $props();
 
-let { primaryName, section, sectionCopy }: Props = $props();
-
-let locale = $derived(routePage.data.locale ?? "zh-cn");
-const SectionIcon = modelIcons.section;
+const truncated = $derived(
+  section.otherCourseSectionCount > section.otherCourseSections.length,
+);
+const semesters = $derived.by(() => {
+  // Group consecutive labels so repeated names cannot reorder the ranked preview.
+  const groups: { term: string; offerings: SectionRelatedSummary[] }[] = [];
+  for (const related of section.otherCourseSections) {
+    const term = related.semester?.nameCn ?? "";
+    const last = groups.at(-1);
+    if (last?.term === term) last.offerings.push(related);
+    else groups.push({ term, offerings: [related] });
+  }
+  return groups;
+});
 </script>
 
-
-<section class="@container/related grid min-w-0 gap-1.5">
-  <h3 class="text-sm font-semibold">
+<details id="other-sections">
+  <summary>
     {sectionCopy.otherSections}
-    {#if section.otherCourseSectionCount > section.otherCourseSections.length}
-      <span class="text-muted-foreground font-normal">
-        ({section.otherCourseSections.length}/{section.otherCourseSectionCount})
-      </span>
-    {/if}
-  </h3>
-  <ul class="-ms-2 grid text-sm [overflow-wrap:anywhere]">
-    {#each section.otherCourseSections as related (related.jwId)}
-      {@const semester = related.semester?.nameCn}
-      {@const code = related.code || related.jwId}
-      {@const teachers = (related.teachers ?? []).map(primaryName).filter(Boolean).join(locale === 'en-us' ? ', ' : '、')}
-      <li class="min-w-0">
-        <a
-          class="group flex min-h-10 flex-wrap content-center items-baseline gap-x-2 gap-y-0.5 rounded-md px-2 py-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring md:min-h-7 @max-[18rem]/related:grid"
-          href={`/catalog/sections/${related.jwId}`}
-        >
-          <span class="inline-flex min-w-0 items-baseline gap-1 font-medium text-primary-text underline-offset-4 group-hover:underline">
-            <SectionIcon class="size-4 shrink-0 self-center" aria-hidden="true" />
-            <span>{semester ? formatSemesterName(locale, semester) : code}</span>
-          </span>
-          {#if teachers || semester}
-            <span class="flex min-w-0 flex-wrap gap-x-2 text-xs text-muted-foreground">
-              {#if teachers}<span>{teachers}</span>{/if}
-              {#if semester}<span class="font-mono">{code}</span>{/if}
-            </span>
-          {/if}
-        </a>
-      </li>
+    <span class="ms-1 font-normal tabular-nums text-muted-foreground">
+      {#if truncated}{section.otherCourseSections.length}/{/if}{section.otherCourseSectionCount}
+    </span>
+  </summary>
+  <div class="grid gap-2 text-sm [overflow-wrap:anywhere]">
+    {#each semesters as { term, offerings } (offerings[0].jwId)}
+      {@const semester = term ? formatSemesterName(locale, term) : sectionCopy.noSemester}
+      <div class="grid min-w-0 items-baseline gap-x-4 @min-[32rem]/section-context:grid-cols-[9rem_minmax(0,1fr)]">
+        <h3 class="font-medium text-muted-foreground">{semester}</h3>
+        <ul class="grid min-w-0">
+          {#each offerings as related (related.jwId)}
+            {@const teachers = (related.teachers ?? []).map(primaryName).filter(Boolean).join(locale === "en-us" ? ", " : "、")}
+            <li class="min-w-0">
+              <a
+                class="group -mx-2 flex min-h-8 flex-wrap content-center items-baseline gap-x-3 rounded-md px-2 py-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
+                href={`/catalog/sections/${related.jwId}`}
+              >
+                <span class="sr-only">{semester} </span>
+                <span class="font-mono text-primary-text underline-offset-4 group-hover:underline">{related.code || sectionCopy.notAvailable}</span>
+                {#if teachers}<span>{teachers}</span>{/if}
+              </a>
+            </li>
+          {/each}
+        </ul>
+      </div>
     {/each}
-  </ul>
-</section>
+    {#if truncated}
+      <a class="w-fit py-2 font-medium text-primary-text underline-offset-4 hover:underline" href={`/catalog/courses/${section.course.jwId}/sections`}>{sectionCopy.viewAllCourseSections}</a>
+    {/if}
+  </div>
+</details>

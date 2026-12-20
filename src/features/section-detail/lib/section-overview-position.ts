@@ -1,9 +1,9 @@
-function scrollPane(overview: HTMLDetailsElement) {
+function scrollPane(info: HTMLElement) {
   for (const selector of [
     "[data-detail-scroll-container]",
     "[data-shell-scroll-container]",
   ]) {
-    const pane = overview.closest<HTMLElement>(selector);
+    const pane = info.closest<HTMLElement>(selector);
     if (pane && getComputedStyle(pane).overflowY === "auto") return pane;
   }
   return null;
@@ -11,19 +11,49 @@ function scrollPane(overview: HTMLDetailsElement) {
 
 // Measure just before the update. A reader who scrolled past the facts
 // while waiting for personal data should not be pulled back to them.
-export function rememberOverviewPosition(overview: HTMLDetailsElement) {
-  if (!overview.open) return;
-  const pane = scrollPane(overview);
-  if (!pane) return;
-  const viewport = pane.getBoundingClientRect();
-  const before = overview.getBoundingClientRect();
-  if (before.bottom <= viewport.top || before.top >= viewport.bottom) return;
+export function rememberSectionDetails(info: HTMLElement) {
+  const open = [
+    ...info.querySelectorAll<HTMLDetailsElement>("details[id][open]"),
+  ];
+  if (!open.length) return;
+  const viewport = scrollPane(info)?.getBoundingClientRect();
+  const visible = open.find((detail) => {
+    const rect = detail.getBoundingClientRect();
+    return viewport && rect.bottom > viewport.top && rect.top < viewport.bottom;
+  });
+  const top = visible?.getBoundingClientRect().top;
+  const focused = document.activeElement;
 
-  return (current: HTMLDetailsElement) => {
-    if (!current.isConnected || !current.open) return;
-    // The desktop pane belongs to the keyed controller and may be new.
-    const active = scrollPane(current);
-    if (active)
-      active.scrollTop += current.getBoundingClientRect().top - before.top;
+  return (current: HTMLElement) => {
+    if (!current.isConnected) return;
+    for (const previous of open) {
+      const detail = current.querySelector<HTMLDetailsElement>(
+        `#${previous.id}`,
+      );
+      if (!detail) continue;
+      if (current !== info) detail.open = true;
+      if (
+        previous.contains(focused) &&
+        document.activeElement === document.body
+      ) {
+        const link =
+          focused instanceof HTMLAnchorElement
+            ? [...detail.querySelectorAll("a")].find(
+                (a) => a.href === focused.href,
+              )
+            : null;
+        (link ?? detail.querySelector("summary"))?.focus({
+          preventScroll: true,
+        });
+      }
+    }
+    if (visible && top !== undefined) {
+      const detail = current.querySelector<HTMLDetailsElement>(
+        `#${visible.id}`,
+      );
+      const pane = scrollPane(current);
+      if (pane && detail?.open)
+        pane.scrollTop += detail.getBoundingClientRect().top - top;
+    }
   };
 }

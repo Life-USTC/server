@@ -7,14 +7,21 @@ import type {
   SectionTeacherSummary,
 } from "./section-basic-info-types";
 
-export let primaryName: SectionPrimaryName;
-export let sectionCopy: SectionTeacherCopy;
-export let teacherName: SectionTeacherName;
-export let teachers: SectionTeacherSummary[];
+let {
+  primaryName,
+  sectionCopy,
+  teacherName,
+  teachers,
+}: {
+  primaryName: SectionPrimaryName;
+  sectionCopy: SectionTeacherCopy;
+  teacherName: SectionTeacherName;
+  teachers: SectionTeacherSummary[];
+} = $props();
 const TeacherIcon = modelIcons.teacher;
 </script>
 
-<section id="teachers" class="grid scroll-mt-4 gap-1.5">
+<section id="teachers" class="grid min-w-0 scroll-mt-4 items-baseline gap-x-4 gap-y-1.5 @min-[28rem]/section-context:grid-cols-[8rem_minmax(0,1fr)]">
   <h3 class="text-sm font-semibold">{sectionCopy.teachers}</h3>
   {#if teachers.length > 0}
     <ul class="grid gap-1.5 text-sm [overflow-wrap:anywhere]">

@@ -51,9 +51,9 @@ test("expanding section details preserves the reading width", async ({
   isMobile,
 }) => {
   await page.setViewportSize(
-    isMobile ? { width: 390, height: 844 } : { width: 1285, height: 1300 },
+    isMobile ? { width: 390, height: 844 } : { width: 1285, height: 720 },
   );
-  await page.goto("/catalog/sections/9902001");
+  await page.goto("/catalog/sections/9902004");
   const more = page.getByText("更多班级信息", { exact: true });
   const reading = page.locator("[data-detail-reading-stream]");
   const detail = page.locator("[data-detail-scroll-container]");
@@ -62,10 +62,21 @@ test("expanding section details preserves the reading width", async ({
   // server-rendered control while this pane is being replaced.
   await expect(detail).toHaveAttribute("aria-busy", "false");
   await expect(more).toBeVisible();
+  await page.locator("#comments").scrollIntoViewIfNeeded();
+  await expect(
+    page.getByText("还没有评论，分享你的体验与建议。"),
+  ).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const overflow = () =>
     detail.evaluate((el) => el.scrollHeight - el.clientHeight);
-  if (!isMobile) await expect.poll(overflow).toBe(0);
+  if (!isMobile) {
+    // Leave enough room for the collapsed page, but not the additional facts.
+    await page.setViewportSize({
+      width: 1285,
+      height: 720 + (await overflow()) + 20,
+    });
+    await expect.poll(overflow).toBe(0);
+  }
   const bounds = () =>
     reading.evaluate((el) => {
       const { x, width } = el.getBoundingClientRect();

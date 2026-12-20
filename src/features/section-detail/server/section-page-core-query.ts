@@ -70,23 +70,38 @@ type CoreRow = Omit<
   }[];
 };
 
+const RELATED_SECTION_ORDER = `
+  "sameSemester" DESC NULLS LAST, "semesterStart" DESC NULLS LAST,
+  "semesterJwId" DESC NULLS LAST, offering.code, offering."jwId"
+`;
+
 const RELATED_SECTION_PREVIEW_SQL = `
   WITH related AS MATERIALIZED (
     SELECT offering.id, offering."jwId", offering.code,
-      CASE WHEN term.id IS NOT NULL THEN json_build_object('nameCn', term."nameCn") END AS semester
+      offering."semesterId" = s."semesterId" AS "sameSemester",
+      term."startDate" AS "semesterStart", term."jwId" AS "semesterJwId",
+      term."nameCn" AS "semesterName"
     FROM "Section" offering
     LEFT JOIN "Semester" term ON term.id = offering."semesterId"
     WHERE offering."courseId" = s."courseId"
       AND offering."jwId" <> s."jwId" AND offering."retiredAt" IS NULL
-    ORDER BY term."jwId" DESC, offering.code, offering."jwId"
+    ORDER BY ${RELATED_SECTION_ORDER}
     LIMIT $2
   )
   SELECT json_build_object(
-    'sections', COALESCE((SELECT json_agg(row_to_json(offering)) FROM related offering), '[]'::json),
+    'sections', COALESCE((
+      SELECT json_agg(json_build_object(
+        'id', offering.id, 'jwId', offering."jwId", 'code', offering.code,
+        'semester', CASE WHEN offering."semesterName" IS NOT NULL THEN
+          json_build_object('nameCn', offering."semesterName")
+        END
+      ) ORDER BY ${RELATED_SECTION_ORDER})
+      FROM related offering
+    ), '[]'::json),
     'instructors', COALESCE((
       SELECT json_agg(json_build_object(
         'id', t.id, 'nameCn', t."nameCn", 'nameEn', t."nameEn", 'sectionId', membership."A"
-      ))
+      ) ORDER BY membership."A", membership."B")
       FROM "Teacher" t JOIN "_SectionTeachers" membership ON membership."B" = t.id
       WHERE membership."A" = ANY(ARRAY(SELECT id FROM related))
     ), '[]'::json)

@@ -89,6 +89,10 @@ const comments = $derived(
 const hiddenCount = $derived(
   states.reduce((sum, state) => sum + state.hiddenCount, 0),
 );
+const sectionDiscussion = $derived(targetType === "section");
+const showHiddenNotice = $derived(
+  hiddenCount > 0 && !panel.viewer.isAuthenticated,
+);
 const busy = $derived(Boolean(panel.pending) || panel.retrying);
 const blocked = $derived(
   busy || panel.viewer.isSuspended || !panel.viewer.isAuthenticated,
@@ -112,6 +116,16 @@ const reader = createCommentReader(context);
 const nextRootPage = $derived(
   states.find((state) => !state.loaded && commentTargetCanLoad(state.target)) ??
     states.find((state) => state.page < state.totalPages),
+);
+const showEmpty = $derived(
+  viewerResolved &&
+    !panel.notice &&
+    !panel.pending &&
+    (!showAllTargets || !nextRootPage) &&
+    !(
+      sectionDiscussion &&
+      (panel.composing || panel.viewer.isSuspended || showHiddenNotice)
+    ),
 );
 const canContinue = $derived(
   showAllTargets &&
@@ -219,7 +233,7 @@ function reveal(element: HTMLElement) {
 }
 </script>
 
-<section class="grid min-w-0 grid-cols-1 gap-4">
+<section class="grid min-w-0 grid-cols-1" class:gap-3={sectionDiscussion} class:gap-4={!sectionDiscussion}>
   <div class="flex min-w-0 flex-wrap items-center justify-between gap-3">
     {#if heading}
       <h2 class="section-heading">{heading}</h2>
@@ -286,14 +300,15 @@ function reveal(element: HTMLElement) {
   {/if}
 
   <CommentsThreadSection
-    showEmpty={viewerResolved && !panel.notice && !panel.pending && (!showAllTargets || !nextRootPage)}
+    {showEmpty}
+    emptyVariant={sectionDiscussion ? "quiet" : "compact"}
     {busy}
     highlightedId={panel.highlightedId}
     commentCopy={{
       ...copy,
       emptyDescription: panel.viewer.isSuspended
         ? copy.suspendedMessage
-        : panel.viewer.isAuthenticated
+        : panel.viewer.isAuthenticated || sectionDiscussion
           ? copy.emptyAuthenticatedDescription
           : copy.emptyDescription,
     }}
@@ -365,7 +380,7 @@ function reveal(element: HTMLElement) {
       {/if}
     {/snippet}
   </CommentsThreadSection>
-  {#if hiddenCount > 0 && !panel.viewer.isAuthenticated}
+  {#if showHiddenNotice}
     <CommentsHiddenNotice commentCopy={copy} {hiddenCount} {signInHref} />
   {/if}
 </section>
