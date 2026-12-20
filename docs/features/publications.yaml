@@ -39,11 +39,17 @@ requirements:
     subscription data. Apply the same versioned analysis to incoming revisions and the archive.
   acceptance:
     given: A shuttle timetable and a scholarship application were supplied as news alongside a report
-      on an awards ceremony. A historical public revision has no analysis.
+      on an awards ceremony. Historical public revisions have missing or outdated analyses.
     when: Readers open a topic, combine it with list filters and inspect the current detail after a revision.
     then:
     - A timetable mentioning 高新园区班车 appears under 校车 and 高新校区. A venue in 东区 can match 东校区.
     - 本科生奖学金评选 is a notice. An awards report can share its topic without entering the notice feed.
+    - A 研考须知 with shuttle instructions is a notice. Coverage of the completed exam may carry the
+      same 校车 topic but stays news. General advice alone does not qualify as an instruction.
+    - A call to register addressed to 大一、大二同学 is a 本科生 notice. 中科大一学生 in a news story
+      does not identify the student's year.
+    - A previous scholarship cited as a credential in a job posting does not establish a 奖学金 topic.
+      Keep unrelated literal matches and independent calls for scholarship applications in the same text.
     - The optional keyword filter matches one normalized topic or literal phrase in the title, summary
       and opening text. It composes with type, query, source, organization level, pagination and folding.
     - Lists and details expose topics only for the current public revision. Hidden and withdrawn rows

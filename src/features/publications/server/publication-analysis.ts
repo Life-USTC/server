@@ -12,14 +12,16 @@ import {
 import weights from "./notice-weights.json";
 
 // Increment for either a vocabulary or a model change.
-export const PUBLICATION_ANALYSIS_VERSION = 1;
+export const PUBLICATION_ANALYSIS_VERSION = 2;
 
 const signals: Record<NoticeTopic, RegExp> = {
   校车: /校车(?!辆|位|库|牌|道|队(?:院内|室外|办公|旧址))|(?<!末|客运)班车|通勤车|校园巴士(?!广场)|校区间巴士|摆渡车/u,
   东校区: /东校区|(?<!华|京|山|广|浦|江|海|皖|城|园)东区(?!域|分公司)/u,
   高新校区: /高新校区|高新园区|高新区(?:图书馆|班车|校车|校区)/u,
+  // Require an address or the start of a heading for a cohort. In
+  // 中科大一学生 the 大 belongs to the institution's name.
   本科生:
-    /本科生(?!院)|本科(?:班|新生|老生|毕业生|在校生|学生)|本专科生|本研学生/u,
+    /本科生(?!院)|本科(?:班|新生|老生|毕业生|在校生|学生)|本专科生|本研学生|(?:^|@|面向|针对|欢迎|各位|招收|全体|仅限|请|\d{2}级)(?:[在我本全]校)?大[一二三四](?:[、,和及]大[一二三四]){0,3}(?:同学|学生|新生|年级)/u,
   奖学金: /奖助?学金|郭奖|国家励志奖|国奖评选/u,
   西校区: /西校区|(?<!山|陕|广|江|城|园)西区(?!域|分公司)/u,
   中校区: /中校区|科大中区|中区(?:教学楼|图书馆|食堂|宿舍|操场)/u,
@@ -47,6 +49,24 @@ export type Article = {
   publicationType: "news" | "notice" | "other";
 };
 
+function isInstructionTitle(title: string) {
+  if (/发布会|回顾|纪实|举行|举办了|召开|落幕/u.test(title)) return false;
+  // End of a heading or the start of a subtitle. General advice can also
+  // end with 注意事项, so require a procedure or deadline for that phrase.
+  const heading =
+    /(?:须知|注意事项|报到指南|[寒暑]假生活指南|申请指南|申报指南|申请材料及说明)(?:$|[(!:,|。]|来啦)/u.exec(
+      title,
+    );
+  if (heading)
+    return (
+      !heading[0].startsWith("注意事项") ||
+      /近期|考试|报考|面试|笔试|报名|军训|报到|入学|选课|申请|申报|填报|邮寄|转接/u.test(
+        title.slice(0, heading.index),
+      )
+    );
+  return /奖评选启动(?:$|[-(])|欢迎.{0,12}申请.{0,12}奖助?学金$/u.test(title);
+}
+
 function classify(title: string, text: string, original: "notice" | "news") {
   // A weekly round-up may itself quote several actionable headlines.
   if (/一周要闻|新闻集锦|一周新闻/u.test(title)) return "news";
@@ -57,10 +77,14 @@ function classify(title: string, text: string, original: "notice" | "news") {
     return "news";
   // Protect explicit calls to action, even in a WeChat post with no body.
   if (
-    (/通知(?!书|荣获)|通告|公示|公告|招生简章|时刻表|值班表|开放安排/u.test(
-      title,
-    ) ||
-      /报名(?:即将|正式)?(?:入口|通道|截止|开放|开始|开启|启动|[|:!])|(?:开始|开放|火热)报名/u.test(
+    (isInstructionTitle(title) ||
+      /通知(?!书|荣获)|通告|公示|公告|招生简章|时刻表|值班表|开放安排/u.test(
+        title,
+      ) ||
+      /报名(?:即将|正式|火热)?(?:入口|通道|截止|开放|开始|开启|启动|进行中|[|:!])|(?:开始|开放|火热|欢迎|快来)报名/u.test(
+        title,
+      ) ||
+      /(?:报名|招募|征集|申报)(?:进行时|倒计时)|成果申报(?:及|$)/u.test(
         title,
       ) ||
       /开放申请|岗位申请|申请.{0,10}流程(?:说明|图)|招募令|等你来参加/u.test(
@@ -117,8 +141,21 @@ function relevantMention(topic: NoticeTopic, title: string, lead: string) {
     );
   }
   if (topic === "奖学金") {
+    // The title may use the short name (院长奖评选) and the eligibility
+    // clause the full name (曾获院长奖学金). These describe the same award.
+    const name = title.match(
+      /(\p{Script=Han}{2}奖)(?:评选|初选|申报|申请|评审)/u,
+    )?.[1];
+    if (name && lead.includes(`${name}学金`)) return true;
+    // Past awards can be credentials for an unrelated application. Remove
+    // only that mention, keeping independent calls and literal keyword text.
+    const context = lead.replace(
+      /(?:曾经?|以往|上次)(?:多次)?(?:荣获|获(?:得|评)?)[^。,;!?\n]{0,14}?(?:奖助?学金|郭奖)|奖助?学金(?:的)?获奖(?:情况|记录|经历)/gu,
+      // Keep calls such as “曾获校级荣誉者可申请奖学金”.
+      (phrase) => (/申请|申报|评选/u.test(phrase) ? phrase : "。"),
+    );
     return /(?:申报|申请|评选|评审|遴选|初评|发放|推荐|获评|获得|荣获|公示|颁发|颁奖)[^。；;\n]{0,28}(?:奖助?学金|郭奖)|(?:奖助?学金|郭奖|国奖)[^。；;\n]{0,22}(?:申报|申请|评选|评审|遴选|初评|发放|推荐|公示|名单|名额|获奖者|颁奖|评定|候选人)/u.test(
-      lead,
+      context,
     );
   }
   if (topic === "本科生" || topic === "研究生") {
