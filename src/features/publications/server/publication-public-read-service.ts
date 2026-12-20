@@ -468,25 +468,50 @@ function queryHeadlines(
     ORDER BY ${matchOrder}`;
 }
 
+// PostgreSQL needs a known small limit to use the ordered index and hydrate
+// only a page in generic plans. Never interpolate an unchecked request value.
+function publicationLimit(value: number, maximum: number) {
+  if (!Number.isInteger(value) || value < 1 || value > maximum) {
+    throw new RangeError(`Publication limit must be between 1 and ${maximum}`);
+  }
+  return Prisma.raw(String(value));
+}
+
 function publicationPage(
   filters: PublicationReadFilters,
   { pageSize, skip }: PublicationReadPagination,
 ) {
   const slice = Prisma.sql`
     SELECT * FROM matches m ORDER BY ${matchOrder}
-    LIMIT ${pageSize} OFFSET ${skip}`;
+    LIMIT ${publicationLimit(pageSize, 50)} ${skip ? Prisma.sql`OFFSET ${skip}` : Prisma.empty}`;
   const category = filters.query
     ? publicationCategory(filters.query)
     : undefined;
-  if (
-    filters.fold &&
-    skip === 0 &&
+  const type = filters.type ?? category;
+  const unscoped =
     (!filters.query || category) &&
     !filters.source?.length &&
     !filters.organizationLevel?.length &&
-    !filters.keyword
-  ) {
-    const type = filters.type ?? category;
+    !filters.keyword;
+  if (unscoped && !filters.fold) {
+    // The publication determines the type. The source directory additionally
+    // restricts which sources it lists, so sum the underlying visible counts.
+    const count =
+      type === "news"
+        ? Prisma.sql`news`
+        : type === "notice"
+          ? Prisma.sql`total - news`
+          : Prisma.sql`total`;
+    return Prisma.sql`
+      WITH bounds AS (
+        SELECT coalesce(sum(${count}), 0)::bigint AS total
+        FROM public.visible_publication_counts()
+      ), page AS (
+        ${publicationMatches({ type }, Prisma.sql`AND (SELECT total FROM bounds) > ${skip}`)}
+        ${slice}
+      )`;
+  }
+  if (unscoped && filters.fold && skip === 0) {
     const { publication, revision } = publicPublicationSqlPredicates({ type });
     // All scores tie. Count groups by Shanghai day and rank only whole days
     // that could reach this page. A group guarantees a dated representative
@@ -712,11 +737,6 @@ export function listPublicationHeadlines(limit: number) {
 }
 
 async function queryLatestHeadlines(limit: number) {
-  if (!Number.isInteger(limit) || limit < 1 || limit > 20) {
-    throw new RangeError("Publication headline limit must be between 1 and 20");
-  }
-  // The planner needs the small bound to prefer the ordered index, even
-  // for a generic plan. Only interpolate the checked integer in [1, 20].
   const rows = await prisma.$queryRaw<
     {
       id: string;
@@ -731,7 +751,7 @@ async function queryLatestHeadlines(limit: number) {
     JOIN "PublicationSource" s ON s.id = p."sourceId"
     WHERE ${publicPublicationWhereSql()}
     ORDER BY p."publishedAt" DESC NULLS LAST, p."lastSeenAt" DESC, p.id
-    LIMIT ${Prisma.raw(String(limit))}`;
+    LIMIT ${publicationLimit(limit, 20)}`;
   return rows.map(({ id, sourceName, title, publishedAt }) => ({
     id,
     source: { name: sourceName },
