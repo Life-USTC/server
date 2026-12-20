@@ -34,10 +34,11 @@ import {
   removeSectionHomework,
 } from "@/features/section-detail/lib/section-detail-homework-state";
 import {
+  isSectionDetailTab,
   sectionDetailNavigationTabs,
   sectionTableAnchor,
 } from "@/features/section-detail/lib/section-detail-tab";
-import { rememberOverviewPosition } from "@/features/section-detail/lib/section-overview-position";
+import { rememberSectionDetails } from "@/features/section-detail/lib/section-overview-position";
 import { fetchSectionPersonalData } from "@/features/section-detail/lib/section-personal-client";
 import {
   activeDetailTab,
@@ -92,13 +93,12 @@ const personalReady = $derived(!personalLoading && !personalFailed);
 const showPersonalStatus = $derived(personalReady && viewer.signedIn === true);
 
 async function finishPersonalLoad() {
-  const overview =
-    document.querySelector<HTMLDetailsElement>("#overview[open]");
-  const restorePosition = overview && rememberOverviewPosition(overview);
+  const info = document.getElementById("section-info");
+  const restore = info && rememberSectionDetails(info);
   personalLoading = false;
-  if (!overview || !restorePosition) return;
+  if (!info || !restore) return;
   await tick();
-  restorePosition(overview);
+  restore(info);
 }
 
 async function loadPersonalData() {
@@ -341,8 +341,13 @@ onMount(() => {
     await tick();
     if (disposed || initialHash !== page.url.hash) return;
     scrollToFocusedHomework();
-    if (!data.focusedHomeworkId && sectionTableAnchor(initialHash)) {
-      document.getElementById(initialHash.slice(1))?.scrollIntoView();
+    // Personal assignments can move section facts and discussion below the fold.
+    const anchor = initialHash.slice(1);
+    if (
+      !data.focusedHomeworkId &&
+      (sectionTableAnchor(initialHash) || isSectionDetailTab(anchor))
+    ) {
+      document.getElementById(anchor)?.scrollIntoView();
     }
   })();
   return () => {

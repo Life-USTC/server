@@ -11,7 +11,7 @@ requirements:
       homework.
     when: An anonymous browser opens each detail at 1280 pixels and measures each selected page within the content frame.
     then:
-    - The teaching section keeps its agenda and homework in the main column. Course information and discussion occupy the secondary column where space allows.
+    - The teaching section presents its agenda, course information and discussion in one column.
     - Course and teacher detail keep their introductions, descriptions and comments in the main column.
 - id: ui.layout-principles-2
   category: presentation
@@ -33,7 +33,7 @@ requirements:
     then:
     - Mobile visitors see the selected page immediately below the header without horizontal document overflow.
     - Course level/category and teacher department/title appear within More details. A section retains its teacher links and shows the campus in its introduction summary.
-    - Desktop keeps the selected page in one content frame. Section introductions may place section context beside the reading column when there is enough space within that frame.
+    - Desktop keeps the selected page in one content frame. Section context follows the agenda at every width.
 - id: ui.missing-catalog-details
   category: consistency
   topic: layout-principles
@@ -58,7 +58,7 @@ requirements:
     given: Public course, teacher and section details render with the shell sidebar expanded.
     when: Visitors open a detail page at mobile and desktop widths.
     then:
-    - The selected page fills the content frame. The introduction's secondary content follows the agenda when the frame is too narrow to fit both columns. The schedule table can scroll within its container on narrow screens.
+    - The selected page fills the content frame. The schedule table can scroll within its container on narrow screens.
 - id: ui.layout-principles-4
   category: presentation
   topic: layout-principles
@@ -404,7 +404,7 @@ requirements:
 - id: ui.detail-two-column-stream-1
   category: presentation
   topic: detail-two-column-stream
-  rule: Course and teacher detail tabs each have a server-rendered page under the entity URL. Their roots open Description. Teaching-section navigation uses the Exams, Homework and Schedule anchors on one page.
+  rule: Course and teacher detail tabs each have a server-rendered page under the entity URL. Their roots open Description. Teaching-section navigation uses the Timeline, Exams, Homework and Schedule anchors on one page.
   rationale: Each page can be opened directly, bookmarked and revisited through browser history.
   acceptance:
     given: Isolated course, teacher and section details have descriptions and their applicable reading sections.
@@ -421,14 +421,15 @@ requirements:
       by: css
       value: 'nav[data-shell-navigation] a[data-detail-page]'
     items:
-    - introduction
-    - schedule
+    - timeline
+    - exams
     - homework
+    - schedule
   acceptance:
-    given: A teaching section has introduction, schedule and homework pages.
-    when: The browser loads the detail at 1280 and 390 pixels and reads the tab order and the selected panel.
+    given: A teaching section has a timeline and tables for exams, homework and classes.
+    when: The browser loads the detail at 1280 and 390 pixels and reads the section navigation links.
     then:
-    - Detail tabs follow the declared ordered_items expectation at desktop and mobile widths.
+    - The same links appear in the declared order on desktop and mobile and reach their destinations on the section page.
   applies_to:
   - detail-two-column-stream
 - id: ui.detail-two-column-stream-3
@@ -458,8 +459,8 @@ requirements:
   rule: Catalog detail information regions contain feature-specific structured facts. Section detail includes
     teacher links, with subscription and calendar actions reachable in the desktop header and mobile fixed action bar.
     Course and teacher pages do not offer section-specific actions before a section is selected.
-  rationale: The section introduction contains the description, teaching and assessment facts, enrollment, related sections and discussion. Schedule presents exams followed by lessons.
-    Section primary actions stay in the header or fixed mobile bar so they remain reachable across tabs.
+  rationale: The section combines its agenda, materials, teaching and assessment facts, enrollment, related sections and discussion in one reading column.
+    Section primary actions stay in the header or fixed mobile bar so they remain reachable throughout the page.
   acceptance:
     given: Isolated catalog fixtures contain course classifications, teacher contact and affiliation facts, section counts and an authenticated viewer.
     when: Section, course and teacher detail pages are opened at 1280, 390 and 320 pixels.
