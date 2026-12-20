@@ -24,6 +24,8 @@ test("campus questions use the same current, dated and folded evidence on both s
   const application = "2027年本科生专项奖学金申报通知";
   const list = "本科生郭沫若奖学金获奖名单公示";
   const report = "本科生奖学金颁奖典礼顺利举行";
+  const festival = "第3届校园影展";
+  const original = "第３届校园影展";
   const items = [
     { title: shuttle },
     { title: shuttle, sourceId: ids[1] },
@@ -58,6 +60,11 @@ test("campus questions use the same current, dated and folded evidence on both s
     { title: "本科生院新闻采编培训圆满结束" },
     { title: "春季学期教务值班通知", days: null },
     { title: "春季学期教务值班通知", sourceId: ids[1] },
+    { title: original, summary: festival, days: 45 },
+    { title: festival, sourceId: ids[1], days: 45 },
+    { title: festival, publicationType: "other", days: 45 },
+    { title: festival, days: 60 },
+    { title: "本月文化活动回顾", summary: festival },
   ].map(({ days = 0, ...item }, index) => ({
     sourceId: ids[0],
     publicationType: "news",
@@ -206,6 +213,27 @@ test("campus questions use the same current, dated and folded evidence on both s
       ).toEqual(
         current.data.map((row: { id: string }) => `publication:${row.id}`),
       );
+    }
+    // The university original contains a full-width digit and only matches
+    // in its summary. Its reprint supplies the title score for the group.
+    const ranking = [
+      {
+        revision: { title: original },
+        source: { id: ids[0] },
+        foldGroup: { siblingCount: 1 },
+      },
+      { revision: { title: festival } },
+      { revision: { title: "本月文化活动回顾" } },
+    ];
+    for (const page of [1, 2, 3, 4]) {
+      const result = await request.get("/api/publications", {
+        params: { query: festival, fold: "1", pageSize: 1, page },
+      });
+      await expect(result).toBeOK();
+      expect(await result.json()).toMatchObject({
+        pagination: { total: 3, totalPages: 3, page },
+        data: ranking.slice(page - 1, page),
+      });
     }
     for (const [type, query, recent] of [
       ["news", "校园新闻", "最近的校园新闻"],
