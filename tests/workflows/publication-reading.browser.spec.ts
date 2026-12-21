@@ -1685,6 +1685,230 @@ test("omit a duplicated article lead after a verified standalone media download"
   }
 });
 
+test("label a standalone unarchived source file for its own article", async ({
+  page,
+  request,
+}) => {
+  const run = randomUUID();
+  const host = "source-files.example";
+  const origin = `https://${host}/${run}`;
+  const legacyOrigin = `http://${host}/${run}`;
+  const legacySource = `${legacyOrigin}/legacy/article`;
+  const legacyFile = `${legacyOrigin}/issue.pdf`;
+  const pdf = `${origin}/issue.pdf`;
+  const video = `${origin}/talk.MP4?player=embedded&quality=high`;
+  const audio = `${origin}/clip.mp3`;
+  const foreign = `https://elsewhere.example/${run}/issue.pdf`;
+  const pdfMarkdown = `[附件](${pdf})`;
+  const cases = [
+    {
+      markdown: pdfMarkdown,
+      href: pdf,
+      title: "《校友刊》总第83期",
+      label: "《校友刊》总第83期（原站 PDF）",
+      browser: true,
+    },
+    {
+      markdown: pdfMarkdown,
+      href: pdf,
+      title: "校友刊重刊",
+      label: "校友刊重刊（原站 PDF）",
+      sourcePageUrl: legacySource,
+    },
+    {
+      markdown: pdfMarkdown,
+      href: pdf,
+      title: "存档期刊",
+      label: "附件",
+      archived: true,
+    },
+    {
+      markdown: `[视频](${video})`,
+      href: video,
+      title: "校友讲座",
+      label: "校友讲座（原站 MP4）",
+      browser: true,
+      sourcePageUrl: legacySource,
+    },
+    {
+      markdown: `[音频](${audio})`,
+      href: audio,
+      title: "校园讲坛",
+      label: "校园讲坛（原站 MP3）",
+      browser: true,
+    },
+    {
+      markdown: `阅读指南：${pdfMarkdown}`,
+      href: pdf,
+      title: "阅读指南",
+      label: "附件",
+    },
+    {
+      markdown: `[附件](${foreign})`,
+      href: foreign,
+      title: "外站资料",
+      label: "附件",
+      sourcePageUrl: legacySource,
+    },
+    {
+      markdown: pdfMarkdown,
+      href: pdf,
+      title: "旧地址使用其他端口",
+      label: "附件",
+      sourcePageUrl: `http://${host}:8080/${run}/legacy/article`,
+    },
+    {
+      markdown: pdfMarkdown,
+      href: pdf,
+      title: "正式入口仍为旧地址",
+      label: "附件",
+      sourcePageUrl: legacySource,
+      legacyCanonical: true,
+    },
+    {
+      markdown: `[附件](${legacyFile})`,
+      href: legacyFile,
+      title: "旧链接",
+      label: "附件",
+      sourcePageUrl: `${origin}/article`,
+    },
+    {
+      markdown: `[附件](${audio})`,
+      href: audio,
+      title: "文件类型不同",
+      label: "附件",
+    },
+    {
+      markdown: pdfMarkdown,
+      href: pdf,
+      title: "有文件别名",
+      label: "附件",
+      alias: true,
+    },
+    { markdown: pdfMarkdown, href: pdf, title: "附件", label: "附件" },
+  ];
+  const markdownFiles = new Map(
+    cases.map(({ markdown }) => {
+      const bytes = Buffer.from(markdown);
+      const sha256 = digest(bytes);
+      return [
+        sha256,
+        {
+          kind: "body_markdown",
+          contentType: "text/markdown",
+          bytes,
+          size: bytes.length,
+          sha256,
+        },
+      ];
+    }),
+  );
+  const bytes = Buffer.from(`%PDF-1.7\n${run}`);
+  const asset = {
+    kind: "asset",
+    contentType: "application/pdf",
+    filename: "存档期刊.pdf",
+    sourceUrl: pdf,
+    bytes,
+    size: bytes.length,
+    sha256: digest(bytes),
+  };
+  const files = [...markdownFiles.values(), asset];
+  const headers = {
+    "X-Publication-Ingestion-Secret": "local-publication-workflow",
+  };
+  const observedAt = "2026-12-01";
+  const batch = await request.post("/api/ingestion/publications/batches", {
+    headers,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: run,
+      batchId: run,
+      observedAt,
+      sources: [{ id: run, name: "校友站", allowedHosts: [host] }],
+      items: cases.map(
+        (
+          { markdown, title, archived, alias, sourcePageUrl, legacyCanonical },
+          index,
+        ) => ({
+          sourceId: run,
+          canonicalUrl: `${legacyCanonical ? legacyOrigin : origin}/article/${index}`,
+          sourcePageUrl,
+          title,
+          publicationType: "news",
+          observedAt,
+          revisionHash: digest(`${run}/${index}`),
+          imageSources: {},
+          rawMetadata: alias
+            ? { attachmentAliases: { [pdf]: asset.sha256 } }
+            : undefined,
+          objects: files
+            .filter(
+              ({ sha256 }) =>
+                sha256 === digest(markdown) ||
+                (archived && sha256 === asset.sha256),
+            )
+            .map(({ bytes, ...object }) => object),
+        }),
+      ),
+    },
+  });
+  await expect(batch).toBeOK();
+  const { results } = await batch.json();
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers,
+    data: {
+      batchId: run,
+      objects: files.map(({ kind, sha256 }) => ({ kind, sha256 })),
+    },
+  });
+  await expect(plan).toBeOK();
+  for (const entry of (await plan.json()).objects) {
+    if (entry.status === "already_present") continue;
+    await expect(
+      await request.put(entry.uploadUrl, {
+        headers: { ...headers, ...entry.requiredHeaders },
+        data: files.find(({ sha256 }) => sha256 === entry.sha256)?.bytes,
+      }),
+    ).toBeOK();
+  }
+
+  for (const [
+    index,
+    { archived, browser, href, label, markdown, sourcePageUrl },
+  ] of cases.entries()) {
+    const { publicationId } = results[index];
+    const response = await request.get(`/api/publications/${publicationId}`);
+    await expect(response).toBeOK();
+    const detail = await response.json();
+    const destination = archived
+      ? `/api/publications/objects/asset/${asset.sha256}?publication=${publicationId}`
+      : href;
+    expect(detail.revision.bodyMarkdown).toBe(markdown);
+    expect(detail.revision.sourcePageUrl).toBe(sourcePageUrl ?? null);
+    expect(detail.renderedBodyHtml).toContain(`>${label}</a>`);
+    expect(detail.renderedBodyHtml).toContain(
+      `href="${destination.replaceAll("&", "&#x26;")}"`,
+    );
+    if (archived) {
+      expect(detail.renderedBodyHtml).toContain(`download="${asset.filename}"`);
+      continue;
+    }
+    expect(detail.renderedBodyHtml).not.toContain(" download=");
+    if (!browser) continue;
+    await page.goto(`/news/${publicationId}`);
+    const link = page
+      .locator(".publication-body")
+      .getByRole("link", { name: label, exact: true });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("href", href);
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noreferrer");
+    await expect(link).not.toHaveAttribute("download", /.*/);
+  }
+});
+
 test("skip only the archived NSRL recommendations before the article", async ({
   request,
   page,

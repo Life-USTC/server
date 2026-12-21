@@ -10,6 +10,7 @@ import {
 import { remarkInlineExtensions } from "@/lib/components/markdown-preview-inline-plugins";
 import { renderEmbeddedMarkdown } from "@/lib/components/markdown-preview-renderer";
 import {
+  labelStandaloneSourceFile,
   linkPublicationAttachments,
   type PublicationWithAttachments,
   publicationAttachments,
@@ -106,6 +107,10 @@ function renderPublicationBody(
 const fragments = unified()
   .use(rehypeParse, { fragment: true })
   .use(rehypeStringify);
+
+// Most articles can return the cached HTML without parsing it again.
+const standaloneSourceFile =
+  /^<p><a href="https?:\/\/[^"]+"[^>]*>(?:附件|视频|音频)<\/a><\/p>$/i;
 
 function restoreSplitFileIcons(
   tree: Root,
@@ -217,8 +222,17 @@ export async function presentPublicationBody(
       ));
   const assets = publication.objects.some(({ kind }) => kind === "asset");
   const splitIcons = html.includes(`class="${splitFileIconClass}"`);
-  if (!tables && !annotateImages && !assets && !splitIcons)
+  if (!tables && !annotateImages && !assets && !splitIcons) {
+    if (standaloneSourceFile.test(html)) {
+      const tree = fragments.parse(html);
+      if (labelStandaloneSourceFile(publication, tree))
+        return {
+          html: fragments.stringify(tree),
+          objects: publication.objects,
+        };
+    }
     return { html, objects: publication.objects };
+  }
   const tree = fragments.parse(html);
   if (tables) {
     // Only a padded table can have missing spans. The archived HTML is

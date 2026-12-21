@@ -77,6 +77,85 @@ function readableStem(value: unknown) {
   return Array.from(stem).slice(0, 60).join("").trimEnd();
 }
 
+function publicationTitleStem(title: string) {
+  // Some campus editors insert zero-width spaces as line-break hints.
+  return readableStem(title.replaceAll("\u200b", ""));
+}
+
+const sourceFileTypes = new Map([
+  ["附件", "PDF"],
+  ["视频", "MP4"],
+  ["音频", "MP3"],
+]);
+
+export function labelStandaloneSourceFile(
+  publication: PublicationWithAttachments,
+  tree: Root,
+) {
+  const { attachmentAliases, canonicalUrl, revision } = publication;
+  if (
+    attachmentAliases &&
+    typeof attachmentAliases === "object" &&
+    Object.keys(attachmentAliases).length
+  )
+    return false;
+
+  const [paragraph] = tree.children;
+  if (
+    tree.children.length !== 1 ||
+    paragraph?.type !== "element" ||
+    paragraph.tagName !== "p" ||
+    paragraph.children.length !== 1
+  )
+    return false;
+  const [link] = paragraph.children;
+  if (
+    link?.type !== "element" ||
+    link.tagName !== "a" ||
+    link.children.length !== 1 ||
+    typeof link.properties.href !== "string" ||
+    link.properties.download !== undefined
+  )
+    return false;
+  const [label] = link.children;
+  if (label?.type !== "text") return false;
+  const type = sourceFileTypes.get(label.value);
+  if (!type) return false;
+
+  const target = URL.parse(link.properties.href);
+  const source = URL.parse(revision.sourcePageUrl ?? canonicalUrl);
+  if (
+    !target ||
+    !["http:", "https:"].includes(target.protocol) ||
+    target.username ||
+    target.password ||
+    target.port ||
+    !target.pathname.toLowerCase().endsWith(`.${type.toLowerCase()}`)
+  )
+    return false;
+  if (target.origin !== source?.origin) {
+    // Historical source pages can predate their canonical HTTPS URL.
+    const canonical = URL.parse(canonicalUrl);
+    if (
+      source?.protocol !== "http:" ||
+      source.port ||
+      source.username ||
+      source.password ||
+      target.protocol !== "https:" ||
+      target.hostname !== source.hostname ||
+      canonical?.origin !== target.origin ||
+      canonical.username ||
+      canonical.password
+    )
+      return false;
+  }
+
+  const title = publicationTitleStem(revision.title);
+  if (!title || sourceFileTypes.has(title)) return false;
+  label.value = `${title}（原站 ${type}）`;
+  return true;
+}
+
 function linkLabel(link: Element) {
   let text = "";
   visit(link, "text", (node) => {
@@ -189,9 +268,7 @@ export function publicationAttachments(
   // A direct download can precede the detail reader's Office probes. Assign
   // duplicate numbers independently of the provisional file extensions.
   const usedStems = new Set<string>();
-  // Some campus editors insert zero-width spaces as line-break hints.
-  // Apply the usual safety checks to the joined title, including bidi checks.
-  const title = readableStem(revision.title.replaceAll("\u200b", ""));
+  const title = publicationTitleStem(revision.title);
   return assets.map((asset, index) => {
     const anchors = links.get(asset.sha256) ?? [];
     const extension = publicationExtension(asset);
