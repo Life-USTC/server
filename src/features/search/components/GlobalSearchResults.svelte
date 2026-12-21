@@ -186,13 +186,14 @@ const showNews = $derived(
                   </span>
                   {#if item.description || item.code}
                     <span class="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
-                      {#if item.description}
-                        <span class={cn(
-                          "min-w-0",
-                          group.type === "youngEvents" || group.type === "rooms"
-                            ? "text-balance [overflow-wrap:anywhere]"
-                            : group.type === "publications" ? "text-pretty [overflow-wrap:anywhere]" : "truncate",
-                        )}>{item.description}</span>
+                      {#if group.type === "youngEvents" && item.description}
+                        {#each item.description.split(" · ") as detail, index (index)}
+                          <span class="min-w-0 text-pretty [overflow-wrap:anywhere]">{detail}</span>
+                        {/each}
+                      {:else if item.description}
+                        <span class={group.type === "publications" || group.type === "rooms" ? "text-pretty [overflow-wrap:anywhere]" : "truncate"}>
+                          {item.description}
+                        </span>
                       {/if}
                       {#if item.code}<TruncatedCode class="shrink-0" text={item.code} />{/if}
                     </span>
