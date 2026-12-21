@@ -189,6 +189,18 @@ function retryImages() {
       min-width: 8.75em;
     }
 
+    /* Keep the group label visible when a long URL shares a narrow table. */
+    :global(.publication-table table:has(td[rowspan]):not(:has(tr > :nth-child(4))) :is(th, td)) {
+      min-width: 3.25em;
+      padding-inline: 0.625rem;
+      overflow-wrap: anywhere;
+    }
+
+    :global(.publication-table table:has(td[rowspan]):not(:has(tr > :nth-child(4))) td[rowspan]:not([rowspan="2"], [rowspan="3"])) {
+      min-width: min(5.5em, 24vw);
+      vertical-align: top;
+    }
+
     /* Let long citations and URLs wrap inside a full-width profile row. */
     :global(.publication-table table:has(td[colspan]:only-child):not(:has(tr > :nth-child(4))) :is(th, td)) {
       min-width: min(6.5em, 28vw);

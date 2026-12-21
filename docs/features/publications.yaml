@@ -247,6 +247,8 @@ requirements:
       bold heading rows become column headers when their cells do not span following rows, and schedule cells
       retain complete clock ranges. An inferred heading row with a rowspan stays with the rows it spans so that
       the following cells retain their columns. Explicit headers are preserved.
+      In tables of up to three columns with merged rows, long links can wrap and tall group labels start
+      at the top so the reader can identify the group without scrolling down.
     - A registered image in a table can open at its public URL. Existing actions retain their targets.
       A linked external image rendition also offers a separate way to open the archived image.
       Two-column photo grids align images and captions without cropping. Data tables retain their headers and spans.

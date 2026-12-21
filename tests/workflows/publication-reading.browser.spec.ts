@@ -23,6 +23,7 @@ test("read merged article tables and download named files from the body or attac
   const icon = `https://${host}/_ueditor/themes/default/images/icon_pdf.gif`;
   const photo = `${origin}icon_pdf.gif`;
   const image = (url: string) => `![](/api/publications/images/${digest(url)})`;
+  const applicationUrl = `${origin}apply/${digest(run)}`;
   const registration = [
     "| | | |",
     "|---|---|---|",
@@ -75,7 +76,7 @@ test("read merged article tables and download named files from the body or attac
     "| | | |",
     "|---|---|---|",
     "| **报名答疑** | **问** | **如何报名？** |",
-    "| 答 | 填写申请表 |",
+    `| 答 | 填写申请表 [${applicationUrl}](${applicationUrl}) |`,
     "| 其他事项 | 咨询 | 开放日 |",
     "",
     "归档中的版面文字",
@@ -212,7 +213,7 @@ test("read merged article tables and download named files from the body or attac
     <tr><td colspan="3">2015~2017 甲 2018~2020 乙</td></tr>
     <tr><td colspan="3">改动前的数据</td></tr></table>
     <table><tr><td rowspan="2"><strong>报名答疑</strong></td><td><strong>问</strong></td><td><strong>如何报名？</strong></td></tr>
-    <tr><td>答</td><td>填写申请表</td></tr><tr><td>其他事项</td><td>咨询</td><td>开放日</td></tr></table>
+    <tr><td>答</td><td>填写申请表 <a href="${applicationUrl}">${applicationUrl}</a></td></tr><tr><td>其他事项</td><td>咨询</td><td>开放日</td></tr></table>
     <strong><table><tr><td>归档中的版面文字</td></tr></table></strong>
     <table><tr><td rowspan="2">报名顺序</td><td>提交材料</td><td>地点</td></tr><tr><td>等待确认</td><td><font><span>&nbsp;</span></font></td></tr></table>
     <table><thead><tr><th>记录</th><th>进度</th></tr></thead><tbody><tr><td colspan="2">已提交</td></tr></tbody></table>
@@ -552,7 +553,7 @@ test("read merged article tables and download named files from the body or attac
   await expect(answers).toHaveCount(3);
   await expect(answers.nth(1).getByRole("cell")).toHaveText([
     "答",
-    "填写申请表",
+    `填写申请表 ${applicationUrl}`,
   ]);
   const [questionColumns, answerColumns] = await answers.evaluateAll((rows) =>
     rows
@@ -565,6 +566,15 @@ test("read merged article tables and download named files from the body or attac
       ),
   );
   expect(answerColumns).toEqual(questionColumns.slice(1));
+  await expect(
+    questions.getByRole("link", { name: applicationUrl }),
+  ).toHaveAttribute("href", applicationUrl);
+  expect(
+    await questions.evaluate((table) => {
+      const panel = table.closest(".publication-table");
+      return panel && panel.scrollWidth <= panel.clientWidth + 1;
+    }),
+  ).toBe(true);
   const registrations = article
     .getByRole("table")
     .filter({ hasText: "报名顺序" });
