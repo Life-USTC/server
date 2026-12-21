@@ -365,7 +365,10 @@ requirements:
   category: consistency
   rule: Successful image origin responses are archived in R2 with finite response cache lifetimes. Later
     authorized reads reuse the archive and provider ETag for conditional requests; origin failures are
-    not archived or cached. A temporarily unavailable R2 read retries once with the original condition.
+    never stored in R2 or cached by clients. After an upstream 404 or 410, the same Worker
+    isolate may defer automatic retries for up to 30 seconds. Every request still checks the current
+    public reference and R2 first. Explicit reader retries, no-cache requests and authenticated
+    archive operations can retry immediately. A temporarily unavailable R2 read retries once with the original condition.
     The authenticated ingestion scheduler can fill the same archive from verified
     raster bytes or the existing bounded origin loader. The upload's raster signature supplies the R2
     content type after byte count and checksum verification. Writes are conditional so overlapping producers
@@ -388,6 +391,8 @@ requirements:
       Exercise the same-host endpoint with a hostname mismatch and with same-host and cross-host redirects.
     then:
     - Failure creates no archive; success stores exact bytes/type.
+    - Deferred retries return the same 502 with no-store and have a separate log event. A newly
+      uploaded archive is immediately readable. Other origin failures do not defer subsequent reads.
     - The first read of an unverified archive checks its signature even for a matching ETag. A valid
       image with the wrong type is returned with corrected headers and repaired using its previous ETag.
       A non-image cannot yield a cache hit or 304.
@@ -916,6 +921,7 @@ capabilities:
         notes:
         - Resolves only a hash linked to a current public news or notice revision from the ingestion imageSources
           map; there is no arbitrary URL proxy parameter.
+        - An explicit retry=1 bypasses only the short delay for a missing upstream image.
         - Successful raster images are cached in R2 under a URL-hash namespace with finite cache headers
           because the upstream URL may change. Invalid origins, redirect targets, credentials, custom
           ports, private/local hosts, non-raster responses, oversized bodies, and origin failures are

@@ -24,6 +24,21 @@ const PUBLICATION_IMAGE_ORIGIN = "ustc.edu.cn";
 const PUBLICATION_IMAGE_R2_PREFIX = "publications/images/url-sha256/";
 const PUBLICATION_IMAGE_MAX_REDIRECTS = 5;
 
+// Keep only a retry deadline per URL hash, never a response or an in-flight
+// request. Each isolate can forget deadlines independently.
+const originRetryAt = new Map<string, number>();
+const originRetryDelayMs = 30_000;
+const maxOriginDeadlines = 512;
+
+function deferMissingImage(hash: string) {
+  originRetryAt.delete(hash);
+  if (originRetryAt.size >= maxOriginDeadlines) {
+    const oldest = originRetryAt.keys().next().value;
+    if (oldest !== undefined) originRetryAt.delete(oldest);
+  }
+  originRetryAt.set(hash, Date.now() + originRetryDelayMs);
+}
+
 /** Image URLs are mutable upstream resources, so responses use a finite
  * cache lifetime and do not advertise content-addressed immutability. The
  * R2 copy is an archival first successful fetch for this URL hash. */
@@ -603,13 +618,41 @@ export async function getPublicationImageResponse(input: {
     PUBLICATION_IMAGE_CACHE_HEADERS,
     input.defer,
   );
-  if ("response" in cached) return cached.response;
+  if ("response" in cached) {
+    originRetryAt.delete(input.hash);
+    return cached.response;
+  }
+
+  // Look up the live reference and archive first so a withdrawal or a repair
+  // takes effect immediately. An explicit reader retry can probe the origin.
+  const deadline = originRetryAt.get(input.hash);
+  if (deadline !== undefined) {
+    if (
+      Date.now() < deadline &&
+      new URL(input.request.url).searchParams.get("retry") !== "1" &&
+      !/(?:^|,)\s*no-cache\s*(?:,|$)/i.test(
+        input.request.headers.get("Cache-Control") ?? "",
+      )
+    ) {
+      return "retry_deferred" as const;
+    }
+    originRetryAt.delete(input.hash);
+  }
 
   const { bytes, contentType } = await fetchPublicationImage(
     originUrl,
     source,
     record.registeredHost,
-  );
+  ).catch((error: unknown) => {
+    if (
+      error instanceof PublicationImageOriginError &&
+      error.reason === "upstream_status" &&
+      (error.upstreamStatus === 404 || error.upstreamStatus === 410)
+    ) {
+      deferMissingImage(input.hash);
+    }
+    throw error;
+  });
   const store = storeRasterImage(
     bucket,
     key,
