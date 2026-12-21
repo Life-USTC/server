@@ -27,6 +27,7 @@ import {
 import RouteLoadingBar from "#lib/components/shell/RouteLoadingBar.svelte";
 import * as Sidebar from "#lib/components/ui/sidebar/index.js";
 import { setClientLocale } from "#lib/locale/client-locale.js";
+import { provideWebAnalytics } from "#lib/metrics/google-analytics.js";
 import type {
   LayoutCopy,
   LayoutUserSummary,
@@ -139,6 +140,7 @@ const shellViewer = writable<ShellViewerState>(
     status: viewerLoading ? "loading" : "ready",
   })),
 );
+provideWebAnalytics({});
 setContext(SHELL_VIEWER_CONTEXT, {
   ...shellViewer,
   retry: () => resolveClientShell("goto", true),

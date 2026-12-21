@@ -1,6 +1,7 @@
 import { onDestroy } from "svelte";
 import { fromStore } from "svelte/store";
 import { latestRead } from "#lib/browser/latest-read.svelte.js";
+import { getWebAnalytics } from "#lib/metrics/google-analytics.js";
 import { getShellViewer } from "#lib/shell/shell-viewer.js";
 import type { GlobalSearchResultItem } from "@/features/search/server/global-search-types";
 import type { AppLocale } from "@/i18n/config";
@@ -25,6 +26,7 @@ export function createGlobalSearch(options: Options) {
   const scopeId = dialog ? "global-search-dialog" : "global-search";
   const limit = dialog ? GLOBAL_SEARCH_DIALOG_LIMIT : GLOBAL_SEARCH_PAGE_LIMIT;
   const shell = fromStore(getShellViewer());
+  const analytics = getWebAnalytics();
   const ownerId = $derived(
     shell.current.status === "ready" ? shell.current.viewer?.id : undefined,
   );
@@ -32,7 +34,7 @@ export function createGlobalSearch(options: Options) {
   const input = $state({ text: "", element: null as HTMLInputElement | null });
   let composing = $state(false);
   let selected = $state.raw<GlobalSearchResultItem>();
-  let submitted = $state.raw<{ query: string }>();
+  let submitted = $state.raw<{ query: string; session?: symbol }>();
   let debounce: ReturnType<typeof setTimeout>;
   onDestroy(() => clearTimeout(debounce));
 
@@ -68,8 +70,22 @@ export function createGlobalSearch(options: Options) {
     return items.length ? "ready" : "empty";
   });
 
+  // A viewer or locale refresh may replace the results for the same request.
+  // Only count the first completed response, and never replay a previous grant.
+  let reported = false;
+  $effect(() => {
+    const groups = results.value;
+    if (!submitted || reported || groups === undefined) return;
+    reported = true;
+    const tracker = analytics.tracker;
+    if (tracker && tracker.session === submitted.session) {
+      tracker.search(options.variant, submitted.query, groups);
+    }
+  });
+
   function submit() {
-    submitted = { query };
+    reported = false;
+    submitted = { query, session: analytics.tracker?.session };
   }
 
   function update(
@@ -92,6 +108,10 @@ export function createGlobalSearch(options: Options) {
 
   function navigate(item: GlobalSearchResultItem) {
     if (!items.includes(item)) return;
+    const tracker = analytics.tracker;
+    if (tracker && submitted?.session === tracker.session) {
+      tracker.search(options.variant, submitted.query, groups, item);
+    }
     options.onNavigate?.();
     if (item.external) window.open(item.href, "_blank", "noopener,noreferrer");
     else void goto(item.href);
