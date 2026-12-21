@@ -118,7 +118,7 @@ test("read merged article tables and download named files from the body or attac
     "",
     `${origin}form，补充.pdf · ${origin}find?q=book，期刊`,
     "",
-    `<${origin}literal\\_path> · ${origin}keep%5C_value`,
+    `<${origin}literal\\_path> · ${origin}keep%5C_both%5C_values`,
     "",
     `[报名表](${origin}form "报名表.docx")`,
     "",
@@ -342,18 +342,15 @@ test("read merged article tables and download named files from the body or attac
     "href",
     `${origin}user_guide`,
   );
-  for (const suffix of [
-    "form，补充.pdf",
-    "find?q=book，期刊",
-    "literal\\_path",
-    "keep%5C_value",
+  for (const [label, path] of [
+    ["form，补充.pdf", encodeURI("form，补充.pdf")],
+    ["find?q=book，期刊", encodeURI("find?q=book，期刊")],
+    ["literal\\_path", "literal%5C_path"],
+    ["keep%5C_both%5C_values", "keep%5C_both%5C_values"],
   ]) {
     await expect(
-      article.getByRole("link", { name: origin + suffix, exact: true }),
-    ).toHaveAttribute(
-      "href",
-      origin + encodeURI(suffix).replace("%255C", "%5C"),
-    );
+      article.getByRole("link", { name: origin + label, exact: true }),
+    ).toHaveAttribute("href", origin + path);
   }
   await expect(article.locator("p").first()).toHaveText("报考指南");
   await expect(article.locator("p").nth(1)).toHaveText("问：如何申请？");
