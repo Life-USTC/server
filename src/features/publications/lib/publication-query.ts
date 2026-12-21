@@ -277,11 +277,13 @@ function eventQuestion(word: string, separateQualifier: boolean) {
   const subject = suffix ? question.slice(0, suffix.index) : question;
   const signup = subject.match(/(?:可以|怎么|如何)?报名$/u);
   const stem = signup ? subject.slice(0, signup.index) : subject;
-  const call = stem.match(/的?(邀请函|征稿(?:启事|函)?)$/u);
+  const call = stem.match(
+    /的?(邀请函|征稿(?:启事|函)?|预告|征集令|招聘启事)$/u,
+  );
   let name = call ? stem.slice(0, call.index) : stem;
   if (
     !call &&
-    !/(?:讲座|讲坛|论坛|典礼|开放日|[夏冬]令营|研讨会|招聘会|双选会|宣讲会|报告会|分享会|学术报告|活动周?)$/u.test(
+    !/(?:讲座|讲坛|论坛|典礼|开放日|[夏冬]令营|研讨会|招聘会|双选会|宣讲会|报告会|分享会|对接会|学术报告|活动周?)$/u.test(
       name,
     )
   )
