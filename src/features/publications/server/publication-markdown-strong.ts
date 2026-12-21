@@ -17,6 +17,7 @@ const joinedPhrases = new RegExp(
 );
 const adjoiningPunctuation = /[，。；：！？、（）《》【】“”‘’—·…-]/u;
 const closingAscii = /^[,.!?;:)]/;
+const punctuationRun = /^[“”‘’（）()、，。；：,.!?;:]+$/u;
 const label = new RegExp(
   String.raw`(?<![\\*])\*\*((?:${phraseCharacters}|[\u00a0．●◇%％&「」])+)\*\*(?!\*)`,
   "gu",
@@ -44,6 +45,38 @@ function plainFormat(node: PhrasingContent, markdown: string): boolean {
     ? node.value === sourceText(node, markdown)
     : node.type === "strong" &&
         node.children.every((child) => plainFormat(child, markdown));
+}
+
+function hasLiteralBold(node: PhrasingContent): boolean {
+  return node.type === "text"
+    ? node.value.includes("**")
+    : node.type === "strong" && node.children.some(hasLiteralBold);
+}
+
+function completeChineseRuns(parts: string[]) {
+  return (
+    parts.some((part) => /\p{Script=Han}/u.test(part)) &&
+    parts.every((part, index) => {
+      const next = parts[index + 1] ?? "";
+      if (/^[1-9]$/.test(part)) {
+        // A bare digit needs a list marker or a document quantity unit.
+        return (
+          (index === 0 &&
+            (/^、\p{Script=Han}/u.test(next) ||
+              (next === "、" && /^\p{Script=Han}/u.test(parts[2] ?? "")))) ||
+          (/[\p{Script=Han}、]$/u.test(parts[index - 1] ?? "") &&
+            /^[份页](?:$|[\p{Script=Han}《，。、；：）》】])/u.test(next))
+        );
+      }
+      // Other numeric boundaries can be account masks or authored separators.
+      if (
+        (index > 0 && /^\p{N}/u.test(part)) ||
+        (index < parts.length - 1 && /\p{N}$/u.test(part))
+      )
+        return false;
+      return /\p{L}/u.test(part) || punctuationRun.test(part);
+    })
+  );
 }
 
 function unparsedLabel(
@@ -137,9 +170,17 @@ function restorePlainPhrases(block: InlineBlock, markdown: string) {
   let changed = false;
   for (const match of source.matchAll(joinedPhrases)) {
     const phrases = match[1].split("****");
-    if (
+    if (phrases.some((part) => part !== part.trim())) continue;
+    const completeRun =
       /\p{N}\*{4}|\*{4}\p{N}/u.test(match[1]) ||
-      phrases.some((part) => part !== part.trim() || !/\p{L}/u.test(part))
+      phrases.some((part) => !/\p{L}/u.test(part));
+    // Punctuation and numbers are only unambiguous when the imported run
+    // occupies the entire block and the parser left actual delimiters behind.
+    if (
+      completeRun &&
+      (match[0].length !== source.length ||
+        !completeChineseRuns(phrases) ||
+        !block.children.some(hasLiteralBold))
     )
       continue;
     const start = offset + match.index;
@@ -164,6 +205,7 @@ function restorePlainPhrases(block: InlineBlock, markdown: string) {
     for (const [i, right] of phrases.slice(1).entries()) {
       const left = phrases[i];
       if (
+        !completeRun &&
         !adjoiningPunctuation.test(left.slice(-1)) &&
         !adjoiningPunctuation.test(right[0]) &&
         !left.endsWith("(") &&
