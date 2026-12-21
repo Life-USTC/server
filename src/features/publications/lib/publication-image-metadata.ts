@@ -3,7 +3,10 @@ import rehypeParse from "rehype-parse";
 import rehypeStringify from "rehype-stringify";
 import { unified } from "unified";
 import { SKIP, visit } from "unist-util-visit";
-import type { PublicPublicationImage } from "../server/publication-public-read-service";
+import type {
+  PublicPublicationDetail,
+  PublicPublicationImage,
+} from "../server/publication-public-read-service";
 
 /** Apply revision-specific labels and photo links after the shared sanitizer. */
 export function annotatePublicationImages(
@@ -61,6 +64,111 @@ export function annotatePublicationImages(
       children: [{ type: "text", value: metadata.caption }],
     });
   });
+}
+
+// The editor uses these paths on both HTTP and HTTPS editions of an article.
+const editorIconPaths = [
+  "_ueditor/themes/default/images",
+  "UEditor/dialogs/attachment/fileTypeImages",
+  "editor/dialogs/attachment/fileTypeImages",
+  "Public/static/ueditor/dialogs/attachment/fileTypeImages",
+].flatMap((directory) =>
+  ["doc", "pdf", "xls", "ppt", "txt", "rar", "zip"].map(
+    (type) => `${directory}/icon_${type}.gif`,
+  ),
+);
+
+function editorIcons(
+  publication: PublicPublicationDetail,
+  imageIdForUrl: (url: string) => string,
+) {
+  const hosts = new Set([
+    URL.parse(publication.canonicalUrl)?.host,
+    URL.parse(publication.revision.sourcePageUrl ?? "")?.host,
+  ]);
+  const registered = new Map(
+    publication.revision.images.map(({ id, url }) => [id, url]),
+  );
+  const icons = new Set<string>();
+  for (const host of hosts) {
+    if (!host) continue;
+    for (const path of editorIconPaths) {
+      for (const protocol of ["https", "http"]) {
+        const icon = registered.get(
+          imageIdForUrl(`${protocol}://${host}/${path}`),
+        );
+        if (icon) icons.add(icon);
+        if (icons.size === registered.size) return icons;
+      }
+    }
+  }
+  return icons;
+}
+
+function linkFileIcons(
+  tree: Root,
+  publication: PublicPublicationDetail,
+  icons: Set<string>,
+) {
+  if (!icons.size) return false;
+  const files = new Map(
+    publication.revision.objects
+      .filter((file) => file.kind === "asset")
+      .map(({ url, filename }) => [url, filename]),
+  );
+  const isIcon = (
+    node: Root["children"][number] | undefined,
+  ): node is Element =>
+    node?.type === "element" &&
+    node.tagName === "img" &&
+    icons.has(String(node.properties.src));
+  const downloadName = (node: Element) => {
+    if (node.tagName !== "a" || !node.properties.download) return;
+    const name = files.get(String(node.properties.href));
+    if (name === node.properties.download) return name;
+  };
+  let changed = false;
+  visit(tree, "element", (link, index, parent) => {
+    const name = downloadName(link);
+    if (!name || index === undefined || !parent) return;
+    const previous = parent.children[index - 1];
+    const [label] = link.children;
+    if (link.children.length === 1 && isIcon(label)) {
+      // The icon can point to different bytes from the next filename.
+      if (label.properties.alt === name) label.properties.alt = "";
+      link.children.push({ type: "text", value: name });
+      link.properties.className = ["publication-file"];
+      changed = true;
+      const next = parent.children[index + 1];
+      if (next?.type !== "element") return SKIP;
+      const other = downloadName(next);
+      if (!other) return SKIP;
+      if (parent.children.length === 2)
+        link.properties.className.push("publication-file-pair");
+      const [text] = next.children;
+      if (
+        next.children.length === 1 &&
+        text?.type === "text" &&
+        text.value === name &&
+        other.replace(/ \(\d+\)(?=\.[^.]+$)/, "") === name
+      )
+        text.value = other;
+      return SKIP;
+    }
+    if (
+      isIcon(previous) &&
+      !previous.properties.alt &&
+      label?.type === "text" &&
+      label.value.trim()
+    ) {
+      link.children.unshift(previous);
+      link.properties.className = ["publication-file"];
+      parent.children.splice(index - 1, 1);
+      changed = true;
+      return [SKIP, index];
+    }
+  });
+  return changed;
 }
 
 /** Keep the existing action on a linked rendition and offer the archived image separately. */
@@ -131,10 +239,14 @@ function linkTableImages(tree: Root, urls: Set<string>, openImage: string) {
 
 /** Move a standalone opening photograph to the header and keep track of registered inline images. */
 export function publicationPoster(
-  html: string,
-  images: readonly Pick<PublicPublicationImage, "url">[],
+  publication: PublicPublicationDetail,
   openImage: string,
+  imageIdForUrl: (url: string) => string,
 ) {
+  const {
+    renderedBodyHtml: html,
+    revision: { images },
+  } = publication;
   if (!/<(?:img|image)(?:[\s/>]|$)/i.test(html))
     return { cover: null, renderedBodyHtml: html, inlineImageUrls: [] };
   const parser = unified()
@@ -176,11 +288,16 @@ export function publicationPoster(
       }
     });
   }
+  const downloads =
+    inlineImageUrls.size > 0 &&
+    html.includes(" download=") &&
+    linkFileIcons(body, publication, editorIcons(publication, imageIdForUrl));
   const tablePhotos = inlineImageUrls.size > 0 && html.includes("<table");
   if (tablePhotos) linkTableImages(body, inlineImageUrls, openImage);
   return {
     cover,
-    renderedBodyHtml: cover || tablePhotos ? parser.stringify(body) : html,
+    renderedBodyHtml:
+      cover || tablePhotos || downloads ? parser.stringify(body) : html,
     inlineImageUrls: [...inlineImageUrls],
   };
 }
