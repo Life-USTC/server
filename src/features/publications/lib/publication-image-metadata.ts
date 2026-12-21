@@ -94,11 +94,16 @@ function editorIcons(
     if (!host) continue;
     for (const path of editorIconPaths) {
       for (const protocol of ["https", "http"]) {
-        const icon = registered.get(
-          imageIdForUrl(`${protocol}://${host}/${path}`),
-        );
-        if (icon) icons.add(icon);
-        if (icons.size === registered.size) return icons;
+        const source = `${protocol}://${host}/${path}`;
+        // Older articles can still contain the editor URL without an image registry.
+        icons.add(source);
+        if (!registered.size) continue;
+        const id = imageIdForUrl(source);
+        const icon = registered.get(id);
+        if (icon) {
+          icons.add(icon);
+          registered.delete(id);
+        }
       }
     }
   }
@@ -116,12 +121,15 @@ function linkFileIcons(
       .filter((file) => file.kind === "asset")
       .map(({ url, filename }) => [url, filename]),
   );
+  const isArchived = (node: Element) =>
+    String(node.properties.src).startsWith("/api/publications/images/");
   const isIcon = (
     node: Root["children"][number] | undefined,
   ): node is Element =>
     node?.type === "element" &&
     node.tagName === "img" &&
-    icons.has(String(node.properties.src));
+    icons.has(String(node.properties.src)) &&
+    (isArchived(node) || (!node.properties.alt && !node.properties.title));
   const downloadName = (node: Element) => {
     if (node.tagName !== "a" || !node.properties.download) return;
     const name = files.get(String(node.properties.href));
@@ -135,7 +143,8 @@ function linkFileIcons(
     const [label] = link.children;
     if (link.children.length === 1 && isIcon(label)) {
       // The icon can point to different bytes from the next filename.
-      if (label.properties.alt === name) label.properties.alt = "";
+      if (!isArchived(label)) link.children.shift();
+      else if (label.properties.alt === name) label.properties.alt = "";
       link.children.push({ type: "text", value: name });
       link.properties.className = ["publication-file"];
       changed = true;
@@ -161,7 +170,7 @@ function linkFileIcons(
       label?.type === "text" &&
       label.value.trim()
     ) {
-      link.children.unshift(previous);
+      if (isArchived(previous)) link.children.unshift(previous);
       link.properties.className = ["publication-file"];
       parent.children.splice(index - 1, 1);
       changed = true;
@@ -289,7 +298,6 @@ export function publicationPoster(
     });
   }
   const downloads =
-    inlineImageUrls.size > 0 &&
     html.includes(" download=") &&
     linkFileIcons(body, publication, editorIcons(publication, imageIdForUrl));
   const tablePhotos = inlineImageUrls.size > 0 && html.includes("<table");
