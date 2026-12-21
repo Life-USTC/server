@@ -23,6 +23,11 @@ test("read merged article tables and download named files from the body or attac
   const icon = `https://${host}/_ueditor/themes/default/images/icon_pdf.gif`;
   const photo = `${origin}icon_pdf.gif`;
   const image = (url: string) => `![](/api/publications/images/${digest(url)})`;
+  const unregisteredIcon = image(
+    `https://${host}/editor/dialogs/attachment/fileTypeImages/icon_pdf.gif`,
+  );
+  const tuitionGuide = `${origin}guide/`;
+  const applicationForm = `（${tuitionGuide}），提交《学费缓缴申请表》`;
   const applicationUrl = `${origin}apply/${digest(run)}`;
   const registration = [
     "| | | |",
@@ -162,6 +167,18 @@ test("read merged article tables and download named files from the body or attac
     `申请入口（${origin}apply/）—帮助（${origin}help\\_desk）。`,
     "",
     `查看指南（**${origin}user\\_guide**），提交材料。`,
+    "",
+    `办理流程${applicationForm}${image(icon)}[下载申请表](${file})`,
+    "",
+    `未存档的下载${applicationForm}${image(icon)}[下载旧表](${origin}missing.pdf)`,
+    "",
+    `未注册的图标${applicationForm}${unregisteredIcon}[下载附件](${file})`,
+    "",
+    `登记照片说明${applicationForm}${image(photo)}[下载登记表](${file})`,
+    "",
+    `转义示例${applicationForm}\\${image(icon)}[申请表](${file})`,
+    "",
+    `代码示例：\`${image(icon)}\` 和 $x![](/api/publications/images/a)$`,
     "",
     `${origin}form，补充.pdf · ${origin}find?q=book，期刊`,
     "",
@@ -378,8 +395,12 @@ test("read merged article tables and download named files from the body or attac
     },
   });
   await expect(plan).toBeOK();
-  for (const upload of (await plan.json()).objects) {
-    if (upload.status === "already_present") continue;
+  const uploads = (await plan.json()).objects;
+  const mainPdf = uploads.find(
+    ({ sha256 }: { sha256: string }) => sha256 === digest(pdf),
+  );
+  for (const upload of uploads) {
+    if (upload === mainPdf || upload.status === "already_present") continue;
     const bytes = files.find(
       ({ bytes }) => digest(bytes) === upload.sha256,
     )?.bytes;
@@ -390,6 +411,21 @@ test("read merged article tables and download named files from the body or attac
       }),
     ).toBeOK();
   }
+  const detailPath = `/api/publications/${publicationId}`;
+  const beforePdfUpload = await request.get(detailPath);
+  await expect(beforePdfUpload).toBeOK();
+  expect(await beforePdfUpload.json()).toMatchObject({
+    revision: { bodyMarkdown: markdown },
+    renderedBodyHtml: expect.stringContaining(
+      `办理流程（<a href="${tuitionGuide}" rel="noreferrer" target="_blank">${tuitionGuide}</a>），提交《学费缓缴申请表》${image(icon)}`,
+    ),
+  });
+  await expect(
+    await request.put(mainPdf.uploadUrl, {
+      headers: { ...headers, ...mainPdf.requiredHeaders },
+      data: pdf,
+    }),
+  ).toBeOK();
   const rarPath = `/api/publications/objects/asset/${digest(rar)}?publication=${publicationId}`;
   const direct = await request.get(rarPath);
   await expect(direct).toBeOK();
@@ -399,9 +435,7 @@ test("read merged article tables and download named files from the body or attac
     ),
   ).toBe(archiveName);
   expect(await direct.body()).toEqual(rar);
-  const detailResponse = await request.get(
-    `/api/publications/${publicationId}`,
-  );
+  const detailResponse = await request.get(detailPath);
   await expect(detailResponse).toBeOK();
   const detail = await detailResponse.json();
   expect(detail.revision.bodyMarkdown).toBe(markdown);
@@ -418,6 +452,9 @@ test("read merged article tables and download named files from the body or attac
   const path = `/api/publications/objects/asset/${digest(pdf)}?publication=${publicationId}`;
   expect(detail.renderedBodyHtml).toContain(`href="${path}"`);
   expect(detail.renderedBodyHtml).toContain(`href="${signup}"`);
+  expect(detail.renderedBodyHtml).toContain(
+    `），提交《学费缓缴申请表》<img src="/api/publications/images/${digest(icon)}"`,
+  );
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   for (const url of [icon, photo]) {
@@ -437,6 +474,35 @@ test("read merged article tables and download named files from the body or attac
   ).toHaveCount(0);
   const table = page.getByRole("table").first();
   const article = page.locator(".publication-body");
+  const formLine = article.locator("p").filter({ hasText: "办理流程（" });
+  await expect(formLine).toHaveText(`办理流程${applicationForm}下载申请表`);
+  await expect(
+    formLine.getByRole("link", { name: tuitionGuide }),
+  ).toHaveAttribute("href", tuitionGuide);
+  const formDownload = formLine.getByRole("link", { name: "下载申请表" });
+  await expect(formDownload).toHaveAttribute("href", path);
+  await expect(formDownload).toHaveAttribute("download", name);
+  await expect(formDownload.locator("img")).toHaveAttribute(
+    "src",
+    `/api/publications/images/${digest(icon)}`,
+  );
+  for (const [label, markup] of [
+    ["未存档的下载", image(icon)],
+    ["未注册的图标", unregisteredIcon],
+    ["登记照片说明", image(photo)],
+    ["转义示例", image(icon)],
+  ]) {
+    const line = article.locator("p").filter({ hasText: label });
+    await expect(line).toContainText(markup);
+    await expect(line.locator("img")).toHaveCount(0);
+  }
+  await expect(article.getByRole("link", { name: "下载旧表" })).toHaveAttribute(
+    "href",
+    `${origin}missing.pdf`,
+  );
+  const code = article.locator("p").filter({ hasText: "代码示例：" });
+  await expect(code.locator("code")).toHaveText(image(icon));
+  await expect(code.locator(".katex")).toHaveCount(1);
   const notesLine = article.locator("p").filter({ hasText: "请先阅读讲义" });
   const notesLink = notesLine.getByRole("link");
   await expect(notesLine).toHaveText(`${name}。请先阅读讲义。`);
@@ -637,7 +703,12 @@ test("read merged article tables and download named files from the body or attac
   ).toBeVisible();
   await expect(
     article.locator('annotation[encoding="application/x-tex"]'),
-  ).toHaveText(["x****y", "x++y", "m^{**1.**}n"]);
+  ).toHaveText([
+    "x![](/api/publications/images/a)",
+    "x****y",
+    "x++y",
+    "m^{**1.**}n",
+  ]);
   await expect(
     article.getByText("编程示例：C++ 和 C++，VC++.net 与 SDK++。", {
       exact: true,
@@ -851,7 +922,7 @@ test("read merged article tables and download named files from the body or attac
   ).toHaveText("");
   const pair = article
     .locator("p")
-    .filter({ has: page.locator("a[download] > img") });
+    .filter({ has: page.locator("a.publication-file-pair") });
   await expect(pair.getByRole("link")).toHaveText([name, second]);
   const firstFile = pair.getByRole("link", { name, exact: true });
   await firstFile.focus();

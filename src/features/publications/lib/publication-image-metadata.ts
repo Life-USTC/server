@@ -78,17 +78,17 @@ const editorIconPaths = [
   ),
 );
 
-function editorIcons(
-  publication: PublicPublicationDetail,
+export function publicationEditorIcons(
+  canonicalUrl: string,
+  sourcePageUrl: string | null,
+  images: PublicPublicationImage[],
   imageIdForUrl: (url: string) => string,
 ) {
   const hosts = new Set([
-    URL.parse(publication.canonicalUrl)?.host,
-    URL.parse(publication.revision.sourcePageUrl ?? "")?.host,
+    URL.parse(canonicalUrl)?.host,
+    URL.parse(sourcePageUrl ?? "")?.host,
   ]);
-  const registered = new Map(
-    publication.revision.images.map(({ id, url }) => [id, url]),
-  );
+  const registered = new Map(images.map(({ id, url }) => [id, url]));
   const icons = new Set<string>();
   for (const host of hosts) {
     if (!host) continue;
@@ -312,7 +312,16 @@ export function publicationPoster(
   }
   const downloads =
     html.includes(" download=") &&
-    formatDownloads(body, publication, editorIcons(publication, imageIdForUrl));
+    formatDownloads(
+      body,
+      publication,
+      publicationEditorIcons(
+        publication.canonicalUrl,
+        publication.revision.sourcePageUrl,
+        images,
+        imageIdForUrl,
+      ),
+    );
   const tablePhotos = inlineImageUrls.size > 0 && html.includes("<table");
   if (tablePhotos) linkTableImages(body, inlineImageUrls, openImage);
   return {

@@ -1,7 +1,12 @@
+import type { Root } from "hast";
 import rehypeParse from "rehype-parse";
 import rehypeStringify from "rehype-stringify";
 import { type PluggableList, unified } from "unified";
-import { annotatePublicationImages } from "@/features/publications/lib/publication-image-metadata";
+import { visit } from "unist-util-visit";
+import {
+  annotatePublicationImages,
+  publicationEditorIcons,
+} from "@/features/publications/lib/publication-image-metadata";
 import { remarkInlineExtensions } from "@/lib/components/markdown-preview-inline-plugins";
 import { renderEmbeddedMarkdown } from "@/lib/components/markdown-preview-renderer";
 import {
@@ -10,7 +15,11 @@ import {
   publicationAttachments,
 } from "./publication-attachments";
 import { publicationTextHash } from "./publication-ingestion-keys";
-import { remarkPublicationLinks } from "./publication-markdown-links";
+import {
+  fileIconMarkdown,
+  remarkPublicationLinks,
+  splitFileIconClass,
+} from "./publication-markdown-links";
 import { remarkPublicationStrong } from "./publication-markdown-strong";
 import { remarkPublicationTables } from "./publication-markdown-tables";
 import type { PublicPublicationImage } from "./publication-public-read-service";
@@ -98,6 +107,60 @@ const fragments = unified()
   .use(rehypeParse, { fragment: true })
   .use(rehypeStringify);
 
+function restoreSplitFileIcons(
+  tree: Root,
+  publication: PublicationWithAttachments,
+  images: PublicPublicationImage[],
+  attachments: ReturnType<typeof publicationAttachments>,
+) {
+  const downloads = new Set(
+    attachments.flatMap(({ extension, anchors }) =>
+      extension === ".pdf" ? anchors.map(({ anchor }) => anchor) : [],
+    ),
+  );
+  const icons =
+    downloads.size && images.length
+      ? publicationEditorIcons(
+          publication.canonicalUrl,
+          publication.revision.sourcePageUrl,
+          images,
+          publicationTextHash,
+        )
+      : null;
+  let restored = false;
+  visit(tree, "element", (node, index, parent) => {
+    if (
+      node.tagName !== "span" ||
+      !Array.isArray(node.properties.className) ||
+      !node.properties.className.includes(splitFileIconClass) ||
+      index === undefined ||
+      !parent
+    )
+      return;
+    const [text] = node.children;
+    if (node.children.length !== 1 || text?.type !== "text") return;
+    const src = fileIconMarkdown.exec(text.value)?.[1];
+    const next = parent.children[index + 1];
+    if (
+      src &&
+      icons?.has(src) &&
+      next?.type === "element" &&
+      downloads.has(next)
+    ) {
+      parent.children[index] = {
+        type: "element",
+        tagName: "img",
+        properties: { src, alt: "", loading: "lazy", decoding: "async" },
+        children: [],
+      };
+      restored = true;
+    } else {
+      parent.children[index] = text;
+    }
+  });
+  return restored;
+}
+
 // A file list can contain almost 200 entries. Reuse the stems from the article
 // without caching authorization, the HAST, or any archived HTML. The immutable
 // revision and the set of currently visible objects must both match.
@@ -153,7 +216,8 @@ export async function presentPublicationBody(
         ({ altText, title, caption }) => altText || title || caption,
       ));
   const assets = publication.objects.some(({ kind }) => kind === "asset");
-  if (!tables && !annotateImages && !assets)
+  const splitIcons = html.includes(`class="${splitFileIconClass}"`);
+  if (!tables && !annotateImages && !assets && !splitIcons)
     return { html, objects: publication.objects };
   const tree = fragments.parse(html);
   if (tables) {
@@ -173,7 +237,9 @@ export async function presentPublicationBody(
   const attachments = publicationAttachments(publication, tree);
   if (markdown && attachments.length) rememberNames(publication, attachments);
   linkPublicationAttachments(attachments);
-  if (annotateImages)
+  const restoredIcons =
+    splitIcons && restoreSplitFileIcons(tree, publication, images, attachments);
+  if (annotateImages || restoredIcons)
     annotatePublicationImages(tree, images, publicationTextHash);
   let index = 0;
   const objects = publication.objects.map((object) => {
