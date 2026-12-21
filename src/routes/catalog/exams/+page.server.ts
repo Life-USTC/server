@@ -3,13 +3,7 @@ import { getMessages } from "@/i18n/messages.server";
 import { updateSocialMetadata } from "@/lib/social-metadata";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({
-  locals,
-  url,
-  parent,
-  setHeaders,
-}) => {
-  setHeaders({ "X-Robots-Tag": "noindex, nofollow, noarchive" });
+export const load: PageServerLoad = async ({ locals, url, parent }) => {
   const { examCalendar, workspace, sectionDetail } = getMessages(locals.locale);
   const [layout, calendar] = await Promise.all([
     parent(),
