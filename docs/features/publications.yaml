@@ -216,6 +216,8 @@ requirements:
     - Bare HTTP and HTTPS addresses use literal underscores when the crawler escaped them. Keep Chinese
       sentence punctuation and following prose outside unambiguous addresses. Preserve explicit links,
       inline code, and the stored Markdown. Match the corrected address against verified downloads.
+    - Restore an escaped exclamation mark within an unambiguous bare HTTP or HTTPS path without a query or
+      fragment. Use the corrected link text when checking the table against the archive for merged cells.
     - When a bare URL absorbs the start of an unescaped editor icon in the following prose, recover the
       complete registered icon beside its matching PDF download. Unregistered markers, other images,
       unverified downloads, code, formulas and escaped examples retain their prior rendering.

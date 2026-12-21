@@ -1038,6 +1038,128 @@ test("read merged article tables and download named files from the body or attac
   expect(errors).toEqual([]);
 });
 
+test("restore merged table cells beside a bare URL with Markdown escapes", async ({
+  page,
+  request,
+}) => {
+  const run = randomUUID();
+  const host = "escaped-table-link.example";
+  const origin = `https://${host}/${run}`;
+  const escaped = `${origin}/week\\_one\\!-details`;
+  const target = `${origin}/week_one!-details`;
+  const encoded = `${origin}/week%5C_one%5C!-details`;
+  const markdown = [
+    "| 时段 | 事项 | 资料 |",
+    "|---|---|---|",
+    `| 第一周 | 课程安排 | 地址：${escaped} |`,
+    "| 分组说明 | 查看时间 | |",
+    "",
+    `${escaped}?view=web`,
+    "",
+    `${escaped}#reference`,
+    "",
+    `[明确指定的链接](${encoded})`,
+    "",
+    `\`${escaped}\``,
+  ].join("\n");
+  const archive = `<table><thead><tr><th>时段</th><th>事项</th><th>资料</th></tr></thead><tbody>
+    <tr><td rowspan="2">第一周</td><td>课程安排</td><td>地址：${target}</td></tr>
+    <tr><td>分组说明</td><td>查看时间</td></tr></tbody></table>`;
+  const files = [
+    {
+      kind: "body_markdown",
+      contentType: "text/markdown",
+      bytes: Buffer.from(markdown),
+    },
+    {
+      kind: "body_html",
+      contentType: "text/html",
+      bytes: Buffer.from(archive),
+    },
+  ];
+  const objects = files.map(({ bytes, ...file }) => ({
+    ...file,
+    size: bytes.length,
+    sha256: digest(bytes),
+  }));
+  const headers = {
+    "X-Publication-Ingestion-Secret": "local-publication-workflow",
+  };
+  const observedAt = "2026-12-01";
+  const batch = await request.post("/api/ingestion/publications/batches", {
+    headers,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: run,
+      batchId: run,
+      observedAt,
+      sources: [{ id: run, name: "课程项目", allowedHosts: [host] }],
+      items: [
+        {
+          sourceId: run,
+          canonicalUrl: origin,
+          title: "课程安排示例",
+          publicationType: "notice",
+          observedAt,
+          revisionHash: digest(run),
+          imageSources: {},
+          objects,
+        },
+      ],
+    },
+  });
+  await expect(batch).toBeOK();
+  const [{ publicationId }] = (await batch.json()).results;
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers,
+    data: {
+      batchId: run,
+      objects: objects.map(({ kind, sha256 }) => ({ kind, sha256 })),
+    },
+  });
+  await expect(plan).toBeOK();
+  for (const upload of (await plan.json()).objects) {
+    if (upload.status === "already_present") continue;
+    await expect(
+      await request.put(upload.uploadUrl, {
+        headers: { ...headers, ...upload.requiredHeaders },
+        data: files.find(({ bytes }) => digest(bytes) === upload.sha256)?.bytes,
+      }),
+    ).toBeOK();
+  }
+
+  const response = await request.get(`/api/publications/${publicationId}`);
+  await expect(response).toBeOK();
+  const detail = await response.json();
+  expect(detail.revision.bodyMarkdown).toBe(markdown);
+  expect(detail.renderedBodyHtml).toContain('<td rowspan="2">第一周</td>');
+  expect(detail.renderedBodyHtml).toContain(`href="${target}"`);
+
+  await page.goto(`/news/${publicationId}`);
+  const article = page.locator(".publication-body");
+  const table = article.getByRole("table");
+  await expect(table.getByRole("cell", { name: "第一周" })).toHaveAttribute(
+    "rowspan",
+    "2",
+  );
+  await expect(table.getByRole("row").last().getByRole("cell")).toHaveText([
+    "分组说明",
+    "查看时间",
+  ]);
+  await expect(
+    table.getByRole("link", { name: target, exact: true }),
+  ).toHaveAttribute("href", target);
+  for (const suffix of ["?view=web", "#reference"])
+    await expect(
+      article.getByRole("link", { name: escaped + suffix, exact: true }),
+    ).toHaveAttribute("href", encoded + suffix);
+  await expect(
+    article.getByRole("link", { name: "明确指定的链接" }),
+  ).toHaveAttribute("href", encoded);
+  await expect(article.locator("code")).toHaveText(escaped);
+});
+
 test("rejoin a verified detached table header and keep all five short columns visible", async ({
   page,
   request,
