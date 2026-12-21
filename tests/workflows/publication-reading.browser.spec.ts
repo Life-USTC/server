@@ -381,7 +381,7 @@ test("read merged article tables and download named files from the body or attac
   expect(errors).toEqual([]);
 });
 
-test("read both archived filenames when the old article has only remote editor icons", async ({
+test("name legacy downloads from file metadata and article labels even with remote editor icons", async ({
   page,
   request,
 }) => {
@@ -399,11 +399,28 @@ test("read both archived filenames when the old article has only remote editor i
     contentType: "application/pdf",
   }));
   const [first, second] = files.map((f) => f.sourceUrl);
+  const legacy = [
+    ["fujian2", "附件2 班集体联络人信息表", "附件2 班集体联络人信息表"],
+    ["WechatIMG106", "项目海报", "项目海报"],
+    ["gz", "《考场规则》", "考场规则"],
+    ["2014bstjx", "教授推荐书原件", "教授推荐书原件"],
+    ["LAMSOT", "巡天观测系统", "LAMSOT"],
+    ["fujian3", "点击下载", "fujian3"],
+    ["fujian4", "申请信息表.exe", "fujian4"],
+    ["fujian5", "招生简章", "fujian5"],
+  ].map(([stem, label, expected]) => ({
+    sourceUrl: `${origin}/${stem}.pdf`,
+    bytes: Buffer.from(`%PDF-1.7\n${id}-${stem}`),
+    label,
+    expected: `${expected}.pdf`,
+  }));
   const markdown = [
     `[![](${icon})](${first})[${title}](${second})`,
     `![](${icon})[查看表格](${first})`,
     `[![](${photo})](${first})`,
     `[![](${icon}?preview=1)](${origin}/more)`,
+    ...legacy.map(({ label, sourceUrl }) => `[${label}](${sourceUrl})`),
+    `[复试通知](${origin}/fujian5.pdf)`,
   ].join("\n\n");
   const data = [
     {
@@ -412,6 +429,13 @@ test("read both archived filenames when the old article has only remote editor i
       bytes: Buffer.from(markdown),
     },
     ...files,
+    ...legacy.map(({ sourceUrl, bytes }) => ({
+      kind: "asset",
+      contentType: "application/pdf",
+      filename: `${digest(bytes)}.pdf`,
+      sourceUrl,
+      bytes,
+    })),
   ];
   const objects = data.map(({ bytes, ...object }) => ({
     ...object,
@@ -497,6 +521,20 @@ test("read both archived filenames when the old article has only remote editor i
     `${icon}?preview=1`,
   );
   expect(requests).not.toContain(icon);
+  for (const { label, expected, bytes } of legacy) {
+    const url = `/api/publications/objects/asset/${digest(bytes)}?publication=${publicationId}`;
+    const link = article.locator(`a[href="${url}"]`).first();
+    await expect(link).toHaveText(label);
+    await expect(link).toHaveAttribute("download", expected);
+    const download = await request.get(url);
+    await expect(download).toBeOK();
+    expect(
+      decodeURIComponent(
+        download.headers()["content-disposition"].split("filename*=UTF-8''")[1],
+      ),
+    ).toBe(expected);
+    expect(await download.body()).toEqual(bytes);
+  }
 });
 
 test("skip only the archived NSRL recommendations before the article", async ({

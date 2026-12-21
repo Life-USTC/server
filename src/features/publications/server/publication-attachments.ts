@@ -83,6 +83,28 @@ function linkLabel(link: Element) {
   return text.trim();
 }
 
+// Campus editors use numbered placeholders and pinyin initials for uploads.
+// Only prefer a caption when the links agree on a descriptive Chinese title.
+function sourceLabel(original: string | undefined, anchors: Element[]) {
+  if (!original || !suffix.test(original)) return;
+  const stem = original.replace(suffix, "");
+  if (
+    !/^(?:fujian|wechatimg)\d+$/i.test(stem) &&
+    !/^(?:\d{4})?[bcdfghjklmnpqrstvwxyz]{2,12}$/.test(stem)
+  )
+    return original;
+  const labels = new Set(anchors.map(linkLabel).filter(Boolean));
+  const [label] = labels;
+  if (
+    labels.size !== 1 ||
+    label.length > 2048 ||
+    !/\p{Script=Han}{4}/u.test(label)
+  )
+    return original;
+  const caption = label.replace(/^《([^《》]+)》$/, "$1");
+  return readableStem(caption) ? caption : original;
+}
+
 export function publicationAttachments(
   publication: PublicationWithAttachments,
   tree: Root,
@@ -152,7 +174,6 @@ export function publicationAttachments(
       anchor.properties.title,
       linkLabel(anchor),
     ]);
-    const original = sourceName(asset.sourceUrl);
     const label =
       [
         asset.filename,
@@ -163,7 +184,7 @@ export function publicationAttachments(
             suffix.test(name),
         ),
         asset.altText,
-        original && suffix.test(original) ? original : undefined,
+        sourceLabel(sourceName(asset.sourceUrl), anchors),
         ...names,
       ]
         .map(readableStem)
