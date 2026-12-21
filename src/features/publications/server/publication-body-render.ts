@@ -1,7 +1,8 @@
 import rehypeParse from "rehype-parse";
 import rehypeStringify from "rehype-stringify";
-import { unified } from "unified";
+import { type PluggableList, unified } from "unified";
 import { annotatePublicationImages } from "@/features/publications/lib/publication-image-metadata";
+import { remarkInlineExtensions } from "@/lib/components/markdown-preview-inline-plugins";
 import { renderEmbeddedMarkdown } from "@/lib/components/markdown-preview-renderer";
 import {
   linkPublicationAttachments,
@@ -19,7 +20,8 @@ import { archivedTables, formatPublicationTables } from "./publication-tables";
 const maxCharacters = 1024 * 1024;
 const renderedBodies = new Map<string, string>();
 let characters = 0;
-const remarkPlugins = [
+const remarkPlugins: PluggableList = [
+  [remarkInlineExtensions, { preservePlusSuffixes: true }],
   remarkPublicationStrong,
   remarkPublicationTables,
   remarkPublicationLinks,
