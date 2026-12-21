@@ -199,7 +199,12 @@ export function publicationAttachments(
     // in the article and let the article title name the recording.
     const video =
       asset.contentType.startsWith("video/") || extension === ".mp4";
-    const labels = anchors.map(({ anchor }) => linkLabel(anchor));
+    const audio = asset.contentType === "audio/mpeg" || extension === ".mp3";
+    const labels = anchors.map(({ anchor }) => {
+      const label = linkLabel(anchor);
+      // The importer also supplies a generic label for legacy MP3 links.
+      return audio && label === "音频" ? "" : label;
+    });
     const names = anchors
       .flatMap(({ anchor }, index) => [anchor.properties.title, labels[index]])
       .filter((name) => !video || name !== "视频");

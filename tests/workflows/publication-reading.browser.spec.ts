@@ -864,6 +864,7 @@ test("name legacy downloads from file metadata and article labels even with remo
     ["fujian3", "点击下载", "fujian3"],
     ["fujian4", "申请信息表.exe", "fujian4"],
     ["fujian5", "招生简章", "fujian5"],
+    ["abcdef123456", "音频", "音频"],
   ].map(([stem, label, expected]) => ({
     sourceUrl: `${origin}/${stem}.pdf`,
     bytes: Buffer.from(`%PDF-1.7\n${id}-${stem}`),
@@ -871,19 +872,28 @@ test("name legacy downloads from file metadata and article labels even with remo
     expected: `${expected}.pdf`,
   }));
   const recordings = [
-    ["视频", ""],
-    ["视频", ""],
-    ["校友访谈", "校友访谈"],
-  ].map(([label, name], index) => {
-    const bytes = Buffer.from(
-      `\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41${id}-${index}`,
-    );
+    ["视频", "", "mp4"],
+    ["视频", "", "mp4"],
+    ["校友访谈", "校友访谈", "mp4"],
+    ["音频", "", "mp3"],
+    ["音频", "校园广播", "mp3", "校园广播.mp3"],
+    ["音频（讲座回放）", "音频（讲座回放）", "mp3"],
+    ["音频", "节目单", "mp3", "", "节目单.mp3"],
+  ].map(([label, name, extension, filename, linkTitle], index) => {
+    const audio = extension === "mp3";
+    const header = audio
+      ? "ID3\x03\x00\x00\x00\x00\x00\x00\xff\xfb\x90\x64"
+      : "\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41";
+    const bytes = Buffer.from(`${header}${id}-${index}`, "latin1");
     const position = files.length + legacy.length + index + 1;
     return {
       label,
+      linkTitle,
       bytes,
-      sourceUrl: `${origin}/${digest(bytes)}.mp4?e=.mp4`,
-      expected: `${name || `报名通知 - ${position}`}.mp4`,
+      contentType: audio ? "audio/mpeg" : "video/mp4",
+      filename: filename || `${digest(bytes)}.${extension}`,
+      sourceUrl: `${origin}/${digest(bytes)}.${extension}?e=.${extension}`,
+      expected: `${name || `报名通知 - ${position}`}.${extension}`,
     };
   });
   const wrappedFiles = ["named", "unnamed"].map((key) => {
@@ -919,7 +929,10 @@ test("name legacy downloads from file metadata and article labels even with remo
     `[![](${icon}?preview=1)](${origin}/more)`,
     ...legacy.map(({ label, sourceUrl }) => `[${label}](${sourceUrl})`),
     `[复试通知](${origin}/fujian5.pdf)`,
-    ...recordings.map(({ label, sourceUrl }) => `[${label}](${sourceUrl})`),
+    ...recordings.map(
+      ({ label, sourceUrl, linkTitle }) =>
+        `[${label}](${sourceUrl}${linkTitle ? ` "${linkTitle}"` : ""})`,
+    ),
     wrappersMarkdown,
   ].join("\n\n");
   const data = [
@@ -936,10 +949,10 @@ test("name legacy downloads from file metadata and article labels even with remo
       sourceUrl,
       bytes,
     })),
-    ...recordings.map(({ sourceUrl, bytes }) => ({
+    ...recordings.map(({ contentType, filename, sourceUrl, bytes }) => ({
       kind: "asset",
-      contentType: "video/mp4",
-      filename: `${digest(bytes)}.mp4`,
+      contentType,
+      filename,
       sourceUrl,
       bytes,
     })),

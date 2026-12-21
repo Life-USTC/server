@@ -478,6 +478,9 @@ requirements:
       descriptive Chinese link label if the links agree. Keep explicit filenames and body text intact.
     - A generic 视频 link keeps its visible text. When the video has no descriptive name, use the
       article title for the download and distinguish multiple recordings in the same article.
+    - A generic 音频 link to an MP3 recording keeps its visible text. When the recording has no descriptive
+      filename or label, use the article title for the download. Preserve authored filenames and descriptive
+      audio labels.
     - Within an article, number repeated file labels in attachment order independently of their extensions.
       A direct download gets the same number before and after the detail reader checks Office formats.
     - A title used as a fallback filename omits zero-width spaces before sanitization. The displayed title
