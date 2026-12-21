@@ -15,6 +15,9 @@ test("read merged article tables and download named files from the body or attac
   const other = `${origin}资料.pdf?v=3&file=1`;
   const name = "哲学硕士研究生培养方案.pdf";
   const campus = `reading.ustc.edu.cn/${run}/plan.pdf`;
+  const archive = `${origin}${digest(run)}.rar`;
+  const archiveName = "案例参考.rar";
+  const rar = Buffer.from(`Rar!\x1a\x07\x00${run}`);
   const icon = `https://${host}/_ueditor/themes/default/images/icon_pdf.gif`;
   const photo = `${origin}icon_pdf.gif`;
   const image = (url: string) => `![](/api/publications/images/${digest(url)})`;
@@ -86,6 +89,10 @@ test("read merged article tables and download named files from the body or attac
     `[${image(icon)}](${file})[${name}](https://${campus})`,
     "",
     `[${image(icon)}](${origin}admissions)`,
+    "",
+    `[/userfiles/files/${archiveName}](${archive}) · [阅读案例说明](${archive})`,
+    "",
+    `[附录.rar](${origin}appendix.rar)`,
   ].join("\n");
   const html = `<table><tr><td></td><td></td></tr><tr><td></td><td></td></tr></table>
     <table><tr><td>报考指南</td></tr></table>
@@ -134,6 +141,19 @@ test("read merged article tables and download named files from the body or attac
       filename: `${digest(pdf)}.pdf`,
       sourceUrl: file,
       bytes: pdf,
+    },
+    {
+      kind: "asset",
+      contentType: "application/vnd.rar",
+      filename: `${digest(rar)}.rar`,
+      sourceUrl: archive,
+      bytes: rar,
+    },
+    {
+      kind: "asset",
+      contentType: "application/pdf",
+      sourceUrl: `${origin}appendix.rar`,
+      bytes: Buffer.from(`%PDF-1.7\nappendix-${run}`),
     },
   ];
   const headers = {
@@ -198,6 +218,15 @@ test("read merged article tables and download named files from the body or attac
       }),
     ).toBeOK();
   }
+  const rarPath = `/api/publications/objects/asset/${digest(rar)}?publication=${publicationId}`;
+  const direct = await request.get(rarPath);
+  await expect(direct).toBeOK();
+  expect(
+    decodeURIComponent(
+      direct.headers()["content-disposition"].split("filename*=UTF-8''")[1],
+    ),
+  ).toBe(archiveName);
+  expect(await direct.body()).toEqual(rar);
   const detailResponse = await request.get(
     `/api/publications/${publicationId}`,
   );
@@ -321,13 +350,29 @@ test("read merged article tables and download named files from the body or attac
     path,
   );
   const list = page.getByRole("region", { name: /附件|Attachments/i });
-  await expect(list.getByRole("link")).toHaveCount(3);
+  await expect(list.getByRole("link")).toHaveCount(5);
   await expect(list).not.toContainText(digest(form));
   await expect(list).not.toContainText("application/");
   await expect(list.getByRole("link").first()).toContainText(name);
   await expect(list.getByRole("link").nth(1)).toContainText("报名表.docx");
   const second = "哲学硕士研究生培养方案 (2).pdf";
-  await expect(list.getByRole("link").last()).toContainText(second);
+  await expect(list.getByRole("link").nth(2)).toContainText(second);
+  await expect(article.getByRole("link", { name: "附录.rar" })).toHaveAttribute(
+    "download",
+    "附录.pdf",
+  );
+  await expect(article.locator(`a[href="${rarPath}"]`)).toHaveText([
+    archiveName,
+    "阅读案例说明",
+  ]);
+  for (const section of [article, list]) {
+    const link = section.getByRole("link", { name: archiveName });
+    await expect(link).toHaveAttribute("href", rarPath);
+    await expect(link).toHaveAttribute("download", archiveName);
+    const pending = page.waitForEvent("download");
+    await link.click();
+    expect((await pending).suggestedFilename()).toBe(archiveName);
+  }
   await expect(article.getByRole("link", { name: "第二份" })).toHaveAttribute(
     "download",
     second,

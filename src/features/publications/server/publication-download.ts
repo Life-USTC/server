@@ -21,6 +21,8 @@ const extensions = new Map([
   [`${office}presentationml.presentation`, ".pptx"],
   ["application/rtf", ".rtf"],
   ["application/zip", ".zip"],
+  ["application/vnd.rar", ".rar"],
+  ["application/x-rar-compressed", ".rar"],
 ]);
 
 const legacyLabels = new Set([
