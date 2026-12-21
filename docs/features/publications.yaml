@@ -105,6 +105,10 @@ requirements:
       for 国家奖学金 still finds summary mentions. The subscription form suggests the specific award.
     - Year and semester qualifiers narrow a registration question. For 本科生选课时间是什么时候,
       a registration headline ranks ahead of a general timetable that only mentions registration.
+    - For 高新校区的科技活动周邀请函, require 高新校区, 科技活动周 and 邀请函 even when they
+      occur in different fields. Suggest 科技活动周 for confirmation. For 本科生有哪些夏令营可以报名,
+      require evidence of a call for undergraduates. Prefer an event named in the headline to
+      one mentioned in a summary. A venue such as 活动中心 alone cannot satisfy a request for 活动.
     - Original URLs, over-limit phrases and patterns bypass interpretation. A negative qualifier or
       unfamiliar name cannot silently disappear. The web list suggests a primary topic when one is
       clear. A search never writes a subscription.

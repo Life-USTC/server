@@ -83,6 +83,8 @@ const searchLabels = $derived(
 const suggestedKeyword = $derived.by(() => {
   if (appliedFilters.keyword) return appliedFilters.keyword;
   if (interpretation?.award) return interpretation.award;
+  if (interpretation?.eventName)
+    return noticeKeyword.safeParse(interpretation.eventName).data;
   // Never offer a whole question as a literal subscription. For a campus
   // or audience qualifier, suggest the subject, then let the reader confirm.
   if (interpretation?.topics.length) {
