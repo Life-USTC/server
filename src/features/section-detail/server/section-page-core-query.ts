@@ -1,14 +1,13 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { type CampusName, toLocalizedCampusName } from "@/lib/academic-campus";
-import type { RuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { toLocalizedNameDto } from "@/lib/localized-name";
 import {
   SECTION_PAGE_EXAMS_SQL,
   type SectionPageExamRow,
   toSectionPageExams,
 } from "./section-page-exams";
-import { querySectionPageRows } from "./section-page-query";
+import { querySectionPageRow } from "./section-page-query";
 import {
   SECTION_PAGE_SCHEDULES_SQL,
   type SectionPageScheduleRows,
@@ -109,14 +108,13 @@ const RELATED_SECTION_PREVIEW_SQL = `
 `;
 
 export async function loadSectionPageCoreRecord(
-  db: RuntimeDatabaseAdapter,
   jwId: number,
   locale: AppLocale,
 ) {
   // Aggregate collections independently so an instructor never multiplies classes or assignments.
-  const [row] = await querySectionPageRows<CoreRow>(
-    db,
-    `
+  const record = await querySectionPageRow(
+    "catalog.section_core",
+    `SELECT row_to_json(projected) FROM (
     SELECT s.id, s."jwId", s.code, s.credits, s.period,
       s."actualPeriods", s."theoryPeriods", s."practicePeriods",
       s."experimentPeriods", s."machinePeriods", s."designPeriods", s."testPeriods",
@@ -179,10 +177,11 @@ export async function loadSectionPageCoreRecord(
     LEFT JOIN "ExamMode" examMode ON examMode.id = s."examModeId"
     LEFT JOIN "Department" openDepartment ON openDepartment.id = s."openDepartmentId"
     WHERE s."jwId" = $1
-  `,
+  ) projected`,
     [jwId, SECTION_RELATED_PREVIEW_LIMIT],
   );
-  if (!row) return null;
+  if (!record) return null;
+  const row = JSON.parse(record[0] as string) as CoreRow;
 
   const {
     course,

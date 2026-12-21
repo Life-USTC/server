@@ -1,7 +1,6 @@
 import { cachedPublicDetailRuntimeData } from "@/features/catalog/server/catalog-detail-runtime-cache";
 import { toOfficialAcademicProfile } from "@/features/catalog/server/official-academic-profile";
 import type { AppLocale } from "@/i18n/config";
-import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 
 import { loadSectionPageCoreRecord } from "./section-page-core-query";
@@ -17,16 +16,15 @@ async function readSectionPageCore(jwId: number, locale: AppLocale) {
       runCloudflareTraceSpan(
         "catalog.detail.section.query",
         { "catalog.detail.kind": "section" },
-        () =>
-          withRuntimeDatabaseAdapter("app", async (db) => {
-            const core = await loadSectionPageCoreRecord(db, jwId, locale);
-            if (!core) return null;
-            const { officialProfile, ...section } = core;
-            return {
-              ...section,
-              officialProfile: toOfficialAcademicProfile(officialProfile),
-            };
-          }),
+        async () => {
+          const core = await loadSectionPageCoreRecord(jwId, locale);
+          if (!core) return null;
+          const { officialProfile, ...section } = core;
+          return {
+            ...section,
+            officialProfile: toOfficialAcademicProfile(officialProfile),
+          };
+        },
       ),
   });
 }
