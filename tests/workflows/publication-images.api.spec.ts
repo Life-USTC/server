@@ -364,6 +364,120 @@ test("retry an image import after a conflicting URL without leaking the rejected
   }
 });
 
+test("complete a partial JPEG only from a verified extension of the public archive", async ({
+  request,
+}) => {
+  const runId = randomUUID();
+  const host = "photo-archive.example";
+  const sourceId = "jpeg-archive-workflow";
+  const url = `https://${host}/${runId}.jpg`;
+  const hash = sha256(url);
+  const path = `/api/publications/images/${hash}`;
+  const archive = `/api/ingestion/publications/images/${hash}`;
+  const observedAt = "2026-12-01";
+  // A progressive JPEG with multiple scans and an escaped FF in the image data.
+  const jpeg = Buffer.from(
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/wgALCAACAAIBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAABf/aAAgBAQAAAAET/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABBQJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAGPwJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9oACAEBAAAAEP8A/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxB//9k=",
+    "base64",
+  );
+  // The thumbnail's end marker in APP1 does not finish the main image.
+  const complete = Buffer.concat([
+    jpeg.subarray(0, 2),
+    Buffer.from([0xff, 0xe1, 0, 6, 0xff, 0xd8, 0xff, 0xd9]),
+    jpeg.subarray(2),
+    Buffer.alloc(24),
+  ]);
+  const prefix = complete.subarray(0, -45);
+  const put = (data: Buffer, digest = sha256(data)) =>
+    request.put(archive, {
+      headers: {
+        ...ingestionHeaders,
+        "Content-Type": "image/jpeg",
+        "Content-Length": String(data.length),
+        "X-Content-SHA256": digest,
+      },
+      data,
+    });
+  expect((await put(complete)).status()).toBe(404);
+  const registration = await request.post(batches, {
+    headers: ingestionHeaders,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: runId,
+      batchId: randomUUID(),
+      observedAt,
+      sources: [{ id: sourceId, name: "Team photos", allowedHosts: [host] }],
+      items: [
+        {
+          sourceId,
+          canonicalUrl: `https://${host}/news/${runId}`,
+          title: "Team photo",
+          publicationType: "news",
+          observedAt,
+          revisionHash: sha256(runId),
+          imageSources: { [hash]: url },
+        },
+      ],
+    },
+  });
+  await expect(registration).toBeOK();
+
+  const { getPlatformProxy } = await import("wrangler");
+  const worker = await getPlatformProxy<Cloudflare.Env>({
+    configPath: "wrangler.dev.jsonc",
+    remoteBindings: false,
+    persist: { path: ".agent-work/playwright/v3" },
+  });
+  const bucket = worker.env.R2_PUBLICATIONS;
+  const key = `publications/images/url-sha256/${hash}`;
+  try {
+    expect((await put(prefix)).status()).toBe(400);
+    expect(await bucket.head(key)).toBeNull();
+
+    // Reproduce an older R2 object whose signature and label were verified.
+    await bucket.put(key, prefix, {
+      httpMetadata: { contentType: "image/jpeg" },
+      customMetadata: { verifiedRasterType: "image/jpeg" },
+    });
+    const before = await request.get(path);
+    await expect(before).toBeOK();
+    expect(await before.body()).toEqual(prefix);
+    const etag = before.headers().etag;
+    expect(etag).toBeTruthy();
+    expect((await put(complete, sha256(prefix))).status()).toBe(400);
+    expect((await put(complete.subarray(0, -26))).status()).toBe(400);
+    const changed = Buffer.from(complete);
+    changed[10 + 9] ^= 1;
+    expect(await (await put(changed)).json()).toEqual({
+      status: "already_archived",
+    });
+    expect(await (await put(jpeg)).json()).toEqual({
+      status: "already_archived",
+    });
+    expect(await (await request.get(path)).body()).toEqual(prefix);
+
+    const uploads = await Promise.all([put(complete), put(complete)]);
+    const results = await Promise.all(
+      uploads.map(async (res) => (await res.json()).status),
+    );
+    expect(results.sort()).toEqual(["already_archived", "archived"]);
+    const repaired = await request.get(path, {
+      headers: { "If-None-Match": etag },
+    });
+    expect(repaired.status()).toBe(200);
+    expect(repaired.headers().etag).not.toBe(etag);
+    expect(await repaired.body()).toEqual(complete);
+    const padded = Buffer.concat([complete, Buffer.alloc(64)]);
+    expect(await (await put(padded)).json()).toEqual({
+      status: "already_archived",
+    });
+    expect(await (await request.get(path)).body()).toEqual(complete);
+  } finally {
+    await worker.dispose();
+  }
+});
+
 test("archive a publication image, revalidate it and remove it in a new revision", async ({
   request,
 }) => {
