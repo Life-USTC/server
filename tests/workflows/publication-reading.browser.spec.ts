@@ -1647,6 +1647,9 @@ test("label a standalone unarchived source file for its own article", async ({
   const run = randomUUID();
   const host = "source-files.example";
   const origin = `https://${host}/${run}`;
+  const legacyOrigin = `http://${host}/${run}`;
+  const legacySource = `${legacyOrigin}/legacy/article`;
+  const legacyFile = `${legacyOrigin}/issue.pdf`;
   const pdf = `${origin}/issue.pdf`;
   const video = `${origin}/talk.MP4?player=embedded&quality=high`;
   const audio = `${origin}/clip.mp3`;
@@ -1665,6 +1668,7 @@ test("label a standalone unarchived source file for its own article", async ({
       href: pdf,
       title: "校友刊重刊",
       label: "校友刊重刊（原站 PDF）",
+      sourcePageUrl: legacySource,
     },
     {
       markdown: pdfMarkdown,
@@ -1679,6 +1683,7 @@ test("label a standalone unarchived source file for its own article", async ({
       title: "校友讲座",
       label: "校友讲座（原站 MP4）",
       browser: true,
+      sourcePageUrl: legacySource,
     },
     {
       markdown: `[音频](${audio})`,
@@ -1698,6 +1703,29 @@ test("label a standalone unarchived source file for its own article", async ({
       href: foreign,
       title: "外站资料",
       label: "附件",
+      sourcePageUrl: legacySource,
+    },
+    {
+      markdown: pdfMarkdown,
+      href: pdf,
+      title: "旧地址使用其他端口",
+      label: "附件",
+      sourcePageUrl: `http://${host}:8080/${run}/legacy/article`,
+    },
+    {
+      markdown: pdfMarkdown,
+      href: pdf,
+      title: "正式入口仍为旧地址",
+      label: "附件",
+      sourcePageUrl: legacySource,
+      legacyCanonical: true,
+    },
+    {
+      markdown: `[附件](${legacyFile})`,
+      href: legacyFile,
+      title: "旧链接",
+      label: "附件",
+      sourcePageUrl: `${origin}/article`,
     },
     {
       markdown: `[附件](${audio})`,
@@ -1754,25 +1782,31 @@ test("label a standalone unarchived source file for its own article", async ({
       batchId: run,
       observedAt,
       sources: [{ id: run, name: "校友站", allowedHosts: [host] }],
-      items: cases.map(({ markdown, title, archived, alias }, index) => ({
-        sourceId: run,
-        canonicalUrl: `${origin}/article/${index}`,
-        title,
-        publicationType: "news",
-        observedAt,
-        revisionHash: digest(`${run}/${index}`),
-        imageSources: {},
-        rawMetadata: alias
-          ? { attachmentAliases: { [pdf]: asset.sha256 } }
-          : undefined,
-        objects: files
-          .filter(
-            ({ sha256 }) =>
-              sha256 === digest(markdown) ||
-              (archived && sha256 === asset.sha256),
-          )
-          .map(({ bytes, ...object }) => object),
-      })),
+      items: cases.map(
+        (
+          { markdown, title, archived, alias, sourcePageUrl, legacyCanonical },
+          index,
+        ) => ({
+          sourceId: run,
+          canonicalUrl: `${legacyCanonical ? legacyOrigin : origin}/article/${index}`,
+          sourcePageUrl,
+          title,
+          publicationType: "news",
+          observedAt,
+          revisionHash: digest(`${run}/${index}`),
+          imageSources: {},
+          rawMetadata: alias
+            ? { attachmentAliases: { [pdf]: asset.sha256 } }
+            : undefined,
+          objects: files
+            .filter(
+              ({ sha256 }) =>
+                sha256 === digest(markdown) ||
+                (archived && sha256 === asset.sha256),
+            )
+            .map(({ bytes, ...object }) => object),
+        }),
+      ),
     },
   });
   await expect(batch).toBeOK();
@@ -1797,7 +1831,7 @@ test("label a standalone unarchived source file for its own article", async ({
 
   for (const [
     index,
-    { archived, browser, href, label, markdown },
+    { archived, browser, href, label, markdown, sourcePageUrl },
   ] of cases.entries()) {
     const { publicationId } = results[index];
     const response = await request.get(`/api/publications/${publicationId}`);
@@ -1807,6 +1841,7 @@ test("label a standalone unarchived source file for its own article", async ({
       ? `/api/publications/objects/asset/${asset.sha256}?publication=${publicationId}`
       : href;
     expect(detail.revision.bodyMarkdown).toBe(markdown);
+    expect(detail.revision.sourcePageUrl).toBe(sourcePageUrl ?? null);
     expect(detail.renderedBodyHtml).toContain(`>${label}</a>`);
     expect(detail.renderedBodyHtml).toContain(
       `href="${destination.replaceAll("&", "&#x26;")}"`,

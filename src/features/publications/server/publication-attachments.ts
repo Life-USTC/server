@@ -130,10 +130,25 @@ export function labelStandaloneSourceFile(
     target.username ||
     target.password ||
     target.port ||
-    target.origin !== source?.origin ||
     !target.pathname.toLowerCase().endsWith(`.${type.toLowerCase()}`)
   )
     return false;
+  if (target.origin !== source?.origin) {
+    // Historical source pages can predate their canonical HTTPS URL.
+    const canonical = URL.parse(canonicalUrl);
+    if (
+      source?.protocol !== "http:" ||
+      source.port ||
+      source.username ||
+      source.password ||
+      target.protocol !== "https:" ||
+      target.hostname !== source.hostname ||
+      canonical?.origin !== target.origin ||
+      canonical.username ||
+      canonical.password
+    )
+      return false;
+  }
 
   const title = publicationTitleStem(revision.title);
   if (!title || sourceFileTypes.has(title)) return false;

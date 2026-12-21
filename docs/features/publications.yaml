@@ -284,6 +284,7 @@ requirements:
       sort order, falling back to the order of first mention. Structured attribution stays visible.
     - A body consisting solely of an 附件, 视频 or 音频 link to a matching same-origin PDF, MP4 or MP3
       shows the readable article title with an 原站 file type label when there are no archived files or aliases.
+      A legacy HTTP source page may use the article's canonical HTTPS origin on the same host and default ports.
       A link with other content, a different destination, or a mismatched type keeps its label. Preserve the
       original destination, link attributes and stored Markdown.
     - Bare file URLs and opaque filenames use the readable label. The detail header omits summaries that
