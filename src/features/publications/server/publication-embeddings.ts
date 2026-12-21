@@ -96,7 +96,7 @@ export async function relatedRevisions(query?: string) {
     return await Promise.race([
       nearest(bindings, text),
       new Promise<undefined>((resolve) => {
-        timer = setTimeout(() => resolve(undefined), 1500);
+        timer = setTimeout(() => resolve(undefined), 4000);
       }),
     ]);
   } catch {
