@@ -4,6 +4,88 @@ import { Client } from "pg";
 
 test.use({ locale: "en-US" });
 
+test("news and REST keep tied and undated rows on the same visible pages", async ({
+  page,
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const source = `pages-${randomUUID()}`;
+  const filters = `source=${source}&organizationLevel=office&type=news`;
+  await db.connect();
+  try {
+    await db.query(
+      `INSERT INTO "PublicationSource" (id, name, "organizationLevel", "updatedAt")
+       VALUES ($1, 'Page order', 'office', now())`,
+      [source],
+    );
+    await db.query(
+      `INSERT INTO "Publication" (id, "sourceId", "canonicalUrl", title,
+          "publishedAt", "lastSeenAt", "publicationType", "updatedAt")
+       SELECT $1 || n, $1, 'https://pages.example/' || n, 'Story ' || n,
+              CASE WHEN n < 51 THEN DATE '2026-01-01' END,
+              CASE WHEN n = 55 THEN DATE '2026-01-03' ELSE DATE '2026-01-02' END,
+              'news', now()
+       FROM generate_series(10, 55) n`,
+      [source],
+    );
+    await db.query(
+      `INSERT INTO "PublicationRevision"
+         (id, "publicationId", title, "revisionHash", "observedAt", "publishedAt", "publicationType", "isTombstone")
+       SELECT id, id, title, repeat('c',64), now(), "publishedAt",
+              (CASE WHEN title = 'Story 53' THEN 'other' ELSE 'notice' END)::"PublicationType",
+              title = 'Story 30'
+       FROM "Publication" WHERE "sourceId" = $1 AND title <> 'Story 20'`,
+      [source],
+    );
+    await db.query(
+      `UPDATE "Publication" SET "currentRevisionId" = id
+       WHERE "sourceId" = $1 AND title <> 'Story 20'`,
+      [source],
+    );
+    // 39 tied dates, then the most recently seen undated article, then three ties.
+    const expected = [
+      ...Array.from({ length: 41 }, (_, i) => i + 10).filter(
+        (i) => i !== 20 && i !== 30,
+      ),
+      55,
+      51,
+      52,
+      54,
+    ];
+    for (const number of [1, 2, 3]) {
+      const params = `${filters}&page=${number}`;
+      const ids = expected.slice(20 * (number - 1), 20 * number);
+      const response = await request.get(`/api/publications?${params}`);
+      await expect(response).toBeOK();
+      expect(await response.json()).toMatchObject({
+        data: ids.map((id) => ({ id: source + id })),
+        pagination: { page: number, pageSize: 20, total: 43, totalPages: 3 },
+      });
+      await page.goto(`/news?${params}`);
+      const stories = page.getByRole("heading", { name: /^Story / });
+      await expect(stories).toHaveText(ids.map((id) => `Story ${id}`));
+    }
+    const huge = "100000000000000000000";
+    for (const [number, extra, last] of [
+      ["5000", "", "3"],
+      ["5001", "", "3"],
+      [huge, "", "3"],
+      [huge, "&fold=1", "3"],
+      [huge, "&keyword=missing", "1"],
+    ]) {
+      const target = `/news?${filters}${extra}&page=`;
+      const overflow = await request.get(target + number, { maxRedirects: 0 });
+      expect(overflow.status()).toBe(307);
+      expect(overflow.headers().location).toBe(target + last);
+    }
+  } finally {
+    await db.query('DELETE FROM "PublicationSource" WHERE id=$1', [source]);
+    await db.end();
+  }
+});
+
 test("news omits archived site labels without hiding an article or changing the archive", async ({
   page,
   request,

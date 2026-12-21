@@ -1205,8 +1205,9 @@ model Publication {
 
   @@unique([sourceId, canonicalUrl])
   @@index([publicationType, publishedAt])
-  // The migration also specifies NULLS LAST on the descending publication date.
-  @@index([publishedAt(sort: Desc), lastSeenAt(sort: Desc), id], map: "Publication_headlines_idx", where: raw("\"deletedAt\" IS NULL"))
+  // The first three keys order headlines (publishedAt DESC NULLS LAST in SQL).
+  // The remaining keys cover visibility and source filters before page hydration.
+  @@index([publishedAt(sort: Desc), lastSeenAt(sort: Desc), id, publicationType, currentRevisionId, sourceId], map: "Publication_public_order_idx", where: raw("\"deletedAt\" IS NULL"))
   @@index([sourceId, lastSeenAt])
   @@index([sourceId, publishedAt(sort: Desc), publicationType, currentRevisionId], map: "Publication_directory_idx", where: raw("\"deletedAt\" IS NULL"))
   @@index([deletedAt])
