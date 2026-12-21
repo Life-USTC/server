@@ -88,6 +88,8 @@ test("download archived attachments with safe extensions and unchanged content t
     ["application/pdf", "\x00\x00\x10\x20ftypisom1234avc1", ".pdf"],
     ["application/pdf", `%PDF-${"x".repeat(96 * 1024)}`, ".pdf"],
     ["text/plain", "ordinary word/document.xml", ".txt"],
+    ["application/vnd.rar", "Rar!\x1a\x07\x01\x00", ".rar"],
+    ["application/x-rar-compressed", "Rar!\x1a\x07\x00", ".rar"],
     // A cold detail request must cover multiple groups of legacy files,
     // even when the immutable MIME labels say .doc.
     ...Array.from({ length: 13 }, (_, index) => [

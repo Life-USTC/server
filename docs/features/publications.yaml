@@ -436,6 +436,9 @@ requirements:
       An unavailable probe leaves the article readable and does not prevent other files from being checked.
       Downloads always check ambiguous formats independently.
     - Known Office and MP4 formats keep usable extensions. Conflicting or insufficient evidence preserves the default.
+    - Both application/vnd.rar and application/x-rar-compressed yield a single .rar extension.
+      A .rar label on another type cannot select the download extension. The body can omit the
+      /userfiles/files/ upload directory when the remaining label exactly matches the saved name.
     - Returned bytes equal the verified stored fixture.
 - id: publications.read-transport-boundary
   category: behavior
