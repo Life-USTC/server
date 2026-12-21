@@ -196,8 +196,8 @@ test("classification, topic history and subscriptions follow the current public 
 
     // Place v2 invitations on both sides of the scheduler's page boundary.
     // Two talks published at Shanghai midnight straddle that calendar day.
-    // Revisit recruiting sessions from both v2 and v3, leaving unrelated
-    // analyses, a future analysis and a withdrawal alone.
+    // Revisit recruiting sessions from v2 and v3 and previews from v2–v4.
+    // Leave unrelated analyses, a future analysis and a withdrawal alone.
     await db.query(
       `WITH publications AS (
         INSERT INTO "Publication"(id,"sourceId","canonicalUrl",title,summary,"publishedAt","publicationType","updatedAt")
@@ -210,16 +210,24 @@ test("classification, topic history and subscriptions follow the current public 
             WHEN n=16 THEN '值年返校活动明 日 开启'
             WHEN n=17 THEN '【5月1日下午3点】春季校园招 聘 会'
             WHEN n=18 THEN '【5月2日10:30】校园双选会'
+            WHEN n=20 THEN '高新校区讲座预 告'
+            WHEN n=21 THEN '一周活动抢 先 知【5.1-5.7】'
+            WHEN n=22 THEN '摄影作品征 集 令'
+            WHEN n=23 THEN '大学医院招 聘 启 事'
+            WHEN n=24 THEN '就在5月1日，高新校区实习岗位供需对 接 会！'
+            WHEN n=26 THEN '高 新 专 场｜讲座预告'
+            WHEN n=27 THEN '秋季讲座预 告'
             WHEN n=7 THEN '暑期调研活动报名' ELSE '历史报道' END,
           CASE WHEN n=7 THEN '获得国家奖学金者优先'
             WHEN n=11 THEN '报告时间：5月1日 报告地点：学术厅'
             WHEN n=12 THEN '报告时间：4月30日 报告地点：学术厅'
             WHEN n=14 THEN '申请材料见附件'
             WHEN n=17 THEN '公司福利：餐补、班车、员工宿舍'
+            WHEN n=27 THEN '上次在东区举行的讲座广受好评。本次在高新校区。'
             WHEN n=15 THEN 'Speaker: Li Time: 5月2日 Room: 1301' END,
           TIMESTAMP '2026-04-30 16:00:00',
-          CASE WHEN n IN (7,8) THEN 'notice' ELSE 'news' END::"PublicationType", now()
-        FROM generate_series(1,406) n RETURNING id
+          CASE WHEN n IN (7,8,26,27) THEN 'notice' ELSE 'news' END::"PublicationType", now()
+        FROM generate_series(1,407) n RETURNING id
       )
       INSERT INTO "PublicationRevision"(id,"publicationId","revisionHash","observedAt","publicationType","isTombstone")
       SELECT id,id,repeat('b',64),now(),'news',id=$1||'-2' FROM publications`,
@@ -241,6 +249,14 @@ test("classification, topic history and subscriptions follow the current public 
          ($1||'-17',3,'{校车,住宿}','【5月1日下午3点】春季校园招 聘 会\n公司福利:餐补、班车、员工宿舍'),
          ($1||'-18',2,'{}','【5月2日10:30】校园双选会'),
          ($1||'-19',3,'{}','历史报道'),
+         ($1||'-20',2,'{高新校区}','高新校区讲座预 告'),
+         ($1||'-21',3,'{}','一周活动抢 先 知【5.1-5.7】'),
+         ($1||'-22',4,'{}','摄影作品征 集 令'),
+         ($1||'-23',4,'{}','大学医院招 聘 启 事'),
+         ($1||'-24',4,'{高新校区}','就在5月1日,高新校区实习岗位供需对 接 会!'),
+         ($1||'-25',4,'{}','历史报道'),
+         ($1||'-26',4,'{}','高 新 专 场|讲座预告'),
+         ($1||'-27',2,'{东校区,高新校区}','秋季讲座预 告\n上次在东区举行的讲座广受好评。本次在高新校区。'),
          ($1||'-7',2,'{奖学金}','暑期调研活动报名\n获得国家奖学金者优先'),
          ($1||'-10',2,'{高新校区}','高新校区科技活动周邀 请 函'),
          ($1||'-8',2,'{高新校区}','高新校区科技活动周邀 请 函'), ($1||'-100',2,'{}','历史报道')`,
@@ -280,7 +296,8 @@ test("classification, topic history and subscriptions follow the current public 
         `SELECT a.version, count(*)::int AS revisions, min(p.id) AS id,
            count(*) FILTER (WHERE p."publicationType"='notice')::int AS notices,
            count(*) FILTER (WHERE a.topics && ARRAY['校车','住宿'])::int AS services,
-           count(*) FILTER (WHERE '奖学金'=ANY(a.topics))::int AS scholarships
+           count(*) FILTER (WHERE '奖学金'=ANY(a.topics))::int AS scholarships,
+           count(*) FILTER (WHERE p.id IN ($1||'-26',$1||'-27') AND a.topics=ARRAY['高新校区'])::int AS venues
          FROM "Publication" p LEFT JOIN "PublicationAnalysis" a ON a."revisionId"=p."currentRevisionId"
          WHERE p."sourceId"=$1 GROUP BY a.version ORDER BY a.version`,
         [copySource],
@@ -288,10 +305,12 @@ test("classification, topic history and subscriptions follow the current public 
       expect(archive.rows).toMatchObject([
         { version: 2, revisions: 2, notices: 1 },
         { version: 3, revisions: 1, id: `${copySource}-19` },
+        { version: 4, revisions: 1, id: `${copySource}-25` },
         {
           version: removed.version,
           revisions: 401,
-          notices: 10,
+          notices: 17,
+          venues: 2,
           services: 0,
           scholarships: 0,
         },
@@ -614,6 +633,25 @@ test("instruction and award alerts exclude reports and incidental credentials", 
     const impossibleFair = "【2月30日15:00】招聘会";
     const invalidTime = "【5月1日25:61】招聘会";
     const undatedFair = "【5月1日15:00】招聘会";
+    const preview = "讲座预告｜如何理解量子力学？";
+    const live = "直播预告｜今晚解读最新招生政策";
+    const gaoxin = "高新校区春季读书活动第二期预告！";
+    const sessionOnly = "高新专场｜物理讲座预告";
+    const repeat = "科技讲座活动第二期预告";
+    const twoVenues = "春季讲座活动预告";
+    const pastLocation = "在东校区举办的第一期讲座受到广泛关注。";
+    const calendar = "一周活动抢先知【5.01-5.07】";
+    const submissions = "征集令｜东区摄影作品展";
+    const opening = "大学医院劳务派遣岗位招聘启事";
+    const internship = "就在5月2日，高新校区实习岗位供需对接会！";
+    const invitationOnly = "实习岗位供需对接会";
+    const previous = "就在4月30日，高新校区实习岗位供需对接会！";
+    const trailer = "校园电影节活动预告片上线";
+    const tips = "如何撰写一份招聘启事";
+    const adviceOnly = "教你怎么写摄影大赛征集令";
+    const fairReport = "5月1日学院举办实习岗位供需对接会";
+    const roundup = "回顾｜东区摄影作品征集令";
+    const unknownPreview = "精彩预告";
     const summary = "报告时间：2026年5月6日，报告地点：东校区学术厅";
     const day = "2026-05-01";
     const items = [
@@ -691,6 +729,24 @@ test("instruction and award alerts exclude reports and incidental credentials", 
       [impossibleFair, "", "2026-02-01"],
       [invalidTime, "", day],
       [undatedFair, "", null],
+      [preview, ""],
+      [live, ""],
+      [gaoxin, ""],
+      [sessionOnly, ""],
+      [repeat, "本次在高新园区。", day, pastLocation],
+      [twoVenues, "", day, `${pastLocation}第二期仍在东区，另设高新校区会场。`],
+      [calendar, ""],
+      [submissions, ""],
+      [opening, ""],
+      [internship, "实习岗位对接会来啦！", day],
+      [invitationOnly, "第三届实习岗位供需对接会即将开启！"],
+      [previous, "实习岗位对接会来啦！", "2026-04-30T16:00:00Z"],
+      [trailer, ""],
+      [tips, ""],
+      [adviceOnly, ""],
+      [fairReport, "", day],
+      [roundup, ""],
+      [unknownPreview, ""],
     ].map(([title, summary, publishedAt = observedAt, bodyText], index) => ({
       sourceId,
       title,
@@ -743,6 +799,13 @@ test("instruction and award alerts exclude reports and incidental credentials", 
           invalidTime,
           undatedFair,
           hiringAdvice,
+          previous,
+          trailer,
+          tips,
+          adviceOnly,
+          fairReport,
+          roundup,
+          unknownPreview,
         ],
       ],
       [
@@ -777,6 +840,17 @@ test("instruction and award alerts exclude reports and incidental credentials", 
           dorm,
           commute,
           lodging,
+          preview,
+          live,
+          gaoxin,
+          sessionOnly,
+          repeat,
+          twoVenues,
+          calendar,
+          submissions,
+          opening,
+          internship,
+          invitationOnly,
         ],
       ],
       [{ keyword: "本科生" }, [summer, credits, ceremony, received]],
@@ -786,6 +860,13 @@ test("instruction and award alerts exclude reports and incidental credentials", 
       [{ keyword: "住宿" }, [dorm, lodging]],
       [{ keyword: "通勤车和职工宿舍" }, [commute]],
       [{ keyword: "员工宿舍" }, [benefits, shuttle]],
+      [{ keyword: "东校区", query: "讲座活动预告" }, [twoVenues]],
+      [{ keyword: "东校区", query: "科技讲座" }, []],
+      [
+        { keyword: "高新校区", query: "讲座" },
+        [sessionOnly, repeat, twoVenues],
+      ],
+      [{ keyword: "第一期讲座" }, [repeat, twoVenues]],
     ] as const) {
       const list = await request.get("/api/publications", {
         params: { source: sourceId, pageSize: 50, ...filters },
@@ -816,6 +897,8 @@ test("instruction and award alerts exclude reports and incidental credentials", 
         jobFair,
         submission,
         shuttle,
+        gaoxin,
+        sessionOnly,
       ].sort(),
     );
   } finally {

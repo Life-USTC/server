@@ -61,6 +61,12 @@ requirements:
       notice if scheduled on or after the Shanghai publication day. Exclude recaps and invalid dates.
       Employer benefits such as a company shuttle or employee dormitory alone do not qualify for
       校车 or 住宿. Keep separate campus arrangements and literal keyword matches in the same post.
+    - Explicit event previews, weekly activity calendars, 征集令 and 招聘启事 can be notices without
+      a body. Check dated internship fair announcements against the Shanghai publication day. Do not
+      infer an invitation from a trailer, a recap, writing advice or another source's copy.
+    - 高新专场 in a headline identifies 高新校区. Praise for the venue of an earlier session in
+      a preview does not establish its current campus. Keep separately announced venues and literal
+      keyword matches in the same article.
     - The optional keyword filter matches one normalized topic or literal phrase in the title, summary
       and opening text. It composes with type, query, source, organization level, pagination and folding.
     - Lists and details expose topics only for the current public revision. Hidden and withdrawn rows
