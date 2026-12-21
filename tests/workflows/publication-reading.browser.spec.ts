@@ -1368,6 +1368,166 @@ test("name legacy downloads from file metadata and article labels even with remo
   }
 });
 
+test("omit a duplicated article lead after a verified standalone media download", async ({
+  page,
+  request,
+}) => {
+  const run = randomUUID();
+  const host = "media-lead.example";
+  const origin = `https://${host}/${run}`;
+  const audio = {
+    kind: "asset",
+    contentType: "audio/mpeg",
+    filename: "校园广播.mp3",
+    sourceUrl: `${origin}/clip.mp3`,
+    bytes: Buffer.from(`ID3\x03\x00\x00\x00\x00\x00\x00${run}`),
+  };
+  const video = {
+    kind: "asset",
+    contentType: "video/mp4",
+    filename: "校园短片.mp4",
+    sourceUrl: `${origin}/clip.mp4`,
+    bytes: Buffer.from(
+      `\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41${run}`,
+    ),
+  };
+  const pdf = {
+    kind: "asset",
+    contentType: "application/pdf",
+    filename: "节目单.pdf",
+    sourceUrl: `${origin}/programme.pdf`,
+    bytes: Buffer.from(`%PDF-1.7\n${run}`),
+  };
+  const [first, second] = [
+    "本周校园广播已经播出。",
+    "欢迎收听今天的校园活动回顾。",
+  ];
+  const summary = `${first}${second}`;
+  const audioLink = `[音频](${audio.sourceUrl})`;
+  const cases = [
+    { opening: audioLink, file: audio, hideSummary: true },
+    {
+      opening: `[视频](${video.sourceUrl} "录像")`,
+      file: video,
+      hideSummary: true,
+    },
+    { opening: `[完整录音](${audio.sourceUrl})`, file: audio },
+    { opening: `[音频](${origin}/unarchived.mp3)` },
+    { opening: `[音频](${pdf.sourceUrl})`, file: pdf },
+    { opening: `${audioLink} 播放说明`, file: audio },
+    { opening: `${audioLink}\n\n今天先介绍一条新消息。`, file: audio },
+  ];
+  const documents = cases.map(
+    ({ opening }) => `${opening}\n\n${first}\n\n${second}`,
+  );
+  const files = [
+    audio,
+    video,
+    pdf,
+    ...documents.map((markdown) => ({
+      kind: "body_markdown",
+      contentType: "text/markdown",
+      bytes: Buffer.from(markdown),
+    })),
+  ].map(({ bytes, ...file }) => ({
+    ...file,
+    bytes,
+    size: bytes.length,
+    sha256: digest(bytes),
+  }));
+  const headers = {
+    "X-Publication-Ingestion-Secret": "local-publication-workflow",
+  };
+  const observedAt = "2026-12-01";
+  const batch = await request.post("/api/ingestion/publications/batches", {
+    headers,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: run,
+      batchId: run,
+      observedAt,
+      sources: [{ id: run, name: "广播站", allowedHosts: [host] }],
+      items: cases.map(({ file }, index) => ({
+        sourceId: run,
+        canonicalUrl: `${origin}/article/${index}`,
+        title: `校园广播第 ${index + 1} 期`,
+        summary,
+        publicationType: "news",
+        observedAt,
+        revisionHash: digest(`${run}/${index}`),
+        imageSources: {},
+        objects: files
+          .filter(({ kind, sha256 }) =>
+            kind === "body_markdown"
+              ? sha256 === digest(documents[index])
+              : file && sha256 === digest(file.bytes),
+          )
+          .map(({ bytes, ...object }) => object),
+      })),
+    },
+  });
+  await expect(batch).toBeOK();
+  const { results } = await batch.json();
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers,
+    data: {
+      batchId: run,
+      objects: files.map(({ kind, sha256 }) => ({ kind, sha256 })),
+    },
+  });
+  await expect(plan).toBeOK();
+  for (const entry of (await plan.json()).objects) {
+    if (entry.status === "already_present") continue;
+    await expect(
+      await request.put(entry.uploadUrl, {
+        headers: { ...headers, ...entry.requiredHeaders },
+        data: files.find(({ sha256 }) => sha256 === entry.sha256)?.bytes,
+      }),
+    ).toBeOK();
+  }
+
+  for (const [index, { file, hideSummary }] of cases.entries()) {
+    const { publicationId } = results[index];
+    await page.goto(`/news/${publicationId}`);
+    const article = page.locator(".publication-body");
+    await expect(article.getByText(first, { exact: true })).toBeVisible();
+    await expect(article.getByText(second, { exact: true })).toBeVisible();
+    const headerSummary = page
+      .getByRole("main")
+      .getByText(/^(?:摘要：|Summary: )/u);
+    if (hideSummary) await expect(headerSummary).toHaveCount(0);
+    else await expect(headerSummary).toContainText(summary);
+    for (const selector of [
+      'meta[name="description"]',
+      'meta[property="og:description"]',
+      'meta[name="twitter:description"]',
+    ]) {
+      await expect(page.locator(selector)).toHaveAttribute("content", summary);
+    }
+    if (file) {
+      const href = `/api/publications/objects/asset/${digest(file.bytes)}?publication=${publicationId}`;
+      await expect(article.locator(`a[href="${href}"]`)).toHaveAttribute(
+        "download",
+        file.filename,
+      );
+    } else {
+      await expect(article.getByRole("link", { name: "音频" })).toHaveAttribute(
+        "href",
+        `${origin}/unarchived.mp3`,
+      );
+    }
+    if (hideSummary) {
+      const detail = await request.get(`/api/publications/${publicationId}`);
+      await expect(detail).toBeOK();
+      expect((await detail.json()).revision).toMatchObject({
+        summary,
+        bodyMarkdown: documents[index],
+      });
+    }
+  }
+});
+
 test("skip only the archived NSRL recommendations before the article", async ({
   request,
   page,
