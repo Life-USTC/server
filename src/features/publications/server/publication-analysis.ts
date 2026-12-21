@@ -15,7 +15,7 @@ import {
 import weights from "./notice-weights.json";
 
 // Increment for either a vocabulary or a model change.
-export const PUBLICATION_ANALYSIS_VERSION = 4;
+export const PUBLICATION_ANALYSIS_VERSION = 5;
 
 const signals: Record<NoticeTopic, RegExp> = {
   校车: /校车(?!辆|位|库|牌|道|队(?:院内|室外|办公|旧址))|(?<!末|客运)班车|通勤车|校园巴士(?!广场)|校区间巴士|摆渡车/u,
@@ -95,6 +95,20 @@ function isInstructionTitle(title: string) {
   return /奖评选启动(?:$|[-(])|欢迎.{0,12}申请.{0,12}奖助?学金$/u.test(title);
 }
 
+function isEventPreview(title: string) {
+  if (
+    !/预告|一周活动抢先知/u.test(title) ||
+    /预告[片篇]|回放|回顾|纪实|侧记|报道|落幕|结束|闭幕|已截止|模板|范文|如何撰写|怎么写/u.test(
+      title,
+    )
+  )
+    return false;
+  // “精彩预告” alone gives no event. 政策解读 can be the subject of a talk.
+  return /活动|讲座|讲[堂坛]|论坛|会议|学术报告|直播|音乐会|演出|展览|分享会|见面会|宣讲会/u.test(
+    title,
+  );
+}
+
 function isOpenCall(title: string, text: string) {
   if (
     /回顾|模板|撰写|解读|纪实|侧记|报道|获奖|揭晓|圆满|落幕|结束|闭幕|已截止|公布招生办法/u.test(
@@ -103,6 +117,8 @@ function isOpenCall(title: string, text: string) {
   )
     return false;
   return (
+    (/(?:招聘启事|征集令)(?:$|[!:,|。()【】—-])/u.test(title) &&
+      !/发布了|发布会|范文|写作|如何|怎么写|回放/u.test(title)) ||
     /(?:活动|讲座|讲堂|典礼|聚会|[午晚]餐会|论坛|开放日)[”」』】]?明日(?:开启|开幕|开始|举办|举行)/u.test(
       title,
     ) ||
@@ -143,14 +159,25 @@ function isOnOrAfterPublication(
   return event >= published && !!parseDateInput(event);
 }
 
-function isRecruitingSession(article: Article, title: string) {
+function isRecruitingSession(article: Article, title: string, text: string) {
   if (
-    !/招聘会|双选会|宣讲会/u.test(title) ||
+    !/招聘会|双选会|宣讲会|实习岗位(?:供需)?对接会/u.test(title) ||
     /如何|攻略|经验分享|回顾|纪实|侧记|报道|总结|落幕|结束|举行|举办了|召开|收官/u.test(
       title,
     )
   )
     return false;
+  if (/实习岗位(?:供需)?对接会/u.test(title)) {
+    // A dated report can say “5月1日学院举办…”. Require an invitation.
+    // A stale date takes precedence over a reused invitation in the summary.
+    const date = /(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日/u.exec(title);
+    if (date && !isOnOrAfterPublication(article, date[1], date[2], date[3]))
+      return false;
+    return (
+      (date !== null && title.startsWith("就在")) ||
+      /对接会(?:来啦|即将开启)/u.test(`${title}\n${text}`)
+    );
+  }
   // Some job fairs only publish a headline, e.g. 【11月11日下午3点】.
   const schedule =
     /^(?:【|\[)?(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日(?:上午|下午|中午|晚上|晚|早)?(?:[01]?\d|2[0-3])(?:点(?:半|[0-5]?\d分?)?|:[0-5]\d)(?=[】\],、|!])/u.exec(
@@ -229,8 +256,9 @@ function classify(article: Article, title: string, text: string) {
   if (
     (isEventInvitation(title) ||
       isInstructionTitle(title) ||
+      isEventPreview(title) ||
       isOpenCall(title, text) ||
-      isRecruitingSession(article, title) ||
+      isRecruitingSession(article, title, text) ||
       isScheduledEvent(article, title, text) ||
       /通知(?!书|荣获)|通告|公示|公告|招生简章|时刻表|值班表|开放安排/u.test(
         title,
