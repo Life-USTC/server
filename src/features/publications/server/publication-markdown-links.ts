@@ -6,6 +6,10 @@ import { visit } from "unist-util-visit";
 // of an unmarked URL. A Chinese filename or query may itself use punctuation.
 const boundary = /[。），；、](?=$|[\p{Script=Han}。，；、：！？“”《（—,→*-])/u;
 
+export const splitFileIconClass = "publication-split-file-icon";
+export const fileIconMarkdown =
+  /^!\[\]\((\/api\/publications\/images\/[a-f0-9]{64})\)$/;
+
 function destination(text: string) {
   const split = text.search(boundary);
   if (split < 0) return text;
@@ -94,11 +98,48 @@ export const remarkPublicationLinks: Plugin<[], Root> = () => (tree, file) => {
       parent.children.splice(index, 1, { type: "strong", children: [link] });
     }
     if (prefix.length < text.length) {
-      parent.children.splice(
-        index + 1,
-        0,
-        ...followingText(text.slice(prefix.length)),
-      );
+      const rest = text.slice(prefix.length);
+      const tail = parent.children[index + 1];
+      const attachment = parent.children[index + 2];
+      const tailEnd = tail?.position?.end.offset;
+      const markerLength = rest.endsWith("![") ? 2 : rest.endsWith("!") ? 1 : 0;
+      if (
+        markerLength &&
+        parent.type === "paragraph" &&
+        tail?.type === "text" &&
+        tail.position?.start.offset === end &&
+        tailEnd !== undefined &&
+        attachment?.type === "link" &&
+        attachment.children.length === 1 &&
+        attachment.children[0]?.type === "text" &&
+        tailEnd === attachment.position?.start.offset &&
+        source[tailEnd] === "["
+      ) {
+        const markup = source.slice(end - markerLength, tailEnd);
+        if (
+          fileIconMarkdown.test(markup) &&
+          markup.slice(markerLength) === tail.value
+        ) {
+          // GFM consumed the start of the image as part of the bare URL.
+          // Carry its literal text through sanitization until the revision's
+          // image registry and download links can confirm it.
+          parent.children.splice(
+            index + 1,
+            1,
+            ...followingText(rest.slice(0, -markerLength)),
+            {
+              type: "text",
+              value: markup,
+              data: {
+                hName: "span",
+                hProperties: { className: [splitFileIconClass] },
+              },
+            },
+          );
+          return;
+        }
+      }
+      parent.children.splice(index + 1, 0, ...followingText(rest));
     }
   });
 };
