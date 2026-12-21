@@ -309,6 +309,9 @@ requirements:
     - The site label, including the NSRL publisher name on its own articles, and duplicate category disappear.
       The complete sentence and distinct category remain.
     - A useful article lead may describe a link preview without repeating the first paragraph on the page.
+      A standalone generic audio or video download for a verified attachment can precede that lead. The
+      article keeps the download and its full lead, including when the repeated summary spans two paragraphs.
+      A distinct summary remains visible.
     - When no useful description exists, the description, Open Graph and Twitter tags agree on the
       localized publication type, publisher and publication date if present.
     - The public API still returns the original revision, summary and category.
