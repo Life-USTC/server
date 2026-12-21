@@ -271,23 +271,23 @@ const eventQualifiers = vocabulary.filter((word) => {
   );
 });
 
-function eventQuestion(word: string) {
+function eventQuestion(word: string, separateQualifier: boolean) {
   const question = word.replace(/(?:有哪些|有没有|有什么)?(?:吗|呢|呀)?$/u, "");
   const suffix = question.match(/的?(通知公告|通知|通告|公告|报道|新闻)$/u);
   const subject = suffix ? question.slice(0, suffix.index) : question;
   const signup = subject.match(/(?:可以|怎么|如何)?报名$/u);
   const stem = signup ? subject.slice(0, signup.index) : subject;
-  const invitation = stem.match(/的?邀请函$/u);
-  let name = invitation ? stem.slice(0, invitation.index) : stem;
+  const call = stem.match(/的?(邀请函|征稿(?:启事|函)?)$/u);
+  let name = call ? stem.slice(0, call.index) : stem;
   if (
-    !invitation &&
-    !/(?:讲座|讲坛|论坛|典礼|开放日|[夏冬]令营|研讨会|招聘会|双选会|宣讲会|报告会|学术报告|活动周?)$/u.test(
+    !call &&
+    !/(?:讲座|讲坛|论坛|典礼|开放日|[夏冬]令营|研讨会|招聘会|双选会|宣讲会|报告会|分享会|学术报告|活动周?)$/u.test(
       name,
     )
   )
     return;
   const tokens: string[] = [];
-  let framed = question !== word;
+  let framed = separateQualifier || question !== word;
   while (name) {
     const link = name.match(
       /^(?:有哪些|有没有|有什么|有无|面向|针对|关于|有关|的)/u,
@@ -312,6 +312,13 @@ function eventQuestion(word: string) {
     tokens.push(token);
     name = rest;
   }
+  // In 高新校区有哪些征稿通知 the call itself is the subject. When a
+  // contest is named, allow a subtitle between its name and 征稿.
+  let qualifier = call?.[1];
+  if (!name && qualifier) {
+    name = qualifier;
+    qualifier = undefined;
+  }
   if (
     (!framed && tokens.every((token) => yearPrefix.test(token))) ||
     name.length < 2 ||
@@ -320,7 +327,7 @@ function eventQuestion(word: string) {
     return;
   if (suffix) tokens.push(suffix[1]);
   if (signup) tokens.push("报名");
-  return { name, tokens, invitation: Boolean(invitation) };
+  return { name, tokens, qualifier };
 }
 
 // An explicit frame can surround a name outside the topic vocabulary, for
@@ -381,11 +388,17 @@ export function publicationQuery(
     .replace(/((?:19|20)\d{2}) +年/gu, "$1年")
     .split(/[\s,、]+/u)
     .filter(Boolean);
+  // In “上周 讲座”, 上周 sets the date even when separated from the name.
+  // Only suggest one event when all other words are known qualifiers.
+  const separateQualifier =
+    words.length > 1 &&
+    words.filter((word) => !eventQualifiers.includes(word)).length === 1;
   for (const raw of words) {
     let tokens = readWord(raw);
-    const event = tokens ? undefined : eventQuestion(raw);
+    const event = tokens ? undefined : eventQuestion(raw, separateQualifier);
     if (event) {
-      if (words.length === 1) parsed.eventName = event.name;
+      if (words.length === 1 || separateQualifier)
+        parsed.eventName = event.name;
       tokens = event.tokens;
       framed = true;
     }
@@ -437,7 +450,7 @@ export function publicationQuery(
     }
     if (event) {
       literal.push(event.name);
-      if (event.invitation) literal.push("邀请函");
+      if (event.qualifier) literal.push(event.qualifier);
     }
   }
   if (parsed.topics.length + new Set(literal).size > SEARCH_TERM_LIMIT) return;
