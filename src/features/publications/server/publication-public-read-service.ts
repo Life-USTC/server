@@ -435,6 +435,9 @@ async function withRelatedPublications<T>(
 
 // Rank each visible revision once per retrieval method. Reciprocal rank
 // fusion uses positions, so SQL tiers and cosine scores need no calibration.
+// Preserve vector positions after filtering. Discount only vector-only hits
+// so even the closest uncorroborated neighbor follows the top 16 lexical
+// results. Shared hits still get the full contribution from both lists.
 // Keep the full lexical tail for pagination. Re-read both sets in the same
 // database snapshot before selecting a representative for each reprint.
 function publicationMatches(filters: RankedFilters, candidates = Prisma.empty) {
@@ -453,14 +456,16 @@ function publicationMatches(filters: RankedFilters, candidates = Prisma.empty) {
     ? Prisma.sql`
     lexical AS (${lexical}),
     ranks AS (
-      SELECT id, row_number() OVER (ORDER BY score DESC, "publishedAt" DESC NULLS LAST, "lastSeenAt" DESC, id) AS position
+      SELECT id, true AS lexical_hit, row_number() OVER (ORDER BY score DESC, "publishedAt" DESC NULLS LAST, "lastSeenAt" DESC, id) AS position
       FROM lexical
       UNION ALL
-      SELECT p.id, row_number() OVER (ORDER BY array_position(${filters.related}::text[],p."currentRevisionId")) AS position
+      SELECT p.id, false AS lexical_hit, array_position(${filters.related}::text[],p."currentRevisionId") AS position
       ${from} AND p."currentRevisionId"=ANY(${filters.related}::text[])
         ${semanticConstraints(filters)}
     ), fused AS (
-      SELECT id, sum(1.0::float8/(60+position)) AS score FROM ranks GROUP BY id
+      SELECT id, sum(1.0::float8/(60+position)) *
+        CASE WHEN bool_or(lexical_hit) THEN 1 ELSE 0.8 END AS score
+      FROM ranks GROUP BY id
     ), filtered AS (
       SELECT ${fields}, f.score FROM fused f JOIN "Publication" p ON p.id=f.id
       JOIN "PublicationSource" s ON s.id=p."sourceId"
