@@ -3352,6 +3352,9 @@
   },
   "publications": {
     "follow": "订阅关键词",
+    "previewKeyword": "查看「{keyword}」的往期通知",
+    "topicScope": "订阅只按这个主题匹配。",
+    "phraseScope": "订阅时也会在正文开头查找这个短语。",
     "keyword": "关键词 · {keyword}",
     "pendingFilters": "更改尚未应用。",
     "foldedNewestFirst": "已合并同名同日转载，按发布时间由新到旧，无日期的置后。",

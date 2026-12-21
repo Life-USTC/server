@@ -1528,6 +1528,9 @@
   },
   "publications": {
     "follow": "Follow keywords",
+    "previewKeyword": "Past notices for “{keyword}”",
+    "topicScope": "Alerts use this topic only.",
+    "phraseScope": "Alerts also look for this phrase at the start of a notice.",
     "keyword": "Keyword · {keyword}",
     "pendingFilters": "Changes not applied yet.",
     "foldedNewestFirst": "Same-title, same-date reprints folded; newest publication date first, undated last.",

@@ -14,6 +14,10 @@ export function publicationListHref(filters: PublicationListFilters, page = 1) {
   return params.size ? `/news?${params}` : "/news";
 }
 
+export function noticeHistoryHref(keyword: string) {
+  return publicationListHref({ type: "notice", keyword, fold: true });
+}
+
 /** Only the public list can be a detail page's return destination. */
 export function publicationReturnHref(from: string | null) {
   if (!from || (from !== "/news" && !from.startsWith("/news?"))) return "/news";

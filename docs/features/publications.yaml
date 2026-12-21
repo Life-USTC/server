@@ -54,6 +54,12 @@ requirements:
       and opening text. It composes with type, query, source, organization level, pagination and folding.
     - Lists and details expose topics only for the current public revision. Hidden and withdrawn rows
       stay hidden. Article links lead to topic history and an explicit sign-in and subscription action.
+    - When an applied search suggests one keyword, a visitor can preview its folded notice history
+      before signing in, even from an empty result. A custom phrase may match only the opening text.
+      The preview uses that keyword alone and leaves subscriptions unchanged. Hide the shortcut
+      while edits are pending and on the matching history itself.
+    - A recognized question about tomorrow's shuttle can suggest 校车 while keeping the date in
+      the article search. Leave the field empty for an unresolved question such as “教学楼在哪里？”
     - Bounded, retryable backfill leaves the original type, revision hash, observation dates and outbox
       intact. A newer revision, withdrawal or newer analysis cannot be overwritten by stale work.
 - id: publications.public-search

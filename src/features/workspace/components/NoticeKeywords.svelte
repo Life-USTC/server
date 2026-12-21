@@ -5,7 +5,7 @@ import { onDestroy, tick, untrack } from "svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Input } from "#lib/components/ui/input/index.js";
 import { noticeTopics } from "@/features/publications/lib/notice-topics";
-import { publicationListHref } from "@/features/publications/lib/publication-page-navigation";
+import { noticeHistoryHref } from "@/features/publications/lib/publication-page-navigation";
 import { viewerHeaders } from "@/lib/api/expected-viewer";
 import {
   NOTICE_KEYWORD_LIMIT,
@@ -37,10 +37,6 @@ let destroyed = false;
 onDestroy(() => {
   destroyed = true;
 });
-
-function history(keyword: string) {
-  return publicationListHref({ type: "notice", keyword, fold: true });
-}
 
 async function change(value: string, subscribed: boolean) {
   if (saving) return;
@@ -117,7 +113,7 @@ async function change(value: string, subscribed: boolean) {
     </form>
     <div id="keyword-help" class="flex flex-wrap items-center justify-between gap-1 text-sm text-muted-foreground">
       <span>{full ? copy.full : copy.help}</span>
-      {#if requested}<a class="text-primary-text hover:underline" href={history(requested)}>{copy.preview}</a>{/if}
+      {#if requested}<a class="text-primary-text hover:underline" href={noticeHistoryHref(requested)}>{copy.preview}</a>{/if}
     </div>
     {#if error}<p role="alert" class="text-sm text-destructive-text">{error}</p>{/if}
     {@render suggestions(noticeTopics.slice(0,5))}
@@ -133,7 +129,7 @@ async function change(value: string, subscribed: boolean) {
         {#each items as keyword (keyword)}
           <li class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 py-2">
             <a class="min-w-0 flex-1 basis-28 py-2 text-sm font-medium text-primary-text [overflow-wrap:anywhere] hover:underline"
-              href={history(keyword)}>{keyword}<span class="ml-2 text-xs text-muted-foreground">{copy.preview}</span></a>
+              href={noticeHistoryHref(keyword)}>{keyword}<span class="ml-2 text-xs text-muted-foreground">{copy.preview}</span></a>
             <Button variant="ghost" disabled={saving} aria-label={copy.removeKeyword.replace("{keyword}",() => keyword)}
               onclick={() => change(keyword,false)}>{copy.remove}</Button>
           </li>

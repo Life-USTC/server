@@ -22,16 +22,21 @@ import {
   publicationFilterValues,
 } from "@/features/publications/lib/publication-filter-view";
 import {
+  noticeHistoryHref,
   publicationDetailHref,
   publicationListHref,
 } from "@/features/publications/lib/publication-page-navigation";
 import {
+  asksForShuttleTimetable,
   mainPublicationTopic,
   publicationQuery,
 } from "@/features/publications/lib/publication-query";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import { publicSearchAliases } from "@/features/search/lib/public-search";
-import { noticeKeyword } from "@/lib/api/schemas/notice-keywords";
+import {
+  isNoticeTopic,
+  noticeKeyword,
+} from "@/lib/api/schemas/notice-keywords";
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
 import { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
 import { goto } from "$app/navigation";
@@ -83,13 +88,19 @@ const suggestedKeyword = $derived.by(() => {
   if (interpretation?.topics.length) {
     return mainPublicationTopic(interpretation.topics);
   }
+  const query = appliedFilters.query;
+  if (!query) return;
+  if (asksForShuttleTimetable(query, interpretation)) return "校车";
+  const phrase = interpretation?.text ?? query;
+  // A punctuation-only rewrite can still leave a whole question. A type or
+  // period can delimit a real subject, as in “最近有哪些量子讲座通知？”.
+  const subject =
+    interpretation?.type || interpretation?.period ? phrase : query;
   if (
-    !interpretation &&
-    /[？?]|有没有|有哪些|怎么|什么|如何/u.test(appliedFilters.query ?? "")
+    /[？?]|有没有|有哪些|怎么|什么|如何|几点|在哪|能不能|[吗呢]$/u.test(subject)
   )
     return;
-  return noticeKeyword.safeParse(interpretation?.text ?? appliedFilters.query)
-    .data;
+  return noticeKeyword.safeParse(phrase).data;
 });
 const subscriptionHref = $derived(
   "/workspace/notice-keywords" +
@@ -311,6 +322,19 @@ function removeFilter(event: MouseEvent, href: string) {
       {/if}
       {#if aliases.length}
         <p class="text-sm text-muted-foreground">{copy.alsoSearch} {aliases.join(" · ")}</p>
+      {/if}
+      {#if suggestedKeyword && !dirty}
+        {@const keyword = suggestedKeyword}
+        {@const historyHref = noticeHistoryHref(keyword)}
+        {#if historyHref !== publicationListHref(appliedFilters)}
+          <p class="flex min-w-0 flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground">
+            <a class="max-w-full py-0.5 text-primary-text underline-offset-4 hover:underline [overflow-wrap:anywhere]"
+              href={historyHref} data-sveltekit-preload-data={false}>
+              {copy.previewKeyword.replace("{keyword}", () => keyword)}
+            </a>
+            <span>{isNoticeTopic(keyword) ? copy.topicScope : copy.phraseScope}</span>
+          </p>
+        {/if}
       {/if}
     </div>
   {/snippet}
