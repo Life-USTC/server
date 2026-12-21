@@ -191,6 +191,7 @@ test("read an article during image failure and retry only its visible failed ima
     if (route.request().resourceType() === "script") await boot.promise;
     await route.continue();
   });
+  const explicitRetries: string[] = [];
   const attempts = {
     layout: 0,
     route: 0,
@@ -209,25 +210,31 @@ test("read an article during image failure and retry only its visible failed ima
     ["placeholder", placeholder, 404],
     ["plan", plan, 502],
   ] as const) {
-    await page.route(`**${image.path}`, async (route) => {
-      attempts[name]++;
-      if (
-        (name === "layout" || name === "route" || name === "plan") &&
-        attempts[name] > 1
-      ) {
-        await retryResponse.promise;
-        await route.fulfill(imageResponse);
-      } else {
-        await route.fulfill(
-          initialStatus === 200
-            ? imageResponse
-            : {
-                status: initialStatus,
-                headers: { "Cache-Control": "no-store" },
-              },
-        );
-      }
-    });
+    await page.route(
+      (url) => url.pathname === image.path,
+      async (route) => {
+        attempts[name]++;
+        if (new URL(route.request().url()).search === "?retry=1") {
+          explicitRetries.push(name);
+        }
+        if (
+          ((name === "layout" || name === "route") && attempts[name] > 1) ||
+          (name === "plan" && attempts[name] > 2)
+        ) {
+          await retryResponse.promise;
+          await route.fulfill(imageResponse);
+        } else {
+          await route.fulfill(
+            initialStatus === 200
+              ? imageResponse
+              : {
+                  status: initialStatus,
+                  headers: { "Cache-Control": "no-store" },
+                },
+          );
+        }
+      },
+    );
   }
 
   const retry = page.getByRole("button", { name: labels.retry });
@@ -312,7 +319,14 @@ test("read an article during image failure and retry only its visible failed ima
     expectedAttempts.route = 2;
     expectedAttempts.plan = 2;
     await expect.poll(() => attempts).toEqual(expectedAttempts);
+    expect(explicitRetries.sort()).toEqual(["layout", "plan", "route"]);
     retryResponse.resolve();
+    await expect(failed).toBeVisible();
+    await expect(retry).toBeEnabled();
+    await retry.press("Enter");
+    expectedAttempts.plan = 3;
+    await expect.poll(() => attempts).toEqual(expectedAttempts);
+    expect(explicitRetries).toEqual(["layout", "plan", "route", "plan"]);
     await expect(retry).toHaveCount(0);
     await expect(failed).toHaveCount(0);
     for (const image of [layout, route, entrance]) {

@@ -34,7 +34,7 @@ import {
   publicPublicationsWithTopicsSchema,
   publicPublicationWithTopicsSchema,
 } from "@/lib/api/schemas/response-schemas";
-import { logRouteFailure } from "@/lib/log/app-logger";
+import { logAppEvent, logRouteFailure } from "@/lib/log/app-logger";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 
 const PUBLICATION_LIST_PAGINATION = {
@@ -165,6 +165,14 @@ export async function getPublicPublicationObjectRoute(
   }
 }
 
+const imageFailureMessage = "Failed to fetch publication image from origin";
+
+function imageOriginFailure() {
+  const response = errorResponse(imageFailureMessage, 502);
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
 export async function getPublicPublicationImageRoute(
   request: Request,
   params: { hash: string },
@@ -187,6 +195,15 @@ export async function getPublicPublicationImageRoute(
           hash: parsed.hash,
           defer: options.defer,
         });
+        if (result === "retry_deferred") {
+          span?.setAttribute("http.response.status_code", 502);
+          logAppEvent("info", "Deferred a repeat publication image fetch", {
+            source: "route-handler",
+            event: "publication.image.retry-deferred",
+            status: 502,
+          });
+          return imageOriginFailure();
+        }
         const response = result ?? notFound("Publication image not found");
         if (span) {
           span.setAttribute("http.response.status_code", response.status);
@@ -212,8 +229,7 @@ export async function getPublicPublicationImageRoute(
       return response;
     }
     if (error instanceof PublicationImageOriginError) {
-      const message = "Failed to fetch publication image from origin";
-      logRouteFailure(message, 502, error, {
+      logRouteFailure(imageFailureMessage, 502, error, {
         source: "route-handler",
         event: "publication.image.origin-failure",
         originFailureReason: error.reason,
@@ -221,9 +237,7 @@ export async function getPublicPublicationImageRoute(
           ? {}
           : { upstreamStatus: error.upstreamStatus }),
       });
-      const response = errorResponse(message, 502);
-      response.headers.set("Cache-Control", "no-store");
-      return response;
+      return imageOriginFailure();
     }
     return handleRouteError("Failed to fetch publication image", error);
   }

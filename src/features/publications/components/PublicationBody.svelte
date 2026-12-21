@@ -26,8 +26,15 @@ let retryButton = $state<HTMLElement | null>(null);
 let failed = $state(false);
 const retrying = $derived(pending.size > 0);
 
+const retrySuffix = "?retry=1";
+
+function imagePath(image: HTMLImageElement) {
+  const path = image.getAttribute("src") ?? "";
+  return path.endsWith(retrySuffix) ? path.slice(0, -retrySuffix.length) : path;
+}
+
 function isRegisteredImage(image: HTMLImageElement) {
-  return imageUrls.has(image.getAttribute("src") ?? "");
+  return imageUrls.has(imagePath(image));
 }
 
 function isFailedImage(image: HTMLImageElement) {
@@ -111,9 +118,10 @@ function retryImages() {
   if (retrying) return;
   for (const image of body.querySelectorAll("img")) {
     if (!isFailedImage(image)) continue;
-    // A new element lets the browser request the same URL without disturbing
-    // the surrounding link, caption or other successfully loaded images.
+    // A deliberate retry should reach the source even shortly after a 404.
+    // Keep the surrounding link and registered image identity unchanged.
     const replacement = image.cloneNode(false) as HTMLImageElement;
+    replacement.setAttribute("src", imagePath(image) + retrySuffix);
     replacement.loading = "eager";
     pending.add(replacement);
     image.replaceWith(replacement);
