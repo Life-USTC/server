@@ -274,72 +274,99 @@ type SavedRow = {
   subtitle: string | null;
 };
 
-// Each directory defines the joins, search fields and labels for a
-// favorite (b). Only fixed aliases become SQL identifiers.
-function savedItemTargets(english: boolean, search?: string) {
-  const label = (table: Prisma.Sql) => {
-    return english
+// Fixed projections are shared. Only authorized branches with a search
+// term need to build predicates with bound values.
+function savedItemTargets(english: boolean) {
+  const label = (table: Prisma.Sql) =>
+    english
       ? Prisma.sql`COALESCE(NULLIF(${table}."nameEn", ''), ${table}."nameCn")`
       : Prisma.sql`${table}."nameCn"`;
-  };
-  const literal = escapeLikePattern(search ?? "");
-  const any = (...fields: Prisma.Sql[]) =>
-    Prisma.join(
-      fields.map((field) => containsSql(field, literal)),
-      " OR ",
-    );
-  const course = (alias: Prisma.Sql) => {
-    return any(
+  const course = Prisma.sql`c`;
+  const sectionCourse = Prisma.sql`sc`;
+  const instructor = Prisma.sql`instructor`;
+  const teacher = Prisma.sql`t`;
+  const department = Prisma.sql`d`;
+  const teachers = Prisma.sql`
+    FROM "_SectionTeachers" st
+    JOIN "Teacher" instructor ON instructor.id = st."B"
+    WHERE st."A" = sec.id`;
+
+  function searchFields(...fields: Prisma.Sql[]) {
+    return (literal: string) =>
+      Prisma.join(
+        fields.map((field) => containsSql(field, literal)),
+        " OR ",
+      );
+  }
+  const courseFields = (alias: Prisma.Sql) =>
+    searchFields(
       Prisma.sql`${alias}.code`,
       Prisma.sql`${alias}."nameCn"`,
       Prisma.sql`${alias}."nameEn"`,
     );
-  };
-  const teachers = Prisma.sql`
-    FROM "_SectionTeachers" st JOIN "Teacher" instructor ON instructor.id = st."B"
-    WHERE st."A" = sec.id`;
+  const byCourse = courseFields(sectionCourse);
+  const bySection = searchFields(
+    Prisma.sql`sec.code`,
+    Prisma.sql`sem."nameCn"`,
+  );
+  const byInstructor = searchFields(
+    Prisma.sql`instructor."nameCn"`,
+    Prisma.sql`instructor."nameEn"`,
+  );
 
   return {
     section: {
-      joins: Prisma.sql`LEFT JOIN "Section" sec ON sec."jwId" = b."numericId"
+      joins: Prisma.sql`
+        LEFT JOIN "Section" sec ON sec."jwId" = b."numericId"
         LEFT JOIN "Course" sc ON sc.id = sec."courseId"
         LEFT JOIN "Semester" sem ON sem.id = sec."semesterId"`,
-      matches: Prisma.sql`${course(Prisma.sql`sc`)} OR ${any(Prisma.sql`sec.code`, Prisma.sql`sem."nameCn"`)}
-        OR EXISTS (SELECT 1 ${teachers}
-          AND (${any(Prisma.sql`instructor."nameCn"`, Prisma.sql`instructor."nameEn"`)}))`,
-      labels: Prisma.sql`${label(Prisma.sql`sc`)} AS title, concat_ws(' · ', NULLIF(sec.code, ''),
-        NULLIF((SELECT string_agg(${label(Prisma.sql`instructor`)}, ', ' ORDER BY instructor.id)
-          ${teachers}), ''), NULLIF(sem."nameCn", '')) AS subtitle`,
+      matches: (literal: string) => Prisma.sql`
+        ${byCourse(literal)}
+        OR ${bySection(literal)}
+        OR EXISTS (
+          SELECT 1 ${teachers}
+          AND (${byInstructor(literal)})
+        )`,
+      labels: Prisma.sql`
+        ${label(sectionCourse)} AS title,
+        concat_ws(' · ',
+          NULLIF(sec.code, ''),
+          NULLIF((
+            SELECT string_agg(${label(instructor)}, ', ' ORDER BY instructor.id)
+            ${teachers}
+          ), ''),
+          NULLIF(sem."nameCn", '')
+        ) AS subtitle`,
     },
     course: {
       joins: Prisma.sql`LEFT JOIN "Course" c ON c."jwId" = b."numericId"`,
-      matches: course(Prisma.sql`c`),
-      labels: Prisma.sql`${label(Prisma.sql`c`)} AS title, c.code AS subtitle`,
+      matches: courseFields(course),
+      labels: Prisma.sql`${label(course)} AS title, c.code AS subtitle`,
     },
     teacher: {
       joins: Prisma.sql`LEFT JOIN "Teacher" t ON t.id = b."numericId"
         LEFT JOIN "Department" d ON d.id = t."departmentId"`,
-      matches: any(
+      matches: searchFields(
         Prisma.sql`t."nameCn"`,
         Prisma.sql`t."nameEn"`,
         Prisma.sql`d."nameCn"`,
         Prisma.sql`d."nameEn"`,
       ),
-      labels: Prisma.sql`${label(Prisma.sql`t`)} AS title, ${label(Prisma.sql`d`)} AS subtitle`,
+      labels: Prisma.sql`${label(teacher)} AS title, ${label(department)} AS subtitle`,
     },
     event: {
       joins: Prisma.sql`LEFT JOIN "YoungEvent" e ON e."youngId" = b.id`,
-      matches: any(Prisma.sql`e.name`, Prisma.sql`e.organizer`),
+      matches: searchFields(Prisma.sql`e.name`, Prisma.sql`e.organizer`),
       labels: Prisma.sql`e.name AS title, e.organizer AS subtitle`,
     },
     organizer: {
       joins: Prisma.empty,
-      matches: any(Prisma.sql`b.name`),
+      matches: searchFields(Prisma.sql`b.name`),
       labels: Prisma.sql`b.name AS title, NULL::text AS subtitle`,
     },
     publication: {
       joins: publicationJoins,
-      matches: any(
+      matches: searchFields(
         Prisma.sql`p.title`,
         Prisma.sql`cr.title`,
         Prisma.sql`s.name`,
@@ -348,14 +375,21 @@ function savedItemTargets(english: boolean, search?: string) {
     },
     room: {
       joins: Prisma.empty,
-      matches: any(Prisma.sql`b.id`),
+      matches: searchFields(Prisma.sql`b.id`),
       labels: Prisma.sql`b.id AS title, NULL::text AS subtitle`,
     },
   } satisfies Record<
     SavedItemType,
-    { joins: Prisma.Sql; matches: Prisma.Sql; labels: Prisma.Sql }
+    {
+      joins: Prisma.Sql;
+      matches: (literal: string) => Prisma.Sql;
+      labels: Prisma.Sql;
+    }
   >;
 }
+
+const englishTargets = savedItemTargets(true);
+const chineseTargets = savedItemTargets(false);
 
 const orderBy = Prisma.sql`p."savedAt" DESC, p.type, p.id`;
 
@@ -366,7 +400,8 @@ export function listSavedItems(
   allowed: readonly SavedItemType[],
 ) {
   const page = normalizePagination(input);
-  const targets = savedItemTargets(locale === "en-us", input.search);
+  const targets = locale === "en-us" ? englishTargets : chineseTargets;
+  const literal = input.search && escapeLikePattern(input.search);
   const types = allowed.filter((type) => !input.type || type === input.type);
   if (!types.length) throw new Error("Missing saved item grant");
 
@@ -381,12 +416,16 @@ export function listSavedItems(
       type === "organizer"
         ? Prisma.sql`b.name, b."sourceId"`
         : Prisma.sql`NULL::text AS name, NULL::text AS "sourceId"`;
+    const search = literal
+      ? Prisma.sql`AND (${matches(literal)})`
+      : Prisma.empty;
+    const visibility =
+      type === "publication" ? publicPublicationWhereSql() : Prisma.sql`true`;
     const source = Prisma.sql`SELECT b.id::text AS id, ${keys} AS "numericId", b."savedAt", ${organizer}
       FROM (${savedSource(userId, type)}) b`;
     return Prisma.sql`SELECT ${type}::text AS type, b.* FROM (${source}) b
       ${input.search || type === "publication" ? joins : Prisma.empty}
-      WHERE ${type === "publication" ? publicPublicationWhereSql() : Prisma.sql`true`}
-      ${input.search ? Prisma.sql`AND (${matches})` : Prisma.empty}`;
+      WHERE ${visibility} ${search}`;
   });
 
   const details = types.map((type) => {

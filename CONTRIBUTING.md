@@ -106,3 +106,10 @@ limits. The latter preserve small literal limits for PostgreSQL query planning.
 Review the input sources of any changed builder or adapter fragment, including
 the allowlist in `scripts/check-sql.ts`. The check does not trace arbitrary data
 flow or validate SQL migrations. Review dynamic SQL in migrations separately.
+
+For long reads, keep the main query readable in execution order. Name nested
+predicates and projections after their business purpose. Put fixed fragments
+at module scope and keep request values bound where they enter the query.
+Keep related CTEs together and preserve one statement when the result depends
+on a shared snapshot. When reorganizing SQL, compare the generated query and
+bindings and run the affected workflows against PostgreSQL.

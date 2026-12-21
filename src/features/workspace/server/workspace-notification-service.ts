@@ -366,6 +366,97 @@ export async function listQQDeliveries(
   });
 }
 
+function qqCategoryFilter(qq: QQFilter, now: Date) {
+  const since = qq.categories.includes("changes") ? qq.changesSince : null;
+  const recentChanges = since
+    ? Prisma.sql`AND (${campusCategory} <> 'changes' OR n."createdAt" > ${new Date(since)})`
+    : Prisma.empty;
+  const coverage =
+    since && qq.applyCoverage
+      ? Prisma.sql`AND (n."coveredAt" IS NULL OR n."coveredAt" <= ${new Date(since)})`
+      : Prisma.empty;
+  return Prisma.sql`AND (
+    (n.kind = 'weather_daily' AND n.id = ${qq.dailyNoticeId}
+      AND n."startsAt" > ${now}::timestamp - interval '15 minutes')
+    OR (n.kind IN ('weather_rain_start', 'weather_rain_stop') AND n.id = ${qq.rainNoticeId}
+      AND n."createdAt" > ${now}::timestamp - ${deliveryHistory})
+    OR (${campusCategory} = ANY(${qq.categories}::text[]) ${recentChanges} ${coverage})
+  )`;
+}
+
+type FeedScope = {
+  userId: string;
+  now: Date;
+  delivery: boolean;
+  unreadOnly: Prisma.Sql;
+  deliveryWindow: Prisma.Sql;
+};
+
+function personalReminderRows({
+  userId,
+  now,
+  delivery,
+  unreadOnly,
+}: FeedScope) {
+  const reminder = delivery
+    ? Prisma.sql`JOIN "WorkspaceReminder" r ON r.id = n."reminderId" AND r."userId" = n."userId"`
+    : Prisma.empty;
+  const visible = delivery
+    ? Prisma.sql`n.version = r.version AND NOT r.paused
+        AND n."createdAt" <= ${now}
+        AND n."createdAt" > ${now}::timestamp - ${deliveryHistory}`
+    : visibleOccurrence(userId, now);
+  return Prisma.sql`
+    UNION ALL
+    SELECT
+      'reminder:' || n.id, 'recurring', n.text, '管理周期提醒', 'Manage recurring reminders',
+      '/workspace/reminders', NULL, NULL, n."reminderId"::text,
+      n."createdAt", NULL, NULL, NULL, NULL, n."createdAt", n."readAt",
+      n."createdAt" + ${delivery ? deliveryHistory : inboxHistory}, NULL
+    FROM "WorkspaceReminderOccurrence" n
+    ${reminder}
+    WHERE n."userId" = ${userId} ${unreadOnly}
+      AND ${visible}
+  `;
+}
+
+function campusNoticeRows(scope: FeedScope, qq?: QQFilter) {
+  const { userId, now, delivery, unreadOnly, deliveryWindow } = scope;
+  const coveredAt =
+    qq && !qq.categories.includes("changes")
+      ? Prisma.sql`NULL::timestamp`
+      : Prisma.sql`n."coveredAt"`;
+  const expiresAt = qq
+    ? Prisma.sql`CASE
+        WHEN n.kind = 'weather_daily'
+          THEN least(n."expiresAt", n."startsAt" + interval '15 minutes')
+        WHEN n.kind IN ('weather_rain_start', 'weather_rain_stop')
+          THEN least(n."expiresAt", n."createdAt" + ${deliveryHistory})
+        ELSE n."expiresAt"
+      END`
+    : Prisma.sql`n."expiresAt"`;
+  const visible = delivery
+    ? Prisma.sql`(n."cursorId" IS NULL OR EXISTS (
+        SELECT 1 FROM "NotificationCursor" c
+        WHERE c."userId" = ${userId} AND c.id = n."cursorId"
+      ))`
+    : visibleCampus(userId);
+  // QQ needs the stable school exam ID to recognize receipts after a row rebuild.
+  return Prisma.sql`
+    SELECT
+      'campus:' || n.id, n.kind, n.title, n.body, n."bodyEn", n.href, NULL, NULL,
+      n."sourceId", n."startsAt", n."endsAt", n.location, n."roomCode",
+      ${coveredAt}, n."createdAt", n."readAt", ${expiresAt},
+      CASE WHEN n.kind = 'exam_start' THEN split_part(n."dedupeKey", ':', 2) END
+    FROM "CampusNotification" n
+    WHERE n."userId" = ${userId} AND ${activeNotice(now)}
+      ${unreadOnly}
+      ${deliveryWindow}
+      ${qq ? qqCategoryFilter(qq, now) : Prisma.empty}
+      AND ${visible}
+  `;
+}
+
 async function readFeed(
   tx: Prisma.TransactionClient,
   userId: string,
@@ -376,75 +467,37 @@ async function readFeed(
   const pagination = normalizePagination(input);
   const unread = Boolean(input.unread || input.delivery);
   const deliveryWindow = input.delivery
-    ? Prisma.sql`AND (n."expiresAt" IS NOT NULL OR n."createdAt">${now}::timestamp-interval '24 hours')`
+    ? Prisma.sql`AND (n."expiresAt" IS NOT NULL OR n."createdAt" > ${now}::timestamp - interval '24 hours')`
     : Prisma.empty;
   const young = qq
     ? Prisma.sql`${qq.categories.includes("young")}`
     : input.delivery
       ? Prisma.sql`true`
       : inboxAllows(userId, Prisma.sql`'young'`);
-  const since = qq?.categories.includes("changes") ? qq.changesSince : null;
-  const categories = qq
-    ? Prisma.sql`AND (
-      (n.kind='weather_daily' AND n.id=${qq.dailyNoticeId}
-        AND n."startsAt">${now}::timestamp-interval '15 minutes')
-      OR (n.kind IN ('weather_rain_start','weather_rain_stop') AND n.id=${qq.rainNoticeId}
-        AND n."createdAt">${now}::timestamp-${deliveryHistory})
-      OR (${campusCategory}=ANY(${qq.categories}::text[])
-      ${since ? Prisma.sql`AND (${campusCategory}<>'changes' OR n."createdAt">${new Date(since)})` : Prisma.empty}
-      ${since && qq.applyCoverage ? Prisma.sql`AND (n."coveredAt" IS NULL OR n."coveredAt"<=${new Date(since)})` : Prisma.empty}))`
-    : Prisma.empty;
+  const unreadOnly = unread ? Prisma.sql`AND n."readAt" IS NULL` : Prisma.empty;
+  const delivery = Boolean(input.delivery);
+  const scope = { userId, now, delivery, unreadOnly, deliveryWindow };
+  const campus = campusNoticeRows(scope, qq);
   const personal = input.includePersonal
-    ? Prisma.sql`
-    UNION ALL
-    SELECT 'reminder:'||n.id,'recurring',n.text,'管理周期提醒','Manage recurring reminders',
-      '/workspace/reminders',NULL,NULL,n."reminderId"::text,n."createdAt",NULL,NULL,NULL,NULL,
-      n."createdAt",n."readAt",n."createdAt"+${input.delivery ? deliveryHistory : inboxHistory},NULL
-    FROM "WorkspaceReminderOccurrence" n
-    ${input.delivery ? Prisma.sql`JOIN "WorkspaceReminder" r ON r.id=n."reminderId" AND r."userId"=n."userId"` : Prisma.empty}
-    WHERE n."userId"=${userId}
-      ${unread ? Prisma.sql`AND n."readAt" IS NULL` : Prisma.empty}
-      AND ${
-        input.delivery
-          ? Prisma.sql`n.version=r.version AND NOT r.paused AND n."createdAt"<=${now}
-              AND n."createdAt">${now}::timestamp-${deliveryHistory}`
-          : visibleOccurrence(userId, now)
-      }
-  `
+    ? personalReminderRows(scope)
     : Prisma.empty;
-  // reminderKey records the stable school exam ID at creation. The QQ
-  // adapter needs it to recognize pre-inbox receipts after a row rebuild.
+  const keywords =
+    input.includeKeywords && !delivery && !qq
+      ? keywordFeedSql(userId, now, unread)
+      : Prisma.empty;
   const feed = Prisma.sql`
-      SELECT id,kind,title,body,NULL::text AS "bodyEn",NULL::text AS href,"youngId","organizerId",
-        NULL::text AS "sourceId",NULL::timestamp AS "startsAt",NULL::timestamp AS "endsAt",
-        NULL::text AS location,NULL::text AS "roomCode",NULL::timestamp AS "coveredAt",
-        "createdAt","readAt","expiresAt",NULL::text AS "examJwId"
-      FROM public.visible_young_notifications(${now}::timestamp, ${unread}) n
-      WHERE ${young} ${deliveryWindow}
-      UNION ALL
-      SELECT 'campus:'||n.id,n.kind,n.title,n.body,n."bodyEn",n.href,NULL,NULL,n."sourceId",
-        n."startsAt",n."endsAt",n.location,n."roomCode",${qq && !qq.categories.includes("changes") ? Prisma.sql`NULL::timestamp` : Prisma.sql`n."coveredAt"`},n."createdAt",n."readAt",
-        ${
-          qq
-            ? Prisma.sql`CASE
-          WHEN n.kind='weather_daily' THEN least(n."expiresAt", n."startsAt"+interval '15 minutes')
-          WHEN n.kind IN ('weather_rain_start','weather_rain_stop') THEN least(n."expiresAt", n."createdAt"+${deliveryHistory})
-          ELSE n."expiresAt" END`
-            : Prisma.sql`n."expiresAt"`
-        },
-        CASE WHEN n.kind='exam_start' THEN split_part(n."dedupeKey",':',2) END
-      FROM "CampusNotification" n
-      WHERE n."userId"=${userId} AND ${activeNotice(now)}
-        ${unread ? Prisma.sql`AND n."readAt" IS NULL` : Prisma.empty}
-        ${deliveryWindow} ${categories}
-        ${
-          input.delivery
-            ? Prisma.sql`AND (n."cursorId" IS NULL OR EXISTS (
-          SELECT 1 FROM "NotificationCursor" c WHERE c."userId"=${userId} AND c.id=n."cursorId"))`
-            : Prisma.sql`AND ${visibleCampus(userId)}`
-        }
-      ${personal}
-      ${input.includeKeywords && !input.delivery && !qq ? keywordFeedSql(userId, now, unread) : Prisma.empty}
+    SELECT
+      id, kind, title, body, NULL::text AS "bodyEn", NULL::text AS href,
+      "youngId", "organizerId", NULL::text AS "sourceId",
+      NULL::timestamp AS "startsAt", NULL::timestamp AS "endsAt",
+      NULL::text AS location, NULL::text AS "roomCode", NULL::timestamp AS "coveredAt",
+      "createdAt", "readAt", "expiresAt", NULL::text AS "examJwId"
+    FROM public.visible_young_notifications(${now}::timestamp, ${unread}) n
+    WHERE ${young} ${deliveryWindow}
+    UNION ALL
+    ${campus}
+    ${personal}
+    ${keywords}
   `;
   const orderBy = Prisma.sql`p."createdAt" DESC, p.id DESC`;
   // A receipt can commit while the list is open. Count unread rows in

@@ -133,9 +133,10 @@ export async function loadCommentReplyWindow(
       `
     : Prisma.empty;
 
-  countCommentStageQuery(counter);
-  const rows = await client.$queryRaw<CommentReplyWindowRow[]>(Prisma.sql`
-    WITH RECURSIVE reply_window AS (
+  // The extra reply determines whether there is a next page. Only displayed
+  // replies and the focused comment seed the ancestor walk.
+  const page = Prisma.sql`
+    reply_window AS (
       SELECT
         candidates."id",
         candidates."parentId",
@@ -158,18 +159,20 @@ export async function loadCommentReplyWindow(
         ORDER BY child."createdAt" ASC, child."id" ASC
         LIMIT ${pageSize + 1}
       ) AS candidates
-    )
-    , selected_replies AS (
+    ),
+    selected_replies AS (
       SELECT "id", "parentId", "rootId", "createdAt", "rowNumber"
       FROM reply_window
       WHERE "rowNumber" <= ${pageSize + 1}
-    )
-    , selected_page AS (
+    ),
+    selected_page AS (
       SELECT "id", "parentId", "rootId", "createdAt"
       FROM selected_replies
       WHERE "rowNumber" <= ${pageSize}
     )
-    , focus_comment AS (
+  `;
+  const parents = Prisma.sql`
+    focus_comment AS (
       SELECT
         child."id",
         child."parentId",
@@ -179,15 +182,15 @@ export async function loadCommentReplyWindow(
       FROM "Comment" AS child
       WHERE child."id" = ${focusId}
         AND child."rootId" = ${rootId}
-    )
-    , ancestry_seed AS (
+    ),
+    ancestry_seed AS (
       SELECT "id", "parentId", "rootId", "createdAt"
       FROM selected_page
       UNION
       SELECT "id", "parentId", "rootId", "createdAt"
       FROM focus_comment
-    )
-    , ancestry AS (
+    ),
+    ancestry AS (
       SELECT "id", "parentId", "rootId", "createdAt", 0 AS "depth"
       FROM ancestry_seed
       UNION ALL
@@ -196,7 +199,14 @@ export async function loadCommentReplyWindow(
       JOIN ancestry ON ancestry."parentId" = parent."id"
       WHERE ancestry."depth" < ${COMMENT_REPLY_MAX_ANCESTRY_DEPTH}
     )
-    , bounded_rows AS (
+  `;
+
+  countCommentStageQuery(counter);
+  const rows = await client.$queryRaw<CommentReplyWindowRow[]>(Prisma.sql`
+    WITH RECURSIVE
+    ${page},
+    ${parents},
+    bounded_rows AS (
       SELECT "id", "parentId", "rootId", "createdAt", "rowNumber"
       FROM selected_replies
       UNION
