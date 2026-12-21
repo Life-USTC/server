@@ -50,6 +50,13 @@ requirements:
       does not identify the student's year.
     - A previous scholarship cited as a credential in a job posting does not establish a 奖学金 topic.
       Keep unrelated literal matches and independent calls for scholarship applications in the same text.
+    - An explicit event invitation such as 科技活动周邀请函 is a notice across sources, including
+      title-only reprints. A story about receiving an invitation, a recap or writing advice stays
+      news. Correcting older classifications does not create alerts for a later subscriber.
+    - A call for submissions or an admission procedure with application instructions is a notice.
+      Treat a talk with a date and venue as an invitation when scheduled on or after the Shanghai
+      publication day. Other activities also need a participation or planning cue. A recap, a
+      past date or a venue placeholder alone does not establish an invitation.
     - The optional keyword filter matches one normalized topic or literal phrase in the title, summary
       and opening text. It composes with type, query, source, organization level, pagination and folding.
     - Lists and details expose topics only for the current public revision. Hidden and withdrawn rows

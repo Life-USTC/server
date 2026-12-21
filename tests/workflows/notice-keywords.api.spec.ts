@@ -194,13 +194,28 @@ test("classification, topic history and subscriptions follow the current public 
       [guide.revisionId],
     );
 
-    // Force the real scheduler across a page boundary. One revision is
-    // already ahead of this Worker and another has been withdrawn.
+    // Place v2 invitations on both sides of the scheduler's page boundary.
+    // Two talks published at Shanghai midnight straddle that calendar day.
+    // Leave unrelated v2 analyses, a future analysis and a withdrawal alone.
     await db.query(
       `WITH publications AS (
-        INSERT INTO "Publication"(id,"sourceId","canonicalUrl",title,"publicationType","updatedAt")
-        SELECT $1::text||'-'||n, $1, 'https://notice.example/'||n, '历史报道', 'news', now()
-        FROM generate_series(1,403) n RETURNING id
+        INSERT INTO "Publication"(id,"sourceId","canonicalUrl",title,summary,"publishedAt","publicationType","updatedAt")
+        SELECT $1::text||'-'||n, $1, 'https://notice.example/'||n,
+          CASE WHEN n IN (1,8,9,10) THEN '高新校区科技活动周邀 请 函'
+            WHEN n IN (11,12) THEN '青年讲坛'
+            WHEN n=13 THEN '摄影大赛征 稿开启'
+            WHEN n=14 THEN '推免生接收办 法'
+            WHEN n=15 THEN '研讨班系列讲座'
+            WHEN n=16 THEN '值年返校活动明 日 开启'
+            WHEN n=7 THEN '暑期调研活动报名' ELSE '历史报道' END,
+          CASE WHEN n=7 THEN '获得国家奖学金者优先'
+            WHEN n=11 THEN '报告时间：5月1日 报告地点：学术厅'
+            WHEN n=12 THEN '报告时间：4月30日 报告地点：学术厅'
+            WHEN n=14 THEN '申请材料见附件'
+            WHEN n=15 THEN 'Speaker: Li Time: 5月2日 Room: 1301' END,
+          TIMESTAMP '2026-04-30 16:00:00',
+          CASE WHEN n IN (7,8) THEN 'notice' ELSE 'news' END::"PublicationType", now()
+        FROM generate_series(1,406) n RETURNING id
       )
       INSERT INTO "PublicationRevision"(id,"publicationId","revisionHash","observedAt","publicationType","isTombstone")
       SELECT id,id,repeat('b',64),now(),'news',id=$1||'-2' FROM publications`,
@@ -212,8 +227,17 @@ test("classification, topic history and subscriptions follow the current public 
     );
     await db.query(
       `INSERT INTO "PublicationAnalysis"("revisionId",version,topics,"keywordText")
-       VALUES ($1,$2,'{}','future')`,
-      [`${copySource}-1`, removed.version + 1],
+       VALUES ($1||'-1',$2,'{}','future'), ($1||'-9',2,'{高新校区}','高新校区科技活动周邀 请 函'),
+         ($1||'-11',2,'{}','青年讲坛\n报告时间:5月1日 报告地点:学术厅'),
+         ($1||'-12',2,'{}','青年讲坛\n报告时间:4月30日 报告地点:学术厅'),
+         ($1||'-13',2,'{}','摄影大赛征 稿开启'),
+         ($1||'-14',2,'{推免}','推免生接收办 法\n申请材料见附件'),
+         ($1||'-15',2,'{}','研讨班系列讲座\nspeaker: li time: 5月2日 room: 1301'),
+         ($1||'-16',2,'{}','值年返校活动明 日 开启'),
+         ($1||'-7',2,'{奖学金}','暑期调研活动报名\n获得国家奖学金者优先'),
+         ($1||'-10',2,'{高新校区}','高新校区科技活动周邀 请 函'),
+         ($1||'-8',2,'{高新校区}','高新校区科技活动周邀 请 函'), ($1||'-100',2,'{}','历史报道')`,
+      [copySource, removed.version + 1],
     );
 
     for (const keyword of [
@@ -246,14 +270,27 @@ test("classification, topic history and subscriptions follow the current public 
       );
       await expect(recovered).toBeOK();
       const archive = await db.query(
-        `SELECT a.version, count(*)::int AS revisions, min(p.id) AS id
+        `SELECT a.version, count(*)::int AS revisions, min(p.id) AS id,
+           count(*) FILTER (WHERE p."publicationType"='notice')::int AS notices,
+           count(*) FILTER (WHERE '奖学金'=ANY(a.topics))::int AS scholarships
          FROM "Publication" p LEFT JOIN "PublicationAnalysis" a ON a."revisionId"=p."currentRevisionId"
          WHERE p."sourceId"=$1 GROUP BY a.version ORDER BY a.version`,
         [copySource],
       );
       expect(archive.rows).toMatchObject([
-        { version: removed.version, revisions: 401 },
-        { version: removed.version + 1, revisions: 1, id: `${copySource}-1` },
+        { version: 2, revisions: 2, notices: 1 },
+        {
+          version: removed.version,
+          revisions: 402,
+          notices: 8,
+          scholarships: 0,
+        },
+        {
+          version: removed.version + 1,
+          revisions: 1,
+          id: `${copySource}-1`,
+          notices: 0,
+        },
         { version: null, revisions: 1, id: `${copySource}-2` },
       ]);
       expect(await recovered.json()).toMatchObject({
@@ -530,10 +567,36 @@ test("instruction and award alerts exclude reports and incidental credentials", 
     const credits = "春季学期本科生竞赛成果申报及成绩选择";
     const countdown = "高新校区体育节报名倒计时";
     const feature = "中科大一学生在比赛中获佳绩";
+    const invitation = "中国科学技术大学2026年科技活动周邀请函";
+    const ceremony = "邀请函｜本科生毕业典礼";
+    const direct = "您收到一封高新校区讲坛的邀请函，请注意查收";
+    const jobFair = "校园招聘会邀请函（高新校区专场）";
+    const visit = "暑期调研活动邀请函";
+    const received = "我校学子收到国际学术会议邀请函";
+    const writing = "如何撰写英文会议邀请函";
+    const review = "活动回顾｜高新校区暑期开放日邀请函";
+    const submission = "高新校区摄影大赛征稿开启！";
+    const admission = "接收外校推荐免试硕士生办法";
+    const paper = "青年讲坛｜催化剂设计";
+    const sharing = "选调生经验分享会";
+    const past = "春季学术沙龙";
+    const recapTalk = "讲座回顾｜开放科学";
+    const missing = "报告场地咨询";
+    const unknown = "交流活动一览";
+    const invalid = "科学交流日";
+    const placeholder = "报告场地登记";
+    const minutes = "讨论组纪要";
+    const record = "工作坊记录";
+    const seminar = "偏微分方程系列报告";
+    const returning = "值年返校活动明日开启！";
+    const agenda = "课题组日程记录";
+    const late = "代数研讨班";
+    const summary = "报告时间：2026年5月6日，报告地点：东校区学术厅";
+    const day = "2026-05-01";
     const items = [
       [exam, "考试期间西校区增开校车，请考生按时到达考场。"],
       [award, "研究生专项奖学金评选工作现已启动。"],
-      [call, "请填写以往奖学金获奖情况。曾获校级荣誉者可申请奖学金。"],
+      [call, "获得校级奖学金者优先。曾获校级荣誉者可申请奖学金。"],
       [report, "学校增开了校车，为考生提供出行保障。"],
       [
         credentials,
@@ -549,14 +612,58 @@ test("instruction and award alerts exclude reports and incidental credentials", 
       [credits, ""],
       [countdown, ""],
       [feature, "他曾在大二年级担任班长。"],
-    ].map(([title, summary], index) => ({
+      [invitation, "欢迎到东校区和高新校区参观。"],
+      [ceremony, ""],
+      [direct, ""],
+      [jobFair, ""],
+      [visit, "获得国家奖学金、优秀毕业生等奖学金及荣誉称号者优先。"],
+      [received, "我校本科生在国际会议上展示了研究成果。"],
+      [writing, ""],
+      [review, ""],
+      [submission, ""],
+      [admission, "一、申请条件 二、申请材料", day],
+      // A speaker biography may list research results in a genuine invitation.
+      [
+        paper,
+        summary,
+        day,
+        "报告时间：2026-05-01\n报告地点：高新校区会议室\n报告人简介：讲授物理化学，研究成果发表在多家期刊。",
+      ],
+      [
+        sharing,
+        "学院拟举办就业分享会。活动时间\n5月16日14:00\n活动地点\n读者服务中心",
+        day,
+      ],
+      [
+        past,
+        summary,
+        "2026-04-30T16:00:00Z",
+        "报告时间：4月30日 报告地点：学术厅",
+      ],
+      [recapTalk, "讲座时间：5月1日，讲座地点：图书馆", day],
+      [missing, "报告时间：5月6日 联系地点：办公室", day],
+      [unknown, summary, null],
+      [invalid, "讲座时间：2月30日，讲座地点：东校区", "2026-02-01"],
+      [placeholder, "报告时间：5月6日，报告地点：待定", day],
+      [minutes, "会议时间：5月1日 会议地点：学术厅", day],
+      [record, "活动时间：5月1日 活动地点：礼堂", day],
+      [
+        seminar,
+        "Speaker：Li\nTime: 2026年5月3日 15:00\nRoom: 东区管理科研楼",
+        day,
+      ],
+      [returning, "校友大会直播入口见下方。", day],
+      [agenda, "Title: Staff meeting Time: 5月3日 14:00 Room: 1418", day],
+      [late, "Speaker: Wu Time: 4月30日 15:00 Room: 1418", day],
+    ].map(([title, summary, publishedAt = observedAt, bodyText], index) => ({
       sourceId,
       title,
       summary,
+      bodyText,
       canonicalUrl: `https://${host}/${clientRunId}/${index}`,
       revisionHash: (index + 1).toString(16).padStart(64, "0"),
       observedAt,
-      publishedAt: observedAt,
+      publishedAt,
       publicationType: "news",
     }));
     await expect(
@@ -574,7 +681,28 @@ test("instruction and award alerts exclude reports and incidental credentials", 
       }),
     ).toBeOK();
     for (const [filters, titles] of [
-      [{ type: "news" }, [report, recap, advice, feature]],
+      [
+        { type: "news" },
+        [
+          report,
+          recap,
+          advice,
+          feature,
+          received,
+          writing,
+          review,
+          past,
+          recapTalk,
+          missing,
+          unknown,
+          invalid,
+          placeholder,
+          minutes,
+          record,
+          agenda,
+          late,
+        ],
+      ],
       [
         { type: "notice" },
         [
@@ -589,14 +717,25 @@ test("instruction and award alerts exclude reports and incidental credentials", 
           summer,
           credits,
           countdown,
+          invitation,
+          ceremony,
+          direct,
+          jobFair,
+          visit,
+          submission,
+          admission,
+          paper,
+          sharing,
+          seminar,
+          returning,
         ],
       ],
-      [{ keyword: "本科生" }, [summer, credits]],
+      [{ keyword: "本科生" }, [summer, credits, ceremony, received]],
       [{ keyword: "奖学金" }, [award, call, abbreviated]],
-      [{ keyword: "国家奖学金" }, [credentials]],
+      [{ keyword: "国家奖学金" }, [credentials, visit]],
     ] as const) {
       const list = await request.get("/api/publications", {
-        params: { source: sourceId, ...filters },
+        params: { source: sourceId, pageSize: 50, ...filters },
       });
       await expect(list).toBeOK();
       const actual = (await list.json()).data.map(
@@ -610,7 +749,20 @@ test("instruction and award alerts exclude reports and incidental credentials", 
       .filter((row: { kind: string }) => row.kind === "keyword_notice")
       .map((row: { title: string }) => row.title);
     expect(alerts.sort()).toEqual(
-      [exam, award, call, abbreviated, summer, credits, countdown].sort(),
+      [
+        exam,
+        award,
+        call,
+        abbreviated,
+        summer,
+        credits,
+        countdown,
+        invitation,
+        ceremony,
+        direct,
+        jobFair,
+        submission,
+      ].sort(),
     );
   } finally {
     await db.query(

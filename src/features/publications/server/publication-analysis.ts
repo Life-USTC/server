@@ -1,8 +1,11 @@
+import { parseDateInput } from "@/lib/time/parse-date-input";
+import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 import {
   type NoticeTopic,
   normalizeNoticeText,
   noticeTopics,
 } from "../lib/notice-topics";
+import { parsePublicationDateInput } from "../lib/publication-date";
 import {
   articleText,
   NEWS_THRESHOLD,
@@ -12,7 +15,7 @@ import {
 import weights from "./notice-weights.json";
 
 // Increment for either a vocabulary or a model change.
-export const PUBLICATION_ANALYSIS_VERSION = 2;
+export const PUBLICATION_ANALYSIS_VERSION = 3;
 
 const signals: Record<NoticeTopic, RegExp> = {
   校车: /校车(?!辆|位|库|牌|道|队(?:院内|室外|办公|旧址))|(?<!末|客运)班车|通勤车|校园巴士(?!广场)|校区间巴士|摆渡车/u,
@@ -46,8 +49,33 @@ export type Article = {
   title: string;
   summary?: string | null;
   bodyText?: string | null;
+  publishedAt?: Date | string | null;
   publicationType: "news" | "notice" | "other";
 };
+
+function isEventInvitation(title: string) {
+  if (
+    !title.includes("邀请函") ||
+    /回顾|纪实|侧记|报道|如何|撰写|模板|范文/u.test(title)
+  )
+    return false;
+  // A direct address can say “您收到一封邀请函，请查收”. A report
+  // that someone received an invitation is not itself an invitation.
+  if (
+    /[你您]有一[份封].{0,40}邀请函|邀请函(?:已送达|(?:到了)?(?:,?请.{0,3}|亟?待)[查签]收)/u.test(
+      title,
+    )
+  )
+    return true;
+  if (/收到|接到|获(?!奖)|(?<!向你|向您)发出/u.test(title)) return false;
+  return (
+    /^(?:邀请函[|:]|【邀请函】)/u.test(title) ||
+    (/邀请函(?:$|[!(。】|]|来啦|吧$)/u.test(title) &&
+      /会|活动|开放日|毕业|典礼|论坛|讲[座堂坛]|校庆|校友|双选|周邀请函|[比球竞大参]赛|[夏冬]令营|沙龙|展览|画展/u.test(
+        title,
+      ))
+  );
+}
 
 function isInstructionTitle(title: string) {
   if (/发布会|回顾|纪实|举行|举办了|召开|落幕/u.test(title)) return false;
@@ -67,7 +95,99 @@ function isInstructionTitle(title: string) {
   return /奖评选启动(?:$|[-(])|欢迎.{0,12}申请.{0,12}奖助?学金$/u.test(title);
 }
 
-function classify(title: string, text: string, original: "notice" | "news") {
+function isOpenCall(title: string, text: string) {
+  if (
+    /回顾|模板|撰写|解读|纪实|侧记|报道|获奖|揭晓|圆满|落幕|结束|闭幕|已截止|公布招生办法/u.test(
+      title,
+    )
+  )
+    return false;
+  return (
+    /(?:活动|讲座|讲堂|典礼|聚会|[午晚]餐会|论坛|开放日)[”」』】]?明日(?:开启|开幕|开始|举办|举行)/u.test(
+      title,
+    ) ||
+    /征稿(?:启事|函|(?:正式|火热|即将)?(?:开启|开始|启动|截止|进行中))/u.test(
+      title,
+    ) ||
+    (/(?:推免|推荐免试|招生).{0,20}办法$/u.test(title) &&
+      /申请条件|申请材料|报名条件|申请程序|报名方式/u.test(text))
+  );
+}
+
+function withoutAddresses(text: string) {
+  return text.replace(
+    /(?:联系地址|通讯地址|办公地点|办公地址|单位地址|来信地址|邮寄地址)\s*[:：][^\n。；;]*/gu,
+    "",
+  );
+}
+
+function isScheduledEvent(article: Article, title: string, lead: string) {
+  const { publishedAt } = article;
+  if (!publishedAt || (!lead.includes("时间") && !/\btime:/iu.test(lead)))
+    return false;
+  // Some sources reuse a previous speaker's abstract. Pair both fields
+  // within the body, falling back to the summary only for a missing body.
+  const text = withoutAddresses(
+    articleText({ ...article, summary: null }).text.trim() || lead,
+  );
+  const schedule =
+    /(报告时间|讲座时间|活动时间|\btime:)[\s:】-]*(?:(\d{4})[年./-]\s*)?(\d{1,2})\s*([月./-])\s*(\d{1,2})(?!\d)/iu.exec(
+      text,
+    );
+  if (!schedule) return false;
+  const [, kind, year, month, separator, day] = schedule;
+  if (!year && separator !== "月") return false;
+  // Generic Time and Room fields need evidence of a talk.
+  const english = kind.endsWith(":");
+  if (
+    english &&
+    !/\bspeaker:\s*\S/iu.test(text) &&
+    !(
+      /\btitle:\s*\S/iu.test(text) &&
+      (/报告|讲座|研讨班/u.test(title) || /\babstract:/iu.test(text))
+    )
+  )
+    return false;
+  const location = english ? /\broom:/iu : kind.replace("时间", "地点");
+  const venue = text.split(location, 2)[1]?.replace(/^[\s:】-]+/u, "");
+  if (
+    !venue ||
+    !/^[\p{L}\d]{2}/u.test(venue) ||
+    /^(?:待定|另行|待通知|未定|TBD|报告人|报告时间|活动时间|讲座时间|主持人|主办)/iu.test(
+      venue,
+    )
+  )
+    return false;
+  if (
+    kind === "活动时间" &&
+    !/拟举办|将举办|将于|定于|诚邀|欢迎|报名|邀请|预告|招募|等你|邀你|不见不散|参加方式|参与方式/u.test(
+      `${title}\n${text}`,
+    )
+  )
+    return false;
+  if (
+    /总结|回放|回顾|纪实|侧记|纪要|报道|举行|举办了|成功举办|圆满|落幕|召开|揭晓|获奖|收官|闭幕|模板|撰写/u.test(
+      title,
+    ) ||
+    /举办了|举行了|召开了|圆满(?:落幕|结束)|成功举办/u.test(text)
+  )
+    return false;
+  // Replay the decision as of publication, even years later.
+  const stamp =
+    publishedAt instanceof Date
+      ? publishedAt
+      : parsePublicationDateInput(publishedAt);
+  if (!stamp) return false;
+  const published = formatShanghaiDate(stamp);
+  const event = [
+    year || published.slice(0, 4),
+    month.padStart(2, "0"),
+    day.padStart(2, "0"),
+  ].join("-");
+  return event >= published && !!parseDateInput(event);
+}
+
+function classify(article: Article, title: string, text: string) {
   // A weekly round-up may itself quote several actionable headlines.
   if (/一周要闻|新闻集锦|一周新闻/u.test(title)) return "news";
   if (
@@ -77,7 +197,10 @@ function classify(title: string, text: string, original: "notice" | "news") {
     return "news";
   // Protect explicit calls to action, even in a WeChat post with no body.
   if (
-    (isInstructionTitle(title) ||
+    (isEventInvitation(title) ||
+      isInstructionTitle(title) ||
+      isOpenCall(title, text) ||
+      isScheduledEvent(article, title, text) ||
       /通知(?!书|荣获)|通告|公示|公告|招生简章|时刻表|值班表|开放安排/u.test(
         title,
       ) ||
@@ -127,7 +250,7 @@ function classify(title: string, text: string, original: "notice" | "news") {
       ))
   )
     return "notice";
-  return original;
+  return article.publicationType;
 }
 
 // A CV or funding acknowledgement can mention a scholarship in an unrelated
@@ -149,11 +272,18 @@ function relevantMention(topic: NoticeTopic, title: string, lead: string) {
     if (name && lead.includes(`${name}学金`)) return true;
     // Past awards can be credentials for an unrelated application. Remove
     // only that mention, keeping independent calls and literal keyword text.
-    const context = lead.replace(
-      /(?:曾经?|以往|上次)(?:多次)?(?:荣获|获(?:得|评)?)[^。,;!?\n]{0,14}?(?:奖助?学金|郭奖)|奖助?学金(?:的)?获奖(?:情况|记录|经历)/gu,
-      // Keep calls such as “曾获校级荣誉者可申请奖学金”.
-      (phrase) => (/申请|申报|评选/u.test(phrase) ? phrase : "。"),
-    );
+    // Keep calls such as “曾获校级荣誉者可申请奖学金”.
+    const omitCredential = (phrase: string) =>
+      /申请|申报|评选/u.test(phrase) ? phrase : "。";
+    const context = lead
+      .replace(
+        /(?:曾经?|以往|上次)(?:多次)?(?:荣获|获(?:得|评)?)[^。,;!?\n]{0,14}?(?:奖助?学金|郭奖)|奖助?学金(?:的)?获奖(?:情况|记录|经历)/gu,
+        omitCredential,
+      )
+      .replace(
+        /(?:荣获|获得|获评)[^。,;!?\n]{0,14}?(?:奖助?学金|郭奖)[^。,;!?\n]{0,40}?(?:者|同学|学生)优先/gu,
+        omitCredential,
+      );
     return /(?:申报|申请|评选|评审|遴选|初评|发放|推荐|获评|获得|荣获|公示|颁发|颁奖)[^。；;\n]{0,28}(?:奖助?学金|郭奖)|(?:奖助?学金|郭奖|国奖)[^。；;\n]{0,22}(?:申报|申请|评选|评审|遴选|初评|发放|推荐|公示|名单|名额|获奖者|颁奖|评定|候选人)/u.test(
       context,
     );
@@ -178,15 +308,12 @@ export function analyzePublication(article: Article) {
 
   const { title, text } = articleText(article);
   // Ignore addresses in signature blocks. A venue in the instructions counts.
-  const lead = text.replace(
-    /(?:联系地址|通讯地址|办公地点|办公地址|单位地址|来信地址|邮寄地址)\s*[:：][^\n。；;]*/gu,
-    "",
-  );
+  const lead = withoutAddresses(text);
   for (const topic of noticeTopics) {
     if (signals[topic].test(title) || relevantMention(topic, title, lead))
       topics.push(topic);
   }
-  const effective = classify(title, text, publicationType);
+  const effective = classify(article, title, text);
   const keywordText = [article.title, ...lead.split("\n")]
     .map(normalizeNoticeText)
     .join("\n");

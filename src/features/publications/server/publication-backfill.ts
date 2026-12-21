@@ -55,6 +55,23 @@ export async function writePublicationAnalysis(
   return result.processed;
 }
 
+// Revisit possible eligibility clauses, scheduled events and calls for
+// participation. Keep the lead filter independent of p so the sweep can
+// hash revision IDs without keywordText. Title words can contain spaces.
+// Future versions default to a full refresh.
+function analysisIsCurrent(version: number) {
+  return version === 3
+    ? Prisma.sql`a.version>=2
+        AND (a.version>=3 OR NOT (
+          (a.topics @> ARRAY['奖学金'] AND a."keywordText" LIKE '%优先%')
+          OR (a."keywordText" LIKE '%地点%' AND a."keywordText" LIKE ANY(ARRAY['%报告时间%','%讲座时间%','%活动时间%']))
+          OR (a."keywordText" LIKE '%time:%' AND a."keywordText" LIKE '%room:%')
+        ))
+        AND (a.version>=3 OR p."publicationType"='notice'
+          OR NOT (p."normalizedTitle" LIKE ANY(ARRAY['%邀%请%函%','%征%稿%','%办%法%','%明%日%开%','%明%日%举%'])))`
+    : Prisma.sql`a.version>=${version}`;
+}
+
 export async function backfillPublicationAnalysis(db: PrismaClient) {
   // Only a full, empty sweep may suppress work for the day. A short-lived
   // position can disappear or lag behind without losing durable progress.
@@ -67,24 +84,28 @@ export async function backfillPublicationAnalysis(db: PrismaClient) {
   let cursor = typeof hint?.before === "string" ? hint.before : undefined;
   let processed = 0;
   const end = Date.now() + 20_000;
-  const version = Prisma.sql`SELECT a.version FROM "PublicationAnalysis" a
-    WHERE a."revisionId"=p."currentRevisionId"`;
+  const current = Prisma.sql`SELECT 1 FROM "PublicationAnalysis" a
+    WHERE a."revisionId"=p."currentRevisionId"
+      AND ${analysisIsCurrent(PUBLICATION_ANALYSIS_VERSION)}`;
   for (let page = 0; page < 12 && Date.now() < end; page++) {
-    // Seek and probe a few unique revision IDs when resuming. On a full
-    // sweep, NULLS LAST on the non-null id preserves the order while
-    // avoiding a backward primary-index scan over the completed prefix.
-    const pending: Prisma.Sql = cursor
-      ? Prisma.sql`p.id<${cursor} AND coalesce((${version}),0)<${PUBLICATION_ANALYSIS_VERSION}
-          ORDER BY p.id DESC`
-      : Prisma.sql`NOT EXISTS (${version} AND a.version>=${PUBLICATION_ANALYSIS_VERSION})
-          ORDER BY p.id DESC NULLS LAST`;
+    // A cached position can point at an already completed range. Allow
+    // a hash anti-join for that first page as well as a complete sweep.
+    // NULLS LAST discourages a backward scan without changing non-null IDs'
+    // order. Within the same run, seek directly from the last full page.
+    const position: Prisma.Sql = cursor
+      ? Prisma.sql`p.id<${cursor} AND`
+      : Prisma.empty;
+    const pending: Prisma.Sql =
+      cursor && page > 0
+        ? Prisma.sql`(${current}) IS NULL ORDER BY p.id DESC`
+        : Prisma.sql`NOT EXISTS (${current}) ORDER BY p.id DESC NULLS LAST`;
     const query = Prisma.sql`
-      SELECT p.id, p."sourceId", r.id AS "revisionId", r."publicationType", p.title,
+      SELECT p.id, p."sourceId", r.id AS "revisionId", r."publicationType", p.title, p."publishedAt",
         left(p.summary,600) AS summary,left(r."bodyText",600) AS "bodyText"
       FROM "Publication" p JOIN "PublicationRevision" r ON r.id=p."currentRevisionId"
       WHERE p."deletedAt" IS NULL AND NOT r."isTombstone"
         AND p."publicationType" IN ('news','notice') AND r."publicationType" IN ('news','notice')
-        AND ${pending} LIMIT ${PAGE_SIZE}
+        AND ${position} ${pending} LIMIT ${PAGE_SIZE}
     `;
     const rows: Pending[] = await observeDatabaseOperation(
       cursor ? "publications.analysis_seek" : "publications.analysis_sweep",
