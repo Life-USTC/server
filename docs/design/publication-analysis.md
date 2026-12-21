@@ -71,7 +71,9 @@ diff -u src/features/publications/server/notice-weights.json .agent-work/notice-
 3. 在日志里查看 `publication-analysis` 的处理量和错误。任务按发布记录 ID 降序处理。满页结束时，在 `PUBLIC_CACHE` 的 `publication-analysis:complete:v<版本号>` 键中保存一小时的续查位置 `{"before":"…"}`。位置丢失或过期时，从头检查。续查区间为空时，在同一轮预算内从头复查。末页不足 400 条时清除旧位置，下一轮从头复查。只有全库检查没有待处理项时，才将这个键设为 `true`，一天后自动复查。修正规则时沿用相同流程，以更高的分析版本重新计算。
 4. 在 `database_operation_v1` 中按 `publications.analysis_sweep`（筛选候选编号，含从续查位置开始的查询）、`publications.analysis_seek`（按修订编号读取一页内容）和 `publications.analysis_apply`（分类与批量写入）区分耗时与失败阶段。候选查询通常每轮一次，续查区间为空时可能再查一次。每页最多记录一次内容查询和一次写入。耗时由 Worker 观测，包含等待连接和锁的时间。
 
-版本 5 复查版本 2 至 4 中标题依次出现「预告」「抢先知」「征集令」「招聘启事」或「对接会」各字的新闻。已有通知不需要为这次分类调整重算。缺少分析或版本低于 2 的记录仍需处理。后续版本默认复查全部旧分析。
+版本 5 复查版本 2 至 4 中标题依次出现「预告」「抢先知」或「高新专场」各字的新闻和通知。标题写「高新专场」可匹配高新校区。活动预告写「上次在东区举办的讲座广受好评」时，这段回顾不提供本次活动的地点。另有东区场次仍可命中，自定义短语仍能匹配回顾原文。
+
+还需复查标题依次出现「征集令」「招聘启事」或「对接会」各字的新闻。缺少分析或版本低于 2 的记录仍需处理。后续版本默认复查全部旧分析。
 
 版本 2 和 3 还需按版本 4 的规则复查标题依次出现「招聘」「宣讲会」「就业宣讲」「校招」「春招」「秋招」或「双选会」各字的文章，包括新闻和通知。
 
@@ -92,8 +94,10 @@ WHERE p."deletedAt" IS NULL AND NOT r."isTombstone"
   AND p."publicationType" IN ('news', 'notice')
   AND r."publicationType" IN ('news', 'notice')
   AND (coalesce(a.version, 0) < 2
+    OR (a.version IN (2, 3, 4)
+      AND p."normalizedTitle" LIKE ANY(ARRAY['%预%告%', '%抢%先%知%', '%高%新%专%场%']))
     OR (a.version IN (2, 3, 4) AND p."publicationType" = 'news'
-      AND p."normalizedTitle" LIKE ANY(ARRAY['%预%告%', '%抢%先%知%', '%征%集%令%', '%招%聘%启%事%', '%对%接%会%']))
+      AND p."normalizedTitle" LIKE ANY(ARRAY['%征%集%令%', '%招%聘%启%事%', '%对%接%会%']))
     OR (a.version IN (2, 3) AND p."normalizedTitle" LIKE ANY(
       ARRAY['%招%聘%', '%宣%讲%会%', '%就%业%宣%讲%', '%校%招%', '%春%招%', '%秋%招%', '%双%选%会%']))
     OR (a.version = 2 AND p."publicationType" = 'news'

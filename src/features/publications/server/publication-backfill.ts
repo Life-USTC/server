@@ -60,7 +60,8 @@ export async function writePublicationAnalysis(
 // Keep the v3 lead filter independent of p so the sweep can hash revision
 // IDs without keywordText. Title words can contain spaces. The v4 recruiting
 // filter covers both news and notices since service topics can change on either.
-// Only news can change in v5. Future versions default to a full refresh.
+// The v5 venue rules also apply to existing notices. Future versions
+// default to a full refresh.
 function analysisIsCurrent(version: number) {
   return version === 5
     ? Prisma.sql`a.version>=2
@@ -74,9 +75,11 @@ function analysisIsCurrent(version: number) {
         AND (a.version>=4 OR NOT (p."normalizedTitle" LIKE ANY(
           ARRAY['%招%聘%','%宣%讲%会%','%就%业%宣%讲%','%校%招%','%春%招%','%秋%招%','%双%选%会%']
         )))
-        AND (a.version>=5 OR p."publicationType"='notice' OR NOT (p."normalizedTitle" LIKE ANY(
-          ARRAY['%预%告%','%抢%先%知%','%征%集%令%','%招%聘%启%事%','%对%接%会%']
-        )))`
+        AND (a.version>=5 OR NOT (
+          p."normalizedTitle" LIKE ANY(ARRAY['%预%告%','%抢%先%知%','%高%新%专%场%'])
+          OR (p."publicationType"='news' AND p."normalizedTitle" LIKE ANY(
+            ARRAY['%征%集%令%','%招%聘%启%事%','%对%接%会%']))
+        ))`
     : Prisma.sql`a.version>=${version}`;
 }
 

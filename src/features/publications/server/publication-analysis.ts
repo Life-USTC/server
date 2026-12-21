@@ -350,6 +350,15 @@ function mentionsCampusService(topic: "校车" | "住宿", lead: string) {
 
 function relevantMention(topic: NoticeTopic, title: string, lead: string) {
   if (!signals[topic].test(lead)) return false;
+  if (topic.endsWith("校区") && isEventPreview(title)) {
+    // A preview may praise a previous session at another campus. Remove
+    // just its venue, preserving a new appearance of the same campus.
+    const current = lead.replace(
+      /(?:在|于)[^。,;!?\n]{0,12}(?:校区|园区|东区|西区)(?:举办|举行|开展)的(?=[^。,;!?\n]{0,48}(?:受到|广受|引起|获得).{0,8}(?:关注|好评|欢迎|反响))/gu,
+      "。",
+    );
+    return signals[topic].test(current);
+  }
   if (
     (topic === "校车" || topic === "住宿") &&
     /招聘|宣讲会|就业宣讲|校招|春招|秋招|双选会/u.test(title)
@@ -402,7 +411,11 @@ export function analyzePublication(article: Article) {
   // Ignore addresses in signature blocks. A venue in the instructions counts.
   const lead = withoutAddresses(text);
   for (const topic of noticeTopics) {
-    if (signals[topic].test(title) || relevantMention(topic, title, lead))
+    if (
+      signals[topic].test(title) ||
+      (topic === "高新校区" && title.includes("高新专场")) ||
+      relevantMention(topic, title, lead)
+    )
       topics.push(topic);
   }
   const effective = classify(article, title, text);
