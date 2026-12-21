@@ -17,6 +17,8 @@ test("read merged article tables and download named files from the body or attac
   const campus = `reading.ustc.edu.cn/${run}/plan.pdf`;
   const archive = `${origin}${digest(run)}.rar`;
   const archiveName = "案例参考.rar";
+  const notes = `${origin}week_03.pdf`;
+  const signup = `${origin}open_day?term=fall_26`;
   const rar = Buffer.from(`Rar!\x1a\x07\x00${run}`);
   const icon = `https://${host}/_ueditor/themes/default/images/icon_pdf.gif`;
   const photo = `${origin}icon_pdf.gif`;
@@ -101,6 +103,22 @@ test("read merged article tables and download named files from the body or attac
     "| 12月15日 | 09:00–10:30 | 教学楼 | 信息学院 | 东区 | 研究生新生培训 |",
     "",
     `[再次下载](${file}#page=2) · [镜像下载](${origin}mirror.pdf) · [新版](${other}) · [普通链接](${origin}admissions)`,
+    "",
+    `${notes.replace("_", "\\_")}。请先阅读讲义。`,
+    "",
+    `（${signup.replaceAll("_", "\\_")}），报名后请保存回执。`,
+    "",
+    `[指定地址](${origin}a%5C_b，说明) · \`${origin}x\\_y。\``,
+    "",
+    `${origin}课程（上）.pdf`,
+    "",
+    `申请入口（${origin}apply/）—帮助（${origin}help\\_desk）。`,
+    "",
+    `查看指南（**${origin}user\\_guide**），提交材料。`,
+    "",
+    `${origin}form，补充.pdf · ${origin}find?q=book，期刊`,
+    "",
+    `<${origin}literal\\_path> · ${origin}keep%5C_both%5C_values`,
     "",
     `[报名表](${origin}form "报名表.docx")`,
     "",
@@ -218,6 +236,7 @@ test("read merged article tables and download named files from the body or attac
           rawMetadata: {
             attachmentAliases: {
               [`${origin}mirror.pdf`]: digest(pdf),
+              [notes]: digest(pdf),
               [`${origin}admissions`]: digest("not in this revision"),
             },
           },
@@ -274,6 +293,7 @@ test("read merged article tables and download named files from the body or attac
   );
   const path = `/api/publications/objects/asset/${digest(pdf)}?publication=${publicationId}`;
   expect(detail.renderedBodyHtml).toContain(`href="${path}"`);
+  expect(detail.renderedBodyHtml).toContain(`href="${signup}"`);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   for (const url of [icon, photo]) {
@@ -293,6 +313,45 @@ test("read merged article tables and download named files from the body or attac
   ).toHaveCount(0);
   const table = page.getByRole("table").first();
   const article = page.locator(".publication-body");
+  const notesLine = article.locator("p").filter({ hasText: "请先阅读讲义" });
+  const notesLink = notesLine.getByRole("link");
+  await expect(notesLine).toHaveText(`${name}。请先阅读讲义。`);
+  await expect(notesLink).toHaveAttribute("download", name);
+  const signupLine = article.locator("p").filter({ hasText: "请保存回执" });
+  await expect(signupLine).toHaveText(`（${signup}），报名后请保存回执。`);
+  await expect(signupLine.getByRole("link")).toHaveText(signup);
+  await expect(article.getByRole("link", { name: "指定地址" })).toHaveAttribute(
+    "href",
+    `${origin}a%5C_b${encodeURIComponent("，说明")}`,
+  );
+  await expect(article.locator("code")).toContainText([`${origin}x\\_y。`]);
+  await expect(
+    article.getByRole("link", { name: `${origin}课程（上）.pdf` }),
+  ).toHaveAttribute("href", origin + encodeURIComponent("课程（上）.pdf"));
+  const pairLine = article.locator("p").filter({ hasText: "申请入口" });
+  await expect(pairLine).toHaveText(
+    `申请入口（${origin}apply/）—帮助（${origin}help_desk）。`,
+  );
+  await expect(pairLine.getByRole("link")).toHaveText([
+    `${origin}apply/`,
+    `${origin}help_desk`,
+  ]);
+  const guide = article.locator("p").filter({ hasText: "查看指南" });
+  await expect(guide).toHaveText(`查看指南（${origin}user_guide），提交材料。`);
+  await expect(guide.locator("strong a")).toHaveAttribute(
+    "href",
+    `${origin}user_guide`,
+  );
+  for (const [label, path] of [
+    ["form，补充.pdf", encodeURI("form，补充.pdf")],
+    ["find?q=book，期刊", encodeURI("find?q=book，期刊")],
+    ["literal\\_path", "literal%5C_path"],
+    ["keep%5C_both%5C_values", "keep%5C_both%5C_values"],
+  ]) {
+    await expect(
+      article.getByRole("link", { name: origin + label, exact: true }),
+    ).toHaveAttribute("href", origin + path);
+  }
   await expect(article.locator("p").first()).toHaveText("报考指南");
   await expect(article.locator("p").nth(1)).toHaveText("问：如何申请？");
   await expect(article.locator("p").nth(2)).toHaveText(
@@ -482,6 +541,7 @@ test("read merged article tables and download named files from the body or attac
   );
   for (const link of [
     firstFile,
+    notesLink,
     fileCell.getByRole("link"),
     table.getByRole("link", { name }),
     budget,
