@@ -283,6 +283,11 @@ requirements:
       sort order, falling back to the order of first mention. Structured attribution stays visible.
     - Bare file URLs and opaque filenames use the readable label. The detail header omits summaries that
       repeat the file list. The stored summary and Markdown remain unchanged.
+    - In generated 《文件》 and （另附文件） links, use the readable name of the matching archived
+      file when filename evidence is available. Otherwise, show the resolved file type when known.
+      Number distinct unnamed downloads of the same type in the order their placeholders appear.
+      Repeated links to the same file share a label. Preserve surrounding prose, authored labels
+      and links without a matching public attachment. Keep the stored and served filenames.
     - Missing Markdown never falls back to bodyText, and rendering raises no page errors.
     - Inline image failures preserve links, text and captions. Retrying re-requests only visible failed registered
       images, once per deliberate action. Loaded, hidden and unregistered images do not trigger the retry notice.

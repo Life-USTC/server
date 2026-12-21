@@ -4,7 +4,7 @@ import { unified } from "unified";
 import { annotatePublicationImages } from "@/features/publications/lib/publication-image-metadata";
 import { renderEmbeddedMarkdown } from "@/lib/components/markdown-preview-renderer";
 import {
-  linkPublicationAttachment,
+  linkPublicationAttachments,
   type PublicationWithAttachments,
   publicationAttachments,
 } from "./publication-attachments";
@@ -170,10 +170,7 @@ export async function presentPublicationBody(
   }
   const attachments = publicationAttachments(publication, tree);
   if (markdown && attachments.length) rememberNames(publication, attachments);
-  for (const { anchors, filename, url } of attachments) {
-    for (const anchor of anchors)
-      linkPublicationAttachment(anchor, filename, url);
-  }
+  linkPublicationAttachments(attachments);
   if (annotateImages)
     annotatePublicationImages(tree, images, publicationTextHash);
   let index = 0;

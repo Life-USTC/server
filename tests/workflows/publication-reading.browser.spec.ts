@@ -683,6 +683,31 @@ test("name legacy downloads from file metadata and article labels even with remo
       expected: `${name || `报名通知 - ${position}`}.mp4`,
     };
   });
+  const wrappedFiles = ["named", "unnamed"].map((key) => {
+    const bytes = Buffer.from(`%PDF-1.7\n${id}-wrapper-${key}`);
+    const filename = `${digest(bytes)}.pdf`;
+    return {
+      bytes,
+      kind: "asset",
+      sourceUrl: `${origin}/${filename}`,
+      filename,
+      contentType: "application/pdf",
+    };
+  });
+  const [wrappedNamed, wrappedUnnamed] = wrappedFiles;
+  const unknownBytes = Buffer.from(`\x00\xff\x00\xff${id}`, "latin1");
+  const unknownFilename = `${digest(unknownBytes)}.bin`;
+  const unknownUrl = `${origin}/${unknownFilename}`;
+  const wrappedTitle = "申请流程.pdf";
+  const wrappersMarkdown = [
+    `《[文件](${first})》`,
+    `（另附[文件](${second})）`,
+    `（另附[文件](${wrappedNamed.sourceUrl} "${wrappedTitle}")）`,
+    `（另附[文件](${wrappedUnnamed.sourceUrl})）`,
+    `和《[文件](${origin}/fujian3.pdf)》，`,
+    `还有《[文件](${wrappedUnnamed.sourceUrl})》和《[文件](${unknownUrl})》，`,
+    `请阅读[文件](${first})和《[文件](${origin}/unarchived.pdf)》。`,
+  ].join("");
   const markdown = [
     `[![](${icon})](${first})[${title}](${second})`,
     `![](${icon})[查看表格](${first})`,
@@ -692,6 +717,7 @@ test("name legacy downloads from file metadata and article labels even with remo
     ...legacy.map(({ label, sourceUrl }) => `[${label}](${sourceUrl})`),
     `[复试通知](${origin}/fujian5.pdf)`,
     ...recordings.map(({ label, sourceUrl }) => `[${label}](${sourceUrl})`),
+    wrappersMarkdown,
   ].join("\n\n");
   const data = [
     {
@@ -714,6 +740,14 @@ test("name legacy downloads from file metadata and article labels even with remo
       sourceUrl,
       bytes,
     })),
+    ...wrappedFiles,
+    {
+      bytes: unknownBytes,
+      kind: "asset",
+      sourceUrl: unknownUrl,
+      filename: unknownFilename,
+      contentType: "application/octet-stream",
+    },
   ];
   const objects = data.map(({ bytes, ...object }) => ({
     ...object,
@@ -807,9 +841,50 @@ test("name legacy downloads from file metadata and article labels even with remo
     `${icon}?preview=1`,
   );
   expect(requests).not.toContain(icon);
+  const wrappers = article.locator("p").last();
+  await expect(wrappers).toHaveText(
+    `《${title}》（另附报名表 (2).pdf）（另附${wrappedTitle}）（另附PDF 文件（1））和《PDF 文件（2）》，还有《PDF 文件（1）》和《文件》，请阅读文件和《文件》。`,
+  );
+  const wrapperLinks = wrappers.getByRole("link");
+  await expect(wrapperLinks).toHaveText([
+    title,
+    "报名表 (2).pdf",
+    wrappedTitle,
+    "PDF 文件（1）",
+    "PDF 文件（2）",
+    "PDF 文件（1）",
+    "文件",
+    "文件",
+    "文件",
+  ]);
+  await expect(wrapperLinks.nth(1)).toHaveAttribute(
+    "download",
+    "报名表 (2).pdf",
+  );
+  await expect(wrapperLinks.nth(2)).toHaveAttribute("download", wrappedTitle);
+  await expect(wrapperLinks.nth(3)).toHaveAttribute(
+    "href",
+    `/api/publications/objects/asset/${digest(wrappedUnnamed.bytes)}?publication=${publicationId}`,
+  );
+  await expect(wrapperLinks.nth(5)).toHaveAttribute(
+    "href",
+    `/api/publications/objects/asset/${digest(wrappedUnnamed.bytes)}?publication=${publicationId}`,
+  );
+  await expect(wrapperLinks.nth(6)).toHaveAttribute(
+    "href",
+    `/api/publications/objects/asset/${digest(unknownBytes)}?publication=${publicationId}`,
+  );
+  await expect(wrapperLinks.nth(7)).toHaveAttribute("download", title);
+  await expect(wrapperLinks.nth(8)).toHaveAttribute(
+    "href",
+    `${origin}/unarchived.pdf`,
+  );
+  await expect(wrapperLinks.nth(8)).not.toHaveAttribute("download");
   const detail = await request.get(`/api/publications/${publicationId}`);
   await expect(detail).toBeOK();
-  const attachments = (await detail.json()).revision.objects;
+  const { revision } = await detail.json();
+  expect(revision.bodyMarkdown).toBe(markdown);
+  const attachments = revision.objects;
   for (const { label, expected, bytes } of [...legacy, ...recordings]) {
     const url = `/api/publications/objects/asset/${digest(bytes)}?publication=${publicationId}`;
     const link = article.locator(`a[href="${url}"]`).first();
