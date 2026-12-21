@@ -15,7 +15,7 @@ import {
 import weights from "./notice-weights.json";
 
 // Increment for either a vocabulary or a model change.
-export const PUBLICATION_ANALYSIS_VERSION = 3;
+export const PUBLICATION_ANALYSIS_VERSION = 4;
 
 const signals: Record<NoticeTopic, RegExp> = {
   校车: /校车(?!辆|位|库|牌|道|队(?:院内|室外|办公|旧址))|(?<!末|客运)班车|通勤车|校园巴士(?!广场)|校区间巴士|摆渡车/u,
@@ -121,9 +121,51 @@ function withoutAddresses(text: string) {
   );
 }
 
+// Replay the decision as of publication, even years later.
+function isOnOrAfterPublication(
+  { publishedAt }: Article,
+  year: string | undefined,
+  month: string,
+  day: string,
+) {
+  if (!publishedAt) return false;
+  const stamp =
+    publishedAt instanceof Date
+      ? publishedAt
+      : parsePublicationDateInput(publishedAt);
+  if (!stamp) return false;
+  const published = formatShanghaiDate(stamp);
+  const event = [
+    year || published.slice(0, 4),
+    month.padStart(2, "0"),
+    day.padStart(2, "0"),
+  ].join("-");
+  return event >= published && !!parseDateInput(event);
+}
+
+function isRecruitingSession(article: Article, title: string) {
+  if (
+    !/招聘会|双选会|宣讲会/u.test(title) ||
+    /如何|攻略|经验分享|回顾|纪实|侧记|报道|总结|落幕|结束|举行|举办了|召开|收官/u.test(
+      title,
+    )
+  )
+    return false;
+  // Some job fairs only publish a headline, e.g. 【11月11日下午3点】.
+  const schedule =
+    /^(?:【|\[)?(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日(?:上午|下午|中午|晚上|晚|早)?(?:[01]?\d|2[0-3])(?:点(?:半|[0-5]?\d分?)?|:[0-5]\d)(?=[】\],、|!])/u.exec(
+      title,
+    );
+  if (!schedule) return false;
+  const [, year, month, day] = schedule;
+  return isOnOrAfterPublication(article, year, month, day);
+}
+
 function isScheduledEvent(article: Article, title: string, lead: string) {
-  const { publishedAt } = article;
-  if (!publishedAt || (!lead.includes("时间") && !/\btime:/iu.test(lead)))
+  if (
+    !article.publishedAt ||
+    (!lead.includes("时间") && !/\btime:/iu.test(lead))
+  )
     return false;
   // Some sources reuse a previous speaker's abstract. Pair both fields
   // within the body, falling back to the summary only for a missing body.
@@ -172,19 +214,7 @@ function isScheduledEvent(article: Article, title: string, lead: string) {
     /举办了|举行了|召开了|圆满(?:落幕|结束)|成功举办/u.test(text)
   )
     return false;
-  // Replay the decision as of publication, even years later.
-  const stamp =
-    publishedAt instanceof Date
-      ? publishedAt
-      : parsePublicationDateInput(publishedAt);
-  if (!stamp) return false;
-  const published = formatShanghaiDate(stamp);
-  const event = [
-    year || published.slice(0, 4),
-    month.padStart(2, "0"),
-    day.padStart(2, "0"),
-  ].join("-");
-  return event >= published && !!parseDateInput(event);
+  return isOnOrAfterPublication(article, year, month, day);
 }
 
 function classify(article: Article, title: string, text: string) {
@@ -200,6 +230,7 @@ function classify(article: Article, title: string, text: string) {
     (isEventInvitation(title) ||
       isInstructionTitle(title) ||
       isOpenCall(title, text) ||
+      isRecruitingSession(article, title) ||
       isScheduledEvent(article, title, text) ||
       /通知(?!书|荣获)|通告|公示|公告|招生简章|时刻表|值班表|开放安排/u.test(
         title,
@@ -253,16 +284,49 @@ function classify(article: Article, title: string, text: string) {
   return article.publicationType;
 }
 
-// A CV or funding acknowledgement can mention a scholarship in an unrelated
-// notice. In the lead, look for an application, award or payment in context.
+function mentionsCampusService(topic: "校车" | "住宿", lead: string) {
+  // A benefits list and transport to the event can occur in the same post.
+  // Keep the literal text intact for readers following a custom phrase.
+  return lead.split(/[。;!?\n]/u).some((part) => {
+    if (!signals[topic].test(part)) return false;
+    if (topic === "校车") {
+      if (
+        /校车|校园班车|校园巴士|校区间巴士|(?:学校|校方|校区|参会学生)[^,、]{0,12}(?:班车|摆渡车|通勤车)/u.test(
+          part,
+        )
+      )
+        return true;
+      if (
+        /(?:上下班(?:均)?有|免费|员工|公司(?:提供)?|通勤|接送)(?:班车|通勤车)|班车接送/u.test(
+          part,
+        )
+      )
+        return false;
+    } else {
+      if (
+        /学生宿舍|校内宿舍|(?:学校|校方|校内|参会学生)[^,、]{0,12}住宿/u.test(
+          part,
+        )
+      )
+        return true;
+      if (
+        /(?:员工|职工|单身|免费|低价|公寓式)宿舍|(?:免费|提供|包)住宿|住宿补/u.test(
+          part,
+        )
+      )
+        return false;
+    }
+    return !/福利|薪酬|薪资|[五六]险|员工[餐宿公]|餐补|带薪|年金/u.test(part);
+  });
+}
+
 function relevantMention(topic: NoticeTopic, title: string, lead: string) {
   if (!signals[topic].test(lead)) return false;
-  if (topic === "校车" && /招聘|宣讲会|校招|春招|秋招/u.test(title)) {
-    // Employer benefits in job listings often include an employee shuttle.
-    return signals[topic].test(
-      lead.replace(/(?:上下班(?:均)?有|免费|员工|通勤|接送)班车/gu, ""),
-    );
-  }
+  if (
+    (topic === "校车" || topic === "住宿") &&
+    /招聘|宣讲会|就业宣讲|校招|春招|秋招|双选会/u.test(title)
+  )
+    return mentionsCampusService(topic, lead);
   if (topic === "奖学金") {
     // The title may use the short name (院长奖评选) and the eligibility
     // clause the full name (曾获院长奖学金). These describe the same award.

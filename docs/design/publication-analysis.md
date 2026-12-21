@@ -14,6 +14,8 @@
 
 部分讲座以英文标出时间和地点。使用 `Time` 和 `Room` 时，另需 `Speaker`，或有 `Title` 并能从标题或 `Abstract` 判断是讲座。例如「值年返校活动明日开启」这样直接面向读者的活动预告，仅凭标题也可归入通知。
 
+「【11月11日下午3点】校园招聘会」在 11 月 9 日发布时归为通知。招聘会、双选会和宣讲会的标题开头需要同时给出有效日期和时间，日期按上海发布日核对。回顾、过期场次或缺少发布日期时，单凭这个时间不会改变分类。招聘正文中提到的员工班车、员工宿舍等福利不触发「校车」「住宿」订阅。同篇里学校另行安排的接送和住宿仍可命中，订阅「员工宿舍」等自定义短语也可匹配原文。
+
 其余内容由逻辑回归模型估计通知概率。达到 0.85 时归为通知。模型分数不高于 0.05 时，仍需有事后报道依据才能将原通知改为新闻。最后检查少量明确的行动提示，例如班车停运和奖学金申报。没有充分依据时保留采集类型。
 
 [主题词](../../src/features/publications/lib/notice-topics.ts)独立于分类，允许一篇文章命中多个主题。标题和开头均可提供主题，开头忽略联系地址，对奖学金要求有申请、评审或颁发等语境。按[别名](../../src/lib/api/schemas/notice-keywords.ts)归一后，已知主题查询带 GIN 索引的标签数组。其他词对同一篇文章的文本做 NFKC、大小写和空白归一化后按字面查找，百分号和下划线无特殊含义。列表的 `keyword` 可与 `type`、来源、搜索词和转载折叠组合。详情与列表都只展示当前公开版本。
@@ -67,13 +69,15 @@ diff -u src/features/publications/server/notice-weights.json .agent-work/notice-
 3. 在日志里查看 `publication-analysis` 的处理量和错误。任务按发布记录 ID 降序处理。满页结束时，在 `PUBLIC_CACHE` 的 `publication-analysis:complete:v<版本号>` 键中保存一小时的续查位置 `{"before":"…"}`。位置丢失或过期时，从头检查。续查区间为空时，在同一轮预算内从头复查。末页不足 400 条时清除旧位置，下一轮从头复查。只有全库检查没有待处理项时，才将这个键设为 `true`，一天后自动复查。修正规则时沿用相同流程，以更高的分析版本重新计算。
 4. 在 `database_operation_v1` 中按 `publications.analysis_sweep`（从头查询）、`publications.analysis_seek`（按位置续查）和 `publications.analysis_apply`（分类与批量写入）区分耗时与失败阶段。每页最多记录一次查询和一次写入。耗时由 Worker 观测，包含等待连接和锁的时间。
 
-版本 3 识别活动邀请、征稿和招生办法，并排除仅用作优先条件的奖学金经历。缺少分析或版本低于 2 的记录仍需处理。版本 2 仅复查以下候选，后续版本默认复查全部旧分析。
+版本 4 在版本 3 的基础上复查招聘信息。缺少分析或版本低于 2 的记录仍需处理。版本 2 和 3 都复查标题依次出现「招聘」「宣讲会」「就业宣讲」「校招」「春招」「秋招」或「双选会」各字的文章。后续版本默认复查全部旧分析。
+
+版本 2 还要复查以下候选，以识别活动邀请、征稿和招生办法，并排除仅用作优先条件的奖学金经历。
 
 - 新闻标题依次出现「邀请函」「征稿」「办法」「明日开」或「明日举」各字，兼顾「邀 请 函」等写法。
 - 匹配文本含「地点」及「报告时间」「讲座时间」「活动时间」之一，或同时含 `time:` 和 `room:`。
 - 已有「奖学金」主题，匹配文本中含「优先」。
 
-需要核对进度时，可用具有相应读取权限的连接统计待处理的当前修订。下例针对版本 3。
+需要核对进度时，可用具有相应读取权限的连接统计待处理的当前修订。下例针对版本 4。
 
 ```sql
 SELECT count(*) AS pending
@@ -84,6 +88,8 @@ WHERE p."deletedAt" IS NULL AND NOT r."isTombstone"
   AND p."publicationType" IN ('news', 'notice')
   AND r."publicationType" IN ('news', 'notice')
   AND (coalesce(a.version, 0) < 2
+    OR (a.version IN (2, 3) AND p."normalizedTitle" LIKE ANY(
+      ARRAY['%招%聘%', '%宣%讲%会%', '%就%业%宣%讲%', '%校%招%', '%春%招%', '%秋%招%', '%双%选%会%']))
     OR (a.version = 2 AND p."publicationType" = 'news'
       AND p."normalizedTitle" LIKE ANY(ARRAY['%邀%请%函%', '%征%稿%', '%办%法%', '%明%日%开%', '%明%日%举%']))
     OR (a.version = 2 AND a."keywordText" LIKE '%time:%' AND a."keywordText" LIKE '%room:%')
