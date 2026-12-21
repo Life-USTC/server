@@ -235,6 +235,9 @@ requirements:
     - Bare HTTP and HTTPS addresses use literal underscores when the crawler escaped them. Keep Chinese
       sentence punctuation and following prose outside unambiguous addresses. Preserve explicit links,
       inline code, and the stored Markdown. Match the corrected address against verified downloads.
+    - Adjacent imported bold phrases in prose and table cells retain emphasis and punctuation, with spacing between
+      words where needed. Escaped asterisks, explicit separators, numeric masks, code, formulas, authored links
+      and stored Markdown retain their content.
     - On historical NSRL articles, skip a leading WebPlus recommendation sidebar only when all six dated
       news links, the matching “more” icon and link, and a following body are present. Preserve the original
       Markdown, ordinary headings and the same text from other publishers.
