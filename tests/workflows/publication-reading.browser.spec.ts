@@ -23,6 +23,12 @@ test("read merged article tables and download named files from the body or attac
   const icon = `https://${host}/_ueditor/themes/default/images/icon_pdf.gif`;
   const photo = `${origin}icon_pdf.gif`;
   const image = (url: string) => `![](/api/publications/images/${digest(url)})`;
+  const registration = [
+    "| | | |",
+    "|---|---|---|",
+    "| 报名顺序 | 提交材料 | 地点 |",
+    "| 等待确认 | |",
+  ];
   const markdown = [
     "| | |",
     "|---|---|",
@@ -65,6 +71,35 @@ test("read merged article tables and download named files from the body or attac
     "|---|---|---|",
     "| 2015~2017 甲 2018~2020 乙 | | |",
     "| 改动后的数据 | | |",
+    "",
+    "| | | |",
+    "|---|---|---|",
+    "| **报名答疑** | **问** | **如何报名？** |",
+    "| 答 | 填写申请表 |",
+    "| 其他事项 | 咨询 | 开放日 |",
+    "",
+    "归档中的版面文字",
+    "",
+    ...registration,
+    "",
+    "| 记录 | 进度 |",
+    "|---|---|",
+    "| 已提交 | |",
+    "",
+    ...registration,
+    "",
+    "| 咨询方式 | 时间段 |",
+    "|---|---|",
+    "| 无需预约 | |",
+    "",
+    "| 办理流程 | 办公室 |",
+    "|---|---|",
+    "| 等待受理 | |",
+    "",
+    "| | |",
+    "|---|---|",
+    `| ${image(photo)} | |`,
+    "| | |",
     "",
     "| | |",
     "|---|---|",
@@ -175,7 +210,19 @@ test("read merged article tables and download named files from the body or attac
     <table><tr><td>图一</td><td>图二</td></tr></table>
     <table><tr><td>甲组</td><td>乙组</td><td>丙组</td></tr>
     <tr><td colspan="3">2015~2017 甲 2018~2020 乙</td></tr>
-    <tr><td colspan="3">改动前的数据</td></tr></table><script>alert(1)</script>`;
+    <tr><td colspan="3">改动前的数据</td></tr></table>
+    <table><tr><td rowspan="2"><strong>报名答疑</strong></td><td><strong>问</strong></td><td><strong>如何报名？</strong></td></tr>
+    <tr><td>答</td><td>填写申请表</td></tr><tr><td>其他事项</td><td>咨询</td><td>开放日</td></tr></table>
+    <strong><table><tr><td>归档中的版面文字</td></tr></table></strong>
+    <table><tr><td rowspan="2">报名顺序</td><td>提交材料</td><td>地点</td></tr><tr><td>等待确认</td><td><font><span>&nbsp;</span></font></td></tr></table>
+    <table><thead><tr><th>记录</th><th>进度</th></tr></thead><tbody><tr><td colspan="2">已提交</td></tr></tbody></table>
+    <table><tr><td>其余版面文字</td></tr></table>
+    <table><tr><td>旧版咨询方式</td></tr></table>
+    <table><tr><th>咨询方式</th><th>时间段</th></tr><tr><td colspan="2">无需预约</td></tr></table>
+    <table><tr><th>咨询方式</th><th>时间段</th></tr><tr><td>无需预约</td><td></td></tr></table>
+    <table><tr><th>办理流程</th><th>办公室</th></tr><tr><td rowspan="3">等待受理</td><td></td></tr></table>
+    <table><tr><td rowspan="2"><img src="${photo}"></td><td></td></tr><tr><td></td></tr></table>
+    <script>alert(1)</script>`;
   const pdf = Buffer.from(`%PDF-1.7\n${run}`);
   const otherPdf = Buffer.from(`%PDF-1.7\nother-${run}`);
   // Some archived DOCX packages have both a .doc filename and a Word 97 MIME label.
@@ -496,6 +543,63 @@ test("read merged article tables and download named files from the body or attac
   await expect(inconsistent.locator("[colspan]")).toHaveCount(0);
   await expect(inconsistent.locator("del")).toHaveCount(1);
   await expect(inconsistent.getByText("改动后的数据")).toBeVisible();
+  const questions = article.getByRole("table").filter({ hasText: "报名答疑" });
+  await expect(questions.getByRole("columnheader")).toHaveCount(0);
+  await expect(
+    questions.getByRole("cell", { name: "报名答疑" }),
+  ).toHaveAttribute("rowspan", "2");
+  const answers = questions.locator("tbody > tr");
+  await expect(answers).toHaveCount(3);
+  await expect(answers.nth(1).getByRole("cell")).toHaveText([
+    "答",
+    "填写申请表",
+  ]);
+  const [questionColumns, answerColumns] = await answers.evaluateAll((rows) =>
+    rows
+      .slice(0, 2)
+      .map((row) =>
+        Array.from(
+          row.querySelectorAll("td"),
+          (cell) => cell.getBoundingClientRect().left,
+        ),
+      ),
+  );
+  expect(answerColumns).toEqual(questionColumns.slice(1));
+  const registrations = article
+    .getByRole("table")
+    .filter({ hasText: "报名顺序" });
+  await expect(registrations).toHaveCount(2);
+  await expect(
+    registrations.first().getByRole("cell", { name: "报名顺序" }),
+  ).toHaveAttribute("rowspan", "2");
+  await expect(
+    registrations.first().getByRole("row").last().getByRole("cell"),
+  ).toHaveText(["等待确认", ""]);
+  await expect(registrations.last().locator("[rowspan]")).toHaveCount(0);
+  await expect(
+    article.getByText("归档中的版面文字", { exact: true }),
+  ).toBeVisible();
+  const progress = article.getByRole("table").filter({ hasText: "已提交" });
+  await expect(progress.getByRole("columnheader")).toHaveText(["记录", "进度"]);
+  await expect(progress.getByRole("cell", { name: "已提交" })).toHaveAttribute(
+    "colspan",
+    "2",
+  );
+  const ambiguous = article.getByRole("table").filter({ hasText: "无需预约" });
+  await expect(ambiguous.getByRole("row").last().getByRole("cell")).toHaveText([
+    "无需预约",
+    "",
+  ]);
+  await expect(ambiguous.locator("[colspan]")).toHaveCount(0);
+  const overflow = article.getByRole("table").filter({ hasText: "等待受理" });
+  await expect(overflow.locator("[rowspan]")).toHaveCount(0);
+  const imageOnly = article
+    .getByRole("table")
+    .filter({ hasNotText: /\S/, has: page.locator("img") });
+  await expect(
+    imageOnly.getByRole("row").first().getByRole("cell"),
+  ).toHaveCount(2);
+  await expect(imageOnly.locator("[rowspan]")).toHaveCount(0);
   const clock = page.getByRole("cell", { name: "09:00–10:30" });
   await expect(clock).toBeVisible();
   expect(

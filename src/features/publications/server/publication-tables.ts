@@ -9,12 +9,16 @@ function elements(parent: Element, tag?: string) {
   );
 }
 
-function textContent(cell: Element) {
+function cellText(cell: Element) {
   let value = "";
   visit(cell, "text", (text) => {
     value += text.value;
   });
-  return value.replace(/\s/g, "");
+  return value;
+}
+
+function textContent(cell: Element) {
+  return cellText(cell).replace(/\s/g, "");
 }
 
 function sameText(cell: Element, original: Element) {
@@ -122,6 +126,17 @@ function empty(cell: Element) {
   );
 }
 
+function archiveWhitespace(node: ElementContent): boolean {
+  if (node.type === "text") return !node.value.trim();
+  return (
+    node.type === "element" &&
+    ["font", "span", "p", "br", "b", "strong", "i", "em"].includes(
+      node.tagName,
+    ) &&
+    node.children.every(archiveWhitespace)
+  );
+}
+
 function rows(table: Element) {
   return elements(table).flatMap((section) => elements(section, "tr"));
 }
@@ -151,22 +166,26 @@ function normalizeHeader(table: Element) {
     for (const cell of elements(first)) cell.tagName = "th";
     head.children = [first];
     body.children = body.children.filter((node) => node !== first);
-  } else {
-    table.children = table.children.filter((node) => node !== head);
+    return { head, body, first };
   }
+  table.children = table.children.filter((node) => node !== head);
 }
 
 // GFM pads short rows on the right, even when a rowspan occupies a column
 // on the left. Only copy bounded integer spans after the entire grid agrees.
 // No source nodes, links, styles or event handlers enter the sanitized tree.
-function restoreSpans(table: Element, original: Element) {
-  const rendered = rows(table);
+function matchingSpanRows(
+  rendered: Element[],
+  original: Element,
+  strict = false,
+) {
   const source = rows(original);
   if (!rendered.length || rendered.length !== source.length) return;
   const width = elements(rendered[0]).length;
   if (!width || width > 128) return;
   const until = Array<number>(width).fill(0);
   const updates: Element[][] = [];
+  let hasText = false;
   for (const [index, row] of source.entries()) {
     const cells = elements(rendered[index]);
     if (cells.length !== width) return;
@@ -187,13 +206,29 @@ function restoreSpans(table: Element, original: Element) {
       )
         return;
       let cell = cells[cursor++];
-      if (cell && colSpan > 1 && colSpan === width && cell.tagName === "td")
-        cell = fullWidthCell(cell, originalCell) ?? cell;
-      if (!cell || !sameText(cell, originalCell)) return;
+      if (!cell) return;
+      if (strict) {
+        const value = cellText(cell).replace(/\s+/g, " ").trim();
+        const reference = cellText(originalCell).replace(/\s+/g, " ").trim();
+        if (value !== reference) return;
+        if (value) hasText = true;
+        else if (
+          !empty(cell) ||
+          !originalCell.children.every(archiveWhitespace)
+        )
+          return;
+      } else {
+        if (colSpan > 1 && colSpan === width && cell.tagName === "td")
+          cell = fullWidthCell(cell, originalCell) ?? cell;
+        if (!sameText(cell, originalCell)) return;
+      }
       for (let i = 0; i < colSpan; i++) {
         if (until[column] > index) return;
         until[column++] = index + rowSpan;
-        if (i && !empty(cells[cursor++])) return;
+        if (i) {
+          const padding = cells[cursor++];
+          if (!padding || !empty(padding)) return;
+        }
       }
       output.push({
         ...cell,
@@ -208,7 +243,28 @@ function restoreSpans(table: Element, original: Element) {
       return;
     updates.push(output);
   }
-  for (const [index, row] of rendered.entries()) row.children = updates[index];
+  if (!strict || hasText) return updates;
+}
+
+const maxArchiveTableLookahead = 8;
+
+function matchLaterArchiveTable(
+  rendered: Element[],
+  originals: Element[],
+  from: number,
+) {
+  // A layout table can disappear during HTML-to-Markdown conversion. Try
+  // realigning only when we can check every remaining candidate within a
+  // small bound. Even an unmerged match makes the result ambiguous.
+  if (originals.length - from > maxArchiveTableLookahead) return;
+  let match: { index: number; updates: Element[][] } | undefined;
+  for (let index = from; index < originals.length; index++) {
+    const updates = matchingSpanRows(rendered, originals[index], true);
+    if (!updates) continue;
+    if (match) return;
+    match = { index, updates };
+  }
+  return match;
 }
 
 export function archivedTables(archive: Root) {
@@ -287,14 +343,45 @@ export function formatPublicationTables(tree: Root, originals: Element[]) {
   let position = 0;
   visit(tree, "element", (table, index, parent) => {
     if (table.tagName !== "table" || !parent || index === undefined) return;
-    normalizeHeader(table);
+    const inferred = normalizeHeader(table);
     const original = originals[position++];
     if (original) {
       try {
-        restoreSpans(table, original);
+        const rendered = rows(table);
+        let updates = matchingSpanRows(rendered, original);
+        if (!updates) {
+          const match = matchLaterArchiveTable(rendered, originals, position);
+          if (match) {
+            position = match.index + 1;
+            // An unmerged match restores the cursor only. Keep the original
+            // row children, including Markdown's whitespace between cells.
+            if (
+              match.updates.some(
+                (cells, index) =>
+                  cells.length < elements(rendered[index]).length,
+              )
+            )
+              updates = match.updates;
+          }
+        }
+        if (updates) {
+          for (const [rowIndex, row] of rendered.entries())
+            row.children = updates[rowIndex];
+        }
       } catch {
         // An excessively nested source cell must not break the Markdown page.
       }
+    }
+    // A rowspan cannot cross from the inferred thead into the tbody.
+    if (
+      inferred &&
+      elements(inferred.first).some(
+        (cell) => Number(cell.properties.rowSpan) > 1,
+      )
+    ) {
+      for (const cell of elements(inferred.first)) cell.tagName = "td";
+      inferred.body.children.unshift(inferred.first);
+      table.children = table.children.filter((node) => node !== inferred.head);
     }
     trimPhotoPadding(table);
     const blocks = layoutBlocks(table);
