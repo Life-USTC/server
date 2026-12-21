@@ -1,8 +1,11 @@
+import { parseDateInput } from "@/lib/time/parse-date-input";
+import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 import {
   type NoticeTopic,
   normalizeNoticeText,
   noticeTopics,
 } from "../lib/notice-topics";
+import { parsePublicationDateInput } from "../lib/publication-date";
 import {
   articleText,
   NEWS_THRESHOLD,
@@ -46,6 +49,7 @@ export type Article = {
   title: string;
   summary?: string | null;
   bodyText?: string | null;
+  publishedAt?: Date | string | null;
   publicationType: "news" | "notice" | "other";
 };
 
@@ -91,7 +95,84 @@ function isInstructionTitle(title: string) {
   return /奖评选启动(?:$|[-(])|欢迎.{0,12}申请.{0,12}奖助?学金$/u.test(title);
 }
 
-function classify(title: string, text: string, original: "notice" | "news") {
+function isOpenCall(title: string, text: string) {
+  if (
+    /回顾|模板|撰写|解读|纪实|侧记|报道|获奖|揭晓|圆满|落幕|结束|闭幕|已截止|公布招生办法/u.test(
+      title,
+    )
+  )
+    return false;
+  return (
+    /征稿(?:启事|函|(?:正式|火热|即将)?(?:开启|开始|启动|截止|进行中))/u.test(
+      title,
+    ) ||
+    (/(?:推免|推荐免试|招生).{0,20}办法$/u.test(title) &&
+      /申请条件|申请材料|报名条件|申请程序|报名方式/u.test(text))
+  );
+}
+
+function withoutAddresses(text: string) {
+  return text.replace(
+    /(?:联系地址|通讯地址|办公地点|办公地址|单位地址|来信地址|邮寄地址)\s*[:：][^\n。；;]*/gu,
+    "",
+  );
+}
+
+function isScheduledEvent(article: Article, title: string, lead: string) {
+  const { publishedAt } = article;
+  if (!publishedAt || !lead.includes("时间") || !lead.includes("地点"))
+    return false;
+  // Some sources reuse a previous speaker's abstract. Pair both fields
+  // within the body, falling back to the summary only for a missing body.
+  const text = withoutAddresses(
+    articleText({ ...article, summary: null }).text.trim() || lead,
+  );
+  const schedule =
+    /(报告|讲座|活动)时间[\s:】-]*(?:(\d{4})[年./-]\s*)?(\d{1,2})\s*([月./-])\s*(\d{1,2})(?!\d)/u.exec(
+      text,
+    );
+  if (!schedule) return false;
+  const [, kind, year, month, separator, day] = schedule;
+  if (!year && separator !== "月") return false;
+  const venue = text.split(`${kind}地点`, 2)[1]?.replace(/^[\s:】-]+/u, "");
+  if (
+    !venue ||
+    !/^[\p{L}\d]{2}/u.test(venue) ||
+    /^(?:待定|另行|待通知|未定|TBD|报告人|报告时间|活动时间|讲座时间|主持人|主办)/iu.test(
+      venue,
+    )
+  )
+    return false;
+  if (
+    kind === "活动" &&
+    !/拟举办|将举办|将于|定于|诚邀|欢迎|报名|邀请|预告|招募|等你|邀你|不见不散|参加方式|参与方式/u.test(
+      `${title}\n${text}`,
+    )
+  )
+    return false;
+  if (
+    /总结|回放|回顾|纪实|侧记|纪要|报道|举行|举办了|成功举办|圆满|落幕|召开|揭晓|获奖|收官|闭幕|模板|撰写/u.test(
+      title,
+    ) ||
+    /举办了|举行了|召开了|圆满(?:落幕|结束)|成功举办/u.test(text)
+  )
+    return false;
+  // Replay the decision as of publication, even years later.
+  const stamp =
+    publishedAt instanceof Date
+      ? publishedAt
+      : parsePublicationDateInput(publishedAt);
+  if (!stamp) return false;
+  const published = formatShanghaiDate(stamp);
+  const event = [
+    year || published.slice(0, 4),
+    month.padStart(2, "0"),
+    day.padStart(2, "0"),
+  ].join("-");
+  return event >= published && !!parseDateInput(event);
+}
+
+function classify(article: Article, title: string, text: string) {
   // A weekly round-up may itself quote several actionable headlines.
   if (/一周要闻|新闻集锦|一周新闻/u.test(title)) return "news";
   if (
@@ -103,6 +184,8 @@ function classify(title: string, text: string, original: "notice" | "news") {
   if (
     (isEventInvitation(title) ||
       isInstructionTitle(title) ||
+      isOpenCall(title, text) ||
+      isScheduledEvent(article, title, text) ||
       /通知(?!书|荣获)|通告|公示|公告|招生简章|时刻表|值班表|开放安排/u.test(
         title,
       ) ||
@@ -152,7 +235,7 @@ function classify(title: string, text: string, original: "notice" | "news") {
       ))
   )
     return "notice";
-  return original;
+  return article.publicationType;
 }
 
 // A CV or funding acknowledgement can mention a scholarship in an unrelated
@@ -210,15 +293,12 @@ export function analyzePublication(article: Article) {
 
   const { title, text } = articleText(article);
   // Ignore addresses in signature blocks. A venue in the instructions counts.
-  const lead = text.replace(
-    /(?:联系地址|通讯地址|办公地点|办公地址|单位地址|来信地址|邮寄地址)\s*[:：][^\n。；;]*/gu,
-    "",
-  );
+  const lead = withoutAddresses(text);
   for (const topic of noticeTopics) {
     if (signals[topic].test(title) || relevantMention(topic, title, lead))
       topics.push(topic);
   }
-  const effective = classify(title, text, publicationType);
+  const effective = classify(article, title, text);
   const keywordText = [article.title, ...lead.split("\n")]
     .map(normalizeNoticeText)
     .join("\n");

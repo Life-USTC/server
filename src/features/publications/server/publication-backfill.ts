@@ -55,15 +55,19 @@ export async function writePublicationAnalysis(
   return result.processed;
 }
 
-// Only two v2 groups can change: priority given to previous scholarship
-// recipients and invitations classified as news. Keep the first filter
-// independent of p so the sweep can hash revision IDs without keywordText.
+// Revisit possible eligibility clauses, scheduled events and calls for
+// participation. Keep the lead filter independent of p so the sweep can
+// hash revision IDs without keywordText. Title words can contain spaces.
 // Future versions default to a full refresh.
 function analysisIsCurrent(version: number) {
   return version === 3
     ? Prisma.sql`a.version>=2
-        AND (a.version>=3 OR NOT (a.topics @> ARRAY['奖学金'] AND a."keywordText" LIKE '%优先%'))
-        AND (a.version>=3 OR p."publicationType"='notice' OR p."normalizedTitle" NOT LIKE '%邀%请%函%')`
+        AND (a.version>=3 OR NOT (
+          (a.topics @> ARRAY['奖学金'] AND a."keywordText" LIKE '%优先%')
+          OR (a."keywordText" LIKE '%地点%' AND a."keywordText" LIKE ANY(ARRAY['%报告时间%','%讲座时间%','%活动时间%']))
+        ))
+        AND (a.version>=3 OR p."publicationType"='notice'
+          OR NOT (p."normalizedTitle" LIKE ANY(ARRAY['%邀%请%函%','%征%稿%','%办%法%'])))`
     : Prisma.sql`a.version>=${version}`;
 }
 
@@ -92,7 +96,7 @@ export async function backfillPublicationAnalysis(db: PrismaClient) {
       : Prisma.sql`NOT EXISTS (${current})
           ORDER BY p.id DESC NULLS LAST`;
     const query = Prisma.sql`
-      SELECT p.id, p."sourceId", r.id AS "revisionId", r."publicationType", p.title,
+      SELECT p.id, p."sourceId", r.id AS "revisionId", r."publicationType", p.title, p."publishedAt",
         left(p.summary,600) AS summary,left(r."bodyText",600) AS "bodyText"
       FROM "Publication" p JOIN "PublicationRevision" r ON r.id=p."currentRevisionId"
       WHERE p."deletedAt" IS NULL AND NOT r."isTombstone"

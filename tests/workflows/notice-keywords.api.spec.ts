@@ -195,14 +195,22 @@ test("classification, topic history and subscriptions follow the current public 
     );
 
     // Place v2 invitations on both sides of the scheduler's page boundary.
+    // Two talks published at Shanghai midnight straddle that calendar day.
     // Leave unrelated v2 analyses, a future analysis and a withdrawal alone.
     await db.query(
       `WITH publications AS (
-        INSERT INTO "Publication"(id,"sourceId","canonicalUrl",title,summary,"publicationType","updatedAt")
+        INSERT INTO "Publication"(id,"sourceId","canonicalUrl",title,summary,"publishedAt","publicationType","updatedAt")
         SELECT $1::text||'-'||n, $1, 'https://notice.example/'||n,
           CASE WHEN n IN (1,8,9,10) THEN '高新校区科技活动周邀 请 函'
+            WHEN n IN (11,12) THEN '青年讲坛'
+            WHEN n=13 THEN '摄影大赛征 稿开启'
+            WHEN n=14 THEN '推免生接收办 法'
             WHEN n=7 THEN '暑期调研活动报名' ELSE '历史报道' END,
-          CASE WHEN n=7 THEN '获得国家奖学金者优先' END,
+          CASE WHEN n=7 THEN '获得国家奖学金者优先'
+            WHEN n=11 THEN '报告时间：5月1日 报告地点：学术厅'
+            WHEN n=12 THEN '报告时间：4月30日 报告地点：学术厅'
+            WHEN n=14 THEN '申请材料见附件' END,
+          TIMESTAMP '2026-04-30 16:00:00',
           CASE WHEN n IN (7,8) THEN 'notice' ELSE 'news' END::"PublicationType", now()
         FROM generate_series(1,406) n RETURNING id
       )
@@ -217,6 +225,10 @@ test("classification, topic history and subscriptions follow the current public 
     await db.query(
       `INSERT INTO "PublicationAnalysis"("revisionId",version,topics,"keywordText")
        VALUES ($1||'-1',$2,'{}','future'), ($1||'-9',2,'{高新校区}','高新校区科技活动周邀 请 函'),
+         ($1||'-11',2,'{}','青年讲坛\n报告时间:5月1日 报告地点:学术厅'),
+         ($1||'-12',2,'{}','青年讲坛\n报告时间:4月30日 报告地点:学术厅'),
+         ($1||'-13',2,'{}','摄影大赛征 稿开启'),
+         ($1||'-14',2,'{推免}','推免生接收办 法\n申请材料见附件'),
          ($1||'-7',2,'{奖学金}','暑期调研活动报名\n获得国家奖学金者优先'),
          ($1||'-10',2,'{高新校区}','高新校区科技活动周邀 请 函'),
          ($1||'-8',2,'{高新校区}','高新校区科技活动周邀 请 函'), ($1||'-100',2,'{}','历史报道')`,
@@ -265,7 +277,7 @@ test("classification, topic history and subscriptions follow the current public 
         {
           version: removed.version,
           revisions: 402,
-          notices: 3,
+          notices: 6,
           scholarships: 0,
         },
         {
@@ -558,6 +570,20 @@ test("instruction and award alerts exclude reports and incidental credentials", 
     const received = "我校学子收到国际学术会议邀请函";
     const writing = "如何撰写英文会议邀请函";
     const review = "活动回顾｜高新校区暑期开放日邀请函";
+    const submission = "高新校区摄影大赛征稿开启！";
+    const admission = "接收外校推荐免试硕士生办法";
+    const paper = "青年讲坛｜催化剂设计";
+    const sharing = "选调生经验分享会";
+    const past = "春季学术沙龙";
+    const recapTalk = "讲座回顾｜开放科学";
+    const missing = "报告场地咨询";
+    const unknown = "交流活动一览";
+    const invalid = "科学交流日";
+    const placeholder = "报告场地登记";
+    const minutes = "讨论组纪要";
+    const record = "工作坊记录";
+    const summary = "报告时间：2026年5月6日，报告地点：东校区学术厅";
+    const day = "2026-05-01";
     const items = [
       [exam, "考试期间西校区增开校车，请考生按时到达考场。"],
       [award, "研究生专项奖学金评选工作现已启动。"],
@@ -585,14 +611,42 @@ test("instruction and award alerts exclude reports and incidental credentials", 
       [received, "我校本科生在国际会议上展示了研究成果。"],
       [writing, ""],
       [review, ""],
-    ].map(([title, summary], index) => ({
+      [submission, ""],
+      [admission, "一、申请条件 二、申请材料", day],
+      // A speaker biography may list research results in a genuine invitation.
+      [
+        paper,
+        summary,
+        day,
+        "报告时间：2026-05-01\n报告地点：高新校区会议室\n报告人简介：讲授物理化学，研究成果发表在多家期刊。",
+      ],
+      [
+        sharing,
+        "学院拟举办就业分享会。活动时间\n5月16日14:00\n活动地点\n读者服务中心",
+        day,
+      ],
+      [
+        past,
+        summary,
+        "2026-04-30T16:00:00Z",
+        "报告时间：4月30日 报告地点：学术厅",
+      ],
+      [recapTalk, "讲座时间：5月1日，讲座地点：图书馆", day],
+      [missing, "报告时间：5月6日 联系地点：办公室", day],
+      [unknown, summary, null],
+      [invalid, "讲座时间：2月30日，讲座地点：东校区", "2026-02-01"],
+      [placeholder, "报告时间：5月6日，报告地点：待定", day],
+      [minutes, "会议时间：5月1日 会议地点：学术厅", day],
+      [record, "活动时间：5月1日 活动地点：礼堂", day],
+    ].map(([title, summary, publishedAt = observedAt, bodyText], index) => ({
       sourceId,
       title,
       summary,
+      bodyText,
       canonicalUrl: `https://${host}/${clientRunId}/${index}`,
       revisionHash: (index + 1).toString(16).padStart(64, "0"),
       observedAt,
-      publishedAt: observedAt,
+      publishedAt,
       publicationType: "news",
     }));
     await expect(
@@ -612,7 +666,23 @@ test("instruction and award alerts exclude reports and incidental credentials", 
     for (const [filters, titles] of [
       [
         { type: "news" },
-        [report, recap, advice, feature, received, writing, review],
+        [
+          report,
+          recap,
+          advice,
+          feature,
+          received,
+          writing,
+          review,
+          past,
+          recapTalk,
+          missing,
+          unknown,
+          invalid,
+          placeholder,
+          minutes,
+          record,
+        ],
       ],
       [
         { type: "notice" },
@@ -633,6 +703,10 @@ test("instruction and award alerts exclude reports and incidental credentials", 
           direct,
           jobFair,
           visit,
+          submission,
+          admission,
+          paper,
+          sharing,
         ],
       ],
       [{ keyword: "本科生" }, [summer, credits, ceremony, received]],
@@ -640,7 +714,7 @@ test("instruction and award alerts exclude reports and incidental credentials", 
       [{ keyword: "国家奖学金" }, [credentials, visit]],
     ] as const) {
       const list = await request.get("/api/publications", {
-        params: { source: sourceId, ...filters },
+        params: { source: sourceId, pageSize: 50, ...filters },
       });
       await expect(list).toBeOK();
       const actual = (await list.json()).data.map(
@@ -666,6 +740,7 @@ test("instruction and award alerts exclude reports and incidental credentials", 
         ceremony,
         direct,
         jobFair,
+        submission,
       ].sort(),
     );
   } finally {
