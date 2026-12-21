@@ -1,5 +1,5 @@
 import type { Element, ElementContent, Root, RootContent } from "hast";
-import { SKIP, visit } from "unist-util-visit";
+import { EXIT, SKIP, visit } from "unist-util-visit";
 import { layoutLines } from "./publication-markdown-tables";
 
 function elements(parent: Element, tag?: string) {
@@ -532,6 +532,45 @@ function compactTable(table: Element, width: number) {
   );
 }
 
+function markMergedUrlCells(table: Element) {
+  const grid = rows(table).map((row) => elements(row));
+  if (!grid.some((row) => row.length >= 4)) return;
+  const longUrlCells = grid.flat().filter((cell) => {
+    if (!(Number(cell.properties.rowSpan) > 1)) return false;
+    const [link, other] = elements(cell, "a");
+    if (!link || other) return false;
+    const href = link.properties.href;
+    const [label] = link.children;
+    return (
+      typeof href === "string" &&
+      href.length >= 64 &&
+      /^https?:\/\//i.test(href) &&
+      link.children.length === 1 &&
+      label?.type === "text" &&
+      label.value === href
+    );
+  });
+  if (!longUrlCells.length) return;
+  let mixedMedia = false;
+  visit(table, "element", (node) => {
+    if (
+      node !== table &&
+      ["img", "svg", "video", "audio", "table"].includes(node.tagName)
+    ) {
+      mixedMedia = true;
+      return EXIT;
+    }
+  });
+  if (mixedMedia) return;
+  for (const cell of longUrlCells) {
+    const classes = cell.properties.className;
+    cell.properties.className = [
+      ...(Array.isArray(classes) ? classes : []),
+      "publication-table-url-cell",
+    ];
+  }
+}
+
 export function formatPublicationTables(
   tree: Root,
   originals: ArchivedTable[],
@@ -632,14 +671,15 @@ export function formatPublicationTables(
       }
       table.children.unshift(joined.head);
     }
+    const compact = joined && compactTable(table, joined.width);
+    if (!compact) markMergedUrlCells(table);
     const wrapper: Element = {
       type: "element",
       tagName: "div",
       properties: {
-        className:
-          joined && compactTable(table, joined.width)
-            ? ["publication-table", "publication-table-compact"]
-            : ["publication-table"],
+        className: compact
+          ? ["publication-table", "publication-table-compact"]
+          : ["publication-table"],
       },
       children: [table],
     };

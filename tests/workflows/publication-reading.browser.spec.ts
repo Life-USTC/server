@@ -1045,14 +1045,21 @@ test("restore merged table cells beside a bare URL with Markdown escapes", async
   const run = randomUUID();
   const host = "escaped-table-link.example";
   const origin = `https://${host}/${run}`;
-  const escaped = `${origin}/week\\_one\\!-details`;
-  const target = `${origin}/week_one!-details`;
-  const encoded = `${origin}/week%5C_one%5C!-details`;
+  const path = `details-${digest(run).repeat(2)}`;
+  const escaped = `${origin}/week\\_one\\!-${path}`;
+  const target = `${origin}/week_one!-${path}`;
+  const encoded = `${origin}/week%5C_one%5C!-${path}`;
+  const date = "2021年2月16日";
   const markdown = [
-    "| 时段 | 事项 | 资料 |",
-    "|---|---|---|",
-    `| 第一周 | 课程安排 | 地址：${escaped} |`,
-    "| 分组说明 | 查看时间 | |",
+    "| 时段 | 事项 | 开始日期 | 地点 | 资料 | 费用 |",
+    "|---|---|---|---|---|---|",
+    `| 第一周 | 课程安排 | ${date} | 线上 | 地址：${escaped} | 2000元 |`,
+    "| 分组说明 | 同日 | 线上 | 2000元 | | |",
+    "",
+    "| 目录 | 事项 | 日期 | 地点 | 资料 | 费用 |",
+    "|---|---|---|---|---|---|",
+    `| 目录分组 | 说明 | 同日 | 线上 | ${target} | 免费 |`,
+    "| 详情 | 同日 | 线上 | 站内 | 免费 | |",
     "",
     `${escaped}?view=web`,
     "",
@@ -1062,9 +1069,12 @@ test("restore merged table cells beside a bare URL with Markdown escapes", async
     "",
     `\`${escaped}\``,
   ].join("\n");
-  const archive = `<table><thead><tr><th>时段</th><th>事项</th><th>资料</th></tr></thead><tbody>
-    <tr><td rowspan="2">第一周</td><td>课程安排</td><td>地址：${target}</td></tr>
-    <tr><td>分组说明</td><td>查看时间</td></tr></tbody></table>`;
+  const archive = `<table><thead><tr><th>时段</th><th>事项</th><th>开始日期</th><th>地点</th><th>资料</th><th>费用</th></tr></thead><tbody>
+    <tr><td rowspan="2">第一周</td><td>课程安排</td><td>${date}</td><td>线上</td><td rowspan="2">地址：${target}</td><td>2000元</td></tr>
+    <tr><td>分组说明</td><td>同日</td><td>线上</td><td>2000元</td></tr></tbody></table>
+    <table><thead><tr><th>目录</th><th>事项</th><th>日期</th><th>地点</th><th>资料</th><th>费用</th></tr></thead><tbody>
+    <tr><td rowspan="2">目录分组</td><td>说明</td><td>同日</td><td>线上</td><td>${target}</td><td>免费</td></tr>
+    <tr><td>详情</td><td>同日</td><td>线上</td><td>站内</td><td>免费</td></tr></tbody></table>`;
   const files = [
     {
       kind: "body_markdown",
@@ -1135,21 +1145,60 @@ test("restore merged table cells beside a bare URL with Markdown escapes", async
   expect(detail.revision.bodyMarkdown).toBe(markdown);
   expect(detail.renderedBodyHtml).toContain('<td rowspan="2">第一周</td>');
   expect(detail.renderedBodyHtml).toContain(`href="${target}"`);
+  expect(detail.renderedBodyHtml).toContain(
+    'class="publication-table-url-cell"',
+  );
 
   await page.goto(`/news/${publicationId}`);
   const article = page.locator(".publication-body");
-  const table = article.getByRole("table");
+  const table = article.getByRole("table").filter({ hasText: "第一周" });
   await expect(table.getByRole("cell", { name: "第一周" })).toHaveAttribute(
     "rowspan",
     "2",
   );
   await expect(table.getByRole("row").last().getByRole("cell")).toHaveText([
     "分组说明",
-    "查看时间",
+    "同日",
+    "线上",
+    "2000元",
   ]);
-  await expect(
-    table.getByRole("link", { name: target, exact: true }),
-  ).toHaveAttribute("href", target);
+  const longLink = table.getByRole("link", { name: target, exact: true });
+  await expect(longLink).toHaveAttribute("href", target);
+  await expect(longLink).toHaveCSS("overflow-wrap", "anywhere");
+  const directory = article.getByRole("table").filter({ hasText: "目录分组" });
+  await expect(directory.getByRole("link")).toHaveCSS(
+    "overflow-wrap",
+    "break-word",
+  );
+
+  const frame = table.locator("..");
+  const dateCell = table.getByRole("cell", { name: date, exact: true });
+  const dateFits = () =>
+    dateCell.evaluate((cell) => {
+      const frame = cell.closest(".publication-table");
+      if (!frame) return false;
+      const frameRight = frame.getBoundingClientRect().left + frame.clientWidth;
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      return Array.from(range.getClientRects()).every(
+        ({ right }) => right <= frameRight,
+      );
+    });
+  await expect.poll(dateFits).toBe(true);
+  const viewport = page.viewportSize();
+  const overflows = () =>
+    frame.evaluate((node) => node.scrollWidth > node.clientWidth);
+  if (viewport && viewport.width < 500) {
+    await page.setViewportSize({ width: 320, height: viewport.height });
+    await expect.poll(dateFits).toBe(true);
+    await expect.poll(overflows).toBe(true);
+    await expect(frame).toHaveAttribute("tabindex", "0");
+  } else {
+    await expect.poll(overflows).toBe(false);
+  }
+  expect(
+    await article.evaluate((node) => node.scrollWidth <= node.clientWidth),
+  ).toBe(true);
   for (const suffix of ["?view=web", "#reference"])
     await expect(
       article.getByRole("link", { name: escaped + suffix, exact: true }),
