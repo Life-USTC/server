@@ -133,7 +133,7 @@ export function workspaceTabLabels(
       } as const;
     case "calendar": {
       const timeline = getCalendarTimelineCopy(labels);
-      const { manage, loading, retry } = labels.youngEvents.workspace;
+      const { loading, retry } = labels.youngEvents.workspace;
       return {
         tab,
         copy: {
@@ -158,7 +158,7 @@ export function workspaceTabLabels(
             calendarNavigationLabel: workspace.calendarNavigationLabel,
             todayAction: workspace.todayAction,
           },
-          youngEvents: { workspace: { manage, loading, retry } },
+          youngEvents: { workspace: { loading, retry } },
         },
       } as const;
     }
