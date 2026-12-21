@@ -27,6 +27,7 @@ import {
 } from "./publication-download";
 import { publicationObjectKey } from "./publication-ingestion-service";
 import { publicationSearch } from "./publication-search";
+import { publicationListSummary } from "./publication-summary";
 
 const PUBLIC_PUBLICATION_TYPES = ["news", "notice"] as const;
 const PUBLIC_OBJECT_STATUSES = ["verified", "linked"] as const;
@@ -98,14 +99,16 @@ type SummaryRow = PublicPublicationRevision & {
   source: PublicPublicationSource;
 };
 
+const publicationSource = Prisma.sql`jsonb_build_object(
+    'id', s.id, 'name', s.name, 'organizationLevel', s."organizationLevel"
+  ) AS source`;
+
 // Both readers keep the revision timestamps as native columns. Only project
 // links for the selected publications and let mapObjectLink enforce visibility.
 const publicationSummary = Prisma.sql`
   p.id AS "publicationId", p."canonicalUrl", p."publicationType" AS "visiblePublicationType",
   jsonb_build_object('topics', coalesce(a.topics,'{}'::text[])) AS analysis,
-  jsonb_build_object(
-    'id', s.id, 'name', s.name, 'organizationLevel', s."organizationLevel"
-  ) AS source,
+  ${publicationSource},
   ${Prisma.join(revisionSummaryFields.map((column) => Prisma.raw(`cr."${column}"`)))},
   COALESCE((
     SELECT jsonb_agg(jsonb_build_object(
@@ -326,6 +329,17 @@ export function publicPublicationWhere(
   return where;
 }
 
+function publicationSourcePredicates(filters: PublicationReadFilters) {
+  return {
+    ids: filters.source?.length
+      ? Prisma.sql`p."sourceId" = ANY(${filters.source})`
+      : Prisma.sql`true`,
+    level: filters.organizationLevel?.length
+      ? Prisma.sql`s."organizationLevel"::text = ANY(${filters.organizationLevel})`
+      : Prisma.sql`true`,
+  };
+}
+
 export function publicPublicationSqlPredicates(
   filters: PublicationReadFilters = {},
 ) {
@@ -345,16 +359,12 @@ export function publicPublicationSqlPredicates(
       SELECT 1 FROM "PublicationAnalysis" a WHERE a."revisionId"=p."currentRevisionId" AND ${match}
     )`);
   }
-  if (filters.source && filters.source.length > 0) {
-    publication.push(Prisma.sql`p."sourceId" = ANY(${filters.source})`);
-  }
-
+  const { ids, level } = publicationSourcePredicates(filters);
+  publication.push(ids);
   return {
     publication: Prisma.join(publication, " AND "),
     revision: Prisma.sql`cr."isTombstone" = false AND cr."publicationType" IN ('news','notice')`,
-    source: filters.organizationLevel?.length
-      ? Prisma.sql`s."organizationLevel"::text = ANY(${filters.organizationLevel})`
-      : Prisma.sql`true`,
+    source: level,
   };
 }
 
@@ -408,12 +418,6 @@ function publicationMatches(
       ) ranked
       WHERE choice = 1`
     : Prisma.sql`SELECT id, "publishedAt", "lastSeenAt", 1::bigint AS "groupSize", score AS relevance FROM filtered`;
-  // Simple pages can stop at the limit and count separately if needed.
-  // Reuse ranked results so expensive predicates and windows run only once.
-  const materialization =
-    filters.fold || filters.query || filters.keyword
-      ? Prisma.empty
-      : Prisma.sql`NOT MATERIALIZED`;
   return Prisma.sql`WITH filtered AS (
       SELECT p.id, p."normalizedTitle", p."publishedDateShanghai", p."publishedAt", p."lastSeenAt",
         (s."organizationLevel"::text = ${PUBLICATION_SOURCE_UNIVERSITY_LEVEL}) AS "isUniversity",
@@ -421,7 +425,7 @@ function publicationMatches(
       FROM "Publication" p
       JOIN "PublicationSource" s ON s.id = p."sourceId"
       WHERE ${visibleCandidateSql(filters)} AND ${search.condition} ${candidates}
-    ), matches AS ${materialization} (${matches})`;
+    ), matches AS (${matches})`;
 }
 
 const matchOrder = Prisma.sql`m.relevance DESC, m."publishedAt" DESC NULLS LAST, m."lastSeenAt" DESC, m.id ASC`;
@@ -490,41 +494,71 @@ function publicationLimit(value: number, maximum: number) {
   return Prisma.raw(String(value));
 }
 
-function publicationPage(
+// Counts include all sources, even those excluded from the source directory.
+// Use the same source filters for the total and for the ordered index scan.
+function chronologicalPage(
   filters: PublicationReadFilters,
   { pageSize, skip }: PublicationReadPagination,
 ) {
-  const slice = Prisma.sql`
-    SELECT * FROM matches m ORDER BY ${matchOrder}
-    LIMIT ${publicationLimit(pageSize, 50)} ${skip ? Prisma.sql`OFFSET ${skip}` : Prisma.empty}`;
+  const { type } = filters;
+  const { ids, level } = publicationSourcePredicates(filters);
+  const scope = filters.organizationLevel?.length
+    ? Prisma.sql`${ids} AND p."sourceId" = ANY(ARRAY(
+        SELECT s.id FROM "PublicationSource" s WHERE ${level}
+      ))`
+    : ids;
+  const count =
+    type === "news"
+      ? Prisma.sql`news`
+      : type === "notice"
+        ? Prisma.sql`total - news`
+        : Prisma.sql`total`;
+  const limit = publicationLimit(pageSize, 50);
+  const end = skip + pageSize;
+  // Skip from the nearer end. Only one branch runs. The inner constant limit
+  // keeps a small index scan viable in generic plans. The outer limit clips
+  // a partial final page and prevents any scan beyond the archive.
+  return Prisma.sql`
+    WITH bounds AS (
+      SELECT coalesce(sum(${count}), 0)::bigint AS total
+      FROM public.visible_publication_counts() p WHERE ${scope}
+    ), matches AS NOT MATERIALIZED (
+      SELECT p.id, p."publishedAt", p."lastSeenAt", 1::bigint AS "groupSize", 0 AS relevance
+      FROM "Publication" p WHERE ${visibleCandidateSql({ type })} AND ${scope}
+    ), page AS (
+      (SELECT * FROM matches m WHERE (SELECT total FROM bounds) > ${skip + end}
+       ORDER BY ${matchOrder} LIMIT ${limit} OFFSET ${skip})
+      UNION ALL
+      (SELECT * FROM (
+         SELECT * FROM matches m WHERE (SELECT total FROM bounds) <= ${skip + end}
+         ORDER BY m."publishedAt" ASC NULLS FIRST, m."lastSeenAt" ASC, m.id DESC
+         LIMIT ${limit} OFFSET (SELECT greatest(total - ${end}, 0) FROM bounds)
+       ) tail LIMIT (SELECT greatest(total - ${skip}, 0) FROM bounds))
+    )`;
+}
+
+function publicationPage(
+  filters: PublicationReadFilters,
+  pagination: PublicationReadPagination,
+) {
+  const { pageSize, skip } = pagination;
   const category = filters.query
     ? publicationCategory(filters.query)
     : undefined;
   const type = filters.type ?? category;
-  const unscoped =
-    (!filters.query || category) &&
+  const chronological = (!filters.query || category) && !filters.keyword;
+  if (chronological && !filters.fold) {
+    return chronologicalPage({ ...filters, type }, pagination);
+  }
+  const slice = Prisma.sql`
+    SELECT * FROM matches m ORDER BY ${matchOrder}
+    LIMIT ${publicationLimit(pageSize, 50)} ${skip ? Prisma.sql`OFFSET ${skip}` : Prisma.empty}`;
+  if (
+    chronological &&
     !filters.source?.length &&
     !filters.organizationLevel?.length &&
-    !filters.keyword;
-  if (unscoped && !filters.fold) {
-    // The publication determines the type. The source directory additionally
-    // restricts which sources it lists, so sum the underlying visible counts.
-    const count =
-      type === "news"
-        ? Prisma.sql`news`
-        : type === "notice"
-          ? Prisma.sql`total - news`
-          : Prisma.sql`total`;
-    return Prisma.sql`
-      WITH bounds AS (
-        SELECT coalesce(sum(${count}), 0)::bigint AS total
-        FROM public.visible_publication_counts()
-      ), page AS (
-        ${publicationMatches({ type }, Prisma.sql`AND (SELECT total FROM bounds) > ${skip}`)}
-        ${slice}
-      )`;
-  }
-  if (unscoped && filters.fold && skip === 0) {
+    skip === 0
+  ) {
     // All scores tie. Count groups by Shanghai day and rank only whole days
     // that could reach this page. A group guarantees a dated representative
     // only when every copy is dated. No cutoff means rank the full archive.
@@ -554,15 +588,125 @@ function publicationPage(
     ${publicationMatches(filters)},
     page AS (${slice}), bounds AS (
       SELECT CASE
-        WHEN count(*) < ${pageSize} AND (count(*) > 0 OR ${skip} = 0)
+        WHEN count(*) < ${pageSize} AND (count(*) > 0 OR ${skip === 0})
           THEN ${skip} + count(*)
         ELSE (SELECT count(*) FROM matches)
       END AS total FROM page
     )`;
 }
 
-// Keep the page, exact total and hydrated records in one statement snapshot.
-// A slow ranking pass must not leave a second read on an expired transaction.
+// A plain first Web page cannot overflow and needs only one lookahead row.
+// Keep sparse filters on the counted path: a small limit can otherwise drive
+// a lookup for every article when a topic has few or no matches.
+function firstPublicationPage(
+  filters: PublicationReadFilters,
+  pageSize: number,
+) {
+  return Prisma.sql`
+    ${publicationMatches(filters)}, prefix AS (
+      SELECT * FROM matches m ORDER BY ${matchOrder}
+      LIMIT ${publicationLimit(pageSize + 1, 51)}
+    ), page AS (
+      SELECT * FROM prefix m ORDER BY ${matchOrder}
+      LIMIT ${publicationLimit(pageSize, 50)}
+    ), bounds AS (SELECT count(*) AS total FROM prefix)`;
+}
+
+// Keep bounds, page and selected fields in one statement snapshot. A slow
+// ranking pass must not leave a second read on an expired transaction.
+function publicationPageQuery(
+  filters: PublicationReadFilters,
+  pagination: PublicationReadPagination,
+  view: "preview" | "summary",
+) {
+  const page =
+    view === "preview" &&
+    !pagination.skip &&
+    !filters.query &&
+    !filters.fold &&
+    !filters.keyword &&
+    !filters.source?.length &&
+    !filters.organizationLevel?.length
+      ? firstPublicationPage(filters, pagination.pageSize)
+      : publicationPage(filters, pagination);
+  const fields =
+    view === "summary"
+      ? publicationSummary
+      : Prisma.sql`
+    p.id, p."publicationType", coalesce(a.topics, '{}'::text[]) AS topics,
+    ${publicationSource}, cr.title, cr.summary, cr."publishedAt", cr."updatedAtSource"`;
+  return Prisma.sql`
+    ${page}
+    SELECT bounds.total, m."groupSize", ${fields}
+    FROM bounds
+    LEFT JOIN (
+      page m JOIN "Publication" p ON p.id = m.id
+      ${publicationRelations}
+    ) ON true
+    ORDER BY ${matchOrder}`;
+}
+
+function foldGroup(size: bigint) {
+  return size > 1n ? { foldGroup: { siblingCount: Number(size) - 1 } } : {};
+}
+
+// Web cards need neither canonical URLs nor the attachment aggregate.
+export async function listPublicationPreviews(
+  filters: PublicationReadFilters,
+  page: number,
+) {
+  const pagination = normalizePublicationPagination({ page });
+  type Row = { total: bigint } & (
+    | { id: null }
+    | {
+        id: string;
+        groupSize: bigint;
+        publicationType: "news" | "notice";
+        topics: string[];
+        source: PublicPublicationSource;
+        title: string | null;
+        summary: string | null;
+        publishedAt: Date | null;
+        updatedAtSource: Date | null;
+      }
+  );
+  const rows = await observeDatabaseOperation("publications.web_page", () =>
+    prisma.$queryRaw<Row[]>(
+      publicationPageQuery(filters, pagination, "preview"),
+    ),
+  );
+  const data = rows.flatMap((row) => {
+    if (row.id === null) return [];
+    const title = row.title ?? "";
+    return [
+      {
+        id: row.id,
+        publicationType: row.publicationType,
+        topics: row.topics,
+        source: row.source,
+        revision: {
+          title,
+          summary: publicationListSummary(row.source.id, title, row.summary),
+          publishedAt: row.publishedAt,
+          updatedAtSource: row.updatedAtSource,
+        },
+        ...foldGroup(row.groupSize),
+      },
+    ];
+  });
+  const { pageSize, skip } = pagination;
+  const total = Number(rows[0].total);
+  const lastPage = Math.max(1, Math.ceil(total / pageSize));
+  return {
+    data,
+    redirectPage: page > lastPage ? lastPage : null,
+    pagination:
+      filters.fold || filters.query
+        ? { page, pageSize, total, totalPages: lastPage }
+        : { page, pageSize, hasNextPage: total > skip + pageSize },
+  };
+}
+
 async function queryPublicationPage(
   filters: PublicationReadFilters,
   pagination: PublicationReadPagination,
@@ -571,15 +715,9 @@ async function queryPublicationPage(
     | (SummaryRow & { groupSize: bigint })
     | { publicationId: null }
   );
-  const rows = await prisma.$queryRaw<PageRow[]>`
-    ${publicationPage(filters, pagination)}
-    SELECT bounds.total, m."groupSize", ${publicationSummary}
-    FROM bounds
-    LEFT JOIN (
-      page m JOIN "Publication" p ON p.id = m.id
-      ${publicationRelations}
-    ) ON true
-    ORDER BY ${matchOrder}`;
+  const rows = await prisma.$queryRaw<PageRow[]>(
+    publicationPageQuery(filters, pagination, "summary"),
+  );
   const data = rows.flatMap((row) => {
     if (row.publicationId === null) return [];
     const mapped = mapPublication({
@@ -590,11 +728,7 @@ async function queryPublicationPage(
       currentRevision: row,
     });
     if (!mapped) return [];
-    return [
-      row.groupSize > 1n
-        ? { ...mapped, foldGroup: { siblingCount: Number(row.groupSize) - 1 } }
-        : mapped,
-    ];
+    return [{ ...mapped, ...foldGroup(row.groupSize) }];
   });
   return { data, total: Number(rows[0].total) };
 }

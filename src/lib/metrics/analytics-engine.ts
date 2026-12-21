@@ -251,6 +251,7 @@ const DATABASE_OPERATIONS = [
   "publications.analysis_seek",
   "publications.analysis_apply",
   "publications.page",
+  "publications.web_page",
   "publications.folded_page",
   "publications.headlines",
   "publications.sources",
