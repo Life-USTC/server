@@ -141,6 +141,10 @@ test("read merged article tables and download named files from the body or attac
     "| **导师****（博士生导师）** | **实验室****Materials Lab** |",
     "| **届次：**2020年 | **（已结束）**情况 |",
     "",
+    "| 语言实现 | 工具链 |",
+    "|---|---|",
+    "| C/C++ 与 C++ | VC++.net 与 SDK++ |",
+    "",
     "| 日期 | 时间 | 地点 | 院系 | 校区 | 主题 |",
     "|---|---|---|---|---|---|",
     "| 12月15日 | 09:00–10:30 | 教学楼 | 信息学院 | 东区 | 研究生新生培训 |",
@@ -194,6 +198,16 @@ test("read merged article tables and download named files from the body or attac
     "****",
     "",
     "`甲****乙` 和 $x****y$",
+    "",
+    "编程示例：C++ 和 C++，VC++.net 与 SDK++。",
+    "",
+    "C++ 教程++更新说明++，另见 ++release notes++。",
+    "",
+    "加号示例：1++2++3 与 X+++Y+++Z。",
+    "",
+    `[**C++ 与 VC++.net**](${origin}C++/guide)`,
+    "",
+    "`C++ 与 C++` 和 $x++y$",
     "",
     "**[1]** **FS-****无卤阻燃剂**",
     "",
@@ -623,7 +637,37 @@ test("read merged article tables and download named files from the body or attac
   ).toBeVisible();
   await expect(
     article.locator('annotation[encoding="application/x-tex"]'),
-  ).toHaveText(["x****y", "m^{**1.**}n"]);
+  ).toHaveText(["x****y", "x++y", "m^{**1.**}n"]);
+  await expect(
+    article.getByText("编程示例：C++ 和 C++，VC++.net 与 SDK++。", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  const plusParagraph = article.locator("p").filter({ hasText: "更新说明" });
+  await expect(plusParagraph).toHaveText(
+    "C++ 教程更新说明，另见 release notes。",
+  );
+  await expect(article.locator("ins")).toHaveText([
+    "更新说明",
+    "release notes",
+  ]);
+  await expect(
+    article.getByText("加号示例：1++2++3 与 X+++Y+++Z。", { exact: true }),
+  ).toBeVisible();
+  const plusTable = article.getByRole("table").filter({ hasText: "语言实现" });
+  await expect(plusTable.getByRole("cell")).toHaveText([
+    "C/C++ 与 C++",
+    "VC++.net 与 SDK++",
+  ]);
+  const plusLink = article.getByRole("link", {
+    name: "C++ 与 VC++.net",
+    exact: true,
+  });
+  await expect(plusLink).toHaveAttribute("href", `${origin}C++/guide`);
+  await expect(plusLink.locator("strong")).toHaveText("C++ 与 VC++.net");
+  await expect(
+    article.locator("code").filter({ hasText: "C++ 与 C++" }),
+  ).toBeVisible();
   const logos = article.getByRole("table").filter({ hasText: "组织单位" });
   await expect(logos.getByRole("cell")).toHaveCount(4);
   await expect(logos.locator("img")).toHaveCount(2);
