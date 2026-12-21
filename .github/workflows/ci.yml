@@ -190,6 +190,7 @@ jobs:
           if [[ "$WORKFLOW_GROUP" == 1 ]]; then
             DATABASE_URL="$admin/life_ustc_schema" bun x --no-install prisma migrate diff \
               --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+            DATABASE_URL="$admin/life_ustc_schema" bun run sql:check
           fi
 
           failed=0

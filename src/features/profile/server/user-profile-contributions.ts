@@ -1,3 +1,5 @@
+import type { Prisma } from "@/generated/prisma/client";
+import { profileContributionDays } from "@/generated/prisma/sql/profileContributionDays";
 import {
   addCampusDays,
   campusDateKeyRange,
@@ -11,66 +13,25 @@ export type ContributionCell = {
   count: number;
 };
 
-type ContributionDayRow = {
-  date: string;
-  count: bigint;
-};
-
-type ContributionPrisma = {
-  $queryRaw<T = unknown>(
-    query: TemplateStringsArray,
-    ...values: unknown[]
-  ): PromiseLike<T>;
-};
+type ContributionPrisma = Pick<
+  Prisma.TransactionClient,
+  "$queryRaw" | "$queryRawTyped"
+>;
 
 export async function loadUserProfileContributionDays(
   prisma: ContributionPrisma,
   userId: string,
   startAt: Date,
 ) {
-  const rows = await prisma.$queryRaw<ContributionDayRow[]>`
-    WITH contribution_days AS (
-      SELECT comment_stats."date", comment_stats."count"
-      FROM public.get_public_profile_comment_contribution_days(
-        ${userId},
-        ${startAt}
-      ) AS comment_stats
+  const rows = await prisma.$queryRawTyped(
+    profileContributionDays(userId, startAt),
+  );
 
-      UNION ALL
-
-      SELECT
-        to_char(
-          (upload_stats."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Shanghai',
-          'YYYY-MM-DD'
-        ) AS "date",
-        COUNT(*)::bigint AS "count"
-      FROM public.get_public_profile_upload_stats(${userId}, ${startAt}) AS upload_stats
-      WHERE upload_stats."createdAt" IS NOT NULL
-      GROUP BY 1
-
-      UNION ALL
-
-      SELECT
-        to_char(
-          (homework."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Shanghai',
-          'YYYY-MM-DD'
-        ) AS "date",
-        COUNT(*)::bigint AS "count"
-      FROM "Homework" AS homework
-      WHERE homework."createdById" = ${userId}
-        AND homework."createdAt" >= ${startAt}
-        AND homework."deletedAt" IS NULL
-      GROUP BY 1
-    )
-    SELECT
-      "date",
-      SUM("count")::bigint AS "count"
-    FROM contribution_days
-    GROUP BY "date"
-    ORDER BY "date"
-  `;
-
-  return rows.map(({ count, date }) => ({ count: Number(count), date }));
+  return rows.map(({ count, date }) => {
+    if (date === null || count === null)
+      throw new Error("Incomplete contribution day");
+    return { count: Number(count), date };
+  });
 }
 
 export async function loadPublicProfileUploadCount(

@@ -3,6 +3,7 @@ import {
   sectionDetailPagePath,
 } from "@/features/section-detail/lib/section-detail-tab";
 import type { Prisma } from "@/generated/prisma/client";
+import { campusReminderInputs as reminderInputs } from "@/generated/prisma/sql/campusReminderInputs";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 import { formatTime } from "@/shared/lib/clock-time-format";
 import { todoDetailHref } from "../lib/workspace-nav";
@@ -31,6 +32,33 @@ type Candidate = {
 
 export type SavedSection = SectionLabel & { entity: string; cursor: string };
 
+// Either side of the FULL JOIN can be absent. Narrow each independently.
+type ReminderRow = reminderInputs.Result;
+
+function hasSection(row: ReminderRow): row is ReminderRow & SavedSection {
+  if (row.entity === null) return false;
+  const { cursor, jwId, code, course } = row;
+  if (cursor === null || jwId === null || code === null || course === null)
+    throw new Error("Incomplete saved section");
+  return true;
+}
+
+function hasCandidate(row: ReminderRow): row is ReminderRow & Candidate {
+  const { kind, id, key, startsAt } = row;
+  if (kind === null) return false;
+  if (
+    (kind !== "class_start" &&
+      kind !== "exam_start" &&
+      kind !== "homework_due" &&
+      kind !== "todo_due") ||
+    id === null ||
+    key === null ||
+    startsAt === null
+  )
+    throw new Error("Invalid campus reminder candidate");
+  return true;
+}
+
 // Keep sections without a countdown (they can still have changes) and
 // standalone tasks without a section. Read both from the same snapshot.
 export async function campusReminderInputs(
@@ -38,24 +66,12 @@ export async function campusReminderInputs(
   userId: string,
   now: Date,
 ) {
-  type Row = (SavedSection | { entity: null }) & (Candidate | { kind: null });
-  const rows = await tx.$queryRaw<Row[]>`
-    WITH sections AS (
-      SELECT c.entity, c.id AS cursor, s."jwId", s.code, co."nameCn" AS course, t."nameCn" AS semester
-      FROM "NotificationCursor" c
-      JOIN "Section" s ON s.id = CASE WHEN c.topic='section' THEN c.entity::int END
-      JOIN "Course" co ON co.id = s."courseId"
-      LEFT JOIN "Semester" t ON t.id = s."semesterId"
-      WHERE c.topic='section' AND c."userId" = ${userId}
-    )
-    SELECT s.*, r.* FROM sections s
-    FULL JOIN public.campus_reminder_candidates(${now}::timestamp) r ON r.section = s.entity
-  `;
+  const rows = await tx.$queryRawTyped(reminderInputs(userId, now));
   const sections = new Map<string, SavedSection>();
   const candidates: Candidate[] = [];
   for (const row of rows) {
-    if (row.entity !== null) sections.set(row.entity, row);
-    if (row.kind !== null) candidates.push(row);
+    if (hasSection(row)) sections.set(row.entity, row);
+    if (hasCandidate(row)) candidates.push(row);
   }
   return { sections, candidates };
 }

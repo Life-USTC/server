@@ -129,7 +129,7 @@ export function checkSql(path: string, source: string) {
 
     if (
       (ts.isIdentifier(node) || ts.isStringLiteralLike(node)) &&
-      /^\$(query|execute)RawUnsafe$/.test(node.text)
+      /^(?:\$(query|execute)RawUnsafe|makeTypedQueryFactory)$/.test(node.text)
     )
       reject(node, "Unsafe SQL API");
     if (
@@ -237,7 +237,12 @@ if (import.meta.main) {
     "{src,scripts,prisma}/**/*.{ts,js,mjs,cjs,mts,cts,tsx,jsx,svelte}",
   );
   for (const path of files.scanSync(".")) {
-    if (path.startsWith("src/generated/") || path.endsWith(".d.ts")) continue;
+    if (
+      path.startsWith("src/generated/") ||
+      path.startsWith("prisma/typed-sql/") ||
+      path.endsWith(".d.ts")
+    )
+      continue;
     const source = readFileSync(path, "utf8");
     if (!/raw|prisma|query|execute/i.test(source)) continue;
     for (const issue of checkSql(path, source)) {

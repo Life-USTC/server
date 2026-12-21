@@ -1,3 +1,4 @@
+import { publicationArchiveImages } from "@/generated/prisma/sql/publicationArchiveImages";
 import { prisma } from "@/lib/db/prisma";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { logAppEvent } from "@/lib/log/app-logger";
@@ -382,26 +383,9 @@ export async function listPublicationImagesForArchive(
   limit: number,
 ) {
   // Keep the owner check per image so the ordered scan can stop at the page limit.
-  const rows = await prisma.$queryRaw<Array<{ id: string; url: string }>>`
-    SELECT image.id, image.url
-    FROM "PublicationImageSource" image
-    WHERE image.id > ${after}
-      AND (
-        SELECT true
-        FROM "PublicationRevisionImageSource" ref
-        JOIN "PublicationRevision" revision ON revision.id = ref."revisionId"
-        JOIN "Publication" publication ON publication.id = revision."publicationId"
-          AND publication."currentRevisionId" = revision.id
-        WHERE ref."imageSourceId" = image.id
-          AND NOT revision."isTombstone"
-          AND publication."deletedAt" IS NULL
-          AND revision."publicationType" IN ('news', 'notice')
-          AND publication."publicationType" IN ('news', 'notice')
-        LIMIT 1
-      )
-    ORDER BY image.id
-    LIMIT ${limit + 1}
-  `;
+  const rows = await prisma.$queryRawTyped(
+    publicationArchiveImages(after, limit + 1),
+  );
   const bucket = requirePublicationsBucket();
   const page = rows.slice(0, limit);
   const listing =
