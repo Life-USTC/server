@@ -1,4 +1,4 @@
-import type { Element, ElementContent, Root } from "hast";
+import type { Element, ElementContent, Root, RootContent } from "hast";
 import { SKIP, visit } from "unist-util-visit";
 import { layoutLines } from "./publication-markdown-tables";
 
@@ -250,7 +250,7 @@ const maxArchiveTableLookahead = 8;
 
 function matchLaterArchiveTable(
   rendered: Element[],
-  originals: Element[],
+  originals: ArchivedTable[],
   from: number,
 ) {
   // A layout table can disappear during HTML-to-Markdown conversion. Try
@@ -259,7 +259,7 @@ function matchLaterArchiveTable(
   if (originals.length - from > maxArchiveTableLookahead) return;
   let match: { index: number; updates: Element[][] } | undefined;
   for (let index = from; index < originals.length; index++) {
-    const updates = matchingSpanRows(rendered, originals[index], true);
+    const updates = matchingSpanRows(rendered, originals[index].table, true);
     if (!updates) continue;
     if (match) return;
     match = { index, updates };
@@ -267,11 +267,177 @@ function matchLaterArchiveTable(
   return match;
 }
 
+type ArchivedTable = { table: Element; detachedBody?: Element };
+type ArchivePosition = { parent: Root | Element; index: number };
+
+const layoutWrappers = new Set([
+  "div",
+  "font",
+  "span",
+  "p",
+  "br",
+  "b",
+  "strong",
+  "i",
+  "em",
+]);
+
+function layoutWhitespace(node: RootContent): boolean {
+  return (
+    node.type === "comment" ||
+    (node.type === "text" && !node.value.trim()) ||
+    (node.type === "element" &&
+      layoutWrappers.has(node.tagName) &&
+      node.children.every(layoutWhitespace))
+  );
+}
+
+function archivePath(table: Element, positions: Map<Element, ArchivePosition>) {
+  const path: ArchivePosition[] = [];
+  let position = positions.get(table);
+  while (position) {
+    path.push(position);
+    position =
+      position.parent.type === "element"
+        ? positions.get(position.parent)
+        : undefined;
+  }
+  return path.reverse();
+}
+
+function markedHeading(cells: Element[], path: ArchivePosition[]) {
+  if (cells.every((cell) => cell.tagName === "th")) return true;
+  if (cells.some((cell) => cell.tagName !== "td")) return false;
+  // Legacy Office exports can wrap the whole detached heading in bold.
+  for (const { parent, index } of path.slice().reverse()) {
+    if (
+      parent.type !== "element" ||
+      !layoutWrappers.has(parent.tagName) ||
+      !parent.children.every(
+        (node, offset) => offset === index || layoutWhitespace(node),
+      )
+    )
+      return false;
+    if (parent.tagName === "strong" || parent.tagName === "b") return true;
+  }
+  return false;
+}
+
+function adjacentArchiveTables(
+  left: ArchivePosition[],
+  right: ArchivePosition[],
+) {
+  const split = left.findIndex(
+    ({ parent, index }, depth) =>
+      parent === right[depth]?.parent && index !== right[depth].index,
+  );
+  if (split < 0) return false;
+  const { parent, index } = left[split];
+  const next = right[split].index;
+  return (
+    index < next &&
+    parent.children.slice(index + 1, next).every(layoutWhitespace) &&
+    left
+      .slice(split + 1)
+      .every(
+        ({ parent, index }) =>
+          parent.type === "element" &&
+          layoutWrappers.has(parent.tagName) &&
+          parent.children.slice(index + 1).every(layoutWhitespace),
+      ) &&
+    right
+      .slice(split + 1)
+      .every(
+        ({ parent, index }) =>
+          parent.type === "element" &&
+          layoutWrappers.has(parent.tagName) &&
+          parent.children.slice(0, index).every(layoutWhitespace),
+      )
+  );
+}
+
+function columns(table: Element) {
+  // The parser can insert an empty colgroup around a malformed closing tag.
+  const [group, extra] = elements(table, "colgroup").filter(
+    (group) => elements(group).length || Object.keys(group.properties).length,
+  );
+  if (!group || extra || group.properties.span !== undefined) return;
+  const cols = elements(group);
+  if (
+    cols.every(
+      ({ tagName, properties: { width, span } }) =>
+        tagName === "col" &&
+        (span === undefined || span === 1) &&
+        typeof width === "number" &&
+        Number.isSafeInteger(width) &&
+        width > 0,
+    )
+  )
+    return cols;
+}
+
+function isDetachedHeader(
+  heading: Element,
+  body: Element,
+  positions: Map<Element, ArchivePosition>,
+) {
+  const [row, extra] = rows(heading);
+  const dataRows = rows(body);
+  if (
+    !row ||
+    extra ||
+    elements(body, "thead").length ||
+    elements(body, "tbody").length !== 1 ||
+    dataRows.length < 2 ||
+    dataRows.some((entry) =>
+      elements(entry).some((cell) => cell.tagName !== "td"),
+    )
+  )
+    return false;
+  if (
+    ![heading, body].every((table) =>
+      elements(table).every(
+        ({ tagName }) =>
+          tagName === "colgroup" || tagName === "tbody" || tagName === "thead",
+      ),
+    )
+  )
+    return false;
+  const cells = elements(row);
+  const left = columns(heading);
+  const right = columns(body);
+  if (
+    !left ||
+    !right ||
+    cells.length < 2 ||
+    cells.length !== left.length ||
+    left.length !== right.length ||
+    heading.properties.width !== body.properties.width ||
+    heading.properties.style !== body.properties.style ||
+    !left.every(
+      ({ properties }, i) =>
+        properties.width === right[i].properties.width &&
+        properties.style === right[i].properties.style,
+    )
+  )
+    return false;
+  const headingPath = archivePath(heading, positions);
+  return (
+    markedHeading(cells, headingPath) &&
+    adjacentArchiveTables(headingPath, archivePath(body, positions))
+  );
+}
+
 export function archivedTables(archive: Root) {
-  const originals: Element[] = [];
-  visit(archive, "element", (node) => {
+  const originals: ArchivedTable[] = [];
+  const positions = new Map<Element, ArchivePosition>();
+  visit(archive, "element", (node, index, parent) => {
+    if (parent && index !== undefined) positions.set(node, { parent, index });
     if (node.tagName === "table") {
-      originals.push(node);
+      const previous = originals.at(-1);
+      if (previous && isDetachedHeader(previous.table, node, positions))
+        previous.detachedBody = node;
+      originals.push({ table: node });
       return SKIP;
     }
   });
@@ -339,16 +505,87 @@ function layoutBlocks(table: Element): Element[] | undefined {
   }));
 }
 
-export function formatPublicationTables(tree: Root, originals: Element[]) {
+type DetachedHeader = ArchivePosition & {
+  head: Element;
+  originalBody: Element;
+  width: number;
+};
+
+function shortText(node: ElementContent): boolean {
+  return (
+    node.type === "text" ||
+    (node.type === "element" &&
+      (node.tagName === "strong" || node.tagName === "em") &&
+      node.children.every(shortText))
+  );
+}
+
+function compactTable(table: Element, width: number) {
+  return (
+    width <= 5 &&
+    rows(table).every((row) =>
+      elements(row).every(
+        (cell) =>
+          cellText(cell).trim().length <= 8 && cell.children.every(shortText),
+      ),
+    )
+  );
+}
+
+export function formatPublicationTables(
+  tree: Root,
+  originals: ArchivedTable[],
+) {
   let position = 0;
+  let pending: DetachedHeader | undefined;
   visit(tree, "element", (table, index, parent) => {
     if (table.tagName !== "table" || !parent || index === undefined) return;
+    const previous = pending;
+    pending = undefined;
     const inferred = normalizeHeader(table);
     const original = originals[position++];
+    let joined: DetachedHeader | undefined;
     if (original) {
       try {
         const rendered = rows(table);
-        let updates = matchingSpanRows(rendered, original);
+        const [head] = elements(table, "thead");
+        const cells = rendered[0] ? elements(rendered[0]) : [];
+        const originalBody = original.detachedBody;
+        const adjacentBody =
+          previous?.originalBody === original.table &&
+          previous.parent === parent &&
+          previous.width === cells.length &&
+          !head &&
+          parent.children
+            .slice(previous.index + 1, index)
+            .every(layoutWhitespace);
+        const detachedHeading =
+          originalBody &&
+          head &&
+          rendered.length === 1 &&
+          cells.every((cell) => cell.tagName === "th" && cellText(cell).trim());
+        let updates =
+          adjacentBody || detachedHeading
+            ? matchingSpanRows(rendered, original.table, true)
+            : undefined;
+        if (updates && adjacentBody) joined = previous;
+        if (
+          updates &&
+          detachedHeading &&
+          updates[0].length === cells.length &&
+          updates[0].every(
+            (cell) => !cell.properties.rowSpan && !cell.properties.colSpan,
+          )
+        ) {
+          pending = {
+            head,
+            parent,
+            index,
+            originalBody,
+            width: cells.length,
+          };
+        }
+        updates ??= matchingSpanRows(rendered, original.table);
         if (!updates) {
           const match = matchLaterArchiveTable(rendered, originals, position);
           if (match) {
@@ -383,18 +620,35 @@ export function formatPublicationTables(tree: Root, originals: Element[]) {
       inferred.body.children.unshift(inferred.first);
       table.children = table.children.filter((node) => node !== inferred.head);
     }
-    trimPhotoPadding(table);
+    if (!joined) trimPhotoPadding(table);
     const blocks = layoutBlocks(table);
     if (blocks) {
       parent.children.splice(index, 1, ...blocks);
       return [SKIP, index + blocks.length];
     }
-    parent.children[index] = {
+    if (joined) {
+      for (const row of elements(joined.head, "tr")) {
+        for (const cell of elements(row, "th")) cell.properties.scope = "col";
+      }
+      table.children.unshift(joined.head);
+    }
+    const wrapper: Element = {
       type: "element",
       tagName: "div",
-      properties: { className: ["publication-table"] },
+      properties: {
+        className:
+          joined && compactTable(table, joined.width)
+            ? ["publication-table", "publication-table-compact"]
+            : ["publication-table"],
+      },
       children: [table],
     };
+    if (joined) {
+      parent.children[joined.index] = wrapper;
+      parent.children.splice(index, 1);
+      return [SKIP, index];
+    }
+    parent.children[index] = wrapper;
     return SKIP;
   });
 }

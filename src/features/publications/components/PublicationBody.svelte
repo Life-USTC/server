@@ -164,6 +164,11 @@ function retryImages() {
       outline-offset: 2px;
     }
 
+    :global(.publication-table-compact) {
+      --publication-cell-min-width: 0px;
+      --publication-cell-inline-padding: 0.375rem;
+    }
+
     :global(.publication-table table) {
       display: table;
       width: 100%;
@@ -175,18 +180,18 @@ function retryImages() {
     }
 
     :global(.publication-table :is(th, td)) {
-      min-width: 6.5em;
+      min-width: var(--publication-cell-min-width, 6.5em);
       border: 0;
       border-block-end: 1px solid var(--color-border);
       border-inline-end: 1px solid var(--color-border);
-      padding: 0.625rem 0.875rem;
+      padding: 0.625rem var(--publication-cell-inline-padding, 0.875rem);
       vertical-align: middle;
       overflow-wrap: break-word;
       text-wrap: pretty;
     }
 
     :global(.publication-table table:has(tr > :nth-child(4)) :is(th, td)) {
-      min-width: 8.75em;
+      min-width: var(--publication-cell-min-width, 8.75em);
     }
 
     /* Keep the group label visible when a long URL shares a narrow table. */
