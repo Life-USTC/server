@@ -247,6 +247,8 @@ export type QueueBatchAnalyticsInput = {
 };
 
 const DATABASE_OPERATIONS = [
+  "catalog.section_core",
+  "catalog.section_mutable",
   "publications.analysis_sweep",
   "publications.analysis_seek",
   "publications.analysis_apply",
@@ -257,7 +259,9 @@ const DATABASE_OPERATIONS = [
   "workspace.inbox_refresh",
 ] as const;
 export type DatabaseOperation = (typeof DATABASE_OPERATIONS)[number];
-const databaseOperations = new Set(DATABASE_OPERATIONS);
+export const databaseOperations: ReadonlySet<DatabaseOperation> = new Set(
+  DATABASE_OPERATIONS,
+);
 
 type DatabaseEventAnalyticsInput = {
   errorName: string;

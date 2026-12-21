@@ -1,4 +1,18 @@
+import type { DatabaseOperation } from "@/lib/metrics/analytics-engine";
 import { ownData } from "@/lib/own-data";
+
+type DatabaseFailure = {
+  databaseOperation: DatabaseOperation;
+  databaseIoObservedDurationMs: number;
+};
+
+// Attribute the actual exception, even when two reads run concurrently.
+// Do not mutate errors, trust fields on them or retain them after logging.
+const databaseFailures = new WeakMap<object, DatabaseFailure>();
+
+export function recordDatabaseFailure(error: object, details: DatabaseFailure) {
+  if (!databaseFailures.has(error)) databaseFailures.set(error, details);
+}
 
 /** Fixed transport codes only: never log arbitrary error messages or properties. */
 const TRANSPORT_ERROR_CODES = new Set([
@@ -59,7 +73,7 @@ function knownName(value: object): string | undefined {
 
 /** Bounded, content-free hints; a missing hint does not identify the failure layer. */
 export function getSafeErrorCauseDetails(error: unknown) {
-  const details: {
+  const details: Partial<DatabaseFailure> & {
     causeName?: string;
     transportCode?: string;
     transportFailure?: "connection_attempt_failed" | "query_read_timeout";
@@ -77,6 +91,12 @@ export function getSafeErrorCauseDetails(error: unknown) {
       return;
     remaining -= 1;
     seen.add(value);
+    const failure = databaseFailures.get(value);
+    if (failure && !details.databaseOperation) {
+      details.databaseOperation = failure.databaseOperation;
+      details.databaseIoObservedDurationMs =
+        failure.databaseIoObservedDurationMs;
+    }
     const code = ownData(value, "code");
     if (typeof code === "string" && TRANSPORT_ERROR_CODES.has(code))
       details.transportCode ??= code;
