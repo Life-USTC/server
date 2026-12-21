@@ -171,10 +171,14 @@ export function publicationAttachments(
   const title = readableStem(revision.title.replaceAll("\u200b", ""));
   return assets.map((asset, index) => {
     const anchors = links.get(asset.sha256) ?? [];
-    const names = anchors.flatMap((anchor) => [
-      anchor.properties.title,
-      linkLabel(anchor),
-    ]);
+    const extension = publicationExtension(asset) || ".bin";
+    // The crawler labels a player without a caption “视频”. Keep that text
+    // in the article and let the article title name the recording.
+    const video =
+      asset.contentType.startsWith("video/") || extension === ".mp4";
+    const names = anchors
+      .flatMap((anchor) => [anchor.properties.title, linkLabel(anchor)])
+      .filter((name) => !video || name !== "视频");
     const label =
       [
         asset.filename,
@@ -191,7 +195,6 @@ export function publicationAttachments(
         .map(readableStem)
         .find(Boolean) ??
       `${title ?? "Attachment"}${assets.length > 1 ? ` - ${index + 1}` : ""}`;
-    const extension = publicationExtension(asset) || ".bin";
     let stem = label;
     for (let number = 2; usedStems.has(stem.toLowerCase()); number++)
       stem = `${label} (${number})`;

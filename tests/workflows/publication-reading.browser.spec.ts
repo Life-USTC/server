@@ -531,6 +531,22 @@ test("name legacy downloads from file metadata and article labels even with remo
     label,
     expected: `${expected}.pdf`,
   }));
+  const recordings = [
+    ["视频", ""],
+    ["视频", ""],
+    ["校友访谈", "校友访谈"],
+  ].map(([label, name], index) => {
+    const bytes = Buffer.from(
+      `\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41${id}-${index}`,
+    );
+    const position = files.length + legacy.length + index + 1;
+    return {
+      label,
+      bytes,
+      sourceUrl: `${origin}/${digest(bytes)}.mp4?e=.mp4`,
+      expected: `${name || `报名通知 - ${position}`}.mp4`,
+    };
+  });
   const markdown = [
     `[![](${icon})](${first})[${title}](${second})`,
     `![](${icon})[查看表格](${first})`,
@@ -539,6 +555,7 @@ test("name legacy downloads from file metadata and article labels even with remo
     `[![](${icon}?preview=1)](${origin}/more)`,
     ...legacy.map(({ label, sourceUrl }) => `[${label}](${sourceUrl})`),
     `[复试通知](${origin}/fujian5.pdf)`,
+    ...recordings.map(({ label, sourceUrl }) => `[${label}](${sourceUrl})`),
   ].join("\n\n");
   const data = [
     {
@@ -551,6 +568,13 @@ test("name legacy downloads from file metadata and article labels even with remo
       kind: "asset",
       contentType: "application/pdf",
       filename: `${digest(bytes)}.pdf`,
+      sourceUrl,
+      bytes,
+    })),
+    ...recordings.map(({ sourceUrl, bytes }) => ({
+      kind: "asset",
+      contentType: "video/mp4",
+      filename: `${digest(bytes)}.mp4`,
       sourceUrl,
       bytes,
     })),
@@ -647,11 +671,20 @@ test("name legacy downloads from file metadata and article labels even with remo
     `${icon}?preview=1`,
   );
   expect(requests).not.toContain(icon);
-  for (const { label, expected, bytes } of legacy) {
+  const detail = await request.get(`/api/publications/${publicationId}`);
+  await expect(detail).toBeOK();
+  const attachments = (await detail.json()).revision.objects;
+  for (const { label, expected, bytes } of [...legacy, ...recordings]) {
     const url = `/api/publications/objects/asset/${digest(bytes)}?publication=${publicationId}`;
     const link = article.locator(`a[href="${url}"]`).first();
     await expect(link).toHaveText(label);
     await expect(link).toHaveAttribute("download", expected);
+    expect(attachments).toContainEqual(
+      expect.objectContaining({ url, filename: expected }),
+    );
+    const listed = page.locator(`section li a[href="${url}"][download]`);
+    await expect(listed).toHaveAttribute("download", expected);
+    await expect(listed).toContainText(expected);
     const download = await request.get(url);
     await expect(download).toBeOK();
     expect(

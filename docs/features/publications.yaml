@@ -453,6 +453,8 @@ requirements:
       names on different articles. Unscoped downloads retain their generated names.
     - When the only name comes from a numbered upload path or abbreviated pinyin initials, prefer a
       descriptive Chinese link label if the links agree. Keep explicit filenames and body text intact.
+    - A generic 视频 link keeps its visible text. When the video has no descriptive name, use the
+      article title for the download and distinguish multiple recordings in the same article.
     - Within an article, number repeated file labels in attachment order independently of their extensions.
       A direct download gets the same number before and after the detail reader checks Office formats.
     - A title used as a fallback filename omits zero-width spaces before sanitization. The displayed title
