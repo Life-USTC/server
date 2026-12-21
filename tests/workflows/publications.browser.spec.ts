@@ -80,6 +80,41 @@ test("news and REST keep tied and undated rows on the same visible pages", async
       expect(overflow.status()).toBe(307);
       expect(overflow.headers().location).toBe(target + last);
     }
+
+    // With no changes to the publication pointers or source counts, hide
+    // one dated and one undated revision. Both ends must move immediately.
+    await db.query(
+      `UPDATE "PublicationRevision" SET "isTombstone" = true
+       WHERE id IN ($1, $2)`,
+      [source + 10, source + 55],
+    );
+    const visible = expected.filter((id) => id !== 10 && id !== 55);
+    for (const [size, number] of [
+      [1, 1],
+      [1, 41],
+      [7, 3],
+      [7, 4],
+      [7, 6],
+      [41, 1],
+      [50, 1],
+      [50, 2],
+    ]) {
+      const result = await request.get(
+        `/api/publications?${filters}&pageSize=${size}&page=${number}`,
+      );
+      await expect(result).toBeOK();
+      const { data, pagination } = await result.json();
+      const ids = visible.slice((number - 1) * size, number * size);
+      expect(data.map(({ id }: { id: string }) => id)).toEqual(
+        ids.map((id) => source + id),
+      );
+      expect(pagination).toEqual({
+        page: number,
+        pageSize: size,
+        total: visible.length,
+        totalPages: Math.ceil(visible.length / size),
+      });
+    }
   } finally {
     await db.query('DELETE FROM "PublicationSource" WHERE id=$1', [source]);
     await db.end();
