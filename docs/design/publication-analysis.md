@@ -8,13 +8,15 @@
 
 先识别一周要闻、明确的活动回顾及标题中的通知、公示、时刻表和报名入口。研考须知、新生报到指南、专项奖评选启动等标题即使没有正文也可归为通知。「注意事项」还需结合面试、选课等具体场景判断。考后报道即使提到增开校车，也不会因这个主题进入通知列表。
 
+「科技活动周邀请函」「邀请函｜本科生毕业典礼」直接邀请读者参加活动，即使转载时只保留标题，也归为通知。「我校学子收到国际学术会议邀请函」报道的是获邀经历。「如何撰写英文会议邀请函」提供写作指导。这两类标题中的「邀请函」不作为参加活动的依据。
+
 其余内容由逻辑回归模型估计通知概率。达到 0.85 时归为通知。模型分数不高于 0.05 时，仍需有事后报道依据才能将原通知改为新闻。最后检查少量明确的行动提示，例如班车停运和奖学金申报。没有充分依据时保留采集类型。
 
 [主题词](../../src/features/publications/lib/notice-topics.ts)独立于分类，允许一篇文章命中多个主题。标题和开头均可提供主题，开头忽略联系地址，对奖学金要求有申请、评审或颁发等语境。按[别名](../../src/lib/api/schemas/notice-keywords.ts)归一后，已知主题查询带 GIN 索引的标签数组。其他词对同一篇文章的文本做 NFKC、大小写和空白归一化后按字面查找，百分号和下划线无特殊含义。列表的 `keyword` 可与 `type`、来源、搜索词和转载折叠组合。详情与列表都只展示当前公开版本。
 
 「@大一、大二同学，欢迎报名」是面向本科生的通知。「中科大一学生」里的「大」属于校名，无法据此判断年级。
 
-招聘通知要求填写「奖学金获奖情况」、评优条件提及「曾获得国家奖学金」，都不足以标记「奖学金」。同一篇文章另有奖学金申报说明，或标题中的「院长奖评选」对应正文里的「院长奖学金」时，保留主题。自定义短语仍可按字面匹配这些段落。
+招聘通知要求填写「奖学金获奖情况」、评优条件提及「曾获得国家奖学金」、调研邀请写明「获得奖学金者优先」，都不足以标记「奖学金」。同一篇文章另有奖学金申报说明，或标题中的「院长奖评选」对应正文里的「院长奖学金」时，保留主题。自定义短语仍可按字面匹配这些段落。
 
 网页直接展示主题。REST 的 `GET /api/publications` 和 `GET /api/publications/{id}` 默认沿用原有的严格 JSON 格式。客户端发送 `Accept: application/vnd.life-ustc.publications+json` 后，每篇文章多一个 `topics` 字符串数组。尚未处理或未命中主题时返回空数组。两种格式都能用 `keyword` 筛选列表，实际分类均由 `publicationType` 表示。
 
@@ -56,7 +58,9 @@ diff -u src/features/publications/server/notice-weights.json .agent-work/notice-
 3. 在日志里查看 `publication-analysis` 的处理量和错误。任务按发布记录 ID 降序处理。满页结束时，在 `PUBLIC_CACHE` 的 `publication-analysis:complete:v<版本号>` 键中保存一小时的续查位置 `{"before":"…"}`。位置丢失或过期时，从头检查。续查区间为空时，在同一轮预算内从头复查。末页不足 400 条时清除旧位置，下一轮从头复查。只有全库检查没有待处理项时，才将这个键设为 `true`，一天后自动复查。修正规则时沿用相同流程，以更高的分析版本重新计算。
 4. 在 `database_operation_v1` 中按 `publications.analysis_sweep`（从头查询）、`publications.analysis_seek`（按位置续查）和 `publications.analysis_apply`（分类与批量写入）区分耗时与失败阶段。每页最多记录一次查询和一次写入。耗时由 Worker 观测，包含等待连接和锁的时间。
 
-需要核对进度时，可用具有相应读取权限的连接统计待处理的当前修订。下例针对版本 2。
+版本 3 识别活动邀请，并排除仅用作优先条件的奖学金经历。缺少分析或版本低于 2 的记录仍需处理。已有版本 2 的记录只复查两类。第一类是标题依次出现「邀」「请」「函」的新闻，兼顾「邀 请 函」等写法。第二类是带有「奖学金」主题且匹配文本中含「优先」的文章。其他版本 2 记录仍有效。后续版本默认复查全部旧分析。
+
+需要核对进度时，可用具有相应读取权限的连接统计待处理的当前修订。下例针对版本 3。
 
 ```sql
 SELECT count(*) AS pending
@@ -66,5 +70,9 @@ LEFT JOIN "PublicationAnalysis" a ON a."revisionId" = r.id
 WHERE p."deletedAt" IS NULL AND NOT r."isTombstone"
   AND p."publicationType" IN ('news', 'notice')
   AND r."publicationType" IN ('news', 'notice')
-  AND coalesce(a.version, 0) < 2;
+  AND (coalesce(a.version, 0) < 2
+    OR (a.version = 2 AND p."publicationType" = 'news'
+      AND p."normalizedTitle" LIKE '%邀%请%函%')
+    OR (a.version = 2 AND a.topics @> ARRAY['奖学金']
+      AND a."keywordText" LIKE '%优先%'));
 ```

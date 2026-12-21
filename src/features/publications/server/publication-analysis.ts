@@ -12,7 +12,7 @@ import {
 import weights from "./notice-weights.json";
 
 // Increment for either a vocabulary or a model change.
-export const PUBLICATION_ANALYSIS_VERSION = 2;
+export const PUBLICATION_ANALYSIS_VERSION = 3;
 
 const signals: Record<NoticeTopic, RegExp> = {
   校车: /校车(?!辆|位|库|牌|道|队(?:院内|室外|办公|旧址))|(?<!末|客运)班车|通勤车|校园巴士(?!广场)|校区间巴士|摆渡车/u,
@@ -49,6 +49,30 @@ export type Article = {
   publicationType: "news" | "notice" | "other";
 };
 
+function isEventInvitation(title: string) {
+  if (
+    !title.includes("邀请函") ||
+    /回顾|纪实|侧记|报道|如何|撰写|模板|范文/u.test(title)
+  )
+    return false;
+  // A direct address can say “您收到一封邀请函，请查收”. A report
+  // that someone received an invitation is not itself an invitation.
+  if (
+    /[你您]有一[份封].{0,40}邀请函|邀请函(?:已送达|(?:到了)?(?:,?请.{0,3}|亟?待)[查签]收)/u.test(
+      title,
+    )
+  )
+    return true;
+  if (/收到|接到|获(?!奖)|(?<!向你|向您)发出/u.test(title)) return false;
+  return (
+    /^(?:邀请函[|:]|【邀请函】)/u.test(title) ||
+    (/邀请函(?:$|[!(。】|]|来啦|吧$)/u.test(title) &&
+      /会|活动|开放日|毕业|典礼|论坛|讲[座堂坛]|校庆|校友|双选|周邀请函|[比球竞大参]赛|[夏冬]令营|沙龙|展览|画展/u.test(
+        title,
+      ))
+  );
+}
+
 function isInstructionTitle(title: string) {
   if (/发布会|回顾|纪实|举行|举办了|召开|落幕/u.test(title)) return false;
   // End of a heading or the start of a subtitle. General advice can also
@@ -77,7 +101,8 @@ function classify(title: string, text: string, original: "notice" | "news") {
     return "news";
   // Protect explicit calls to action, even in a WeChat post with no body.
   if (
-    (isInstructionTitle(title) ||
+    (isEventInvitation(title) ||
+      isInstructionTitle(title) ||
       /通知(?!书|荣获)|通告|公示|公告|招生简章|时刻表|值班表|开放安排/u.test(
         title,
       ) ||
@@ -149,11 +174,18 @@ function relevantMention(topic: NoticeTopic, title: string, lead: string) {
     if (name && lead.includes(`${name}学金`)) return true;
     // Past awards can be credentials for an unrelated application. Remove
     // only that mention, keeping independent calls and literal keyword text.
-    const context = lead.replace(
-      /(?:曾经?|以往|上次)(?:多次)?(?:荣获|获(?:得|评)?)[^。,;!?\n]{0,14}?(?:奖助?学金|郭奖)|奖助?学金(?:的)?获奖(?:情况|记录|经历)/gu,
-      // Keep calls such as “曾获校级荣誉者可申请奖学金”.
-      (phrase) => (/申请|申报|评选/u.test(phrase) ? phrase : "。"),
-    );
+    // Keep calls such as “曾获校级荣誉者可申请奖学金”.
+    const omitCredential = (phrase: string) =>
+      /申请|申报|评选/u.test(phrase) ? phrase : "。";
+    const context = lead
+      .replace(
+        /(?:曾经?|以往|上次)(?:多次)?(?:荣获|获(?:得|评)?)[^。,;!?\n]{0,14}?(?:奖助?学金|郭奖)|奖助?学金(?:的)?获奖(?:情况|记录|经历)/gu,
+        omitCredential,
+      )
+      .replace(
+        /(?:荣获|获得|获评)[^。,;!?\n]{0,14}?(?:奖助?学金|郭奖)[^。,;!?\n]{0,40}?(?:者|同学|学生)优先/gu,
+        omitCredential,
+      );
     return /(?:申报|申请|评选|评审|遴选|初评|发放|推荐|获评|获得|荣获|公示|颁发|颁奖)[^。；;\n]{0,28}(?:奖助?学金|郭奖)|(?:奖助?学金|郭奖|国奖)[^。；;\n]{0,22}(?:申报|申请|评选|评审|遴选|初评|发放|推荐|公示|名单|名额|获奖者|颁奖|评定|候选人)/u.test(
       context,
     );

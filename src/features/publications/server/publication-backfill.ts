@@ -55,6 +55,18 @@ export async function writePublicationAnalysis(
   return result.processed;
 }
 
+// Only two v2 groups can change: priority given to previous scholarship
+// recipients and invitations classified as news. Keep the first filter
+// independent of p so the sweep can hash revision IDs without keywordText.
+// Future versions default to a full refresh.
+function analysisIsCurrent(version: number) {
+  return version === 3
+    ? Prisma.sql`a.version>=2
+        AND (a.version>=3 OR NOT (a.topics @> ARRAY['奖学金'] AND a."keywordText" LIKE '%优先%'))
+        AND (a.version>=3 OR p."publicationType"='notice' OR p."normalizedTitle" NOT LIKE '%邀%请%函%')`
+    : Prisma.sql`a.version>=${version}`;
+}
+
 export async function backfillPublicationAnalysis(db: PrismaClient) {
   // Only a full, empty sweep may suppress work for the day. A short-lived
   // position can disappear or lag behind without losing durable progress.
@@ -67,16 +79,17 @@ export async function backfillPublicationAnalysis(db: PrismaClient) {
   let cursor = typeof hint?.before === "string" ? hint.before : undefined;
   let processed = 0;
   const end = Date.now() + 20_000;
-  const version = Prisma.sql`SELECT a.version FROM "PublicationAnalysis" a
-    WHERE a."revisionId"=p."currentRevisionId"`;
+  const current = Prisma.sql`SELECT 1 FROM "PublicationAnalysis" a
+    WHERE a."revisionId"=p."currentRevisionId"
+      AND ${analysisIsCurrent(PUBLICATION_ANALYSIS_VERSION)}`;
   for (let page = 0; page < 12 && Date.now() < end; page++) {
     // Seek and probe a few unique revision IDs when resuming. On a full
     // sweep, NULLS LAST on the non-null id preserves the order while
     // avoiding a backward primary-index scan over the completed prefix.
     const pending: Prisma.Sql = cursor
-      ? Prisma.sql`p.id<${cursor} AND coalesce((${version}),0)<${PUBLICATION_ANALYSIS_VERSION}
+      ? Prisma.sql`p.id<${cursor} AND (${current}) IS NULL
           ORDER BY p.id DESC`
-      : Prisma.sql`NOT EXISTS (${version} AND a.version>=${PUBLICATION_ANALYSIS_VERSION})
+      : Prisma.sql`NOT EXISTS (${current})
           ORDER BY p.id DESC NULLS LAST`;
     const query = Prisma.sql`
       SELECT p.id, p."sourceId", r.id AS "revisionId", r."publicationType", p.title,

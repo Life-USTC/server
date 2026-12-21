@@ -194,13 +194,17 @@ test("classification, topic history and subscriptions follow the current public 
       [guide.revisionId],
     );
 
-    // Force the real scheduler across a page boundary. One revision is
-    // already ahead of this Worker and another has been withdrawn.
+    // Place v2 invitations on both sides of the scheduler's page boundary.
+    // Leave unrelated v2 analyses, a future analysis and a withdrawal alone.
     await db.query(
       `WITH publications AS (
-        INSERT INTO "Publication"(id,"sourceId","canonicalUrl",title,"publicationType","updatedAt")
-        SELECT $1::text||'-'||n, $1, 'https://notice.example/'||n, '历史报道', 'news', now()
-        FROM generate_series(1,403) n RETURNING id
+        INSERT INTO "Publication"(id,"sourceId","canonicalUrl",title,summary,"publicationType","updatedAt")
+        SELECT $1::text||'-'||n, $1, 'https://notice.example/'||n,
+          CASE WHEN n IN (1,8,9,10) THEN '高新校区科技活动周邀 请 函'
+            WHEN n=7 THEN '暑期调研活动报名' ELSE '历史报道' END,
+          CASE WHEN n=7 THEN '获得国家奖学金者优先' END,
+          CASE WHEN n IN (7,8) THEN 'notice' ELSE 'news' END::"PublicationType", now()
+        FROM generate_series(1,406) n RETURNING id
       )
       INSERT INTO "PublicationRevision"(id,"publicationId","revisionHash","observedAt","publicationType","isTombstone")
       SELECT id,id,repeat('b',64),now(),'news',id=$1||'-2' FROM publications`,
@@ -212,8 +216,11 @@ test("classification, topic history and subscriptions follow the current public 
     );
     await db.query(
       `INSERT INTO "PublicationAnalysis"("revisionId",version,topics,"keywordText")
-       VALUES ($1,$2,'{}','future')`,
-      [`${copySource}-1`, removed.version + 1],
+       VALUES ($1||'-1',$2,'{}','future'), ($1||'-9',2,'{高新校区}','高新校区科技活动周邀 请 函'),
+         ($1||'-7',2,'{奖学金}','暑期调研活动报名\n获得国家奖学金者优先'),
+         ($1||'-10',2,'{高新校区}','高新校区科技活动周邀 请 函'),
+         ($1||'-8',2,'{高新校区}','高新校区科技活动周邀 请 函'), ($1||'-100',2,'{}','历史报道')`,
+      [copySource, removed.version + 1],
     );
 
     for (const keyword of [
@@ -246,14 +253,27 @@ test("classification, topic history and subscriptions follow the current public 
       );
       await expect(recovered).toBeOK();
       const archive = await db.query(
-        `SELECT a.version, count(*)::int AS revisions, min(p.id) AS id
+        `SELECT a.version, count(*)::int AS revisions, min(p.id) AS id,
+           count(*) FILTER (WHERE p."publicationType"='notice')::int AS notices,
+           count(*) FILTER (WHERE '奖学金'=ANY(a.topics))::int AS scholarships
          FROM "Publication" p LEFT JOIN "PublicationAnalysis" a ON a."revisionId"=p."currentRevisionId"
          WHERE p."sourceId"=$1 GROUP BY a.version ORDER BY a.version`,
         [copySource],
       );
       expect(archive.rows).toMatchObject([
-        { version: removed.version, revisions: 401 },
-        { version: removed.version + 1, revisions: 1, id: `${copySource}-1` },
+        { version: 2, revisions: 2, notices: 1 },
+        {
+          version: removed.version,
+          revisions: 402,
+          notices: 3,
+          scholarships: 0,
+        },
+        {
+          version: removed.version + 1,
+          revisions: 1,
+          id: `${copySource}-1`,
+          notices: 0,
+        },
         { version: null, revisions: 1, id: `${copySource}-2` },
       ]);
       expect(await recovered.json()).toMatchObject({
@@ -530,10 +550,18 @@ test("instruction and award alerts exclude reports and incidental credentials", 
     const credits = "春季学期本科生竞赛成果申报及成绩选择";
     const countdown = "高新校区体育节报名倒计时";
     const feature = "中科大一学生在比赛中获佳绩";
+    const invitation = "中国科学技术大学2026年科技活动周邀请函";
+    const ceremony = "邀请函｜本科生毕业典礼";
+    const direct = "您收到一封高新校区讲坛的邀请函，请注意查收";
+    const jobFair = "校园招聘会邀请函（高新校区专场）";
+    const visit = "暑期调研活动邀请函";
+    const received = "我校学子收到国际学术会议邀请函";
+    const writing = "如何撰写英文会议邀请函";
+    const review = "活动回顾｜高新校区暑期开放日邀请函";
     const items = [
       [exam, "考试期间西校区增开校车，请考生按时到达考场。"],
       [award, "研究生专项奖学金评选工作现已启动。"],
-      [call, "请填写以往奖学金获奖情况。曾获校级荣誉者可申请奖学金。"],
+      [call, "获得校级奖学金者优先。曾获校级荣誉者可申请奖学金。"],
       [report, "学校增开了校车，为考生提供出行保障。"],
       [
         credentials,
@@ -549,6 +577,14 @@ test("instruction and award alerts exclude reports and incidental credentials", 
       [credits, ""],
       [countdown, ""],
       [feature, "他曾在大二年级担任班长。"],
+      [invitation, "欢迎到东校区和高新校区参观。"],
+      [ceremony, ""],
+      [direct, ""],
+      [jobFair, ""],
+      [visit, "获得国家奖学金、优秀毕业生等奖学金及荣誉称号者优先。"],
+      [received, "我校本科生在国际会议上展示了研究成果。"],
+      [writing, ""],
+      [review, ""],
     ].map(([title, summary], index) => ({
       sourceId,
       title,
@@ -574,7 +610,10 @@ test("instruction and award alerts exclude reports and incidental credentials", 
       }),
     ).toBeOK();
     for (const [filters, titles] of [
-      [{ type: "news" }, [report, recap, advice, feature]],
+      [
+        { type: "news" },
+        [report, recap, advice, feature, received, writing, review],
+      ],
       [
         { type: "notice" },
         [
@@ -589,11 +628,16 @@ test("instruction and award alerts exclude reports and incidental credentials", 
           summer,
           credits,
           countdown,
+          invitation,
+          ceremony,
+          direct,
+          jobFair,
+          visit,
         ],
       ],
-      [{ keyword: "本科生" }, [summer, credits]],
+      [{ keyword: "本科生" }, [summer, credits, ceremony, received]],
       [{ keyword: "奖学金" }, [award, call, abbreviated]],
-      [{ keyword: "国家奖学金" }, [credentials]],
+      [{ keyword: "国家奖学金" }, [credentials, visit]],
     ] as const) {
       const list = await request.get("/api/publications", {
         params: { source: sourceId, ...filters },
@@ -610,7 +654,19 @@ test("instruction and award alerts exclude reports and incidental credentials", 
       .filter((row: { kind: string }) => row.kind === "keyword_notice")
       .map((row: { title: string }) => row.title);
     expect(alerts.sort()).toEqual(
-      [exam, award, call, abbreviated, summer, credits, countdown].sort(),
+      [
+        exam,
+        award,
+        call,
+        abbreviated,
+        summer,
+        credits,
+        countdown,
+        invitation,
+        ceremony,
+        direct,
+        jobFair,
+      ].sort(),
     );
   } finally {
     await db.query(
