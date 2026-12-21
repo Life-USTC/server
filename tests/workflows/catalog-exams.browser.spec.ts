@@ -38,7 +38,7 @@ test("browse the unlisted campus exam calendar across sections and months", asyn
       const main = page.getByRole("main");
       const response = await page.goto(`${path}?date=2032-01-31`);
       expect(response?.status()).toBe(200);
-      expect(response?.headers()["x-robots-tag"]).toContain("noindex");
+      expect(response?.headers()["x-robots-tag"]).toBeUndefined();
       await expect(
         main.getByRole("heading", { name: "Campus exam calendar" }),
       ).toBeVisible();
@@ -150,7 +150,11 @@ test("open on the Shanghai date and handle malformed or boundary month links", a
   });
   for (const url of [path, `${path}?date=2032-02-31`]) {
     const before = shanghaiDate.format();
-    await page.goto(url);
+    const response = await page.goto(url);
+    expect(response?.headers()["x-robots-tag"]).toBeUndefined();
+    await expect(
+      page.locator('meta[name="robots" i][content*="noindex" i]'),
+    ).toHaveCount(0);
     await expect(selected).toHaveAttribute("aria-current", "date");
     const day = await selected.getAttribute("data-date");
     expect([before, shanghaiDate.format()]).toContain(day);

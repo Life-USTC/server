@@ -20,7 +20,7 @@ requirements:
   category: behavior
   rule: The standalone catalog calendar shows published exam dates across all active sections, independently
     of sign-in and personal subscriptions. The default day is today in Shanghai. Navigation, other pages and
-    the sitemap omit this page, and the response asks crawlers not to index it.
+    the sitemap omit this page. It follows the default indexing policy for public catalog pages.
   acceptance:
     given: Several sections share a course and exam time. Other exams have different times, no date or a retired section.
     when: A visitor opens the calendar directly, selects a day, changes months and returns to today.
