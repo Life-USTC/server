@@ -227,6 +227,10 @@ requirements:
     - Padded rows regain matching merged cells. A missing, invalid or inconsistent archive preserves the Markdown table.
       If conversion omits an earlier archive table, restore spans only from a unique later match in order,
       within the bounded lookahead, with agreeing cell text and a complete valid grid. Each archive table is used once.
+    - When restoring spans in a padded table, join a detached single row of column headers to the body-only table
+      if both adjacent archive tables have the same explicit column layout and both complete grids agree in order.
+      Keep the sanitized cells and their spans. Intervening content, ambiguous headings and inconsistent
+      layouts keep their separate tables.
     - In a full-width cell, use verified paragraph and line break positions when the visible text agrees.
       Preserve literal numeric ranges, author asterisks, formulas and real links. No archive text or markup
       is copied into the page. A complete two-photo layout may discard an empty third column.
@@ -258,6 +262,8 @@ requirements:
       the following cells retain their columns. Explicit headers are preserved.
       In tables of up to three columns with merged rows, long links can wrap and tall group labels start
       at the top so the reader can identify the group without scrolling down.
+    - A rejoined table with short values can show all five columns on a narrow screen. Its headers and data
+      align in the same table. Wider content remains keyboard-scrollable within the article.
     - A registered image in a table can open at its public URL. Existing actions retain their targets.
       A linked external image rendition also offers a separate way to open the archived image.
       Two-column photo grids align images and captions without cropping. Data tables retain their headers and spans.

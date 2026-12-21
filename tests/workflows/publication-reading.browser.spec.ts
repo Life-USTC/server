@@ -881,6 +881,207 @@ test("read merged article tables and download named files from the body or attac
   expect(errors).toEqual([]);
 });
 
+test("rejoin a verified detached table header and keep all five short columns visible", async ({
+  page,
+  request,
+}) => {
+  const run = randomUUID();
+  const host = "detached-table.example";
+  const variants = [
+    { label: "体检时间", group: "图书馆" },
+    { label: "预约日期", group: "行政楼", lastWidth: 49 },
+    { label: "统计日期", group: "教学楼", separator: "<p>原稿分隔文字</p>" },
+    { label: "登记日期", group: "办公楼", unmarked: true },
+    { label: "留档日期", group: "服务台", archivedCount: 42 },
+  ];
+  const widths = (last = 48) =>
+    `<colgroup><col width="52"><col width="170"><col width="62"><col width="34"><col width="${last}"></colgroup>`;
+  const markdown = [
+    ...variants.flatMap(({ label, group }) => [
+      `| ${label} | **单位** | 总人数 | 男 | 女 |`,
+      "|---|---|---|---|---|",
+      "",
+      "| | | | | |",
+      "|---|---|---|---|---|",
+      `| 6月29日 | ${group} 1 | 41 | 16 | 24 |`,
+      "| | | | |",
+      `| 7月2日 | ${group} 2 | 40 | 16 | 25 |`,
+      "| | | | |",
+      "",
+    ]),
+    "| 体检步骤 | 登记时段 | 备注 | 工作地点 | 参检对象 | 附件说明 |",
+    "|---|---|---|---|---|---|",
+    "| 签到 | 08:00–10:00 | 携带证件 | 东区大厅 | 全体人员 | 自备文具 |",
+  ].join("\n");
+  const archive = variants
+    .map(({ label, group, lastWidth, separator, unmarked, archivedCount }) => {
+      const heading = `<table>${widths()}<tr><td>${label}</td><td>单位</td><td>总人数</td><td>男</td><td>女</td></tr></table>`;
+      return `<div>${unmarked ? heading : `<span><strong>${heading}<p></p></strong></span>`}</div>
+      ${separator ?? "<div><span>&nbsp;</span></div>"}
+      <div><table><colgroup></colgroup>${widths(lastWidth)}
+      <tr><td rowspan="2">6月29日</td><td>${group} 1</td><td>${archivedCount ?? 41}</td><td>16</td><td>24</td></tr>
+      <tr><td><font>&nbsp;</font></td><td></td><td></td><td></td></tr>
+      <tr><td rowspan="2">7月2日</td><td>${group} 2</td><td>40</td><td>16</td><td>25</td></tr>
+      <tr><td></td><td></td><td></td><td></td></tr></table></div>`;
+    })
+    .join("\n");
+  const files = [
+    {
+      kind: "body_markdown",
+      contentType: "text/markdown",
+      bytes: Buffer.from(markdown),
+    },
+    {
+      kind: "body_html",
+      contentType: "text/html",
+      bytes: Buffer.from(archive),
+    },
+  ];
+  const objects = files.map(({ bytes, ...file }) => ({
+    ...file,
+    size: bytes.length,
+    sha256: digest(bytes),
+  }));
+  const headers = {
+    "X-Publication-Ingestion-Secret": "local-publication-workflow",
+  };
+  const observedAt = "2026-12-01";
+  const batch = await request.post("/api/ingestion/publications/batches", {
+    headers,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: run,
+      batchId: run,
+      observedAt,
+      sources: [{ id: run, name: "资料室", allowedHosts: [host] }],
+      items: [
+        {
+          sourceId: run,
+          canonicalUrl: `https://${host}/${run}`,
+          title: "到校体检统计",
+          publicationType: "notice",
+          observedAt,
+          revisionHash: digest(run),
+          imageSources: {},
+          objects,
+        },
+      ],
+    },
+  });
+  await expect(batch).toBeOK();
+  const [{ publicationId }] = (await batch.json()).results;
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers,
+    data: {
+      batchId: run,
+      objects: objects.map(({ kind, sha256 }) => ({ kind, sha256 })),
+    },
+  });
+  await expect(plan).toBeOK();
+  for (const entry of (await plan.json()).objects) {
+    if (entry.status === "already_present") continue;
+    const file = files.find(({ bytes }) => digest(bytes) === entry.sha256);
+    await expect(
+      await request.put(entry.uploadUrl, {
+        headers: { ...headers, ...entry.requiredHeaders },
+        data: file?.bytes,
+      }),
+    ).toBeOK();
+  }
+
+  await page.goto(`/news/${publicationId}`);
+  const article = page.locator(".publication-body");
+  const tables = article.getByRole("table");
+  const joined = tables.filter({ hasText: "体检时间" });
+  const columnHeaders = joined.getByRole("columnheader");
+  await expect(columnHeaders).toHaveText([
+    "体检时间",
+    "单位",
+    "总人数",
+    "男",
+    "女",
+  ]);
+  await expect(joined.locator('th[scope="col"]')).toHaveCount(5);
+  await expect(
+    joined.getByRole("columnheader", { name: "单位" }).locator("strong"),
+  ).toHaveText("单位");
+  const rows = joined.locator("tbody tr");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(0).getByRole("cell")).toHaveText([
+    "6月29日",
+    "图书馆 1",
+    "41",
+    "16",
+    "24",
+  ]);
+  await expect(rows.nth(1).getByRole("cell")).toHaveCount(4);
+  await expect(rows.nth(2).getByRole("cell")).toHaveText([
+    "7月2日",
+    "图书馆 2",
+    "40",
+    "16",
+    "25",
+  ]);
+  await expect(rows.nth(3).getByRole("cell")).toHaveCount(4);
+  await expect(joined.locator('td[rowspan="2"]')).toHaveText([
+    "6月29日",
+    "7月2日",
+  ]);
+
+  for (const { label, group } of variants.slice(1)) {
+    const heading = tables.filter({
+      has: page.getByRole("columnheader", { name: label }),
+    });
+    await expect(heading.getByRole("row")).toHaveCount(1);
+    await expect(
+      tables.filter({ hasText: group }).getByRole("columnheader"),
+    ).toHaveCount(0);
+  }
+  await expect(tables).toHaveCount(10);
+  const process = tables.filter({ hasText: "体检步骤" });
+  await expect(process.getByRole("columnheader")).toHaveCount(6);
+  await expect(process.getByRole("cell", { name: "签到" })).toBeVisible();
+
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect
+      .poll(() =>
+        joined.evaluate((table) => {
+          const panel = table.closest(".publication-table");
+          const headers = Array.from(table.querySelectorAll("thead th"));
+          const cells = Array.from(
+            table.querySelectorAll("tbody tr:first-child td"),
+          );
+          if (!panel || headers.length !== 5 || cells.length !== 5)
+            return false;
+          const edge = panel.getBoundingClientRect();
+          return (
+            panel.scrollWidth <= panel.clientWidth + 1 &&
+            document.documentElement.scrollWidth <= window.innerWidth &&
+            headers.every((head, i) => {
+              const h = head.getBoundingClientRect();
+              const c = cells[i].getBoundingClientRect();
+              return (
+                h.left >= edge.left &&
+                h.right <= edge.right + 1 &&
+                Math.abs(h.left - c.left) < 1 &&
+                Math.abs(h.right - c.right) < 1
+              );
+            })
+          );
+        }),
+      )
+      .toBe(true);
+  }
+  const wide = process.locator("..");
+  await expect(wide).toHaveAttribute("tabindex", "0");
+  await wide.press("ArrowRight");
+  await expect
+    .poll(() => wide.evaluate((node) => node.scrollLeft))
+    .toBeGreaterThan(0);
+});
+
 test("name legacy downloads from file metadata and article labels even with remote editor icons", async ({
   page,
   request,
