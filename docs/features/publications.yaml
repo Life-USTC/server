@@ -221,6 +221,8 @@ requirements:
     - A registered image in a table can open at its public URL. Existing actions retain their targets.
       A linked external image rendition also offers a separate way to open the archived image.
       Two-column photo grids align images and captions without cropping. Data tables retain their headers and spans.
+    - A registered editor file icon next to a named download is part of that link. An icon with its own
+      download shows its filename and remains separate from the next file, including in a table.
     - The body and file list offer the same named download. The list includes file sizes and preserves explicit
       sort order, falling back to the order of first mention. Structured attribution stays visible.
     - Bare file URLs and opaque filenames use the readable label. The detail header omits summaries that

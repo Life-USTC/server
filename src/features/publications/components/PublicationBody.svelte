@@ -259,11 +259,43 @@ function retryImages() {
       margin: 0 auto;
     }
 
+    :global(.publication-table table:has(.publication-file):not(:has(tr > :nth-child(4))) :is(th, td)) {
+      min-width: 4.25em;
+      padding-inline: 0.625rem;
+    }
+
+    :global(.publication-file:focus-visible) {
+      outline: 2px solid var(--color-ring);
+      outline-offset: 2px;
+    }
+
+    :global(.publication-file:not(.publication-file-pair):has(+ a[download])),
+    :global(.publication-file:not(.publication-file-pair) + a[download]) {
+      display: inline-block;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+
+    :global(.publication-file:not(.publication-file-pair):has(+ a[download])) {
+      margin-inline-end: 0.75em;
+    }
+
+    :global(.publication-file-pair + a[download]) {
+      margin-inline-start: 1.45rem;
+    }
+
+    :global(.publication-file-pair),
+    :global(p > a[download]:first-child:has(+ br + .publication-file)),
     :global(p > a[download]:first-child:has(+ br + img[alt=""] + a[download])) {
       display: block;
       margin-block-end: 0.5rem;
     }
 
+    :global(.publication-file-pair) {
+      width: fit-content;
+    }
+
+    :global(.publication-file > img),
     :global(img[alt=""]:has(+ a[download])) {
       display: inline-block;
       margin-inline-end: 0.375rem;

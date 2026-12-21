@@ -15,6 +15,9 @@ test("read merged article tables and download named files from the body or attac
   const other = `${origin}资料.pdf?v=3&file=1`;
   const name = "哲学硕士研究生培养方案.pdf";
   const campus = `reading.ustc.edu.cn/${run}/plan.pdf`;
+  const icon = `https://${host}/_ueditor/themes/default/images/icon_pdf.gif`;
+  const photo = `${origin}icon_pdf.gif`;
+  const image = (url: string) => `![](/api/publications/images/${digest(url)})`;
   const markdown = [
     "| | |",
     "|---|---|",
@@ -64,6 +67,10 @@ test("read merged article tables and download named files from the body or attac
     "|---|---|",
     "| | [仅链接](https://campus.example/info) |",
     "",
+    "| 文档 | 照片 |",
+    "|---|---|",
+    `| ${image(icon)}[查看原件](${file}) | ${image(photo)}[查看照片说明](${file}) |`,
+    "",
     "| 日期 | 时间 | 地点 | 院系 | 校区 | 主题 |",
     "|---|---|---|---|---|---|",
     "| 12月15日 | 09:00–10:30 | 教学楼 | 信息学院 | 东区 | 研究生新生培训 |",
@@ -75,6 +82,10 @@ test("read merged article tables and download named files from the body or attac
     `[af34c581f79b80dd42a48989.pdf](${file})`,
     "",
     `[第二份](https://${campus} "${name}") · [其他端口](http://${campus.replace(".cn/", ".cn:8080/")})`,
+    "",
+    `[${image(icon)}](${file})[${name}](https://${campus})`,
+    "",
+    `[${image(icon)}](${origin}admissions)`,
   ].join("\n");
   const html = `<table><tr><td></td><td></td></tr><tr><td></td><td></td></tr></table>
     <table><tr><td>报考指南</td></tr></table>
@@ -151,6 +162,7 @@ test("read merged article tables and download named files from the body or attac
           publicationType: "notice",
           title: "研究生培养方案",
           summary: `附件：${name}报名...`,
+          imageSources: { [digest(icon)]: icon, [digest(photo)]: photo },
           rawMetadata: {
             attachmentAliases: {
               [`${origin}mirror.pdf`]: digest(pdf),
@@ -203,6 +215,17 @@ test("read merged article tables and download named files from the body or attac
   expect(detail.renderedBodyHtml).toContain(`href="${path}"`);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  for (const url of [icon, photo]) {
+    await page.route(`**/api/publications/images/${digest(url)}`, (route) =>
+      route.fulfill({
+        contentType: "image/gif",
+        body: Buffer.from(
+          "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==",
+          "base64",
+        ),
+      }),
+    );
+  }
   await page.goto(`/news/${publicationId}`);
   await expect(
     page.getByText(`附件：${name}报名...`, { exact: false }),
@@ -313,7 +336,36 @@ test("read merged article tables and download named files from the body or attac
     "target",
     "_blank",
   );
+  const fileCell = article.getByRole("cell").filter({ hasText: "查看原件" });
+  await expect(fileCell.getByRole("link")).toHaveCount(1);
+  await expect(fileCell.locator("a[download] > img")).toHaveAttribute(
+    "src",
+    `/api/publications/images/${digest(icon)}`,
+  );
+  await expect(fileCell.getByRole("link")).toHaveText("查看原件");
+  await expect(article.locator(".publication-zoom > img")).toHaveAttribute(
+    "src",
+    `/api/publications/images/${digest(photo)}`,
+  );
+  await expect(
+    article.locator(`a[href="${origin}admissions"]:has(img)`),
+  ).toHaveText("");
+  const pair = article
+    .locator("p")
+    .filter({ has: page.locator("a[download] > img") });
+  await expect(pair.getByRole("link")).toHaveText([name, second]);
+  const firstFile = pair.getByRole("link", { name, exact: true });
+  await firstFile.focus();
+  await page.keyboard.press("Tab");
+  const nextFile = pair.getByRole("link", { name: second, exact: true });
+  await expect(nextFile).toBeFocused();
+  await expect(nextFile).toHaveAttribute(
+    "href",
+    `/api/publications/objects/asset/${digest(otherPdf)}?publication=${publicationId}`,
+  );
   for (const link of [
+    firstFile,
+    fileCell.getByRole("link"),
     table.getByRole("link", { name }),
     budget,
     list.getByRole("link").first(),
