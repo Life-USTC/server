@@ -81,7 +81,7 @@ export async function relatedRevisions(query?: string) {
     return;
   const text = searchQuestionText(query);
   if (
-    !/^[\p{Script=Han} ]{5,}$/u.test(text) ||
+    !/^\p{Script=Han}{5,}$/u.test(text) ||
     !/怎么|如何|何时|什么时候|哪里|哪儿|在哪|几时|几点|有没有|能否|哪些|什么/u.test(
       text,
     ) ||
@@ -90,8 +90,7 @@ export async function relatedRevisions(query?: string) {
     )
   )
     return;
-  const parsed = publicationQuery(text);
-  if (parsed) return;
+  if (publicationQuery(text)) return;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([

@@ -535,12 +535,12 @@
             "in": "query",
             "name": "query",
             "schema": {
-              "description": "Search public titles, summaries or a source URL. Campus questions can combine topics, news or notice type and a Shanghai publication period. Explicit type takes precedence. Other search terms must all match.",
+              "description": "Search public titles, summaries or a source URL. Campus questions can combine topics, news or notice type and a Shanghai publication period. Explicit type takes precedence. All lexical terms must match. An unanswered short Chinese question without a keyword filter or recognized structured intent may retrieve related articles using Cloudflare Workers AI and Vectorize.",
               "type": "string",
               "minLength": 1,
               "maxLength": 200
             },
-            "description": "Search public titles, summaries or a source URL. Campus questions can combine topics, news or notice type and a Shanghai publication period. Explicit type takes precedence. Other search terms must all match."
+            "description": "Search public titles, summaries or a source URL. Campus questions can combine topics, news or notice type and a Shanghai publication period. Explicit type takes precedence. All lexical terms must match. An unanswered short Chinese question without a keyword filter or recognized structured intent may retrieve related articles using Cloudflare Workers AI and Vectorize."
           },
           {
             "in": "query",
