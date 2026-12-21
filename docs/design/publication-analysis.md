@@ -113,7 +113,7 @@ WHERE p."deletedAt" IS NULL AND NOT r."isTombstone"
 
 ## 语义检索
 
-新闻页、公开列表和全站搜索先查 PostgreSQL。没有命中时，[语义检索](../../src/features/publications/server/publication-embeddings.ts)可用短中文问句查找近义内容，例如「去高新的车什么时候发」。结构化问题、网址、数字、带有关键词筛选的请求和已有命中的查询跳过这一步。只把清理后的问句送入 Workers AI，不附带用户信息或订阅。推理或查询失败、超过 1.5 秒、缺少绑定时保留原结果。
+新闻页、公开列表和全站搜索先查 PostgreSQL。没有命中时，[语义检索](../../src/features/publications/server/publication-embeddings.ts)可用短中文问句查找近义内容，例如「去高新的车什么时候发」。结构化问题、网址、数字、带有关键词筛选的请求和已有命中的查询跳过这一步。只把清理后的问句送入 Workers AI，不附带用户信息或订阅。推理或查询失败、两步合计超过 4 秒、缺少绑定时保留原结果。
 
 每十分钟运行一次 `publication-embeddings`，优先处理编号较新的当前公开修订。每轮最多 64 批，每批最多 32 篇，90 秒后不再开始新批次。BGE-M3 读取标题前 160 字和正文前 320 字，缺少正文时使用摘要。Vectorize 索引 `life-ustc-publications-bge-m3-v1` 使用 1024 维余弦相似度，只保存修订编号和向量。收到写入回执后才设置 `PublicationAnalysis.embeddingVersion` 为 1。回执表示已排队，索引可见性会有延迟。写入失败时下一轮按相同编号重试。更换模型时要同步切换独立索引、进度条件和部分索引。
 
