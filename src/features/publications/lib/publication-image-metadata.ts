@@ -110,12 +110,11 @@ function editorIcons(
   return icons;
 }
 
-function linkFileIcons(
+function formatDownloads(
   tree: Root,
   publication: PublicPublicationDetail,
   icons: Set<string>,
 ) {
-  if (!icons.size) return false;
   const files = new Map(
     publication.revision.objects
       .filter((file) => file.kind === "asset")
@@ -141,6 +140,20 @@ function linkFileIcons(
     if (!name || index === undefined || !parent) return;
     const previous = parent.children[index - 1];
     const [label] = link.children;
+    if (
+      link.children.length === 1 &&
+      label?.type === "element" &&
+      label.tagName === "img" &&
+      !label.properties.alt &&
+      !isIcon(label)
+    ) {
+      // A cover can be the entire download link. Keep it usable even if
+      // the image is missing or blocked by the page's image policy.
+      link.children.push({ type: "text", value: name });
+      link.properties.className = ["publication-cover-download"];
+      changed = true;
+      return SKIP;
+    }
     if (link.children.length === 1 && isIcon(label)) {
       // The icon can point to different bytes from the next filename.
       if (!isArchived(label)) link.children.shift();
@@ -299,7 +312,7 @@ export function publicationPoster(
   }
   const downloads =
     html.includes(" download=") &&
-    linkFileIcons(body, publication, editorIcons(publication, imageIdForUrl));
+    formatDownloads(body, publication, editorIcons(publication, imageIdForUrl));
   const tablePhotos = inlineImageUrls.size > 0 && html.includes("<table");
   if (tablePhotos) linkTableImages(body, inlineImageUrls, openImage);
   return {

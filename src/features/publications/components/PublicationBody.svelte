@@ -264,6 +264,7 @@ function retryImages() {
       padding-inline: 0.625rem;
     }
 
+    :global(.publication-cover-download:focus-visible),
     :global(.publication-file:focus-visible) {
       outline: 2px solid var(--color-ring);
       outline-offset: 2px;
@@ -295,6 +296,7 @@ function retryImages() {
       width: fit-content;
     }
 
+    :global(.publication-cover-download),
     :global(.publication-file-pair:not(:has(> img))),
     :global(.publication-file-pair:not(:has(> img)) + a[download]) {
       display: block;
@@ -303,6 +305,11 @@ function retryImages() {
       font-size: 0.9375rem;
       overflow-wrap: anywhere;
       text-wrap: balance;
+    }
+
+    :global(.publication-cover-download > img) {
+      margin-block-end: 0.5rem;
+      border: 0;
     }
 
     :global(.publication-file > img),
