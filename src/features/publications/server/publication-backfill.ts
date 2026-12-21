@@ -8,9 +8,11 @@ import {
 } from "./publication-analysis";
 
 type Revision = { revisionId: string; item: Article };
-type Pending = Article & { id: string; revisionId: string };
+type Candidate = { id: string; revisionId: string };
+type Pending = Article & { revisionId: string };
 
 const PAGE_SIZE = 400;
+const MAX_PAGES = 12;
 
 /** The same bulk write serves accepted revisions and historical pages. Never
  * rewrite a crawler revision, re-emit an outbox event or advance lastSeenAt.
@@ -87,42 +89,53 @@ export async function backfillPublicationAnalysis(db: PrismaClient) {
   const current = Prisma.sql`SELECT 1 FROM "PublicationAnalysis" a
     WHERE a."revisionId"=p."currentRevisionId"
       AND ${analysisIsCurrent(PUBLICATION_ANALYSIS_VERSION)}`;
-  for (let page = 0; page < 12 && Date.now() < end; page++) {
-    // A cached position can point at an already completed range. Allow
-    // a hash anti-join for that first page as well as a complete sweep.
-    // NULLS LAST discourages a backward scan without changing non-null IDs'
-    // order. Within the same run, seek directly from the last full page.
-    const position: Prisma.Sql = cursor
-      ? Prisma.sql`p.id<${cursor} AND`
-      : Prisma.empty;
-    const pending: Prisma.Sql =
-      cursor && page > 0
-        ? Prisma.sql`(${current}) IS NULL ORDER BY p.id DESC`
-        : Prisma.sql`NOT EXISTS (${current}) ORDER BY p.id DESC NULLS LAST`;
-    const query = Prisma.sql`
-      SELECT p.id, p."sourceId", r.id AS "revisionId", r."publicationType", p.title, p."publishedAt",
-        left(p.summary,600) AS summary,left(r."bodyText",600) AS "bodyText"
-      FROM "Publication" p JOIN "PublicationRevision" r ON r.id=p."currentRevisionId"
-      WHERE p."deletedAt" IS NULL AND NOT r."isTombstone"
-        AND p."publicationType" IN ('news','notice') AND r."publicationType" IN ('news','notice')
-        AND ${position} ${pending} LIMIT ${PAGE_SIZE}
-    `;
-    const rows: Pending[] = await observeDatabaseOperation(
-      cursor ? "publications.analysis_seek" : "publications.analysis_sweep",
-      () => db.$queryRaw<Pending[]>(query),
+  const eligible = Prisma.sql`
+    FROM "Publication" p JOIN "PublicationRevision" r ON r.id=p."currentRevisionId"
+    WHERE p."deletedAt" IS NULL AND NOT r."isTombstone"
+      AND p."publicationType" IN ('news','notice') AND r."publicationType" IN ('news','notice')`;
+
+  // Pending revisions can be very sparse. Find a tick's IDs with one anti-join
+  // instead of probing past every intervening article for each new page.
+  // NULLS LAST discourages a backward scan without changing non-null ID order.
+  const candidates = (before?: string) =>
+    observeDatabaseOperation(
+      "publications.analysis_sweep",
+      () =>
+        db.$queryRaw<Candidate[]>`
+        SELECT p.id, r.id AS "revisionId" ${eligible}
+          ${before ? Prisma.sql`AND p.id<${before}` : Prisma.empty}
+          AND NOT EXISTS (${current})
+        ORDER BY p.id DESC NULLS LAST LIMIT ${PAGE_SIZE * MAX_PAGES}
+      `,
     );
-    if (!rows.length) {
-      if (!cursor) {
-        await cache
-          ?.put(key, "true", { expirationTtl: 86400 })
-          .catch(() => undefined);
-        return;
-      }
-      // An empty suffix cannot prove that no earlier revisions were missed.
-      cursor = undefined;
-      if (page === 0) continue;
-      break;
-    }
+
+  let pending = await candidates(cursor);
+  if (!pending.length && cursor && Date.now() < end) {
+    // An empty suffix cannot prove that no earlier revisions were missed.
+    cursor = undefined;
+    pending = await candidates();
+  }
+  if (!pending.length && !cursor) {
+    await cache
+      ?.put(key, "true", { expirationTtl: 86400 })
+      .catch(() => undefined);
+    return;
+  }
+
+  for (let i = 0; i < pending.length && Date.now() < end; i += PAGE_SIZE) {
+    const page = pending.slice(i, i + PAGE_SIZE);
+    const ids = page.map((item) => item.revisionId);
+    // Only load one page of text. An edit, withdrawal or newer analysis
+    // between discovery and this read can shrink it without ending the scan.
+    const rows = await observeDatabaseOperation(
+      "publications.analysis_seek",
+      () =>
+        db.$queryRaw<Pending[]>`
+        SELECT p."sourceId", r.id AS "revisionId", r."publicationType", p.title, p."publishedAt",
+          left(p.summary,600) AS summary,left(r."bodyText",600) AS "bodyText"
+        ${eligible} AND p."currentRevisionId"=ANY(${ids}::text[]) AND (${current}) IS NULL
+      `,
+    );
     processed += await observeDatabaseOperation(
       "publications.analysis_apply",
       () =>
@@ -131,8 +144,7 @@ export async function backfillPublicationAnalysis(db: PrismaClient) {
           rows.map((item) => ({ revisionId: item.revisionId, item })),
         ),
     );
-    cursor = rows.length === PAGE_SIZE ? rows[rows.length - 1].id : undefined;
-    if (!cursor) break;
+    cursor = page.length === PAGE_SIZE ? page[page.length - 1].id : undefined;
   }
   if (processed && cursor)
     await cache
