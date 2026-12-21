@@ -202,6 +202,22 @@ test("read merged article tables and download named files from the body or attac
     "",
     "详见 **报告已发布。****报名说明** 和 **Office****办公室**。",
     "",
+    "**论文评审显示****“****通过****”****的同学打印****4****份《材料清单》，再交****1****页目录。**",
+    "",
+    "**二****、****提交材料****（****请装订****,****保留回执****）**",
+    "",
+    "**1****、提交****2****份申请表。**",
+    "",
+    "1. **领取****（****纸质回执****）**",
+    "",
+    "**保留编号138****5678。**",
+    "",
+    "**保留编号甲****1****号****ABCDE。**",
+    "",
+    "**日期：****2026年发布。**",
+    "",
+    `**查看****“****[答辩通知](${origin}defense)****”****的要求。**`,
+    "",
     `**研究方向****高分子物理 [查看介绍](${origin}profile****author)**`,
     "",
     "**编号AB123****456CD**，另存为 **校内 **** 校外**。",
@@ -627,6 +643,31 @@ test("read merged article tables and download named files from the body or attac
   expect(detail.renderedBodyHtml).toContain(
     "<strong>●\u00a0申请方式：</strong>校内报名",
   );
+  for (const text of [
+    "论文评审显示“通过”的同学打印4份《材料清单》，再交1页目录。",
+    "二、提交材料（请装订,保留回执）",
+    "1、提交2份申请表。",
+  ]) {
+    const block = article.locator("p").filter({ hasText: text });
+    await expect(block).toHaveText(text);
+    await expect(block.locator("strong")).toHaveText(text);
+  }
+  const receipt = article
+    .getByRole("listitem")
+    .filter({ hasText: "领取（纸质回执）" });
+  await expect(receipt.locator("strong")).toHaveText("领取（纸质回执）");
+  for (const [start, end] of [
+    ["保留编号138", "5678"],
+    ["保留编号甲1号", "ABCDE"],
+    ["日期：", "2026"],
+  ]) {
+    await expect(article.locator("p").filter({ hasText: start })).toContainText(
+      new RegExp(`${start}\\*{2,}${end}`),
+    );
+  }
+  await expect(
+    article.getByRole("link", { name: "答辩通知", exact: true }),
+  ).toHaveAttribute("href", `${origin}defense`);
   await expect(
     article.getByRole("link", { name: `${origin}portal`, exact: true }),
   ).toHaveAttribute("href", `${origin}portal`);
