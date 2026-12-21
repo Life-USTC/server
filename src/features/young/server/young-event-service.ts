@@ -918,10 +918,9 @@ export async function listYoungEventCategories(): Promise<string[]> {
     "catalog:young-event-categories",
     "all",
     async () => {
-      const rows = await prisma.youngEvent.findMany({
+      const rows = await prisma.youngEvent.groupBy({
+        by: ["category"],
         where: { category: { not: null } },
-        select: { category: true },
-        distinct: ["category"],
         orderBy: { category: "asc" },
       });
       return rows
