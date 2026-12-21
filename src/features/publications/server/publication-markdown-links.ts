@@ -2,6 +2,12 @@ import type { Link, Root, Text } from "mdast";
 import type { Plugin } from "unified";
 import { visit } from "unist-util-visit";
 
+const asciiDomainLabel = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
+const mailtoWithStop = new RegExp(
+  String.raw`^mailto:([a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@${asciiDomainLabel}(?:\.${asciiDomainLabel})+)(?:。|%e3%80%82)$`,
+  "i",
+);
+
 // GFM can consume a closing parenthesis and the following sentence as part
 // of an unmarked URL. A Chinese filename or query may itself use punctuation.
 const boundary = /[。），；、](?=$|[\p{Script=Han}。，；、：！？“”《（—,→*-])/u;
@@ -51,6 +57,39 @@ export const remarkPublicationLinks: Plugin<[], Root> = () => (tree, file) => {
   const source = String(file.value);
   visit(tree, "link", (link, index, parent) => {
     const [label] = link.children;
+    const start = link.position?.start.offset;
+    if (link.url.startsWith("mailto:")) {
+      if (
+        start === undefined ||
+        source[start] !== "[" ||
+        link.children.length !== 1 ||
+        label?.type !== "text"
+      )
+        return;
+      const address = mailtoWithStop.exec(link.url)?.[1];
+      if (!address) return;
+      const visible = label.value.trim().replace(/。$/, "");
+      const target = `mailto:${address}`;
+      if (!visible) {
+        // Some editors made the final stop a separate link to the same address.
+        const adjacent =
+          index === undefined ? undefined : parent?.children[index - 1];
+        if (
+          label.value !== "。" ||
+          adjacent?.type !== "link" ||
+          adjacent.position?.end.offset !== start ||
+          adjacent.url !== target ||
+          adjacent.children.length !== 1 ||
+          adjacent.children[0]?.type !== "text" ||
+          adjacent.children[0].value !== address
+        )
+          return;
+      }
+      // Preserve the original target when the label shows another address.
+      if (/[@＠]/.test(visible) && visible !== address) return;
+      link.url = target;
+      return;
+    }
     if (
       !parent ||
       index === undefined ||
@@ -64,7 +103,6 @@ export const remarkPublicationLinks: Plugin<[], Root> = () => (tree, file) => {
 
     // Only a bare autolink occupies the exact source span of its URL.
     // Explicit links, including angle brackets, carry their own destinations.
-    const start = link.position?.start.offset;
     const end = link.position?.end.offset;
     if (
       start === undefined ||
