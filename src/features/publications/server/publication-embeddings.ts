@@ -64,7 +64,12 @@ export async function indexPublicationEmbeddings(db: PrismaClient) {
 
 async function nearest(bindings: Bindings, text: string) {
   const [vector] = await embed(bindings, [text]);
-  const { matches } = await bindings.index.query(vector, { topK: 50 });
+  // Vectorize uses high-precision scores when values are requested.
+  // Approximate scores can drop a relevant match below the cutoff.
+  const { matches } = await bindings.index.query(vector, {
+    topK: 50,
+    returnValues: true,
+  });
   return matches.filter((m) => m.score >= 0.55).map((m) => m.id);
 }
 

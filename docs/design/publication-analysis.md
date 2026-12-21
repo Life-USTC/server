@@ -117,4 +117,4 @@ WHERE p."deletedAt" IS NULL AND NOT r."isTombstone"
 
 每十分钟运行一次 `publication-embeddings`，优先处理编号较新的当前公开修订。每轮最多 64 批，每批最多 32 篇，90 秒后不再开始新批次。BGE-M3 读取标题前 160 字和正文前 320 字，缺少正文时使用摘要。Vectorize 索引 `life-ustc-publications-bge-m3-v1` 使用 1024 维余弦相似度，只保存修订编号和向量。收到写入回执后才设置 `PublicationAnalysis.embeddingVersion` 为 1。回执表示已排队，索引可见性会有延迟。写入失败时下一轮按相同编号重试。更换模型时要同步切换独立索引、进度条件和部分索引。
 
-取相似度至少 0.55 的前 50 个候选，在数据库按当前修订、可见性和读者筛选条件复核，再折叠转载和分页。旧修订向量可能留在索引中，不能直接作为结果展示。检索不会触发订阅推送，也不会重新分类或生成摘要。
+查询时设置 `returnValues: true` 启用 [Vectorize 高精度评分](https://developers.cloudflare.com/vectorize/best-practices/query-vectors/)，避免近似分数偏低导致漏查。只取前 50 个候选中相似度至少为 0.55 的修订编号，在数据库按当前修订、可见性和读者筛选条件复核，再折叠转载和分页。旧修订向量可能留在索引中，不能直接作为结果展示。检索不会触发订阅推送，也不会重新分类或生成摘要。
