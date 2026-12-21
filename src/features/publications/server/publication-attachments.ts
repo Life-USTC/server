@@ -47,6 +47,8 @@ const opaque =
   /[a-f\d]{12,}|^(?:[a-f\d_-]{16,}|[a-z]?\d[\d_().（） -]*|(?:附件|文件)[\d .:：_-]*(?:下载[:：]?)?|(?:点击|立即)?(?:下载|查看)(?:附件|文件)?|download(?:file)?|click here)$/i;
 const suffix =
   /(?:\.(?:pdf|docx?|xlsx?|pptx?|wps|rtf|txt|csv|zip|rar|jpe?g|png|webp|gif|mp[34]))+$/i;
+const uploadPlaceholder = /^(?:fujian|wechatimg)\d+$/i;
+const pinyinInitials = /^(?:\d{4})?[bcdfghjklmnpqrstvwxyz]{2,12}$/;
 
 // Only the stem comes from text. Never accept a path, a control character
 // (including bidi overrides) or a caller-supplied extension in a download.
@@ -86,18 +88,15 @@ function linkLabel(link: Element) {
 
 // Campus editors use numbered placeholders and pinyin initials for uploads.
 // Only prefer a caption when the links agree on a descriptive Chinese title.
-function sourceLabel(original: string | undefined, anchors: Element[]) {
+function sourceLabel(original: string | undefined, labels: string[]) {
   if (!original || !suffix.test(original)) return;
   const stem = original.replace(suffix, "");
-  if (
-    !/^(?:fujian|wechatimg)\d+$/i.test(stem) &&
-    !/^(?:\d{4})?[bcdfghjklmnpqrstvwxyz]{2,12}$/.test(stem)
-  )
+  if (!uploadPlaceholder.test(stem) && !pinyinInitials.test(stem))
     return original;
-  const labels = new Set(anchors.map(linkLabel).filter(Boolean));
-  const [label] = labels;
+  const distinctLabels = new Set(labels.filter(Boolean));
+  const [label] = distinctLabels;
   if (
-    labels.size !== 1 ||
+    distinctLabels.size !== 1 ||
     label.length > 2048 ||
     !/\p{Script=Han}{4}/u.test(label)
   )
@@ -105,6 +104,11 @@ function sourceLabel(original: string | undefined, anchors: Element[]) {
   const caption = label.replace(/^《([^《》]+)》$/, "$1");
   return readableStem(caption) ? caption : original;
 }
+
+type AttachmentLink = {
+  anchor: Element;
+  placeholderOrder: number | undefined;
+};
 
 export function publicationAttachments(
   publication: PublicationWithAttachments,
@@ -137,16 +141,35 @@ export function publicationAttachments(
       if (asset && /^https?:\/\//i.test(url)) register(url, asset);
     }
   }
-  const links = new Map<string, Element[]>();
+  const links = new Map<string, AttachmentLink[]>();
+  let placeholderCount = 0;
   if (byUrl.size)
-    visit(tree, "element", (node) => {
+    visit(tree, "element", (node, index, parent) => {
       if (node.tagName !== "a" || typeof node.properties.href !== "string")
         return;
       const key = documentUrl(node.properties.href, base);
       const asset = key && byUrl.get(key);
       if (!asset) return;
+      // The importer emits these exact wrappers for unnamed nested files.
+      // Ordinary occurrences of 文件 can be part of the author's sentence.
+      const [label] = node.children;
+      const previous =
+        index === undefined ? undefined : parent?.children[index - 1];
+      const next =
+        index === undefined ? undefined : parent?.children[index + 1];
+      const generatedLabel =
+        node.children.length === 1 &&
+        label?.type === "text" &&
+        label.value === "文件" &&
+        previous?.type === "text" &&
+        next?.type === "text" &&
+        ((previous.value.endsWith("（另附") && next.value.startsWith("）")) ||
+          (previous.value.endsWith("《") && next.value.startsWith("》")));
       const group = links.get(asset.sha256) ?? [];
-      group.push(node);
+      group.push({
+        anchor: node,
+        placeholderOrder: generatedLabel ? placeholderCount++ : undefined,
+      });
       links.set(asset.sha256, group);
     });
 
@@ -171,51 +194,101 @@ export function publicationAttachments(
   const title = readableStem(revision.title.replaceAll("\u200b", ""));
   return assets.map((asset, index) => {
     const anchors = links.get(asset.sha256) ?? [];
-    const extension = publicationExtension(asset) || ".bin";
+    const extension = publicationExtension(asset);
     // The crawler labels a player without a caption “视频”. Keep that text
     // in the article and let the article title name the recording.
     const video =
       asset.contentType.startsWith("video/") || extension === ".mp4";
+    const labels = anchors.map(({ anchor }) => linkLabel(anchor));
     const names = anchors
-      .flatMap((anchor) => [anchor.properties.title, linkLabel(anchor)])
+      .flatMap(({ anchor }, index) => [anchor.properties.title, labels[index]])
       .filter((name) => !video || name !== "视频");
+    const name = [
+      asset.filename,
+      ...names.filter(
+        (name) =>
+          typeof name === "string" && name.length <= 2048 && suffix.test(name),
+      ),
+      asset.altText,
+      sourceLabel(sourceName(asset.sourceUrl), labels),
+      ...names,
+    ]
+      .map(readableStem)
+      .find(Boolean);
+    const hasReadableName =
+      name !== undefined &&
+      !uploadPlaceholder.test(name) &&
+      !pinyinInitials.test(name);
     const label =
-      [
-        asset.filename,
-        ...names.filter(
-          (name) =>
-            typeof name === "string" &&
-            name.length <= 2048 &&
-            suffix.test(name),
-        ),
-        asset.altText,
-        sourceLabel(sourceName(asset.sourceUrl), anchors),
-        ...names,
-      ]
-        .map(readableStem)
-        .find(Boolean) ??
+      name ??
       `${title ?? "Attachment"}${assets.length > 1 ? ` - ${index + 1}` : ""}`;
     let stem = label;
     for (let number = 2; usedStems.has(stem.toLowerCase()); number++)
       stem = `${label} (${number})`;
     usedStems.add(stem.toLowerCase());
-    const filename = stem + extension;
+    const filename = stem + (extension || ".bin");
     const url = `${asset.url}?publication=${encodeURIComponent(id)}`;
-    return { asset, anchors, stem, filename, url };
+    return { asset, anchors, stem, filename, url, hasReadableName, extension };
   });
 }
 
-export function linkPublicationAttachment(
+export function linkPublicationAttachments(
+  attachments: ReturnType<typeof publicationAttachments>,
+) {
+  const byExtension = new Map<string, { sha256: string; order: number }[]>();
+  for (const { asset, anchors, extension, hasReadableName } of attachments) {
+    if (hasReadableName || !extension) continue;
+    const order = anchors.find(
+      ({ placeholderOrder }) => placeholderOrder !== undefined,
+    )?.placeholderOrder;
+    if (order === undefined) continue;
+    const files = byExtension.get(extension) ?? [];
+    files.push({ sha256: asset.sha256, order });
+    byExtension.set(extension, files);
+  }
+  const unnamedLabels = new Map<string, string>();
+  for (const [extension, files] of byExtension) {
+    const type = extension.slice(1).toUpperCase();
+    files.sort((a, b) => a.order - b.order);
+    for (const [index, { sha256 }] of files.entries())
+      unnamedLabels.set(
+        sha256,
+        `${type} 文件${files.length === 1 ? "" : `（${index + 1}）`}`,
+      );
+  }
+  for (const {
+    asset,
+    anchors,
+    filename,
+    url,
+    hasReadableName,
+  } of attachments) {
+    const placeholderLabel = hasReadableName
+      ? filename
+      : unnamedLabels.get(asset.sha256);
+    for (const { anchor, placeholderOrder } of anchors)
+      linkPublicationAttachment(
+        anchor,
+        filename,
+        url,
+        placeholderOrder === undefined ? undefined : placeholderLabel,
+      );
+  }
+}
+
+function linkPublicationAttachment(
   anchor: Element,
   filename: string,
   url: string,
+  placeholderLabel: string | undefined,
 ) {
   const [label] = anchor.children;
   if (anchor.children.length === 1 && label?.type === "text") {
     const text = label.value.trim();
     // Keep descriptive prose and images. Some legacy links show only the
     // URL or an autogenerated filename in the paragraph itself.
-    if (
+    if (placeholderLabel) label.value = placeholderLabel;
+    else if (
       /^https?:\/\/\S+$/i.test(text) ||
       text === `/userfiles/files/${filename}` ||
       (/\.wps$/i.test(text) && text.replace(/\.wps$/i, ".doc") === filename) ||
