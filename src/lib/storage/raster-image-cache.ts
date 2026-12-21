@@ -3,27 +3,17 @@ import type {
   CloudflareR2Object,
 } from "@/lib/adapters/cloudflare-runtime";
 import { logAppEvent } from "@/lib/log/app-logger";
+import {
+  normalizeEtag,
+  requestMatchesEtag,
+  revalidationOptions,
+} from "@/lib/storage/r2-revalidation";
 import { normalizeRasterContentType } from "./raster-content-type";
 import {
   RASTER_IMAGE_MAX_BYTES,
   readRasterImage,
   withImageDeadline,
 } from "./read-raster-image";
-
-function normalizeEtag(etag: string) {
-  const trimmed = etag.trim();
-  if (trimmed.startsWith('W/"') || trimmed.startsWith('"')) return trimmed;
-  return `"${trimmed.replaceAll('"', "")}"`;
-}
-
-function requestMatchesEtag(request: Request, etag: string) {
-  const value = request.headers.get("If-None-Match");
-  if (!value) return false;
-  return value.split(",").some((candidate) => {
-    const normalized = candidate.trim().replace(/^W\//, "");
-    return normalized === "*" || normalized === etag;
-  });
-}
 
 export function imageResponseHeaders(cache: HeadersInit, etag?: string) {
   const headers = new Headers(cache);
@@ -67,14 +57,11 @@ export async function readCachedImage(
   cache: HeadersInit,
   defer?: (promise: Promise<unknown>) => void,
 ): Promise<{ response: Response } | { previousEtag?: string }> {
-  const condition = request.headers.get("If-None-Match");
-  const validCondition =
-    condition &&
-    /^(?:\*|(?:W\/)?"[^"\s,]*"(?:\s*,\s*(?:W\/)?"[^"\s,]*")*)$/.test(condition);
-  const options = validCondition
-    ? { onlyIf: new Headers({ "If-None-Match": condition }) }
-    : undefined;
-  let object = await readObjectWithRetry(bucket, key, options);
+  let object = await readObjectWithRetry(
+    bucket,
+    key,
+    revalidationOptions(request),
+  );
   // R2 can return metadata alone for a matching validator. Only a verified
   // representation can answer that request without inspecting its bytes.
   if (object && !object.body && needsVerification(object)) {

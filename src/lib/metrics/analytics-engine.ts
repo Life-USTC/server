@@ -115,7 +115,14 @@ type AuditWriteAnalyticsInput = {
 type StorageOperationAnalyticsInput = {
   event: "success" | "error" | "miss";
   ioObservedDurationMs: number;
-  operation: "delete" | "get" | "head" | "put";
+  operation:
+    | "delete"
+    | "get"
+    | "head"
+    | "put"
+    | "publications.markdown"
+    | "publications.markdown_revalidated"
+    | "publications.html";
   size?: number | null;
 };
 
@@ -253,6 +260,7 @@ const DATABASE_OPERATIONS = [
   "publications.analysis_seek",
   "publications.analysis_apply",
   "publications.page",
+  "publications.detail",
   "publications.web_page",
   "publications.folded_page",
   "publications.headlines",
