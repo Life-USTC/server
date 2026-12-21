@@ -87,21 +87,24 @@ export async function backfillPublicationAnalysis(db: PrismaClient) {
     WHERE a."revisionId"=p."currentRevisionId"
       AND ${analysisIsCurrent(PUBLICATION_ANALYSIS_VERSION)}`;
   for (let page = 0; page < 12 && Date.now() < end; page++) {
-    // Seek and probe a few unique revision IDs when resuming. On a full
-    // sweep, NULLS LAST on the non-null id preserves the order while
-    // avoiding a backward primary-index scan over the completed prefix.
-    const pending: Prisma.Sql = cursor
-      ? Prisma.sql`p.id<${cursor} AND (${current}) IS NULL
-          ORDER BY p.id DESC`
-      : Prisma.sql`NOT EXISTS (${current})
-          ORDER BY p.id DESC NULLS LAST`;
+    // A cached position can point at an already completed range. Allow
+    // a hash anti-join for that first page as well as a complete sweep.
+    // NULLS LAST discourages a backward scan without changing non-null IDs'
+    // order. Within the same run, seek directly from the last full page.
+    const position: Prisma.Sql = cursor
+      ? Prisma.sql`p.id<${cursor} AND`
+      : Prisma.empty;
+    const pending: Prisma.Sql =
+      cursor && page > 0
+        ? Prisma.sql`(${current}) IS NULL ORDER BY p.id DESC`
+        : Prisma.sql`NOT EXISTS (${current}) ORDER BY p.id DESC NULLS LAST`;
     const query = Prisma.sql`
       SELECT p.id, p."sourceId", r.id AS "revisionId", r."publicationType", p.title, p."publishedAt",
         left(p.summary,600) AS summary,left(r."bodyText",600) AS "bodyText"
       FROM "Publication" p JOIN "PublicationRevision" r ON r.id=p."currentRevisionId"
       WHERE p."deletedAt" IS NULL AND NOT r."isTombstone"
         AND p."publicationType" IN ('news','notice') AND r."publicationType" IN ('news','notice')
-        AND ${pending} LIMIT ${PAGE_SIZE}
+        AND ${position} ${pending} LIMIT ${PAGE_SIZE}
     `;
     const rows: Pending[] = await observeDatabaseOperation(
       cursor ? "publications.analysis_seek" : "publications.analysis_sweep",
