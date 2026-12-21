@@ -344,7 +344,10 @@ requirements:
     The authenticated ingestion scheduler can fill the same archive from verified
     raster bytes or the existing bounded origin loader. The upload's raster signature supplies the R2
     content type after byte count and checksum verification. Writes are conditional so overlapping producers
-    preserve a valid existing object. When the origin returns HTTP 429, the authenticated archive response
+    preserve a valid existing object. New JPEGs must include the main image's end marker. A verified
+    upload may complete a truncated JPEG only when the existing bytes are an exact prefix ending
+    before that marker and the stored object is unchanged.
+    When the origin returns HTTP 429, the authenticated archive response
     reports at least 60 seconds in Retry-After and uses the origin's delay when it is longer.
     Archive errors include a fixed code when the upload fails raster validation or exceeds the byte limit,
     or when the origin fetch fails. Unsuccessful origin HTTP responses also include the numeric upstream
@@ -369,6 +372,9 @@ requirements:
       origin delay in seconds or as an HTTP date takes precedence over the 60-second minimum.
     - Same-host redirects archive normally. A hostname mismatch makes no origin request. A cross-host redirect
       returns 409 before contacting its target. The usual archive endpoint can follow an allowed redirect.
+    - Given a partial JPEG containing a complete thumbnail, a matching full upload restores the main
+      photo and changes the ETag. Different photos, truncated uploads, extra bytes appended to a
+      complete photo and simultaneous uploads cannot replace a complete image.
     - Later reads and conditional 304 use the archived bytes and ETag without fetching the origin again
       or advertising immutable caching.
 - id: publications.public-cache

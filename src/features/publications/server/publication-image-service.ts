@@ -18,6 +18,7 @@ import {
   withImageDeadline,
 } from "@/lib/storage/read-raster-image";
 import { publicationTextHash } from "./publication-ingestion-keys";
+import { publicationJpegEnd } from "./publication-jpeg";
 
 const PUBLICATION_IMAGE_ORIGIN = "ustc.edu.cn";
 const PUBLICATION_IMAGE_R2_PREFIX = "publications/images/url-sha256/";
@@ -329,9 +330,13 @@ async function fetchPublicationImage(
               imageContentTypeFromPath(currentUrl.toString()),
             signal,
           );
-          if ("reason" in image) {
+          if (
+            "reason" in image ||
+            (image.contentType === "image/jpeg" &&
+              !publicationJpegEnd(image.bytes))
+          ) {
             throw new PublicationImageOriginError(
-              image.reason,
+              "reason" in image ? image.reason : "content_type",
               "Invalid publication image from origin",
             );
           }
@@ -439,6 +444,31 @@ export async function listPublicationImagesForArchive(
   };
 }
 
+// The uploaded file has already passed the size, checksum and JPEG framing
+// checks. Match the exact version we inspected again on the conditional put.
+async function matchesArchivedPrefix(
+  bucket: ReturnType<typeof requirePublicationsBucket>,
+  key: string,
+  etag: string,
+  size: number,
+  bytes: Uint8Array,
+) {
+  const cached = await bucket.get(key);
+  if (!cached || cached.etag !== etag || cached.size !== size) {
+    await cached?.body.cancel();
+    return false;
+  }
+  const response = new Response(cached.body);
+  const image = await withImageDeadline((signal) =>
+    readRasterImage(response, "image/jpeg", signal),
+  );
+  if ("reason" in image && image.reason === "content_type") return false;
+  if ("reason" in image || image.bytes.length !== size) {
+    throw new Error("Could not verify archived JPEG prefix");
+  }
+  return image.bytes.every((value, i) => value === bytes[i]);
+}
+
 export async function archivePublicationImage(
   hash: string,
   upload?: {
@@ -471,7 +501,17 @@ export async function archivePublicationImage(
   const bucket = requirePublicationsBucket();
   const key = publicationImageR2Key(hash);
   const previous = await bucket.head(key);
-  if (archivedImageType(previous)) {
+  const archivedType = archivedImageType(previous);
+  // Only a larger authenticated upload can finish an existing JPEG. Never
+  // refresh an archive just because the origin now serves different bytes.
+  if (
+    archivedType &&
+    (!upload ||
+      archivedType !== "image/jpeg" ||
+      !previous?.etag ||
+      upload.size <= previous.size ||
+      previous.size < 3)
+  ) {
     await upload?.request.body?.cancel().catch(() => undefined);
     return "already_archived";
   }
@@ -491,6 +531,26 @@ export async function archivePublicationImage(
     ).join("");
     if (bytes.byteLength !== upload.size || checksum !== upload.sha256) {
       return "invalid_image";
+    }
+    const end =
+      uploaded.contentType === "image/jpeg"
+        ? publicationJpegEnd(bytes)
+        : undefined;
+    if (uploaded.contentType === "image/jpeg" && !end) return "invalid_image";
+    if (archivedType && previous?.etag) {
+      if (
+        !end ||
+        end <= previous.size ||
+        !(await matchesArchivedPrefix(
+          bucket,
+          key,
+          previous.etag,
+          previous.size,
+          bytes,
+        ))
+      ) {
+        return "already_archived";
+      }
     }
     image = uploaded;
   } else {
