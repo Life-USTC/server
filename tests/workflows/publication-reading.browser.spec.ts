@@ -42,6 +42,28 @@ test("read merged article tables and download named files from the body or attac
     "|---|---|",
     "| 费用 | |",
     "",
+    "| 简历 | 照片 | 备注 |",
+    "|---|---|---|",
+    "| 1989.09~1993.07 甲  1993.09~1996.07 乙 | | |",
+    `| **论文**  作者 A\\*，\\*期刊\\* [引用](${origin}entry) | | |`,
+    "| 材料 [ZnSe](DETA)0.5，参见 [目录](INDEX) 和 `A*B` | | |",
+    "| ~~旧地址~~ | 办公室 | |",
+    "",
+    "| | | |",
+    "|---|---|---|",
+    `| ${image(photo)} | ${image(photo)} | |`,
+    "| 组织单位 | 主办单位 | |",
+    "",
+    "| | | |",
+    "|---|---|---|",
+    `| ${image(photo)} | ${image(photo)} | |`,
+    "| 学院 | 学校 | 联办 |",
+    "",
+    "| 甲组 | 乙组 | 丙组 |",
+    "|---|---|---|",
+    "| 2015~2017 甲 2018~2020 乙 | | |",
+    "| 改动后的数据 | | |",
+    "",
     "| | |",
     "|---|---|",
     `| |  | | --- | | 各单位请注意：  　　第一项 [预算目录](${file})    第二项 \\| 截止日期 [不安全](javascript:alert%281%29) | |`,
@@ -101,7 +123,17 @@ test("read merged article tables and download named files from the body or attac
     <tr><td>科技哲学</td></tr>
     <tr><td colspan="2">下载说明</td></tr></table>
     <table><tr><td>旧版</td><td>新版</td></tr>
-    <tr><td colspan="2">不匹配的存档</td></tr></table><script>alert(1)</script>`;
+    <tr><td colspan="2">不匹配的存档</td></tr></table>
+    <table><tr><td>简历</td><td>照片</td><td>备注</td></tr>
+    <tr><td colspan="3">1989.09~1993.07 甲<br>1993.09~1996.07 乙</td></tr>
+    <tr><td colspan="3"><p><b>论文</b></p><p>作者 A*，<i>期刊</i> 引用</p></td></tr>
+    <tr><td colspan="3">材料 [ZnSe](DETA)0.5，参见 <a href="https://wrong.example">目录</a> 和 <code>A*B</code></td></tr>
+    <tr><td><del>旧地址</del></td><td>办公室</td><td></td></tr></table>
+    <table><tr><td>图一</td><td>图二</td></tr></table>
+    <table><tr><td>图一</td><td>图二</td></tr></table>
+    <table><tr><td>甲组</td><td>乙组</td><td>丙组</td></tr>
+    <tr><td colspan="3">2015~2017 甲 2018~2020 乙</td></tr>
+    <tr><td colspan="3">改动前的数据</td></tr></table><script>alert(1)</script>`;
   const pdf = Buffer.from(`%PDF-1.7\n${run}`);
   const otherPdf = Buffer.from(`%PDF-1.7\nother-${run}`);
   // Some archived DOCX packages have both a .doc filename and a Word 97 MIME label.
@@ -292,6 +324,43 @@ test("read merged article tables and download named files from the body or attac
   await expect(page.getByRole("cell", { name: "费用" })).not.toHaveAttribute(
     "colspan",
   );
+  const profile = article.getByRole("table").filter({ hasText: "简历" });
+  const dates = profile.getByRole("cell").filter({ hasText: "1989.09" });
+  await expect(dates).toHaveAttribute("colspan", "3");
+  await expect(dates).toHaveText("1989.09~1993.07 甲 1993.09~1996.07 乙", {
+    useInnerText: true,
+  });
+  await expect(dates.locator("br")).toHaveCount(1);
+  await expect(profile.locator("del")).toHaveText("旧地址");
+  await expect(profile.getByRole("row").last().getByRole("cell")).toHaveCount(
+    3,
+  );
+  const paper = profile.getByRole("cell").filter({ hasText: "论文" });
+  await expect(paper).toHaveAttribute("colspan", "3");
+  await expect(paper.locator("br")).toHaveCount(1);
+  await expect(paper).toContainText("作者 A*，期刊");
+  await expect(paper.getByRole("link")).toHaveAttribute(
+    "href",
+    `${origin}entry`,
+  );
+  await expect(profile.getByText("材料 [ZnSe](DETA)0.5")).toHaveAttribute(
+    "colspan",
+    "3",
+  );
+  await expect(profile.getByRole("link", { name: "目录" })).toHaveAttribute(
+    "href",
+    "INDEX",
+  );
+  await expect(profile.locator("code")).toHaveText("A*B");
+  const logos = article.getByRole("table").filter({ hasText: "组织单位" });
+  await expect(logos.getByRole("cell")).toHaveCount(4);
+  await expect(logos.locator("img")).toHaveCount(2);
+  const partial = article.getByRole("table").filter({ hasText: "联办" });
+  await expect(partial.getByRole("cell")).toHaveCount(6);
+  const inconsistent = article.getByRole("table").filter({ hasText: "甲组" });
+  await expect(inconsistent.locator("[colspan]")).toHaveCount(0);
+  await expect(inconsistent.locator("del")).toHaveCount(1);
+  await expect(inconsistent.getByText("改动后的数据")).toBeVisible();
   const clock = page.getByRole("cell", { name: "09:00–10:30" });
   await expect(clock).toBeVisible();
   expect(
@@ -388,7 +457,10 @@ test("read merged article tables and download named files from the body or attac
     `/api/publications/images/${digest(icon)}`,
   );
   await expect(fileCell.getByRole("link")).toHaveText("查看原件");
-  await expect(article.locator(".publication-zoom > img")).toHaveAttribute(
+  const photoCell = article
+    .getByRole("cell")
+    .filter({ hasText: "查看照片说明" });
+  await expect(photoCell.locator(".publication-zoom > img")).toHaveAttribute(
     "src",
     `/api/publications/images/${digest(photo)}`,
   );

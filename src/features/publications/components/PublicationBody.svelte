@@ -181,6 +181,12 @@ function retryImages() {
       min-width: 8.75em;
     }
 
+    /* Let long citations and URLs wrap inside a full-width profile row. */
+    :global(.publication-table table:has(td[colspan]:only-child):not(:has(tr > :nth-child(4))) :is(th, td)) {
+      min-width: min(6.5em, 28vw);
+      overflow-wrap: anywhere;
+    }
+
     :global(.publication-table :is(th, td):last-child) {
       border-inline-end: 0;
     }
