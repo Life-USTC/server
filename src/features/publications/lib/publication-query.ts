@@ -25,6 +25,7 @@ type Focus = "application" | "results" | "schedule";
 export type PublicationQuery = {
   topics: NoticeTopic[];
   text: string;
+  matchingPhrase?: string;
   award?: string;
   eventName?: string;
   type?: "news" | "notice";
@@ -377,10 +378,21 @@ export function publicationQuery(
   explicitType?: PublicationQuery["type"],
 ): PublicationQuery | undefined {
   const text = searchQuestionText(query);
-  const normalized = normalizeNoticeText(text);
+  // Keep location questions on the same topic and exact-phrase path as
+  // 东区停水. Never strip a location word from an unfamiliar name or URL.
+  const compact = text.replace(
+    /\s*(?:哪里|哪儿|哪些地方|哪些区域|哪些楼宇?)(?:\s*(?:将要|将会|会|要|将))?\s*(?=停[水电](?:通知|公告|通告)?(?:呢|吗|呀)?$)/u,
+    "",
+  );
+  const matchingPhrase =
+    compact !== text && readWord(normalizeNoticeText(compact))
+      ? compact
+      : undefined;
+  const normalized = normalizeNoticeText(matchingPhrase ?? text);
   if (!publicSearchTerms(query).length || !publicSearchTerms(normalized).length)
     return;
   const parsed: PublicationQuery = { topics: [], text: "" };
+  if (matchingPhrase) parsed.matchingPhrase = matchingPhrase;
   const literal: string[] = [];
   let framed = false;
   let asksTime = false;

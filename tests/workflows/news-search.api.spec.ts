@@ -43,6 +43,10 @@ test.describe("campus questions", () => {
   const internship = "高新校区实习岗位供需对接会";
   const opening = "实验室助理招聘启事";
   const collection = "摄影大赛作品征集令";
+  const water = "东区停水通知";
+  const building = "关于东校区部分楼宇停水的通知";
+  const supply = "关于暂停供水的通知";
+  const power = "高新校区停电通知";
   const items = [
     { title: shuttle },
     { title: shuttle, sourceId: ids[1] },
@@ -167,6 +171,12 @@ test.describe("campus questions", () => {
       publicationType: "notice",
     },
     { title: collection, bodyText: "东区专场。", publicationType: "notice" },
+    { title: water, days: 40 },
+    { title: building, days: 1 },
+    { title: supply, bodyText: "东区理化大楼暂停供水。" },
+    { title: "西区停水通知" },
+    { title: "东区供水便民服务及水表登记" },
+    { title: power },
   ].map(({ days = 0, ...item }, index) => ({
     sourceId: ids[0],
     publicationType: "news",
@@ -290,6 +300,18 @@ test.describe("campus questions", () => {
   });
 
   const questions: Record<string, [string, string[]][]> = {
+    "outage questions preserve campus, date and phrase ranking on both surfaces":
+      [
+        ["东区停水", [water, building, supply]],
+        ["东区哪里要停水", [water, building, supply]],
+        ["东区 哪里要 停水", [water, building, supply]],
+        ["请问东区哪儿会停水？", [water, building, supply]],
+        ["最近东区哪些楼宇要停水", [building, supply]],
+        ["高新园区哪里将停电", [power]],
+        ["东区哪里要停电", []],
+        ["东区哪里不会停水", []],
+        ["东区 未收录楼宇 哪里要停水", []],
+      ],
     "shuttles, dates and event previews match on both search surfaces": [
       ["近7天高新校区校车通知", [shuttle]],
       [
