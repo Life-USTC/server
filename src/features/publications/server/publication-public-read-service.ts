@@ -16,11 +16,17 @@ import { prisma } from "@/lib/db/prisma";
 import { observeDatabaseOperation } from "@/lib/metrics/database-operation";
 import { normalizePagination, type PaginationInput } from "@/lib/pagination";
 import { getCloudflareR2PublicationsBucket } from "@/lib/ports/runtime";
+import {
+  normalizeEtag,
+  requestMatchesEtag,
+  revalidationOptions,
+} from "@/lib/storage/r2-revalidation";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import {
   presentPublicationBody,
   publicationDownloadStem,
 } from "./publication-body-render";
+import { readVerifiedPublicationBody } from "./publication-body-storage";
 import {
   inspectOfficeExtensions,
   publicationDownload,
@@ -101,14 +107,14 @@ type SummaryRow = PublicPublicationRevision & {
 
 const publicationSource = Prisma.sql`jsonb_build_object(
     'id', s.id, 'name', s.name, 'organizationLevel', s."organizationLevel"
-  ) AS source`;
+  )`;
 
 // Both readers keep the revision timestamps as native columns. Only project
 // links for the selected publications and let mapObjectLink enforce visibility.
 const publicationSummary = Prisma.sql`
   p.id AS "publicationId", p."canonicalUrl", p."publicationType" AS "visiblePublicationType",
   jsonb_build_object('topics', coalesce(a.topics,'{}'::text[])) AS analysis,
-  ${publicationSource},
+  ${publicationSource} AS source,
   ${Prisma.join(revisionSummaryFields.map((column) => Prisma.raw(`cr."${column}"`)))},
   COALESCE((
     SELECT jsonb_agg(jsonb_build_object(
@@ -634,7 +640,7 @@ function publicationPageQuery(
       ? publicationSummary
       : Prisma.sql`
     p.id, p."publicationType", coalesce(a.topics, '{}'::text[]) AS topics,
-    ${publicationSource}, cr.title, cr.summary, cr."publishedAt", cr."updatedAtSource"`;
+    ${publicationSource} AS source, cr.title, cr.summary, cr."publishedAt", cr."updatedAtSource"`;
   return Prisma.sql`
     ${page}
     SELECT bounds.total, m."groupSize", ${fields}
@@ -786,46 +792,7 @@ async function readBodyObject(
     return null;
   }
 
-  const bucket = requirePublicationsBucket();
-  const stored = await bucket.get(object.r2Key);
-  if (
-    !stored?.body ||
-    stored.size !== object.size ||
-    (stored.httpMetadata?.contentType !== undefined &&
-      stored.httpMetadata.contentType !== object.contentType)
-  )
-    return null;
-
-  const reader = stored.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const chunk = await reader.read();
-      if (chunk.done) break;
-      total += chunk.value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel();
-        return null;
-      }
-      chunks.push(chunk.value);
-    }
-  } catch {
-    await reader.cancel().catch(() => undefined);
-    return null;
-  }
-
-  if (total !== object.size) return null;
-
-  if (chunks.length === 1) return new TextDecoder().decode(chunks[0]);
-
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder().decode(bytes);
+  return readVerifiedPublicationBody(requirePublicationsBucket(), object);
 }
 
 function mapRevisionSummary(revision: PublicPublicationRevision) {
@@ -935,45 +902,33 @@ export async function listPublications(
   };
 }
 
-async function findAlsoPublishedIn(record: {
-  id: string;
-  normalizedTitle: string;
-  publishedDateShanghai: Date;
-}) {
-  const siblings = await prisma.publication.findMany({
-    where: {
-      ...publicPublicationWhere(),
-      id: { not: record.id },
-      normalizedTitle: record.normalizedTitle,
-      publishedDateShanghai: record.publishedDateShanghai,
-    },
-    select: {
-      id: true,
-      canonicalUrl: true,
-      publishedAt: true,
-      source: { select: { id: true, name: true, organizationLevel: true } },
-    },
-    orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
-  });
-
-  return siblings.map(
-    (sibling) =>
-      ({
-        id: sibling.id,
-        canonicalUrl: sibling.canonicalUrl,
-        source: sibling.source,
-        publishedAt: sibling.publishedAt,
-      }) satisfies PublicPublicationSibling,
-  );
-}
+// Use the same snapshot and visibility predicate for the article and all its
+// reprints. The generated key incorporates the Shanghai date of undated items.
+const alsoPublishedIn = Prisma.sql`(
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'id', copy.id, 'canonicalUrl', copy."canonicalUrl", 'source', copy.source,
+    'publishedAt', copy."publishedAt" AT TIME ZONE 'UTC'
+  ) ORDER BY copy."publishedAt" DESC NULLS LAST, copy.id), '[]'::jsonb)
+  FROM (
+    SELECT p.id, p."canonicalUrl", p."publishedAt", p."normalizedTitle",
+           p."publishedDateShanghai", ${publicationSource} AS source
+    FROM "Publication" p
+    JOIN "PublicationSource" s ON s.id = p."sourceId"
+    JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
+    WHERE ${publicPublicationWhereSql()}
+  ) AS copy
+  WHERE copy."normalizedTitle" = p."normalizedTitle"
+    AND copy."publishedDateShanghai" = p."publishedDateShanghai" AND copy.id <> p.id
+)`;
 
 async function readPublicPublicationDetail(
   id: string,
-  includeBodyText: boolean,
+  mode: "api" | "web" | "download",
 ) {
   type DetailRow = SummaryRow & {
-    normalizedTitle: string;
-    publishedDateShanghai: Date;
+    alsoPublishedIn: (Omit<PublicPublicationSibling, "publishedAt"> & {
+      publishedAt: string | null;
+    })[];
     bodyText: string | null;
     extractionMethod: string | null;
     classifierVersion: string | null;
@@ -985,25 +940,29 @@ async function readPublicPublicationDetail(
       caption: string | null;
     }[];
   };
-  const where = publicPublicationWhereSql();
-  const bodyText = includeBodyText
-    ? Prisma.sql`cr."bodyText"`
-    : Prisma.sql`NULL::text AS "bodyText"`;
+  const bodyText =
+    mode === "api" ? Prisma.sql`cr."bodyText"` : Prisma.sql`NULL::text`;
+  const emptyList = Prisma.sql`'[]'::jsonb`;
+  const images =
+    mode === "download"
+      ? emptyList
+      : Prisma.sql`COALESCE((
+    SELECT jsonb_agg(jsonb_build_object(
+      'imageSourceId', ref."imageSourceId", 'altText', ref."altText",
+      'title', ref.title, 'caption', ref.caption
+    ) ORDER BY ref."imageSourceId")
+    FROM "PublicationRevisionImageSource" ref
+    WHERE ref."revisionId" = cr.id
+  ), '[]'::jsonb)`;
   const [row] = await prisma.$queryRaw<DetailRow[]>`
-    SELECT ${publicationSummary}, p."normalizedTitle", p."publishedDateShanghai",
-           ${bodyText}, cr."extractionMethod", cr."classifierVersion",
+    SELECT ${publicationSummary}, ${bodyText} AS "bodyText",
+           cr."extractionMethod", cr."classifierVersion",
            cr."rawMetadata"->'attachmentAliases' AS "attachmentAliases",
-           COALESCE((
-             SELECT jsonb_agg(jsonb_build_object(
-               'imageSourceId', ref."imageSourceId", 'altText', ref."altText",
-               'title', ref.title, 'caption', ref.caption
-             ) ORDER BY ref."imageSourceId")
-             FROM "PublicationRevisionImageSource" ref
-             WHERE ref."revisionId" = cr.id
-           ), '[]'::jsonb) AS "imageSourceRefs"
+           ${images} AS "imageSourceRefs",
+           ${mode === "download" ? emptyList : alsoPublishedIn} AS "alsoPublishedIn"
     FROM "Publication" p
     ${publicationRelations}
-    WHERE p.id = ${id} AND ${where}
+    WHERE p.id = ${id} AND ${publicPublicationWhereSql()}
   `;
   if (!row) return null;
   const {
@@ -1011,8 +970,7 @@ async function readPublicPublicationDetail(
     canonicalUrl,
     visiblePublicationType,
     source,
-    normalizedTitle,
-    publishedDateShanghai,
+    alsoPublishedIn: siblings,
     ...currentRevision
   } = row;
   return {
@@ -1020,8 +978,10 @@ async function readPublicPublicationDetail(
     canonicalUrl,
     publicationType: visiblePublicationType,
     source,
-    normalizedTitle,
-    publishedDateShanghai,
+    alsoPublishedIn: siblings.map(({ publishedAt, ...sibling }) => ({
+      ...sibling,
+      publishedAt: publishedAt === null ? null : new Date(publishedAt),
+    })),
     currentRevision,
   };
 }
@@ -1030,15 +990,16 @@ export async function getPublicPublicationById(
   id: string,
   { includeBodyText = true } = {},
 ) {
-  const record = await readPublicPublicationDetail(id, includeBodyText);
+  const record = await observeDatabaseOperation("publications.detail", () =>
+    readPublicPublicationDetail(id, includeBodyText ? "api" : "web"),
+  );
   if (!record) return null;
   const publication = mapPublication(record);
   if (!publication) return null;
 
   const revision = record.currentRevision;
-  const [bodyMarkdown, alsoPublishedIn] = await Promise.all([
+  const [bodyMarkdown] = await Promise.all([
     readBodyObject(revision, "body_markdown"),
-    findAlsoPublishedIn(record),
     inspectOfficeExtensions(publication.objects, async (file, length) => {
       const stored = await requirePublicationsBucket().get(
         publicationObjectKey("asset", file.sha256),
@@ -1083,7 +1044,7 @@ export async function getPublicPublicationById(
       classifierVersion: revision.classifierVersion,
       objects: body.objects,
     },
-    alsoPublishedIn,
+    alsoPublishedIn: record.alsoPublishedIn,
   } satisfies PublicPublicationDetail;
 }
 
@@ -1095,21 +1056,6 @@ function requirePublicationsBucket() {
     );
   }
   return bucket;
-}
-
-function normalizeEtag(etag: string) {
-  const trimmed = etag.trim();
-  if (trimmed.startsWith('W/"') || trimmed.startsWith('"')) return trimmed;
-  return `"${trimmed.replaceAll('"', "")}"`;
-}
-
-export function requestMatchesEtag(request: Request, etag: string) {
-  const value = request.headers.get("If-None-Match");
-  if (!value) return false;
-  return value.split(",").some((candidate) => {
-    const normalized = candidate.trim().replace(/^W\//, "");
-    return normalized === "*" || normalized === etag;
-  });
 }
 
 type StorageRow = Pick<
@@ -1124,7 +1070,7 @@ async function readPublicationAsset(
   sha256: string,
 ): Promise<StorageRow | null> {
   if (!id || id.length > 128 || id.includes("\0")) return null;
-  const record = await readPublicPublicationDetail(id, false);
+  const record = await readPublicPublicationDetail(id, "download");
   if (!record) return null;
   const article = mapPublication(record);
   const revision = record.currentRevision;
@@ -1189,27 +1135,31 @@ export async function getPublicPublicationObjectResponse(input: {
   }
 
   const bucket = requirePublicationsBucket();
-  const head = await bucket.head(record.r2Key);
-  if (!head) return null;
+  // Validate metadata and return bytes from one R2 version, including on 304s.
+  const options = revalidationOptions(input.request);
+  const object = options
+    ? await bucket.get(record.r2Key, options)
+    : await bucket.get(record.r2Key);
+  if (!object) return null;
   if (
-    head.size !== record.size ||
-    (head.httpMetadata?.contentType !== undefined &&
-      head.httpMetadata.contentType !== record.contentType)
+    object.size !== record.size ||
+    (object.httpMetadata?.contentType !== undefined &&
+      object.httpMetadata.contentType !== record.contentType)
   ) {
+    await object.body?.cancel();
     return null;
   }
 
   const headers = new Headers(PUBLICATION_OBJECT_CACHE_HEADERS);
-  const etag = head.etag ? normalizeEtag(head.etag) : undefined;
+  const etag = object.etag ? normalizeEtag(object.etag) : undefined;
   if (etag) headers.set("ETag", etag);
   if (requestMatchesEtag(input.request, etag ?? "")) {
+    await object.body?.cancel();
     return new Response(null, { status: 304, headers });
   }
+  if (!object.body) return null;
 
   const stem = await record.downloadStem?.().catch(() => undefined);
-  const object = await bucket.get(record.r2Key);
-  if (!object?.body || object.size !== record.size) return null;
-
   headers.set("Content-Type", record.contentType);
   headers.set("Content-Length", String(object.size));
   const { body, disposition } = await publicationDownload(

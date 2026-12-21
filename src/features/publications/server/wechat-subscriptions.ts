@@ -2,10 +2,10 @@ import { publicationSourceIdSchema } from "@/features/publications/lib/publicati
 import { sha256Base64Url } from "@/lib/crypto/web-crypto";
 import { prisma } from "@/lib/db/prisma";
 import { getPublicOrigin } from "@/lib/site-url";
+import { requestMatchesEtag } from "@/lib/storage/r2-revalidation";
 import {
   PUBLICATION_READ_CACHE_HEADERS,
   publicPublicationSqlPredicates,
-  requestMatchesEtag,
 } from "./publication-public-read-service";
 import { listPublicationSourceOptions } from "./publication-source-directory-service";
 import { publicationListSummary } from "./publication-summary";

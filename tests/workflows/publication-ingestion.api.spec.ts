@@ -2,6 +2,80 @@ import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
 
+test("article detail lists every public reprint in Shanghai date and time order", async ({
+  request,
+}) => {
+  const clientRunId = randomUUID();
+  const host = "reprints.example";
+  const source = {
+    id: "reprints",
+    name: "Reprints",
+    organizationLevel: "office",
+  };
+  const observedAt = "2026-09-02T12:00:00+08:00";
+  const items = Array.from({ length: 25 }, (_, i) => ({
+    sourceId: source.id,
+    canonicalUrl: `https://${host}/${clientRunId}/${i}`,
+    title: `${i === 0 ? "ＲＥＰＲＩＮＴ" : "reprint"} ${clientRunId}`,
+    publicationType: i === 24 ? "other" : "news",
+    revisionHash: createHash("sha256")
+      .update(`${clientRunId}-${i}`)
+      .digest("hex"),
+    observedAt,
+    publishedAt:
+      i === 23
+        ? "2026-09-01T15:59:59Z"
+        : i === 22
+          ? null
+          : i === 1
+            ? "2026-09-02T15:59:59.123Z"
+            : "2026-09-01T16:00:00Z",
+  }));
+  const batch = await request.post("/api/ingestion/publications/batches", {
+    headers: { "X-Publication-Ingestion-Secret": "local-publication-workflow" },
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId,
+      batchId: randomUUID(),
+      observedAt,
+      sources: [{ ...source, allowedHosts: [host] }],
+      items,
+    },
+  });
+  await expect(batch).toBeOK();
+  const { results } = await batch.json();
+  const read = await request.get(
+    `/api/publications/${results[0].publicationId}`,
+  );
+  await expect(read).toBeOK();
+  const { alsoPublishedIn } = await read.json();
+  const tied = items
+    .slice(2, 22)
+    .map((_, i) => i + 2)
+    .sort((a, b) =>
+      results[a].publicationId < results[b].publicationId ? -1 : 1,
+    );
+  expect(alsoPublishedIn).toEqual(
+    [1, ...tied, 22].map((i) => ({
+      id: results[i].publicationId,
+      canonicalUrl: items[i].canonicalUrl,
+      source,
+      publishedAt:
+        i === 1
+          ? "2026-09-02T23:59:59.123+08:00"
+          : i === 22
+            ? null
+            : "2026-09-02T00:00:00+08:00",
+    })),
+  );
+  const otherDay = await request.get(
+    `/api/publications/${results[23].publicationId}`,
+  );
+  await expect(otherDay).toBeOK();
+  expect((await otherDay.json()).alsoPublishedIn).toEqual([]);
+});
+
 test("publication retries and repairs preserve the winning revision and its history", async ({
   request,
 }) => {

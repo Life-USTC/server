@@ -781,6 +781,64 @@ test("archive a publication image, revalidate it and remove it in a new revision
     });
     expect(detail.renderedBodyHtml).toContain("<p>Verified article body.</p>");
     expect(detail.revision).not.toHaveProperty("rawMetadata");
+    await test.step("revalidate a warm article against the current stored bytes", async () => {
+      const { getPlatformProxy } = await import("wrangler");
+      const worker = await getPlatformProxy<Cloudflare.Env>({
+        configPath: "wrangler.dev.jsonc",
+        remoteBindings: false,
+        persist: { path: ".agent-work/playwright/v3" },
+      });
+      const bucket = worker.env.R2_PUBLICATIONS;
+      const digest = sha256(markdown);
+      const key = `publications/body_markdown/sha256/${digest.slice(0, 2)}/${digest}`;
+      const original = await bucket.head(key);
+      const metadata = {
+        httpMetadata: original?.httpMetadata,
+        customMetadata: original?.customMetadata,
+      };
+      try {
+        expect(original?.size).toBe(markdown.length);
+        const objectPath = `/api/publications/objects/body_markdown/${digest}`;
+        const recheck = {
+          headers: { "If-None-Match": `"older", W/${original?.httpEtag}` },
+        };
+        expect((await request.get(objectPath, recheck)).status()).toBe(304);
+        for (const change of ["type", "size", "bytes", "missing"]) {
+          if (change === "type") {
+            // Identical bytes and ETag with changed metadata.
+            await bucket.put(key, markdown, {
+              httpMetadata: { contentType: "text/plain" },
+            });
+          } else if (change === "size") {
+            await bucket.put(key, markdown.subarray(1), metadata);
+          } else if (change === "bytes") {
+            await bucket.put(key, Buffer.alloc(markdown.length, 65), metadata);
+          } else {
+            await bucket.delete(key);
+          }
+          const unavailable = await request.get(detailPath);
+          await expect(unavailable).toBeOK();
+          expect(await unavailable.json(), change).toMatchObject({
+            renderedBodyHtml: "",
+            revision: { bodyMarkdown: null },
+          });
+          if (change !== "bytes") {
+            const invalid = await request.get(objectPath, recheck);
+            expect(invalid.status()).toBe(404);
+            expect(invalid.headers()["cache-control"]).toContain("no-store");
+          }
+          await bucket.put(key, markdown, metadata);
+          const recovered = await request.get(detailPath);
+          await expect(recovered).toBeOK();
+          expect((await recovered.json()).revision.bodyMarkdown).toBe(
+            markdown.toString(),
+          );
+        }
+      } finally {
+        await bucket.put(key, markdown, metadata);
+        await worker.dispose();
+      }
+    });
     const listed = await request.get("/api/publications", {
       params: { source: sourceId, query: canonicalUrl, fold: "1" },
     });
@@ -844,6 +902,18 @@ test("archive a publication image, revalidate it and remove it in a new revision
     etag: expect.any(String),
   });
   expect(await attachment.body()).toEqual(firstAsset);
+  for (const condition of ["*", `W/${attachment.headers().etag}`]) {
+    const match = await request.get(assetPath, {
+      headers: { "If-None-Match": condition },
+    });
+    expect(match.status()).toBe(304);
+    expect(await match.body()).toHaveLength(0);
+  }
+  const stale = await request.get(assetPath, {
+    headers: { "If-None-Match": '"older"' },
+  });
+  await expect(stale).toBeOK();
+  expect(await stale.body()).toEqual(firstAsset);
 
   const upload = {
     headers: {
