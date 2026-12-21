@@ -162,7 +162,7 @@ type CloudflareRuntimeEnv = Record<string, unknown> & {
     ): Promise<{ mutationId: string }>;
     query(
       values: number[],
-      options: { topK: number },
+      options: { topK: number; returnValues: true },
     ): Promise<{ matches: { id: string; score: number }[] }>;
   };
   PUBLIC_CACHE?: CloudflareKVNamespace;
