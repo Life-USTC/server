@@ -222,6 +222,8 @@ requirements:
       news links, the matching “more” icon and link, and a following body are present. Preserve the original
       Markdown, ordinary headings and the same text from other publishers.
     - Padded rows regain matching merged cells. A missing, invalid or inconsistent archive preserves the Markdown table.
+      If conversion omits an earlier archive table, restore spans only from a unique later match in order,
+      within the bounded lookahead, with agreeing cell text and a complete valid grid. Each archive table is used once.
     - In a full-width cell, use verified paragraph and line break positions when the visible text agrees.
       Preserve literal numeric ranges, author asterisks, formulas and real links. No archive text or markup
       is copied into the page. A complete two-photo layout may discard an empty third column.
@@ -248,7 +250,11 @@ requirements:
     then:
     - Body blocks preserve source order; image metadata and captions render as plain text without active HTML.
     - Wide tables scroll within the article on desktop and mobile. Empty synthetic headers are removed,
-      bold heading rows become column headers and schedule cells retain complete clock ranges.
+      bold heading rows become column headers when their cells do not span following rows, and schedule cells
+      retain complete clock ranges. An inferred heading row with a rowspan stays with the rows it spans so that
+      the following cells retain their columns. Explicit headers are preserved.
+      In tables of up to three columns with merged rows, long links can wrap and tall group labels start
+      at the top so the reader can identify the group without scrolling down.
     - A registered image in a table can open at its public URL. Existing actions retain their targets.
       A linked external image rendition also offers a separate way to open the archived image.
       Two-column photo grids align images and captions without cropping. Data tables retain their headers and spans.
