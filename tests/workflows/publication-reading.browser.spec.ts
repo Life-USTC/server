@@ -35,6 +35,17 @@ test("read merged article tables and download named files from the body or attac
     "| 报名顺序 | 提交材料 | 地点 |",
     "| 等待确认 | |",
   ];
+  const admissionsMail = "admissions@tuition.example";
+  const mailLinks = [
+    ["联系财务。", "mailto:billing@tuition.example", "%e3%80%82"],
+    ["助学咨询", "mailto:help@tuition.example"],
+    ["预填邮件", "mailto:help@tuition.example%E3%80%82?subject=tuition"],
+    [
+      "多收件人",
+      "mailto:help@tuition.example,billing@tuition.example%E3%80%82",
+    ],
+    ["other@tuition.example", "mailto:help@tuition.example%E3%80%82"],
+  ];
   const markdown = [
     "| | |",
     "|---|---|",
@@ -275,6 +286,16 @@ test("read merged article tables and download named files from the body or attac
     "**集合：**地点**（室内）**按时",
     "",
     "`**标签：**等` 和 $m^{**1.**}n$",
+    "",
+    `咨询 [${admissionsMail}](mailto:${admissionsMail}。)[。](mailto:${admissionsMail}。)`,
+    "",
+    ...mailLinks.map(
+      ([label, href, suffix = ""]) => `[${label}](${href}${suffix})`,
+    ),
+    "",
+    "独立句号 [。](mailto:help@tuition.example%E3%80%82)",
+    "",
+    "`[邮件示例](mailto:help@tuition.example。)`",
   ].join("\n");
   const html = `<table><tr><td></td><td></td></tr><tr><td></td><td></td></tr></table>
     <table><tr><td>报考指南</td></tr></table>
@@ -990,6 +1011,30 @@ test("read merged article tables and download named files from the body or attac
     expect(download.suggestedFilename()).toBe(name);
     expect(await download.failure()).toBeNull();
   }
+  for (const [label, href] of mailLinks) {
+    expect(detail.renderedBodyHtml).toContain(`<a href="${href}">${label}</a>`);
+    await expect(
+      article.getByRole("link", { name: label, exact: true }),
+    ).toHaveAttribute("href", href);
+  }
+  const admissions = article
+    .locator("p")
+    .filter({ hasText: `咨询 ${admissionsMail}` });
+  await expect(admissions).toHaveText(`咨询 ${admissionsMail}。`);
+  for (const label of [admissionsMail, "。"]) {
+    expect(detail.renderedBodyHtml).toContain(
+      `<a href="mailto:${admissionsMail}">${label}</a>`,
+    );
+    await expect(
+      admissions.getByRole("link", { name: label, exact: true }),
+    ).toHaveAttribute("href", `mailto:${admissionsMail}`);
+  }
+  await expect(
+    article.locator("p").filter({ hasText: "独立句号" }).getByRole("link"),
+  ).toHaveAttribute("href", "mailto:help@tuition.example%E3%80%82");
+  await expect(
+    article.locator("code").filter({ hasText: "[邮件示例]" }),
+  ).toHaveText("[邮件示例](mailto:help@tuition.example。)");
   expect(errors).toEqual([]);
 });
 

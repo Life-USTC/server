@@ -209,6 +209,10 @@ requirements:
     - Detail retains bodyMarkdown and returns sanitized HTML with the inline image and plain-text caption in source order.
     - Tables and formulas are rendered, and unavailable Markdown produces an empty renderedBodyHtml without using bodyText.
     - Clock ranges, seconds and ordinary colon text remain literal text in the rendered body.
+    - An explicit mail link to one ASCII address drops a final Chinese full stop from its destination,
+      including its UTF-8 percent encoding. A separate stop keeps its link when immediately after the
+      matching visible address. Keep the label, visible punctuation and stored Markdown.
+      Preserve links with a conflicting displayed address, multiple recipients or query parameters.
     - Bare HTTP and HTTPS addresses use literal underscores when the crawler escaped them. Keep Chinese
       sentence punctuation and following prose outside unambiguous addresses. Preserve explicit links,
       inline code, and the stored Markdown. Match the corrected address against verified downloads.
