@@ -17,6 +17,7 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
   const observedAt = new Date().toISOString();
   const shuttle = "关于调整高新园区班车运行安排的通知";
   const award = "关于开展本科生国家奖学金评选工作的通知";
+  const phrase = "奖学金获奖情况";
   const question = "本科生有哪些奖学金可以申请";
   const timetable = "高新校区的校车时刻表在哪里看？";
   const name = "校园服务中心";
@@ -36,6 +37,7 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
           sources: [{ id: sourceId, name, allowedHosts: [host] }],
           items: [shuttle, award].map((title, index) => ({
             title,
+            bodyText: title === award ? `请填写${phrase}。` : undefined,
             sourceId,
             observedAt,
             publishedAt: observedAt,
@@ -46,6 +48,45 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
         },
       }),
     ).toBeOK();
+    const main = page.getByRole("main");
+    const awardLink = main.getByRole("link", { name: award, exact: true });
+    const search = new URLSearchParams({ query: phrase, source: sourceId });
+    await page.goto(`/news?${search}`);
+    await expect(main.getByText("没有符合筛选条件的新闻或通知")).toBeVisible();
+    const preview = main.getByRole("link", {
+      name: `查看「${phrase}」的往期通知`,
+    });
+    await expect(preview).toBeVisible();
+    const query = main.getByRole("searchbox", { name: "搜索" });
+    await query.fill("校车");
+    await expect(preview).toHaveCount(0);
+    await query.fill(phrase);
+    await preview.press("Enter");
+    const history = new URLSearchParams({
+      type: "notice",
+      keyword: phrase,
+      fold: "1",
+    });
+    await expect(page).toHaveURL(`/news?${history}`);
+    await expect(awardLink).toBeVisible();
+    await expect(preview).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(`/news?${search}`);
+    await expect(query).toHaveValue(phrase);
+
+    await page.goto("/news?query=教学楼在哪里？");
+    await expect(main.getByRole("link", { name: /的往期通知/ })).toHaveCount(0);
+    await expect(
+      main.getByRole("link", { name: "订阅关键词" }),
+    ).toHaveAttribute("href", "/workspace/notice-keywords");
+    await page.goto("/news?query=明天高新校区的校车几点发车？");
+    await expect(
+      main.getByRole("link", { name: "查看「校车」的往期通知" }),
+    ).toBeVisible();
+    await expect(
+      main.getByRole("link", { name: shuttle, exact: true }),
+    ).toHaveCount(0);
+
     await page.goto("/catalog/courses");
     await page.getByRole("button", { name: "打开搜索", exact: true }).click();
     const dialog = page.getByRole("dialog");
@@ -83,7 +124,6 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
     await expect(bus).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(dialog).toBeHidden();
-    const main = page.getByRole("main");
     await expect(main.getByRole("heading", { name: shuttle })).toBeVisible();
     const from = new URL(page.url()).searchParams.get("from");
     expect(from).toBe(
@@ -116,7 +156,10 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
     await expect(
       main.getByText(/按以下条件搜索.*通知.*本科生.*奖学金.*优先显示申请/),
     ).toBeVisible();
-    await expect(main.getByRole("link", { name: award })).toBeVisible();
+    await expect(awardLink).toBeVisible();
+    await expect(
+      main.getByRole("link", { name: "查看「奖学金」的往期通知" }),
+    ).toBeVisible();
     await main.getByRole("link", { name: "订阅关键词" }).click();
     await expect(main.getByRole("textbox", { name: "通知关键词" })).toHaveValue(
       "奖学金",
@@ -125,7 +168,14 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
     await page.goto(
       `/news?${new URLSearchParams({ query: named, fold: "1" })}`,
     );
-    await expect(main.getByRole("link", { name: award })).toBeVisible();
+    await expect(awardLink).toBeVisible();
+    await main
+      .getByRole("link", { name: "查看「国家奖学金」的往期通知" })
+      .click();
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.get("keyword") === "国家奖学金",
+    );
+    await expect(awardLink).toBeVisible();
     await main.getByRole("link", { name: "订阅关键词" }).click();
     await expect(main.getByRole("textbox", { name: "通知关键词" })).toHaveValue(
       "国家奖学金",
