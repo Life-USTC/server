@@ -303,29 +303,79 @@ function readYoungDirectoryRows({
   `;
 }
 
-export function listYoungOrganizerOptions() {
+// Name lookup and the activity filters only need import facts. Never cache
+// upcoming/history counts here, since both depend on the request clock.
+function organizerIndex() {
   return cachedYoungMetadata(
     "catalog:young-organizer-options",
-    "web-school-roles-v2",
+    "web-directory-v3",
     async () => {
       const rows = await readYoungDirectoryRows();
-      const nameCounts = new Map<string, number>();
-      for (const { school, name } of rows) {
-        if (school) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
-      }
-      return rows
-        .map(({ school, id, name }) => ({
-          id: school ? youngOrganizationFilter(id) : id,
-          name:
-            school && (nameCounts.get(name) ?? 0) > 1
-              ? `${name} (${id})`
-              : name,
-        }))
-        .sort(
-          (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
-        );
+      return rows.map(({ school, id, name, activeCount }) => ({
+        sourceId: school ? id : null,
+        id: school ? youngOrganizationFilter(id) : id,
+        name,
+        activeCount,
+      }));
     },
   );
+}
+
+export async function listYoungOrganizerOptions() {
+  const rows = await organizerIndex();
+  const nameCounts = new Map<string, number>();
+  for (const { sourceId, name } of rows) {
+    if (sourceId) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
+  }
+  return rows
+    .map(({ sourceId, id, name }) => ({
+      id,
+      name:
+        sourceId && (nameCounts.get(name) ?? 0) > 1
+          ? `${name} (${sourceId})`
+          : name,
+    }))
+    .sort(compareNames);
+}
+
+type OrganizerMatch = Pick<
+  YoungOrganizerSummary,
+  "id" | "name" | "activeCount"
+>;
+
+function compareNames(
+  a: Pick<OrganizerMatch, "id" | "name">,
+  b: Pick<OrganizerMatch, "id" | "name">,
+) {
+  return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+}
+
+function compareActiveFirst(a: OrganizerMatch, b: OrganizerMatch) {
+  return (
+    Number(b.activeCount > 0) - Number(a.activeCount > 0) || compareNames(a, b)
+  );
+}
+
+function matchingOrganizerName(search?: string | null) {
+  const text = search?.trim().toLowerCase();
+  return (row: { name: string }) =>
+    !text || row.name.toLowerCase().includes(text);
+}
+
+export async function searchYoungOrganizerNames(
+  search: string,
+  limit: number,
+): Promise<OrganizerMatch[]> {
+  const rows = await organizerIndex();
+  if (!rows.some((row) => row.sourceId)) {
+    return (
+      await listYoungOrganizers({ search, activeFirst: true, pageSize: limit })
+    ).data;
+  }
+  return rows
+    .filter(matchingOrganizerName(search))
+    .sort(compareActiveFirst)
+    .slice(0, limit);
 }
 
 export async function listYoungWebOrganizers(input: YoungOrganizerListInput) {
@@ -352,12 +402,12 @@ function paginateDirectory(
   input: YoungOrganizerListInput,
 ) {
   const values = input.tableFilters ?? {};
-  const search = input.search?.trim().toLowerCase();
+  const matches = matchingOrganizerName(input.search);
   const { page, pageSize, skip } = normalizePagination(input);
   const matching = rows
     .filter(
       (row) =>
-        (!search || row.name.toLowerCase().includes(search)) &&
+        matches(row) &&
         youngOrganizerNumberFields.every((name) =>
           matchTableFilter(
             row[name],
@@ -367,14 +417,7 @@ function paginateDirectory(
         ),
     )
     .map(toDirectoryOrganizer)
-    .sort(
-      (a, b) =>
-        (input.activeFirst
-          ? Number(b.activeCount > 0) - Number(a.activeCount > 0)
-          : 0) ||
-        a.name.localeCompare(b.name) ||
-        a.id.localeCompare(b.id),
-    );
+    .sort(input.activeFirst ? compareActiveFirst : compareNames);
   return buildPaginatedResponse(
     matching.slice(skip, skip + pageSize),
     page,

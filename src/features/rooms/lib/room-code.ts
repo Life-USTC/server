@@ -1,6 +1,10 @@
 export const ROOM_CODE_MAX_LENGTH = 64;
 export const ROOM_CODE_PATTERN = /^[A-Z0-9]+(?:-[A-Z0-9]+)*$/;
 
+export function roomHref(code: string) {
+  return `/catalog/rooms/${encodeURIComponent(code.trim())}`;
+}
+
 export function normalizeRoomCode(value: string) {
   return value.normalize("NFKC").toUpperCase();
 }

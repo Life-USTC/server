@@ -28,7 +28,9 @@ import {
   noticeDeadline,
   readWebEventContext,
   readYoungStatusPage,
+  withYoungStatusFacts,
   type YoungStatusFilter,
+  youngStatusSelect,
 } from "./young-web-event-query";
 
 export type YoungEventTimeBasis = "activity" | "registration";
@@ -549,7 +551,7 @@ async function readYoungEventRows(
   take: number,
   status?: YoungStatusFilter,
 ) {
-  const { where, preferred, dateOrderBy } = query;
+  const { dateOrderBy } = query;
   const select = {
     ...YOUNG_EVENT_SELECT,
     seriesParentYoungId: webList,
@@ -580,6 +582,20 @@ async function readYoungEventRows(
     const byId = new Map(rows.map((row) => [row.youngId, row]));
     return ids.map((id) => byId.get(id)).filter((row) => row !== undefined);
   }
+  return readRankedEvents(db, query, skip, take, read);
+}
+
+async function readRankedEvents<T>(
+  db: Prisma.TransactionClient,
+  { where, preferred }: ReturnType<typeof buildYoungEventListQuery>,
+  skip: number,
+  take: number,
+  read: (
+    where: Prisma.YoungEventWhereInput,
+    skip: number,
+    take: number,
+  ) => Promise<T[]>,
+) {
   if (!preferred) return read(where, skip, take);
   // The page may straddle the end of the exact-name group. We only need
   // its size when the page starts entirely inside the second group.
@@ -595,6 +611,35 @@ async function readYoungEventRows(
     take - first.length,
   );
   return [...first, ...rest];
+}
+
+/** Same predicates and phrase priority as the directory, without totals,
+ * contact details, registration forms or the rest of the full list row. */
+export function searchYoungEventHeadlines(search: string, limit: number) {
+  const query = buildYoungEventListQuery({ search });
+  return cachedCatalogRuntimeData(
+    "catalog:young-events-list",
+    JSON.stringify({ shape: "search-v1", search, limit }),
+    getCanonicalOrigin(),
+    () =>
+      readYoungSearch(query.searching, async (db) => {
+        const rows = await readRankedEvents(
+          db,
+          query,
+          0,
+          limit,
+          (where, skip, take) =>
+            db.youngEvent.findMany({
+              where,
+              skip,
+              take,
+              orderBy: query.dateOrderBy,
+              select: { ...youngStatusSelect, name: true, location: true },
+            }),
+        );
+        return withYoungStatusFacts(db, rows);
+      }),
+  );
 }
 
 export function listYoungEvents(

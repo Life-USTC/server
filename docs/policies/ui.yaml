@@ -637,7 +637,10 @@ requirements:
 - id: ui.global-search-results-1
   category: presentation
   topic: global-search-results
-  rule: Catalog group order is sections → teachers → courses → links, then signed-in homeworks and todos.
+  rule: Show nonempty sections, teachers, courses, Second Classroom activities, organizers, rooms,
+    links and publications in that order, followed by signed-in homeworks and todos. For a recognized
+    news question apply the priority in search.publications. Each public group exposes its matching
+    directory as described by search.directory-results.
   acceptance:
     given: A query matches an isolated course, section, and teacher, a shipped campus link, and an isolated
       user's subscribed homework and owned todo.

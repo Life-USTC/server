@@ -603,8 +603,8 @@
     "/api/search": {
       "get": {
         "operationId": "get-api-search",
-        "summary": "Search the catalog, public news and notices, and optional workspace items",
-        "description": "Returns nonempty groups. The publications group uses the same campus questions and folded reprints as the public news list. Its internal links open the current article with a return link to the filtered list. Only a signed-in viewer with workspace scope can receive personal results.",
+        "summary": "Search the academic catalog, Second Classroom, room maps, links, news and optional workspace items",
+        "description": "Returns nonempty groups. Each public group includes a viewAllHref for its filtered directory. Activity descriptions include Shanghai time and current signup information when known. Room results link to verified maps. The publications group uses the same campus questions and folded reprints as the public news list. Its internal links open the current article with a return link to the filtered list. Only a signed-in viewer with workspace scope can receive personal results.",
         "tags": [
           "Api"
         ],
@@ -689,7 +689,13 @@
                         "properties": {
                           "type": {
                             "type": "string",
-                            "example": "publications"
+                            "description": "Public groups include sections, teachers, courses, youngEvents, youngOrganizers, rooms, links and publications. A signed-in workspace search may also include homeworks and todos.",
+                            "example": "youngEvents"
+                          },
+                          "viewAllHref": {
+                            "type": "string",
+                            "description": "Relative Web URL for the full matching directory, including its search parameters.",
+                            "example": "/catalog/young-events?search=USTC"
                           },
                           "items": {
                             "type": "array",

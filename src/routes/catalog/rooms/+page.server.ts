@@ -1,3 +1,4 @@
+import { CATALOG_SEARCH_MAX_LENGTH } from "@/features/catalog/lib/catalog-list-query";
 import { getRoomMapDirectory } from "@/features/rooms/server/room-map-directory";
 import { loadPersonalDirectory } from "@/features/saved-items/server/directory-page";
 import { getMessages } from "@/i18n/messages.server";
@@ -19,9 +20,15 @@ export const load: PageServerLoad = async (event) => {
     };
   const { locals, parent, url } = event;
   const initialRoom = url.searchParams.get("room")?.trim() ?? "";
+  const search = initialRoom
+    ? ""
+    : (url.searchParams
+        .get("search")
+        ?.trim()
+        .slice(0, CATALOG_SEARCH_MAX_LENGTH) ?? "");
   const [layoutData, directory] = await Promise.all([
     parent(),
-    getRoomMapDirectory(locals.locale, initialRoom),
+    getRoomMapDirectory(locals.locale, initialRoom, search),
   ]);
   const copy = getMessages(locals.locale).roomMap;
   return {
@@ -29,6 +36,7 @@ export const load: PageServerLoad = async (event) => {
     ...directory,
     copy,
     initialRoom,
+    search,
     socialMetadata: updateSocialMetadata(layoutData.socialMetadata, {
       description: copy.subtitle,
       title: `${copy.title} - Life@USTC`,

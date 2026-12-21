@@ -15,6 +15,7 @@ import {
 } from "@/features/publications/lib/publication-query";
 import type { GlobalSearch } from "@/features/search/lib/global-search.svelte";
 import type { GlobalSearchResultGroupType } from "@/features/search/server/global-search-types";
+import { formatMessage } from "@/shared/lib/format-message";
 
 let {
   search,
@@ -37,15 +38,21 @@ const groupIcons: Record<
   homeworks: modelIcons.homework,
   links: modelIcons.link,
   publications: modelIcons.news,
+  rooms: modelIcons.room,
   sections: modelIcons.section,
   teachers: modelIcons.teacher,
   todos: modelIcons.todo,
+  youngEvents: modelIcons.activity,
+  youngOrganizers: modelIcons.organizer,
 };
 
 const exampleTypes = [
   "courses",
   "sections",
   "teachers",
+  "rooms",
+  "youngEvents",
+  "youngOrganizers",
   "links",
   "publications",
 ] as const;
@@ -53,10 +60,12 @@ const scopeId = $derived(search.scopeId);
 const question = $derived(search.input.text.trim());
 const intent = $derived(publicationQuery(question));
 const showTimetable = $derived(asksForShuttleTimetable(question, intent));
+const newsGroup = $derived(
+  search.groups.find((group) => group.type === "publications"),
+);
 const showNews = $derived(
-  search.groups.some((group) => group.type === "publications") ||
-    intent?.type ||
-    intent?.topics.length,
+  !newsGroup?.viewAllHref &&
+    (newsGroup || intent?.type || intent?.topics.length),
 );
 </script>
 
@@ -69,7 +78,7 @@ const showNews = $derived(
   <div class="@container/examples grid min-w-0 gap-2" class:p-2={search.dialog}>
     <p class="text-sm font-medium text-muted-foreground" id={`${scopeId}-examples`}>{copy.examplesLabel}</p>
     <div
-      class="grid min-w-0 grid-cols-1 gap-1 @min-[24rem]/examples:grid-cols-2 @min-[46rem]/examples:grid-cols-5"
+      class="grid min-w-0 grid-cols-1 gap-1 @min-[19rem]/examples:grid-cols-2 @min-[46rem]/examples:grid-cols-4"
       aria-labelledby={`${scopeId}-examples`}
       role="group"
     >
@@ -117,23 +126,36 @@ const showNews = $derived(
     />
   </div>
 {:else}
-  <div aria-label={copy.title} id={`${scopeId}-listbox`} role="listbox">
+  <div>
     {#each search.groups as group, groupIndex (group.type)}
       {@const Icon = groupIcons[group.type]}
       {#if groupIndex > 0}
         <Separator decorative class="my-2" />
       {/if}
-      <div class="px-2 py-1">
-        <p
-          class="px-2 py-1 font-medium text-muted-foreground text-xs uppercase tracking-wide"
-          id={`${scopeId}-group-${group.type}`}
-        >
-          {copy.groups[group.type]}
-        </p>
+      {@const headingId = `${scopeId}-group-${group.type}`}
+      {@const heading = copy.groups[group.type]}
+      {@const allLabel = formatMessage(copy.viewAllGroup, { group: heading })}
+      <div aria-labelledby={headingId} role="group" class="px-2 py-1">
+        <div class="flex flex-wrap items-center justify-between gap-x-3 px-2">
+          <p class="py-1 text-xs font-medium text-muted-foreground uppercase tracking-wide" id={headingId}>
+            {heading}
+          </p>
+          {#if group.viewAllHref}
+            <a
+              href={group.viewAllHref}
+              class="inline-flex min-h-10 items-center py-1 text-sm font-medium text-primary-text underline-offset-4 hover:underline"
+              aria-label={group.type === "publications" ? `${allLabel} · ${copy.browsePublications}` : allLabel}
+              title={group.type === "publications" ? copy.browsePublications : undefined}
+            >
+              {copy.allResults}
+            </a>
+          {/if}
+        </div>
         <ul
-          aria-labelledby={`${scopeId}-group-${group.type}`}
+          id={`${scopeId}-listbox-${group.type}`}
+          aria-labelledby={headingId}
           class="grid grid-cols-1 gap-1"
-          role="group"
+          role="listbox"
         >
           {#each group.items as item (item.id)}
             {@const isActive = search.active === item}
@@ -164,8 +186,14 @@ const showNews = $derived(
                   </span>
                   {#if item.description || item.code}
                     <span class="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
-                      {#if item.description}
-                        <span class={group.type === "publications" ? "text-pretty [overflow-wrap:anywhere]" : "truncate"}>{item.description}</span>
+                      {#if group.type === "youngEvents" && item.description}
+                        {#each item.description.split(" · ") as detail, index (index)}
+                          <span class="min-w-0 text-pretty [overflow-wrap:anywhere]">{detail}</span>
+                        {/each}
+                      {:else if item.description}
+                        <span class={group.type === "publications" || group.type === "rooms" ? "text-pretty [overflow-wrap:anywhere]" : "truncate"}>
+                          {item.description}
+                        </span>
                       {/if}
                       {#if item.code}<TruncatedCode class="shrink-0" text={item.code} />{/if}
                     </span>

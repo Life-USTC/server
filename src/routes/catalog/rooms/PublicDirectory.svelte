@@ -11,6 +11,8 @@ let { data }: { data: PageData } = $props();
   locale={data.locale}
   buildings={data.buildings}
   copy={data.copy}
+  search={data.search}
+  matches={data.matches}
   initialRoom={data.initialRoom}
   initialMap={data.initialMap}
 />

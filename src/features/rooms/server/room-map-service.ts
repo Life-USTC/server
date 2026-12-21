@@ -117,7 +117,7 @@ export async function loadRoomMapDirectory(rawRoom: string) {
 
 function listRoomMapBuildings(manifest: RoomMapManifest): RoomMapBuilding[] {
   const buildings = new Map<string, Map<string, string[]>>();
-  for (const room of manifest.rooms) {
+  for (const room of roomsByCode(manifest).values()) {
     const floors = buildings.get(room.building) ?? new Map<string, string[]>();
     buildings.set(room.building, floors);
     const codes = floors.get(room.floor);
