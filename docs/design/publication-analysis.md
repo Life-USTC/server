@@ -63,9 +63,9 @@ diff -u src/features/publications/server/notice-weights.json .agent-work/notice-
 ## 更新与恢复
 
 1. 先部署[表和权限](../../prisma/migrations/20261220145000_publication_topics/migration.sql)，再部署 Worker。新修订在采集事务内分析。采集原始类型保留在 `PublicationRevision`，对外展示的类型位于 `Publication`。按修订存放的 `PublicationAnalysis` 保存版本、主题与匹配文本。模型、特征、匹配范围或主题规则变更时递增 `PUBLICATION_ANALYSIS_VERSION`。
-2. [历史处理](../../src/features/publications/server/publication-backfill.ts)随每十分钟的定时任务运行。每页最多 400 条，每次至多 12 页，超过 20 秒不再启动下一页。每页独立提交，只处理当前未撤下的新闻和通知。写入时重新检查当前版本，不覆盖较新的分析。失败后下次根据缺失或过期的分析继续，不改变采集时间、修订哈希或事件队列。
+2. [历史处理](../../src/features/publications/server/publication-backfill.ts)随每十分钟的定时任务运行。先找出至多 4,800 对文章和修订编号，按每页 400 条分批读取标题、摘要与正文开头。每次至多 12 页，超过 20 秒不再启动下一页。每页独立提交。读取时复查修订是否仍然公开、有效且需要分析，写入时再次检查当前修订和分析版本。两次查询之间撤下或更新的文章会从本页跳过，续查位置仍取本页最后一个候选的文章编号。失败后下次根据缺失或过期的分析继续，不改变采集时间、修订哈希或事件队列。
 3. 在日志里查看 `publication-analysis` 的处理量和错误。任务按发布记录 ID 降序处理。满页结束时，在 `PUBLIC_CACHE` 的 `publication-analysis:complete:v<版本号>` 键中保存一小时的续查位置 `{"before":"…"}`。位置丢失或过期时，从头检查。续查区间为空时，在同一轮预算内从头复查。末页不足 400 条时清除旧位置，下一轮从头复查。只有全库检查没有待处理项时，才将这个键设为 `true`，一天后自动复查。修正规则时沿用相同流程，以更高的分析版本重新计算。
-4. 在 `database_operation_v1` 中按 `publications.analysis_sweep`（从头查询）、`publications.analysis_seek`（按位置续查）和 `publications.analysis_apply`（分类与批量写入）区分耗时与失败阶段。每页最多记录一次查询和一次写入。耗时由 Worker 观测，包含等待连接和锁的时间。
+4. 在 `database_operation_v1` 中按 `publications.analysis_sweep`（筛选候选编号，含从续查位置开始的查询）、`publications.analysis_seek`（按修订编号读取一页内容）和 `publications.analysis_apply`（分类与批量写入）区分耗时与失败阶段。候选查询通常每轮一次，续查区间为空时可能再查一次。每页最多记录一次内容查询和一次写入。耗时由 Worker 观测，包含等待连接和锁的时间。
 
 版本 3 识别活动邀请、征稿和招生办法，并排除仅用作优先条件的奖学金经历。缺少分析或版本低于 2 的记录仍需处理。版本 2 仅复查以下候选，后续版本默认复查全部旧分析。
 
