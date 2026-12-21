@@ -11,6 +11,8 @@ const mailtoWithStop = new RegExp(
 // GFM can consume a closing parenthesis and the following sentence as part
 // of an unmarked URL. A Chinese filename or query may itself use punctuation.
 const boundary = /[。），；、](?=$|[\p{Script=Han}。，；、：！？“”《（—,→*-])/u;
+const escapedBangPath =
+  /^https?:\/\/[a-z0-9.-]+(?::\d+)?\/(?:[\w./~+-]|%[0-9a-f]{2}|\\_|\\!(?=[\w./~%+-]))+$/i;
 
 export const splitFileIconClass = "publication-split-file-icon";
 export const fileIconMarkdown =
@@ -97,7 +99,7 @@ export const remarkPublicationLinks: Plugin<[], Root> = () => (tree, file) => {
       label?.type !== "text" ||
       label.value !== link.url ||
       !/^https?:\/\//i.test(link.url) ||
-      /\\(?!_)/.test(link.url)
+      (/\\(?!_)/.test(link.url) && !escapedBangPath.test(link.url))
     )
       return;
 
@@ -111,9 +113,9 @@ export const remarkPublicationLinks: Plugin<[], Root> = () => (tree, file) => {
     )
       return;
 
-    // Unlike normal text, GFM autolinks retain markdownify's escape before
-    // literal underscores. Remove it before matching a verified attachment.
-    const text = link.url.replaceAll("\\_", "_");
+    // GFM retains Markdown escapes in bare links. An escaped bang needs
+    // a plain path continuation, with no query or fragment.
+    const text = link.url.replace(/\\([_!])/g, "$1");
     const prefix = destination(text);
     // A closing bold marker can be swallowed with the punctuation. Require
     // matching, unescaped markers immediately on both sides of the address.

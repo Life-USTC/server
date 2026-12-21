@@ -169,6 +169,15 @@ function retryImages() {
       --publication-cell-inline-padding: 0.375rem;
     }
 
+    :global(.publication-table table:has(.publication-table-url-cell > a[href^="http" i]:not([download]))) {
+      --publication-cell-min-width: 6em;
+      --publication-cell-inline-padding: 0.625rem;
+    }
+
+    :global(.publication-table-url-cell > a[href^="http" i]:not([download])) {
+      overflow-wrap: anywhere;
+    }
+
     :global(.publication-table table) {
       display: table;
       width: 100%;

@@ -1038,6 +1038,177 @@ test("read merged article tables and download named files from the body or attac
   expect(errors).toEqual([]);
 });
 
+test("restore merged table cells beside a bare URL with Markdown escapes", async ({
+  page,
+  request,
+}) => {
+  const run = randomUUID();
+  const host = "escaped-table-link.example";
+  const origin = `https://${host}/${run}`;
+  const path = `details-${digest(run).repeat(2)}`;
+  const escaped = `${origin}/week\\_one\\!-${path}`;
+  const target = `${origin}/week_one!-${path}`;
+  const encoded = `${origin}/week%5C_one%5C!-${path}`;
+  const date = "2021年2月16日";
+  const markdown = [
+    "| 时段 | 事项 | 开始日期 | 地点 | 资料 | 费用 |",
+    "|---|---|---|---|---|---|",
+    `| 第一周 | 课程安排 | ${date} | 线上 | 地址：${escaped} | 2000元 |`,
+    "| 分组说明 | 同日 | 线上 | 2000元 | | |",
+    "",
+    "| 目录 | 事项 | 日期 | 地点 | 资料 | 费用 |",
+    "|---|---|---|---|---|---|",
+    `| 目录分组 | 说明 | 同日 | 线上 | ${target} | 免费 |`,
+    "| 详情 | 同日 | 线上 | 站内 | 免费 | |",
+    "",
+    `${escaped}?view=web`,
+    "",
+    `${escaped}#reference`,
+    "",
+    `[明确指定的链接](${encoded})`,
+    "",
+    `\`${escaped}\``,
+  ].join("\n");
+  const archive = `<table><thead><tr><th>时段</th><th>事项</th><th>开始日期</th><th>地点</th><th>资料</th><th>费用</th></tr></thead><tbody>
+    <tr><td rowspan="2">第一周</td><td>课程安排</td><td>${date}</td><td>线上</td><td rowspan="2">地址：${target}</td><td>2000元</td></tr>
+    <tr><td>分组说明</td><td>同日</td><td>线上</td><td>2000元</td></tr></tbody></table>
+    <table><thead><tr><th>目录</th><th>事项</th><th>日期</th><th>地点</th><th>资料</th><th>费用</th></tr></thead><tbody>
+    <tr><td rowspan="2">目录分组</td><td>说明</td><td>同日</td><td>线上</td><td>${target}</td><td>免费</td></tr>
+    <tr><td>详情</td><td>同日</td><td>线上</td><td>站内</td><td>免费</td></tr></tbody></table>`;
+  const files = [
+    {
+      kind: "body_markdown",
+      contentType: "text/markdown",
+      bytes: Buffer.from(markdown),
+    },
+    {
+      kind: "body_html",
+      contentType: "text/html",
+      bytes: Buffer.from(archive),
+    },
+  ];
+  const objects = files.map(({ bytes, ...file }) => ({
+    ...file,
+    size: bytes.length,
+    sha256: digest(bytes),
+  }));
+  const headers = {
+    "X-Publication-Ingestion-Secret": "local-publication-workflow",
+  };
+  const observedAt = "2026-12-01";
+  const batch = await request.post("/api/ingestion/publications/batches", {
+    headers,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: run,
+      batchId: run,
+      observedAt,
+      sources: [{ id: run, name: "课程项目", allowedHosts: [host] }],
+      items: [
+        {
+          sourceId: run,
+          canonicalUrl: origin,
+          title: "课程安排示例",
+          publicationType: "notice",
+          observedAt,
+          revisionHash: digest(run),
+          imageSources: {},
+          objects,
+        },
+      ],
+    },
+  });
+  await expect(batch).toBeOK();
+  const [{ publicationId }] = (await batch.json()).results;
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers,
+    data: {
+      batchId: run,
+      objects: objects.map(({ kind, sha256 }) => ({ kind, sha256 })),
+    },
+  });
+  await expect(plan).toBeOK();
+  for (const upload of (await plan.json()).objects) {
+    if (upload.status === "already_present") continue;
+    await expect(
+      await request.put(upload.uploadUrl, {
+        headers: { ...headers, ...upload.requiredHeaders },
+        data: files.find(({ bytes }) => digest(bytes) === upload.sha256)?.bytes,
+      }),
+    ).toBeOK();
+  }
+
+  const response = await request.get(`/api/publications/${publicationId}`);
+  await expect(response).toBeOK();
+  const detail = await response.json();
+  expect(detail.revision.bodyMarkdown).toBe(markdown);
+  expect(detail.renderedBodyHtml).toContain('<td rowspan="2">第一周</td>');
+  expect(detail.renderedBodyHtml).toContain(`href="${target}"`);
+  expect(detail.renderedBodyHtml).toContain(
+    'class="publication-table-url-cell"',
+  );
+
+  await page.goto(`/news/${publicationId}`);
+  const article = page.locator(".publication-body");
+  const table = article.getByRole("table").filter({ hasText: "第一周" });
+  await expect(table.getByRole("cell", { name: "第一周" })).toHaveAttribute(
+    "rowspan",
+    "2",
+  );
+  await expect(table.getByRole("row").last().getByRole("cell")).toHaveText([
+    "分组说明",
+    "同日",
+    "线上",
+    "2000元",
+  ]);
+  const longLink = table.getByRole("link", { name: target, exact: true });
+  await expect(longLink).toHaveAttribute("href", target);
+  await expect(longLink).toHaveCSS("overflow-wrap", "anywhere");
+  const directory = article.getByRole("table").filter({ hasText: "目录分组" });
+  await expect(directory.getByRole("link")).toHaveCSS(
+    "overflow-wrap",
+    "break-word",
+  );
+
+  const frame = table.locator("..");
+  const dateCell = table.getByRole("cell", { name: date, exact: true });
+  const dateFits = () =>
+    dateCell.evaluate((cell) => {
+      const frame = cell.closest(".publication-table");
+      if (!frame) return false;
+      const frameRight = frame.getBoundingClientRect().left + frame.clientWidth;
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      return Array.from(range.getClientRects()).every(
+        ({ right }) => right <= frameRight,
+      );
+    });
+  await expect.poll(dateFits).toBe(true);
+  const viewport = page.viewportSize();
+  const overflows = () =>
+    frame.evaluate((node) => node.scrollWidth > node.clientWidth);
+  if (viewport && viewport.width < 500) {
+    await page.setViewportSize({ width: 320, height: viewport.height });
+    await expect.poll(dateFits).toBe(true);
+    await expect.poll(overflows).toBe(true);
+    await expect(frame).toHaveAttribute("tabindex", "0");
+  } else {
+    await expect.poll(overflows).toBe(false);
+  }
+  expect(
+    await article.evaluate((node) => node.scrollWidth <= node.clientWidth),
+  ).toBe(true);
+  for (const suffix of ["?view=web", "#reference"])
+    await expect(
+      article.getByRole("link", { name: escaped + suffix, exact: true }),
+    ).toHaveAttribute("href", encoded + suffix);
+  await expect(
+    article.getByRole("link", { name: "明确指定的链接" }),
+  ).toHaveAttribute("href", encoded);
+  await expect(article.locator("code")).toHaveText(escaped);
+});
+
 test("rejoin a verified detached table header and keep all five short columns visible", async ({
   page,
   request,

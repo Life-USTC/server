@@ -216,6 +216,8 @@ requirements:
     - Bare HTTP and HTTPS addresses use literal underscores when the crawler escaped them. Keep Chinese
       sentence punctuation and following prose outside unambiguous addresses. Preserve explicit links,
       inline code, and the stored Markdown. Match the corrected address against verified downloads.
+    - Restore an escaped exclamation mark within an unambiguous bare HTTP or HTTPS path without a query or
+      fragment. Use the corrected link text when checking the table against the archive for merged cells.
     - When a bare URL absorbs the start of an unescaped editor icon in the following prose, recover the
       complete registered icon beside its matching PDF download. Unregistered markers, other images,
       unverified downloads, code, formulas and escaped examples retain their prior rendering.
@@ -274,6 +276,9 @@ requirements:
       at the top so the reader can identify the group without scrolling down.
     - A rejoined table with short values can show all five columns on a narrow screen. Its headers and data
       align in the same table. Wider content remains keyboard-scrollable within the article.
+    - In a text table with four or more columns, a long plain source URL in a merged row cell can wrap.
+      Reduce horizontal cell padding so more columns stay visible. Keep narrow-screen scrolling inside the table
+      and preserve the spacing for compact tables, image tables and ordinary download links.
     - A registered image in a table can open at its public URL. Existing actions retain their targets.
       A linked external image rendition also offers a separate way to open the archived image.
       Two-column photo grids align images and captions without cropping. Data tables retain their headers and spans.
