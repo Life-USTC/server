@@ -1,4 +1,10 @@
+import { createContext } from "svelte";
+import type {
+  GlobalSearchResultGroup,
+  GlobalSearchResultItem,
+} from "@/features/search/server/global-search-types";
 import { hasPersonalList } from "@/lib/navigation/directory";
+import type { AfterNavigate } from "$app/navigation";
 import { ANALYTICS_DOCUMENT_PATH } from "./analytics-document";
 
 const publicPages = new Map<string, [path: string, title: string]>([
@@ -47,7 +53,7 @@ export function analyticsPage(route: string | null, status: number, url: URL) {
     pathname: url.pathname,
     location: new URL(group[0], url.origin).href,
     title: group[1],
-    search: route === "/search" && !!url.searchParams.get("q")?.trim(),
+    group: group[0],
   };
 }
 
@@ -63,13 +69,50 @@ export function clearAnalyticsCookies(id: string) {
 }
 
 type Page = NonNullable<ReturnType<typeof analyticsPage>>;
-type Interaction =
-  | "view_search_results"
-  | "scroll"
-  | "form_start"
-  | "form_submit"
-  | "click"
-  | "file_download";
+type Interaction = "scroll" | "click" | "file_download";
+
+// A non-reactive, layout-local handle. Granting consent must never replay
+// searches that were already on screen.
+export const [getWebAnalytics, provideWebAnalytics] = createContext<{
+  tracker?: ReturnType<typeof startGoogleAnalytics>;
+}>();
+
+// Match the whole query and send only a constant from this vocabulary.
+// Search examples also include names and IDs, so don't derive this from UI copy.
+const topics = new Map(
+  [
+    "VPN",
+    "图书馆",
+    "校车",
+    "班车",
+    "高新校区班车",
+    "线性代数",
+    "数学分析",
+    "教务系统",
+    "校历",
+    "考试安排",
+    "空闲教室",
+    "奖学金",
+    "选课",
+    "志愿服务",
+    "学生会",
+    "第二课堂",
+    "Library",
+    "Campus shuttle",
+    "Linear algebra",
+    "Academic calendar",
+  ].map((term) => [term.toLowerCase(), term]),
+);
+const publicGroups = new Set<GlobalSearchResultGroup["type"]>([
+  "courses",
+  "sections",
+  "teachers",
+  "links",
+  "publications",
+  "rooms",
+  "youngEvents",
+  "youngOrganizers",
+]);
 
 // The tag's own frame never receives focus. Measure the visible, focused
 // page, including visits that don't generate a second page_view.
@@ -153,19 +196,20 @@ export function startGoogleAnalytics(id: string) {
   document.body.append(frame);
 
   let pathname: string | undefined;
+  let group: string | undefined;
+  let editing = false;
   let fields = { page_location: "", page_title: "", page_referrer: "" };
+  function report(name: string, params?: Record<string, string | number>) {
+    tag("event", name, { ...fields, send_to: id, ...params });
+  }
   const changePage = trackEngagement(events.signal, (ms) => {
-    tag("event", "page_engagement", {
-      ...fields,
-      send_to: id,
-      engagement_time_msec: ms,
-    });
+    report("page_engagement", { engagement_time_msec: ms });
   });
   const counted = new Set<Interaction>();
   function count(name: Interaction) {
     if (counted.has(name)) return;
     counted.add(name);
-    tag("event", name, { ...fields, send_to: id });
+    report(name);
   }
 
   // Keep out menus, sign-in dialogs and the analytics controls themselves.
@@ -189,15 +233,6 @@ export function startGoogleAnalytics(id: string) {
     options,
   );
   content?.addEventListener(
-    "input",
-    (event) => {
-      if (event.target instanceof Element && event.target.closest("form"))
-        count("form_start");
-    },
-    options,
-  );
-  content?.addEventListener("submit", () => count("form_submit"), options);
-  content?.addEventListener(
     "click",
     (event) => {
       const link =
@@ -216,10 +251,13 @@ export function startGoogleAnalytics(id: string) {
   );
 
   return {
+    session: Symbol(),
     visit(page: Page) {
       if (page.pathname !== pathname) {
         changePage();
         counted.clear();
+        editing = false;
+        group = page.group;
         fields = {
           page_location: page.location,
           page_title: page.title,
@@ -236,9 +274,75 @@ export function startGoogleAnalytics(id: string) {
           ...(pathname && { update: true }),
         });
         pathname = page.pathname;
-        tag("event", "page_view", { ...fields, send_to: id });
+        report("page_view");
       }
-      if (page.search) count("view_search_results");
+    },
+    navigation(nav: AfterNavigate) {
+      const { from, to, type, shallow } = nav;
+      if (!from || !to || (shallow && type === "goto")) return;
+      if (
+        from.url.pathname === to.url.pathname &&
+        from.url.search === to.url.search
+      )
+        return;
+      const previous = analyticsPage(from.route.id, 200, from.url);
+      if (!previous || to.url.pathname !== pathname) return;
+      // Submission already reset the cycle. Keep newer edits made in flight.
+      if (type !== "form") editing = false;
+      report("site_navigation", {
+        from_page: previous.group,
+        navigation_type:
+          nav.type === "popstate" ? (nav.delta < 0 ? "back" : "forward") : type,
+      });
+    },
+    filter(name: "form_start" | "form_submit") {
+      const form =
+        group === "/catalog/courses"
+          ? "course-filters"
+          : group === "/catalog/sections"
+            ? "section-filters"
+            : null;
+      if (!form || (editing && name === "form_start")) return;
+      editing = name === "form_start";
+      report(name, { form_id: form });
+    },
+    search(
+      surface: "page" | "dialog",
+      query: string,
+      groups: GlobalSearchResultGroup[] | null,
+      selected?: GlobalSearchResultItem,
+    ) {
+      if (!groups) {
+        report("search_error", { search_surface: surface });
+        return;
+      }
+      const term = topics.get(query.trim().toLowerCase());
+      const params = {
+        search_surface: surface,
+        ...(term && { search_term: term }),
+      };
+      let count = 0;
+      for (const { type, items } of groups) {
+        if (!publicGroups.has(type)) continue;
+        count += items.length;
+        if (!selected) continue;
+        const index = items.indexOf(selected);
+        if (index >= 0) {
+          report("select_content", {
+            ...params,
+            content_type: type,
+            result_position: index + 1,
+          });
+          return;
+        }
+      }
+      if (!selected) {
+        report("view_search_results", {
+          ...params,
+          result_status: count ? "results" : "empty",
+          result_count: count,
+        });
+      }
     },
     stop() {
       events.abort();

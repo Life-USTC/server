@@ -4,10 +4,12 @@ import { Button } from "#lib/components/ui/button/index.js";
 import {
   analyticsPage,
   clearAnalyticsCookies,
+  getWebAnalytics,
   startGoogleAnalytics,
 } from "#lib/metrics/google-analytics.js";
 import { trackingProtectionEnabled } from "#lib/metrics/web-visit.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
+import { afterNavigate, beforeNavigate } from "$app/navigation";
 import { page } from "$app/state";
 
 let {
@@ -19,6 +21,9 @@ let {
 } = $props();
 
 const key = "life-ustc:google-analytics:v1";
+// Keep earlier refusals and cross-tab withdrawal, but ask again before
+// reporting search topics and public navigation under the expanded policy.
+const grant = "allowed-v2";
 type Choice = "allowed" | "declined";
 let choice = $state<Choice | "ask" | "blocked" | "loading">("loading");
 const privacy = $derived(page.route.id === "/privacy" && page.status === 200);
@@ -31,12 +36,27 @@ const view = $derived(
         new URL((page.shallow?.url ?? page.url).href),
       ),
 );
-let tracker: ReturnType<typeof startGoogleAnalytics> | undefined;
+const analytics = getWebAnalytics();
+let departing: symbol | undefined;
+beforeNavigate(() => {
+  departing = analytics.tracker?.session;
+});
+afterNavigate((navigation) => {
+  if (analytics.tracker && departing === analytics.tracker.session) {
+    analytics.tracker.navigation(navigation);
+  }
+  departing = undefined;
+});
+
+function stop() {
+  analytics.tracker?.stop();
+  analytics.tracker = undefined;
+}
 
 function choose(value: Choice) {
   choice = value;
   try {
-    localStorage.setItem(key, value);
+    localStorage.setItem(key, value === "allowed" ? grant : value);
   } catch {
     // Keep the decision for this tab when browser storage is unavailable.
   }
@@ -50,7 +70,12 @@ onMount(() => {
     }
     try {
       const stored = localStorage.getItem(key);
-      choice = stored === "allowed" || stored === "declined" ? stored : "ask";
+      choice =
+        stored === grant
+          ? "allowed"
+          : stored === "declined"
+            ? "declined"
+            : "ask";
     } catch {
       if (choice === "loading") choice = "ask";
     }
@@ -64,18 +89,17 @@ onMount(() => {
   return () => {
     window.removeEventListener("storage", sync);
     window.removeEventListener("pageshow", refresh);
-    tracker?.stop();
+    stop();
   };
 });
 
 $effect(() => {
   if (choice === "allowed" && view) {
-    tracker ??= startGoogleAnalytics(measurementId);
-    tracker.visit(view);
+    analytics.tracker ??= startGoogleAnalytics(measurementId);
+    analytics.tracker.visit(view);
   } else {
-    tracker?.stop();
-    tracker = undefined;
-    if (choice === "declined" || choice === "blocked") {
+    stop();
+    if (choice === "declined" || choice === "blocked" || choice === "ask") {
       clearAnalyticsCookies(measurementId);
     }
   }

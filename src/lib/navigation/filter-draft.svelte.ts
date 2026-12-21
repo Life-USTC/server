@@ -1,4 +1,5 @@
 import { untrack } from "svelte";
+import { getWebAnalytics } from "#lib/metrics/google-analytics.js";
 import { afterNavigate } from "$app/navigation";
 
 function filterDraft(filters: Record<string, string | null | undefined>) {
@@ -12,6 +13,7 @@ export function createFilterDraft(
   applied: () => Record<string, string | null | undefined>,
 ) {
   let values = $state(filterDraft(untrack(applied)));
+  const analytics = getWebAnalytics();
   const submissions = new WeakMap<SubmitEvent, Record<string, string>>();
   const removals = new WeakMap<MouseEvent, Record<string, string>>();
 
@@ -38,6 +40,7 @@ export function createFilterDraft(
       return values;
     },
     update(patch: Record<string, string>) {
+      analytics.tracker?.filter("form_start");
       values = { ...values, ...patch };
     },
     /** A chip is a targeted applied intent, while other URL navigation resets drafts. */
@@ -65,6 +68,7 @@ export function createFilterDraft(
       return true;
     },
     submit(event: SubmitEvent) {
+      analytics.tracker?.filter("form_submit");
       submissions.set(event, { ...values });
     },
   };

@@ -33,7 +33,7 @@ requirements:
   rule: On the configured public origin, load Google Analytics only after the visitor opts
     in to website analytics. Keep the Google tag in a separate document with a fixed URL and
     no application content or referrer, including when Enhanced Measurement is on. Report fixed
-    home, search, course and section page groups and limited interaction counts. Do not associate
+    home, search, course and section page groups and bounded interaction details. Do not associate
     Google Analytics with site accounts or enable Google signals or ad personalization.
   acceptance:
     given: A public page, a configured GA4 web stream and a browser with no saved choice.
@@ -43,12 +43,19 @@ requirements:
       measurement ID or a different origin starts no Google tag. The site remains usable.
     - After consent, each completed supported page visit reports a fixed page group and title.
       Engagement time only includes visible, focused intervals. Query changes do not repeat a page view.
-      A search, a 90% scroll, form start, submission,
-      outbound click and download click each count at most once per view.
-    - No search text, form content, link target, raw URL, entity ID, account identity or authorization
-      data enters Google events. Personal lists, private pages, errors and authorization callbacks
-      do not run the tag.
-    - Both locales explain cookies, purposes and controls. The browser remembers the choice.
+      A 90% scroll, outbound click and download click each count at most once per view.
+    - Record completed site navigation between eligible views by page group and action, including
+      back and forward. Ignore typing, fragments and history outside the site.
+    - Count each completed global search once by page or dialog, public result count and outcome.
+      Report failures separately. Only send a preset term for a whole-query match in a fixed
+      public vocabulary. Count public selections by category and one-based position within it.
+      Exclude workspace results from counts and clicks. Do not replay searches on opt-in.
+    - For public course and section filters, count the first edit in each cycle and each valid
+      submission by fixed form ID. Never send form contents, arbitrary input, link targets,
+      raw URLs, entity IDs, account identities or authorization data. Personal lists, private
+      pages, errors and authorization callbacks do not run the tag.
+    - Both locales explain cookies, purposes and controls. Preserve earlier refusals and ask
+      again before expanding an earlier grant. The browser remembers the new choice.
       Withdrawal stops reporting across open tabs and expires site analytics cookies.
       These cookies have a maximum lifetime of 90 days.
 - id: overview.decision-page

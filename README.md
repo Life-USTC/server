@@ -81,3 +81,22 @@ For distinct visitors over a whole period, omit the time dimension in a
 separate request. Adding the bucket counts double-counts returning visitors.
 These reports cover consenting web visitors. The platform dashboard measures
 active accounts independently using Analytics Engine.
+
+For behavior counts, request `eventCount` by `eventName` and `pagePath`.
+Paths are fixed page groups. The browser sends the following details only
+after consent to the current scope.
+
+| GA4 event                   | What it records                                                                                                                                              |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `view_search_results`       | One completed search from the page or dialog (`search_surface`). `result_count` counts displayed public matches and `result_status` is `results` or `empty`. |
+| `search_error`              | One failed search request by `search_surface`, separate from zero matches.                                                                                   |
+| `select_content`            | Public result category (`content_type`), one-based `result_position` in that category and `search_surface`.                                                  |
+| `form_start`, `form_submit` | First edit per cycle and each validated submission by `form_id` (`course-filters` or `section-filters`).                                                     |
+| `site_navigation`           | Completed transitions from `from_page` to the current group by `navigation_type` (`link`, `goto`, `form`, `back` or `forward`).                              |
+
+The [searchTerm dimension](https://developers.google.com/analytics/devguides/reporting/data/v1/api-schema)
+only covers full matches in the [preset vocabulary](src/lib/metrics/google-analytics.ts).
+Other searches omit `search_term`. No private results contribute to counts or
+selections. For breakdowns by parameters without a built-in dimension, a
+property editor must register [event-scoped custom dimensions](https://support.google.com/analytics/answer/14239696)
+or numeric custom metrics. Sending a parameter does not create a reporting field.
