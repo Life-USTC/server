@@ -1,10 +1,8 @@
 <script lang="ts">
 import CalendarNavigation from "#lib/components/calendar/CalendarNavigation.svelte";
 import MoreActionsMenu from "#lib/components/MoreActionsMenu.svelte";
-import { Button } from "#lib/components/ui/button/index.js";
 import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
 import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-types";
-import { savedEventsPath } from "@/lib/navigation/directory";
 import { addCampusMonths, formatCampusDate } from "@/lib/time/campus-date";
 import PersonalCalendarLinkButton from "./PersonalCalendarLinkButton.svelte";
 
@@ -50,27 +48,16 @@ let personalCalendarLink = $state<PersonalCalendarLinkButton>();
       next={() => selectDay(addCampusMonths(month, 1) + "-01")}
       reset={() => selectDay(today)}
     />
-    <div class="calendar-controls xl:hidden">
-      <MoreActionsMenu label={copy.workspace.calendarMoreActions} class="size-11 md:size-8">
-        <DropdownMenu.Group>
-          <DropdownMenu.Item>
-            {#snippet render({ props })}
-              <a {...props} href={savedEventsPath}>{copy.youngEvents.workspace.manage}</a>
-            {/snippet}
-          </DropdownMenu.Item>
-          {#if canOpenFeed}
-            <DropdownMenu.Item onSelect={() => personalCalendarLink?.open()}>
-              {copy.subscriptions.iCalLink}
-            </DropdownMenu.Item>
-          {/if}
-        </DropdownMenu.Group>
-      </MoreActionsMenu>
-    </div>
-  </div>
-  <div class="hidden items-center gap-2 xl:flex">
-    <Button href={savedEventsPath} variant="outline">{copy.youngEvents.workspace.manage}</Button>
     {#if canOpenFeed}
+      <div class="calendar-controls xl:hidden">
+        <MoreActionsMenu label={copy.workspace.calendarMoreActions} class="size-11 md:size-8">
+          <DropdownMenu.Item onSelect={() => personalCalendarLink?.open()}>
+            {copy.subscriptions.iCalLink}
+          </DropdownMenu.Item>
+        </MoreActionsMenu>
+      </div>
       <PersonalCalendarLinkButton
+        className="hidden xl:inline-flex"
         recoveryCopy={copy.subscriptions.calendarRecovery}
         bind:this={personalCalendarLink}
         buttonLabel={copy.subscriptions.iCalLink}

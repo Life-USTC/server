@@ -20,19 +20,27 @@ test.beforeEach(async ({ page }) => {
   ).toBeOK();
 });
 
-test("the personal calendar links directly to saved sections and events", async ({
+test("the saved events shortcut stays on Home and the calendar feed links to saved sections", async ({
   page,
   isMobile,
 }) => {
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "我的活动" })).toHaveAttribute(
+    "href",
+    "/catalog/young-events?list=saved",
+  );
+
   await page.goto("/workspace/calendar");
   if (isMobile)
     await page.getByRole("button", { name: "更多日历操作" }).click();
+  const feed = page.getByRole(isMobile ? "menuitem" : "button", {
+    name: "复制日历链接",
+  });
+  await expect(feed).toBeVisible();
   await expect(
     page.getByRole(isMobile ? "menuitem" : "link", { name: "我的活动" }),
-  ).toHaveAttribute("href", "/catalog/young-events?list=saved");
-  await page
-    .getByRole(isMobile ? "menuitem" : "button", { name: "复制日历链接" })
-    .click();
+  ).toHaveCount(0);
+  await feed.click();
   const sections = page
     .getByRole("dialog")
     .getByRole("link", { name: "查看我的班级" });

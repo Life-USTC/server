@@ -65,6 +65,7 @@ requirements:
     - A todo opens its own detail dialog from both the semester timeline and events outside the selected semester.
     - Desktop cells preview up to two titles with an overflow count. Compact cells mark dates containing events.
     - Today returns to the reference date. Older day, week and month links continue to select the corresponding dates.
+    - The toolbar and compact actions keep the personal calendar link when available and omit the My events shortcut. An empty actions menu is hidden.
     - Tab enters the month at the selected date and moves on to the agenda. Arrow keys move by a day or a week. Home and End select Sunday and Saturday. Focus follows the date across month boundaries.
     - Outside the selected semester, exam rows keep the published campus times, room and exam link.
       An unknown start sorts after known starts. A missing bound displays an ellipsis, two missing
