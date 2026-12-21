@@ -57,12 +57,12 @@ export async function writePublicationAnalysis(
   return result.processed;
 }
 
-// Revisit possible eligibility clauses, scheduled events and calls for
-// participation. Keep the lead filter independent of p so the sweep can
-// hash revision IDs without keywordText. Title words can contain spaces.
+// Keep the v3 lead filter independent of p so the sweep can hash revision
+// IDs without keywordText. Title words can contain spaces. The v4 recruiting
+// filter covers both news and notices since service topics can change on either.
 // Future versions default to a full refresh.
 function analysisIsCurrent(version: number) {
-  return version === 3
+  return version === 4
     ? Prisma.sql`a.version>=2
         AND (a.version>=3 OR NOT (
           (a.topics @> ARRAY['奖学金'] AND a."keywordText" LIKE '%优先%')
@@ -70,7 +70,10 @@ function analysisIsCurrent(version: number) {
           OR (a."keywordText" LIKE '%time:%' AND a."keywordText" LIKE '%room:%')
         ))
         AND (a.version>=3 OR p."publicationType"='notice'
-          OR NOT (p."normalizedTitle" LIKE ANY(ARRAY['%邀%请%函%','%征%稿%','%办%法%','%明%日%开%','%明%日%举%'])))`
+          OR NOT (p."normalizedTitle" LIKE ANY(ARRAY['%邀%请%函%','%征%稿%','%办%法%','%明%日%开%','%明%日%举%'])))
+        AND (a.version>=4 OR NOT (p."normalizedTitle" LIKE ANY(
+          ARRAY['%招%聘%','%宣%讲%会%','%就%业%宣%讲%','%校%招%','%春%招%','%秋%招%','%双%选%会%']
+        )))`
     : Prisma.sql`a.version>=${version}`;
 }
 

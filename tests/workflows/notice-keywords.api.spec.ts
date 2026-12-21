@@ -196,7 +196,8 @@ test("classification, topic history and subscriptions follow the current public 
 
     // Place v2 invitations on both sides of the scheduler's page boundary.
     // Two talks published at Shanghai midnight straddle that calendar day.
-    // Leave unrelated v2 analyses, a future analysis and a withdrawal alone.
+    // Revisit recruiting sessions from both v2 and v3, leaving unrelated
+    // analyses, a future analysis and a withdrawal alone.
     await db.query(
       `WITH publications AS (
         INSERT INTO "Publication"(id,"sourceId","canonicalUrl",title,summary,"publishedAt","publicationType","updatedAt")
@@ -207,11 +208,14 @@ test("classification, topic history and subscriptions follow the current public 
             WHEN n=14 THEN '推免生接收办 法'
             WHEN n=15 THEN '研讨班系列讲座'
             WHEN n=16 THEN '值年返校活动明 日 开启'
+            WHEN n=17 THEN '【5月1日下午3点】春季校园招 聘 会'
+            WHEN n=18 THEN '【5月2日10:30】校园双选会'
             WHEN n=7 THEN '暑期调研活动报名' ELSE '历史报道' END,
           CASE WHEN n=7 THEN '获得国家奖学金者优先'
             WHEN n=11 THEN '报告时间：5月1日 报告地点：学术厅'
             WHEN n=12 THEN '报告时间：4月30日 报告地点：学术厅'
             WHEN n=14 THEN '申请材料见附件'
+            WHEN n=17 THEN '公司福利：餐补、班车、员工宿舍'
             WHEN n=15 THEN 'Speaker: Li Time: 5月2日 Room: 1301' END,
           TIMESTAMP '2026-04-30 16:00:00',
           CASE WHEN n IN (7,8) THEN 'notice' ELSE 'news' END::"PublicationType", now()
@@ -234,6 +238,9 @@ test("classification, topic history and subscriptions follow the current public 
          ($1||'-14',2,'{推免}','推免生接收办 法\n申请材料见附件'),
          ($1||'-15',2,'{}','研讨班系列讲座\nspeaker: li time: 5月2日 room: 1301'),
          ($1||'-16',2,'{}','值年返校活动明 日 开启'),
+         ($1||'-17',3,'{校车,住宿}','【5月1日下午3点】春季校园招 聘 会\n公司福利:餐补、班车、员工宿舍'),
+         ($1||'-18',2,'{}','【5月2日10:30】校园双选会'),
+         ($1||'-19',3,'{}','历史报道'),
          ($1||'-7',2,'{奖学金}','暑期调研活动报名\n获得国家奖学金者优先'),
          ($1||'-10',2,'{高新校区}','高新校区科技活动周邀 请 函'),
          ($1||'-8',2,'{高新校区}','高新校区科技活动周邀 请 函'), ($1||'-100',2,'{}','历史报道')`,
@@ -272,6 +279,7 @@ test("classification, topic history and subscriptions follow the current public 
       const archive = await db.query(
         `SELECT a.version, count(*)::int AS revisions, min(p.id) AS id,
            count(*) FILTER (WHERE p."publicationType"='notice')::int AS notices,
+           count(*) FILTER (WHERE a.topics && ARRAY['校车','住宿'])::int AS services,
            count(*) FILTER (WHERE '奖学金'=ANY(a.topics))::int AS scholarships
          FROM "Publication" p LEFT JOIN "PublicationAnalysis" a ON a."revisionId"=p."currentRevisionId"
          WHERE p."sourceId"=$1 GROUP BY a.version ORDER BY a.version`,
@@ -279,10 +287,12 @@ test("classification, topic history and subscriptions follow the current public 
       );
       expect(archive.rows).toMatchObject([
         { version: 2, revisions: 2, notices: 1 },
+        { version: 3, revisions: 1, id: `${copySource}-19` },
         {
           version: removed.version,
-          revisions: 402,
-          notices: 8,
+          revisions: 401,
+          notices: 10,
+          services: 0,
           scholarships: 0,
         },
         {
@@ -591,6 +601,19 @@ test("instruction and award alerts exclude reports and incidental credentials", 
     const returning = "值年返校活动明日开启！";
     const agenda = "课题组日程记录";
     const late = "代数研讨班";
+    const recruiting = "【11月11日下午3点】企业校园招聘会";
+    const session = "6月9日10:30、19：00，校园宣讲会火热来袭";
+    const benefits = "春季招聘岗位申请通知";
+    const shuttle = "校园双选会交通安排通知";
+    const dorm = "就业宣讲交流会报名通知";
+    const hiringAdvice = "【5月6日上午9点】如何准备春季招聘会";
+    const commute = "校园招聘信息发布通知";
+    const lodging = "【2026年5月1日上午9点30分】春季双选会";
+    const pastFair = "【4月30日18:00】春季招聘会";
+    const recapFair = "【5月1日15:00】招聘会回顾";
+    const impossibleFair = "【2月30日15:00】招聘会";
+    const invalidTime = "【5月1日25:61】招聘会";
+    const undatedFair = "【5月1日15:00】招聘会";
     const summary = "报告时间：2026年5月6日，报告地点：东校区学术厅";
     const day = "2026-05-01";
     const items = [
@@ -655,6 +678,19 @@ test("instruction and award alerts exclude reports and incidental credentials", 
       [returning, "校友大会直播入口见下方。", day],
       [agenda, "Title: Staff meeting Time: 5月3日 14:00 Room: 1418", day],
       [late, "Speaker: Wu Time: 4月30日 15:00 Room: 1418", day],
+      [recruiting, "薪酬福利：五险二金、员工公寓、餐厅、班车等", day],
+      [session, "地点：西校区学术厅", day],
+      [benefits, "公司提供员工宿舍、餐补、班车、带薪年假。"],
+      [shuttle, "公司福利含员工宿舍和班车。学校为参会学生增开免费班车。"],
+      [dorm, "福利：餐补、班车接送。校内学生宿舍可申请临时住宿。", day],
+      [hiringAdvice, "", day],
+      [commute, "地点：西校区，公司提供通勤车和职工宿舍。"],
+      [lodging, "企业有员工班车。学校为外地参会学生提供住宿。", day],
+      [pastFair, "", "2026-04-30T16:00:00Z"],
+      [recapFair, "", day],
+      [impossibleFair, "", "2026-02-01"],
+      [invalidTime, "", day],
+      [undatedFair, "", null],
     ].map(([title, summary, publishedAt = observedAt, bodyText], index) => ({
       sourceId,
       title,
@@ -701,6 +737,12 @@ test("instruction and award alerts exclude reports and incidental credentials", 
           record,
           agenda,
           late,
+          pastFair,
+          recapFair,
+          impossibleFair,
+          invalidTime,
+          undatedFair,
+          hiringAdvice,
         ],
       ],
       [
@@ -728,11 +770,22 @@ test("instruction and award alerts exclude reports and incidental credentials", 
           sharing,
           seminar,
           returning,
+          recruiting,
+          session,
+          benefits,
+          shuttle,
+          dorm,
+          commute,
+          lodging,
         ],
       ],
       [{ keyword: "本科生" }, [summer, credits, ceremony, received]],
       [{ keyword: "奖学金" }, [award, call, abbreviated]],
       [{ keyword: "国家奖学金" }, [credentials, visit]],
+      [{ keyword: "校车" }, [exam, report, recap, shuttle]],
+      [{ keyword: "住宿" }, [dorm, lodging]],
+      [{ keyword: "通勤车和职工宿舍" }, [commute]],
+      [{ keyword: "员工宿舍" }, [benefits, shuttle]],
     ] as const) {
       const list = await request.get("/api/publications", {
         params: { source: sourceId, pageSize: 50, ...filters },
@@ -762,6 +815,7 @@ test("instruction and award alerts exclude reports and incidental credentials", 
         direct,
         jobFair,
         submission,
+        shuttle,
       ].sort(),
     );
   } finally {
