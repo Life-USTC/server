@@ -19,19 +19,38 @@ function matchOperator(word: string) {
     : Prisma.sql`LIKE`;
 }
 
+// A venue name alone cannot establish an event.
+const eventPatterns = new Map([
+  ["活动", "活动(?!中心|室)"],
+  ["学术报告", "学术报告(?!厅)"],
+  ["预告", "预告(?!片|篇)"],
+]);
+
 function termMatch(word: string, aliases: string[], eventName?: string) {
-  // Venue names alone don't make an announcement about an event.
-  if (eventName === word && (word === "活动" || word === "学术报告")) {
-    const pattern = word === "活动" ? "活动(?!中心|室)" : "学术报告(?!厅)";
-    const inTitle = Prisma.sql`p.title ~ ${pattern}`;
+  // A reader can still search for 预告片 literally. Only exclude trailers
+  // when 预告 is a separate requirement in a question about an event.
+  const pattern =
+    eventName && (word === eventName || word === "预告")
+      ? eventPatterns.get(word)
+      : undefined;
+  if (pattern) {
+    // Skip the regex when the word is absent. Separate LIKE and regex
+    // predicates underestimate matches and can rescan the campus list
+    // for every event. CASE keeps the two tests together.
+    const literal = `%${word}%`;
+    const inTitle = Prisma.sql`(CASE WHEN p.title LIKE ${literal} THEN p.title ~ ${pattern} ELSE false END)`;
+    const inSummary = Prisma.sql`(CASE WHEN p.summary LIKE ${literal} THEN p.summary ~ ${pattern} ELSE false END)`;
     return {
       word,
       inTitle,
-      either: Prisma.sql`(${inTitle} OR p.summary ~ ${pattern})`,
+      either: Prisma.sql`(${inTitle} OR ${inSummary})`,
     };
   }
   // Preserve case in expanded acronyms so 人工智能 cannot match “Air”.
   const patterns = [word, ...aliases].map((term) => `%${term}%`);
+  // Invitations use both names, sometimes in different fields.
+  if (eventName === "实习岗位对接会" && word === eventName)
+    patterns.push("%实习岗位供需对接会%");
   const test = Prisma.sql`${matchOperator(word)} ANY(${patterns}::text[])`;
   const inTitle = Prisma.sql`p.title ${test}`;
   return {

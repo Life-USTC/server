@@ -2,11 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
 
-test("campus questions use the same current, dated and folded evidence on both search surfaces", async ({
-  request,
-}) => {
+test.describe("campus questions", () => {
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
   const clientRunId = randomUUID();
   const host = "campus-search.example";
   const sources = ["university", "office"].map((organizationLevel, index) => ({
@@ -40,6 +37,12 @@ test("campus questions use the same current, dated and folded evidence on both s
   const debate = "关于举办辩论赛活动的通知";
   const other = "关于举办人文交流周的通知";
   const seminar = "学术报告报名通知";
+  const preview = "讲座预告｜从星光读懂银河系";
+  const trailer = "东区讲座预告片上线";
+  const eventPreview = "春季读书活动第二期预告";
+  const internship = "高新校区实习岗位供需对接会";
+  const opening = "实验室助理招聘启事";
+  const collection = "摄影大赛作品征集令";
   const items = [
     { title: shuttle },
     { title: shuttle, sourceId: ids[1] },
@@ -136,6 +139,34 @@ test("campus questions use the same current, dated and folded evidence on both s
       bodyText: "东区专场。",
       publicationType: "notice",
     },
+    {
+      title: preview,
+      bodyText: "东区大礼堂。",
+      publicationType: "notice",
+      days: 32,
+    },
+    {
+      title: preview,
+      sourceId: ids[1],
+      summary: "东校区。",
+      publicationType: "notice",
+      days: 32,
+    },
+    { title: trailer },
+    {
+      title: eventPreview,
+      bodyText: "地点在东区图书馆。",
+      publicationType: "notice",
+      days: 33,
+    },
+    { title: "新书预告", summary: "东校区学生活动中心。" },
+    { title: internship, publicationType: "notice" },
+    {
+      title: opening,
+      bodyText: "面向本科生，工作地点为高新园区。",
+      publicationType: "notice",
+    },
+    { title: collection, bodyText: "东区专场。", publicationType: "notice" },
   ].map(({ days = 0, ...item }, index) => ({
     sourceId: ids[0],
     publicationType: "news",
@@ -153,9 +184,9 @@ test("campus questions use the same current, dated and folded evidence on both s
       .digest("hex"),
     observedAt,
   }));
-  const db = new Client({ connectionString });
-  await db.connect();
-  try {
+  test.beforeAll(async ({ request }) => {
+    if (!connectionString)
+      throw new Error("Missing isolated workflow database");
     const ingestion = await request.post(
       "/api/ingestion/publications/batches",
       {
@@ -174,7 +205,29 @@ test("campus questions use the same current, dated and folded evidence on both s
       },
     );
     await expect(ingestion).toBeOK();
+  });
 
+  test.afterAll(async () => {
+    if (!connectionString) return;
+    const db = new Client({ connectionString });
+    await db.connect();
+    try {
+      await db.query(
+        'DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN (SELECT id FROM "Publication" WHERE "sourceId"=ANY($1))',
+        [ids],
+      );
+      await db.query('DELETE FROM "PublicationSource" WHERE id=ANY($1)', [ids]);
+      await db.query('DELETE FROM "IngestionRun" WHERE "clientRunId"=$1', [
+        clientRunId,
+      ]);
+    } finally {
+      await db.end();
+    }
+  });
+
+  test("a folded shuttle result keeps its source, locale and links", async ({
+    request,
+  }) => {
     const question = "请问，最近高新校区的班车怎么安排？";
     const params = { query: question, fold: "1" };
     const folded = await request.get("/api/publications", { params });
@@ -234,8 +287,10 @@ test("campus questions use the same current, dated and folded evidence on both s
         items: [{ title: shuttle }, { title: items[2].title }],
       },
     ]);
+  });
 
-    for (const [q, titles] of [
+  const questions: Record<string, [string, string[]][]> = {
+    "shuttles, dates and event previews match on both search surfaces": [
       ["近7天高新校区校车通知", [shuttle]],
       [
         "高新校区的校车时刻表在哪里看？",
@@ -250,67 +305,90 @@ test("campus questions use the same current, dated and folded evidence on both s
       ["Today Gaoxin Campus shuttle notices", [shuttle]],
       ["上周本科生的考试通知", [items[15].title, items[16].title]],
       ["最近有哪些量子讲座通知", [items[14].title]],
-      ["东校区有哪些讲座通知？", [items[14].title]],
-      ["东校区有哪些活动通知", [debate, other]],
-      ["东校区的学术报告通知", [seminar]],
-      ["有哪些学术报告？", [seminar]],
-      ["最近有哪些校园开放日可以报名", []],
-      ["本月关于图书馆的学术报告通知", [seminar]],
-      ["研究生会活动通知", ["研究生会活动通知"]],
-      ["2026科技活动周", ["2026科技活动周精彩回顾"]],
-      ["最近东区的量子讲座通知", [items[14].title]],
-      ["最近 量子讲座", [items[14].title]],
-      ["量子讲座 今天", [items[14].title]],
-      ["上周 量子讲座", []],
-      ["最近 开放日邀请函", []],
-      ["高新校区的科技活动周邀请函", [invite]],
-      ["2026年高新园区科技活动周邀请函", [invite]],
-      ["高新校区有哪些邀请函通知", [invite]],
-      ["东区的邀请函", [openDay]],
-      ["东校区最近有哪些邀请函", []],
-      ["高新校区有哪些分享会通知", ["选调生经验分享会"]],
-      ["高新园区的选调生经验分享会通知", ["选调生经验分享会"]],
-      ["高新校区的摄影大赛征稿通知", ["摄影大赛之我的大学生活征稿开启"]],
-      ["高新校区有哪些征稿通知", ["摄影大赛之我的大学生活征稿开启"]],
-      ["东校区的摄影大赛征稿启事", ["摄影大赛征稿启事"]],
-      ["高新校区的摄影大赛征稿启事", []],
-      ["高新校区有哪些数学分享会通知", []],
-      ["不要高新校区的分享会通知", []],
-      ["高新校区2027年科技活动周邀请函", []],
-      ["有没有面向本科生的夏令营通知", [summer]],
-      ["本科生有哪些夏令营可以报名", [summer]],
-      ["请问，面向本科生的夏令营报名通知有哪些？", [summer]],
-      ["关于开放日的邀请函", [openDay]],
-      ["东校区最近有哪些开放日邀请函", []],
-      ["本科生院学习方法讲座通知", [office]],
-      ["东校区有哪些未收录的讲座通知", []],
-      ["不要东校区的量子讲座通知", []],
-      ["我想知道本科生能申请哪些奖学金？", [application, items[13].title]],
-      ["有没有面向本科生的奖学金申请通知", [application, national]],
-      ["本科生国家奖学金申请通知", [national]],
-      ["国家奖学金申请截止时间", [items[12].title, national]],
-      ["本科生国家奖学金申请截止日期", [national]],
-      ["研究生国家励志奖学金申请通知", [encouragement]],
-      ["2026年度本科生国家奖学金申请通知", [national]],
-      ["2027年本科生专项奖学金申请通知", [application]],
-      ["2026年本科生国家奖学金评选结果", [results]],
-      ["关于2026年本科生国家奖学金评选结果的公示", [results]],
-      ["2026 年本科生国家奖学金评选结果", [results]],
-      ["2027年本科生国家奖学金评选结果", []],
-      ["2026年秋季本科生选课通知", [autumn]],
-      ["本科生选课时间是什么时候", [autumn, spring, guide]],
-      ["本科生奖学金申请截止时间", [application, items[13].title]],
-      ["学校里近期有哪些本科生奖学金可以申请呀？", [application]],
+      ["东校区有哪些讲座通知？", [items[14].title, preview]],
+      ["东校区有哪些活动通知", [debate, eventPreview, other]],
+      ["东校区的讲座预告", [preview]],
+      ["东区 讲座预告", [preview]],
+      ["最近东校区的讲座预告", []],
+      ["讲座预告片", [trailer]],
+      ["东校区的活动预告", [eventPreview]],
+      ["东区有哪些春季读书活动预告", [eventPreview]],
+      ["西校区的春季读书活动预告", []],
+      ["高新校区的实习岗位对接会通知", [internship]],
+      ["高新园区有哪些实习岗位供需对接会", [internship]],
+      ["本科生有哪些招聘启事", [opening]],
+      ["高新校区的实验室助理招聘启事", [opening]],
+      ["东区的实验室助理招聘启事", []],
+      ["东校区有哪些摄影大赛征集令", [collection]],
+      ["东区的征集令通知", [collection]],
+      ["东区的绘画大赛征集令", []],
+    ],
+    "invitations keep the requested campus, event and audience on both surfaces":
       [
-        "undergraduate scholarship applications",
-        [application, items[13].title],
+        ["东校区的学术报告通知", [seminar]],
+        ["有哪些学术报告？", [seminar]],
+        ["最近有哪些校园开放日可以报名", []],
+        ["本月关于图书馆的学术报告通知", [seminar]],
+        ["研究生会活动通知", ["研究生会活动通知"]],
+        ["2026科技活动周", ["2026科技活动周精彩回顾"]],
+        ["最近东区的量子讲座通知", [items[14].title]],
+        ["最近 量子讲座", [items[14].title]],
+        ["量子讲座 今天", [items[14].title]],
+        ["上周 量子讲座", []],
+        ["最近 开放日邀请函", []],
+        ["高新校区的科技活动周邀请函", [invite]],
+        ["2026年高新园区科技活动周邀请函", [invite]],
+        ["高新校区有哪些邀请函通知", [invite]],
+        ["东区的邀请函", [openDay]],
+        ["东校区最近有哪些邀请函", []],
+        ["高新校区有哪些分享会通知", ["选调生经验分享会"]],
+        ["高新园区的选调生经验分享会通知", ["选调生经验分享会"]],
+        ["高新校区的摄影大赛征稿通知", ["摄影大赛之我的大学生活征稿开启"]],
+        ["高新校区有哪些征稿通知", ["摄影大赛之我的大学生活征稿开启"]],
+        ["东校区的摄影大赛征稿启事", ["摄影大赛征稿启事"]],
+        ["高新校区的摄影大赛征稿启事", []],
+        ["高新校区有哪些数学分享会通知", []],
+        ["不要高新校区的分享会通知", []],
+        ["高新校区2027年科技活动周邀请函", []],
+        ["有没有面向本科生的夏令营通知", [summer]],
+        ["本科生有哪些夏令营可以报名", [summer]],
+        ["请问，面向本科生的夏令营报名通知有哪些？", [summer]],
+        ["关于开放日的邀请函", [openDay]],
+        ["东校区最近有哪些开放日邀请函", []],
+        ["本科生院学习方法讲座通知", [office]],
+        ["东校区有哪些未收录的讲座通知", []],
+        ["不要东校区的量子讲座通知", []],
       ],
-      ["2027年本科生奖学金通知", [application]],
-      ["本科生奖学金的新闻", [report]],
-      ["帮我找一下郭奖的公示", [list]],
-      ["近期关于郭沫若奖学金评选的公示", [list]],
-      ["本科生奖学金评选结果", [list, results]],
-      ["本科生评选奖学金的公示", [list, results]],
+    "awards and courses keep the requested term, audience and action on both surfaces":
+      [
+        ["我想知道本科生能申请哪些奖学金？", [application, items[13].title]],
+        ["有没有面向本科生的奖学金申请通知", [application, national]],
+        ["本科生国家奖学金申请通知", [national]],
+        ["国家奖学金申请截止时间", [items[12].title, national]],
+        ["本科生国家奖学金申请截止日期", [national]],
+        ["研究生国家励志奖学金申请通知", [encouragement]],
+        ["2026年度本科生国家奖学金申请通知", [national]],
+        ["2027年本科生专项奖学金申请通知", [application]],
+        ["2026年本科生国家奖学金评选结果", [results]],
+        ["关于2026年本科生国家奖学金评选结果的公示", [results]],
+        ["2026 年本科生国家奖学金评选结果", [results]],
+        ["2027年本科生国家奖学金评选结果", []],
+        ["2026年秋季本科生选课通知", [autumn]],
+        ["本科生选课时间是什么时候", [autumn, spring, guide]],
+        ["本科生奖学金申请截止时间", [application, items[13].title]],
+        ["学校里近期有哪些本科生奖学金可以申请呀？", [application]],
+        [
+          "undergraduate scholarship applications",
+          [application, items[13].title],
+        ],
+        ["2027年本科生奖学金通知", [application]],
+        ["本科生奖学金的新闻", [report]],
+        ["帮我找一下郭奖的公示", [list]],
+        ["近期关于郭沫若奖学金评选的公示", [list]],
+        ["本科生奖学金评选结果", [list, results]],
+        ["本科生评选奖学金的公示", [list, results]],
+      ],
+    "literal searches and unsupported qualifiers agree on both surfaces": [
       ["最近图书馆开放时间", [items[23].title]],
       ["录取通知书", [items[19].title]],
       ["新闻发布会", [items[25].title]],
@@ -326,30 +404,40 @@ test("campus questions use the same current, dated and folded evidence on both s
       ["明天高新校区的校车几点发车？", []],
       ["2028 本科生 奖学金", []],
       ["校车 一 二 三 四 五 六", []],
-    ] as const) {
-      const news = await request.get("/api/publications", {
-        params: { query: q, fold: "1" },
-      });
-      await expect(news).toBeOK();
-      const current = await news.json();
-      expect(
-        current.data.map(
-          (row: { revision: { title: string } }) => row.revision.title,
-        ),
-        q,
-      ).toEqual(titles);
-      const global = await request.get("/api/search", { params: { q } });
-      await expect(global).toBeOK();
-      const group = (await global.json()).groups.find(
-        (g: { type: string }) => g.type === "publications",
-      );
-      expect(
-        group?.items.map((item: { id: string }) => item.id) ?? [],
-        q,
-      ).toEqual(
-        current.data.map((row: { id: string }) => `publication:${row.id}`),
-      );
-    }
+    ],
+  };
+  for (const [label, examples] of Object.entries(questions)) {
+    test(label, async ({ request }) => {
+      for (const [q, titles] of examples) {
+        const news = await request.get("/api/publications", {
+          params: { query: q, fold: "1" },
+        });
+        await expect(news).toBeOK();
+        const current = await news.json();
+        expect(
+          current.data.map(
+            (row: { revision: { title: string } }) => row.revision.title,
+          ),
+          q,
+        ).toEqual(titles);
+        const global = await request.get("/api/search", { params: { q } });
+        await expect(global).toBeOK();
+        const group = (await global.json()).groups.find(
+          (g: { type: string }) => g.type === "publications",
+        );
+        expect(
+          group?.items.map((item: { id: string }) => item.id) ?? [],
+          q,
+        ).toEqual(
+          current.data.map((row: { id: string }) => `publication:${row.id}`),
+        );
+      }
+    });
+  }
+
+  test("literal, ranked and dated category pages choose the same reprints", async ({
+    request,
+  }) => {
     // Plain keyword searches can still find a name in a summary, even
     // when that name isn't the subject of a call for applications.
     const mentions = await request.get("/api/publications", {
@@ -451,15 +539,5 @@ test("campus questions use the same current, dated and folded evidence on both s
         );
       }
     }
-  } finally {
-    await db.query(
-      'DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN (SELECT id FROM "Publication" WHERE "sourceId"=ANY($1))',
-      [ids],
-    );
-    await db.query('DELETE FROM "PublicationSource" WHERE id=ANY($1)', [ids]);
-    await db.query('DELETE FROM "IngestionRun" WHERE "clientRunId"=$1', [
-      clientRunId,
-    ]);
-    await db.end();
-  }
+  });
 });
