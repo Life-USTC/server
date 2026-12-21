@@ -339,7 +339,7 @@ function framedSubject(word: string) {
     /^(?:有哪些|有没有|有什么|有无|的)?(?:关于)?/u,
     "",
   );
-  if (!suffix && !(period && subject !== body)) return;
+  if (!suffix && !period) return;
   if (subject.length < 2) return;
   return { subject, period, suffix: suffix?.[1] };
 }
@@ -509,7 +509,12 @@ export function publicationQuery(
     parsed.focus = "schedule";
   if (parsed.focus && !parsed.type && (parsed.topics.length || framed))
     parsed.type = "notice";
-  if (!parsed.topics.length && !framed && !parsed.type) {
+  if (
+    !parsed.topics.length &&
+    !framed &&
+    !parsed.type &&
+    !(parsed.period && literal.length)
+  ) {
     if (matchingPhrase)
       return { topics: [], text: matchingPhrase, matchingPhrase };
     if (text === query) return;
