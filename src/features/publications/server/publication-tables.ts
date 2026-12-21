@@ -1,4 +1,4 @@
-import type { Element, Root } from "hast";
+import type { Element, ElementContent, Root } from "hast";
 import { SKIP, visit } from "unist-util-visit";
 import { layoutLines } from "./publication-markdown-tables";
 
@@ -23,6 +23,97 @@ function sameText(cell: Element, original: Element) {
   // Adjacent bold runs in converted Markdown can leave literal ** markers.
   // They may affect alignment checks but the cell content stays untouched.
   return text === reference || text.replaceAll("**", "") === reference;
+}
+
+// In full-width biography cells, Markdown can mistake two date ranges for
+// strikethrough and a chemical formula for a relative link. Work on a copy of
+// the sanitized cell. The archive supplies only comparison text and offsets.
+function fullWidthCell(cell: Element, original: Element) {
+  let reference = "";
+  const breaks = new Set<number>();
+  let emphasis = false;
+  visit(original, (node) => {
+    if (node.type === "text") reference += node.value.replace(/\s/g, "");
+    if (node.type !== "element") return;
+    if (node.tagName === "p" || node.tagName === "br")
+      breaks.add(reference.length);
+    if (["i", "em", "b", "strong"].includes(node.tagName)) emphasis = true;
+  });
+  breaks.delete(0);
+  breaks.delete(reference.length);
+  const changed = textContent(cell) !== reference;
+  if (!changed && !breaks.size) return cell;
+  let offset = 0;
+  let markers = 0;
+  function text(content: string): ElementContent[] {
+    const parts: ElementContent[] = [];
+    let value = "";
+    for (const ch of content) {
+      if (/\s/.test(ch)) {
+        if (breaks.delete(offset)) {
+          if (value) parts.push({ type: "text", value });
+          parts.push({
+            type: "element",
+            tagName: "br",
+            properties: {},
+            children: [],
+          });
+          value = "";
+          continue;
+        }
+      } else {
+        // Preserve author asterisks and strip only surplus emphasis markers.
+        if (emphasis && ch === "*" && reference[offset] !== "*") {
+          markers++;
+          continue;
+        }
+        if (ch === "\\" && reference[offset] === "_") continue;
+        offset += ch.length;
+      }
+      value += ch;
+    }
+    if (value) parts.push({ type: "text", value });
+    return parts;
+  }
+  function numericRange(at: number) {
+    return (
+      reference[at] === "~" &&
+      /\d/.test(reference[at - 1]) &&
+      /\d/.test(reference[at + 1])
+    );
+  }
+  function restore(node: ElementContent): ElementContent[] {
+    if (node.type === "text") return text(node.value);
+    if (node.type !== "element") return [node];
+    if (node.tagName === "code" || node.tagName === "pre") {
+      offset += textContent(node).length;
+      return [node];
+    }
+    if (
+      changed &&
+      node.tagName === "del" &&
+      numericRange(offset) &&
+      numericRange(offset + 1 + textContent(node).length)
+    )
+      return [...text("~"), ...node.children.flatMap(restore), ...text("~")];
+    const href = node.properties.href;
+    const [first, other] = node.children;
+    if (
+      changed &&
+      node.tagName === "a" &&
+      reference[offset] === "[" &&
+      typeof href === "string" &&
+      /^[A-Z]{2,12}$/.test(href) &&
+      !other &&
+      first?.type === "text"
+    ) {
+      return text(`[${first.value}](${href})`);
+    }
+    return [{ ...node, children: node.children.flatMap(restore) }];
+  }
+  const copy = { ...cell, children: cell.children.flatMap(restore) };
+  if (markers % 2 || textContent(copy) !== reference) return;
+  return copy;
 }
 
 function empty(cell: Element) {
@@ -95,7 +186,9 @@ function restoreSpans(table: Element, original: Element) {
         colSpan + column > width
       )
         return;
-      const cell = cells[cursor++];
+      let cell = cells[cursor++];
+      if (cell && colSpan > 1 && colSpan === width && cell.tagName === "td")
+        cell = fullWidthCell(cell, originalCell) ?? cell;
       if (!cell || !sameText(cell, originalCell)) return;
       for (let i = 0; i < colSpan; i++) {
         if (until[column] > index) return;
@@ -127,6 +220,42 @@ export function archivedTables(archive: Root) {
     }
   });
   return originals;
+}
+
+// Some two-photo layouts have a third, entirely blank column. Leave
+// incomplete rows, headings and merged cells alone.
+function trimPhotoPadding(table: Element) {
+  const grid = rows(table);
+  const cells = grid.map((row) => elements(row));
+  if (
+    !cells.length ||
+    !cells.every(
+      (row) =>
+        row.length === 3 &&
+        row.every(
+          (c) =>
+            c.tagName === "td" &&
+            !c.properties.rowSpan &&
+            !c.properties.colSpan,
+        ) &&
+        !empty(row[0]) &&
+        !empty(row[1]) &&
+        empty(row[2]),
+    )
+  )
+    return;
+  if (
+    !cells.some((row) =>
+      row
+        .slice(0, 2)
+        .every(
+          (c) => c.children.length === 1 && elements(c, "img").length === 1,
+        ),
+    )
+  )
+    return;
+  for (const [index, row] of grid.entries())
+    row.children = cells[index].slice(0, 2);
 }
 
 // Consume the corresponding archive entry before removing a layout table.
@@ -167,6 +296,7 @@ export function formatPublicationTables(tree: Root, originals: Element[]) {
         // An excessively nested source cell must not break the Markdown page.
       }
     }
+    trimPhotoPadding(table);
     const blocks = layoutBlocks(table);
     if (blocks) {
       parent.children.splice(index, 1, ...blocks);
