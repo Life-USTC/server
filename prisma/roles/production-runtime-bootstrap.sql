@@ -494,6 +494,7 @@ GRANT EXECUTE ON FUNCTION
   public.publication_candidate(public."PublicationType", timestamp, text),
   public.publication_source_directory(),
   public.visible_publication_counts(),
+  public.visible_publication_slice(public."PublicationType", text[], bigint, integer, bigint),
   public.record_young_notification_changes(jsonb),
   public.workspace_reminder_zone(text),
   public.next_workspace_reminder(integer,text,text,date,timestamp),

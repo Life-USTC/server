@@ -520,26 +520,31 @@ function chronologicalPage(
         ? Prisma.sql`total - news`
         : Prisma.sql`total`;
   const limit = publicationLimit(pageSize, 50);
-  const end = skip + pageSize;
-  // Skip from the nearer end. Only one branch runs. The inner constant limit
-  // keeps a small index scan viable in generic plans. The outer limit clips
-  // a partial final page and prevents any scan beyond the archive.
+  const sources =
+    skip && (filters.source?.length || filters.organizationLevel?.length)
+      ? Prisma.sql`coalesce(array_agg(p."sourceId"), '{}'::text[])`
+      : Prisma.sql`NULL::text[]`;
+  // Only use the function for offsets. A direct first-page scan can stop
+  // before sorting all rows of a selective source.
+  const slice = skip
+    ? Prisma.sql`
+      public.visible_publication_slice(
+        ${type ?? null}::"PublicationType", b.sources,
+        least(${skip}::numeric, b.total)::bigint, ${limit}, b.total
+      )`
+    : Prisma.sql`(
+      SELECT p.id, p."publishedAt", p."lastSeenAt"
+      FROM "Publication" p
+      WHERE b.total > 0 AND ${visibleCandidateSql({ type })} AND ${scope}
+      ORDER BY p."publishedAt" DESC NULLS LAST, p."lastSeenAt" DESC, p.id
+      LIMIT ${limit})`;
   return Prisma.sql`
     WITH bounds AS (
-      SELECT coalesce(sum(${count}), 0)::bigint AS total
+      SELECT coalesce(sum(${count}), 0)::bigint AS total, ${sources} AS sources
       FROM public.visible_publication_counts() p WHERE ${scope}
-    ), matches AS NOT MATERIALIZED (
-      SELECT p.id, p."publishedAt", p."lastSeenAt", 1::bigint AS "groupSize", 0 AS relevance
-      FROM "Publication" p WHERE ${visibleCandidateSql({ type })} AND ${scope}
     ), page AS (
-      (SELECT * FROM matches m WHERE (SELECT total FROM bounds) > ${skip + end}
-       ORDER BY ${matchOrder} LIMIT ${limit} OFFSET ${skip})
-      UNION ALL
-      (SELECT * FROM (
-         SELECT * FROM matches m WHERE (SELECT total FROM bounds) <= ${skip + end}
-         ORDER BY m."publishedAt" ASC NULLS FIRST, m."lastSeenAt" ASC, m.id DESC
-         LIMIT ${limit} OFFSET (SELECT greatest(total - ${end}, 0) FROM bounds)
-       ) tail LIMIT (SELECT greatest(total - ${skip}, 0) FROM bounds))
+      SELECT m.*, 1::bigint AS "groupSize", 0 AS relevance
+      FROM bounds b CROSS JOIN LATERAL ${slice} m
     )`;
 }
 
