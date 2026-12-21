@@ -41,7 +41,7 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
             sourceId,
             observedAt,
             publishedAt: observedAt,
-            publicationType: "news",
+            publicationType: "notice",
             canonicalUrl: `https://${host}/${clientRunId}/${index}`,
             revisionHash: String(index + 1).repeat(64),
           })),

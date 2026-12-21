@@ -54,7 +54,7 @@ test("archive work resumes below the last full batch and revisits gaps above it"
     expect(await run()).toEqual(["4803"]);
     const response = await request.get(`/api/publications/${source}-0001`);
     await expect(response).toBeOK();
-    expect(await response.json()).toMatchObject({ publicationType: "notice" });
+    expect(await response.json()).toMatchObject({ publicationType: "news" });
     expect(await run()).toEqual([]);
     expect(await run()).toEqual([]);
   } finally {

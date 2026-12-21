@@ -1,8 +1,4 @@
-import { publicationQuery } from "@/features/publications/lib/publication-query";
-import {
-  publicSearchTerms,
-  searchQuestionText,
-} from "@/features/search/lib/public-search";
+import { publicSearchTerms } from "@/features/search/lib/public-search";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPublicationVectorBindings } from "@/lib/ports/runtime";
 
@@ -73,33 +69,26 @@ async function nearest(bindings: Bindings, text: string) {
   return matches.filter((m) => m.score >= 0.55).map((m) => m.id);
 }
 
-// Only expand otherwise unanswered, unstructured questions. Never turn a
-// structured search, URL, date, pattern or exclusion into a fuzzy query.
-export async function relatedRevisions(query?: string) {
+// Never send URLs, identifiers, patterns or exclusions to inference.
+export function relatedRevisions(query: string) {
   const bindings = getPublicationVectorBindings();
   if (
     !bindings ||
-    !query ||
+    query.length < 2 ||
     query.length > 100 ||
-    !publicSearchTerms(query).length
+    !publicSearchTerms(query).length ||
+    !/^[\p{Script=Han}\s，、？?]+$/u.test(query) ||
+    /不|排除|除了|明天|后天|下周/u.test(query)
   )
     return;
-  const text = searchQuestionText(query);
-  if (
-    !/^\p{Script=Han}{5,}$/u.test(text) ||
-    !/怎么|如何|何时|什么时候|哪里|哪儿|在哪|几时|几点|有没有|能否|哪些|什么/u.test(
-      text,
-    ) ||
-    /不|别|排除|除了|今年|去年|本周|上周|下周|本月|上月|今天|昨天|明天|最近|通知|新闻/u.test(
-      text,
-    )
-  )
-    return;
-  if (publicationQuery(text)) return;
+  return lookup(bindings, query);
+}
+
+async function lookup(bindings: Bindings, query: string) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      nearest(bindings, text),
+      nearest(bindings, query),
       new Promise<undefined>((resolve) => {
         timer = setTimeout(() => resolve(undefined), 4000);
       }),

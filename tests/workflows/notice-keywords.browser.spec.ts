@@ -27,7 +27,7 @@ test("readers can preview a news topic, follow new notices and remove the subscr
   const article = {
     sourceId,
     title: "高新园区班车运行时刻表（暑期）",
-    publicationType: "news",
+    publicationType: "notice",
     canonicalUrl: `https://${host}/history`,
     revisionHash: "1".repeat(64),
     observedAt,
