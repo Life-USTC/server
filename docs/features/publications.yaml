@@ -212,6 +212,9 @@ requirements:
     - Adjacent imported bold phrases in prose and table cells retain emphasis and punctuation, with spacing between
       words where needed. Escaped asterisks, explicit separators, numeric masks, code, formulas, authored links
       and stored Markdown retain their content.
+    - Plain bold labels whose punctuation touches Chinese prose or a number retain emphasis, including colons
+      and numbered labels. Keep source spacing and punctuation. Leave delimiter pairs that overlap other
+      parsed markup untouched.
     - On historical NSRL articles, skip a leading WebPlus recommendation sidebar only when all six dated
       news links, the matching “more” icon and link, and a following body are present. Preserve the original
       Markdown, ordinary headings and the same text from other publishers.

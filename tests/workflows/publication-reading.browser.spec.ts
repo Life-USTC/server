@@ -103,6 +103,7 @@ test("read merged article tables and download named files from the body or attac
     "| **姓名****学位** | **部门：****职称** |",
     "| **王志刚****理学博士** | **高分子科学与工程系****教授** |",
     "| **导师****（博士生导师）** | **实验室****Materials Lab** |",
+    "| **届次：**2020年 | **（已结束）**情况 |",
     "",
     "| 日期 | 时间 | 地点 | 院系 | 校区 | 主题 |",
     "|---|---|---|---|---|---|",
@@ -157,6 +158,40 @@ test("read merged article tables and download named files from the body or attac
     "****",
     "",
     "`甲****乙` 和 $x****y$",
+    "",
+    "**[1]** **FS-****无卤阻燃剂**",
+    "",
+    "**[2]** **项目主持人：****MBA****学员**    **1.**报告",
+    "",
+    "**●\u00a0申请方式：**校内报名",
+    "",
+    "**经费（50%）：**研究生资助",
+    "",
+    "研究方向**、**联系方式",
+    "",
+    `登录报考系统**（**${origin}portal**）**，进行确认。`,
+    "",
+    "**分论坛一：**西区力一楼",
+    "",
+    "2. **项目时间及时长：**2020年",
+    "",
+    "主论坛**：**东区",
+    "",
+    "**1.**主办单位领导致辞",
+    "",
+    "详见**（办公室）**通知。**书面说明：**　附表。",
+    "",
+    `[查看场地](${origin}venue)及**提示：**请查收`,
+    "",
+    `[**指定：**2020](${origin}selected)`,
+    "",
+    "编号**（123）**456",
+    "",
+    "\\*\\*例外：\\*\\*甲",
+    "",
+    "**集合：**地点**（室内）**按时",
+    "",
+    "`**标签：**等` 和 $m^{**1.**}n$",
   ].join("\n");
   const html = `<table><tr><td></td><td></td></tr><tr><td></td><td></td></tr></table>
     <table><tr><td>报考指南</td></tr></table>
@@ -448,7 +483,61 @@ test("read merged article tables and download named files from the body or attac
     "高分子科学与工程系 教授",
     "导师（博士生导师）",
     "实验室 Materials Lab",
+    "届次：",
+    "（已结束）",
   ]);
+  await expect(adjacent.getByRole("row").last().getByRole("cell")).toHaveText([
+    "届次：2020年",
+    "（已结束）情况",
+  ]);
+  expect(detail.renderedBodyHtml).toContain(
+    "<strong>[1]</strong> <strong>FS-无卤阻燃剂</strong>",
+  );
+  expect(detail.renderedBodyHtml).toContain(
+    "<strong>[2]</strong> <strong>项目主持人：MBA 学员</strong>    <strong>1.</strong>报告",
+  );
+  expect(detail.renderedBodyHtml).toContain(
+    "<strong>●\u00a0申请方式：</strong>校内报名",
+  );
+  await expect(
+    article.getByRole("link", { name: `${origin}portal`, exact: true }),
+  ).toHaveAttribute("href", `${origin}portal`);
+  for (const [label, text] of [
+    ["经费（50%）：", "经费（50%）：研究生资助"],
+    ["、", "研究方向、联系方式"],
+    ["分论坛一：", "分论坛一：西区力一楼"],
+    ["项目时间及时长：", "项目时间及时长：2020年"],
+    ["：", "主论坛：东区"],
+    ["1.", "1.主办单位领导致辞"],
+  ]) {
+    const block = article.locator("p, li").filter({ hasText: text });
+    await expect(block).toHaveText(text);
+    await expect(block.locator("strong")).toHaveText(label);
+  }
+  expect(detail.renderedBodyHtml).toContain(
+    "详见<strong>（办公室）</strong>通知。<strong>书面说明：</strong>　附表。",
+  );
+  await expect(
+    article.getByRole("link", { name: "查看场地", exact: true }),
+  ).toHaveAttribute("href", `${origin}venue`);
+  await expect(
+    article.getByRole("link", { name: "**指定：**2020", exact: true }),
+  ).toHaveAttribute("href", `${origin}selected`);
+  await expect(
+    article.locator("strong").filter({ hasText: "提示：" }),
+  ).toHaveText("提示：");
+  await expect(
+    article.getByText("编号**（123）**456", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    article.getByText("**例外：**甲", { exact: true }),
+  ).toBeVisible();
+  expect(detail.renderedBodyHtml).toContain(
+    "**集合：<strong>地点</strong>（室内）**按时",
+  );
+  await expect(
+    article.locator("code").filter({ hasText: "**标签：**等" }),
+  ).toHaveText("**标签：**等");
   await expect(
     article.locator("strong").filter({ hasText: "研究项目：" }),
   ).toHaveText("研究项目：高分子 物理 材料。");
@@ -486,7 +575,7 @@ test("read merged article tables and download named files from the body or attac
   ).toBeVisible();
   await expect(
     article.locator('annotation[encoding="application/x-tex"]'),
-  ).toHaveText("x****y");
+  ).toHaveText(["x****y", "m^{**1.**}n"]);
   const logos = article.getByRole("table").filter({ hasText: "组织单位" });
   await expect(logos.getByRole("cell")).toHaveCount(4);
   await expect(logos.locator("img")).toHaveCount(2);
