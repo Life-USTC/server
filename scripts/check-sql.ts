@@ -20,6 +20,13 @@ function approvedRaw(path: string, call: ts.CallExpression) {
 
 // Adapter SQL has no tag to distinguish values from syntax. Pin reviewed
 // substitutions, including the calendar's numbered placeholder builder.
+const sectionDetailPath =
+  "src/features/section-detail/server/section-page-core-query.ts";
+const sectionCollections = [
+  "SECTION_TEACHERS_SQL",
+  "SECTION_CLASSES_SQL",
+  "SECTION_ASSIGNMENTS_SQL",
+];
 const adapterFragments = new Map([
   ["src/features/descriptions/server/descriptions-server.ts", ["column"]],
   ["src/features/young/server/young-home-activities.ts", ["eligibility"]],
@@ -31,8 +38,9 @@ const adapterFragments = new Map([
     ],
   ],
   [
-    "src/features/section-detail/server/section-page-core-query.ts",
+    sectionDetailPath,
     [
+      ...sectionCollections,
       "SECTION_PAGE_EXAMS_SQL",
       "RELATED_SECTION_PREVIEW_SQL",
       "SECTION_PAGE_SCHEDULES_SQL",
@@ -104,6 +112,13 @@ export function checkSql(path: string, source: string) {
   }
   function visit(node: ts.Node) {
     ts.forEachChild(node, visit);
+    if (
+      path === sectionDetailPath &&
+      ts.isVariableDeclaration(node) &&
+      sectionCollections.includes(node.name.getText()) &&
+      (!node.initializer || !ts.isStringLiteralLike(node.initializer))
+    )
+      reject(node, "Section collection SQL must be a fixed literal");
     if (
       ts.isIdentifier(node) &&
       node.text === "Prisma" &&

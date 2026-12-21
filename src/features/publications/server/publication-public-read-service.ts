@@ -32,7 +32,10 @@ import {
   inspectOfficeExtensions,
   publicationDownload,
 } from "./publication-download";
-import { relatedRevisions } from "./publication-embeddings";
+import {
+  type RelatedRevision,
+  relatedRevisions,
+} from "./publication-embeddings";
 import { publicationObjectKey } from "./publication-ingestion-service";
 import { publicationSearch, semanticConstraints } from "./publication-search";
 import { publicationListSummary } from "./publication-summary";
@@ -399,7 +402,7 @@ function visibleCandidateSql(filters: PublicationReadFilters) {
 }
 
 type RankedFilters = PublicationReadFilters & {
-  related?: string[];
+  related?: RelatedRevision[];
   lexicalIds?: string[];
 };
 
@@ -433,8 +436,29 @@ async function withRelatedPublications<T>(
   });
 }
 
+// Use the Shanghai publication day. The generated fold key falls back
+// to firstSeenAt for undated copies, so guard it before calculating age.
+// A 150-day-old article retains 57.5% of its score. Archive matches keep a
+// floor, and an explicit search window already expresses the reader's date.
+function publicationFreshness(filters: PublicationReadFilters) {
+  const query = filters.query;
+  if (
+    !query ||
+    filters.keyword ||
+    !/^[\p{Script=Han}\s，、？?]+$/u.test(query) ||
+    publicationQuery(query)?.period ||
+    publicationCategory(query)
+  )
+    return;
+  const day = shanghaiDayjs().format("YYYY-MM-DD");
+  return Prisma.sql`CASE WHEN p."publishedAt" IS NULL OR p."publishedDateShanghai" > ${day}::date
+    THEN 0.15::float8 ELSE 0.15 + 0.85 * 150::float8 / (150 + (${day}::date - p."publishedDateShanghai")) END`;
+}
+
 // Rank each visible revision once per retrieval method. Reciprocal rank
 // fusion uses positions, so SQL tiers and cosine scores need no calibration.
+// Preserve original vector positions. For equally recent articles, the
+// first 16 lexical hits outrank a purely semantic neighbor.
 // Keep the full lexical tail for pagination. Re-read both sets in the same
 // database snapshot before selecting a representative for each reprint.
 function publicationMatches(filters: RankedFilters, candidates = Prisma.empty) {
@@ -447,22 +471,34 @@ function publicationMatches(filters: RankedFilters, candidates = Prisma.empty) {
   const condition = filters.lexicalIds
     ? Prisma.sql`p."currentRevisionId"=ANY(${filters.lexicalIds}::text[])`
     : search.condition;
-  const lexical = Prisma.sql`SELECT ${fields}, ${search.score} AS score
+  const freshness = publicationFreshness(filters);
+  // Shift the lowest lexical tier (-1) to zero for multiplicative scoring.
+  // Hybrid ranking applies the factor once, after combining both ranks.
+  const lexicalScore =
+    !filters.related && freshness
+      ? Prisma.sql`(1 + (${search.score})) * ${freshness}`
+      : search.score;
+  const lexical = Prisma.sql`SELECT ${fields}, ${lexicalScore} AS score
         ${from} AND ${condition} ${candidates}`;
   const filtered = filters.related
     ? Prisma.sql`
     lexical AS (${lexical}),
     ranks AS (
-      SELECT id, row_number() OVER (ORDER BY score DESC, "publishedAt" DESC NULLS LAST, "lastSeenAt" DESC, id) AS position
+      SELECT id, 1::float8 AS weight, row_number() OVER (ORDER BY score DESC, "publishedAt" DESC NULLS LAST, "lastSeenAt" DESC, id) AS position
       FROM lexical
       UNION ALL
-      SELECT p.id, row_number() OVER (ORDER BY array_position(${filters.related}::text[],p."currentRevisionId")) AS position
-      ${from} AND p."currentRevisionId"=ANY(${filters.related}::text[])
+      SELECT p.id, v.weight, v.position
+      FROM jsonb_to_recordset(${JSON.stringify(filters.related)}::jsonb)
+        AS v(id text, position int, weight float8)
+      JOIN "Publication" p ON p."currentRevisionId"=v.id
+      JOIN "PublicationSource" s ON s.id=p."sourceId"
+      WHERE ${visibleCandidateSql(filters)}
         ${semanticConstraints(filters)}
     ), fused AS (
-      SELECT id, sum(1.0::float8/(60+position)) AS score FROM ranks GROUP BY id
+      SELECT id, sum(1.0::float8/(60+position)) * max(weight) AS score
+      FROM ranks GROUP BY id
     ), filtered AS (
-      SELECT ${fields}, f.score FROM fused f JOIN "Publication" p ON p.id=f.id
+      SELECT ${fields}, f.score * ${freshness ?? Prisma.sql`1`} AS score FROM fused f JOIN "Publication" p ON p.id=f.id
       JOIN "PublicationSource" s ON s.id=p."sourceId"
     )`
     : Prisma.sql`filtered AS (${lexical})`;

@@ -129,6 +129,18 @@ function topicEvidence(parsed: PublicationQuery) {
   return Prisma.empty;
 }
 
+// Very short free-text subjects often span unrelated words in summaries.
+// For a question or date window, require headline evidence on the lexical
+// path. Literal searches still cover the entire summary.
+function shortSubject(parsed: PublicationQuery) {
+  return (
+    (parsed.matchingPhrase || parsed.period) &&
+    !parsed.topics.length &&
+    !parsed.eventName &&
+    /^\p{Script=Han}{2}$/u.test(parsed.text)
+  );
+}
+
 export function publicationSearch(filters: PublicationReadFilters) {
   const { query } = filters;
   if (!query) return phraseSearch(filters);
@@ -138,7 +150,8 @@ export function publicationSearch(filters: PublicationReadFilters) {
     !parsed.topics.length &&
     !parsed.period &&
     !parsed.type &&
-    !parsed.eventName
+    !parsed.eventName &&
+    !shortSubject(parsed)
   )
     return phraseSearch({ ...filters, query: parsed.text });
   const matchingPhrase = parsed.matchingPhrase ?? query;
@@ -155,7 +168,9 @@ export function publicationSearch(filters: PublicationReadFilters) {
   // "不得与国家奖学金同时申请". Do not present that as a call or result.
   required.push(
     ...words.map((m) =>
-      parsed.award === m.word && parsed.focus ? m.inTitle : m.either,
+      shortSubject(parsed) || (parsed.award === m.word && parsed.focus)
+        ? m.inTitle
+        : m.either,
     ),
   );
   // Result announcements often quote the original call for applications.
@@ -266,7 +281,12 @@ export function semanticConstraints(filters: PublicationReadFilters) {
   if (qualifiers.length)
     required.push(Prisma.sql`EXISTS (SELECT 1 FROM "PublicationAnalysis" a
       WHERE a."revisionId"=p."currentRevisionId" AND a.topics @> ${qualifiers}::text[])`);
-  if (parsed.award || parsed.eventName || parsed.focus)
+  if (
+    parsed.award ||
+    parsed.eventName ||
+    parsed.focus ||
+    (parsed.period && shortSubject(parsed))
+  )
     return Prisma.sql`AND (${publicationSearch(filters).condition})`;
   if (parsed.text && !parsed.matchingPhrase)
     required.push(

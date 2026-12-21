@@ -9,16 +9,27 @@ import type { Plugin } from "unified";
 import { visit } from "unist-util-visit";
 
 const joinedHan = /(?<=\p{Script=Han})\*{4}(?=\p{Script=Han})/gu;
-const phrase = String.raw`[\p{L}\p{M}\p{N} \t，。；：！？、（）《》【】“”‘’—·…,.!?;:()-]+`;
+const phraseCharacters = String.raw`[\p{L}\p{M}\p{N} \t，。；：！？、（）《》【】“”‘’—·…,.!?;:()-]`;
+const phrase = `${phraseCharacters}+`;
 const joinedPhrases = new RegExp(
   String.raw`(?<![\\*])\*\*(${phrase}(?:\*{4}${phrase})+)\*\*(?!\*)`,
   "gu",
 );
 const adjoiningPunctuation = /[，。；：！？、（）《》【】“”‘’—·…-]/u;
 const closingAscii = /^[,.!?;:)]/;
+const label = new RegExp(
+  String.raw`(?<![\\*])\*\*((?:${phraseCharacters}|[\u00a0．●◇%％&「」])+)\*\*(?!\*)`,
+  "gu",
+);
+const ordinal = /^(?:\p{N}{1,3}[.．、)）]|（\p{N}{1,3}）|\(\p{N}{1,3}\))$/u;
 
 type InlineBlock = Heading | Paragraph | TableCell;
-type InlineSpan = { node: PhrasingContent; start: number; end: number };
+type InlineSpan = {
+  node: PhrasingContent;
+  start: number;
+  end: number;
+  plain: boolean;
+};
 
 function sourceText(node: InlineBlock | PhrasingContent, markdown: string) {
   const start = node.position?.start.offset;
@@ -35,6 +46,73 @@ function plainFormat(node: PhrasingContent, markdown: string): boolean {
         node.children.every((child) => plainFormat(child, markdown));
 }
 
+function unparsedLabel(
+  value: string,
+  source: string,
+  start: number,
+  end: number,
+) {
+  if (value !== value.trim()) return false;
+  const before = source.slice(Math.max(0, start - 2), start);
+  const after = source.slice(end, end + 2);
+  // CommonMark rejects the delimiter when the punctuation inside it
+  // touches a word outside. Require that failure at one edge.
+  if (
+    !(/^\p{P}/u.test(value) && /[\p{L}\p{N}]$/u.test(before)) &&
+    !(/\p{P}$/u.test(value) && /^[\p{L}\p{N}]/u.test(after))
+  )
+    return false;
+  const followingHan = /^\p{Script=Han}/u.test(after);
+  if (ordinal.test(value)) return followingHan;
+  const hasLetters = /\p{L}/u.test(value);
+  if (!hasLetters && !/^[:：、（），。；]$/.test(value)) return false;
+  return (
+    followingHan ||
+    /\p{Script=Han}$/u.test(before) ||
+    /\p{Script=Han}/u.test(value) ||
+    (hasLetters && /[:：]$/.test(value) && /^\p{N}/u.test(after))
+  );
+}
+
+function restoreLabels(block: InlineBlock, markdown: string) {
+  // Resolve joined runs first. A closing pair from parsed markup and the
+  // start of the next run must never be mistaken for a standalone label.
+  const children: PhrasingContent[] = [];
+  let changed = false;
+  for (const [index, node] of block.children.entries()) {
+    if (
+      node.type !== "text" ||
+      !node.value.includes("**") ||
+      !plainFormat(node, markdown)
+    ) {
+      children.push(node);
+      continue;
+    }
+    const text = node.value;
+    let cursor = 0;
+    for (const match of text.matchAll(label)) {
+      const end = match.index + match[0].length;
+      // A following bare URL may need this pair as its opening marker.
+      // Leave it for remarkPublicationLinks to match against the URL tail.
+      if (end === text.length && block.children[index + 1]?.type === "link")
+        continue;
+      if (!unparsedLabel(match[1], text, match.index, end)) continue;
+      if (match.index > cursor)
+        children.push({ type: "text", value: text.slice(cursor, match.index) });
+      children.push({
+        type: "strong",
+        children: [{ type: "text", value: match[1] }],
+      });
+      cursor = end;
+      changed = true;
+    }
+    if (!cursor) children.push(node);
+    else if (cursor < text.length)
+      children.push({ type: "text", value: text.slice(cursor) });
+  }
+  if (changed) block.children = children;
+}
+
 function restorePlainPhrases(block: InlineBlock, markdown: string) {
   const offset = block.position?.start.offset;
   const source = sourceText(block, markdown);
@@ -45,8 +123,12 @@ function restorePlainPhrases(block: InlineBlock, markdown: string) {
     const start = node.position?.start.offset;
     const end = node.position?.end.offset;
     if (start === undefined || end === undefined) return;
-    spans.push({ node, start, end });
+    spans.push({ node, start, end, plain: plainFormat(node, markdown) });
   }
+  const spanContent = ({ node, start, end }: InlineSpan): PhrasingContent =>
+    start === node.position?.start.offset
+      ? node
+      : { type: "text", value: markdown.slice(start, end) };
 
   // The parser may put punctuation-adjacent delimiters in more than one node.
   // Rebuild only complete plain bold phrases, leaving other inline nodes in place.
@@ -62,7 +144,8 @@ function restorePlainPhrases(block: InlineBlock, markdown: string) {
       continue;
     const start = offset + match.index;
     const end = start + match[0].length;
-    while (spans[index]?.end <= start) children.push(spans[index++].node);
+    while (spans[index]?.end <= start)
+      children.push(spanContent(spans[index++]));
     let next = index;
     while (spans[next]?.start < end) next++;
     if (index === next) continue;
@@ -73,13 +156,7 @@ function restorePlainPhrases(block: InlineBlock, markdown: string) {
       last.end < end ||
       (first.start < start && first.node.type !== "text") ||
       (last.end > end && last.node.type !== "text") ||
-      spans
-        .slice(index, next)
-        .some(({ node, start, end }) =>
-          node.type === "text"
-            ? node.value !== markdown.slice(start, end)
-            : !plainFormat(node, markdown),
-        )
+      spans.slice(index, next).some(({ plain }) => !plain)
     )
       continue;
 
@@ -103,32 +180,30 @@ function restorePlainPhrases(block: InlineBlock, markdown: string) {
     // A bold table cell still qualifies as a table header.
     children.push({ type: "strong", children: [{ type: "text", value }] });
     index = next;
-    if (last.end > end) {
-      spans[--index] = {
-        node: { type: "text", value: markdown.slice(end, last.end) },
-        start: end,
-        end: last.end,
-      };
-    }
+    // Keep the original node and a source cursor so repeated matches never
+    // copy or validate the remaining text of a long inline node.
+    if (last.end > end) spans[--index] = { ...last, start: end };
     changed = true;
   }
   if (changed)
-    block.children = children.concat(
-      spans.slice(index).map(({ node }) => node),
-    );
+    block.children = children.concat(spans.slice(index).map(spanContent));
 }
 
 export const remarkPublicationStrong: Plugin<[], Root> = () => (tree, file) => {
   const markdown = String(file.value);
-  if (!markdown.includes("****")) return;
+  if (!markdown.includes("**")) return;
   visit(
     tree,
     (node): node is InlineBlock =>
       node.type === "paragraph" ||
       node.type === "heading" ||
       node.type === "tableCell",
-    (block) => restorePlainPhrases(block, markdown),
+    (block) => {
+      restorePlainPhrases(block, markdown);
+      restoreLabels(block, markdown);
+    },
   );
+  if (!markdown.includes("****")) return;
   visit(tree, "strong", (strong) => {
     const source = sourceText(strong, markdown);
     if (!source.startsWith("**") || !source.endsWith("**")) return;

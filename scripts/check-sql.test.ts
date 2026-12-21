@@ -64,3 +64,11 @@ test("only the reviewed limit may emit a literal", () => {
   );
   expect(checkSql("src/example.ts", code)).toHaveLength(1);
 });
+
+test("section collection projections stay literal", () => {
+  const path = "src/features/section-detail/server/section-page-core-query.ts";
+  expect(checkSql(path, "const SECTION_CLASSES_SQL = `SELECT 1`")).toEqual([]);
+  expect(
+    checkSql(path, 'const SECTION_CLASSES_SQL = "SELECT " + input'),
+  ).toHaveLength(1);
+});

@@ -58,6 +58,8 @@ export async function indexPublicationEmbeddings(db: PrismaClient) {
   return { processed };
 }
 
+export type RelatedRevision = { id: string; position: number; weight: number };
+
 async function nearest(bindings: Bindings, text: string) {
   const [vector] = await embed(bindings, [text]);
   // Vectorize uses high-precision scores when values are requested.
@@ -66,7 +68,19 @@ async function nearest(bindings: Bindings, text: string) {
     topK: 50,
     returnValues: true,
   });
-  return matches.filter((m) => m.score >= 0.55).map((m) => m.id);
+  // Fade in the vector-only contribution over the first 0.1 above the
+  // cutoff so recent weak neighbors cannot crowd out stronger matches.
+  const cutoff = 0.55;
+  const related: RelatedRevision[] = [];
+  for (const [index, { id, score }] of matches.entries()) {
+    if (score >= cutoff)
+      related.push({
+        id,
+        position: index + 1,
+        weight: 0.8 * Math.min(1, (score - cutoff) / 0.1),
+      });
+  }
+  return related;
 }
 
 // Never send URLs, identifiers, patterns or exclusions to inference.

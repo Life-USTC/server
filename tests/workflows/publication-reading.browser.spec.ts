@@ -23,6 +23,13 @@ test("read merged article tables and download named files from the body or attac
   const icon = `https://${host}/_ueditor/themes/default/images/icon_pdf.gif`;
   const photo = `${origin}icon_pdf.gif`;
   const image = (url: string) => `![](/api/publications/images/${digest(url)})`;
+  const applicationUrl = `${origin}apply/${digest(run)}`;
+  const registration = [
+    "| | | |",
+    "|---|---|---|",
+    "| 报名顺序 | 提交材料 | 地点 |",
+    "| 等待确认 | |",
+  ];
   const markdown = [
     "| | |",
     "|---|---|",
@@ -66,6 +73,35 @@ test("read merged article tables and download named files from the body or attac
     "| 2015~2017 甲 2018~2020 乙 | | |",
     "| 改动后的数据 | | |",
     "",
+    "| | | |",
+    "|---|---|---|",
+    "| **报名答疑** | **问** | **如何报名？** |",
+    `| 答 | 填写申请表 [${applicationUrl}](${applicationUrl}) |`,
+    "| 其他事项 | 咨询 | 开放日 |",
+    "",
+    "归档中的版面文字",
+    "",
+    ...registration,
+    "",
+    "| 记录 | 进度 |",
+    "|---|---|",
+    "| 已提交 | |",
+    "",
+    ...registration,
+    "",
+    "| 咨询方式 | 时间段 |",
+    "|---|---|",
+    "| 无需预约 | |",
+    "",
+    "| 办理流程 | 办公室 |",
+    "|---|---|",
+    "| 等待受理 | |",
+    "",
+    "| | |",
+    "|---|---|",
+    `| ${image(photo)} | |`,
+    "| | |",
+    "",
     "| | |",
     "|---|---|",
     `| |  | | --- | | 各单位请注意：  　　第一项 [预算目录](${file})    第二项 \\| 截止日期 [不安全](javascript:alert%281%29) | |`,
@@ -103,6 +139,7 @@ test("read merged article tables and download named files from the body or attac
     "| **姓名****学位** | **部门：****职称** |",
     "| **王志刚****理学博士** | **高分子科学与工程系****教授** |",
     "| **导师****（博士生导师）** | **实验室****Materials Lab** |",
+    "| **届次：**2020年 | **（已结束）**情况 |",
     "",
     "| 语言实现 | 工具链 |",
     "|---|---|",
@@ -171,6 +208,40 @@ test("read merged article tables and download named files from the body or attac
     `[**C++ 与 VC++.net**](${origin}C++/guide)`,
     "",
     "`C++ 与 C++` 和 $x++y$",
+    "",
+    "**[1]** **FS-****无卤阻燃剂**",
+    "",
+    "**[2]** **项目主持人：****MBA****学员**    **1.**报告",
+    "",
+    "**●\u00a0申请方式：**校内报名",
+    "",
+    "**经费（50%）：**研究生资助",
+    "",
+    "研究方向**、**联系方式",
+    "",
+    `登录报考系统**（**${origin}portal**）**，进行确认。`,
+    "",
+    "**分论坛一：**西区力一楼",
+    "",
+    "2. **项目时间及时长：**2020年",
+    "",
+    "主论坛**：**东区",
+    "",
+    "**1.**主办单位领导致辞",
+    "",
+    "详见**（办公室）**通知。**书面说明：**　附表。",
+    "",
+    `[查看场地](${origin}venue)及**提示：**请查收`,
+    "",
+    `[**指定：**2020](${origin}selected)`,
+    "",
+    "编号**（123）**456",
+    "",
+    "\\*\\*例外：\\*\\*甲",
+    "",
+    "**集合：**地点**（室内）**按时",
+    "",
+    "`**标签：**等` 和 $m^{**1.**}n$",
   ].join("\n");
   const html = `<table><tr><td></td><td></td></tr><tr><td></td><td></td></tr></table>
     <table><tr><td>报考指南</td></tr></table>
@@ -189,7 +260,19 @@ test("read merged article tables and download named files from the body or attac
     <table><tr><td>图一</td><td>图二</td></tr></table>
     <table><tr><td>甲组</td><td>乙组</td><td>丙组</td></tr>
     <tr><td colspan="3">2015~2017 甲 2018~2020 乙</td></tr>
-    <tr><td colspan="3">改动前的数据</td></tr></table><script>alert(1)</script>`;
+    <tr><td colspan="3">改动前的数据</td></tr></table>
+    <table><tr><td rowspan="2"><strong>报名答疑</strong></td><td><strong>问</strong></td><td><strong>如何报名？</strong></td></tr>
+    <tr><td>答</td><td>填写申请表 <a href="${applicationUrl}">${applicationUrl}</a></td></tr><tr><td>其他事项</td><td>咨询</td><td>开放日</td></tr></table>
+    <strong><table><tr><td>归档中的版面文字</td></tr></table></strong>
+    <table><tr><td rowspan="2">报名顺序</td><td>提交材料</td><td>地点</td></tr><tr><td>等待确认</td><td><font><span>&nbsp;</span></font></td></tr></table>
+    <table><thead><tr><th>记录</th><th>进度</th></tr></thead><tbody><tr><td colspan="2">已提交</td></tr></tbody></table>
+    <table><tr><td>其余版面文字</td></tr></table>
+    <table><tr><td>旧版咨询方式</td></tr></table>
+    <table><tr><th>咨询方式</th><th>时间段</th></tr><tr><td colspan="2">无需预约</td></tr></table>
+    <table><tr><th>咨询方式</th><th>时间段</th></tr><tr><td>无需预约</td><td></td></tr></table>
+    <table><tr><th>办理流程</th><th>办公室</th></tr><tr><td rowspan="3">等待受理</td><td></td></tr></table>
+    <table><tr><td rowspan="2"><img src="${photo}"></td><td></td></tr><tr><td></td></tr></table>
+    <script>alert(1)</script>`;
   const pdf = Buffer.from(`%PDF-1.7\n${run}`);
   const otherPdf = Buffer.from(`%PDF-1.7\nother-${run}`);
   // Some archived DOCX packages have both a .doc filename and a Word 97 MIME label.
@@ -462,7 +545,61 @@ test("read merged article tables and download named files from the body or attac
     "高分子科学与工程系 教授",
     "导师（博士生导师）",
     "实验室 Materials Lab",
+    "届次：",
+    "（已结束）",
   ]);
+  await expect(adjacent.getByRole("row").last().getByRole("cell")).toHaveText([
+    "届次：2020年",
+    "（已结束）情况",
+  ]);
+  expect(detail.renderedBodyHtml).toContain(
+    "<strong>[1]</strong> <strong>FS-无卤阻燃剂</strong>",
+  );
+  expect(detail.renderedBodyHtml).toContain(
+    "<strong>[2]</strong> <strong>项目主持人：MBA 学员</strong>    <strong>1.</strong>报告",
+  );
+  expect(detail.renderedBodyHtml).toContain(
+    "<strong>●\u00a0申请方式：</strong>校内报名",
+  );
+  await expect(
+    article.getByRole("link", { name: `${origin}portal`, exact: true }),
+  ).toHaveAttribute("href", `${origin}portal`);
+  for (const [label, text] of [
+    ["经费（50%）：", "经费（50%）：研究生资助"],
+    ["、", "研究方向、联系方式"],
+    ["分论坛一：", "分论坛一：西区力一楼"],
+    ["项目时间及时长：", "项目时间及时长：2020年"],
+    ["：", "主论坛：东区"],
+    ["1.", "1.主办单位领导致辞"],
+  ]) {
+    const block = article.locator("p, li").filter({ hasText: text });
+    await expect(block).toHaveText(text);
+    await expect(block.locator("strong")).toHaveText(label);
+  }
+  expect(detail.renderedBodyHtml).toContain(
+    "详见<strong>（办公室）</strong>通知。<strong>书面说明：</strong>　附表。",
+  );
+  await expect(
+    article.getByRole("link", { name: "查看场地", exact: true }),
+  ).toHaveAttribute("href", `${origin}venue`);
+  await expect(
+    article.getByRole("link", { name: "**指定：**2020", exact: true }),
+  ).toHaveAttribute("href", `${origin}selected`);
+  await expect(
+    article.locator("strong").filter({ hasText: "提示：" }),
+  ).toHaveText("提示：");
+  await expect(
+    article.getByText("编号**（123）**456", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    article.getByText("**例外：**甲", { exact: true }),
+  ).toBeVisible();
+  expect(detail.renderedBodyHtml).toContain(
+    "**集合：<strong>地点</strong>（室内）**按时",
+  );
+  await expect(
+    article.locator("code").filter({ hasText: "**标签：**等" }),
+  ).toHaveText("**标签：**等");
   await expect(
     article.locator("strong").filter({ hasText: "研究项目：" }),
   ).toHaveText("研究项目：高分子 物理 材料。");
@@ -500,7 +637,7 @@ test("read merged article tables and download named files from the body or attac
   ).toBeVisible();
   await expect(
     article.locator('annotation[encoding="application/x-tex"]'),
-  ).toHaveText(["x****y", "x++y"]);
+  ).toHaveText(["x****y", "x++y", "m^{**1.**}n"]);
   await expect(
     article.getByText("编程示例：C++ 和 C++，VC++.net 与 SDK++。", {
       exact: true,
@@ -540,6 +677,72 @@ test("read merged article tables and download named files from the body or attac
   await expect(inconsistent.locator("[colspan]")).toHaveCount(0);
   await expect(inconsistent.locator("del")).toHaveCount(1);
   await expect(inconsistent.getByText("改动后的数据")).toBeVisible();
+  const questions = article.getByRole("table").filter({ hasText: "报名答疑" });
+  await expect(questions.getByRole("columnheader")).toHaveCount(0);
+  await expect(
+    questions.getByRole("cell", { name: "报名答疑" }),
+  ).toHaveAttribute("rowspan", "2");
+  const answers = questions.locator("tbody > tr");
+  await expect(answers).toHaveCount(3);
+  await expect(answers.nth(1).getByRole("cell")).toHaveText([
+    "答",
+    `填写申请表 ${applicationUrl}`,
+  ]);
+  const [questionColumns, answerColumns] = await answers.evaluateAll((rows) =>
+    rows
+      .slice(0, 2)
+      .map((row) =>
+        Array.from(
+          row.querySelectorAll("td"),
+          (cell) => cell.getBoundingClientRect().left,
+        ),
+      ),
+  );
+  expect(answerColumns).toEqual(questionColumns.slice(1));
+  await expect(
+    questions.getByRole("link", { name: applicationUrl }),
+  ).toHaveAttribute("href", applicationUrl);
+  expect(
+    await questions.evaluate((table) => {
+      const panel = table.closest(".publication-table");
+      return panel && panel.scrollWidth <= panel.clientWidth + 1;
+    }),
+  ).toBe(true);
+  const registrations = article
+    .getByRole("table")
+    .filter({ hasText: "报名顺序" });
+  await expect(registrations).toHaveCount(2);
+  await expect(
+    registrations.first().getByRole("cell", { name: "报名顺序" }),
+  ).toHaveAttribute("rowspan", "2");
+  await expect(
+    registrations.first().getByRole("row").last().getByRole("cell"),
+  ).toHaveText(["等待确认", ""]);
+  await expect(registrations.last().locator("[rowspan]")).toHaveCount(0);
+  await expect(
+    article.getByText("归档中的版面文字", { exact: true }),
+  ).toBeVisible();
+  const progress = article.getByRole("table").filter({ hasText: "已提交" });
+  await expect(progress.getByRole("columnheader")).toHaveText(["记录", "进度"]);
+  await expect(progress.getByRole("cell", { name: "已提交" })).toHaveAttribute(
+    "colspan",
+    "2",
+  );
+  const ambiguous = article.getByRole("table").filter({ hasText: "无需预约" });
+  await expect(ambiguous.getByRole("row").last().getByRole("cell")).toHaveText([
+    "无需预约",
+    "",
+  ]);
+  await expect(ambiguous.locator("[colspan]")).toHaveCount(0);
+  const overflow = article.getByRole("table").filter({ hasText: "等待受理" });
+  await expect(overflow.locator("[rowspan]")).toHaveCount(0);
+  const imageOnly = article
+    .getByRole("table")
+    .filter({ hasNotText: /\S/, has: page.locator("img") });
+  await expect(
+    imageOnly.getByRole("row").first().getByRole("cell"),
+  ).toHaveCount(2);
+  await expect(imageOnly.locator("[rowspan]")).toHaveCount(0);
   const clock = page.getByRole("cell", { name: "09:00–10:30" });
   await expect(clock).toBeVisible();
   expect(

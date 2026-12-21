@@ -252,6 +252,11 @@ test.describe("campus questions", () => {
     { title: "暑期实习岗位发布", days: 8 },
     { title: "东区供水便民服务及水表登记" },
     { title: power, publicationType: "notice" },
+    { title: "会议纪要", summary: "落实习惯培养方案" },
+    { title: "校园义卖报名", days: 6 },
+    { title: "往届义卖指南", days: 30 },
+    { title: "义卖照片存档", days: null },
+    { title: "东区停水旧文", days: 1600 },
   ].map(({ days = 0, ...item }, index) => ({
     sourceId: ids[0],
     publicationType: "news",
@@ -375,26 +380,33 @@ test.describe("campus questions", () => {
   });
 
   const questions: Record<string, [string, string[]][]> = {
-    "outage questions preserve campus, date and phrase ranking on both surfaces":
-      [
-        ["东区哪里要施工", ["东区道路施工安排"]],
-        ["哪里可以找实习", [internship, "暑期实习岗位发布"]],
-        ["东区停水", [water, building, supply]],
-        ["东区哪里要停水", [water, building, supply]],
-        ["东区 哪里要 停水", [water, building, supply]],
-        ["请问东区哪儿会停水？", [water, building, supply]],
-        ["最近东区哪里要停水", [building, supply]],
-        ["最近东区哪些楼宇要停水", [building]],
-        ["高新园区哪里将停电", [power]],
-        ["东区哪里要停电", []],
-        ["东区哪里不会停水", []],
-        ["东区 未收录楼宇 哪里要停水", []],
-      ],
+    "date windows and freshness apply across subjects on both surfaces": [
+      ["实习", [internship, "暑期实习岗位发布", "会议纪要"]],
+      ["最近有哪些实习", [internship, "暑期实习岗位发布"]],
+      ["最近有哪些实习通知", [internship]],
+      ["最近哪里可以找实习", [internship, "暑期实习岗位发布"]],
+      ["近7天实习", [internship]],
+      ["最近义卖", ["校园义卖报名"]],
+      ["最近 义卖", ["校园义卖报名"]],
+      ["哪里有义卖", ["校园义卖报名", "往届义卖指南", "义卖照片存档"]],
+      ["东区哪里要施工", ["东区道路施工安排"]],
+      ["哪里可以找实习", [internship, "暑期实习岗位发布"]],
+      ["东区停水", [water, building, supply, "东区停水旧文"]],
+      ["东区哪里要停水", [water, building, supply, "东区停水旧文"]],
+      ["东区 哪里要 停水", [water, building, supply, "东区停水旧文"]],
+      ["请问东区哪儿会停水？", [water, building, supply, "东区停水旧文"]],
+      ["最近东区哪里要停水", [building, supply]],
+      ["最近东区哪些楼宇要停水", [building]],
+      ["高新园区哪里将停电", [power]],
+      ["东区哪里要停电", []],
+      ["东区哪里不会停水", []],
+      ["东区 未收录楼宇 哪里要停水", []],
+    ],
     "shuttles, dates and event previews match on both search surfaces": [
       ["近7天高新校区校车通知", [shuttle]],
       [
         "高新校区的校车时刻表在哪里看？",
-        [shuttle, items[3].title, items[5].title, items[2].title],
+        [shuttle, items[3].title, items[2].title, items[5].title],
       ],
       ["最近高新校区班车时间有变化吗", [shuttle, items[2].title]],
       [
