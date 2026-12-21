@@ -462,7 +462,8 @@ test("name legacy downloads from file metadata and article labels even with remo
   const markdown = [
     `[![](${icon})](${first})[${title}](${second})`,
     `![](${icon})[查看表格](${first})`,
-    `[![](${photo})](${first})`,
+    `[![](${photo})](${first} "点击封面")`,
+    `[![招生简章封面](${origin}/cover.jpg)](${second})`,
     `[![](${icon}?preview=1)](${origin}/more)`,
     ...legacy.map(({ label, sourceUrl }) => `[${label}](${sourceUrl})`),
     `[复试通知](${origin}/fujian5.pdf)`,
@@ -558,9 +559,17 @@ test("name legacy downloads from file metadata and article labels even with remo
     title,
   );
   await expect(article.locator(`img[src="${icon}"]`)).toHaveCount(0);
-  await expect(
-    article.locator(`a[download] > img[src="${photo}"]`),
-  ).toHaveCount(1);
+  const cover = article.locator(`a[download]:has(> img[src="${photo}"])`);
+  await expect(cover).toHaveText(title);
+  await expect(cover).toHaveAccessibleName(title);
+  await expect(cover).toHaveAttribute(
+    "href",
+    `/api/publications/objects/asset/${digest(files[0].bytes)}?publication=${publicationId}`,
+  );
+  await expect(cover).toHaveAttribute("download", title);
+  const described = article.getByRole("link", { name: "招生简章封面" });
+  await expect(described).toHaveText("");
+  await expect(described.locator("img")).toHaveAttribute("alt", "招生简章封面");
   await expect(article.locator(`a[href="${origin}/more"] img`)).toHaveAttribute(
     "src",
     `${icon}?preview=1`,

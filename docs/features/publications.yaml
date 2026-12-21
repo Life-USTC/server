@@ -232,6 +232,8 @@ requirements:
       For an older article without an image registry, a verified download remains visible under its
       filename without loading a decorative editor icon from the source. Preserve ordinary links,
       photographs and the names that distinguish multiple versions of a file.
+    - When an image without alternate text is the entire label of a verified download, keep the cover
+      and show the filename in the same link. The filename must remain readable when the image cannot load.
     - The body and file list offer the same named download. The list includes file sizes and preserves explicit
       sort order, falling back to the order of first mention. Structured attribution stays visible.
     - Bare file URLs and opaque filenames use the readable label. The detail header omits summaries that
