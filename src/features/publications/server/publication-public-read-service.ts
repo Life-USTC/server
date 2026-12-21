@@ -33,7 +33,7 @@ import {
 } from "./publication-download";
 import { relatedRevisions } from "./publication-embeddings";
 import { publicationObjectKey } from "./publication-ingestion-service";
-import { publicationSearch } from "./publication-search";
+import { publicationSearch, semanticConstraints } from "./publication-search";
 import { publicationListSummary } from "./publication-summary";
 
 const PUBLIC_PUBLICATION_TYPES = ["news", "notice"] as const;
@@ -317,7 +317,6 @@ export function publicPublicationWhere(
     currentRevision: {
       is: {
         isTombstone: false,
-        // Only the discovery record carries the effective type.
         publicationType: { in: [...PUBLIC_PUBLICATION_TYPES] },
       },
     },
@@ -398,28 +397,74 @@ function visibleCandidateSql(filters: PublicationReadFilters) {
     )`;
 }
 
-type RankedFilters = PublicationReadFilters & { related?: string[] };
+type RankedFilters = PublicationReadFilters & {
+  related?: string[];
+  lexicalIds?: string[];
+};
 
+// Start both retrievals together. Transfer only immutable revision IDs.
+// For broad searches leave the full set in Postgres instead of sending an
+// unbounded array through the Worker or truncating later pages.
+const candidateLimit = 1000;
 async function withRelatedPublications<T>(
   filters: PublicationReadFilters,
   read: (filters: RankedFilters) => Promise<T>,
-  empty: (result: T) => boolean,
 ) {
-  const result = await read(filters);
-  if (!filters.query || filters.keyword || !empty(result)) return result;
-  const related = await relatedRevisions(filters.query);
-  return related?.length ? read({ ...filters, related }) : result;
+  const { query } = filters;
+  if (!query || filters.keyword || publicationCategory(query))
+    return read(filters);
+  const semantic = relatedRevisions(query);
+  if (!semantic) return read(filters);
+  const [rows, related] = await Promise.all([
+    prisma.$queryRaw<{ id: string }[]>`
+      SELECT p."currentRevisionId" AS id FROM "Publication" p
+      JOIN "PublicationSource" s ON s.id=p."sourceId"
+      WHERE ${visibleCandidateSql(filters)} AND ${publicationSearch(filters).condition}
+      LIMIT ${candidateLimit + 1}`,
+    semantic,
+  ]);
+  const lexicalIds =
+    rows.length > candidateLimit ? undefined : rows.map((row) => row.id);
+  return read({
+    ...filters,
+    lexicalIds,
+    related: related?.length ? related : undefined,
+  });
 }
 
-// Rank a reprint group by its best match, keeping the university copy as
-// its representative. Apply the offset after both visibility and folding.
+// Rank each visible revision once per retrieval method. Reciprocal rank
+// fusion uses positions, so SQL tiers and cosine scores need no calibration.
+// Keep the full lexical tail for pagination. Re-read both sets in the same
+// database snapshot before selecting a representative for each reprint.
 function publicationMatches(filters: RankedFilters, candidates = Prisma.empty) {
-  const search = filters.related
-    ? {
-        condition: Prisma.sql`p."currentRevisionId" = ANY(${filters.related}::text[])`,
-        score: Prisma.sql`-array_position(${filters.related}::text[], p."currentRevisionId")`,
-      }
-    : publicationSearch(filters);
+  const search = publicationSearch(filters);
+  const fields = Prisma.sql`p.id, p."normalizedTitle", p."publishedDateShanghai", p."publishedAt", p."lastSeenAt",
+        (s."organizationLevel"::text = ${PUBLICATION_SOURCE_UNIVERSITY_LEVEL}) AS "isUniversity"`;
+  const from = Prisma.sql`FROM "Publication" p
+      JOIN "PublicationSource" s ON s.id = p."sourceId"
+      WHERE ${visibleCandidateSql(filters)}`;
+  const condition = filters.lexicalIds
+    ? Prisma.sql`p."currentRevisionId"=ANY(${filters.lexicalIds}::text[])`
+    : search.condition;
+  const lexical = Prisma.sql`SELECT ${fields}, ${search.score} AS score
+        ${from} AND ${condition} ${candidates}`;
+  const filtered = filters.related
+    ? Prisma.sql`
+    lexical AS (${lexical}),
+    ranks AS (
+      SELECT id, row_number() OVER (ORDER BY score DESC, "publishedAt" DESC NULLS LAST, "lastSeenAt" DESC, id) AS position
+      FROM lexical
+      UNION ALL
+      SELECT p.id, row_number() OVER (ORDER BY array_position(${filters.related}::text[],p."currentRevisionId")) AS position
+      ${from} AND p."currentRevisionId"=ANY(${filters.related}::text[])
+        ${semanticConstraints(filters)}
+    ), fused AS (
+      SELECT id, sum(1.0::float8/(60+position)) AS score FROM ranks GROUP BY id
+    ), filtered AS (
+      SELECT ${fields}, f.score FROM fused f JOIN "Publication" p ON p.id=f.id
+      JOIN "PublicationSource" s ON s.id=p."sourceId"
+    )`
+    : Prisma.sql`filtered AS (${lexical})`;
   // The stored title is already normalized. Group by exact bytes to avoid
   // locale sorting the entire archive. The full window lets the winning
   // copy include later reprints in both its count and its best score.
@@ -440,14 +485,7 @@ function publicationMatches(filters: RankedFilters, candidates = Prisma.empty) {
       ) ranked
       WHERE choice = 1`
     : Prisma.sql`SELECT id, "publishedAt", "lastSeenAt", 1::bigint AS "groupSize", score AS relevance FROM filtered`;
-  return Prisma.sql`WITH filtered AS (
-      SELECT p.id, p."normalizedTitle", p."publishedDateShanghai", p."publishedAt", p."lastSeenAt",
-        (s."organizationLevel"::text = ${PUBLICATION_SOURCE_UNIVERSITY_LEVEL}) AS "isUniversity",
-        ${search.score} AS score
-      FROM "Publication" p
-      JOIN "PublicationSource" s ON s.id = p."sourceId"
-      WHERE ${visibleCandidateSql(filters)} AND ${search.condition} ${candidates}
-    ), matches AS (${matches})`;
+  return Prisma.sql`WITH ${filtered}, matches AS (${matches})`;
 }
 
 const matchOrder = Prisma.sql`m.relevance DESC, m."publishedAt" DESC NULLS LAST, m."lastSeenAt" DESC, m.id ASC`;
@@ -476,10 +514,8 @@ export async function searchPublicationHeadlines(query: string, limit: number) {
     const recent = await queryHeadlines({ type }, limit, since);
     if (recent.length === limit && recent.at(-1)?.publishedAt) return recent;
   }
-  return withRelatedPublications(
-    { query },
-    (filters) => queryHeadlines(filters, limit),
-    (rows) => !rows.length,
+  return withRelatedPublications({ query }, (filters) =>
+    queryHeadlines(filters, limit),
   );
 }
 
@@ -697,15 +733,12 @@ export async function listPublicationPreviews(
         updatedAtSource: Date | null;
       }
   );
-  const rows = await withRelatedPublications(
-    filters,
-    (ranked) =>
-      observeDatabaseOperation("publications.web_page", () =>
-        prisma.$queryRaw<Row[]>(
-          publicationPageQuery(ranked, pagination, "preview"),
-        ),
+  const rows = await withRelatedPublications(filters, (ranked) =>
+    observeDatabaseOperation("publications.web_page", () =>
+      prisma.$queryRaw<Row[]>(
+        publicationPageQuery(ranked, pagination, "preview"),
       ),
-    (rows) => Number(rows[0].total) === 0,
+    ),
   );
   const data = rows.flatMap((row) => {
     if (row.id === null) return [];
@@ -747,17 +780,14 @@ async function queryPublicationPage(
     | (SummaryRow & { groupSize: bigint })
     | { publicationId: null }
   );
-  const rows = await withRelatedPublications(
-    filters,
-    (ranked) =>
-      observeDatabaseOperation(
-        filters.fold ? "publications.folded_page" : "publications.page",
-        () =>
-          prisma.$queryRaw<PageRow[]>(
-            publicationPageQuery(ranked, pagination, "summary"),
-          ),
-      ),
-    (rows) => Number(rows[0].total) === 0,
+  const rows = await withRelatedPublications(filters, (ranked) =>
+    observeDatabaseOperation(
+      filters.fold ? "publications.folded_page" : "publications.page",
+      () =>
+        prisma.$queryRaw<PageRow[]>(
+          publicationPageQuery(ranked, pagination, "summary"),
+        ),
+    ),
   );
   const data = rows.flatMap((row) => {
     if (row.publicationId === null) return [];

@@ -6,8 +6,8 @@ import { SEARCH_TERM_LIMIT } from "@/lib/query-filter-helpers";
 import {
   type NoticeTopic,
   normalizeNoticeText,
-  noticeTopicAliases,
   noticeTopics,
+  publicationTopicNames,
 } from "./notice-topics";
 
 export type PublicationPeriod =
@@ -73,17 +73,10 @@ const periods = new Map<string, PublicationPeriod>([
 
 const subjects = new Map<string, NoticeTopic>([
   ...noticeTopics.map((topic) => [topic, topic] as const),
-  ...noticeTopicAliases,
-  ["通勤车", "校车"],
-  ["摆渡车", "校车"],
+  ...publicationTopicNames,
   ["校园班车", "校车"],
   ["高新", "高新校区"],
-  ["太湖路园区", "太湖路校区"],
   ["本科", "本科生"],
-  ["硕士生", "研究生"],
-  ["博士生", "研究生"],
-  ["校园无线网", "校园网"],
-  ["宿舍", "住宿"],
   ["shuttle", "校车"],
   ["shuttles", "校车"],
   ["gaoxin", "高新校区"],
@@ -371,6 +364,53 @@ const englishPhrase = new RegExp(
   "gu",
 );
 
+// Stop words apply only at word boundaries in questions. Keep adjacent
+// content together so an unfamiliar name remains a required phrase.
+const questionWords = new Set([
+  "哪里",
+  "哪儿",
+  "何处",
+  "在哪",
+  "哪些",
+  "如何",
+  "怎么",
+  "怎样",
+]);
+const connectors = new Set([
+  "将",
+  "将要",
+  "将会",
+  "要",
+  "会",
+  "能",
+  "可以",
+  "找",
+  "有",
+  "的",
+  "在",
+  "才能",
+]);
+const segmenter = new Intl.Segmenter("zh", { granularity: "word" });
+
+function questionKeywords(text: string) {
+  if (/[不没无非]|排除|除了/u.test(text) || readWord(text)) return;
+  const terms: string[] = [];
+  let question = false;
+  let term = "";
+  for (const { segment } of segmenter.segment(text)) {
+    const marker = questionWords.has(segment);
+    if (marker) question = true;
+    if (marker || connectors.has(segment) || !segment.trim()) {
+      if (term) terms.push(term);
+      term = "";
+    } else term += segment;
+  }
+  if (term) terms.push(term);
+  if (!question || terms.join("").length < 2) return;
+  const phrase = terms.join("");
+  return readWord(phrase) ? phrase : terms.join(" ");
+}
+
 /** Understand bounded campus questions without dropping unfamiliar names,
  * year numbers, negation or other user-supplied terms. */
 export function publicationQuery(
@@ -378,16 +418,9 @@ export function publicationQuery(
   explicitType?: PublicationQuery["type"],
 ): PublicationQuery | undefined {
   const text = searchQuestionText(query);
-  // Keep location questions on the same topic and exact-phrase path as
-  // 东区停水. Never strip a location word from an unfamiliar name or URL.
-  const compact = text.replace(
-    /\s*(?:哪里|哪儿|哪些地方|哪些区域|哪些楼宇?)(?:\s*(?:将要|将会|会|要|将))?\s*(?=停[水电](?:通知|公告|通告)?(?:呢|吗|呀)?$)/u,
-    "",
-  );
-  const matchingPhrase =
-    compact !== text && readWord(normalizeNoticeText(compact))
-      ? compact
-      : undefined;
+  const matchingPhrase = eventQuestion(text, false)
+    ? undefined
+    : questionKeywords(text);
   const normalized = normalizeNoticeText(matchingPhrase ?? text);
   if (!publicSearchTerms(query).length || !publicSearchTerms(normalized).length)
     return;
@@ -477,6 +510,8 @@ export function publicationQuery(
   if (parsed.focus && !parsed.type && (parsed.topics.length || framed))
     parsed.type = "notice";
   if (!parsed.topics.length && !framed && !parsed.type) {
+    if (matchingPhrase)
+      return { topics: [], text: matchingPhrase, matchingPhrase };
     if (text === query) return;
     return { topics: [], text };
   }

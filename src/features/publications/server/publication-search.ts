@@ -48,9 +48,6 @@ function termMatch(word: string, aliases: string[], eventName?: string) {
   }
   // Preserve case in expanded acronyms so 人工智能 cannot match “Air”.
   const patterns = [word, ...aliases].map((term) => `%${term}%`);
-  // Invitations use both names, sometimes in different fields.
-  if (eventName === "实习岗位对接会" && word === eventName)
-    patterns.push("%实习岗位供需对接会%");
   const test = Prisma.sql`${matchOperator(word)} ANY(${patterns}::text[])`;
   const inTitle = Prisma.sql`p.title ${test}`;
   return {
@@ -250,4 +247,34 @@ export function publicationSearch(filters: PublicationReadFilters) {
         WHEN p.summary ${matchOperator(query)} ${phrase} THEN 2
         WHEN ${title} THEN 1 ELSE 0 END`,
   };
+}
+
+// Semantic candidates may use different wording. Keep named and temporal
+// constraints and the campus/audience the reader actually requested.
+export function semanticConstraints(filters: PublicationReadFilters) {
+  const parsed = filters.query && publicationQuery(filters.query, filters.type);
+  if (!parsed) return Prisma.empty;
+  const required: Prisma.Sql[] = [];
+  if (parsed.type && !filters.type)
+    required.push(
+      Prisma.sql`p."publicationType"=${parsed.type}::"PublicationType"`,
+    );
+  if (parsed.period) required.push(periodFilter(parsed.period));
+  const qualifiers = parsed.topics.filter(
+    (t) => t.endsWith("校区") || t.endsWith("生"),
+  );
+  if (qualifiers.length)
+    required.push(Prisma.sql`EXISTS (SELECT 1 FROM "PublicationAnalysis" a
+      WHERE a."revisionId"=p."currentRevisionId" AND a.topics @> ${qualifiers}::text[])`);
+  if (parsed.award || parsed.eventName || parsed.focus)
+    return Prisma.sql`AND (${publicationSearch(filters).condition})`;
+  if (parsed.text && !parsed.matchingPhrase)
+    required.push(
+      ...publicSearchTerms(parsed.text).map(
+        ({ word, aliases }) => termMatch(word, aliases).either,
+      ),
+    );
+  return required.length
+    ? Prisma.sql`AND ${Prisma.join(required, " AND ")}`
+    : Prisma.empty;
 }
