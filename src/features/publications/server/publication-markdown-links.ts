@@ -1,0 +1,104 @@
+import type { Link, Root, Text } from "mdast";
+import type { Plugin } from "unified";
+import { visit } from "unist-util-visit";
+
+// GFM can consume a closing parenthesis and the following sentence as part
+// of an unmarked URL. A Chinese filename or query may itself use punctuation.
+const boundary = /[。），；、](?=$|[\p{Script=Han}。，；、：！？“”《（—,→*-])/u;
+
+function destination(text: string) {
+  const split = text.search(boundary);
+  if (split < 0) return text;
+  const prefix = text.slice(0, split);
+  const rest = text.slice(split);
+  if (
+    !/^[!-~]+$/.test(prefix) ||
+    (rest.length > 1 && !rest.startsWith("）") && /[?#]/.test(prefix)) ||
+    // An ideographic stop can also be the separator in a Unicode hostname.
+    (rest.startsWith("。") &&
+      /^https?:\/\/[^/]+$/i.test(prefix) &&
+      /^。[^。，；！？/]+\//.test(rest)) ||
+    /^[。），；、][^。！？；，、/]*\.\w+(?:$|[?#])/.test(rest)
+  )
+    return text;
+  return prefix;
+}
+
+// Two parenthesized addresses can arrive as a single link. Restore a second
+// complete address only at a clear delimiter. Never parse the prose as markup.
+function followingText(value: string) {
+  const nodes: (Text | Link)[] = [];
+  let start = 0;
+  for (const match of value.matchAll(
+    /(?<=[（：，；、。])https?:\/\/[\w./~%?&=:#-]+(?=$|[。），；、])/gi,
+  )) {
+    const url = match[0];
+    if (!URL.canParse(url)) continue;
+    nodes.push({ type: "text", value: value.slice(start, match.index) });
+    nodes.push({ type: "link", url, children: [{ type: "text", value: url }] });
+    start = match.index + url.length;
+  }
+  if (start < value.length)
+    nodes.push({ type: "text", value: value.slice(start) });
+  return nodes;
+}
+
+export const remarkPublicationLinks: Plugin<[], Root> = () => (tree, file) => {
+  const source = String(file.value);
+  visit(tree, "link", (link, index, parent) => {
+    const [label] = link.children;
+    if (
+      !parent ||
+      index === undefined ||
+      link.children.length !== 1 ||
+      label?.type !== "text" ||
+      label.value !== link.url ||
+      !/^https?:\/\//i.test(link.url) ||
+      /\\(?!_)/.test(link.url)
+    )
+      return;
+
+    // Only a bare autolink occupies the exact source span of its URL.
+    // Explicit links, including angle brackets, carry their own destinations.
+    const start = link.position?.start.offset;
+    const end = link.position?.end.offset;
+    if (
+      start === undefined ||
+      end === undefined ||
+      source.slice(start, end) !== link.url
+    )
+      return;
+
+    // Unlike normal text, GFM autolinks retain markdownify's escape before
+    // literal underscores. Remove it before matching a verified attachment.
+    const text = link.url.replaceAll("\\_", "_");
+    const prefix = destination(text);
+    // A closing bold marker can be swallowed with the punctuation. Require
+    // matching, unescaped markers immediately on both sides of the address.
+    const previous = parent.children[index - 1];
+    const stars = prefix.match(/(?<!\*)\*{2}(?:\*{2})?$/)?.[0];
+    const bold =
+      stars &&
+      previous?.type === "text" &&
+      previous.value.endsWith(stars) &&
+      source.slice(start - stars.length, start) === stars &&
+      !["*", "\\"].includes(source[start - stars.length - 1]);
+    const target = bold ? prefix.slice(0, -stars.length) : prefix;
+    if (target === link.url) return;
+    const parsed = URL.parse(target);
+    if (!parsed || parsed.username || parsed.password) return;
+    link.url = target;
+    label.value = target;
+    if (bold) {
+      previous.value = previous.value.slice(0, -stars.length);
+      parent.children.splice(index, 1, { type: "strong", children: [link] });
+    }
+    if (prefix.length < text.length) {
+      parent.children.splice(
+        index + 1,
+        0,
+        ...followingText(text.slice(prefix.length)),
+      );
+    }
+  });
+};
