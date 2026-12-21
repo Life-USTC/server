@@ -13,6 +13,11 @@ import {
   searchSectionsForGlobal,
   searchTeachersForGlobal,
 } from "@/features/search/server/global-search-catalog-queries";
+import {
+  searchRooms,
+  searchYoungEvents,
+  searchYoungOrganizers,
+} from "@/features/search/server/global-search-directories";
 import { searchLinksForGlobal } from "@/features/search/server/global-search-link-queries";
 import type {
   GlobalSearchResponse,
@@ -179,8 +184,39 @@ function searchLinkGroups(
   return items.length > 0 ? [{ type: "links", items }] : [];
 }
 
+function directoryHref(
+  type: GlobalSearchResultGroupType,
+  query: string,
+  subject: string,
+) {
+  switch (type) {
+    case "sections":
+    case "teachers":
+    case "courses":
+    case "links":
+      return `/catalog/${type}?${new URLSearchParams({ search: subject })}`;
+    case "rooms":
+    case "youngEvents":
+    case "youngOrganizers": {
+      const paths = {
+        rooms: "rooms",
+        youngEvents: "young-events",
+        youngOrganizers: "young-organizers",
+      };
+      return `/catalog/${paths[type]}?${new URLSearchParams({ search: query })}`;
+    }
+    case "publications":
+      return publicationListHref({ query, fold: true });
+    case "homeworks":
+    case "todos":
+      return undefined;
+  }
+}
+
 function orderSearchGroups(
   groups: GlobalSearchResultGroup[],
+  query: string,
+  subject: string,
   publicationsFirst: boolean,
 ): GlobalSearchResultGroup[] {
   const itemsByType = new Map<
@@ -200,8 +236,10 @@ function orderSearchGroups(
       ]
     : GLOBAL_SEARCH_GROUP_ORDER;
   return order.flatMap((type) => {
-    const items = itemsByType.get(type) ?? [];
-    return items.length > 0 ? [{ type, items }] : [];
+    const items = itemsByType.get(type);
+    if (!items?.length) return [];
+    const viewAllHref = directoryHref(type, query, subject);
+    return [{ type, items, ...(viewAllHref && { viewAllHref }) }];
   });
 }
 
@@ -377,17 +415,35 @@ export async function searchGlobally(input: {
         return [];
       })
     : Promise.resolve([]);
-  const [catalogGroups, workspaceGroups, publicationGroups] = await Promise.all(
-    [
-      catalogGroupsPromise,
-      workspaceGroupsPromise,
-      runCloudflareTraceSpan(
-        "search.publications",
-        { "search.scope": "publications" },
-        () => searchPublicationGroups(query, input.locale, limit),
-      ),
-    ],
-  );
+  const [
+    catalogGroups,
+    workspaceGroups,
+    events,
+    organizers,
+    rooms,
+    publicationGroups,
+  ] = await Promise.all([
+    catalogGroupsPromise,
+    workspaceGroupsPromise,
+    runCloudflareTraceSpan(
+      "search.young-events",
+      { "search.scope": "young-events" },
+      () => searchYoungEvents(query, input.locale, limit),
+    ),
+    runCloudflareTraceSpan(
+      "search.young-organizers",
+      { "search.scope": "young-organizers" },
+      () => searchYoungOrganizers(query, input.locale, limit),
+    ),
+    runCloudflareTraceSpan("search.rooms", { "search.scope": "rooms" }, () =>
+      searchRooms(query, input.locale, limit),
+    ),
+    runCloudflareTraceSpan(
+      "search.publications",
+      { "search.scope": "publications" },
+      () => searchPublicationGroups(query, input.locale, limit),
+    ),
+  ]);
   const linkGroups = searchLinkGroups(subject, input.locale, limit);
   const parsed = publicationQuery(query);
 
@@ -396,10 +452,15 @@ export async function searchGlobally(input: {
     groups: orderSearchGroups(
       [
         ...catalogGroups,
+        events,
+        organizers,
+        rooms,
         ...linkGroups,
         ...publicationGroups,
         ...workspaceGroups,
       ],
+      query,
+      subject,
       Boolean(parsed?.topics.length || parsed?.type),
     ),
   };

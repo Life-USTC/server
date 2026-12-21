@@ -40,7 +40,7 @@ const placeholder = $derived(
       aria-activedescendant={search.active ? search.itemId(search.active) : undefined}
       aria-autocomplete="list"
       aria-busy={search.phase === "searching"}
-      aria-controls={search.phase === "ready" ? `${search.scopeId}-listbox` : undefined}
+      aria-controls={search.phase === "ready" ? search.groups.map((group) => `${search.scopeId}-listbox-${group.type}`).join(" ") : undefined}
       aria-expanded={search.phase === "ready"}
       autocomplete="off"
       oncompositionend={(event) => search.update(event.currentTarget.value, "input")}

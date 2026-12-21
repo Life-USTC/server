@@ -12,13 +12,17 @@ export type GlobalSearchResultGroupType =
   | "homeworks"
   | "links"
   | "publications"
+  | "rooms"
   | "sections"
   | "teachers"
-  | "todos";
+  | "todos"
+  | "youngEvents"
+  | "youngOrganizers";
 
 export type GlobalSearchResultGroup = {
   items: GlobalSearchResultItem[];
   type: GlobalSearchResultGroupType;
+  viewAllHref?: string;
 };
 
 export type GlobalSearchResponse = {
@@ -30,6 +34,9 @@ export const GLOBAL_SEARCH_GROUP_ORDER: GlobalSearchResultGroupType[] = [
   "sections",
   "teachers",
   "courses",
+  "youngEvents",
+  "youngOrganizers",
+  "rooms",
   "links",
   "publications",
   "homeworks",

@@ -147,6 +147,7 @@ test("campus questions use the same current, dated and folded evidence on both s
       expect(response.query).toBe(question);
       expect(response.groups[0]).toEqual({
         type: "publications",
+        viewAllHref: from,
         items: [
           {
             id: `publication:${data[0].id}`,

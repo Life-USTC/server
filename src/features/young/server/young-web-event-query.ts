@@ -80,6 +80,47 @@ export async function readWebEventContext(
   );
 }
 
+export const youngStatusSelect = {
+  youngId: true,
+  category: true,
+  categoryCode: true,
+  seriesParentYoungId: true,
+  status: true,
+  activityStatusCode: true,
+  signupStatusCode: true,
+  requiresSignup: true,
+  isActive: true,
+  sourceMissing: true,
+  startAt: true,
+  endAt: true,
+  applyStartAt: true,
+  applyEndAt: true,
+} as const;
+
+type YoungStatusRow = Prisma.YoungEventGetPayload<{
+  select: typeof youngStatusSelect;
+}>;
+
+/** Use the same time, category and notice facts for status filters and search. */
+export async function withYoungStatusFacts<T extends YoungStatusRow>(
+  db: Prisma.TransactionClient,
+  rows: T[],
+) {
+  const notices = await readWebEventContext(
+    db,
+    rows.filter((row) => youngCreditPhase(row)?.inNotice),
+  );
+  return rows.map(({ startAt, endAt, applyStartAt, applyEndAt, ...row }) => ({
+    ...row,
+    category: youngWebCategory(row),
+    startAt: startAt?.toISOString() ?? null,
+    endAt: endAt?.toISOString() ?? null,
+    applyStartAt: applyStartAt?.toISOString() ?? null,
+    applyEndAt: applyEndAt?.toISOString() ?? null,
+    noticeEndAt: notices?.get(row.youngId)?.noticeEndAt ?? null,
+  }));
+}
+
 export type YoungStatusFilter = {
   locale: AppLocale;
   copy: YoungListPageCopy["youngEvents"];
@@ -150,37 +191,9 @@ export async function readYoungStatusPage(
         orderBy: dateOrderBy,
         skip: offset,
         take: batch,
-        select: {
-          youngId: true,
-          category: true,
-          categoryCode: true,
-          seriesParentYoungId: true,
-          status: true,
-          activityStatusCode: true,
-          signupStatusCode: true,
-          requiresSignup: true,
-          isActive: true,
-          sourceMissing: true,
-          startAt: true,
-          endAt: true,
-          applyStartAt: true,
-          applyEndAt: true,
-        },
+        select: youngStatusSelect,
       });
-      const notices = await readWebEventContext(
-        db,
-        rows.filter((row) => youngCreditPhase(row)?.inNotice),
-      );
-      for (const row of rows) {
-        const event = {
-          ...row,
-          category: youngWebCategory(row),
-          startAt: row.startAt?.toISOString() ?? null,
-          endAt: row.endAt?.toISOString() ?? null,
-          applyStartAt: row.applyStartAt?.toISOString() ?? null,
-          applyEndAt: row.applyEndAt?.toISOString() ?? null,
-          noticeEndAt: notices?.get(row.youngId)?.noticeEndAt,
-        };
+      for (const event of await withYoungStatusFacts(db, rows)) {
         // A skipped or currently excluded row can also enter the next page.
         deadline = Math.min(deadline, nextYoungEventChange(event, now));
         if (!matcher.matches(youngEventStatus(event, now, copy).label))
@@ -189,7 +202,7 @@ export async function readYoungStatusPage(
           skip--;
           continue;
         }
-        ids.push(row.youngId);
+        ids.push(event.youngId);
         if (ids.length === take) break;
       }
       if (rows.length < batch) break;

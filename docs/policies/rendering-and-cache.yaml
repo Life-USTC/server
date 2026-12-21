@@ -537,18 +537,22 @@ requirements:
 - id: rendering-and-cache.global-search-freshness
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Global search shares only public catalog groups, keyed by post-import generation, locale, normalized query
-    and limit. Every runtime tier expires those groups at five minutes; private todos and subscribed homework
-    are read on every request for the current owner and are never serialized into shared caches. Public REST
-    responses separately allow 120 seconds fresh and 300 seconds stale-while-revalidate with the catalog tag.
+  rule: Academic search groups use the post-import generation, locale, normalized query and limit.
+    Each runtime tier expires these groups after five minutes. Second Classroom and room matches use
+    the public facts of their own directories. Project activity and signup labels at request time
+    and cap shared response freshness at the next status change. Read private todos and subscribed
+    homework on every request for the current owner and keep them out of shared caches. Public search
+    responses carry the catalog tag and allow at most 120 seconds of shared freshness.
   acceptance:
     given: Restricted-role search services use a real isolated catalog, two owners with distinct todos and
       subscribed homework, the production cache machinery and controlled external colo/KV stores.
     when: Reads reuse memory, colo and KV, committed public/private rows change, the clock reaches five minutes,
       and a subsequent static import revision changes.
     then:
-    - Public groups retain their original values through 299999 milliseconds in every tier, then refresh at
-      300000 milliseconds even with unchanged revision; a changed revision refreshes immediately.
+    - Academic groups retain their original values through 299999 milliseconds in every tier, then refresh
+      at 300000 milliseconds even with unchanged revision. A changed revision refreshes them immediately.
+    - Reusing public activity facts across a signup boundary produces the current signup label.
+      Matching organizers use the directory's public names and signup list counts for that import.
     - Locale and limit select separate results; anonymous reads omit private groups and owner reads reflect
       changed todo/homework content and removed subscriptions immediately without leaking private IDs into KV.
     - The actual public REST route omits private groups and declares its exact independent browser/CDN lifetime

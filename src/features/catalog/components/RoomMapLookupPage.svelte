@@ -1,5 +1,6 @@
 <script lang="ts">
 import MapIcon from "@lucide/svelte/icons/map";
+import XIcon from "@lucide/svelte/icons/x";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import DirectoryTabs from "#lib/components/DirectoryTabs.svelte";
@@ -10,6 +11,7 @@ import { Button } from "#lib/components/ui/button/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
 import { Input } from "#lib/components/ui/input/index.js";
 import { modelIcons } from "#lib/model-icons.js";
+import { CATALOG_SEARCH_MAX_LENGTH } from "@/features/catalog/lib/catalog-list-query";
 import {
   CAMPUS_MAP_LINK,
   CLASSROOM_AVAILABILITY_LINK,
@@ -19,10 +21,17 @@ import {
   localizeCatalogLink,
 } from "@/features/catalog-links/lib/catalog-links";
 import RoomMapPreview from "@/features/rooms/components/RoomMapPreview.svelte";
-import type {
-  RoomMapBuilding,
-  RoomMapCopy,
-  RoomMapResult,
+import {
+  ROOM_CODE_MAX_LENGTH,
+  roomCodeFromLocation,
+  roomHref,
+} from "@/features/rooms/lib/room-code";
+import {
+  type RoomMapBuilding,
+  type RoomMapCopy,
+  type RoomMapMatch,
+  type RoomMapResult,
+  roomMatchDescription,
 } from "@/features/rooms/lib/room-map-types";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
@@ -31,11 +40,19 @@ import { goto } from "$app/navigation";
 let {
   copy,
   buildings = [],
+  search,
+  matches,
   initialRoom = "",
   initialMap,
   locale = DEFAULT_LOCALE,
 }: {
-  copy: RoomMapCopy;
+  copy: RoomMapCopy & {
+    filterLabel: string;
+    noMatches: string;
+    clearSearch: string;
+  };
+  search: string;
+  matches: RoomMapMatch[];
   buildings?: RoomMapBuilding[];
   initialRoom?: string;
   initialMap: RoomMapResult | null;
@@ -45,6 +62,9 @@ const roomShortcuts = [CLASSROOM_AVAILABILITY_LINK, CAMPUS_MAP_LINK];
 const rawRoom = $derived(initialRoom.trim());
 const selectedRoom = $derived(initialMap?.code ?? "");
 const invalid = $derived(Boolean(rawRoom && !initialMap));
+const query = $derived(rawRoom || search);
+const fieldName = $derived(rawRoom ? "room" : "search");
+const fieldLabel = $derived(rawRoom ? copy.searchLabel : copy.filterLabel);
 const campuses = $derived([
   ...new Set(
     buildings.map((building) => building.campus ?? copy.unknownCampus),
@@ -69,14 +89,11 @@ let openedBuilding = $derived(
 );
 let openedFloor = $derived(selection.floors ?? []);
 
-function roomHref(code: string) {
-  return `/catalog/rooms/${encodeURIComponent(code.trim())}`;
-}
 function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
   event.preventDefault();
   const fields = new FormData(event.currentTarget);
-  const room = String(fields.get("room") ?? "").trim();
-  if (room === rawRoom) {
+  const value = String(fields.get(fieldName) ?? "").trim();
+  if (value === query) {
     void goto(window.location.href, {
       invalidateAll: true,
       replaceState: true,
@@ -84,8 +101,17 @@ function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
     });
     return;
   }
+  const code = roomCodeFromLocation(value);
+  const exact =
+    code &&
+    buildings.some(({ floors }) =>
+      floors.some(({ codes }) => codes.includes(code)),
+    );
+  const key = exact ? "room" : fieldName;
   void goto(
-    room ? `/catalog/rooms?${new URLSearchParams({ room })}` : "/catalog/rooms",
+    value
+      ? `/catalog/rooms?${new URLSearchParams({ [key]: value })}`
+      : "/catalog/rooms",
     { reset: false },
   );
 }
@@ -124,20 +150,20 @@ function floorLabel(floor: string) {
     <form
       method="GET"
       action="/catalog/rooms"
-      aria-label={copy.searchLabel}
+      aria-label={fieldLabel}
       class="flex flex-wrap items-end gap-2"
       onsubmit={submit}
     >
       <Field.Field class="min-w-0 flex-1 basis-40">
-        <Field.FieldLabel for="room-map-code">{copy.searchLabel}</Field.FieldLabel>
-        {#key rawRoom}
+        <Field.FieldLabel for="room-map-code">{fieldLabel}</Field.FieldLabel>
+        {#key query}
           <Input
             id="room-map-code"
-            name="room"
+            name={fieldName}
             type="search"
-            value={rawRoom}
+            value={query}
             placeholder={copy.placeholder}
-            maxlength={64}
+            maxlength={rawRoom ? ROOM_CODE_MAX_LENGTH : CATALOG_SEARCH_MAX_LENGTH}
             aria-invalid={invalid || undefined}
             aria-describedby={invalid ? "room-map-error" : undefined}
             autocomplete="off"
@@ -148,10 +174,49 @@ function floorLabel(floor: string) {
       <Button type="submit" class={toolbarControlClass} icon={MapIcon}>
         {copy.submit}
       </Button>
+      {#if search}
+        <Button
+          href="/catalog/rooms" variant="ghost" icon={XIcon} size="icon"
+          aria-label={copy.clearSearch} title={copy.clearSearch}
+        />
+      {/if}
     </form>
   {/snippet}
 
-  {#if initialMap}
+  {#if search}
+    {#if matches.length}
+      <section class="grid min-w-0 gap-3">
+        <h2 class="section-heading">{roomCountLabel(matches.length)}</h2>
+        <ul class="grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+          {#each matches as room (room.code)}
+            <li class="flex min-w-0 items-center gap-1">
+              <a
+                href={roomHref(room.code)}
+                class="flex min-w-0 flex-1 items-center gap-3 rounded-md p-2 hover:bg-muted"
+              >
+                <modelIcons.room class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span class="grid min-w-0 gap-0.5 [overflow-wrap:anywhere]">
+                  <span class="font-medium">{room.code}</span>
+                  <span class="text-sm text-muted-foreground">
+                    {roomMatchDescription(room, copy.floorName)}
+                  </span>
+                </span>
+              </a>
+              <SaveButton type="room" id={room.code} name={room.code} compact />
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {:else}
+      <CollectionEmpty title={copy.noMatches} variant="filter-clear">
+        {#if roomCodeFromLocation(search)}
+          <Button href={roomHref(search)} variant="outline" icon={MapIcon}>
+            {copy.submit} {search}
+          </Button>
+        {/if}
+      </CollectionEmpty>
+    {/if}
+  {:else if initialMap}
     {#key rawRoom}
       <RoomMapPreview
         {locale}
@@ -185,7 +250,7 @@ function floorLabel(floor: string) {
     </CollectionEmpty>
   {/if}
 
-  {#if buildings.length > 0}
+  {#if !search && buildings.length > 0}
     <section class="grid gap-3">
       <div class="grid gap-1">
         <h2 class="section-heading">{copy.browseTitle}</h2>

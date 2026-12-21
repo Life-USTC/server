@@ -183,7 +183,15 @@ export function youngEventStatus(
       canRegister && event.applyEndAt
         ? { label: copy.signupDeadline, at: event.applyEndAt }
         : next;
-    return { label, token, canRegister, milestone };
+    const signupLabel =
+      event.sourceMissing || ended || credit
+        ? null
+        : signup
+          ? copy[signup]
+          : event.requiresSignup === false
+            ? copy.signupNotRequired
+            : null;
+    return { label, token, canRegister, milestone, signupLabel };
   }
 
   if (event.sourceMissing) return badge(copy.workspace.sourceMissing);

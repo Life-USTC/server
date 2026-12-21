@@ -86,6 +86,24 @@ requirements:
     then:
     - The empty guidance remains visible until a sample is chosen.
     - Choosing a sample loads that room’s map preview.
+- id: room-map.directory-search
+  category: behavior
+  rule: The public room directory and global search share the marked room list. Search by normalized
+    room code, room name or building. Use catalog names only for identities linked to marked rooms.
+    The search parameter filters the list. A nonempty room parameter keeps the shared inline lookup.
+  surfaces:
+  - web
+  - rest
+  acceptance:
+    given: A building has several marked rooms, a room has a localized catalog name and a broader
+      floor rule covers other codes.
+    when: A visitor enters a fullwidth or partial code, a name or a building and room number,
+      then reloads the filtered directory and clears the search.
+    then:
+    - An exact code leads prefix and substring matches. Each marked room appears once and links to
+      its own map with the building and floor shown. Floor rules alone cannot create a result.
+    - The filtered directory preserves the query on reload, omits samples and unrelated rooms and
+      offers a clear action even when nothing matches. Clearing restores browsing and samples.
 - id: room-map.url-navigation
   category: behavior
   rule: The selected room has a dedicated /catalog/rooms/[code] URL. Existing directory query links retain their inline lookup. Search and room links
