@@ -130,6 +130,16 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
     await expect(main.getByRole("textbox", { name: "通知关键词" })).toHaveValue(
       "国家奖学金",
     );
+    const event = "高新校区的科技活动周邀请函";
+    await page.goto(`/search?q=${encodeURIComponent(event)}`);
+    await main.getByRole("link", { name: "在新闻页筛选和订阅" }).click();
+    await expect(
+      main.getByText(/按以下条件搜索.*高新校区.*科技活动周.*邀请函/),
+    ).toBeVisible();
+    await main.getByRole("link", { name: "订阅关键词" }).click();
+    await expect(main.getByRole("textbox", { name: "通知关键词" })).toHaveValue(
+      "科技活动周",
+    );
     const keywords = await page.request.get("/api/workspace/notice-keywords");
     await expect(keywords).toBeOK();
     expect(await keywords.json()).toEqual({ keywords: [] });

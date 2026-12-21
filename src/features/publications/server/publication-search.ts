@@ -19,7 +19,17 @@ function matchOperator(word: string) {
     : Prisma.sql`LIKE`;
 }
 
-function termMatch(word: string, aliases: string[]) {
+function termMatch(word: string, aliases: string[], eventName?: string) {
+  // Venue names alone don't make an announcement about an event.
+  if (eventName === word && (word === "活动" || word === "学术报告")) {
+    const pattern = word === "活动" ? "活动(?!中心|室)" : "学术报告(?!厅)";
+    const inTitle = Prisma.sql`p.title ~ ${pattern}`;
+    return {
+      word,
+      inTitle,
+      either: Prisma.sql`(${inTitle} OR p.summary ~ ${pattern})`,
+    };
+  }
   // Preserve case in expanded acronyms so 人工智能 cannot match “Air”.
   const patterns = [word, ...aliases].map((term) => `%${term}%`);
   const test = Prisma.sql`${matchOperator(word)} ANY(${patterns}::text[])`;
@@ -108,7 +118,12 @@ export function publicationSearch(filters: PublicationReadFilters) {
   if (!query) return phraseSearch(filters);
   const parsed = publicationQuery(query, filters.type);
   if (!parsed) return phraseSearch(filters);
-  if (!parsed.topics.length && !parsed.period && !parsed.type)
+  if (
+    !parsed.topics.length &&
+    !parsed.period &&
+    !parsed.type &&
+    !parsed.eventName
+  )
     return phraseSearch({ ...filters, query: parsed.text });
   const required: Prisma.Sql[] = [];
   if (parsed.period) required.push(periodFilter(parsed.period));
@@ -117,7 +132,7 @@ export function publicationSearch(filters: PublicationReadFilters) {
       Prisma.sql`p."publicationType"=${parsed.type}::"PublicationType"`,
     );
   const words = publicSearchTerms(parsed.text).map(({ word, aliases }) =>
-    termMatch(word, aliases),
+    termMatch(word, aliases, parsed.eventName),
   );
   // Another award's eligibility rules may mention this one, for example
   // "不得与国家奖学金同时申请". Do not present that as a call or result.
@@ -140,14 +155,22 @@ export function publicationSearch(filters: PublicationReadFilters) {
     // Start with the GIN index. Also retain ordinary text matches, including
     // revisions whose historical analysis is still pending. Avoid checking
     // every synonym against the entire archive for a structured question.
+    // UNION lets Postgres build one set of revision IDs. With UNION ALL a
+    // rare event title can trigger a new campus scan for each candidate.
     const literal =
       !parsed.period && !parsed.type
-        ? Prisma.sql`UNION ALL SELECT p."currentRevisionId" FROM "Publication" p WHERE ${phraseSearch(filters).condition}`
+        ? Prisma.sql`UNION SELECT p."currentRevisionId" FROM "Publication" p WHERE ${phraseSearch(filters).condition}`
         : Prisma.empty;
     required.push(Prisma.sql`p."currentRevisionId" IN (
       SELECT "revisionId" FROM "PublicationAnalysis" WHERE topics @> ${parsed.topics}::text[]
       ${topicEvidence(parsed)}
       ${literal}
+    )`);
+  } else if (parsed.eventName && parsed.focus === "application") {
+    // An event can be named without specifying a campus or an audience.
+    required.push(Prisma.sql`EXISTS (
+      SELECT 1 FROM "PublicationAnalysis" WHERE "revisionId" = p."currentRevisionId"
+      ${topicEvidence(parsed)}
     )`);
   }
   // A category query such as “校园新闻” can be fully satisfied by the
@@ -155,13 +178,16 @@ export function publicationSearch(filters: PublicationReadFilters) {
   const condition = required.length
     ? Prisma.join(required, " AND ")
     : Prisma.sql`true`;
+  const eventTitle = words.find(
+    (word) => word.word === parsed.eventName,
+  )?.inTitle;
   if (parsed.focus) {
     // A call for applications is time sensitive. An old title containing
     // every audience qualifier must not displace a newer call for that award.
     const main = mainPublicationTopic(parsed.topics);
-    const subject = main
-      ? subjects[parsed.topics.indexOf(main)].inTitle
-      : Prisma.sql`true`;
+    const subject =
+      eventTitle ??
+      (main ? subjects[parsed.topics.indexOf(main)].inTitle : Prisma.sql`true`);
     const signal = focusSignals[parsed.focus];
     // A course registration notice outranks an unrelated timetable that
     // mentions registration in passing. For awards, prioritize the action.
@@ -187,6 +213,11 @@ export function publicationSearch(filters: PublicationReadFilters) {
   // put an older notice ahead of today's announcements.
   if (!titleTerms.length) return { condition, score: Prisma.sql`0` };
   const title = Prisma.join(titleTerms, " AND ");
+  if (eventTitle)
+    return {
+      condition,
+      score: Prisma.sql`CASE WHEN ${title} THEN 2 WHEN ${eventTitle} THEN 1 ELSE 0 END`,
+    };
   const phrase = `%${escapeLikePattern(query)}%`;
   if (subjects.length === 1 && !words.length)
     return {
