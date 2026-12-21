@@ -190,7 +190,7 @@ test("classification, topic history and subscriptions follow the current public 
     // A first-generation analysis can already have topics but miss the
     // instructional nature of a headline. Recover it alongside missing rows.
     await db.query(
-      `UPDATE "PublicationAnalysis" SET version=1 WHERE "revisionId"=$1`,
+      `UPDATE "PublicationAnalysis" SET version=1,"embeddingVersion"=1 WHERE "revisionId"=$1`,
       [guide.revisionId],
     );
 
@@ -292,6 +292,17 @@ test("classification, topic history and subscriptions follow the current public 
         withTopics,
       );
       await expect(recovered).toBeOK();
+      // Reclassification keeps a completed embedding. A missing analysis
+      // re-enters the embedding backlog independently of the classifier.
+      const markers = await db.query(
+        `SELECT "revisionId","embeddingVersion" FROM "PublicationAnalysis"
+         WHERE "revisionId" IN ($1,$2) ORDER BY "embeddingVersion" NULLS LAST`,
+        [guide.revisionId, revisionId],
+      );
+      expect(markers.rows).toEqual([
+        { revisionId: guide.revisionId, embeddingVersion: 1 },
+        { revisionId, embeddingVersion: null },
+      ]);
       const archive = await db.query(
         `SELECT a.version, count(*)::int AS revisions, min(p.id) AS id,
            count(*) FILTER (WHERE p."publicationType"='notice')::int AS notices,

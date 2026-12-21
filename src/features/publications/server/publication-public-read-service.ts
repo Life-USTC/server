@@ -31,6 +31,7 @@ import {
   inspectOfficeExtensions,
   publicationDownload,
 } from "./publication-download";
+import { relatedRevisions } from "./publication-embeddings";
 import { publicationObjectKey } from "./publication-ingestion-service";
 import { publicationSearch } from "./publication-search";
 import { publicationListSummary } from "./publication-summary";
@@ -397,13 +398,28 @@ function visibleCandidateSql(filters: PublicationReadFilters) {
     )`;
 }
 
+type RankedFilters = PublicationReadFilters & { related?: string[] };
+
+async function withRelatedPublications<T>(
+  filters: PublicationReadFilters,
+  read: (filters: RankedFilters) => Promise<T>,
+  empty: (result: T) => boolean,
+) {
+  const result = await read(filters);
+  if (!filters.query || filters.keyword || !empty(result)) return result;
+  const related = await relatedRevisions(filters.query);
+  return related?.length ? read({ ...filters, related }) : result;
+}
+
 // Rank a reprint group by its best match, keeping the university copy as
 // its representative. Apply the offset after both visibility and folding.
-function publicationMatches(
-  filters: PublicationReadFilters,
-  candidates = Prisma.empty,
-) {
-  const search = publicationSearch(filters);
+function publicationMatches(filters: RankedFilters, candidates = Prisma.empty) {
+  const search = filters.related
+    ? {
+        condition: Prisma.sql`p."currentRevisionId" = ANY(${filters.related}::text[])`,
+        score: Prisma.sql`-array_position(${filters.related}::text[], p."currentRevisionId")`,
+      }
+    : publicationSearch(filters);
   // The stored title is already normalized. Group by exact bytes to avoid
   // locale sorting the entire archive. The full window lets the winning
   // copy include later reprints in both its count and its best score.
@@ -460,14 +476,14 @@ export async function searchPublicationHeadlines(query: string, limit: number) {
     const recent = await queryHeadlines({ type }, limit, since);
     if (recent.length === limit && recent.at(-1)?.publishedAt) return recent;
   }
-  return queryHeadlines({ query }, limit);
+  return withRelatedPublications(
+    { query },
+    (filters) => queryHeadlines(filters, limit),
+    (rows) => !rows.length,
+  );
 }
 
-function queryHeadlines(
-  filters: PublicationReadFilters,
-  limit: number,
-  since?: Date,
-) {
+function queryHeadlines(filters: RankedFilters, limit: number, since?: Date) {
   // An undated university copy can represent a dated reprint.
   const candidates = since
     ? Prisma.sql`AND (p."publishedAt" >= ${since} OR p."publishedAt" IS NULL)`
@@ -549,7 +565,7 @@ function chronologicalPage(
 }
 
 function publicationPage(
-  filters: PublicationReadFilters,
+  filters: RankedFilters,
   pagination: PublicationReadPagination,
 ) {
   const { pageSize, skip } = pagination;
@@ -626,7 +642,7 @@ function firstPublicationPage(
 // Keep bounds, page and selected fields in one statement snapshot. A slow
 // ranking pass must not leave a second read on an expired transaction.
 function publicationPageQuery(
-  filters: PublicationReadFilters,
+  filters: RankedFilters,
   pagination: PublicationReadPagination,
   view: "preview" | "summary",
 ) {
@@ -681,10 +697,15 @@ export async function listPublicationPreviews(
         updatedAtSource: Date | null;
       }
   );
-  const rows = await observeDatabaseOperation("publications.web_page", () =>
-    prisma.$queryRaw<Row[]>(
-      publicationPageQuery(filters, pagination, "preview"),
-    ),
+  const rows = await withRelatedPublications(
+    filters,
+    (ranked) =>
+      observeDatabaseOperation("publications.web_page", () =>
+        prisma.$queryRaw<Row[]>(
+          publicationPageQuery(ranked, pagination, "preview"),
+        ),
+      ),
+    (rows) => Number(rows[0].total) === 0,
   );
   const data = rows.flatMap((row) => {
     if (row.id === null) return [];
@@ -726,8 +747,17 @@ async function queryPublicationPage(
     | (SummaryRow & { groupSize: bigint })
     | { publicationId: null }
   );
-  const rows = await prisma.$queryRaw<PageRow[]>(
-    publicationPageQuery(filters, pagination, "summary"),
+  const rows = await withRelatedPublications(
+    filters,
+    (ranked) =>
+      observeDatabaseOperation(
+        filters.fold ? "publications.folded_page" : "publications.page",
+        () =>
+          prisma.$queryRaw<PageRow[]>(
+            publicationPageQuery(ranked, pagination, "summary"),
+          ),
+      ),
+    (rows) => Number(rows[0].total) === 0,
   );
   const data = rows.flatMap((row) => {
     if (row.publicationId === null) return [];
@@ -891,10 +921,7 @@ export async function listPublications(
   const pagination = normalizePublicationPagination(input.pagination);
 
   const filters = input.filters ?? {};
-  const { data, total } = await observeDatabaseOperation(
-    filters.fold ? "publications.folded_page" : "publications.page",
-    () => queryPublicationPage(filters, pagination),
-  );
+  const { data, total } = await queryPublicationPage(filters, pagination);
 
   return {
     data,

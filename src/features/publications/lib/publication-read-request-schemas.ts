@@ -131,7 +131,7 @@ export const publicationsQuerySchema = z.strictObject({
     .max(200)
     .optional()
     .describe(
-      "Search public titles, summaries or a source URL. Campus questions can combine topics, news or notice type and a Shanghai publication period. Explicit type takes precedence. Other search terms must all match.",
+      "Search public titles, summaries or a source URL. Campus questions can combine topics, news or notice type and a Shanghai publication period. Explicit type takes precedence. All lexical terms must match. An unanswered short Chinese question without a keyword filter or recognized structured intent may retrieve related articles using Cloudflare Workers AI and Vectorize.",
     ),
   page: z.coerce.number().int().min(1).max(100_000).optional(),
   pageSize: z.coerce.number().int().min(1).max(50).optional(),
