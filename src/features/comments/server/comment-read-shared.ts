@@ -99,19 +99,17 @@ export function directlyVisibleCommentSql(
   alias: "child" | "root",
   viewer: ViewerContext,
 ) {
-  const status = Prisma.raw(`${alias}."status"`);
-  const visibility = Prisma.raw(`${alias}."visibility"`);
-  const userId = Prisma.raw(`${alias}."userId"`);
+  const table = alias === "child" ? Prisma.sql`child` : Prisma.sql`root`;
   const visibleStatus = viewer.isAdmin
-    ? Prisma.sql`${status} IN ('active', 'softbanned')`
+    ? Prisma.sql`${table}."status" IN ('active', 'softbanned')`
     : viewer.userId
       ? Prisma.sql`(
-          ${status} = 'active'
-          OR (${status} = 'softbanned' AND ${userId} = ${viewer.userId})
+          ${table}."status" = 'active'
+          OR (${table}."status" = 'softbanned' AND ${table}."userId" = ${viewer.userId})
         )`
-      : Prisma.sql`${status} = 'active'`;
+      : Prisma.sql`${table}."status" = 'active'`;
   if (viewer.isAuthenticated) return visibleStatus;
-  return Prisma.sql`(${visibleStatus} AND ${visibility} = 'public')`;
+  return Prisma.sql`(${visibleStatus} AND ${table}."visibility" = 'public')`;
 }
 
 export async function loadCommentReplyWindow(

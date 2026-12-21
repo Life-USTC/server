@@ -7,15 +7,77 @@ import { parseSectionSearchQuery } from "./section-search-parser";
 export type CatalogTableFilters = Record<string, string | undefined>;
 export type CatalogTableKind = "courses" | "teachers" | "sections";
 
-const column = (alias: string, field: string) =>
-  Prisma.raw(`"${alias}"."${field}"`);
-const nameContains = (alias: string, value: string) =>
-  Prisma.sql`(${contains(column(alias, "nameCn"), value)} OR ${contains(column(alias, "nameEn"), value)})`;
+const columns = {
+  c: {
+    id: Prisma.sql`"c"."id"`,
+    jwId: Prisma.sql`"c"."jwId"`,
+    code: Prisma.sql`"c"."code"`,
+    nameCn: Prisma.sql`"c"."nameCn"`,
+    nameEn: Prisma.sql`"c"."nameEn"`,
+    categoryId: Prisma.sql`"c"."categoryId"`,
+    classTypeId: Prisma.sql`"c"."classTypeId"`,
+    educationLevelId: Prisma.sql`"c"."educationLevelId"`,
+  },
+  t: {
+    id: Prisma.sql`"t"."id"`,
+    code: Prisma.sql`"t"."code"`,
+    email: Prisma.sql`"t"."email"`,
+    nameCn: Prisma.sql`"t"."nameCn"`,
+    nameEn: Prisma.sql`"t"."nameEn"`,
+    departmentId: Prisma.sql`"t"."departmentId"`,
+    teacherTitleId: Prisma.sql`"t"."teacherTitleId"`,
+  },
+  s: {
+    id: Prisma.sql`"s"."id"`,
+    jwId: Prisma.sql`"s"."jwId"`,
+    courseId: Prisma.sql`"s"."courseId"`,
+    openDepartmentId: Prisma.sql`"s"."openDepartmentId"`,
+    semesterId: Prisma.sql`"s"."semesterId"`,
+    campusId: Prisma.sql`"s"."campusId"`,
+    credits: Prisma.sql`"s"."credits"`,
+    stdCount: Prisma.sql`"s"."stdCount"`,
+    limitCount: Prisma.sql`"s"."limitCount"`,
+    code: Prisma.sql`"s"."code"`,
+  },
+  st: {
+    A: Prisma.sql`"st"."A"`,
+    B: Prisma.sql`"st"."B"`,
+  },
+  m: {
+    jwId: Prisma.sql`"m"."jwId"`,
+    nameCn: Prisma.sql`"m"."nameCn"`,
+  },
+  p: {
+    nameCn: Prisma.sql`"p"."nameCn"`,
+    nameEn: Prisma.sql`"p"."nameEn"`,
+  },
+  d: {
+    nameCn: Prisma.sql`"d"."nameCn"`,
+    nameEn: Prisma.sql`"d"."nameEn"`,
+  },
+  g: {
+    nameCn: Prisma.sql`"g"."nameCn"`,
+    nameEn: Prisma.sql`"g"."nameEn"`,
+  },
+  e: {
+    nameCn: Prisma.sql`"e"."nameCn"`,
+    nameEn: Prisma.sql`"e"."nameEn"`,
+  },
+  l: {
+    nameCn: Prisma.sql`"l"."nameCn"`,
+    nameEn: Prisma.sql`"l"."nameEn"`,
+  },
+} as const;
+const nameContains = (
+  alias: "c" | "t" | "p" | "d" | "g" | "e" | "l",
+  value: string,
+) =>
+  Prisma.sql`(${contains(columns[alias].nameCn, value)} OR ${contains(columns[alias].nameEn, value)})`;
 const sectionTeachers = (id: Prisma.Sql) =>
   Prisma.sql`FROM "_SectionTeachers" membership WHERE membership."A" = ${id}`;
 const teacherCount = (id: Prisma.Sql) =>
   Prisma.sql`(SELECT count(*) ${sectionTeachers(id)})`;
-const hasTeacher = Prisma.sql`EXISTS (SELECT 1 ${sectionTeachers(column("s", "id"))})`;
+const hasTeacher = Prisma.sql`EXISTS (SELECT 1 ${sectionTeachers(columns.s.id)})`;
 const presencePredicates = {
   assigned: hasTeacher,
   unassigned: Prisma.sql`NOT ${hasTeacher}`,
@@ -114,13 +176,13 @@ function courseConditions(filters: CatalogTableFilters) {
     SELECT 1 FROM "SavedItem" f
     WHERE f."courseJwId" = "c"."jwId" AND f."userId" = current_setting('app.user_id', true)
   )`);
-  for (const key of ["categoryId", "classTypeId", "educationLevelId"])
-    addIds(conditions, filters, key, column("c", key));
+  for (const key of ["categoryId", "classTypeId", "educationLevelId"] as const)
+    addIds(conditions, filters, key, columns.c[key]);
   if (filters.name) conditions.push(nameContains("c", filters.name));
-  addText(conditions, filters, "code", column("c", "code"));
+  addText(conditions, filters, "code", columns.c.code);
   if (filters.search)
     conditions.push(
-      Prisma.sql`(${nameContains("c", filters.search)} OR ${contains(column("c", "code"), filters.search)})`,
+      Prisma.sql`(${nameContains("c", filters.search)} OR ${contains(columns.c.code, filters.search)})`,
     );
   return conditions;
 }
@@ -146,14 +208,14 @@ function teacherConditions(filters: CatalogTableFilters) {
       JOIN "_SectionTeachers" AS rel ON rel."A" = "s"."id"
       WHERE rel."B" = "t"."id" AND ${source.where})`);
   }
-  for (const key of ["departmentId", "teacherTitleId"])
-    addIds(conditions, filters, key, column("t", key));
+  for (const key of ["departmentId", "teacherTitleId"] as const)
+    addIds(conditions, filters, key, columns.t[key]);
   if (filters.name) conditions.push(nameContains("t", filters.name));
-  for (const key of ["code", "email"])
-    addText(conditions, filters, key, column("t", key));
+  for (const key of ["code", "email"] as const)
+    addText(conditions, filters, key, columns.t[key]);
   if (filters.search)
     conditions.push(
-      Prisma.sql`(${nameContains("t", filters.search)} OR ${contains(column("t", "code"), filters.search)})`,
+      Prisma.sql`(${nameContains("t", filters.search)} OR ${contains(columns.t.code, filters.search)})`,
     );
   addNumeric(
     conditions,
@@ -180,17 +242,17 @@ function sectionQuery(
       ${filters.kind ? Prisma.sql`AND u.kind::text IN (${Prisma.join(filters.kind.split(","))})` : Prisma.empty}
   )`,
     );
-  addIds(conditions, filters, "courseId", column("s", "courseId"));
-  addIds(conditions, filters, "courseJwId", column("c", "jwId"));
-  addIds(conditions, filters, "semesterJwId", column("m", "jwId"));
-  addIds(conditions, filters, "ids", column("s", "id"));
-  addIds(conditions, filters, "jwIds", column("s", "jwId"));
+  addIds(conditions, filters, "courseId", columns.s.courseId);
+  addIds(conditions, filters, "courseJwId", columns.c.jwId);
+  addIds(conditions, filters, "semesterJwId", columns.m.jwId);
+  addIds(conditions, filters, "ids", columns.s.id);
+  addIds(conditions, filters, "jwIds", columns.s.jwId);
   const byTeacher = filters.teacherId || filters.teacherCode;
   if (byTeacher) {
     const teacherConditions: Prisma.Sql[] = [];
     // The membership already holds the instructor ID. Only a code lookup
     // needs the teacher table, and both filters must match the same person.
-    addIds(teacherConditions, filters, "teacherId", column("st", "B"));
+    addIds(teacherConditions, filters, "teacherId", columns.st.B);
     if (filters.teacherCode)
       teacherConditions.push(Prisma.sql`"t"."code" = ${filters.teacherCode}`);
     // Count all co-teachers of the matched assignment, without looking up
@@ -199,7 +261,7 @@ function sectionQuery(
       teacherConditions,
       filters,
       "teacherCount",
-      teacherCount(column("st", "A")),
+      teacherCount(columns.st.A),
     );
     conditions.push(
       Prisma.sql`EXISTS (SELECT 1 FROM "_SectionTeachers" AS "st"
@@ -208,15 +270,15 @@ function sectionQuery(
     );
   }
 
-  for (const key of ["semesterId", "campusId"])
-    addIds(conditions, filters, key, column("s", key));
-  addIds(conditions, filters, "departmentId", column("s", "openDepartmentId"));
-  for (const key of ["categoryId", "classTypeId", "educationLevelId"])
-    addIds(conditions, filters, key, column("c", key));
+  for (const key of ["semesterId", "campusId"] as const)
+    addIds(conditions, filters, key, columns.s[key]);
+  addIds(conditions, filters, "departmentId", columns.s.openDepartmentId);
+  for (const key of ["categoryId", "classTypeId", "educationLevelId"] as const)
+    addIds(conditions, filters, key, columns.c[key]);
   if (filters.courseName)
     conditions.push(nameContains("c", filters.courseName));
-  for (const key of ["credits", "stdCount", "limitCount"])
-    addNumeric(conditions, filters, key, column("s", key));
+  for (const key of ["credits", "stdCount", "limitCount"] as const)
+    addNumeric(conditions, filters, key, columns.s[key]);
 
   // Explicit controls retain precedence over the same advanced-search tag.
   const parsed = parseSectionSearchQuery(filters.search ?? "");
@@ -224,8 +286,8 @@ function sectionQuery(
   const courseCode = filters.courseCode ?? parsed.courseCode;
   const sectionCode = filters.sectionCode ?? parsed.lectureCode;
   if (teacher) conditions.push(teacherContains(teacher));
-  if (courseCode) conditions.push(contains(column("c", "code"), courseCode));
-  if (sectionCode) conditions.push(contains(column("s", "code"), sectionCode));
+  if (courseCode) conditions.push(contains(columns.c.code, courseCode));
+  if (sectionCode) conditions.push(contains(columns.s.code, sectionCode));
   if (
     filters.credits === undefined &&
     parsed.credits &&
@@ -255,11 +317,11 @@ function sectionQuery(
     if (parsed[key]) conditions.push(nameContains(alias, parsed[key]));
   }
   if (parsed.semester)
-    conditions.push(contains(column("m", "nameCn"), parsed.semester));
+    conditions.push(contains(columns.m.nameCn, parsed.semester));
   if (parsed.general) {
     for (const term of searchTerms(parsed.general)) {
       conditions.push(
-        Prisma.sql`(${nameContains("c", term)} OR ${contains(column("c", "code"), term)} OR ${contains(column("s", "code"), term)} OR ${teacherContains(term)})`,
+        Prisma.sql`(${nameContains("c", term)} OR ${contains(columns.c.code, term)} OR ${contains(columns.s.code, term)} OR ${teacherContains(term)})`,
       );
     }
   }
@@ -277,7 +339,7 @@ function sectionQuery(
     (sortKey === "teacher" || filters.teacherCount !== undefined);
   const count = joinCounts
     ? Prisma.sql`coalesce(staff.teachers, 0)`
-    : teacherCount(column("s", "id"));
+    : teacherCount(columns.s.id);
   if (!byTeacher) {
     if (presence) conditions.push(presencePredicates[presence]);
     else addNumeric(conditions, filters, "teacherCount", count);
@@ -285,18 +347,18 @@ function sectionQuery(
   // Existing personal favorites include historical sections.
   if (!filters.list) conditions.push(Prisma.sql`"s"."retiredAt" IS NULL`);
   const sorts: Record<string, Prisma.Sql> = {
-    credits: column("s", "credits"),
-    credit: column("s", "credits"),
-    capacity: column("s", "stdCount"),
-    semester: column("m", "jwId"),
-    course: column("c", "nameCn"),
-    coursename: column("c", "nameCn"),
-    code: column("s", "code"),
-    sectioncode: column("s", "code"),
+    credits: columns.s.credits,
+    credit: columns.s.credits,
+    capacity: columns.s.stdCount,
+    semester: columns.m.jwId,
+    course: columns.c.nameCn,
+    coursename: columns.c.nameCn,
+    code: columns.s.code,
+    sectioncode: columns.s.code,
     teacher: count,
-    campus: column("p", "nameCn"),
+    campus: columns.p.nameCn,
   };
-  const sort = sorts[sortKey];
+  const sort = Object.hasOwn(sorts, sortKey) ? sorts[sortKey] : undefined;
   const direction =
     (filters.order ?? parsed.order) === "desc"
       ? Prisma.sql`DESC`
@@ -325,7 +387,7 @@ export function buildCatalogTableQuery(
 ) {
   if (kind === "courses")
     return {
-      id: column("c", "id"),
+      id: columns.c.id,
       singlePass: false,
       from: Prisma.sql`"Course" AS "c"`,
       where: conjunction(courseConditions(filters)),
@@ -334,7 +396,7 @@ export function buildCatalogTableQuery(
     };
   if (kind === "teachers")
     return {
-      id: column("t", "id"),
+      id: columns.t.id,
       singlePass:
         filters.sectionCount !== undefined ||
         Object.keys(filters).some((key) => key.startsWith("sections.")),
@@ -358,7 +420,7 @@ export function buildCatalogTableQuery(
     joinedSectionIds,
   );
   return {
-    id: column("s", "id"),
+    id: columns.s.id,
     singlePass,
     from: Prisma.sql`"Section" AS "s"
       ${teacherCounts}

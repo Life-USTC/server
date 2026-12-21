@@ -92,3 +92,17 @@ Server owns the PostgreSQL schema, migrations, API and cache endpoint. Seed
 application tests with PostgreSQL rows. Snapshot generation and import testing
 belong to [Static](https://github.com/Life-USTC/static) and
 [Bridge](https://github.com/Life-USTC/static-import-bridge), respectively.
+
+## Handwritten SQL
+
+Use Prisma tagged templates for values. Select identifiers and sort directions
+from fixed SQL fragments. Keep separators and wrappers in `Prisma.join` literal.
+Pass driver values separately from the SQL text.
+
+`bun run check:sql` runs as part of the static CI check. It checks application,
+script and Prisma source files for unsafe APIs and unreviewed SQL construction.
+The only raw fragments are validated model projections and bounded publication
+limits. The latter preserve small literal limits for PostgreSQL query planning.
+Review the input sources of any changed builder or adapter fragment, including
+the allowlist in `scripts/check-sql.ts`. The check does not trace arbitrary data
+flow or validate SQL migrations. Review dynamic SQL in migrations separately.

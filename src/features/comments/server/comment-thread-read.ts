@@ -67,24 +67,29 @@ function commentTargetPredicate(
   alias: "child" | "parent" | "root",
   whereTarget: Record<string, number | string>,
 ) {
-  const column = (name: string) => Prisma.raw(`${alias}."${name}"`);
+  const table =
+    alias === "child"
+      ? Prisma.sql`child`
+      : alias === "parent"
+        ? Prisma.sql`parent`
+        : Prisma.sql`root`;
   if (typeof whereTarget.sectionId === "number") {
-    return Prisma.sql`${column("sectionId")} = ${whereTarget.sectionId}`;
+    return Prisma.sql`${table}."sectionId" = ${whereTarget.sectionId}`;
   }
   if (typeof whereTarget.courseId === "number") {
-    return Prisma.sql`${column("courseId")} = ${whereTarget.courseId}`;
+    return Prisma.sql`${table}."courseId" = ${whereTarget.courseId}`;
   }
   if (typeof whereTarget.teacherId === "number") {
-    return Prisma.sql`${column("teacherId")} = ${whereTarget.teacherId}`;
+    return Prisma.sql`${table}."teacherId" = ${whereTarget.teacherId}`;
   }
   if (typeof whereTarget.homeworkId === "string") {
-    return Prisma.sql`${column("homeworkId")} = ${whereTarget.homeworkId}`;
+    return Prisma.sql`${table}."homeworkId" = ${whereTarget.homeworkId}`;
   }
   if (typeof whereTarget.sectionTeacherId === "number") {
-    return Prisma.sql`${column("sectionTeacherId")} = ${whereTarget.sectionTeacherId}`;
+    return Prisma.sql`${table}."sectionTeacherId" = ${whereTarget.sectionTeacherId}`;
   }
   if (typeof whereTarget.youngEventId === "number") {
-    return Prisma.sql`${column("youngEventId")} = ${whereTarget.youngEventId}`;
+    return Prisma.sql`${table}."youngEventId" = ${whereTarget.youngEventId}`;
   }
   return Prisma.sql`FALSE`;
 }

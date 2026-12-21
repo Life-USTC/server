@@ -2,6 +2,7 @@ import type { CalendarConflictInterval } from "@/features/calendar/lib/calendar-
 import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { projectionColumns } from "@/lib/db/sql-literals";
 import { isRecord } from "@/lib/is-record";
 import {
   buildPaginatedResponse,
@@ -280,9 +281,7 @@ const eventDetailSelect = {
 function eventColumns(
   select: Partial<Record<Prisma.YoungEventScalarFieldEnum, true>>,
 ) {
-  return Prisma.join(
-    Object.keys(select).map((column) => Prisma.raw(`event."${column}"`)),
-  );
+  return projectionColumns("event", Object.keys(select));
 }
 
 export const YOUNG_EVENT_COLUMNS = eventColumns(YOUNG_EVENT_SELECT);
