@@ -10,6 +10,7 @@
     "includes": [
       "**",
       "!node_modules",
+      "!prisma/typed-sql",
       "!dist",
       "!build",
       "!docs/graphql/schema.graphql",

@@ -113,3 +113,28 @@ at module scope and keep request values bound where they enter the query.
 Keep related CTEs together and preserve one statement when the result depends
 on a shared snapshot. When reorganizing SQL, compare the generated query and
 bindings and run the affected workflows against PostgreSQL.
+
+### TypedSQL
+
+For a large read with fixed SQL and bound parameters, put one statement in
+`prisma/sql/<queryName>.sql`. Import its generated function from
+`@/generated/prisma/sql/<queryName>` and call `$queryRawTyped` on the same client
+or transaction that owns the request's RLS context. Check nullability at outer
+joins and aggregates. Keep dynamic predicates in reviewed Prisma fragments.
+
+Use a disposable, fully migrated PostgreSQL database for generation. Set
+`FUNCTION_OWNER_DATABASE_URL` to its schema owner's URL for these commands.
+
+```sh
+bun run sql:format
+DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bun run sql:generate
+DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bun run sql:check
+bun run check
+```
+
+Commit the SQL and the matching generated modules in `prisma/typed-sql`.
+Remove the corresponding module when deleting a query. Offline builds verify
+source hashes and restore both Worker and Node modules. CI regenerates both
+clients from a freshly migrated schema and compares their output with the
+committed files. Repeat generation after a Prisma upgrade or schema change
+that affects a query. Run the affected workflows with restricted runtime roles.

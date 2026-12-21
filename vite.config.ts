@@ -24,6 +24,14 @@ export default defineConfig(({ command }) => ({
           import.meta.url,
         ),
       ),
+      "@/generated/prisma/sql": fileURLToPath(
+        new URL(
+          command === "serve"
+            ? "./src/generated/prisma-node/sql"
+            : "./src/generated/prisma/sql",
+          import.meta.url,
+        ),
+      ),
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },

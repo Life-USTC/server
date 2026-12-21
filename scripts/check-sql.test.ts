@@ -10,6 +10,7 @@ test("bound values, static syntax and unrelated raw data pass", () => {
     'client.query("SELECT $1", [value])',
     'typeof db.$queryRaw === "function"',
     "const [key,raw]=entries; $state.raw(data); String.raw`x`; result.raw",
+    "tx.$queryRawTyped(examCalendar(first, last))",
     "// Prisma.raw(text)",
   ])
     expect(checkSql("src/example.ts", code)).toEqual([]);
@@ -18,6 +19,8 @@ test("bound values, static syntax and unrelated raw data pass", () => {
 test("unreviewed SQL syntax fails even with aliases or bracket access", () => {
   for (const code of [
     "db.$queryRawUnsafe(input)",
+    "runtime.makeTypedQueryFactory(input)",
+    'const run = runtime["makeTypedQueryFactory"]',
     'const run = db["$executeRawUnsafe"]',
     "const {$queryRawUnsafe: run}=db",
     `db.$queryRaw(\`SELECT \${input}\`)`,

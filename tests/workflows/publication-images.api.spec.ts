@@ -956,6 +956,16 @@ test("archive a publication image, revalidate it and remove it in a new revision
   });
   await expect(archived).toBeOK();
   expect(await archived.json()).toEqual({ status: "archived" });
+  const inventory = await request.get("/api/ingestion/publications/images", {
+    headers: ingestionHeaders,
+  });
+  await expect(inventory).toBeOK();
+  expect((await inventory.json()).images).toContainEqual({
+    hash,
+    host,
+    archived: true,
+  });
+
   const duplicate = await request.put(archivePath, upload);
   await expect(duplicate).toBeOK();
   expect(await duplicate.json()).toEqual({ status: "already_archived" });
