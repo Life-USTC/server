@@ -2,7 +2,8 @@ import { Prisma } from "@/generated/prisma/client";
 import { schoolMembershipsSql } from "./young-organization-query";
 
 export function organizerHasDetailSql(alias: "p" | "b") {
-  const source = Prisma.raw(`${alias}."sourceId"`);
+  const source =
+    alias === "p" ? Prisma.sql`p."sourceId"` : Prisma.sql`b."sourceId"`;
   return Prisma.sql`(${source} IS NULL OR EXISTS (
     SELECT FROM (${schoolMembershipsSql}) m WHERE m."sourceId" = ${source}
   ))`;

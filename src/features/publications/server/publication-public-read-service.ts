@@ -13,6 +13,7 @@ import {
 } from "@/generated/prisma/client";
 import { isNoticeTopic } from "@/lib/api/schemas/notice-keywords";
 import { prisma } from "@/lib/db/prisma";
+import { projectionColumns } from "@/lib/db/sql-literals";
 import { observeDatabaseOperation } from "@/lib/metrics/database-operation";
 import { normalizePagination, type PaginationInput } from "@/lib/pagination";
 import { getCloudflareR2PublicationsBucket } from "@/lib/ports/runtime";
@@ -116,7 +117,7 @@ const publicationSummary = Prisma.sql`
   p.id AS "publicationId", p."canonicalUrl", p."publicationType" AS "visiblePublicationType",
   jsonb_build_object('topics', coalesce(a.topics,'{}'::text[])) AS analysis,
   ${publicationSource} AS source,
-  ${Prisma.join(revisionSummaryFields.map((column) => Prisma.raw(`cr."${column}"`)))},
+  ${projectionColumns("cr", revisionSummaryFields)},
   COALESCE((
     SELECT jsonb_agg(jsonb_build_object(
       'role', link.role, 'sortOrder', link."sortOrder", 'altText', link."altText",

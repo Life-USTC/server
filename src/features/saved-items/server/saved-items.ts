@@ -38,13 +38,25 @@ import { type SavedItemQuery, savedItemType } from "./schema";
 
 // These records have no schedule or follow of their own.
 const bookmarkColumns = {
-  course: { column: "courseJwId", numeric: true },
-  teacher: { column: "teacherId", numeric: true },
-  publication: { column: "publicationId", numeric: false },
-  room: { column: "roomCode", numeric: false },
+  course: {
+    column: "courseJwId",
+    sql: Prisma.sql`"courseJwId"`,
+    numeric: true,
+  },
+  teacher: { column: "teacherId", sql: Prisma.sql`"teacherId"`, numeric: true },
+  publication: {
+    column: "publicationId",
+    sql: Prisma.sql`"publicationId"`,
+    numeric: false,
+  },
+  room: { column: "roomCode", sql: Prisma.sql`"roomCode"`, numeric: false },
 } as const satisfies Record<
   string,
-  { column: keyof Prisma.SavedItemWhereInput; numeric: boolean }
+  {
+    column: keyof Prisma.SavedItemWhereInput;
+    sql: Prisma.Sql;
+    numeric: boolean;
+  }
 >;
 type BookmarkType = keyof typeof bookmarkColumns;
 
@@ -97,7 +109,7 @@ function savedSource(userId: string, type: SavedItemType) {
       return Prisma.sql`SELECT "organizerId" AS id, "createdAt" AS "savedAt", name, "sourceId"
         FROM (${organizerFavoritesSql(userId)}) o`;
     default: {
-      const key = Prisma.raw(`"${bookmarkColumns[type].column}"`);
+      const key = bookmarkColumns[type].sql;
       return Prisma.sql`SELECT ${key} AS id, "savedAt" FROM "SavedItem"
         WHERE "userId" = ${userId} AND ${key} IS NOT NULL`;
     }
@@ -265,8 +277,7 @@ type SavedRow = {
 // Each directory defines the joins, search fields and labels for a
 // favorite (b). Only fixed aliases become SQL identifiers.
 function savedItemTargets(english: boolean, search?: string) {
-  const label = (alias: "sc" | "c" | "t" | "d" | "instructor") => {
-    const table = Prisma.raw(alias);
+  const label = (table: Prisma.Sql) => {
     return english
       ? Prisma.sql`COALESCE(NULLIF(${table}."nameEn", ''), ${table}."nameCn")`
       : Prisma.sql`${table}."nameCn"`;
@@ -277,8 +288,7 @@ function savedItemTargets(english: boolean, search?: string) {
       fields.map((field) => containsSql(field, literal)),
       " OR ",
     );
-  const course = (name: "c" | "sc") => {
-    const alias = Prisma.raw(name);
+  const course = (alias: Prisma.Sql) => {
     return any(
       Prisma.sql`${alias}.code`,
       Prisma.sql`${alias}."nameCn"`,
@@ -294,17 +304,17 @@ function savedItemTargets(english: boolean, search?: string) {
       joins: Prisma.sql`LEFT JOIN "Section" sec ON sec."jwId" = b."numericId"
         LEFT JOIN "Course" sc ON sc.id = sec."courseId"
         LEFT JOIN "Semester" sem ON sem.id = sec."semesterId"`,
-      matches: Prisma.sql`${course("sc")} OR ${any(Prisma.sql`sec.code`, Prisma.sql`sem."nameCn"`)}
+      matches: Prisma.sql`${course(Prisma.sql`sc`)} OR ${any(Prisma.sql`sec.code`, Prisma.sql`sem."nameCn"`)}
         OR EXISTS (SELECT 1 ${teachers}
           AND (${any(Prisma.sql`instructor."nameCn"`, Prisma.sql`instructor."nameEn"`)}))`,
-      labels: Prisma.sql`${label("sc")} AS title, concat_ws(' · ', NULLIF(sec.code, ''),
-        NULLIF((SELECT string_agg(${label("instructor")}, ', ' ORDER BY instructor.id)
+      labels: Prisma.sql`${label(Prisma.sql`sc`)} AS title, concat_ws(' · ', NULLIF(sec.code, ''),
+        NULLIF((SELECT string_agg(${label(Prisma.sql`instructor`)}, ', ' ORDER BY instructor.id)
           ${teachers}), ''), NULLIF(sem."nameCn", '')) AS subtitle`,
     },
     course: {
       joins: Prisma.sql`LEFT JOIN "Course" c ON c."jwId" = b."numericId"`,
-      matches: course("c"),
-      labels: Prisma.sql`${label("c")} AS title, c.code AS subtitle`,
+      matches: course(Prisma.sql`c`),
+      labels: Prisma.sql`${label(Prisma.sql`c`)} AS title, c.code AS subtitle`,
     },
     teacher: {
       joins: Prisma.sql`LEFT JOIN "Teacher" t ON t.id = b."numericId"
@@ -315,7 +325,7 @@ function savedItemTargets(english: boolean, search?: string) {
         Prisma.sql`d."nameCn"`,
         Prisma.sql`d."nameEn"`,
       ),
-      labels: Prisma.sql`${label("t")} AS title, ${label("d")} AS subtitle`,
+      labels: Prisma.sql`${label(Prisma.sql`t`)} AS title, ${label(Prisma.sql`d`)} AS subtitle`,
     },
     event: {
       joins: Prisma.sql`LEFT JOIN "YoungEvent" e ON e."youngId" = b.id`,
