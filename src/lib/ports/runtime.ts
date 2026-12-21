@@ -19,6 +19,7 @@ export {
   getCloudflareRuntimeContext,
   getCloudflareRuntimeTaskScheduler,
   getCloudflareSemesterReadConnectionString,
+  getPublicationVectorBindings,
   invalidateCloudflareCatalogRepresentations,
   runCloudflareTraceSpan,
 } from "../adapters/cloudflare-runtime";

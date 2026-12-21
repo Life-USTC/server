@@ -150,6 +150,21 @@ type CloudflareRuntimeEnv = Record<string, unknown> & {
   ASSETS?: CloudflareAssetsBinding;
   CALENDAR_EXPORT_REBUILD?: CloudflareQueue;
   CALENDAR_EXPORTS?: CloudflareKVNamespace;
+  AI?: {
+    run(
+      model: "@cf/baai/bge-m3",
+      input: { text: string[] },
+    ): Promise<{ data?: number[][] }>;
+  };
+  PUBLICATION_VECTORS?: {
+    upsert(
+      rows: { id: string; values: number[] }[],
+    ): Promise<{ mutationId: string }>;
+    query(
+      values: number[],
+      options: { topK: number },
+    ): Promise<{ matches: { id: string; score: number }[] }>;
+  };
   PUBLIC_CACHE?: CloudflareKVNamespace;
   CATALOG_GENERATIONS?: CatalogGenerationNamespace;
   HYPERDRIVE?: {
@@ -516,6 +531,13 @@ export function getCloudflareCalendarExportsNamespace() {
 
 export function getCloudflareCalendarExportRebuildQueue() {
   return getCurrentCloudflareRuntimeEnv()?.CALENDAR_EXPORT_REBUILD;
+}
+
+export function getPublicationVectorBindings() {
+  const env = getCurrentCloudflareRuntimeEnv();
+  return env?.AI && env.PUBLICATION_VECTORS
+    ? { ai: env.AI, index: env.PUBLICATION_VECTORS }
+    : undefined;
 }
 
 export function getCloudflarePublicCacheNamespace() {

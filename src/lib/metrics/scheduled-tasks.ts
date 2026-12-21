@@ -3,6 +3,7 @@ export const scheduledTasks = {
   authAndAuditRetention: "auth-and-audit-retention",
   favoriteSnapshot: "favorite-snapshot",
   personalReminders: "personal-reminders",
+  publicationEmbeddings: "publication-embeddings",
   publicationAnalysis: "publication-analysis",
   uploadPendingCleanup: "upload-pending-cleanup",
   weatherGaoxin: "weather-refresh-ustc-gaoxin",

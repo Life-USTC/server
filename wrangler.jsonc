@@ -12,6 +12,13 @@
   "minify": true,
   "compatibility_date": "2026-07-23",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "ai": { "binding": "AI" },
+  "vectorize": [
+    {
+      "binding": "PUBLICATION_VECTORS",
+      "index_name": "life-ustc-publications-bge-m3-v1"
+    }
+  ],
   "version_metadata": { "binding": "WORKER_VERSION" },
   // Only PublicSsr opts into caching; deployments keep separate cache keys.
   "cache": {

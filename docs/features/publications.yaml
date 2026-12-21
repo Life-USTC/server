@@ -93,7 +93,19 @@ requirements:
     - The title match precedes 推免 or 推荐免试 for 2027. All words must match. The web list shows the included synonyms.
     - Only whole terms expand. More than six distinct terms, URLs or SQL patterns use the existing phrase behavior.
     - Source, organization and type constraints apply before grouping. Pages beyond the end keep the exact total.
-    - The next uncached read reflects committed edits or withdrawals. No second index needs synchronization.
+    - The next uncached read reflects committed edits or withdrawals. Literal results never wait for a vector index update.
+- id: publications.semantic-search
+  category: behavior
+  rule: When a short unstructured Chinese question has no lexical results, the publication
+    list and global search may retrieve related public revisions through Workers AI and Vectorize.
+    Apply the same SQL visibility, type, source, organization, folding and pagination rules.
+  acceptance:
+    given: An indexed shuttle timetable, a withdrawn article and a superseded revision.
+    when: A reader asks 去高新的车什么时候发 without a keyword filter.
+    then:
+    - Only current public matches can appear, ordered by similarity before pagination.
+    - Existing lexical results, structured questions and subscription matching remain unchanged.
+    - An unavailable index or inference timeout leaves the lexical result intact.
 - id: publications.campus-questions
   category: behavior
   rule: Interpret common campus questions in the news list and the publications group in global

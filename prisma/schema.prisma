@@ -1261,9 +1261,11 @@ model PublicationAnalysis {
   revisionId  String   @id
   version     Int
   topics      String[]
+  embeddingVersion Int?
   keywordText String
   revision    PublicationRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
 
+  @@index([revisionId(sort: Desc)], map: "PublicationAnalysis_pending_embedding_idx", where: raw("\"embeddingVersion\" IS NULL"))
   @@index([topics], type: Gin)
 }
 
