@@ -53,6 +53,64 @@ type AggregateOptions = {
   stageCounter?: WorkspaceStageCounter;
 };
 
+// Keep exams without a date when they have other published details.
+const calendarExams = Prisma.sql`(
+  SELECT count(*)
+  FROM "Exam" AS exam
+  WHERE exam."sectionId" IN (
+      SELECT "sectionId" FROM current_semester_sections
+    )
+    AND (
+      exam."examDate" IS NOT NULL
+      OR exam."startTime" IS NOT NULL
+      OR exam."endTime" IS NOT NULL
+      OR exam."examType" IS NOT NULL
+      OR exam."examTakeCount" IS NOT NULL
+      OR exam."examMode" IS NOT NULL
+      OR EXISTS (
+        SELECT 1
+        FROM "ExamRoom" AS room
+        WHERE room."examId" = exam.id
+          AND (room.room <> '' OR room.count > 0)
+      )
+    )
+)`;
+
+// Calendar counts use the semester window. The navigation badges below
+// have different eligibility rules, especially for upcoming exams.
+function calendarItemCountSql(
+  userId: string,
+  semesterId: number | null,
+  semesterStart: Date,
+  semesterEnd: Date,
+) {
+  const schedules = Prisma.sql`(
+    SELECT count(*)
+    FROM "Schedule" AS schedule
+    WHERE schedule."sectionId" IN (
+        SELECT "sectionId" FROM current_semester_sections
+      )
+      AND schedule.date >= ${semesterStart}
+      AND schedule.date <= ${semesterEnd}
+  )`;
+  const homeworks = Prisma.sql`(
+    SELECT count(*)
+    FROM pending_homeworks AS homework
+    WHERE homework."semesterId" = ${semesterId}
+      AND homework."submissionDueAt" >= ${semesterStart}
+      AND homework."submissionDueAt" <= ${semesterEnd}
+  )`;
+  const todos = Prisma.sql`(
+    SELECT count(*)
+    FROM "Todo" AS todo
+    WHERE todo."userId" = ${userId}
+      AND NOT todo.completed
+      AND todo."dueAt" >= ${semesterStart}
+      AND todo."dueAt" <= ${semesterEnd}
+  )`;
+  return Prisma.sql`(${schedules} + ${calendarExams} + ${homeworks} + ${todos})`;
+}
+
 async function loadNavigationAggregate(
   tx: Prisma.TransactionClient,
   userId: string,
@@ -102,6 +160,13 @@ async function loadNavigationAggregate(
           AND NOT todo.completed
       )`;
 
+  const calendarItems = calendarItemCountSql(
+    userId,
+    currentSemester?.id ?? null,
+    semesterStart,
+    semesterEnd,
+  );
+
   countWorkspaceStageQuery(options.stageCounter);
   const [row] = await tx.$queryRaw<WorkspaceNavigationCountRow[]>`
     WITH subscribed_sections AS (${subscriptions}),
@@ -144,53 +209,7 @@ async function loadNavigationAggregate(
           section."sectionId", ${referenceDate.toISOString()}::timestamptz
         ) AS exam
       ) AS exams_count,
-      (
-        (
-          SELECT count(*)
-          FROM "Schedule" AS schedule
-          WHERE schedule."sectionId" IN (
-              SELECT "sectionId" FROM current_semester_sections
-            )
-            AND schedule.date >= ${semesterStart}
-            AND schedule.date <= ${semesterEnd}
-        )
-        + (
-          SELECT count(*)
-          FROM "Exam" AS exam
-          WHERE exam."sectionId" IN (
-              SELECT "sectionId" FROM current_semester_sections
-            )
-            AND (
-              exam."examDate" IS NOT NULL
-              OR exam."startTime" IS NOT NULL
-              OR exam."endTime" IS NOT NULL
-              OR exam."examType" IS NOT NULL
-              OR exam."examTakeCount" IS NOT NULL
-              OR exam."examMode" IS NOT NULL
-              OR EXISTS (
-                SELECT 1
-                FROM "ExamRoom" AS room
-                WHERE room."examId" = exam.id
-                  AND (room.room <> '' OR room.count > 0)
-              )
-            )
-        )
-        + (
-          SELECT count(*)
-          FROM pending_homeworks AS homework
-          WHERE homework."semesterId" = ${currentSemester?.id ?? null}
-            AND homework."submissionDueAt" >= ${semesterStart}
-            AND homework."submissionDueAt" <= ${semesterEnd}
-        )
-        + (
-          SELECT count(*)
-          FROM "Todo" AS todo
-          WHERE todo."userId" = ${userId}
-            AND NOT todo.completed
-            AND todo."dueAt" >= ${semesterStart}
-            AND todo."dueAt" <= ${semesterEnd}
-        )
-      ) AS calendar_items_count
+      ${calendarItems} AS calendar_items_count
   `;
 
   if (!row) {

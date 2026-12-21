@@ -84,9 +84,19 @@ const presencePredicates = {
   all: Prisma.sql`TRUE`,
   none: Prisma.sql`FALSE`,
 };
-export const activeSectionCount = Prisma.sql`(SELECT COUNT(*) FROM "_SectionTeachers" AS "st" JOIN "Section" AS "active" ON "active"."id" = "st"."A" WHERE "st"."B" = "t"."id" AND "active"."retiredAt" IS NULL)`;
-const teacherContains = (value: string) =>
-  Prisma.sql`EXISTS (SELECT 1 FROM "_SectionTeachers" AS "st" JOIN "Teacher" AS "t" ON "t"."id" = "st"."B" WHERE "st"."A" = "s"."id" AND ${nameContains("t", value)})`;
+export const activeSectionCount = Prisma.sql`(
+  SELECT COUNT(*)
+  FROM "_SectionTeachers" AS "st"
+  JOIN "Section" AS "active" ON "active"."id" = "st"."A"
+  WHERE "st"."B" = "t"."id" AND "active"."retiredAt" IS NULL
+)`;
+
+const teacherContains = (value: string) => Prisma.sql`EXISTS (
+  SELECT 1
+  FROM "_SectionTeachers" AS "st"
+  JOIN "Teacher" AS "t" ON "t"."id" = "st"."B"
+  WHERE "st"."A" = "s"."id" AND ${nameContains("t", value)}
+)`;
 
 function addIds(
   conditions: Prisma.Sql[],
@@ -232,16 +242,24 @@ function sectionQuery(
 ) {
   const conditions: Prisma.Sql[] = [];
   if (filters.noSemester) conditions.push(Prisma.sql`"s"."semesterId" IS NULL`);
-  if (filters.list === "saved")
-    conditions.push(
-      joinedSectionIds
-        ? Prisma.sql`"s"."id" = ANY(${joinedSectionIds}::integer[])`
-        : Prisma.sql`EXISTS (
-    SELECT 1 FROM "UserSectionSubscription" u
-    WHERE u."sectionId" = "s"."id" AND u."userId" = current_setting('app.user_id', true)
-      ${filters.kind ? Prisma.sql`AND u.kind::text IN (${Prisma.join(filters.kind.split(","))})` : Prisma.empty}
-  )`,
-    );
+  if (filters.list === "saved") {
+    if (joinedSectionIds) {
+      conditions.push(
+        Prisma.sql`"s"."id" = ANY(${joinedSectionIds}::integer[])`,
+      );
+    } else {
+      const kind = filters.kind
+        ? Prisma.sql`AND u.kind::text IN (${Prisma.join(filters.kind.split(","))})`
+        : Prisma.empty;
+      conditions.push(Prisma.sql`EXISTS (
+        SELECT 1
+        FROM "UserSectionSubscription" u
+        WHERE u."sectionId" = "s"."id"
+          AND u."userId" = current_setting('app.user_id', true)
+          ${kind}
+      )`);
+    }
+  }
   addIds(conditions, filters, "courseId", columns.s.courseId);
   addIds(conditions, filters, "courseJwId", columns.c.jwId);
   addIds(conditions, filters, "semesterJwId", columns.m.jwId);
@@ -321,7 +339,12 @@ function sectionQuery(
   if (parsed.general) {
     for (const term of searchTerms(parsed.general)) {
       conditions.push(
-        Prisma.sql`(${nameContains("c", term)} OR ${contains(columns.c.code, term)} OR ${contains(columns.s.code, term)} OR ${teacherContains(term)})`,
+        Prisma.sql`(
+          ${nameContains("c", term)}
+          OR ${contains(columns.c.code, term)}
+          OR ${contains(columns.s.code, term)}
+          OR ${teacherContains(term)}
+        )`,
       );
     }
   }
