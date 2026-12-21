@@ -144,6 +144,7 @@ export function publicationSearch(filters: PublicationReadFilters) {
     !parsed.eventName
   )
     return phraseSearch({ ...filters, query: parsed.text });
+  const matchingPhrase = parsed.matchingPhrase ?? query;
   const required: Prisma.Sql[] = [];
   if (parsed.period) required.push(periodFilter(parsed.period));
   if (parsed.type && !filters.type)
@@ -178,7 +179,7 @@ export function publicationSearch(filters: PublicationReadFilters) {
     // rare event title can trigger a new campus scan for each candidate.
     const literal =
       !parsed.period && !parsed.type
-        ? Prisma.sql`UNION SELECT p."currentRevisionId" FROM "Publication" p WHERE ${phraseSearch(filters).condition}`
+        ? Prisma.sql`UNION SELECT p."currentRevisionId" FROM "Publication" p WHERE ${phraseSearch({ ...filters, query: matchingPhrase }).condition}`
         : Prisma.empty;
     required.push(Prisma.sql`p."currentRevisionId" IN (
       SELECT "revisionId" FROM "PublicationAnalysis" WHERE topics @> ${parsed.topics}::text[]
@@ -237,7 +238,7 @@ export function publicationSearch(filters: PublicationReadFilters) {
       condition,
       score: Prisma.sql`CASE WHEN ${title} THEN 2 WHEN ${eventTitle} THEN 1 ELSE 0 END`,
     };
-  const phrase = `%${escapeLikePattern(query)}%`;
+  const phrase = `%${escapeLikePattern(matchingPhrase)}%`;
   if (subjects.length === 1 && !words.length)
     return {
       condition,
