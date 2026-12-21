@@ -103,6 +103,9 @@ function isOpenCall(title: string, text: string) {
   )
     return false;
   return (
+    /(?:活动|讲座|讲堂|典礼|聚会|[午晚]餐会|论坛|开放日)[”」』】]?明日(?:开启|开幕|开始|举办|举行)/u.test(
+      title,
+    ) ||
     /征稿(?:启事|函|(?:正式|火热|即将)?(?:开启|开始|启动|截止|进行中))/u.test(
       title,
     ) ||
@@ -120,7 +123,7 @@ function withoutAddresses(text: string) {
 
 function isScheduledEvent(article: Article, title: string, lead: string) {
   const { publishedAt } = article;
-  if (!publishedAt || !lead.includes("时间") || !lead.includes("地点"))
+  if (!publishedAt || (!lead.includes("时间") && !/\btime:/iu.test(lead)))
     return false;
   // Some sources reuse a previous speaker's abstract. Pair both fields
   // within the body, falling back to the summary only for a missing body.
@@ -128,13 +131,25 @@ function isScheduledEvent(article: Article, title: string, lead: string) {
     articleText({ ...article, summary: null }).text.trim() || lead,
   );
   const schedule =
-    /(报告|讲座|活动)时间[\s:】-]*(?:(\d{4})[年./-]\s*)?(\d{1,2})\s*([月./-])\s*(\d{1,2})(?!\d)/u.exec(
+    /(报告时间|讲座时间|活动时间|\btime:)[\s:】-]*(?:(\d{4})[年./-]\s*)?(\d{1,2})\s*([月./-])\s*(\d{1,2})(?!\d)/iu.exec(
       text,
     );
   if (!schedule) return false;
   const [, kind, year, month, separator, day] = schedule;
   if (!year && separator !== "月") return false;
-  const venue = text.split(`${kind}地点`, 2)[1]?.replace(/^[\s:】-]+/u, "");
+  // Generic Time and Room fields need evidence of a talk.
+  const english = kind.endsWith(":");
+  if (
+    english &&
+    !/\bspeaker:\s*\S/iu.test(text) &&
+    !(
+      /\btitle:\s*\S/iu.test(text) &&
+      (/报告|讲座|研讨班/u.test(title) || /\babstract:/iu.test(text))
+    )
+  )
+    return false;
+  const location = english ? /\broom:/iu : kind.replace("时间", "地点");
+  const venue = text.split(location, 2)[1]?.replace(/^[\s:】-]+/u, "");
   if (
     !venue ||
     !/^[\p{L}\d]{2}/u.test(venue) ||
@@ -144,7 +159,7 @@ function isScheduledEvent(article: Article, title: string, lead: string) {
   )
     return false;
   if (
-    kind === "活动" &&
+    kind === "活动时间" &&
     !/拟举办|将举办|将于|定于|诚邀|欢迎|报名|邀请|预告|招募|等你|邀你|不见不散|参加方式|参与方式/u.test(
       `${title}\n${text}`,
     )

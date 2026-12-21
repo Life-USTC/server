@@ -65,9 +65,10 @@ function analysisIsCurrent(version: number) {
         AND (a.version>=3 OR NOT (
           (a.topics @> ARRAY['奖学金'] AND a."keywordText" LIKE '%优先%')
           OR (a."keywordText" LIKE '%地点%' AND a."keywordText" LIKE ANY(ARRAY['%报告时间%','%讲座时间%','%活动时间%']))
+          OR (a."keywordText" LIKE '%time:%' AND a."keywordText" LIKE '%room:%')
         ))
         AND (a.version>=3 OR p."publicationType"='notice'
-          OR NOT (p."normalizedTitle" LIKE ANY(ARRAY['%邀%请%函%','%征%稿%','%办%法%'])))`
+          OR NOT (p."normalizedTitle" LIKE ANY(ARRAY['%邀%请%函%','%征%稿%','%办%法%','%明%日%开%','%明%日%举%'])))`
     : Prisma.sql`a.version>=${version}`;
 }
 

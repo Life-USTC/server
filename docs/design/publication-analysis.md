@@ -12,6 +12,8 @@
 
 「摄影大赛征稿开启」和列出申请条件或材料的推免生接收办法也归为通知。讲座和报告有时只在正文列出日程。先检查正文开头，缺少正文时才看摘要，避免把另一场讲座的摘要和本场的地点拼在一起。要求时间与地点的标注相配，地点有具体内容，日期不早于上海时区的发布日。只写「5月16日」时采用发布年份。普通活动还需要「拟举办」「报名」等提示。复扫沿用文章的发布日期，过往场次、回顾和会议纪要不会仅因出现时间地点就被当成预告。
 
+部分讲座以英文标出时间和地点。使用 `Time` 和 `Room` 时，另需 `Speaker`，或有 `Title` 并能从标题或 `Abstract` 判断是讲座。例如「值年返校活动明日开启」这样直接面向读者的活动预告，仅凭标题也可归入通知。
+
 其余内容由逻辑回归模型估计通知概率。达到 0.85 时归为通知。模型分数不高于 0.05 时，仍需有事后报道依据才能将原通知改为新闻。最后检查少量明确的行动提示，例如班车停运和奖学金申报。没有充分依据时保留采集类型。
 
 [主题词](../../src/features/publications/lib/notice-topics.ts)独立于分类，允许一篇文章命中多个主题。标题和开头均可提供主题，开头忽略联系地址，对奖学金要求有申请、评审或颁发等语境。按[别名](../../src/lib/api/schemas/notice-keywords.ts)归一后，已知主题查询带 GIN 索引的标签数组。其他词对同一篇文章的文本做 NFKC、大小写和空白归一化后按字面查找，百分号和下划线无特殊含义。列表的 `keyword` 可与 `type`、来源、搜索词和转载折叠组合。详情与列表都只展示当前公开版本。
@@ -62,8 +64,8 @@ diff -u src/features/publications/server/notice-weights.json .agent-work/notice-
 
 版本 3 识别活动邀请、征稿和招生办法，并排除仅用作优先条件的奖学金经历。缺少分析或版本低于 2 的记录仍需处理。版本 2 仅复查以下候选，后续版本默认复查全部旧分析。
 
-- 新闻标题依次出现「邀请函」「征稿」或「办法」各字，兼顾「邀 请 函」等写法。
-- 匹配文本含「地点」及「报告时间」「讲座时间」「活动时间」之一。
+- 新闻标题依次出现「邀请函」「征稿」「办法」「明日开」或「明日举」各字，兼顾「邀 请 函」等写法。
+- 匹配文本含「地点」及「报告时间」「讲座时间」「活动时间」之一，或同时含 `time:` 和 `room:`。
 - 已有「奖学金」主题，匹配文本中含「优先」。
 
 需要核对进度时，可用具有相应读取权限的连接统计待处理的当前修订。下例针对版本 3。
@@ -78,7 +80,8 @@ WHERE p."deletedAt" IS NULL AND NOT r."isTombstone"
   AND r."publicationType" IN ('news', 'notice')
   AND (coalesce(a.version, 0) < 2
     OR (a.version = 2 AND p."publicationType" = 'news'
-      AND p."normalizedTitle" LIKE ANY(ARRAY['%邀%请%函%', '%征%稿%', '%办%法%']))
+      AND p."normalizedTitle" LIKE ANY(ARRAY['%邀%请%函%', '%征%稿%', '%办%法%', '%明%日%开%', '%明%日%举%']))
+    OR (a.version = 2 AND a."keywordText" LIKE '%time:%' AND a."keywordText" LIKE '%room:%')
     OR (a.version = 2 AND a."keywordText" LIKE '%地点%'
       AND a."keywordText" LIKE ANY(ARRAY['%报告时间%', '%讲座时间%', '%活动时间%']))
     OR (a.version = 2 AND a.topics @> ARRAY['奖学金']

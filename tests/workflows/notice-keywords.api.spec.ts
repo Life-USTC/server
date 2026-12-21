@@ -205,11 +205,14 @@ test("classification, topic history and subscriptions follow the current public 
             WHEN n IN (11,12) THEN '青年讲坛'
             WHEN n=13 THEN '摄影大赛征 稿开启'
             WHEN n=14 THEN '推免生接收办 法'
+            WHEN n=15 THEN '研讨班系列讲座'
+            WHEN n=16 THEN '值年返校活动明 日 开启'
             WHEN n=7 THEN '暑期调研活动报名' ELSE '历史报道' END,
           CASE WHEN n=7 THEN '获得国家奖学金者优先'
             WHEN n=11 THEN '报告时间：5月1日 报告地点：学术厅'
             WHEN n=12 THEN '报告时间：4月30日 报告地点：学术厅'
-            WHEN n=14 THEN '申请材料见附件' END,
+            WHEN n=14 THEN '申请材料见附件'
+            WHEN n=15 THEN 'Speaker: Li Time: 5月2日 Room: 1301' END,
           TIMESTAMP '2026-04-30 16:00:00',
           CASE WHEN n IN (7,8) THEN 'notice' ELSE 'news' END::"PublicationType", now()
         FROM generate_series(1,406) n RETURNING id
@@ -229,6 +232,8 @@ test("classification, topic history and subscriptions follow the current public 
          ($1||'-12',2,'{}','青年讲坛\n报告时间:4月30日 报告地点:学术厅'),
          ($1||'-13',2,'{}','摄影大赛征 稿开启'),
          ($1||'-14',2,'{推免}','推免生接收办 法\n申请材料见附件'),
+         ($1||'-15',2,'{}','研讨班系列讲座\nspeaker: li time: 5月2日 room: 1301'),
+         ($1||'-16',2,'{}','值年返校活动明 日 开启'),
          ($1||'-7',2,'{奖学金}','暑期调研活动报名\n获得国家奖学金者优先'),
          ($1||'-10',2,'{高新校区}','高新校区科技活动周邀 请 函'),
          ($1||'-8',2,'{高新校区}','高新校区科技活动周邀 请 函'), ($1||'-100',2,'{}','历史报道')`,
@@ -277,7 +282,7 @@ test("classification, topic history and subscriptions follow the current public 
         {
           version: removed.version,
           revisions: 402,
-          notices: 6,
+          notices: 8,
           scholarships: 0,
         },
         {
@@ -582,6 +587,10 @@ test("instruction and award alerts exclude reports and incidental credentials", 
     const placeholder = "报告场地登记";
     const minutes = "讨论组纪要";
     const record = "工作坊记录";
+    const seminar = "偏微分方程系列报告";
+    const returning = "值年返校活动明日开启！";
+    const agenda = "课题组日程记录";
+    const late = "代数研讨班";
     const summary = "报告时间：2026年5月6日，报告地点：东校区学术厅";
     const day = "2026-05-01";
     const items = [
@@ -638,6 +647,14 @@ test("instruction and award alerts exclude reports and incidental credentials", 
       [placeholder, "报告时间：5月6日，报告地点：待定", day],
       [minutes, "会议时间：5月1日 会议地点：学术厅", day],
       [record, "活动时间：5月1日 活动地点：礼堂", day],
+      [
+        seminar,
+        "Speaker：Li\nTime: 2026年5月3日 15:00\nRoom: 东区管理科研楼",
+        day,
+      ],
+      [returning, "校友大会直播入口见下方。", day],
+      [agenda, "Title: Staff meeting Time: 5月3日 14:00 Room: 1418", day],
+      [late, "Speaker: Wu Time: 4月30日 15:00 Room: 1418", day],
     ].map(([title, summary, publishedAt = observedAt, bodyText], index) => ({
       sourceId,
       title,
@@ -682,6 +699,8 @@ test("instruction and award alerts exclude reports and incidental credentials", 
           placeholder,
           minutes,
           record,
+          agenda,
+          late,
         ],
       ],
       [
@@ -707,6 +726,8 @@ test("instruction and award alerts exclude reports and incidental credentials", 
           admission,
           paper,
           sharing,
+          seminar,
+          returning,
         ],
       ],
       [{ keyword: "本科生" }, [summer, credits, ceremony, received]],
