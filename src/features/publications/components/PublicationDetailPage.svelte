@@ -123,7 +123,7 @@ const articleInformation = $derived(
           {#each revision.objects as object, index (`${object.kind}:${object.sha256}`)}
             <li class="min-w-0">
               <a class="group flex min-h-12 items-center gap-3 rounded-sm py-3 text-primary-text" href={object.url} download={object.filename ?? true}>
-                <span class="min-w-0 flex-1 text-sm leading-relaxed underline-offset-4 group-hover:underline [overflow-wrap:anywhere]">{object.filename || copy.attachmentNumber.replace("{number}", String(index + 1))}</span>
+                <span class="min-w-0 flex-1 text-pretty text-sm leading-relaxed underline-offset-4 group-hover:underline [overflow-wrap:anywhere]">{object.filename || copy.attachmentNumber.replace("{number}", String(index + 1))}</span>
                 <span class="shrink-0 text-xs tabular-nums text-muted-foreground">{formatBytes(object.size)}</span>
                 <Download class="size-4 shrink-0" aria-hidden="true" />
               </a>

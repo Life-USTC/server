@@ -280,7 +280,7 @@ function retryImages() {
       margin-inline-end: 0.75em;
     }
 
-    :global(.publication-file-pair + a[download]) {
+    :global(.publication-file-pair:has(> img) + a[download]) {
       margin-inline-start: 1.45rem;
     }
 
@@ -293,6 +293,16 @@ function retryImages() {
 
     :global(.publication-file-pair) {
       width: fit-content;
+    }
+
+    :global(.publication-file-pair:not(:has(> img))),
+    :global(.publication-file-pair:not(:has(> img)) + a[download]) {
+      display: block;
+      width: fit-content;
+      max-width: 100%;
+      font-size: 0.9375rem;
+      overflow-wrap: anywhere;
+      text-wrap: balance;
     }
 
     :global(.publication-file > img),

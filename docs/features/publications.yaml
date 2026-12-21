@@ -223,6 +223,9 @@ requirements:
       Two-column photo grids align images and captions without cropping. Data tables retain their headers and spans.
     - A registered editor file icon next to a named download is part of that link. An icon with its own
       download shows its filename and remains separate from the next file, including in a table.
+      For an older article without an image registry, a verified download remains visible under its
+      filename without loading a decorative editor icon from the source. Preserve ordinary links,
+      photographs and the names that distinguish multiple versions of a file.
     - The body and file list offer the same named download. The list includes file sizes and preserves explicit
       sort order, falling back to the order of first mention. Structured attribution stays visible.
     - Bare file URLs and opaque filenames use the readable label. The detail header omits summaries that

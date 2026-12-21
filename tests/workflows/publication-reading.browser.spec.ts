@@ -381,6 +381,124 @@ test("read merged article tables and download named files from the body or attac
   expect(errors).toEqual([]);
 });
 
+test("read both archived filenames when the old article has only remote editor icons", async ({
+  page,
+  request,
+}) => {
+  const id = randomUUID();
+  const host = "legacy-notice.example";
+  const origin = `https://${host}/${id}`;
+  const icon = `https://${host}/_ueditor/themes/default/images/icon_pdf.gif`;
+  const photo = `${origin}/icon_pdf.gif`;
+  const title = "报名表.pdf";
+  const files = ["a", "b"].map((key) => ({
+    bytes: Buffer.from(`%PDF-1.7\n${id}-${key}`),
+    kind: "asset",
+    sourceUrl: `${origin}/${key}.pdf`,
+    filename: title,
+    contentType: "application/pdf",
+  }));
+  const [first, second] = files.map((f) => f.sourceUrl);
+  const markdown = [
+    `[![](${icon})](${first})[${title}](${second})`,
+    `![](${icon})[查看表格](${first})`,
+    `[![](${photo})](${first})`,
+    `[![](${icon}?preview=1)](${origin}/more)`,
+  ].join("\n\n");
+  const data = [
+    {
+      kind: "body_markdown",
+      contentType: "text/markdown",
+      bytes: Buffer.from(markdown),
+    },
+    ...files,
+  ];
+  const objects = data.map(({ bytes, ...object }) => ({
+    ...object,
+    size: bytes.length,
+    sha256: digest(bytes),
+  }));
+  const headers = {
+    "X-Publication-Ingestion-Secret": "local-publication-workflow",
+  };
+  const observedAt = "2026-12-01";
+  const batch = await request.post("/api/ingestion/publications/batches", {
+    headers,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: id,
+      batchId: id,
+      observedAt,
+      sources: [{ id, name: "教务处", allowedHosts: [host] }],
+      items: [
+        {
+          sourceId: id,
+          canonicalUrl: origin,
+          title: "报名通知",
+          publicationType: "notice",
+          observedAt,
+          revisionHash: digest(id),
+          imageSources: {},
+          objects,
+        },
+      ],
+    },
+  });
+  await expect(batch).toBeOK();
+  const [{ publicationId }] = (await batch.json()).results;
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers,
+    data: {
+      batchId: id,
+      objects: objects.map(({ kind, sha256 }) => ({ kind, sha256 })),
+    },
+  });
+  await expect(plan).toBeOK();
+  for (const entry of (await plan.json()).objects) {
+    const file = data.find((f) => digest(f.bytes) === entry.sha256);
+    await expect(
+      await request.put(entry.uploadUrl, {
+        headers: { ...headers, ...entry.requiredHeaders },
+        data: file?.bytes,
+      }),
+    ).toBeOK();
+  }
+
+  const requests: string[] = [];
+  await page.route(`https://${host}/**`, (route) => {
+    requests.push(route.request().url());
+    return route.abort();
+  });
+  await page.goto(`/news/${publicationId}`);
+  const article = page.locator(".publication-body");
+  const links = article.locator("p").first().getByRole("link");
+  await expect(links).toHaveText([title, "报名表 (2).pdf"]);
+  for (const [i, file] of files.entries()) {
+    await expect(links.nth(i)).toHaveAttribute(
+      "href",
+      `/api/publications/objects/asset/${digest(file.bytes)}?publication=${publicationId}`,
+    );
+    await expect(links.nth(i)).toHaveAttribute(
+      "download",
+      i === 0 ? title : "报名表 (2).pdf",
+    );
+  }
+  await expect(article.getByRole("link", { name: "查看表格" })).toHaveAttribute(
+    "download",
+    title,
+  );
+  await expect(article.locator(`img[src="${icon}"]`)).toHaveCount(0);
+  await expect(
+    article.locator(`a[download] > img[src="${photo}"]`),
+  ).toHaveCount(1);
+  await expect(article.locator(`a[href="${origin}/more"] img`)).toHaveAttribute(
+    "src",
+    `${icon}?preview=1`,
+  );
+  expect(requests).not.toContain(icon);
+});
+
 test("skip only the archived NSRL recommendations before the article", async ({
   request,
   page,
