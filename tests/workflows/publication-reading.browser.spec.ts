@@ -98,6 +98,12 @@ test("read merged article tables and download named files from the body or attac
     "|---|---|",
     `| ${image(icon)}[查看原件](${file}) | ${image(photo)}[查看照片说明](${file}) |`,
     "",
+    "| | |",
+    "|---|---|",
+    "| **姓名****学位** | **部门：****职称** |",
+    "| **王志刚****理学博士** | **高分子科学与工程系****教授** |",
+    "| **导师****（博士生导师）** | **实验室****Materials Lab** |",
+    "",
     "| 日期 | 时间 | 地点 | 院系 | 校区 | 主题 |",
     "|---|---|---|---|---|---|",
     "| 12月15日 | 09:00–10:30 | 教学楼 | 信息学院 | 东区 | 研究生新生培训 |",
@@ -133,6 +139,24 @@ test("read merged article tables and download named files from the body or attac
     `[/userfiles/files/${archiveName}](${archive}) · [阅读案例说明](${archive})`,
     "",
     `[附录.rar](${origin}appendix.rar)`,
+    "",
+    "**研究项目：高分子****物理****材料。**",
+    "",
+    "详见 **报告已发布。****报名说明** 和 **Office****办公室**。",
+    "",
+    `**研究方向****高分子物理 [查看介绍](${origin}profile****author)**`,
+    "",
+    "**编号AB123****456CD**，另存为 **校内 **** 校外**。",
+    "",
+    "**校内\\*\\*\\*\\*校外**",
+    "",
+    "**会议&#42;&#42;&#42;&#42;记录**",
+    "",
+    "校内 **** 校外",
+    "",
+    "****",
+    "",
+    "`甲****乙` 和 $x****y$",
   ].join("\n");
   const html = `<table><tr><td></td><td></td></tr><tr><td></td><td></td></tr></table>
     <table><tr><td>报考指南</td></tr></table>
@@ -284,6 +308,9 @@ test("read merged article tables and download named files from the body or attac
   await expect(detailResponse).toBeOK();
   const detail = await detailResponse.json();
   expect(detail.revision.bodyMarkdown).toBe(markdown);
+  expect(detail.renderedBodyHtml).toContain(
+    "<td><strong>王志刚 理学博士</strong></td>",
+  );
   expect(detail.revision.summary).toBe(`附件：${name}报名...`);
   expect(detail.renderedBodyHtml).not.toContain("af34c581f79b80dd42a48989");
   expect(detail.revision).not.toHaveProperty("rawMetadata");
@@ -411,6 +438,55 @@ test("read merged article tables and download named files from the body or attac
     "INDEX",
   );
   await expect(profile.locator("code")).toHaveText("A*B");
+  const adjacent = article.getByRole("table").filter({ hasText: "王志刚" });
+  await expect(adjacent.getByRole("columnheader")).toHaveText([
+    "姓名 学位",
+    "部门：职称",
+  ]);
+  await expect(adjacent.getByRole("cell").locator("strong")).toHaveText([
+    "王志刚 理学博士",
+    "高分子科学与工程系 教授",
+    "导师（博士生导师）",
+    "实验室 Materials Lab",
+  ]);
+  await expect(
+    article.locator("strong").filter({ hasText: "研究项目：" }),
+  ).toHaveText("研究项目：高分子 物理 材料。");
+  await expect(
+    article.locator("strong").filter({ hasText: "报告已发布" }),
+  ).toHaveText("报告已发布。报名说明");
+  await expect(
+    article.locator("strong").filter({ hasText: "Office" }),
+  ).toHaveText("Office 办公室");
+  await expect(
+    article.locator("strong").filter({ hasText: "编号AB123****456CD" }),
+  ).toHaveText("编号AB123****456CD");
+  const introduction = article.getByRole("link", { name: "查看介绍" });
+  await expect(introduction).toHaveAttribute(
+    "href",
+    `${origin}profile****author`,
+  );
+  await expect(
+    article
+      .locator("strong")
+      .filter({ has: page.getByRole("link", { name: "查看介绍" }) }),
+  ).toHaveText("研究方向 高分子物理 查看介绍");
+  await expect(
+    article.locator("strong").filter({ hasText: "校内****校外" }),
+  ).toBeVisible();
+  await expect(
+    article.locator("strong").filter({ hasText: "会议****记录" }),
+  ).toBeVisible();
+  await expect(
+    article.locator("p").filter({ hasText: /^校内 \*\*\*\* 校外$/ }),
+  ).toBeVisible();
+  await expect(article.locator("hr")).toBeVisible();
+  await expect(
+    article.locator("code").filter({ hasText: "甲****乙" }),
+  ).toBeVisible();
+  await expect(
+    article.locator('annotation[encoding="application/x-tex"]'),
+  ).toHaveText("x****y");
   const logos = article.getByRole("table").filter({ hasText: "组织单位" });
   await expect(logos.getByRole("cell")).toHaveCount(4);
   await expect(logos.locator("img")).toHaveCount(2);
