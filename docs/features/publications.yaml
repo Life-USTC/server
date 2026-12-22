@@ -458,10 +458,12 @@ requirements:
     preserve a valid existing object. New JPEGs must include the main image's end marker. A verified
     upload may complete a truncated JPEG only when the existing bytes are an exact prefix ending
     before that marker and the stored object is unchanged.
-    Authenticated image byte uploads require Content-Length and a SHA-256 checksum. Publication uploads
-    and archived reads admit up to 64 MiB inclusive. Above 10 MiB, one upload per Worker isolate streams to
-    R2 and commits after all byte and framing checks complete. Large archives without type verification
-    metadata use a bounded signature read tied to the same R2 ETag before public delivery.
+    Authenticated image byte uploads require Content-Length and a SHA-256 checksum and admit up to 64 MiB
+    inclusive. Direct R2 image objects and archived reads admit up to 128 MiB inclusive. Objects over this
+    limit are unavailable and cannot be replaced by upload or origin refresh. Above 10 MiB, one upload per
+    Worker isolate streams to R2 and commits after all byte and framing checks complete. Large archives
+    without type verification metadata use a bounded signature read tied to the same R2 ETag before public
+    delivery.
     When the origin returns HTTP 429, the authenticated archive response
     reports at least 60 seconds in Retry-After and uses the origin's delay when it is longer.
     Archive errors include a fixed code when the upload fails raster validation or exceeds the byte limit,
@@ -492,8 +494,9 @@ requirements:
     - Given a partial JPEG containing a complete thumbnail, a matching full upload restores the main
       photo and changes the ETag. Different photos, truncated uploads, extra bytes appended to a
       complete photo and simultaneous uploads cannot replace a complete image.
-    - A 64 MiB upload and archived read succeed. Larger images, failed checksums and incomplete image
-      uploads leave the archive unchanged. An oversized archived object is unavailable to the reader.
+    - A 64 MiB authenticated upload and a direct R2 object through 128 MiB succeed. Larger images, failed
+      checksums and incomplete uploads leave the archive unchanged. An oversized archived object is
+      unavailable to the reader and remains unchanged after upload and origin-refresh attempts.
     - Later reads and conditional 304 use the archived bytes and ETag without fetching the origin again
       or advertising immutable caching.
 - id: publications.public-cache

@@ -15,6 +15,17 @@ function sha256(value: string | Buffer) {
   return createHash("sha256").update(value).digest("hex");
 }
 
+function paddedPngSha256(size: number) {
+  const digest = createHash("sha256").update(onePixelPng);
+  const zeros = Buffer.alloc(64 * 1024);
+  for (let remaining = size - onePixelPng.length; remaining > 0; ) {
+    const length = Math.min(zeros.length, remaining);
+    digest.update(zeros.subarray(0, length));
+    remaining -= length;
+  }
+  return digest.digest("hex");
+}
+
 test("restore matching table spans from a verified HTML archive up to 1 MiB", async ({
   request,
 }) => {
@@ -802,6 +813,196 @@ test("stream publication images through the authenticated 64 MiB archive limit",
     expect(afterRepair.headers().etag).toBe(beforeRepair.headers().etag);
     expect(await afterRepair.body()).toEqual(partial);
   } finally {
+    await worker.dispose();
+  }
+});
+
+test("serve bounded direct R2 image archives without replacing oversized objects", async ({
+  request,
+}) => {
+  const runId = randomUUID();
+  const host = "direct-r2-publication-image.example";
+  const sourceId = `direct-r2-${runId}`;
+  const canonicalUrl = `https://${host}/news/${runId}`;
+  const registered = ["within", "over-limit"].map((name) => {
+    const url = `https://${host}/images/${runId}/${name}.png`;
+    return { hash: sha256(url), url };
+  });
+  const registration = await request.post(batches, {
+    headers: ingestionHeaders,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: runId,
+      batchId: `${runId}-initial`,
+      observedAt: "2026-12-20T00:00:00Z",
+      sources: [
+        { id: sourceId, name: "Direct R2 images", allowedHosts: [host] },
+      ],
+      items: [
+        {
+          sourceId,
+          canonicalUrl,
+          publicationType: "news",
+          title: `Direct R2 image limits ${runId}`,
+          observedAt: "2026-12-20T00:00:00Z",
+          revisionHash: sha256(`${runId}-initial`),
+          imageSources: Object.fromEntries(
+            registered.map(({ hash, url }) => [hash, url]),
+          ),
+        },
+      ],
+    },
+  });
+  await expect(registration).toBeOK();
+
+  const { getPlatformProxy } = await import("wrangler");
+  const worker = await getPlatformProxy<Cloudflare.Env>({
+    configPath: "wrangler.dev.jsonc",
+    remoteBindings: false,
+    persist: { path: ".agent-work/playwright/v3" },
+  });
+  const bucket = worker.env.R2_PUBLICATIONS;
+  const imagePath = (hash: string) => `/api/publications/images/${hash}`;
+  const archivePath = (hash: string) =>
+    `/api/ingestion/publications/images/${hash}`;
+  const archiveKey = (hash: string) => `publications/images/url-sha256/${hash}`;
+  const maximum = 128 * 1024 * 1024;
+  const largeSize = maximum;
+  const [large, overLimit] = registered;
+
+  async function expectArchived(hash: string, expected: boolean) {
+    const after = (BigInt(`0x${hash}`) - 1n).toString(16).padStart(64, "0");
+    const response = await request.get("/api/ingestion/publications/images", {
+      headers: ingestionHeaders,
+      params: { after, limit: 1 },
+    });
+    await expect(response).toBeOK();
+    const result = await response.json();
+    expect(result.images[0]).toMatchObject({ hash, archived: expected });
+  }
+
+  // A proxy stream has no declared length. Seed the same R2 object in
+  // fixed-size parts so the test runner never has to build a 128 MiB buffer.
+  async function putPaddedPng(hash: string, size: number, verified = false) {
+    const upload = await bucket.createMultipartUpload(archiveKey(hash), {
+      httpMetadata: { contentType: "image/png" },
+      ...(verified && { customMetadata: { verifiedRasterType: "image/png" } }),
+    });
+    try {
+      const parts = [];
+      const chunk = new Uint8Array(8 * 1024 * 1024);
+      chunk.set(onePixelPng);
+      for (let offset = 0; offset < size; offset += chunk.length) {
+        const length = Math.min(chunk.length, size - offset);
+        parts.push(
+          await upload.uploadPart(parts.length + 1, chunk.subarray(0, length)),
+        );
+        if (offset === 0) chunk.fill(0, 0, onePixelPng.length);
+      }
+      await upload.complete(parts);
+    } catch (error) {
+      await upload.abort().catch(() => undefined);
+      throw error;
+    }
+  }
+
+  try {
+    await putPaddedPng(large.hash, largeSize);
+    await expectArchived(large.hash, true);
+
+    const publicRead = await fetch(
+      new URL(imagePath(large.hash), registration.url()),
+    );
+    expect(publicRead.status).toBe(200);
+    expect(publicRead.headers.get("Content-Type")).toBe("image/png");
+    // Local R2 can stream multipart responses without Content-Length.
+    // Count and hash the bytes delivered to the public reader below.
+    const length = publicRead.headers.get("Content-Length");
+    if (length !== null) expect(Number(length)).toBe(largeSize);
+    const responseHash = createHash("sha256");
+    const reader = publicRead.body?.getReader();
+    if (!reader) throw new Error("Missing direct R2 image stream");
+    let received = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.byteLength;
+      responseHash.update(value);
+    }
+    expect(received).toBe(largeSize);
+    expect(responseHash.digest("hex")).toBe(paddedPngSha256(largeSize));
+    const etag = publicRead.headers.get("ETag");
+    expect(etag).toBeTruthy();
+    expect(
+      (
+        await request.get(imagePath(large.hash), {
+          headers: { "If-None-Match": etag ?? "" },
+        })
+      ).status(),
+    ).toBe(304);
+
+    await putPaddedPng(overLimit.hash, maximum + 1, true);
+    await expectArchived(overLimit.hash, false);
+    const tooLarge = await request.get(imagePath(overLimit.hash));
+    expect(tooLarge.status()).toBe(404);
+    expect(tooLarge.headers()["cache-control"]).toContain("no-store");
+
+    const smallUpload = await request.put(archivePath(overLimit.hash), {
+      headers: {
+        ...ingestionHeaders,
+        "Content-Type": "image/png",
+        "Content-Length": String(onePixelPng.length),
+        "X-Content-SHA256": sha256(onePixelPng),
+      },
+      data: onePixelPng,
+    });
+    expect(smallUpload.status()).toBe(422);
+    expect(await smallUpload.json()).toMatchObject({
+      code: "response_too_large",
+    });
+    const refresh = await request.post(archivePath(overLimit.hash), {
+      headers: ingestionHeaders,
+    });
+    expect(refresh.status()).toBe(422);
+    expect(await refresh.json()).toMatchObject({ code: "response_too_large" });
+    expect((await bucket.head(archiveKey(overLimit.hash)))?.size).toBe(
+      maximum + 1,
+    );
+
+    const withdrawal = await request.post(batches, {
+      headers: ingestionHeaders,
+      data: {
+        protocolVersion: "1",
+        producerVersion: "playwright",
+        clientRunId: runId,
+        batchId: `${runId}-withdrawal`,
+        observedAt: "2026-12-21T00:00:00Z",
+        sources: [
+          { id: sourceId, name: "Direct R2 images", allowedHosts: [host] },
+        ],
+        items: [
+          {
+            sourceId,
+            canonicalUrl,
+            publicationType: "news",
+            title: `Direct R2 image limits ${runId}`,
+            observedAt: "2026-12-21T00:00:00Z",
+            revisionHash: sha256(`${runId}-withdrawn`),
+            imageSources: {},
+          },
+        ],
+      },
+    });
+    await expect(withdrawal).toBeOK();
+    const withdrawn = await request.get(imagePath(large.hash), {
+      headers: { "If-None-Match": etag ?? "" },
+    });
+    expect(withdrawn.status()).toBe(404);
+  } finally {
+    await Promise.all(
+      registered.map(({ hash }) => bucket.delete(archiveKey(hash))),
+    );
     await worker.dispose();
   }
 });

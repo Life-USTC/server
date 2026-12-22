@@ -28,7 +28,6 @@ import { publicationTextHash } from "./publication-ingestion-keys";
 import { publicationJpegEnd } from "./publication-jpeg";
 import {
   archiveLargePublicationImage,
-  PUBLICATION_IMAGE_MAX_BYTES,
   type PublicationImageUpload,
 } from "./publication-large-image";
 import { publicPublicationWhereSql } from "./publication-public-visibility";
@@ -36,6 +35,7 @@ import { publicPublicationWhereSql } from "./publication-public-visibility";
 const PUBLICATION_IMAGE_ORIGIN = "ustc.edu.cn";
 const PUBLICATION_IMAGE_R2_PREFIX = "publications/images/url-sha256/";
 const PUBLICATION_IMAGE_MAX_REDIRECTS = 5;
+export const PUBLICATION_IMAGE_R2_MAX_BYTES = 128 * 1024 * 1024;
 
 // Keep only a retry deadline per URL hash, never a response or an in-flight
 // request. Each isolate can forget deadlines independently.
@@ -433,7 +433,7 @@ export async function listPublicationImagesForArchive(
               covered
                 ? (listedObjects.get(key) ?? null)
                 : await bucket.head(key),
-              PUBLICATION_IMAGE_MAX_BYTES,
+              PUBLICATION_IMAGE_R2_MAX_BYTES,
             ),
           ),
         };
@@ -501,7 +501,17 @@ export async function archivePublicationImage(
   const bucket = requirePublicationsBucket();
   const key = publicationImageR2Key(hash);
   const previous = await bucket.head(key);
-  const archivedType = archivedImageType(previous, PUBLICATION_IMAGE_MAX_BYTES);
+  if (previous && previous.size > PUBLICATION_IMAGE_R2_MAX_BYTES) {
+    await upload?.request.body?.cancel().catch(() => undefined);
+    throw new PublicationImageOriginError(
+      "response_too_large",
+      "Stored publication image exceeds the archive limit",
+    );
+  }
+  const archivedType = archivedImageType(
+    previous,
+    PUBLICATION_IMAGE_R2_MAX_BYTES,
+  );
   // Only a larger authenticated upload can finish an existing JPEG. Never
   // refresh an archive just because the origin now serves different bytes.
   const alreadyArchived =
@@ -621,8 +631,9 @@ export async function getPublicationImageResponse(input: {
     input.request,
     PUBLICATION_IMAGE_CACHE_HEADERS,
     input.defer,
-    PUBLICATION_IMAGE_MAX_BYTES,
+    PUBLICATION_IMAGE_R2_MAX_BYTES,
   );
+  if ("tooLarge" in cached) return null;
   if ("response" in cached) {
     originRetryAt.delete(input.hash);
     return cached.response;

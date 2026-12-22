@@ -89,7 +89,9 @@ export async function readCachedImage(
   cache: HeadersInit,
   defer?: (promise: Promise<unknown>) => void,
   maxBytes = RASTER_IMAGE_MAX_BYTES,
-): Promise<{ response: Response } | { previousEtag?: string }> {
+): Promise<
+  { response: Response } | { previousEtag?: string; tooLarge?: true }
+> {
   let object = await readObjectWithRetry(
     bucket,
     key,
@@ -101,6 +103,10 @@ export async function readCachedImage(
     object = await readObjectWithRetry(bucket, key);
   }
   if (!object) return {};
+  if (object.size > maxBytes) {
+    await object.body?.cancel();
+    return { tooLarge: true, previousEtag: object.etag };
+  }
   const declared = archivedImageType(object, maxBytes);
   if (!declared) {
     await object.body?.cancel();
