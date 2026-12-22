@@ -118,7 +118,8 @@ test("Young reminders, read history and organizer follows stay with their owner"
              ('AtFollow', $4, interval '1 hour', false, interval '1 day'),
              ('Started', $4, interval '2 hours', false, interval '-1 hour'),
              ('Missing', $4, interval '2 hours', true, interval '1 day'),
-             ('Today', $4, interval '1 day', false, interval '1 day')
+             -- At midnight, a start in 24 hours qualifies for the next 00:10 Shanghai sweep.
+             ('Today', $4, interval '1 day', false, interval '2 days')
            ) AS samples(name, organizer, discovery, missing, starts)`,
           [youngId, yesterday, singleId, organizerId],
         );
