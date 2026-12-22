@@ -1,4 +1,5 @@
 import { oauthScopeLabel } from "@/features/oauth/lib/oauth-copy";
+import { deviceApproval } from "@/generated/prisma/sql/deviceApproval";
 import type { AppLocale } from "@/i18n/config";
 import { authPrisma as prisma } from "@/lib/db/auth-prisma";
 import { normalizeUserCode } from "@/lib/oauth/device-code";
@@ -6,17 +7,6 @@ import { getDeviceApprovalFailureReason } from "./device-approval-validation.ser
 import { requireDeviceUserId } from "./device-auth.server";
 import type { DeviceCopy } from "./device-copy.server";
 import { callbackPath } from "./device-url.server";
-
-type DeviceApprovalRow = {
-  clientClientId: string;
-  clientDisabled: boolean;
-  clientName: string | null;
-  expiresAt: Date;
-  resources: string[];
-  scopes: string[];
-  status: string;
-  userCode: string;
-};
 
 export async function loadDeviceApprovalState({
   code,
@@ -32,23 +22,7 @@ export async function loadDeviceApprovalState({
   url: URL;
 }) {
   const userCode = normalizeUserCode(code);
-  const rows = await prisma.$queryRaw<DeviceApprovalRow[]>`
-    SELECT
-      dc."userCode",
-      dc."resources",
-      dc."scopes",
-      dc."status",
-      dc."expiresAt",
-      c."clientId" AS "clientClientId",
-      c."disabled" AS "clientDisabled",
-      c."name" AS "clientName"
-    FROM "DeviceCode" dc
-    JOIN "OAuthClient" c ON c."clientId" = dc."clientId"
-    WHERE dc."userCode" = ${userCode}
-      AND NOW() IS NOT NULL
-    LIMIT 1
-  `;
-  const row = rows[0];
+  const [row] = await prisma.$queryRawTyped(deviceApproval(userCode));
   const record = row
     ? {
         userCode: row.userCode,

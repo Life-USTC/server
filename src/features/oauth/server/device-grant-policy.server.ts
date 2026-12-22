@@ -1,3 +1,4 @@
+import { deviceGrant } from "@/generated/prisma/sql/deviceGrant";
 import { authPrisma as defaultPrisma } from "@/lib/db/auth-prisma";
 import {
   DEVICE_CODE_ERRORS,
@@ -9,97 +10,13 @@ import {
 } from "@/lib/oauth/device-code";
 import { getDeviceAuthorizationClientPolicyFailure } from "./device-authorization-policy.server";
 
-type DeviceGrantPrisma = {
-  $queryRaw?: <T = unknown>(
-    query: TemplateStringsArray,
-    ...values: unknown[]
-  ) => Promise<T>;
-  deviceCode: {
-    create: (input: {
-      data: {
-        clientId: string;
-        deviceCode: string;
-        expiresAt: Date;
-        resources: string[];
-        scopes: string[];
-        userCode: string;
-      };
-    }) => Promise<unknown>;
-    findUnique: (input: {
-      where: { deviceCode: string };
-      select: {
-        id: true;
-        expiresAt: true;
-        lastPolledAt: true;
-        resources: true;
-        status: true;
-        userId: true;
-        scopes: true;
-        client: {
-          select: {
-            clientId: true;
-            disabled: true;
-            dpopBoundAccessTokens: true;
-            grantTypes: true;
-            tokenEndpointAuthMethod: true;
-          };
-        };
-      };
-    }) => Promise<{
-      client: {
-        clientId: string;
-        disabled: boolean;
-        dpopBoundAccessTokens: boolean | null;
-        grantTypes: string[];
-        tokenEndpointAuthMethod: string | null;
-      };
-      expiresAt: Date;
-      id: string;
-      lastPolledAt: Date | null;
-      resources: string[];
-      scopes: string[];
-      status: string;
-      userId: string | null;
-    } | null>;
-    update: (input: {
-      where: { id: string };
-      data: { lastPolledAt: Date };
-    }) => Promise<unknown>;
-  };
-};
-
 type DeviceGrantRecord = NonNullable<
-  Awaited<ReturnType<DeviceGrantPrisma["deviceCode"]["findUnique"]>>
+  Awaited<ReturnType<typeof resolveFreshDeviceGrantRecord>>
 >;
 
 type DeviceGrantRecordResult =
   | { record: DeviceGrantRecord }
   | { error: { code: string; status?: number } };
-
-type DeviceGrantRecordRow = {
-  clientClientId: string;
-  clientDisabled: boolean;
-  clientDpopBoundAccessTokens: boolean | null;
-  clientGrantTypes: string[];
-  clientTokenEndpointAuthMethod: string | null;
-  expiresAt: Date;
-  id: string;
-  lastPolledAt: Date | null;
-  resources: string[];
-  scopes: string[];
-  status: string;
-  userId: string | null;
-};
-
-type DeviceGrantPrismaWithRaw = DeviceGrantPrisma & {
-  $queryRaw: NonNullable<DeviceGrantPrisma["$queryRaw"]>;
-};
-
-function hasQueryRaw(
-  prisma: DeviceGrantPrisma,
-): prisma is DeviceGrantPrismaWithRaw {
-  return typeof prisma.$queryRaw === "function";
-}
 
 export async function createDeviceAuthorizationGrant({
   clientId,
@@ -108,7 +25,7 @@ export async function createDeviceAuthorizationGrant({
   requestedScopes,
 }: {
   clientId: string;
-  prisma?: Pick<DeviceGrantPrisma, "deviceCode">;
+  prisma?: Pick<typeof defaultPrisma, "deviceCode">;
   requestedResources: string[];
   requestedScopes: string[];
 }) {
@@ -143,31 +60,9 @@ export async function resolveDeviceGrantRecord({
 }: {
   clientId: string;
   deviceCode: string;
-  prisma?: DeviceGrantPrisma;
+  prisma?: Pick<typeof defaultPrisma, "deviceCode" | "$queryRawTyped">;
 }): Promise<DeviceGrantRecordResult> {
-  const record = hasQueryRaw(prisma)
-    ? await resolveFreshDeviceGrantRecord(prisma, deviceCode)
-    : await prisma.deviceCode.findUnique({
-        where: { deviceCode },
-        select: {
-          id: true,
-          expiresAt: true,
-          lastPolledAt: true,
-          resources: true,
-          status: true,
-          userId: true,
-          scopes: true,
-          client: {
-            select: {
-              clientId: true,
-              disabled: true,
-              dpopBoundAccessTokens: true,
-              grantTypes: true,
-              tokenEndpointAuthMethod: true,
-            },
-          },
-        },
-      });
+  const record = await resolveFreshDeviceGrantRecord(prisma, deviceCode);
 
   if (!record || record.client.clientId !== clientId) {
     return { error: { code: "invalid_grant" } };
@@ -223,46 +118,25 @@ export async function resolveDeviceGrantRecord({
 }
 
 async function resolveFreshDeviceGrantRecord(
-  prisma: DeviceGrantPrismaWithRaw,
+  prisma: Pick<typeof defaultPrisma, "$queryRawTyped">,
   deviceCode: string,
-): Promise<DeviceGrantRecord | null> {
-  const rows = await prisma.$queryRaw<DeviceGrantRecordRow[]>`
-    SELECT
-      dc."id",
-      dc."expiresAt",
-      dc."lastPolledAt",
-      dc."resources",
-      dc."status",
-      dc."userId",
-      dc."scopes",
-      c."clientId" AS "clientClientId",
-      c."disabled" AS "clientDisabled",
-      c."dpopBoundAccessTokens" AS "clientDpopBoundAccessTokens",
-      c."grantTypes" AS "clientGrantTypes",
-      c."tokenEndpointAuthMethod" AS "clientTokenEndpointAuthMethod"
-    FROM "DeviceCode" dc
-    JOIN "OAuthClient" c ON c."clientId" = dc."clientId"
-    WHERE dc."deviceCode" = ${deviceCode}
-      AND NOW() IS NOT NULL
-    LIMIT 1
-  `;
-  const row = rows[0];
-  return row
-    ? {
-        id: row.id,
-        expiresAt: row.expiresAt,
-        lastPolledAt: row.lastPolledAt,
-        resources: row.resources,
-        status: row.status,
-        userId: row.userId,
-        scopes: row.scopes,
-        client: {
-          clientId: row.clientClientId,
-          disabled: row.clientDisabled,
-          dpopBoundAccessTokens: row.clientDpopBoundAccessTokens,
-          grantTypes: row.clientGrantTypes,
-          tokenEndpointAuthMethod: row.clientTokenEndpointAuthMethod,
-        },
-      }
-    : null;
+) {
+  const [row] = await prisma.$queryRawTyped(deviceGrant(deviceCode));
+  if (!row || row.resources === null || row.scopes === null) return null;
+  return {
+    id: row.id,
+    expiresAt: row.expiresAt,
+    lastPolledAt: row.lastPolledAt,
+    resources: row.resources,
+    status: row.status,
+    userId: row.userId,
+    scopes: row.scopes,
+    client: {
+      clientId: row.clientClientId,
+      disabled: row.clientDisabled,
+      dpopBoundAccessTokens: row.clientDpopBoundAccessTokens,
+      grantTypes: row.clientGrantTypes,
+      tokenEndpointAuthMethod: row.clientTokenEndpointAuthMethod,
+    },
+  };
 }

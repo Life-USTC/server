@@ -101,6 +101,13 @@ test("source types, topic history and subscriptions follow the current public re
     return (await shell.json()).navigation.unreadActivityNotificationsCount;
   };
   const saved = ["校车", "高新校区", "奖学金", "a%_营"];
+  const { getPlatformProxy } = await import("wrangler");
+  const worker = await getPlatformProxy<Cloudflare.Env>({
+    configPath: "wrangler.dev.jsonc",
+    remoteBindings: false,
+    persist: { path: ".agent-work/playwright/v3" },
+  });
+  let analysisKey: string | undefined;
   await db.connect();
   try {
     const ingested = await request.post(batches, { headers, data: first });
@@ -169,20 +176,11 @@ test("source types, topic history and subscriptions follow the current public re
     );
     // A previous tick may have exhausted the tail while older work
     // above its saved position is missing. It must check the entire archive.
-    const { getPlatformProxy } = await import("wrangler");
-    const worker = await getPlatformProxy<Cloudflare.Env>({
-      configPath: "wrangler.dev.jsonc",
-      remoteBindings: false,
-      persist: { path: ".agent-work/playwright/v3" },
-    });
-    try {
-      await worker.env.PUBLIC_CACHE.put(
-        `publication-analysis:complete:v${removed.version}`,
-        JSON.stringify({ before: "!" }),
-      );
-    } finally {
-      await worker.dispose();
-    }
+    analysisKey = `publication-analysis:complete:v${removed.version}`;
+    await worker.env.PUBLIC_CACHE.put(
+      analysisKey,
+      JSON.stringify({ before: "!" }),
+    );
     await db.query(
       `UPDATE "Publication" SET "publicationType"='news' WHERE id IN ($1,$2)`,
       [publicationId, guide.publicationId],
@@ -512,6 +510,13 @@ test("source types, topic history and subscriptions follow the current public re
     ]);
     await db.end();
     await other.dispose();
+    // The second tick marks the archive complete for a day. Other workflows
+    // sharing this local KV namespace must be able to run their own sweep.
+    try {
+      if (analysisKey) await worker.env.PUBLIC_CACHE.delete(analysisKey);
+    } finally {
+      await worker.dispose();
+    }
   }
 });
 
