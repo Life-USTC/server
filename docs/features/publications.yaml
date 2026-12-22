@@ -507,6 +507,22 @@ requirements:
     - A download scoped to the first publication returns 404 after that publication drops the file,
       even if an unscoped URL remains readable through the second.
     - Once only hidden and historical links remain, both ordinary and conditional reads return 404 with no-store.
+- id: publications.audio-video-ranges
+  category: behavior
+  rule: A GET for a verified audio or video media object or attachment can stream one byte range
+    after the normal current-public-revision and object validation. Full and partial responses retain
+    the same safe content disposition and require browser revalidation. CDN storage remains disabled.
+  acceptance:
+    given: A public article links verified audio or video objects, including a named video attachment.
+    when: Read the published objects over HTTP with Range, If-Range and If-None-Match.
+    then:
+    - Closed, open-ended and suffix ranges return 206 with the exact requested bytes and range headers.
+    - Unsatisfiable single byte ranges return 416 with the total size. Unsupported, malformed and multiple
+      ranges use the ordinary response.
+    - A matching If-None-Match takes precedence and returns 304. If-Range requires the current strong
+      ETag when present. A stale or unsupported validator uses the ordinary response.
+    - Named video attachments keep their content disposition and publication-scoped authorization.
+      Withdrawn and unverified objects return 404 without exposing their range or validator.
 - id: publications.object-content-disposition
   category: privacy
   rule: Verified image/audio/video media objects may render inline. Other objects download with a generated
@@ -1000,7 +1016,8 @@ capabilities:
         notes:
         - The server derives and checks the R2 content-addressed key; clients cannot choose an arbitrary
           key.
-        - Responses use ETag/immutable cache headers and safe content disposition.
+        - Responses use ETag revalidation and safe content disposition. Audio and video media and
+          attachments support single byte ranges and strong If-Range validators.
       - path: /api/publications/images/{hash}
         method: GET
         notes:

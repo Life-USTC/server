@@ -12010,11 +12010,87 @@
               "maxLength": 128
             },
             "required": false
+          },
+          {
+            "in": "header",
+            "name": "Range",
+            "description": "One closed, open-ended or suffix byte range for verified audio and video objects. Unsupported and multiple ranges use the ordinary response.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "header",
+            "name": "If-Range",
+            "description": "The current strong ETag for a partial response. A different or unsupported validator requests the full object.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
           }
         ],
         "responses": {
           "200": {
             "description": "Binary response",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "Accept-Ranges": {
+                "description": "Advertises byte ranges on audio and video objects.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "bytes"
+                  ]
+                }
+              },
+              "ETag": {
+                "description": "The current object validator.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Binary response containing the selected byte range",
+            "headers": {
+              "Accept-Ranges": {
+                "description": "Advertises byte ranges on audio and video objects.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "bytes"
+                  ]
+                }
+              },
+              "Content-Range": {
+                "description": "Inclusive byte range and total object size.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "description": "Number of bytes in this response.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "ETag": {
+                "description": "The current object validator.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/octet-stream": {
                 "schema": {
@@ -12043,6 +12119,32 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "The single byte range is unsatisfiable",
+            "headers": {
+              "Accept-Ranges": {
+                "description": "Advertises byte ranges on audio and video objects.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "bytes"
+                  ]
+                }
+              },
+              "Content-Range": {
+                "description": "Total object size as bytes */SIZE.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "The current object validator.",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
