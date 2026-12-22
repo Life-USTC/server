@@ -50,12 +50,14 @@ const suffix =
 const uploadPlaceholder = /^(?:fujian|wechatimg)\d+$/i;
 const pinyinInitials = /^(?:\d{4})?[bcdfghjklmnpqrstvwxyz]{2,12}$/;
 const codedUploads = [
-  /^(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[a-z]\d{0,3}(?:[-_]\d{1,3})?$/,
+  /^(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[a-z](?:\d{1,3}[a-z]{0,3})?(?:[-_]\d{1,3})?$/,
   /^(?:19|20)\d{2}[a-z]{1,6}\d{1,3}[a-z]{0,5}(?:[-_]\d{1,3})?$/,
-  /^[bcdfghjklmnpqrstvwxyz]{3,12}(?:19|20)\d{2}$/,
+  /^[bcdfghjklmnpqrstvwxyz]{3,12}(?:19|20)\d{2}[bcdfghjklmnpqrstvwxyz]{0,4}$/,
 ];
+// The date alone is insufficient evidence. Require a document title with a
+// subject, including for headings followed by a parenthesized edition.
 const documentType =
-  /(?:培养方案|申请表|报名表|推荐表|教学计划|课程安排|课程说明|招生简章|学习计划|成绩单|课程介绍|情况表)$/u;
+  /(?:(?:申请|报名|推荐|情况)?表|名单|清单|列表|成绩单|方案|计划|安排|说明|简章|介绍|承诺书|告知书|模板|方法|指南|手册|规范|细则|通知|信息卡|结果|联系方式|函)(?:（[^（）]{1,16}）)?$/u;
 
 // Only the stem comes from text. Never accept a path, a control character
 // (including bidi overrides) or a caller-supplied extension in a download.
@@ -173,8 +175,14 @@ function linkLabel(link: Element) {
 }
 
 function documentCaption(label: string) {
-  if (label.length > 48) return;
-  const name = label.replace(/^《([^《》]+)》$/u, "$1").trim();
+  if (label.length > 60 || /[\p{Cc}\p{Cf}]/u.test(label)) return;
+  const name = label
+    .replace(
+      /^(?:附件\s*\d{1,2}\s*[:：]|\d{1,2}[.、](?=\s*\p{Script=Han}))\s*/u,
+      "",
+    )
+    .replace(/^(?:《([^《》]+)》|“([^“”]+)”)(?=（[^（）]+）$|$)/u, "$1$2")
+    .trim();
   const subject = name.replace(documentType, "");
   if (
     subject === name ||
@@ -183,7 +191,7 @@ function documentCaption(label: string) {
       subject,
     ) ||
     /^(?:中英文|中文|英文)(?:版|版本)?$/u.test(subject) ||
-    /[<>:"/\\|?*《》。，、；！？;!\p{Cc}\p{Cf}]|(?<!申)请|点击|详见|下载|查看/u.test(
+    /[<>:"/\\|?*《》。，；！？;!]|(?<!申)请|点击|详见|下载|查看|参见|见附件|须填写|需提交/u.test(
       name,
     )
   )
