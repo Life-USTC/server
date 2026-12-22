@@ -2360,6 +2360,7 @@ test("name legacy downloads from file metadata and article labels even with remo
       };
     },
   );
+  const mp4Header = "\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41";
   const recordings = [
     ["视频", "", "mp4"],
     ["视频", "", "mp4"],
@@ -2372,7 +2373,7 @@ test("name legacy downloads from file metadata and article labels even with remo
     const audio = extension === "mp3";
     const header = audio
       ? "ID3\x03\x00\x00\x00\x00\x00\x00\xff\xfb\x90\x64"
-      : "\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41";
+      : mp4Header;
     const bytes = Buffer.from(`${header}${id}-${index}`, "latin1");
     const position = files.length + legacy.length + index + 1;
     return {
@@ -2383,6 +2384,51 @@ test("name legacy downloads from file metadata and article labels even with remo
       filename: filename || `${digest(bytes)}.${extension}`,
       sourceUrl: `${origin}/${digest(bytes)}.${extension}?e=.${extension}`,
       expected: `${name || `报名通知 - ${position}`}.${extension}`,
+    };
+  });
+  const timestamp = "视频: 微信视频2025-07-15_175141_443.mp4";
+  const datedDescription = "视频: 微信视频2025-07-15_175141_443 课程回顾.mp4";
+  const verifiedVideoLabels = [
+    {
+      path: "timestamp.mp4",
+      caption: timestamp,
+      expected: "报名通知.mp4",
+      label: "报名通知.mp4",
+    },
+    {
+      path: "described.mp4",
+      caption: datedDescription,
+      expected: "视频 微信视频2025-07-15_175141_443 课程回顾.mp4",
+    },
+    {
+      path: "authored.mp4",
+      caption: timestamp,
+      filename: "课程录影原件.mp4",
+      expected: "课程录影原件.mp4",
+    },
+    {
+      path: "instructions.pdf",
+      caption: "考生双机位复试操作说明（2021年硕士招生）.pdf",
+      expected: "考生双机位复试操作说明（2021年硕士招生）.mp4",
+      label: "考生双机位复试操作说明（2021年硕士招生）.mp4",
+    },
+    {
+      path: "other.pdf",
+      caption: "其他材料.pdf",
+      title: "实际示范录像.mp4",
+      expected: "实际示范录像.mp4",
+    },
+  ].map(({ path, caption, filename, title, expected, label = caption }) => {
+    const bytes = Buffer.from(`${mp4Header}${id}-${path}`, "latin1");
+    return {
+      caption: caption.replaceAll("_", "\\_"),
+      label,
+      title,
+      sourceUrl: `${origin}/${path}`,
+      contentType: path.endsWith(".pdf") ? "application/pdf" : "video/mp4",
+      filename: filename ?? `${digest(bytes)}.mp4`,
+      expected,
+      bytes,
     };
   });
   const wrappedFiles = ["named", "unnamed"].map((key) => {
@@ -2425,6 +2471,12 @@ test("name legacy downloads from file metadata and article labels even with remo
       ({ label, sourceUrl, linkTitle }) =>
         `[${label}](${sourceUrl}${linkTitle ? ` "${linkTitle}"` : ""})`,
     ),
+    ...verifiedVideoLabels.map(
+      ({ caption, sourceUrl, title }) =>
+        `[${caption}](${sourceUrl}${title ? ` "${title}"` : ""})`,
+    ),
+    `[视频](${verifiedVideoLabels[0].sourceUrl})`,
+    `[未归档视频.pdf](${origin}/unarchived-recording.pdf)`,
     ...annualReports.flatMap(({ label, title, sourceUrl, alternateLabel }) => [
       `[${label}](${sourceUrl} "${title}")`,
       ...(alternateLabel
@@ -2447,13 +2499,15 @@ test("name legacy downloads from file metadata and article labels even with remo
       sourceUrl,
       bytes,
     })),
-    ...recordings.map(({ contentType, filename, sourceUrl, bytes }) => ({
-      kind: "asset",
-      contentType,
-      filename,
-      sourceUrl,
-      bytes,
-    })),
+    ...[...recordings, ...verifiedVideoLabels].map(
+      ({ contentType, filename, sourceUrl, bytes }) => ({
+        kind: "asset",
+        contentType,
+        filename,
+        sourceUrl,
+        bytes,
+      }),
+    ),
     ...annualReports.map(({ filename, sourceUrl, bytes }) => ({
       kind: "asset",
       contentType: "application/pdf",
@@ -2642,6 +2696,7 @@ test("name legacy downloads from file metadata and article labels even with remo
   for (const { label, expected, bytes } of [
     ...legacy,
     ...recordings,
+    ...verifiedVideoLabels,
     ...annualReports,
   ]) {
     const url = `/api/publications/objects/asset/${digest(bytes)}?publication=${publicationId}`;
@@ -2662,6 +2717,34 @@ test("name legacy downloads from file metadata and article labels even with remo
       ),
     ).toBe(expected);
     expect(await download.body()).toEqual(bytes);
+  }
+  const timestampPath = `/api/publications/objects/asset/${digest(verifiedVideoLabels[0].bytes)}?publication=${publicationId}`;
+  await expect(article.locator(`a[href="${timestampPath}"]`)).toHaveText([
+    "报名通知.mp4",
+    "视频",
+  ]);
+  const missingRecording = article.getByRole("link", {
+    name: "未归档视频.pdf",
+    exact: true,
+  });
+  await expect(missingRecording).toHaveAttribute(
+    "href",
+    `${origin}/unarchived-recording.pdf`,
+  );
+  await expect(missingRecording).not.toHaveAttribute("download");
+  for (const { bytes, expected } of [
+    verifiedVideoLabels[0],
+    verifiedVideoLabels[3],
+  ]) {
+    const path = `/api/publications/objects/asset/${digest(bytes)}?publication=${publicationId}`;
+    const link = article
+      .locator(`a[href="${path}"][download="${expected}"]`)
+      .first();
+    const pending = page.waitForEvent("download");
+    await link.click();
+    const saved = await pending;
+    expect(saved.suggestedFilename()).toBe(expected);
+    expect(await saved.failure()).toBeNull();
   }
   const report = article.locator(`a[href="${annualUrl}"]`);
   await expect(report).toHaveAttribute("title", reportTitle);
