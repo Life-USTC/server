@@ -509,8 +509,10 @@ requirements:
     - Content-Type and nosniff match the object and hostile filenames cannot add response headers.
     - Scoped asset downloads carry a UTF-8 filename with a safe extension. Shared files can have different
       names on different articles. Unscoped downloads retain their generated names.
-    - When the only name comes from a numbered upload path or abbreviated pinyin initials, prefer a
-      descriptive Chinese link label if the links agree. Keep explicit filenames and body text intact.
+    - For a numbered upload path, abbreviated pinyin initials or a date followed by a short upload
+      code, prefer a descriptive Chinese link label when all references agree. Keep explicit filenames
+      and body text intact. Ignore generic labels, conflicting descriptions and unsafe characters.
+      The attachment list, inline download and saved file use the same name and verified extension.
     - A generic 视频 link keeps its visible text. When the video has no descriptive name, use the
       article title for the download and distinguish multiple recordings in the same article.
     - A generic 音频 link to an MP3 recording keeps its visible text. When the recording has no descriptive

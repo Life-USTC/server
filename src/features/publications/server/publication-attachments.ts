@@ -49,6 +49,15 @@ const suffix =
   /(?:\.(?:pdf|docx?|xlsx?|pptx?|wps|rtf|txt|csv|zip|rar|jpe?g|png|webp|gif|mp[34]))+$/i;
 const uploadPlaceholder = /^(?:fujian|wechatimg)\d+$/i;
 const pinyinInitials = /^(?:\d{4})?[bcdfghjklmnpqrstvwxyz]{2,12}$/;
+const codedUploads = [
+  /^(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[a-z](?:\d{1,3}[a-z]{0,3})?(?:[-_]\d{1,3})?$/,
+  /^(?:19|20)\d{2}[a-z]{1,6}\d{1,3}[a-z]{0,5}(?:[-_]\d{1,3})?$/,
+  /^[bcdfghjklmnpqrstvwxyz]{3,12}(?:19|20)\d{2}[bcdfghjklmnpqrstvwxyz]{0,4}$/,
+];
+// The date alone is insufficient evidence. Require a document title with a
+// subject, including for headings followed by a parenthesized edition.
+const documentType =
+  /(?:(?:申请|报名|推荐|情况)?表|名单|清单|列表|成绩单|方案|计划|安排|说明|简章|介绍|承诺书|告知书|模板|方法|指南|手册|规范|细则|通知|信息卡|结果|联系方式|函)(?:（[^（）]{1,16}）)?$/u;
 
 // Only the stem comes from text. Never accept a path, a control character
 // (including bidi overrides) or a caller-supplied extension in a download.
@@ -165,11 +174,42 @@ function linkLabel(link: Element) {
   return text.trim().replace(/^\/userfiles\/files\/(?=[^/\\]+$)/, "");
 }
 
+function documentCaption(label: string) {
+  if (label.length > 60 || /[\p{Cc}\p{Cf}]/u.test(label)) return;
+  const name = label
+    .replace(
+      /^(?:附件\s*\d{1,2}\s*[:：]|\d{1,2}[.、](?=\s*\p{Script=Han}))\s*/u,
+      "",
+    )
+    .replace(/^(?:《([^《》]+)》|“([^“”]+)”)(?=（[^（）]+）$|$)/u, "$1$2")
+    .trim();
+  const subject = name.replace(documentType, "");
+  if (
+    subject === name ||
+    (subject.match(/\p{Script=Han}/gu)?.length ?? 0) < 3 ||
+    /^(?:(?:本|该)(?:项目|活动|表)|相关|有关|附件|点击|查看|下载|详见|填写|提交|上传)/u.test(
+      subject,
+    ) ||
+    /^(?:中英文|中文|英文)(?:版|版本)?$/u.test(subject) ||
+    /[<>:"/\\|?*《》。，；！？;!]|(?<!申)请|点击|详见|下载|查看|参见|见附件|须填写|需提交/u.test(
+      name,
+    )
+  )
+    return;
+  return readableStem(name);
+}
+
 // Campus editors use numbered placeholders and pinyin initials for uploads.
 // Only prefer a caption when the links agree on a descriptive Chinese title.
-function sourceLabel(original: string | undefined, labels: string[]) {
+function sourceLabel(
+  original: string | undefined,
+  labels: string[],
+  documentTitle: string | undefined,
+) {
   if (!original || !suffix.test(original)) return;
   const stem = original.replace(suffix, "");
+  if (codedUploads.some((pattern) => pattern.test(stem)))
+    return documentTitle ?? original;
   if (!uploadPlaceholder.test(stem) && !pinyinInitials.test(stem))
     return original;
   const distinctLabels = new Set(labels.filter(Boolean));
@@ -186,6 +226,8 @@ function sourceLabel(original: string | undefined, labels: string[]) {
 
 type AttachmentLink = {
   anchor: Element;
+  label: string;
+  caption: string | undefined;
   placeholderOrder: number | undefined;
 };
 
@@ -198,6 +240,16 @@ export function publicationAttachments(
   const base = revision.sourcePageUrl ?? canonicalUrl;
   const assets = objects.filter((object) => object.kind === "asset");
   const byUrl = new Map<string, PublicPublicationObject | null>();
+  const captionOwners = new Map<string, string | null>();
+  function reserveCaption(name: string | undefined, sha256: string) {
+    if (!name) return;
+    const key = name.toLowerCase();
+    const owner = captionOwners.get(key);
+    captionOwners.set(
+      key,
+      owner === undefined || owner === sha256 ? sha256 : null,
+    );
+  }
   function register(url: string, asset: PublicPublicationObject) {
     const key = documentUrl(url, base);
     if (!key) return;
@@ -206,6 +258,8 @@ export function publicationAttachments(
   }
   for (const asset of assets) {
     if (asset.sourceUrl) register(asset.sourceUrl, asset);
+    reserveCaption(readableStem(asset.filename), asset.sha256);
+    reserveCaption(readableStem(asset.altText), asset.sha256);
   }
   // The crawler emits alternate origins only after verifying identical bytes.
   // They can select a visible file on this revision, never add one.
@@ -231,22 +285,28 @@ export function publicationAttachments(
       if (!asset) return;
       // The importer emits these exact wrappers for unnamed nested files.
       // Ordinary occurrences of 文件 can be part of the author's sentence.
-      const [label] = node.children;
+      const [first] = node.children;
       const previous =
         index === undefined ? undefined : parent?.children[index - 1];
       const next =
         index === undefined ? undefined : parent?.children[index + 1];
       const generatedLabel =
         node.children.length === 1 &&
-        label?.type === "text" &&
-        label.value === "文件" &&
+        first?.type === "text" &&
+        first.value === "文件" &&
         previous?.type === "text" &&
         next?.type === "text" &&
         ((previous.value.endsWith("（另附") && next.value.startsWith("）")) ||
           (previous.value.endsWith("《") && next.value.startsWith("》")));
       const group = links.get(asset.sha256) ?? [];
+      const label = linkLabel(node);
+      const caption = documentCaption(label);
+      reserveCaption(caption, asset.sha256);
+      reserveCaption(readableStem(node.properties.title), asset.sha256);
       group.push({
         anchor: node,
+        label,
+        caption,
         placeholderOrder: generatedLabel ? placeholderCount++ : undefined,
       });
       links.set(asset.sha256, group);
@@ -277,14 +337,20 @@ export function publicationAttachments(
     const video =
       asset.contentType.startsWith("video/") || extension === ".mp4";
     const audio = asset.contentType === "audio/mpeg" || extension === ".mp3";
-    const labels = anchors.map(({ anchor }) => {
-      const label = linkLabel(anchor);
+    const labels = anchors.map(({ label }) => {
       // The importer also supplies a generic label for legacy MP3 links.
       return audio && label === "音频" ? "" : label;
     });
     const names = anchors
       .flatMap(({ anchor }, index) => [anchor.properties.title, labels[index]])
       .filter((name) => !video || name !== "视频");
+    const caption = anchors.find(({ label }) => label)?.caption;
+    const documentTitle =
+      caption &&
+      captionOwners.get(caption.toLowerCase()) === asset.sha256 &&
+      anchors.every((link) => !link.label || link.caption === caption)
+        ? caption
+        : undefined;
     const name = [
       asset.filename,
       ...names.filter(
@@ -292,7 +358,7 @@ export function publicationAttachments(
           typeof name === "string" && name.length <= 2048 && suffix.test(name),
       ),
       asset.altText,
-      sourceLabel(sourceName(asset.sourceUrl), labels),
+      sourceLabel(sourceName(asset.sourceUrl), labels, documentTitle),
       ...names,
     ]
       .map(readableStem)

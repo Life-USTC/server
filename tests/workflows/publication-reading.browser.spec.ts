@@ -1617,6 +1617,9 @@ test("name legacy downloads from file metadata and article labels even with remo
     contentType: "application/pdf",
   }));
   const [first, second] = files.map((f) => f.sourceUrl);
+  const codedTitle = "青年教师教学基本功竞赛报名表";
+  const captionWithBrackets = "境内大学本科生交流项目申请表";
+  const repeatedCaption = "本科生海外研修项目报名表";
   const legacy = [
     ["fujian2", "附件2 班集体联络人信息表", "附件2 班集体联络人信息表"],
     ["WechatIMG106", "项目海报", "项目海报"],
@@ -1627,10 +1630,51 @@ test("name legacy downloads from file metadata and article labels even with remo
     ["fujian4", "申请信息表.exe", "fujian4"],
     ["fujian5", "招生简章", "fujian5"],
     ["abcdef123456", "音频", "音频"],
-  ].map(([stem, label, expected]) => ({
-    sourceUrl: `${origin}/${stem}.pdf`,
+    ["20130322f5", codedTitle, codedTitle, ".doc"],
+    ["20130322f12", "青年教师教学竞赛教案模板", "青年教师教学竞赛教案模板"],
+    ["20131009f4", "4.竞赛流程和评分方法", "竞赛流程和评分方法"],
+    ["20131009f6", "竞赛报名名额分配表", "竞赛报名名额分配表"],
+    ["20120911f2", "英语四、六级考试诚信承诺书", "英语四、六级考试诚信承诺书"],
+    ["20121219f2dx", "本科英语期末考试安排表", "本科英语期末考试安排表"],
+    [
+      "20130225f1",
+      "《视频公开课建设规范》（2013年版）",
+      "视频公开课建设规范（2013年版）",
+    ],
+    ["20130522f2", "附件2：暑期学校报名情况汇总表", "暑期学校报名情况汇总表"],
+    ["cxcy2012hz", "创新训练项目汇总表", "创新训练项目汇总表"],
+    ["20130412f1", "提交竞赛评分表", "20130412f1"],
+    ["20130412f2", "请看本科生学习计划表", "20130412f2"],
+    ["20130412f3", "1.附件：项目相关名单", "20130412f3"],
+    ["2012c9sq", `《${captionWithBrackets}》`, captionWithBrackets],
+    [
+      "sqjlsq2014",
+      "本科生参加暑期交流项目申请表",
+      "本科生参加暑期交流项目申请表",
+    ],
+    ["20131009f5", "项目申请表", "20131009f5"],
+    ["20140322f5", "填写附后的境外研修项目报名表", "20140322f5"],
+    ["20140831f1", repeatedCaption, "20140831f1"],
+    ["20140831f2", `《${repeatedCaption}》`, "20140831f2"],
+    ["20140725f1", "本科生境内学期交流项目申请表", "20140725f1"],
+    ["20140206f1", "本科生/海外交流项目申请表", "20140206f1"],
+    [
+      "20150321f1",
+      "海外交换学生报名申请表",
+      "原存项目资料",
+      ".pdf",
+      "原存项目资料.pdf",
+    ],
+    [
+      "2010_DBMD_ApplicationForm",
+      "国际双学位联合培养项目申请表",
+      "2010_DBMD_ApplicationForm",
+    ],
+  ].map(([stem, label, expected, sourceSuffix = ".pdf", authoredName]) => ({
+    sourceUrl: `${origin}/${stem}${sourceSuffix}`,
     bytes: Buffer.from(`%PDF-1.7\n${id}-${stem}`),
     label,
+    authoredName,
     expected: `${expected}.pdf`,
   }));
   const recordings = [
@@ -1691,6 +1735,8 @@ test("name legacy downloads from file metadata and article labels even with remo
     `[![](${icon}?preview=1)](${origin}/more)`,
     ...legacy.map(({ label, sourceUrl }) => `[${label}](${sourceUrl})`),
     `[复试通知](${origin}/fujian5.pdf)`,
+    `[${captionWithBrackets}](${origin}/2012c9sq.pdf)`,
+    `[本科生境内校外毕业设计申请表](${origin}/20140725f1.pdf)`,
     ...recordings.map(
       ({ label, sourceUrl, linkTitle }) =>
         `[${label}](${sourceUrl}${linkTitle ? ` "${linkTitle}"` : ""})`,
@@ -1704,10 +1750,10 @@ test("name legacy downloads from file metadata and article labels even with remo
       bytes: Buffer.from(markdown),
     },
     ...files,
-    ...legacy.map(({ sourceUrl, bytes }) => ({
+    ...legacy.map(({ sourceUrl, bytes, authoredName }) => ({
       kind: "asset",
       contentType: "application/pdf",
-      filename: `${digest(bytes)}.pdf`,
+      filename: authoredName ?? `${digest(bytes)}.pdf`,
       sourceUrl,
       bytes,
     })),
@@ -1778,6 +1824,18 @@ test("name legacy downloads from file metadata and article labels even with remo
       }),
     ).toBeOK();
   }
+
+  const coded = legacy.find(({ label }) => label === codedTitle);
+  if (!coded) throw new Error("Missing coded download fixture");
+  const direct = await request.get(
+    `/api/publications/objects/asset/${digest(coded.bytes)}?publication=${publicationId}`,
+  );
+  await expect(direct).toBeOK();
+  expect(
+    decodeURIComponent(
+      direct.headers()["content-disposition"].split("filename*=UTF-8''")[1],
+    ),
+  ).toBe(`${codedTitle}.pdf`);
 
   const requests: string[] = [];
   await page.route(`https://${host}/**`, (route) => {
