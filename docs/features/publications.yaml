@@ -207,6 +207,10 @@ requirements:
     when: Read the actual public detail and list routes over HTTP.
     then:
     - Detail retains bodyMarkdown and returns sanitized HTML with the inline image and plain-text caption in source order.
+    - A link containing only a registered image opens that same image on the platform if the destination
+      matches the exact source URL or differs only by UTF-8 percent encoding of non-ASCII path characters.
+      Compare queries, fragments and encoded ASCII verbatim. Separate image renditions and links with text
+      keep their original destinations.
     - Tables and formulas are rendered, and unavailable Markdown produces an empty renderedBodyHtml without using bodyText.
     - Clock ranges, seconds and ordinary colon text remain literal text in the rendered body.
     - Keep paired dollar amounts readable when a fee, scholarship, donation, currency conversion or

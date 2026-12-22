@@ -21,18 +21,22 @@ test("read an article during image failure and retry only its visible failed ima
   const id = randomUUID();
   const host = "publication-image-recovery.example";
   const [cover, unavailable, missing, healthy, hidden, placeholder, plan] = [
-    "cover",
-    "layout",
-    "route",
-    "entrance",
-    "hidden",
-    "placeholder",
-    "campus-plan",
-  ].map((name) => {
-    const origin = `https://${host}/${id}/${name}.png`;
+    "封面.png",
+    "layout.png",
+    "route.png",
+    "东门.png?view=photo&lang=zh",
+    "隐图.png",
+    "placeholder.png",
+    "campus-plan.png",
+  ].map((file) => {
+    const origin = `https://${host}/${id}/${file}`;
     const hash = sha256(origin);
     return { origin, hash, path: `/api/publications/images/${hash}` };
   });
+  const encodedDirectory = encodeURI(cover.origin).replace(
+    `/${id}/`,
+    `/${id}%2F`,
+  );
   const title = `Campus walk ${id}`;
   const markdown = Buffer.from(
     [
@@ -44,6 +48,7 @@ test("read an article during image failure and retry only its visible failed ima
       `[Full-size ![Hidden illustration](${hidden.path})](${hidden.origin})`,
       `[![Placeholder](${placeholder.path})](${placeholder.origin})`,
       `[![Wider view](${cover.path})](${cover.origin}?size=large)`,
+      `[![Encoded directory](${cover.path})](${encodedDirectory})`,
       "[More campus news](/news)",
       [
         "| | |",
@@ -150,8 +155,9 @@ test("read an article during image failure and retry only its visible failed ima
   const { renderedBodyHtml: html } = await detail.json();
   expect(html).toContain(`href="${healthy.path}"`);
   expect(html).toContain(`href="${placeholder.path}"`);
-  expect(html).toContain(`href="${hidden.origin}"`);
-  expect(html).toContain(`href="${cover.origin}?size=large"`);
+  expect(html).toContain(`href="${encodeURI(hidden.origin)}"`);
+  expect(html).toContain(`href="${encodeURI(cover.origin)}?size=large"`);
+  expect(html).toContain(`href="${encodedDirectory}"`);
 
   const labels = isMobile
     ? {
@@ -286,6 +292,12 @@ test("read an article during image failure and retry only its visible failed ima
       page.getByRole("link", { name: "East entrance", exact: true }),
     ).toHaveAttribute("href", healthy.path);
     await expect(
+      page.getByRole("link", { name: "Wider view", exact: true }),
+    ).toHaveAttribute("href", `${encodeURI(cover.origin)}?size=large`);
+    await expect(
+      page.getByRole("link", { name: "Encoded directory", exact: true }),
+    ).toHaveAttribute("href", encodedDirectory);
+    await expect(
       page.getByRole("link", { name: "Placeholder", exact: true }),
     ).toHaveAttribute("href", placeholder.origin);
     const gallery = page.getByRole("table").filter({ hasText: "Hall plan" });
@@ -297,7 +309,7 @@ test("read an article during image failure and retry only its visible failed ima
     await expect(gallery.locator("a a")).toHaveCount(0);
     await expect(
       gallery.getByRole("link", { name: "West gate", exact: true }),
-    ).toHaveAttribute("href", `${cover.origin}?size=large`);
+    ).toHaveAttribute("href", `${encodeURI(cover.origin)}?size=large`);
     await expect(
       gallery.getByRole("link", { name: new RegExp(labels.open) }),
     ).toHaveCount(4);
