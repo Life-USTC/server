@@ -1,9 +1,7 @@
 /** Create pending upload sessions and reserve quota. */
 import { uploadConfig } from "@/features/uploads/lib/upload-config";
-import {
-  runOwnedUploadSerializableTransaction,
-  UploadError,
-} from "@/features/uploads/server/upload-quota";
+import { UploadError } from "@/features/uploads/server/upload-quota";
+import { runUserSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { buildUploadKey } from "@/lib/storage/upload-key";
 import { requireActiveUploadWriter } from "./upload-service-shared";
 
@@ -19,7 +17,7 @@ async function createUploadSession(input: {
   userId: string;
 }) {
   const key = buildUploadKey(input.userId);
-  const [reservation] = await runOwnedUploadSerializableTransaction(
+  const [reservation] = await runUserSerializableTransaction(
     input.userId,
     (tx) => tx.$queryRaw<Array<{ usedBytes: bigint | null }>>`
       SELECT public.reserve_upload(
@@ -27,7 +25,6 @@ async function createUploadSession(input: {
         ${input.upload.size}::integer, ${uploadConfig.totalQuotaBytes}::bigint
       ) AS "usedBytes"
     `,
-    "Failed to reserve upload quota",
   );
   if (reservation.usedBytes === null) throw new UploadError("Quota exceeded");
 

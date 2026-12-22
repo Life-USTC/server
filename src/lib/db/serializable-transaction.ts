@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { bindRlsUser, normalizeRlsUserId } from "@/lib/db/rls-context";
 import { ownData } from "@/lib/own-data";
 
 type SerializableTransactionClient = Pick<typeof prisma, "$transaction">;
@@ -36,11 +37,10 @@ export function isSerializationError(error: unknown): boolean {
 
 export async function runSerializableTransaction<T>(
   action: (tx: Prisma.TransactionClient) => Promise<T>,
-  failureMessage: string,
   client: SerializableTransactionClient = prisma,
 ) {
   const maxAttempts = 3;
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+  for (let attempt = 1; ; attempt += 1) {
     try {
       return await client.$transaction(action, {
         isolationLevel: "Serializable",
@@ -52,6 +52,15 @@ export async function runSerializableTransaction<T>(
       throw error;
     }
   }
+}
 
-  throw new Error(failureMessage);
+export function runUserSerializableTransaction<T>(
+  userId: string,
+  action: (tx: Prisma.TransactionClient) => Promise<T>,
+) {
+  const normalizedUserId = normalizeRlsUserId(userId);
+  return runSerializableTransaction(async (tx) => {
+    await bindRlsUser(tx, normalizedUserId);
+    return action(tx);
+  });
 }

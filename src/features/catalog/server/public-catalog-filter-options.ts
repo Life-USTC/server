@@ -5,6 +5,7 @@ import { toLocalizedCampusName } from "@/lib/academic-campus";
 import { prisma } from "@/lib/db/prisma";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { getUserRlsTransactionClient } from "@/lib/db/rls-context";
+import { prismaStatement } from "@/lib/db/typed-statement";
 import { toLocalizedNameDto } from "@/lib/localized-name";
 
 type CourseOptionGroup = "educationLevels" | "categories" | "classTypes";
@@ -60,11 +61,9 @@ async function readCourseFilterOptions(locale: AppLocale) {
   const rows = getUserRlsTransactionClient()
     ? await prisma.$queryRaw<CourseOptionRow[]>(courseOptionsQuery)
     : await withRuntimeDatabaseAdapter("app", async (adapter) => {
-        const result = await adapter.queryRaw({
-          sql: courseOptionsQuery.text,
-          args: [],
-          argTypes: [],
-        });
+        const result = await adapter.queryRaw(
+          prismaStatement(courseOptionsQuery),
+        );
         return (
           result.rows as [CourseOptionGroup, number, string, string | null][]
         ).map(([optionGroup, id, nameCn, nameEn]) => ({

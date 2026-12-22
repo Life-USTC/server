@@ -39,6 +39,13 @@ export function normalizeRlsUserId(userId: string) {
   return normalized;
 }
 
+export async function bindRlsUser(
+  tx: Prisma.TransactionClient,
+  normalizedUserId: string,
+) {
+  await tx.$queryRaw`SELECT set_config('app.user_id', ${normalizedUserId}, true)`;
+}
+
 export async function runWithUserRlsContext<T>(
   client: TransactionStarter,
   userId: string,
@@ -61,7 +68,7 @@ export async function runWithUserRlsContext<T>(
   const transactionStartMs = monotonicNowMs();
   const afterCommit: (() => void)[] = [];
   const result = await client.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT set_config('app.user_id', ${normalizedUserId}, true)`;
+    await bindRlsUser(tx, normalizedUserId);
     recordWorkspaceRouteDbContext(elapsedMs(transactionStartMs));
     return userRlsStorage.run(
       { afterCommit, locale, tx, userId: normalizedUserId },
