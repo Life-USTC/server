@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { expect, test } from "@playwright/test";
+import { Client } from "pg";
 import { z } from "zod";
 
 test("approve a read-only device sign-in once and deny the next request", async ({
@@ -148,4 +149,86 @@ test("approve a read-only device sign-in once and deny the next request", async 
     expect(replay.status()).toBe(400);
     expect(await replay.json()).toEqual({ error: "invalid_grant" });
   }
+
+  await test.step("reject device grants with missing stored permissions", async () => {
+    const resource = metadata.issuer;
+    const code = await request.post(metadata.device_authorization_endpoint, {
+      form: { client_id, scope, resource },
+    });
+    await expect(code).toBeOK();
+    const device = z
+      .object({
+        device_code: z.string().min(1),
+        user_code: z.string().min(1),
+        verification_uri_complete: endpoint,
+      })
+      .parse(await code.json());
+
+    const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+    if (!connectionString)
+      throw new Error("Missing isolated workflow database");
+    const db = new Client({ connectionString });
+    await db.connect();
+    try {
+      for (const permissions of [
+        [null, [scope]],
+        [[resource], null],
+      ]) {
+        await db.query(
+          `UPDATE "DeviceCode" SET "resources" = $2, "scopes" = $3, "status" = 'pending', "userId" = NULL
+           WHERE "deviceCode" = $1`,
+          [device.device_code, ...permissions],
+        );
+
+        await page.goto(device.verification_uri_complete);
+        await expect(
+          page.getByRole("heading", {
+            name: chinese
+              ? "设备验证未完成"
+              : "Device verification could not be completed",
+          }),
+        ).toBeVisible();
+
+        for (const decision of ["approve", "deny"]) {
+          const result = await page.request.post(`/oauth/device?/${decision}`, {
+            form: { userCode: device.user_code },
+            headers: { origin: baseURL, accept: "text/html" },
+            maxRedirects: 0,
+          });
+          expect(result.status()).toBe(303);
+          expect(result.headers().location).toBe(
+            "/oauth/device?result=error&reason=invalid_or_expired",
+          );
+        }
+        const pending = await db.query(
+          `SELECT "status", "userId" FROM "DeviceCode" WHERE "deviceCode" = $1`,
+          [device.device_code],
+        );
+        expect(pending.rows).toEqual([{ status: "pending", userId: null }]);
+
+        await db.query(
+          `UPDATE "DeviceCode" SET "status" = 'approved', "userId" = $2 WHERE "deviceCode" = $1`,
+          [device.device_code, id],
+        );
+        const redemption = await request.post(metadata.token_endpoint, {
+          form: {
+            client_id,
+            device_code: device.device_code,
+            grant_type: grant,
+            resource,
+          },
+        });
+        expect(redemption.status()).toBe(400);
+        expect(await redemption.json()).toEqual({ error: "invalid_grant" });
+      }
+    } finally {
+      try {
+        await db.query(`DELETE FROM "DeviceCode" WHERE "deviceCode" = $1`, [
+          device.device_code,
+        ]);
+      } finally {
+        await db.end();
+      }
+    }
+  });
 });

@@ -42,7 +42,6 @@ export async function deleteOwnAccount(
           ${audit.sessionId},
           ${audit.requestId ?? null}
         ) AS status`,
-      "Failed to delete account",
       authPrisma,
     );
     if (!row || row.status === "not_found") {

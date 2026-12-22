@@ -2,6 +2,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { getUserRlsTransactionClient } from "@/lib/db/rls-context";
+import { prismaStatement } from "@/lib/db/typed-statement";
 import { toLocalizedNameDto } from "@/lib/localized-name";
 import { normalizePagination } from "@/lib/pagination";
 import { cachedCatalogListRead } from "./catalog-list-cache";
@@ -37,14 +38,9 @@ async function readCourseWindow(query: Prisma.Sql): Promise<CourseWindowRow[]> {
   if (tx) return tx.$queryRaw<CourseWindowRow[]>(query);
 
   return withRuntimeDatabaseAdapter("app", async (adapter) => {
-    const { columnNames, rows } = await adapter.queryRaw({
-      sql: query.text,
-      args: query.values,
-      argTypes: query.values.map((value) => ({
-        scalarType: typeof value === "number" ? "int" : "string",
-        arity: "scalar",
-      })),
-    });
+    const { columnNames, rows } = await adapter.queryRaw(
+      prismaStatement(query),
+    );
     return rows.map(
       (row) =>
         Object.fromEntries(

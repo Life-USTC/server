@@ -1,4 +1,6 @@
+import { activeOAuthUserGrant } from "@/generated/prisma/sql/activeOAuthUserGrant";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
+import { typedStatement } from "@/lib/db/typed-statement";
 import { OAUTH_REFRESH_REPLAY_TOMBSTONE_SCOPE } from "@/lib/oauth/constants";
 
 export type OAuthUserGrantIdentity = {
@@ -36,59 +38,39 @@ export async function resolveActiveOAuthUserGrant({
   // One live snapshot observes client, consent generation, user and replay
   // revocation together, without initializing the auth ORM on every request.
   return withRuntimeDatabaseAdapter("auth", async (adapter) => {
-    const result = await adapter.queryRaw({
-      sql: `SELECT c."skipConsent" IS TRUE, consent."id", consent."grantId"
-        FROM "OAuthClient" c
-        LEFT JOIN "OAuthConsent" consent
-          ON c."skipConsent" IS NOT TRUE
-          AND consent."clientId" = c."clientId"
-          AND consent."userId" = $2
-          AND ($3::text IS NULL OR consent."grantId" = $3)
-          AND (cardinality($4::text[]) = 0 OR consent."scopes" @> $4::text[])
-        WHERE c."clientId" = $1 AND NOT c."disabled"
-          AND CASE WHEN c."skipConsent" IS TRUE THEN
-            EXISTS (SELECT 1 FROM "User" u WHERE u."id" = $2)
-            AND NOT EXISTS (
-              SELECT 1 FROM "OAuthRefreshToken" r
-              WHERE r."clientId" = c."clientId" AND r."userId" = $2
-                AND r."revoked" IS NOT NULL
-                AND $6 = ANY(r."scopes")
-                AND CASE WHEN $3::text IS NOT NULL
-                  THEN r."grantId" = $3 OR r."referenceId" = $3
-                  ELSE r."grantId" IS NULL AND r."referenceId" IS NULL
-                END
-            )
-          ELSE (NOT $5::boolean OR $3::text IS NOT NULL)
-            AND consent."id" IS NOT NULL
-          END`,
-      args: [
-        clientId,
-        userId,
-        grantId || null,
-        [...scopes],
-        requireGrantBinding,
-        OAUTH_REFRESH_REPLAY_TOMBSTONE_SCOPE,
-      ],
-      argTypes: [
-        { scalarType: "string", arity: "scalar" },
-        { scalarType: "string", arity: "scalar" },
-        { scalarType: "string", arity: "scalar" },
-        { scalarType: "string", arity: "list" },
-        { scalarType: "boolean", arity: "scalar" },
-        { scalarType: "string", arity: "scalar" },
-      ],
-    });
+    const result = await adapter.queryRaw(
+      typedStatement(
+        activeOAuthUserGrant(
+          clientId,
+          userId,
+          grantId || null,
+          [...scopes],
+          requireGrantBinding,
+          OAUTH_REFRESH_REPLAY_TOMBSTONE_SCOPE,
+        ),
+        [
+          { scalarType: "string", arity: "scalar" },
+          { scalarType: "string", arity: "scalar" },
+          { scalarType: "string", arity: "scalar" },
+          { scalarType: "string", arity: "list" },
+          { scalarType: "boolean", arity: "scalar" },
+          { scalarType: "string", arity: "scalar" },
+        ],
+      ),
+    );
     const row = result.rows[0];
     if (!row) return null;
     // The CASE admits a nontrusted row only when its unique consent exists.
-    const [trusted, consentId, currentGrantId] = row as [
-      boolean,
-      string,
-      string,
-    ];
-    return trusted
-      ? { kind: "trusted" }
-      : { kind: "consent", consentId, grantId: currentGrantId };
+    const [trusted, consentId, currentGrantId] = row;
+    if (trusted === true) return { kind: "trusted" };
+    if (
+      trusted !== false ||
+      typeof consentId !== "string" ||
+      typeof currentGrantId !== "string"
+    ) {
+      throw new Error("Invalid active OAuth user grant row");
+    }
+    return { kind: "consent", consentId, grantId: currentGrantId };
   });
 }
 
