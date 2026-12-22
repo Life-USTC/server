@@ -1770,7 +1770,7 @@ test("name legacy downloads from file metadata and article labels even with remo
     [
       "tp32sq",
       "中国科学技术大学-美国天普大学“3+2”模式学士-硕士双学位联合培养项目申请表",
-      "中国科学技术大学-美国天普大学3+2模式学士-硕士双学位联合培养项目申请表",
+      "中国科学技术大学-美国天普大学“3+2”模式学士-硕士双学位联合培养项目申请表",
       ".doc",
       undefined,
       "tp32sq.doc",
@@ -1794,7 +1794,7 @@ test("name legacy downloads from file metadata and article labels even with remo
     [
       "20150331utwente-sq",
       "《中国科学技术大学-荷兰特文特大学“3+2”模式学士-硕士双学位联合培养项目申请表》",
-      "中国科学技术大学-荷兰特文特大学3+2模式学士-硕士双学位联合培养项目申请表",
+      "中国科学技术大学-荷兰特文特大学“3+2”模式学士-硕士双学位联合培养项目申请表",
       ".doc",
       undefined,
       "20150331utwente-sq.doc",
@@ -1802,7 +1802,7 @@ test("name legacy downloads from file metadata and article labels even with remo
     [
       "20121113f3",
       "“学籍清理简况”及《学籍管理规定》告知书",
-      "学籍清理简况及学籍管理规定告知书",
+      "“学籍清理简况”及《学籍管理规定》告知书",
       ".doc",
       undefined,
       "20121113f3.doc",

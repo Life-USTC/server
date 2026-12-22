@@ -191,12 +191,16 @@ function documentCaption(label: string) {
       /^(?:附件\s*\d{1,2}\s*[:：]|\d{1,2}[.、](?=\s*\p{Script=Han}))\s*/u,
       "",
     )
-    .replace(/《([^《》]+)》/gu, "$1")
-    .replace(/“([^“”]+)”/gu, "$1")
+    .replace(/^(?:《([^《》]+)》|“([^“”]+)”)(?=（[^（）]+）$|$)/u, "$1$2")
     .trim();
-  const core = documentType.test(name)
-    ? name
-    : name.replace(/[-—_]\p{Script=Han}{1,8}$/u, "");
+  // Ignore paired punctuation when testing the title, but preserve it in
+  // names such as “十二五”规划教材推荐表 and “3+2”联合培养项目申请表.
+  const title = name
+    .replace(/《([^《》]+)》/gu, "$1")
+    .replace(/“([^“”]+)”/gu, "$1");
+  const core = documentType.test(title)
+    ? title
+    : title.replace(/[-—_]\p{Script=Han}{1,8}$/u, "");
   const subject = core.replace(documentType, "");
   if (
     subject === core ||
@@ -206,7 +210,7 @@ function documentCaption(label: string) {
     ) ||
     /^(?:中英文|中文|英文)(?:版|版本)?$/u.test(subject) ||
     /[<>:"/\\|?*《》“”。，；！？;!]|(?<!申)请|点击|详见|下载|查看|参见|见附件|须填写|需提交/u.test(
-      name,
+      title,
     )
   )
     return;
