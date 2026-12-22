@@ -15,11 +15,17 @@ import {
 } from "@/lib/storage/raster-image-cache";
 import {
   type ImageReadFailure,
+  RASTER_IMAGE_MAX_BYTES,
   readRasterImage,
   withImageDeadline,
 } from "@/lib/storage/read-raster-image";
 import { publicationTextHash } from "./publication-ingestion-keys";
 import { publicationJpegEnd } from "./publication-jpeg";
+import {
+  archiveLargePublicationImage,
+  PUBLICATION_IMAGE_MAX_BYTES,
+  type PublicationImageUpload,
+} from "./publication-large-image";
 
 const PUBLICATION_IMAGE_ORIGIN = "ustc.edu.cn";
 const PUBLICATION_IMAGE_R2_PREFIX = "publications/images/url-sha256/";
@@ -50,7 +56,7 @@ export const PUBLICATION_IMAGE_CACHE_HEADERS = {
     "public, max-age=86400, stale-while-revalidate=604800, no-transform",
 } as const;
 
-export { RASTER_IMAGE_MAX_BYTES as PUBLICATION_IMAGE_MAX_BYTES } from "@/lib/storage/read-raster-image";
+export { PUBLICATION_IMAGE_MAX_BYTES } from "./publication-large-image";
 
 type PublicationImageSourceOwner = {
   originalUrl: string;
@@ -428,6 +434,7 @@ export async function listPublicationImagesForArchive(
               covered
                 ? (listedObjects.get(key) ?? null)
                 : await bucket.head(key),
+              PUBLICATION_IMAGE_MAX_BYTES,
             ),
           ),
         };
@@ -470,12 +477,7 @@ async function matchesArchivedPrefix(
 
 export async function archivePublicationImage(
   hash: string,
-  upload?: {
-    request: Request;
-    sha256: string;
-    size: number;
-    contentType: string;
-  },
+  upload?: PublicationImageUpload,
   expectedHost?: string,
 ) {
   const owner = await findImageSource(hash);
@@ -500,7 +502,7 @@ export async function archivePublicationImage(
   const bucket = requirePublicationsBucket();
   const key = publicationImageR2Key(hash);
   const previous = await bucket.head(key);
-  const archivedType = archivedImageType(previous);
+  const archivedType = archivedImageType(previous, PUBLICATION_IMAGE_MAX_BYTES);
   // Only a larger authenticated upload can finish an existing JPEG. Never
   // refresh an archive just because the origin now serves different bytes.
   if (
@@ -513,6 +515,22 @@ export async function archivePublicationImage(
   ) {
     await upload?.request.body?.cancel().catch(() => undefined);
     return "already_archived";
+  }
+
+  if (upload && upload.size > RASTER_IMAGE_MAX_BYTES) {
+    const status = await archiveLargePublicationImage(
+      bucket,
+      key,
+      upload,
+      previous,
+      archivedType === "image/jpeg",
+    );
+    if (status === "unavailable") {
+      throw new PublicationImageStorageUnavailableError(
+        "Large publication image upload unavailable",
+      );
+    }
+    return status;
   }
 
   let image: { bytes: Uint8Array<ArrayBuffer>; contentType: string };
@@ -601,6 +619,7 @@ export async function getPublicationImageResponse(input: {
     input.request,
     PUBLICATION_IMAGE_CACHE_HEADERS,
     input.defer,
+    PUBLICATION_IMAGE_MAX_BYTES,
   );
   if ("response" in cached) {
     originRetryAt.delete(input.hash);

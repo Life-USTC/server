@@ -420,8 +420,10 @@ requirements:
       targets are never fetched and failures are not cached.
 - id: publications.image-response-validation
   category: validation
-  rule: Origin responses must be nonempty raster images of at most 10 MiB. Non-raster, empty, unsuccessful,
-    or oversized responses are rejected; streaming overflow cancels the body and cannot archive bytes.
+  rule: Worker origin fetches must return nonempty raster images of at most 10 MiB, including when the
+    origin does not provide a length. Larger publication images use authenticated byte uploads or the
+    standalone archiver. Non-raster, empty, unsuccessful, or oversized responses are rejected. Streaming
+    overflow cancels the body and cannot archive bytes.
     The detected raster signature determines the content type of the public response and new R2 object.
     Origin failures log a fixed reason and, for unsuccessful HTTP responses, the numeric upstream
     status. The production origin-failure event omits origin URLs, image hashes, headers, response bodies,
@@ -448,6 +450,10 @@ requirements:
     preserve a valid existing object. New JPEGs must include the main image's end marker. A verified
     upload may complete a truncated JPEG only when the existing bytes are an exact prefix ending
     before that marker and the stored object is unchanged.
+    Authenticated image byte uploads require Content-Length and a SHA-256 checksum. Publication uploads
+    and archived reads admit up to 64 MiB inclusive. Above 10 MiB, one upload per Worker isolate streams to
+    R2 and commits after all byte and framing checks complete. Large archives without type verification
+    metadata use a bounded signature read tied to the same R2 ETag before public delivery.
     When the origin returns HTTP 429, the authenticated archive response
     reports at least 60 seconds in Retry-After and uses the origin's delay when it is longer.
     Archive errors include a fixed code when the upload fails raster validation or exceeds the byte limit,
@@ -478,6 +484,8 @@ requirements:
     - Given a partial JPEG containing a complete thumbnail, a matching full upload restores the main
       photo and changes the ETag. Different photos, truncated uploads, extra bytes appended to a
       complete photo and simultaneous uploads cannot replace a complete image.
+    - A 64 MiB upload and archived read succeed. Larger images, failed checksums and incomplete image
+      uploads leave the archive unchanged. An oversized archived object is unavailable to the reader.
     - Later reads and conditional 304 use the archived bytes and ETag without fetching the origin again
       or advertising immutable caching.
 - id: publications.public-cache
