@@ -21,3 +21,12 @@ export function projectionColumns(
     }),
   );
 }
+
+// PostgreSQL needs a known small limit to use the ordered index and hydrate
+// only a page in generic plans. Never interpolate an unchecked request value.
+export function publicationLimit(value: number, maximum: number) {
+  if (!Number.isInteger(value) || value < 1 || value > maximum) {
+    throw new RangeError(`Publication limit must be between 1 and ${maximum}`);
+  }
+  return Prisma.raw(String(value));
+}

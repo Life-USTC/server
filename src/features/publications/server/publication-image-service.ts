@@ -1,6 +1,8 @@
+import { Prisma } from "@/generated/prisma/client";
 import { publicationArchiveImages } from "@/generated/prisma/sql/publicationArchiveImages";
 import { prisma } from "@/lib/db/prisma";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
+import { prismaStatement } from "@/lib/db/typed-statement";
 import { logAppEvent } from "@/lib/log/app-logger";
 import {
   getCloudflareR2PublicationsBucket,
@@ -20,6 +22,7 @@ import {
 } from "@/lib/storage/read-raster-image";
 import { publicationTextHash } from "./publication-ingestion-keys";
 import { publicationJpegEnd } from "./publication-jpeg";
+import { publicPublicationWhereSql } from "./publication-public-visibility";
 
 const PUBLICATION_IMAGE_ORIGIN = "ustc.edu.cn";
 const PUBLICATION_IMAGE_R2_PREFIX = "publications/images/url-sha256/";
@@ -183,24 +186,17 @@ export function parsePublicationImageOrigin(
 
 async function findImageSource(hash: string) {
   const sources = await withRuntimeDatabaseAdapter("app", async (adapter) => {
-    const result = await adapter.queryRaw({
-      sql: `
+    const query = Prisma.sql`
         SELECT image.url, source."allowedHosts", source."blockedHosts"
         FROM "PublicationImageSource" image
         JOIN "PublicationRevisionImageSource" ref ON ref."imageSourceId" = image.id
-        JOIN "PublicationRevision" revision ON revision.id = ref."revisionId"
-        JOIN "Publication" publication ON publication.id = revision."publicationId"
-          AND publication."currentRevisionId" = revision.id
-        JOIN "PublicationSource" source ON source.id = publication."sourceId"
-        WHERE image.id = $1
-          AND NOT revision."isTombstone"
-          AND publication."deletedAt" IS NULL
-          AND revision."publicationType" IN ('news', 'notice')
-          AND publication."publicationType" IN ('news', 'notice')
-      `,
-      args: [hash],
-      argTypes: [{ scalarType: "string", arity: "scalar" }],
-    });
+        JOIN "PublicationRevision" cr ON cr.id = ref."revisionId"
+        JOIN "Publication" p ON p.id = cr."publicationId"
+          AND p."currentRevisionId" = cr.id
+        JOIN "PublicationSource" source ON source.id = p."sourceId"
+        WHERE image.id = ${hash} AND ${publicPublicationWhereSql()}
+      `;
+    const result = await adapter.queryRaw(prismaStatement(query));
     return result.rows as [string, string[], string[]][];
   });
   const source = sources[0];

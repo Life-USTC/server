@@ -116,11 +116,17 @@ bindings and run the affected workflows against PostgreSQL.
 
 ### TypedSQL
 
-For a large read with fixed SQL and bound parameters, put one statement in
+For a large fixed read or a write that returns rows, put one statement in
 `prisma/sql/<queryName>.sql`. Import its generated function from
 `@/generated/prisma/sql/<queryName>` and call `$queryRawTyped` on the same client
 or transaction that owns the request's RLS context. Check nullability at outer
 joins and aggregates. Keep dynamic predicates in reviewed Prisma fragments.
+
+For direct adapter reads, pass a generated query and its parameter metadata
+to `typedStatement`. Verify the decoded shape of JSON results. Use
+`prismaStatement` only for Prisma SQL with integer and text parameters.
+Keep the adapter's role and transaction intact. Use `$executeRaw` when a
+write needs the affected row count.
 
 Use a disposable, fully migrated PostgreSQL database for generation. Set
 `FUNCTION_OWNER_DATABASE_URL` to its schema owner's URL for these commands.
@@ -132,9 +138,10 @@ DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bun run sql:check
 bun run check
 ```
 
-Commit the SQL and the matching generated modules in `prisma/typed-sql`.
+Commit the SQL, matching modules and `inputs.json` in `prisma/typed-sql`.
 Remove the corresponding module when deleting a query. Offline builds verify
-source hashes and restore both Worker and Node modules. CI regenerates both
-clients from a freshly migrated schema and compares their output with the
-committed files. Repeat generation after a Prisma upgrade or schema change
-that affects a query. Run the affected workflows with restricted runtime roles.
+source and schema hashes, check both Prisma package versions and restore
+the Worker and Node modules. CI regenerates both clients from a freshly
+migrated schema and compares their output with the committed files.
+Regenerate after changing the Prisma schema or upgrading Prisma. Run the
+affected workflows with restricted runtime roles.

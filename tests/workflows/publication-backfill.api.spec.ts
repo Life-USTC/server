@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { PUBLICATION_ANALYSIS_VERSION } from "../../src/features/publications/server/publication-analysis";
 
 test("archive work resumes below the last full batch and revisits gaps above it", async ({
   request,
@@ -23,7 +24,16 @@ test("archive work resumes below the last full batch and revisits gaps above it"
   };
 
   await db.connect();
+  const { getPlatformProxy } = await import("wrangler");
+  const worker = await getPlatformProxy<Cloudflare.Env>({
+    configPath: "wrangler.dev.jsonc",
+    remoteBindings: false,
+    persist: { path: ".agent-work/playwright/v3" },
+  });
+  const cache = worker.env.PUBLIC_CACHE;
+  const analysisKey = `publication-analysis:complete:v${PUBLICATION_ANALYSIS_VERSION}`;
   try {
+    await cache.delete(analysisKey);
     await db.query(
       `INSERT INTO "PublicationSource"(id,name,"updatedAt") VALUES ($1,'History',now())`,
       [source],
@@ -58,7 +68,14 @@ test("archive work resumes below the last full batch and revisits gaps above it"
     expect(await run()).toEqual([]);
     expect(await run()).toEqual([]);
   } finally {
-    await db.query(`DELETE FROM "PublicationSource" WHERE id=$1`, [source]);
-    await db.end();
+    try {
+      await db.query(`DELETE FROM "PublicationSource" WHERE id=$1`, [source]);
+    } finally {
+      try {
+        await cache.delete(analysisKey);
+      } finally {
+        await Promise.all([db.end(), worker.dispose()]);
+      }
+    }
   }
 });

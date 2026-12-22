@@ -7,7 +7,7 @@ import type { AuditChannel, CommentStatus } from "@/generated/prisma/client";
 import { writeAuditLog } from "@/lib/audit/write-audit-log";
 import { prisma, withUserDbContext } from "@/lib/db/prisma";
 import { isPrismaUniqueConstraintError } from "@/lib/db/prisma-errors";
-import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { runUserSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { parseDateInput } from "@/lib/time/parse-date-input";
 import { adminDescriptionInclude } from "./admin-description-projection";
 import { getAdminDemotionFailure } from "./admin-role-change";
@@ -117,9 +117,7 @@ export async function updateAdminUser(
   if (!parsed.ok) return parsed;
 
   const updateUser = () =>
-    runSerializableTransaction(async (tx) => {
-      // Set the actor on every serializable attempt, before any protected write.
-      await tx.$queryRaw`SELECT set_config('app.user_id', ${adminUserId}, true)`;
+    runUserSerializableTransaction(adminUserId, async (tx) => {
       const existingUser = await tx.user.findUnique({
         where: { id },
         select: { id: true, isAdmin: true, name: true, username: true },
@@ -178,7 +176,7 @@ export async function updateAdminUser(
         );
       }
       return { id: updatedUser.id, ok: true as const };
-    }, "Failed to update admin user");
+    });
 
   let updated: Awaited<ReturnType<typeof updateUser>>;
   try {
