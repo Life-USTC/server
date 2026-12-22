@@ -2957,7 +2957,7 @@ test("omit a duplicated article lead after a verified standalone media download"
   }
 });
 
-test("label a standalone unarchived source file for its own article", async ({
+test("label standalone source files and matching archived PDFs", async ({
   page,
   request,
 }) => {
@@ -2967,7 +2967,10 @@ test("label a standalone unarchived source file for its own article", async ({
   const legacyOrigin = `http://${host}/${run}`;
   const legacySource = `${legacyOrigin}/legacy/article`;
   const legacyFile = `${legacyOrigin}/issue.pdf`;
-  const pdf = `${origin}/issue.pdf`;
+  const pdf = `${origin}/${digest(run)}.pdf`;
+  const pdfAlias = `${origin}/alias.pdf`;
+  const pdfName = "《校友刊》总第78期.pdf";
+  const titleName = "《校友刊》总第79期";
   const video = `${origin}/talk.MP4?player=embedded&quality=high`;
   const audio = `${origin}/clip.mp3`;
   const foreign = `https://elsewhere.example/${run}/issue.pdf`;
@@ -2990,9 +2993,58 @@ test("label a standalone unarchived source file for its own article", async ({
     {
       markdown: pdfMarkdown,
       href: pdf,
-      title: "存档期刊",
+      title: "校友刊存档消息",
+      label: pdfName,
+      archived: true,
+      browser: true,
+    },
+    {
+      markdown: pdfMarkdown,
+      href: pdf,
+      title: titleName,
+      label: `${titleName}.pdf`,
+      filename: `${titleName}.pdf`,
+      archived: true,
+      digestFilename: true,
+      browser: true,
+    },
+    {
+      markdown: pdfMarkdown,
+      href: pdf,
+      title: "附件",
+      label: "附件",
+      filename: "Attachment.pdf",
+      archived: true,
+      digestFilename: true,
+    },
+    {
+      markdown: `阅读指南：${pdfMarkdown}`,
+      href: pdf,
+      title: "存档阅读指南",
       label: "附件",
       archived: true,
+    },
+    {
+      markdown: `[**附件**](${pdf})`,
+      href: pdf,
+      title: "强调的标签",
+      label: "<strong>附件</strong>",
+      archived: true,
+    },
+    {
+      markdown: `[附件](${pdf} "原版扫描件")`,
+      href: pdf,
+      title: "带说明的存档附件",
+      label: "附件",
+      archived: true,
+    },
+    {
+      markdown: `[附件](${pdfAlias})`,
+      href: pdfAlias,
+      title: "通过别名匹配的存档附件",
+      label: "附件",
+      archived: true,
+      alias: true,
     },
     {
       markdown: `[视频](${video})`,
@@ -3079,7 +3131,7 @@ test("label a standalone unarchived source file for its own article", async ({
   const asset = {
     kind: "asset",
     contentType: "application/pdf",
-    filename: "存档期刊.pdf",
+    filename: pdfName,
     sourceUrl: pdf,
     bytes,
     size: bytes.length,
@@ -3101,7 +3153,16 @@ test("label a standalone unarchived source file for its own article", async ({
       sources: [{ id: run, name: "校友站", allowedHosts: [host] }],
       items: cases.map(
         (
-          { markdown, title, archived, alias, sourcePageUrl, legacyCanonical },
+          {
+            markdown,
+            href,
+            title,
+            archived,
+            alias,
+            sourcePageUrl,
+            legacyCanonical,
+            digestFilename,
+          },
           index,
         ) => ({
           sourceId: run,
@@ -3113,7 +3174,7 @@ test("label a standalone unarchived source file for its own article", async ({
           revisionHash: digest(`${run}/${index}`),
           imageSources: {},
           rawMetadata: alias
-            ? { attachmentAliases: { [pdf]: asset.sha256 } }
+            ? { attachmentAliases: { [href]: asset.sha256 } }
             : undefined,
           objects: files
             .filter(
@@ -3121,7 +3182,11 @@ test("label a standalone unarchived source file for its own article", async ({
                 sha256 === digest(markdown) ||
                 (archived && sha256 === asset.sha256),
             )
-            .map(({ bytes, ...object }) => object),
+            .map(({ bytes, ...object }) =>
+              digestFilename && object.kind === "asset"
+                ? { ...object, filename: `${object.sha256}.pdf` }
+                : object,
+            ),
         }),
       ),
     },
@@ -3148,7 +3213,15 @@ test("label a standalone unarchived source file for its own article", async ({
 
   for (const [
     index,
-    { archived, browser, href, label, markdown, sourcePageUrl },
+    {
+      archived,
+      browser,
+      href,
+      label,
+      markdown,
+      sourcePageUrl,
+      filename = pdfName,
+    },
   ] of cases.entries()) {
     const { publicationId } = results[index];
     const response = await request.get(`/api/publications/${publicationId}`);
@@ -3164,17 +3237,42 @@ test("label a standalone unarchived source file for its own article", async ({
       `href="${destination.replaceAll("&", "&#x26;")}"`,
     );
     if (archived) {
-      expect(detail.renderedBodyHtml).toContain(`download="${asset.filename}"`);
-      continue;
-    }
-    expect(detail.renderedBodyHtml).not.toContain(" download=");
+      expect(detail.renderedBodyHtml).toContain(`download="${filename}"`);
+      expect(detail.revision.objects).toContainEqual(
+        expect.objectContaining({ url: destination, filename }),
+      );
+    } else expect(detail.renderedBodyHtml).not.toContain(" download=");
     if (!browser) continue;
     await page.goto(`/news/${publicationId}`);
     const link = page
       .locator(".publication-body")
       .getByRole("link", { name: label, exact: true });
     await expect(link).toBeVisible();
-    await expect(link).toHaveAttribute("href", href);
+    await expect(link).toHaveAttribute("href", destination);
+    if (archived) {
+      await expect(link).toHaveAttribute("download", filename);
+      const listed = page.locator(
+        `section li a[href="${destination}"][download]`,
+      );
+      await expect(listed).toContainText(filename);
+      await expect(listed).toHaveAttribute("download", filename);
+      const download = await request.get(destination);
+      await expect(download).toBeOK();
+      expect(
+        decodeURIComponent(
+          download
+            .headers()
+            ["content-disposition"].split("filename*=UTF-8''")[1],
+        ),
+      ).toBe(filename);
+      expect(await download.body()).toEqual(bytes);
+      const pending = page.waitForEvent("download");
+      await link.click();
+      const saved = await pending;
+      expect(saved.suggestedFilename()).toBe(filename);
+      expect(await saved.failure()).toBeNull();
+      continue;
+    }
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAttribute("rel", "noreferrer");
     await expect(link).not.toHaveAttribute("download", /.*/);

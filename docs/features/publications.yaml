@@ -315,6 +315,10 @@ requirements:
       A legacy HTTP source page may use the article's canonical HTTPS origin on the same host and default ports.
       A link with other content, a different destination, or a mismatched type keeps its label. Preserve the
       original destination, link attributes and stored Markdown.
+    - A standalone plain 附件 link to a same-origin PDF shows the saved filename when it directly matches
+      a verified public PDF and the name comes from a readable file name or article title. Preserve rich or
+      authored labels, links in prose, links that match only through an alias, and the existing audio and
+      video labels. The stored Markdown is unchanged.
     - Bare file URLs and opaque filenames use the readable label. The detail header omits summaries that
       repeat the file list. The stored summary and Markdown remain unchanged.
     - In generated 《文件》 and （另附文件） links, use the readable name of the matching archived
