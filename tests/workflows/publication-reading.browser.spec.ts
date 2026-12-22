@@ -1699,7 +1699,14 @@ test("name legacy downloads from file metadata and article labels even with remo
   const codedTitle = "青年教师教学基本功竞赛报名表";
   const captionWithBrackets = "境内大学本科生交流项目申请表";
   const repeatedCaption = "本科生海外研修项目报名表";
-  const legacy = [
+  const legacyCases: [
+    stem: string,
+    label: string,
+    expected: string,
+    sourceSuffix?: string,
+    authoredName?: string,
+    storedName?: string,
+  ][] = [
     ["fujian2", "附件2 班集体联络人信息表", "附件2 班集体联络人信息表"],
     ["WechatIMG106", "项目海报", "项目海报"],
     ["gz", "《考场规则》", "考场规则"],
@@ -1745,17 +1752,143 @@ test("name legacy downloads from file metadata and article labels even with remo
       "原存项目资料.pdf",
     ],
     [
+      "20130906cet4bm",
+      "全国大学英语四、六级考试报名信息卡",
+      "全国大学英语四、六级考试报名信息卡",
+      ".docx",
+      undefined,
+      "20130906cet4bm.docx",
+    ],
+    [
+      "20130906cet4cl",
+      "参加大学英语四、六级考试诚信承诺书",
+      "参加大学英语四、六级考试诚信承诺书",
+      ".docx",
+      undefined,
+      "20130906cet4cl.docx",
+    ],
+    [
+      "tp32sq",
+      "中国科学技术大学-美国天普大学“3+2”模式学士-硕士双学位联合培养项目申请表",
+      "中国科学技术大学-美国天普大学3+2模式学士-硕士双学位联合培养项目申请表",
+      ".doc",
+      undefined,
+      "tp32sq.doc",
+    ],
+    [
+      "2014USTC-UCLAf1",
+      "2014年UCLA CSST暑期项目介绍",
+      "2014年UCLA CSST暑期项目介绍",
+      ".pdf",
+      undefined,
+      "2014USTC-UCLAf1.pdf",
+    ],
+    [
+      "2014USTC-UCLAf2",
+      "USTC-UCLA暑期研究项目申请表",
+      "USTC-UCLA暑期研究项目申请表",
+      ".doc",
+      undefined,
+      "2014USTC-UCLAf2.doc",
+    ],
+    [
+      "20150331utwente-sq",
+      "《中国科学技术大学-荷兰特文特大学“3+2”模式学士-硕士双学位联合培养项目申请表》",
+      "中国科学技术大学-荷兰特文特大学3+2模式学士-硕士双学位联合培养项目申请表",
+      ".doc",
+      undefined,
+      "20150331utwente-sq.doc",
+    ],
+    [
+      "20121113f3",
+      "“学籍清理简况”及《学籍管理规定》告知书",
+      "学籍清理简况及学籍管理规定告知书",
+      ".doc",
+      undefined,
+      "20121113f3.doc",
+    ],
+    [
+      "20130527f2",
+      "第四届C9暑期学校报名汇总表-院系",
+      "第四届C9暑期学校报名汇总表-院系",
+      ".doc",
+      undefined,
+      "20130527f2.doc",
+    ],
+    [
+      "hwjicl",
+      "中国科学技术大学本科生赴海外参加交流项目承诺书",
+      "中国科学技术大学本科生赴海外参加交流项目承诺书",
+      ".doc",
+      undefined,
+      "hwjicl.doc",
+    ],
+    [
+      "abc123cn",
+      "中国科学技术大学暑期项目申请表",
+      "abc123cn",
+      ".pdf",
+      undefined,
+      "abc123cn.pdf",
+    ],
+    [
+      "CET4EN",
+      "大学英语四级考试报名信息卡",
+      "CET4EN",
+      ".pdf",
+      undefined,
+      "CET4EN.pdf",
+    ],
+    ["H5-PC", "校园活动报名表", "H5-PC", ".pdf", undefined, "H5-PC.pdf"],
+    [
+      "Office2016",
+      "Office 2016软件使用指南",
+      "Office2016",
+      ".pdf",
+      undefined,
+      "Office2016.pdf",
+    ],
+    ["tp43jl", "课程简述-英文", "tp43jl", ".pdf", undefined, "tp43jl.pdf"],
+    [
+      "tp36sq",
+      "交流项目-学生申请表",
+      "交流项目-学生申请表",
+      ".pdf",
+      undefined,
+      "tp36sq.pdf",
+    ],
+    ["tp37sq", "《交流项目报名表", "tp37sq", ".pdf", undefined, "tp37sq.pdf"],
+    [
+      "20140412f9",
+      "本科生交流项目申请表",
+      "20140412f9",
+      ".pdf",
+      undefined,
+      "20140412f9.pdf",
+    ],
+    [
       "2010_DBMD_ApplicationForm",
       "国际双学位联合培养项目申请表",
       "2010_DBMD_ApplicationForm",
     ],
-  ].map(([stem, label, expected, sourceSuffix = ".pdf", authoredName]) => ({
-    sourceUrl: `${origin}/${stem}${sourceSuffix}`,
-    bytes: Buffer.from(`%PDF-1.7\n${id}-${stem}`),
-    label,
-    authoredName,
-    expected: `${expected}.pdf`,
-  }));
+  ];
+  const legacy = legacyCases.map(
+    ([
+      stem,
+      label,
+      expected,
+      sourceSuffix = ".pdf",
+      authoredName,
+      storedName,
+    ]) => ({
+      sourceUrl: `${origin}/${stem}${sourceSuffix}`,
+      bytes: Buffer.from(`%PDF-1.7\n${id}-${stem}`),
+      label,
+      authoredName,
+      storedName,
+      expected: `${expected}.pdf`,
+    }),
+  );
   const recordings = [
     ["视频", "", "mp4"],
     ["视频", "", "mp4"],
@@ -1813,6 +1946,7 @@ test("name legacy downloads from file metadata and article labels even with remo
     `[![招生简章封面](${origin}/cover.jpg)](${second})`,
     `[![](${icon}?preview=1)](${origin}/more)`,
     ...legacy.map(({ label, sourceUrl }) => `[${label}](${sourceUrl})`),
+    `[交流项目材料清单](${origin}/20140412f9.pdf)`,
     `[复试通知](${origin}/fujian5.pdf)`,
     `[${captionWithBrackets}](${origin}/2012c9sq.pdf)`,
     `[本科生境内校外毕业设计申请表](${origin}/20140725f1.pdf)`,
@@ -1829,10 +1963,10 @@ test("name legacy downloads from file metadata and article labels even with remo
       bytes: Buffer.from(markdown),
     },
     ...files,
-    ...legacy.map(({ sourceUrl, bytes, authoredName }) => ({
+    ...legacy.map(({ sourceUrl, bytes, authoredName, storedName }) => ({
       kind: "asset",
       contentType: "application/pdf",
-      filename: authoredName ?? `${digest(bytes)}.pdf`,
+      filename: authoredName ?? storedName ?? `${digest(bytes)}.pdf`,
       sourceUrl,
       bytes,
     })),
@@ -1935,6 +2069,17 @@ test("name legacy downloads from file metadata and article labels even with remo
       i === 0 ? title : "报名表 (2).pdf",
     );
   }
+  const conflictingCode = legacy.find(({ sourceUrl }) =>
+    sourceUrl.endsWith("/20140412f9.pdf"),
+  );
+  if (!conflictingCode) throw new Error("Missing conflicting code fixture");
+  const conflictingLink = article.getByRole("link", {
+    name: "交流项目材料清单",
+  });
+  await expect(conflictingLink).toHaveAttribute(
+    "download",
+    conflictingCode.expected,
+  );
   await expect(article.getByRole("link", { name: "查看表格" })).toHaveAttribute(
     "download",
     title,

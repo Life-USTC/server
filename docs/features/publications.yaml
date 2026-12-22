@@ -519,6 +519,9 @@ requirements:
       code, prefer a descriptive Chinese link label when all references agree. Keep explicit filenames
       and body text intact. Ignore generic labels, conflicting descriptions and unsafe characters.
       The attachment list, inline download and saved file use the same name and verified extension.
+    - A stored name that repeats a program upload code can use the full application title from its
+      links. Preserve language qualifiers and keep distinct authored filenames, meaningful abbreviations,
+      and ordinary captions without a document title.
     - A generic 视频 link keeps its visible text. When the video has no descriptive name, use the
       article title for the download and distinguish multiple recordings in the same article.
     - A generic 音频 link to an MP3 recording keeps its visible text. When the recording has no descriptive
