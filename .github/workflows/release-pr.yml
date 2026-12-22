@@ -1,0 +1,55 @@
+name: Open release PR
+
+on:
+  schedule:
+    - cron: "17 8 * * 2" # Tuesday 16:17 in Asia/Shanghai
+  workflow_dispatch:
+
+concurrency:
+  group: server-release-pr
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  open:
+    if: github.repository == 'Life-USTC/server' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Open one PR for pending changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          open=$(gh api "$repo/pulls?state=open&base=main&head=$GITHUB_REPOSITORY_OWNER:dev" --jq '.[0].html_url // empty')
+          if [[ -n "$open" ]]; then
+            echo "Release already open at $open"
+            exit 0
+          fi
+
+          # Compare from the merge base. A previous release merge can leave dev behind main.
+          files=$(gh api "$repo/compare/main...dev?per_page=1" --jq '.files | length')
+          if [[ "$files" == 0 ]]; then
+            echo "No pending changes on dev."
+            exit 0
+          fi
+
+          gh api "$repo/pulls" --method POST -f head=dev -f base=main \
+            -f title="chore(release): publish Server changes for $(TZ=Asia/Shanghai date +%F)" \
+            -F body=@- --jq .html_url <<'BODY'
+          ## Change
+
+          Publish the current `dev` batch to `main`. Review the commits and files again if `dev` advances.
+
+          ## Validation
+
+          - Approve workflows to run if GitHub requests it.
+          - Check CI, OpenAPI and GraphQL compatibility on the latest revision.
+          - Review migrations and rollout requirements, then use **Create a merge commit**. Keep `dev`.
+
+          Follow [the release procedure](https://github.com/Life-USTC/server/blob/dev/CONTRIBUTING.md#releases) to verify production.
+          BODY

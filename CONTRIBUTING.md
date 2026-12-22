@@ -35,17 +35,48 @@ compatibility, not validation of the current contract.
 
 ## Pull requests
 
+Branch from the latest `origin/dev`. Target `dev`, the default branch, and
+squash-merge after review and successful checks. Link completed issues with
+`Closes #123`. GitHub closes them at integration, which can precede production.
+If an older work branch targets `main`, change its base to `dev`, review the
+diff and rerun checks against the new base before merging.
+
 Use the [PR template](.github/PULL_REQUEST_TEMPLATE.md) to explain the behavior
 change, validation results, and applicable compatibility or migration concerns.
 The [CI workflow](.github/workflows/ci.yml) runs on pull requests; its jobs and
 the compatibility workflow provide the review checks.
 
+## Releases
+
+The [release workflow](.github/workflows/release-pr.yml) runs on `dev` every
+Tuesday at 16:17 Asia/Shanghai (08:17 UTC). It opens one `dev` → `main` PR
+when there are pending changes. It skips empty batches and leaves an existing
+PR alone. For an earlier release, run **Open release PR** on `dev` from
+Actions. The workflow has no deployment or merge step.
+
+1. If GitHub prompts for approval on a bot-created PR, a maintainer selects
+   **Approve workflows to run**. Verify **CI**, **OpenAPI compatibility**,
+   **GraphQL compatibility** and [**Release source**](.github/workflows/release-source.yml).
+   Review any deliberate contract changes again against production.
+2. Review the complete diff and database migrations. New merges into `dev`
+   update the open batch. Recheck the latest revision before publishing.
+   Fix issues through ordinary PRs to `dev`.
+3. A maintainer selects **Create a merge commit**. Keep `dev` and its history
+   so the next comparison starts after the released changes. Do not squash,
+   rebase, reset or delete the release branch.
+4. Verify the `main` push checks, [database deployment](.github/workflows/db-migrate-deploy.yml)
+   when applicable, Workers Builds result and production `/api/health`.
+   For a rollback, revert the affected changes through `dev` and open an
+   early release. Check migration compatibility before reverting code.
+
 ## Production Worker releases
 
-Keep the production branch on `main` and watch all paths. Use
+Keep one automatic Workers Builds trigger on `main` and watch all paths.
+Leave non-production branch builds disabled while PR previews are unused.
+GitHub still builds and tests the Playwright preview for pull requests. Use
 `bun install --frozen-lockfile` as the Workers Builds build command and
-`bun run release:worker` as its production deploy command. Keep preview
-commands separate. To inspect the decision locally without publishing,
+`bun run release:worker` as its production deploy command.
+To inspect the decision locally without publishing,
 run `bun run release:worker --check` from a clean, committed checkout.
 
 The deploy command compares the committed tree with the input fingerprint
