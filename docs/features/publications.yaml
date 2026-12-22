@@ -565,6 +565,9 @@ requirements:
       A direct download gets the same number before and after the detail reader checks Office formats.
     - A title used as a fallback filename omits zero-width spaces before sanitization. The displayed title
       is unchanged. Bidirectional control characters still disqualify a label.
+    - An archived download may use up to 180 UTF-8 bytes of its sanitized fallback title, before numbering
+      and the verified extension. Keep titles that fit. Shorten longer titles at a character boundary and
+      prefer leaving the final Latin word whole. Recheck the shortened stem for unsafe names.
     - A WPS export can use the Word extension when its compound directory points to a verified Word
       header within the probe. The source suffix or a stream name alone cannot select the extension.
     - Detail checks at most the first 8 KiB of each ambiguous legacy Office file, with up to six

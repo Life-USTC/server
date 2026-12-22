@@ -73,7 +73,7 @@ const documentType =
 
 // Only the stem comes from text. Never accept a path, a control character
 // (including bidi overrides) or a caller-supplied extension in a download.
-function readableStem(value: unknown) {
+function sanitizedStem(value: unknown) {
   if (typeof value !== "string" || value.length > 2048 || !value.trim()) return;
   if (/^\s*(?:https?|ftp):|[\p{Cc}\p{Cf}]/iu.test(value)) return;
   const stem = value
@@ -95,12 +95,36 @@ function readableStem(value: unknown) {
     /^(?:con|prn|aux|nul|com\d|lpt\d)$/i.test(stem)
   )
     return;
-  return Array.from(stem).slice(0, 60).join("").trimEnd();
+  return stem;
 }
 
-function publicationTitleStem(title: string) {
+function readableStem(value: unknown) {
+  const stem = sanitizedStem(value);
+  return stem && Array.from(stem).slice(0, 60).join("").trimEnd();
+}
+
+const downloadTitleBytes = 180;
+const filenameEncoder = new TextEncoder();
+
+function publicationTitleStem(title: string, maxBytes?: number) {
   // Some campus editors insert zero-width spaces as line-break hints.
-  return readableStem(title.replaceAll("\u200b", ""));
+  const label = title.replaceAll("\u200b", "");
+  if (maxBytes === undefined) return readableStem(label);
+
+  const stem = sanitizedStem(label);
+  if (!stem) return;
+  const { read } = filenameEncoder.encodeInto(stem, new Uint8Array(maxBytes));
+  if (read === stem.length) return stem;
+
+  const prefix = stem.slice(0, read);
+  const lastSpace = prefix.lastIndexOf(" ");
+  const partialWord =
+    /[\p{Script=Latin}\p{N}\p{M}]$/u.test(prefix) &&
+    /^[\p{Script=Latin}\p{N}\p{M}]/u.test(stem.slice(read));
+  // Shortening can reveal a previously hidden unsafe suffix or device name.
+  return sanitizedStem(
+    partialWord && lastSpace > 0 ? prefix.slice(0, lastSpace) : prefix,
+  );
 }
 
 const sourceFileTypes = new Map([
@@ -348,7 +372,7 @@ export function publicationAttachments(
   // A direct download can precede the detail reader's Office probes. Assign
   // duplicate numbers independently of the provisional file extensions.
   const usedStems = new Set<string>();
-  const title = publicationTitleStem(revision.title);
+  const title = publicationTitleStem(revision.title, downloadTitleBytes);
   return assets.map((asset, index) => {
     const anchors = links.get(asset.sha256) ?? [];
     const extension = publicationExtension(asset);

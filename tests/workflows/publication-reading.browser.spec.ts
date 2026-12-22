@@ -2500,6 +2500,154 @@ test("name legacy downloads from file metadata and article labels even with remo
   }
 });
 
+test("keep whole article titles for unnamed downloads across the reader and saved file", async ({
+  page,
+  request,
+}) => {
+  const run = randomUUID();
+  const host = "recording-names.example";
+  const origin = `https://${host}/${run}`;
+  const englishTitle =
+    "USTC Scientists Constructs a Multiplexed Quantum Repeater Based on Absorptive Quantum Memories";
+  const chinesePrefix = "量子通信领域近期研究进展".repeat(5);
+  const opening =
+    "Multiplexed quantum repeater research with absorptive memories ";
+  const wholeWords = `${opening.repeat(2)}Quantum repeaters preserve transmitted signals over`;
+  const cases = [
+    { title: englishTitle, expected: [englishTitle] },
+    {
+      title: `${chinesePrefix}𠮷續篇`,
+      expected: [`${chinesePrefix} - 1`, `${chinesePrefix} - 2`],
+    },
+    { title: `${wholeWords} extended distances`, expected: [wholeWords] },
+    { title: `research.exe ${"z".repeat(180)}`, expected: ["Attachment"] },
+    { title: `CON ${"z".repeat(180)}`, expected: ["Attachment"] },
+  ];
+  const clips = [1, 2].map((index) => {
+    const bytes = Buffer.from(
+      `\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41${run}-${index}`,
+    );
+    const sha256 = digest(bytes);
+    return {
+      bytes,
+      kind: "asset",
+      filename: `${sha256}.mp4`,
+      sourceUrl: `${origin}/${sha256}.mp4?e=.mp4`,
+      contentType: "video/mp4",
+      size: bytes.length,
+      sha256,
+    };
+  });
+  const documents = [1, 2].map((count) => {
+    const markdown = clips
+      .slice(0, count)
+      .map(({ sourceUrl }) => `[视频](${sourceUrl})`)
+      .join("\n\n");
+    const bytes = Buffer.from(markdown);
+    return {
+      kind: "body_markdown",
+      contentType: "text/markdown",
+      size: bytes.length,
+      sha256: digest(bytes),
+      bytes,
+    };
+  });
+  const headers = {
+    "X-Publication-Ingestion-Secret": "local-publication-workflow",
+  };
+  const observedAt = "2026-12-01";
+  const batch = await request.post("/api/ingestion/publications/batches", {
+    headers,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: run,
+      batchId: run,
+      observedAt,
+      sources: [{ id: run, name: "物理学院", allowedHosts: [host] }],
+      items: cases.map(({ title, expected }, index) => ({
+        sourceId: run,
+        canonicalUrl: `${origin}/article/${index}`,
+        title,
+        publicationType: "news",
+        observedAt,
+        revisionHash: digest(`${run}/${index}`),
+        imageSources: {},
+        objects: [
+          documents[expected.length - 1],
+          ...clips.slice(0, expected.length),
+        ].map(({ bytes, ...object }) => object),
+      })),
+    },
+  });
+  await expect(batch).toBeOK();
+  const { results } = await batch.json();
+  const files = [...documents, ...clips];
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers,
+    data: {
+      batchId: run,
+      objects: files.map(({ kind, sha256 }) => ({ kind, sha256 })),
+    },
+  });
+  await expect(plan).toBeOK();
+  for (const entry of (await plan.json()).objects) {
+    await expect(
+      await request.put(entry.uploadUrl, {
+        headers: { ...headers, ...entry.requiredHeaders },
+        data: files.find(({ sha256 }) => sha256 === entry.sha256)?.bytes,
+      }),
+    ).toBeOK();
+  }
+
+  for (const [index, { title, expected }] of cases.entries()) {
+    const { publicationId } = results[index];
+    const downloads = expected.map((stem, position) => ({
+      filename: `${stem}.mp4`,
+      href: `/api/publications/objects/asset/${clips[position].sha256}?publication=${publicationId}`,
+      bytes: clips[position].bytes,
+    }));
+    for (const { filename, href, bytes } of downloads) {
+      const response = await request.get(href);
+      await expect(response).toBeOK();
+      expect(
+        decodeURIComponent(
+          response
+            .headers()
+            ["content-disposition"].split("filename*=UTF-8''")[1],
+        ),
+      ).toBe(filename);
+      expect(await response.body()).toEqual(bytes);
+    }
+    const detail = await request.get(`/api/publications/${publicationId}`);
+    await expect(detail).toBeOK();
+    expect((await detail.json()).revision).toMatchObject({
+      title,
+      bodyMarkdown: documents[expected.length - 1].bytes.toString(),
+      objects: expect.arrayContaining(
+        downloads.map(({ href, filename }) =>
+          expect.objectContaining({ url: href, filename }),
+        ),
+      ),
+    });
+
+    await page.goto(`/news/${publicationId}`);
+    for (const { filename, href } of downloads) {
+      const link = page.locator(`.publication-body a[href="${href}"]`);
+      await expect(link).toHaveText("视频");
+      await expect(link).toHaveAttribute("download", filename);
+      const listed = page.locator(`section li a[href="${href}"][download]`);
+      await expect(listed).toContainText(filename);
+      await expect(listed).toHaveAttribute("download", filename);
+      const pending = page.waitForEvent("download");
+      await link.click();
+      const download = await pending;
+      expect(download.suggestedFilename()).toBe(filename);
+      expect(await download.failure()).toBeNull();
+    }
+  }
+});
+
 test("name an unlabeled table image link during failure and retry", async ({
   page,
   request,
