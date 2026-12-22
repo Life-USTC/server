@@ -12756,7 +12756,7 @@
     "/api/ingestion/publications/objects/{batchId}/{kind}/{sha256}": {
       "put": {
         "operationId": "put-api-ingestion-publications-objects-batchId-kind-sha256",
-        "summary": "Stream and verify one content-addressed publication object through the",
+        "summary": "Upload a publication object or the next part of a large file",
         "tags": [
           "Api"
         ],
@@ -12799,6 +12799,26 @@
               "pattern": "^[a-f0-9]{64}$"
             },
             "required": true
+          },
+          {
+            "name": "Content-Range",
+            "in": "header",
+            "required": false,
+            "description": "Required for each part of a large object. Use bytes START-END/TOTAL with an inclusive end and the full manifest size.",
+            "schema": {
+              "type": "string",
+              "pattern": "^bytes [0-9]{1,10}-[0-9]{1,10}/[0-9]{1,10}$"
+            }
+          },
+          {
+            "name": "X-Publication-Chunk-Sha256",
+            "in": "header",
+            "required": false,
+            "description": "Lowercase SHA-256 of the exact bytes in this part. Required for each part of a large object.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
           }
         ],
         "responses": {
@@ -12808,6 +12828,52 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/publicationObjectUploadResponseSchema"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "This part is stored. Continue at nextOffset. No completed object is acknowledged by this response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "batchId": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "asset",
+                        "media"
+                      ]
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "partial"
+                      ]
+                    },
+                    "nextOffset": {
+                      "type": "integer",
+                      "minimum": 16777216,
+                      "maximum": 2130706432,
+                      "multipleOf": 16777216
+                    }
+                  },
+                  "required": [
+                    "batchId",
+                    "kind",
+                    "sha256",
+                    "status",
+                    "nextOffset"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -12880,7 +12946,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Use a single PUT through 32 MiB. For larger asset and media objects, send sequential 16 MiB PUTs to the same URL. Only the final part may be shorter. Each PUT uses the manifest Content-Type and its actual Content-Length. Each part requires both chunk headers. An intermediate acknowledgment covers only the submitted part. The complete object must pass verification before it is linked."
       }
     },
     "/api/workspace/notifications/qq": {
@@ -39248,7 +39315,8 @@
                           "size": {
                             "type": "integer",
                             "minimum": 0,
-                            "maximum": 33554432
+                            "maximum": 2147483647,
+                            "description": "Assets and media accept up to 2,147,483,647 bytes. Body HTML, body Markdown and raw pages accept up to 33,554,432 bytes."
                           },
                           "contentType": {
                             "type": "string",

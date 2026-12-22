@@ -1,4 +1,8 @@
 import * as z from "zod";
+import {
+  PUBLICATION_LARGE_OBJECT_MAX_BYTES,
+  PUBLICATION_UPLOAD_CHUNK_BYTES,
+} from "@/features/publications/lib/publication-ingestion-limits";
 
 export const publicationIngestionObjectUploadRequirementSchema = z.strictObject(
   {
@@ -43,13 +47,30 @@ export const publicationObjectPlanResponseSchema = z.strictObject({
   objects: z.array(publicationObjectPlanItemSchema),
 });
 
-export const publicationObjectUploadResponseSchema = z.strictObject({
+const publicationObjectUploadReceiptSchema = z.strictObject({
   batchId: z.string(),
   kind: z.enum(["body_html", "body_markdown", "media", "asset", "raw_page"]),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
-  status: z.literal("linked"),
 });
 
+export const publicationObjectUploadResponseSchema = z.discriminatedUnion(
+  "status",
+  [
+    publicationObjectUploadReceiptSchema.extend({
+      status: z.literal("linked"),
+    }),
+    publicationObjectUploadReceiptSchema.extend({
+      kind: z.enum(["asset", "media"]),
+      status: z.literal("partial"),
+      nextOffset: z
+        .number()
+        .int()
+        .positive()
+        .lt(PUBLICATION_LARGE_OBJECT_MAX_BYTES)
+        .multipleOf(PUBLICATION_UPLOAD_CHUNK_BYTES),
+    }),
+  ],
+);
 export const publicationImageArchiveListResponseSchema = z.strictObject({
   images: z.array(
     z.strictObject({

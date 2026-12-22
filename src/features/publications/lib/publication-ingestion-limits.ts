@@ -4,6 +4,17 @@ export const PUBLICATION_INGESTION_BATCH_MAX_ITEMS = 100;
 // a lecture archive can have 146 attachments plus HTML and Markdown bodies.
 export const PUBLICATION_REVISION_MAX_OBJECTS = 200;
 
+export const PUBLICATION_SINGLE_UPLOAD_MAX_BYTES = 32 * 1024 * 1024;
+// PublicationObject.size and the upload claim use signed 32-bit columns.
+export const PUBLICATION_LARGE_OBJECT_MAX_BYTES = 2 ** 31 - 1;
+export const PUBLICATION_UPLOAD_CHUNK_BYTES = 16 * 1024 * 1024;
+
+export function publicationObjectMaxBytes(kind: string) {
+  return kind === "asset" || kind === "media"
+    ? PUBLICATION_LARGE_OBJECT_MAX_BYTES
+    : PUBLICATION_SINGLE_UPLOAD_MAX_BYTES;
+}
+
 /**
  * Maximum accepted `POST /api/ingestion/publications/batches` body size.
  *

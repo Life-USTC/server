@@ -735,8 +735,10 @@ requirements:
   rule: The server generates content-addressed object keys from registered manifests. Metadata may arrive
     before bytes. Planning permits only claims belonging to the accepted caller batch and distinguishes
     already verified objects from objects requiring upload. An authenticated Worker PUT verifies the declared
-    size, content type and SHA-256 before linking the uploaded object; there is no separate completion
-    endpoint. Object planning reads only the requested owned manifests and does not reload the stored batch receipt.
+    size, content type and SHA-256 before linking the uploaded object. Larger assets and media use
+    sequential verified chunks at the same upload URL. The final chunk completes the upload after
+    the verified full object is assembled in R2. Object planning reads the requested owned manifests
+    without reloading the stored batch receipt.
   acceptance:
     given: A real registered batch and local workerd R2 bucket with pending content-addressed manifests.
     when: Plan and PUT actual fixture bytes through production routes, including foreign-batch claims,
@@ -744,7 +746,14 @@ requirements:
     then:
     - Keys are server-derived; absent bytes require upload and claims from another batch are rejected.
     - Wrong sizes or hashes never link the object. Correct bytes persist with canonical metadata and status
-      linked; a repeated plan returns already_present.
+      linked. A repeated plan returns already_present.
+    - A large object is unavailable to readers while staged. Matching chunk retries return their own
+      acknowledgment, and concurrent valid final requests can both confirm the same linked object.
+    - A whole-object checksum mismatch discards that staged transfer and lets the client start again
+      at byte zero on the same batch claim. If rotating the temporary session fails, the response is
+      retryable until the reset can be confirmed.
+    - If a previously staged part disappears or an in-flight upload observes a changed session,
+      the client can retry the same batch. A matching verified final object can still confirm a replay.
 - id: publications.unchanged-objects
   category: consistency
   rule: An unchanged item still re-registers its object claims against the current batch so a redelivery
@@ -879,14 +888,15 @@ requirements:
       No report body replaces the original and the suggestion stays out of the public API.
 - id: publications.object-size-limit
   category: validation
-  rule: Each object manifest declares at most 32 MiB of object bytes. The bound is inclusive and is separate
-    from the ingestion JSON body limit.
+  rule: The inclusive object manifest limit is 2,147,483,647 bytes for asset and media and 32 MiB for body_html,
+    body_markdown and raw_page. These bounds are separate from the ingestion JSON body limit.
   acceptance:
-    given: An otherwise valid ingestion item has an object manifest.
-    when: The actual request schema parses a 32 MiB object size and one byte more.
+    given: Otherwise valid ingestion items with manifests for each object kind.
+    when: The batch route receives each kind's maximum object size and one byte more.
     then:
-    - Exactly 32 MiB is accepted.
-    - 32 MiB plus one byte is rejected.
+    - Exactly 2,147,483,647 bytes is accepted for asset and media.
+    - Exactly 32 MiB is accepted for body_html, body_markdown and raw_page.
+    - One byte above the limit for the kind is rejected.
 - id: publications.revision-object-count
   category: validation
   rule: A single revision accepts up to 200 object manifests including its bodies and attachments.
@@ -1139,9 +1149,21 @@ capabilities:
       - path: /api/ingestion/publications/objects/{batchId}/{kind}/{sha256}
         method: PUT
         notes:
-        - The server resolves the key from the registered manifest, streams the body through the Worker
-          R2 binding, and supplies the manifest SHA-256 to R2 for upload-time verification before linking
-          it.
+        - The server resolves the key from the registered manifest. Use the single PUT with
+          Content-Length and the canonical Content-Type for objects through 32 MiB.
+        - For assets and media above 32 MiB, send ordered 16 MiB PUT parts to the same authenticated
+          uploadUrl with the canonical Content-Type, each part's Content-Length, a
+          `Content-Range` of `bytes START-END/TOTAL`, and the lowercase hex part digest in
+          X-Publication-Chunk-Sha256. The last part can be shorter.
+        - A nonfinal success returns batchId, kind, sha256 of the entire object, status partial and
+          nextOffset equal to the submitted range's inclusive end plus one. The final success returns
+          batchId, kind, sha256 and status linked after full size and SHA-256 verification.
+        - Repeat a part with the same range and bytes after an interrupted response. A matching retry
+          retains its acknowledgment after completion. If the whole-object digest fails, restart
+          that transfer from zero.
+        - The Worker deletes temporary chunks after linking or rejecting a complete transfer. Configure
+          a seven-day R2 expiration scoped to publication-upload-chunks/v1/ to remove abandoned
+          chunks and session markers. Canonical publication objects use a different prefix.
       - path: /api/ingestion/publications/images
         method: GET
         notes:
