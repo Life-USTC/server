@@ -48,11 +48,15 @@ the compatibility workflow provide the review checks.
 
 ## Releases
 
-The [release workflow](.github/workflows/release-pr.yml) runs on `dev` every
-Tuesday at 16:17 Asia/Shanghai (08:17 UTC). It opens one `dev` → `main` PR
-when there are pending changes. It skips empty batches and leaves an existing
-PR alone. For an earlier release, run **Open release PR** on `dev` from
-Actions. The workflow has no deployment or merge step.
+The [release workflow](.github/workflows/release-pr.yml) is scheduled on
+`dev` every Tuesday at 09:17 Asia/Shanghai (01:17 UTC). It opens one
+`dev` → `main` PR when there are pending changes. It skips empty batches
+and leaves an existing PR alone. The workflow has no deployment or merge step.
+
+[GitHub can delay scheduled runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+If the release PR is late or you need an earlier release, run **Open release PR**
+on `dev` from Actions or use `gh workflow run release-pr.yml --ref dev` in
+the Server repository. Both paths use the same duplicate check.
 
 1. If GitHub prompts for approval on a bot-created PR, a maintainer selects
    **Approve workflows to run**. Verify **CI**, **OpenAPI compatibility**,
