@@ -4,6 +4,7 @@ import { pendingPublicationEmbeddings } from "@/generated/prisma/sql/pendingPubl
 import { getPublicationVectorBindings } from "@/lib/ports/runtime";
 
 type Bindings = NonNullable<ReturnType<typeof getPublicationVectorBindings>>;
+// Keep the short-page check in sync with the fixed LIMIT in pendingPublicationEmbeddings.sql.
 const batchSize = 32;
 
 async function embed({ ai }: Bindings, text: string[]) {
@@ -24,9 +25,7 @@ export async function indexPublicationEmbeddings(db: PrismaClient) {
   const end = Date.now() + 90_000;
   let processed = 0;
   for (let batch = 0; batch < 64 && Date.now() < end; batch++) {
-    const rows = await db.$queryRawTyped(
-      pendingPublicationEmbeddings(batchSize),
-    );
+    const rows = await db.$queryRawTyped(pendingPublicationEmbeddings());
     if (!rows.length) break;
     const vectors = await embed(
       bindings,
