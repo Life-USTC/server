@@ -144,6 +144,14 @@ function retryImages() {
 
 <style>
   :global(.publication-body) {
+    :global(p.publication-alignment-wrap) {
+      line-break: anywhere;
+    }
+
+    :global(.publication-alignment-wrap :where(a, code, ins, kbd, samp, u, .katex)) {
+      line-break: auto;
+    }
+
     :global(.publication-table) {
       --edge: color-mix(in srgb, var(--color-foreground) 14%, transparent);
       max-width: 100%;
