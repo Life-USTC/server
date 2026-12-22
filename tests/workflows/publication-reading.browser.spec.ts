@@ -2222,6 +2222,57 @@ test("name legacy downloads from file metadata and article labels even with remo
       expected: `${expected}.pdf`,
     }),
   );
+  const reportTitle = "示例校友会2019年校友工作年报（分享版）";
+  const annualReports = [
+    {
+      source: "xiaoyoulianhehui2019nianxiaoyougongzuonianbao",
+      label: reportTitle,
+      expected: reportTitle,
+    },
+    {
+      source: "jiaoyuxuehui2018nianhuodonggongzuonianbao",
+      label: "教育学会2019年活动工作年报（公开版）",
+    },
+    {
+      source: "zixunzhongxin2019nianfuwugongzuonianbao",
+      label: "咨询中心2019年服务工作年报（公开版）",
+      title: "咨询中心2019年服务工作年报（修订版）",
+    },
+    {
+      source: "jiaoyujijinhui2019nianjianzenggongzuonianbao",
+      label: "教育基金会2019年捐赠工作年报（分享版）",
+      alternateLabel: "教育基金会2019年捐赠工作年报（完整版）",
+    },
+    {
+      source: "AlumniAnnualReport2019",
+      label: "校友联谊会2019年公共活动年报",
+    },
+    {
+      source: "fuwujijin2019nianzhiyuangongzuonianbao",
+      label: "服务基金2019年志愿工作年报（分享版）",
+      authoredName: "Reviewed Volunteer Report",
+    },
+  ].map(
+    ({
+      source,
+      label,
+      title = label,
+      alternateLabel,
+      authoredName,
+      expected = authoredName ?? source,
+    }) => {
+      const bytes = Buffer.from(`%PDF-1.7\n${id}-annual-${source}`);
+      return {
+        label,
+        title,
+        alternateLabel,
+        expected: `${expected}.pdf`,
+        sourceUrl: `${origin}/${source}.pdf`,
+        filename: `${authoredName ?? digest(bytes)}.pdf`,
+        bytes,
+      };
+    },
+  );
   const recordings = [
     ["视频", "", "mp4"],
     ["视频", "", "mp4"],
@@ -2287,6 +2338,12 @@ test("name legacy downloads from file metadata and article labels even with remo
       ({ label, sourceUrl, linkTitle }) =>
         `[${label}](${sourceUrl}${linkTitle ? ` "${linkTitle}"` : ""})`,
     ),
+    ...annualReports.flatMap(({ label, title, sourceUrl, alternateLabel }) => [
+      `[${label}](${sourceUrl} "${title}")`,
+      ...(alternateLabel
+        ? [`[${alternateLabel}](${sourceUrl} "${alternateLabel}")`]
+        : []),
+    ]),
     wrappersMarkdown,
   ].join("\n\n");
   const data = [
@@ -2306,6 +2363,13 @@ test("name legacy downloads from file metadata and article labels even with remo
     ...recordings.map(({ contentType, filename, sourceUrl, bytes }) => ({
       kind: "asset",
       contentType,
+      filename,
+      sourceUrl,
+      bytes,
+    })),
+    ...annualReports.map(({ filename, sourceUrl, bytes }) => ({
+      kind: "asset",
+      contentType: "application/pdf",
       filename,
       sourceUrl,
       bytes,
@@ -2382,6 +2446,16 @@ test("name legacy downloads from file metadata and article labels even with remo
       direct.headers()["content-disposition"].split("filename*=UTF-8''")[1],
     ),
   ).toBe(`${codedTitle}.pdf`);
+  const annualUrl = `/api/publications/objects/asset/${digest(annualReports[0].bytes)}?publication=${publicationId}`;
+  const directAnnual = await request.get(annualUrl);
+  await expect(directAnnual).toBeOK();
+  expect(
+    decodeURIComponent(
+      directAnnual
+        .headers()
+        ["content-disposition"].split("filename*=UTF-8''")[1],
+    ),
+  ).toBe(`${reportTitle}.pdf`);
 
   const requests: string[] = [];
   await page.route(`https://${host}/**`, (route) => {
@@ -2478,7 +2552,11 @@ test("name legacy downloads from file metadata and article labels even with remo
   const { revision } = await detail.json();
   expect(revision.bodyMarkdown).toBe(markdown);
   const attachments = revision.objects;
-  for (const { label, expected, bytes } of [...legacy, ...recordings]) {
+  for (const { label, expected, bytes } of [
+    ...legacy,
+    ...recordings,
+    ...annualReports,
+  ]) {
     const url = `/api/publications/objects/asset/${digest(bytes)}?publication=${publicationId}`;
     const link = article.locator(`a[href="${url}"]`).first();
     await expect(link).toHaveText(label);
@@ -2498,6 +2576,13 @@ test("name legacy downloads from file metadata and article labels even with remo
     ).toBe(expected);
     expect(await download.body()).toEqual(bytes);
   }
+  const report = article.locator(`a[href="${annualUrl}"]`);
+  await expect(report).toHaveAttribute("title", reportTitle);
+  const pending = page.waitForEvent("download");
+  await report.click();
+  const saved = await pending;
+  expect(saved.suggestedFilename()).toBe(`${reportTitle}.pdf`);
+  expect(await saved.failure()).toBeNull();
 });
 
 test("keep whole article titles for unnamed downloads across the reader and saved file", async ({
