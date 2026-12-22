@@ -1,4 +1,4 @@
-import type { Element, Root } from "hast";
+import type { Element, Root, Text } from "hast";
 import { visit } from "unist-util-visit";
 import { publicationExtension } from "./publication-download";
 import type {
@@ -284,12 +284,58 @@ function sourceLabel(
   return readableStem(caption) ? caption : original;
 }
 
+type ArchiveLabel = { text: Text; extension: ".rar" | ".zip" };
+
+function standaloneArchiveLabel(
+  paragraph: Element,
+  anchor: Element,
+): ArchiveLabel | undefined {
+  const [prefix, icon, link] = paragraph.children;
+  const [label] = anchor.children;
+  if (prefix?.type !== "text" || anchor.children.length !== 1) return;
+  if (
+    paragraph.children.length === 2 &&
+    prefix.value === "附件：" &&
+    icon === anchor &&
+    label?.type === "text" &&
+    label.value === "Attachment.rar" &&
+    anchor.properties.title === label.value
+  )
+    return { text: label, extension: ".rar" };
+  if (
+    paragraph.children.length !== 3 ||
+    prefix.value !== "附件下载：" ||
+    link !== anchor ||
+    anchor.properties.title !== undefined ||
+    icon?.type !== "element" ||
+    icon.tagName !== "strong" ||
+    icon.children.length !== 1 ||
+    label?.type !== "element" ||
+    label.tagName !== "strong" ||
+    label.children.length !== 1
+  )
+    return;
+  const [image] = icon.children;
+  const [text] = label.children;
+  if (
+    image?.type === "element" &&
+    image.tagName === "img" &&
+    image.properties.alt === "" &&
+    typeof image.properties.src === "string" &&
+    /^\/api\/publications\/images\/[a-f0-9]{64}$/.test(image.properties.src) &&
+    text?.type === "text" &&
+    text.value === "附件.zip"
+  )
+    return { text, extension: ".zip" };
+}
+
 type AttachmentLink = {
   anchor: Element;
   label: string;
   caption: string | undefined;
   placeholderOrder: number | undefined;
   standalonePdf: boolean;
+  archiveLabel?: ArchiveLabel;
 };
 
 const romanizedAnnualReport = /^[a-z]+((?:19|20)\d{2})nian[a-z]+nianbao\.pdf$/i;
@@ -408,6 +454,10 @@ export function publicationAttachments(
       const caption = documentCaption(label);
       reserveCaption(caption, asset.sha256);
       reserveCaption(readableStem(node.properties.title), asset.sha256);
+      const archiveLabel =
+        parent?.type === "element" && parent.tagName === "p"
+          ? standaloneArchiveLabel(parent, node)
+          : undefined;
       group.push({
         anchor: node,
         label,
@@ -418,6 +468,14 @@ export function publicationAttachments(
           asset.contentType === "application/pdf" &&
           asset.sourceUrl !== null &&
           key === documentUrl(asset.sourceUrl, base),
+        archiveLabel:
+          archiveLabel &&
+          parent?.type === "element" &&
+          tree.children.includes(parent) &&
+          asset.sourceUrl &&
+          key === documentUrl(asset.sourceUrl, base)
+            ? archiveLabel
+            : undefined,
       });
       links.set(asset.sha256, group);
     });
@@ -548,12 +606,23 @@ export function linkPublicationAttachments(
     filename,
     url,
     hasReadableName,
+    stem,
+    extension,
     standalonePdfLabel,
   } of attachments) {
     const placeholderLabel = hasReadableName
       ? filename
       : unnamedLabels.get(asset.sha256);
-    for (const { anchor, placeholderOrder } of anchors)
+    for (const { anchor, placeholderOrder, archiveLabel } of anchors) {
+      if (
+        archiveLabel?.extension === extension &&
+        hasReadableName &&
+        !/^(?:attachment|file|archive|rar|zip)(?:[\s_-]+\d+|\s+\(\d+\))?$/i.test(
+          stem,
+        ) &&
+        !codedUploadName(filename)
+      )
+        archiveLabel.text.value = filename;
       linkPublicationAttachment(
         anchor,
         filename,
@@ -561,6 +630,7 @@ export function linkPublicationAttachments(
         placeholderOrder === undefined ? standalonePdfLabel : placeholderLabel,
         hasReadableName,
       );
+    }
   }
 }
 
