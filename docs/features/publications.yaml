@@ -223,6 +223,9 @@ requirements:
     - Bare HTTP and HTTPS addresses use literal underscores when the crawler escaped them. Keep Chinese
       sentence punctuation and following prose outside unambiguous addresses. Preserve explicit links,
       inline code, and the stored Markdown. Match the corrected address against verified downloads.
+    - A bare ASCII www host inside full-width parentheses keeps its inferred HTTP scheme.
+      Display the closing parenthesis and adjacent Chinese prose outside the link. Preserve explicit
+      links, destinations with paths or queries, Unicode hostnames, inline code and the stored Markdown.
     - Restore an escaped exclamation mark within an unambiguous bare HTTP or HTTPS path without a query or
       fragment. Use the corrected link text when checking the table against the archive for merged cells.
     - When a bare URL absorbs the start of an unescaped editor icon in the following prose, recover the

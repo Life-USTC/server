@@ -79,6 +79,12 @@ test("read merged article tables and download named files from the body or attac
   const feesWithMath = "另有申请费$15，学费$90";
   const escapedPrices = "申请费$120，学费$20";
   const priceLink = `${origin}costs?q=$20#details`;
+  const wwwHost = "www.recruitment.example";
+  const wwwNotice = `考试网（${wwwHost}）进行网上报名，按提示提交材料。`;
+  const uppercaseWww = "WWW.REGISTRATION.EXAMPLE";
+  const authoredWwwLabel = "www.editor.example）原始标题";
+  const wwwPath = "www.files.example/通知（上）附件";
+  const wwwQuery = "www.forms.example/?name=报名）继续";
   const markdown = [
     "| | |",
     "|---|---|",
@@ -203,6 +209,18 @@ test("read merged article tables and download named files from the body or attac
     `${notes.replace("_", "\\_")}。请先阅读讲义。`,
     "",
     `（${signup.replaceAll("_", "\\_")}），报名后请保存回执。`,
+    "",
+    wwwNotice,
+    "",
+    `报名网址（${uppercaseWww}）登记。`,
+    "",
+    `显式地址（[${authoredWwwLabel}](http://${authoredWwwLabel})）`,
+    "",
+    `文件地址（${wwwPath}`,
+    "",
+    `查询地址（${wwwQuery}`,
+    "",
+    `网址代码：\`（${wwwHost}）输入\``,
     "",
     `[指定地址](${origin}a%5C_b，说明) · \`${origin}x\\_y。\``,
     "",
@@ -646,6 +664,9 @@ test("read merged article tables and download named files from the body or attac
   expect(detail.renderedBodyHtml).toContain(`href="${path}"`);
   expect(detail.renderedBodyHtml).toContain(`href="${signup}"`);
   expect(detail.renderedBodyHtml).toContain(
+    `考试网（<a href="http://${wwwHost}" rel="noreferrer" target="_blank">${wwwHost}</a>）进行网上报名`,
+  );
+  expect(detail.renderedBodyHtml).toContain(
     `），提交《学费缓缴申请表》<img src="/api/publications/images/${digest(icon)}"`,
   );
   const errors: string[] = [];
@@ -783,6 +804,22 @@ test("read merged article tables and download named files from the body or attac
   const signupLine = article.locator("p").filter({ hasText: "请保存回执" });
   await expect(signupLine).toHaveText(`（${signup}），报名后请保存回执。`);
   await expect(signupLine.getByRole("link")).toHaveText(signup);
+  const wwwLine = article.locator("p").filter({ hasText: wwwNotice });
+  await expect(wwwLine).toHaveText(wwwNotice);
+  await expect(
+    wwwLine.getByRole("link", { name: wwwHost, exact: true }),
+  ).toHaveAttribute("href", `http://${wwwHost}`);
+  await expect(
+    article.getByRole("link", { name: uppercaseWww, exact: true }),
+  ).toHaveAttribute("href", `http://${uppercaseWww}`);
+  for (const url of [authoredWwwLabel, wwwPath, wwwQuery]) {
+    await expect(
+      article.getByRole("link", { name: url, exact: true }),
+    ).toHaveAttribute("href", encodeURI(`http://${url}`));
+  }
+  await expect(
+    article.locator("p").filter({ hasText: "网址代码：" }).locator("code"),
+  ).toHaveText(`（${wwwHost}）输入`);
   await expect(article.getByRole("link", { name: "指定地址" })).toHaveAttribute(
     "href",
     `${origin}a%5C_b${encodeURIComponent("，说明")}`,
