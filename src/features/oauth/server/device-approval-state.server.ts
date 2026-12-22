@@ -48,7 +48,11 @@ export async function loadDeviceApprovalState({
   }
 
   const failureReason = getDeviceApprovalFailureReason(record);
-  if (failureReason === "disabled") {
+  if (
+    failureReason === "disabled" ||
+    record.resources === null ||
+    record.scopes === null
+  ) {
     return {
       state: "error",
       title: copy.deviceErrorTitle,

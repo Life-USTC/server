@@ -9,6 +9,8 @@ WHERE
   "id" = $2
   AND "status" = $3
   AND "expiresAt" > $4
+  AND "resources" IS NOT NULL
+  AND "scopes" IS NOT NULL
   AND EXISTS (
     SELECT
       1

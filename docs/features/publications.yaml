@@ -557,8 +557,10 @@ requirements:
       Downloads always check ambiguous formats independently.
     - Known Office and MP4 formats keep usable extensions. Conflicting or insufficient evidence preserves the default.
     - Both application/vnd.rar and application/x-rar-compressed yield a single .rar extension.
-      A .rar label on another type cannot select the download extension. The body can omit the
-      /userfiles/files/ upload directory when the remaining label exactly matches the saved name.
+      A .rar label on another type cannot select the download extension.
+    - A verified attachment whose entire label is a legacy /userfiles/files/ path can display its saved
+      filename when the basename matches. Accept padding before the extension and use the verified
+      Word-family extension for a matching stem. Preserve emphasis, authored captions and other links.
     - Returned bytes equal the verified stored fixture.
 - id: publications.read-transport-boundary
   category: behavior
