@@ -1,5 +1,6 @@
 import { publicSearchTerms } from "@/features/search/lib/public-search";
 import type { PrismaClient } from "@/generated/prisma/client";
+import { pendingPublicationEmbeddings } from "@/generated/prisma/sql/pendingPublicationEmbeddings";
 import { getPublicationVectorBindings } from "@/lib/ports/runtime";
 
 type Bindings = NonNullable<ReturnType<typeof getPublicationVectorBindings>>;
@@ -23,22 +24,17 @@ export async function indexPublicationEmbeddings(db: PrismaClient) {
   const end = Date.now() + 90_000;
   let processed = 0;
   for (let batch = 0; batch < 64 && Date.now() < end; batch++) {
-    const rows = await db.$queryRaw<{ id: string; text: string }[]>`
-      SELECT cr.id, concat_ws(E'\\n', left(p.title, 160),
-        left(coalesce(nullif(trim(cr."bodyText"), ''), p.summary), 320)) AS text
-      FROM "PublicationAnalysis" a
-      JOIN "Publication" p ON p."currentRevisionId"=a."revisionId"
-      JOIN "PublicationRevision" cr ON cr.id=a."revisionId"
-      WHERE a."embeddingVersion" IS NULL AND p."deletedAt" IS NULL
-        AND p."publicationType" IN ('news','notice')
-        AND NOT cr."isTombstone" AND cr."publicationType" IN ('news','notice')
-        AND (nullif(trim(p.title),'') IS NOT NULL OR nullif(trim(p.summary),'') IS NOT NULL
-          OR nullif(trim(cr."bodyText"),'') IS NOT NULL)
-      ORDER BY a."revisionId" DESC LIMIT ${batchSize}`;
+    const rows = await db.$queryRawTyped(
+      pendingPublicationEmbeddings(batchSize),
+    );
     if (!rows.length) break;
     const vectors = await embed(
       bindings,
-      rows.map((row) => row.text),
+      rows.map(({ text }) => {
+        if (text === null)
+          throw new Error("Missing publication embedding text");
+        return text;
+      }),
     );
     const result = await bindings.index.upsert(
       rows.map(({ id }, i) => ({ id, values: vectors[i] })),

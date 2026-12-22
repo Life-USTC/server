@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { savePublicationAnalysis } from "@/generated/prisma/sql/savePublicationAnalysis";
 import { observeDatabaseOperation } from "@/lib/metrics/database-operation";
 import { getCloudflarePublicCacheNamespace } from "@/lib/ports/runtime";
 import {
@@ -33,27 +34,11 @@ export async function writePublicationAnalysis(
   }));
   // An overlapping edit, withdrawal or newer analysis wins. A revision may
   // become current again, in which case its source type must be restored.
-  const [result] = await db.$queryRaw<{ processed: number }[]>`
-    WITH input AS MATERIALIZED (
-      SELECT a.* FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
-        AS a("revisionId" text,"publicationType" "PublicationType",topics text[],"keywordText" text)
-      JOIN "Publication" p ON p."currentRevisionId"=a."revisionId"
-      WHERE p."deletedAt" IS NULL AND p."publicationType" IN ('news','notice')
-    ), saved AS (
-      INSERT INTO "PublicationAnalysis" AS existing ("revisionId",version,topics,"keywordText")
-      SELECT "revisionId",${PUBLICATION_ANALYSIS_VERSION},topics,"keywordText" FROM input
-      ON CONFLICT ("revisionId") DO UPDATE SET
-        version=excluded.version,topics=excluded.topics,"keywordText"=excluded."keywordText"
-      WHERE existing.version<=excluded.version
-      RETURNING "revisionId"
-    ), restored AS (
-      UPDATE "Publication" p SET "publicationType"=a."publicationType"
-      FROM input a JOIN saved USING ("revisionId")
-      WHERE p."currentRevisionId"=a."revisionId" AND p."deletedAt" IS NULL
-        AND p."publicationType" IN ('news','notice') AND p."publicationType"<>a."publicationType"
-    )
-    SELECT count(*)::int AS processed FROM saved
-  `;
+  const [result] = await db.$queryRawTyped(
+    savePublicationAnalysis(JSON.stringify(rows), PUBLICATION_ANALYSIS_VERSION),
+  );
+  if (result.processed === null)
+    throw new Error("Missing publication analysis count");
   return result.processed;
 }
 

@@ -1,4 +1,7 @@
 import { redirect } from "@sveltejs/kit";
+import { approveDevice } from "@/generated/prisma/sql/approveDevice";
+import { denyDevice } from "@/generated/prisma/sql/denyDevice";
+import { deviceDecision } from "@/generated/prisma/sql/deviceDecision";
 import { authPrisma as prisma } from "@/lib/db/auth-prisma";
 import { DEVICE_CODE_STATUS, normalizeUserCode } from "@/lib/oauth/device-code";
 import { getDeviceApprovalFailureReason } from "./device-approval-validation.server";
@@ -7,13 +10,6 @@ import {
   buildDeviceCallbackUrl,
   buildDevicePageUrl,
 } from "./device-url.server";
-
-type DeviceDecisionRow = {
-  clientDisabled: boolean;
-  expiresAt: Date;
-  id: string;
-  status: string;
-};
 
 export async function completeDeviceCodeDecision(
   request: Request,
@@ -34,19 +30,7 @@ export async function completeDeviceCodeDecision(
 
   const userCode = normalizeUserCode(rawCode);
   const now = new Date();
-  const rows = await prisma.$queryRaw<DeviceDecisionRow[]>`
-    SELECT
-      dc."id",
-      dc."status",
-      dc."expiresAt",
-      c."disabled" AS "clientDisabled"
-    FROM "DeviceCode" dc
-    JOIN "OAuthClient" c ON c."clientId" = dc."clientId"
-    WHERE dc."userCode" = ${userCode}
-      AND NOW() IS NOT NULL
-    LIMIT 1
-  `;
-  const row = rows[0];
+  const [row] = await prisma.$queryRawTyped(deviceDecision(userCode));
   const record = row
     ? {
         id: row.id,
@@ -65,34 +49,23 @@ export async function completeDeviceCodeDecision(
 
   const approved = decision === "approve";
   const updated = approved
-    ? await prisma.$queryRaw<{ id: string }[]>`
-        UPDATE "DeviceCode"
-        SET "status" = ${DEVICE_CODE_STATUS.APPROVED}, "userId" = ${userId}
-        WHERE "id" = ${record.id}
-          AND "status" = ${DEVICE_CODE_STATUS.PENDING}
-          AND "expiresAt" > ${now}
-          AND EXISTS (
-            SELECT 1
-            FROM "OAuthClient"
-            WHERE "OAuthClient"."clientId" = "DeviceCode"."clientId"
-              AND "OAuthClient"."disabled" = false
-          )
-        RETURNING "id"
-      `
-    : await prisma.$queryRaw<{ id: string }[]>`
-        UPDATE "DeviceCode"
-        SET "status" = ${DEVICE_CODE_STATUS.DENIED}
-        WHERE "id" = ${record.id}
-          AND "status" = ${DEVICE_CODE_STATUS.PENDING}
-          AND "expiresAt" > ${now}
-          AND EXISTS (
-            SELECT 1
-            FROM "OAuthClient"
-            WHERE "OAuthClient"."clientId" = "DeviceCode"."clientId"
-              AND "OAuthClient"."disabled" = false
-          )
-        RETURNING "id"
-      `;
+    ? await prisma.$queryRawTyped(
+        approveDevice(
+          DEVICE_CODE_STATUS.APPROVED,
+          userId,
+          record.id,
+          DEVICE_CODE_STATUS.PENDING,
+          now,
+        ),
+      )
+    : await prisma.$queryRawTyped(
+        denyDevice(
+          DEVICE_CODE_STATUS.DENIED,
+          record.id,
+          DEVICE_CODE_STATUS.PENDING,
+          now,
+        ),
+      );
   if (updated.length !== 1) {
     throw redirect(
       303,
