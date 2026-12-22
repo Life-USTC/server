@@ -292,6 +292,43 @@ type AttachmentLink = {
   standalonePdf: boolean;
 };
 
+const romanizedAnnualReport = /^[a-z]+((?:19|20)\d{2})nian[a-z]+nianbao\.pdf$/i;
+const annualReportTitle =
+  /^\p{Script=Han}{2,}((?:19|20)\d{2})年\p{Script=Han}{2,}年报(?:（\p{Script=Han}{1,10}版）)?$/u;
+
+function annualReportCaption(
+  asset: PublicPublicationObject,
+  original: string | undefined,
+  anchors: AttachmentLink[],
+) {
+  const label = anchors[0]?.label;
+  if (
+    asset.contentType !== "application/pdf" ||
+    (asset.filename && asset.filename !== `${asset.sha256}.pdf`) ||
+    !original ||
+    !label ||
+    label.length > 60
+  )
+    return;
+
+  const year = romanizedAnnualReport.exec(original)?.[1];
+  const caption = label.normalize("NFC");
+  if (
+    !year ||
+    annualReportTitle.exec(caption)?.[1] !== year ||
+    !anchors.every(({ anchor, label }) => {
+      const { title } = anchor.properties;
+      return (
+        typeof title === "string" &&
+        title.trim().normalize("NFC") === caption &&
+        label.normalize("NFC") === caption
+      );
+    })
+  )
+    return;
+  return readableStem(caption);
+}
+
 export function publicationAttachments(
   publication: PublicationWithAttachments,
   tree: Root,
@@ -425,6 +462,7 @@ export function publicationAttachments(
         ? caption
         : undefined;
     const uploadedName = sourceName(asset.sourceUrl);
+    const reportCaption = annualReportCaption(asset, uploadedName, anchors);
     const codedSourceStem = codedUploadName(uploadedName);
     const filenameStem = asset.filename?.replace(suffix, "").toLowerCase();
     const filenameIsCodedSource =
@@ -438,6 +476,10 @@ export function publicationAttachments(
           typeof name === "string" && name.length <= 2048 && suffix.test(name),
       ),
       asset.altText,
+      reportCaption &&
+      captionOwners.get(reportCaption.toLowerCase()) === asset.sha256
+        ? reportCaption
+        : undefined,
       sourceLabel(uploadedName, labels, documentTitle),
       ...names,
     ]
