@@ -169,6 +169,11 @@ function retryImages() {
       --publication-cell-inline-padding: 0.375rem;
     }
 
+    :global(.publication-table-short-matrix) {
+      --publication-cell-min-width: 4.75em;
+      --publication-cell-inline-padding: 0.3125rem;
+    }
+
     :global(.publication-table table:has(.publication-table-url-cell > a[href^="http" i]:not([download]))) {
       --publication-cell-min-width: 6em;
       --publication-cell-inline-padding: 0.625rem;
@@ -204,7 +209,8 @@ function retryImages() {
     }
 
     @media (width < 48rem) {
-      :global(.publication-table-text-columns) {
+      :global(.publication-table-text-columns),
+      :global(.publication-table-short-labels) {
         --publication-cell-min-width: 0px;
         --publication-cell-inline-padding: 0.375rem;
       }
@@ -217,6 +223,19 @@ function retryImages() {
       :global(.publication-table-text-columns > table :is(th, td)) {
         width: var(--publication-text-column-width, auto);
         overflow-wrap: anywhere;
+      }
+
+      :global(.publication-table-short-labels > table) {
+        table-layout: fixed;
+      }
+
+      :global(.publication-table-short-labels > table :is(th, td)) {
+        vertical-align: top;
+        overflow-wrap: anywhere;
+      }
+
+      :global(.publication-table-short-labels > table tr > :first-child) {
+        width: 5.75rem;
       }
     }
 

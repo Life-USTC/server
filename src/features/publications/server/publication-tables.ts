@@ -532,6 +532,13 @@ function compactTable(table: Element, width: number) {
   );
 }
 
+function estimatedTextWidth(text: string) {
+  // Estimate text widths in tenths of an em.
+  let width = 0;
+  for (const char of text) width += char.charCodeAt(0) <= 255 ? 6 : 10;
+  return width;
+}
+
 function markTextColumns(table: Element) {
   const grid = rows(table).map((row) => elements(row));
   const [first] = grid;
@@ -559,9 +566,7 @@ function markTextColumns(table: Element) {
       )
         return false;
       const text = cellText(cell).trim();
-      // Estimate text widths in tenths of an em.
-      let width = 0;
-      for (const char of text) width += char.charCodeAt(0) <= 255 ? 6 : 10;
+      const width = estimatedTextWidth(text);
       if (index < description) {
         if (width > 130) return false;
         longest[index] = Math.max(longest[index], width);
@@ -583,6 +588,81 @@ function markTextColumns(table: Element) {
       `--publication-text-column-width: ${width}em`;
   }
   return true;
+}
+
+function descriptionInline(node: ElementContent): boolean {
+  return (
+    node.type === "text" ||
+    (node.type === "element" &&
+      ["a", "br", "strong", "em"].includes(node.tagName) &&
+      node.children.every(descriptionInline))
+  );
+}
+
+function shortLabelsWithDescription(grid: Element[][]) {
+  if (grid.length !== 2 || grid.some((row) => row.length !== 2)) return false;
+  return (
+    grid.every(([label, value]) => {
+      const name = cellText(label).trim();
+      return (
+        estimatedTextWidth(name) <= 72 &&
+        /^\p{L}[\p{L}\p{M} :：.-]*$/u.test(name) &&
+        label.children.every(plainText) &&
+        !label.properties.colSpan &&
+        !value.properties.colSpan &&
+        value.children.every(descriptionInline)
+      );
+    }) &&
+    grid.some(([, value]) => {
+      const description = cellText(value).trim();
+      return (
+        description.length >= 220 &&
+        /\p{Script=Han}{4}|(?:\p{L}{2,}\s+){3}\p{L}{2,}/u.test(description)
+      );
+    })
+  );
+}
+
+function shortMatrix(grid: Element[][]) {
+  const width = grid.reduce((maximum, row) => Math.max(maximum, row.length), 0);
+  if (width < 7 || width > 12) return false;
+  return grid.every((row) => {
+    let columns = 0;
+    for (const cell of row) {
+      const span = Number(cell.properties.colSpan ?? 1);
+      const value = cellText(cell).trim();
+      if (
+        !Number.isInteger(span) ||
+        span < 1 ||
+        span > width ||
+        value.length > 8 ||
+        /\p{Nd}{5}/u.test(value) ||
+        !cell.children.every(plainText)
+      )
+        return false;
+      columns += span;
+    }
+    return columns === width;
+  });
+}
+
+function plainTableLayout(table: Element) {
+  if (elements(table, "colgroup").length) return;
+  const grid = rows(table).map((row) => elements(row));
+  if (
+    grid.length < 2 ||
+    grid.some((row) =>
+      row.some(
+        (cell) =>
+          !["td", "th"].includes(cell.tagName) ||
+          cell.properties.rowSpan ||
+          cell.properties.style,
+      ),
+    )
+  )
+    return;
+  if (shortLabelsWithDescription(grid)) return "publication-table-short-labels";
+  if (shortMatrix(grid)) return "publication-table-short-matrix";
 }
 
 function markMergedUrlCells(table: Element) {
@@ -728,8 +808,12 @@ export function formatPublicationTables(
     if (!compact) markMergedUrlCells(table);
     const className = ["publication-table"];
     if (compact) className.push("publication-table-compact");
-    else if (!joined && markTextColumns(table))
-      className.push("publication-table-text-columns");
+    else if (!joined) {
+      const layout = markTextColumns(table)
+        ? "publication-table-text-columns"
+        : plainTableLayout(table);
+      if (layout) className.push(layout);
+    }
     const wrapper: Element = {
       type: "element",
       tagName: "div",
