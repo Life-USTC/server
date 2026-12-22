@@ -1,3 +1,7 @@
+import {
+  PUBLICATION_SINGLE_UPLOAD_MAX_BYTES,
+  publicationObjectMaxBytes,
+} from "@/features/publications/lib/publication-ingestion-limits";
 import type {
   PublicationObjectPlanRequest,
   PublicationObjectUploadParams,
@@ -8,7 +12,14 @@ import { getCloudflareR2PublicationsBucket } from "@/lib/ports/runtime";
 import {
   publicationObjectKey,
   publicationPrincipalKey,
-} from "./publication-ingestion-service";
+  publicationTextHash,
+} from "./publication-ingestion-keys";
+import {
+  PublicationChunkError,
+  parsePublicationChunk,
+  publicationStreamChecksum,
+  uploadPublicationChunk,
+} from "./publication-object-chunks";
 
 const OBJECT_OPERATION_CONCURRENCY = 8;
 
@@ -91,15 +102,12 @@ async function verifyR2Object(input: {
     return { ok: true as const };
   }
   // R2 ETags and client-supplied metadata are not content hashes. When the
-  // provider does not expose a SHA-256 checksum, read the bounded object and
-  // hash the actual bytes before accepting it.
+  // provider does not expose a SHA-256 checksum, hash the actual bytes in
+  // bounded memory, including for objects larger than the Worker heap.
   const body = await bucket.get(input.r2Key);
   if (!body) return { ok: false as const, reason: "object is missing" };
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    await new Response(body.body).arrayBuffer(),
-  );
-  if (hexDigest(digest) !== input.sha256) {
+  const digest = await publicationStreamChecksum(body.body, input.size);
+  if (digest !== input.sha256) {
     return {
       ok: false as const,
       reason: "object content does not match manifest",
@@ -361,6 +369,8 @@ export async function planPublicationObjects(input: {
 export async function uploadPublicationObject(input: {
   body: ReadableStream<Uint8Array>;
   contentType: string | null;
+  contentRange?: string | null;
+  chunkSha256?: string | null;
   payload: PublicationObjectUploadParams;
   principal: PublicationIngestionServicePrincipal;
   size: number;
@@ -376,6 +386,86 @@ export async function uploadPublicationObject(input: {
   if (input.contentType !== claim.expectedContentType) {
     throw new PublicationObjectBadRequestError(
       "object content type does not match manifest",
+    );
+  }
+  const stored = {
+    contentType: claim.expectedContentType,
+    kind: object.kind,
+    r2Key: object.r2Key,
+    sha256: claim.expectedSha256,
+    size: claim.expectedSize,
+  };
+  const receipt = {
+    batchId: payload.batchId,
+    kind: object.kind,
+    sha256: object.sha256,
+  };
+  if (stored.size > publicationObjectMaxBytes(stored.kind)) {
+    throw new PublicationObjectBadRequestError(
+      "object exceeds the upload limit",
+    );
+  }
+  if (stored.size > PUBLICATION_SINGLE_UPLOAD_MAX_BYTES) {
+    if (stored.kind !== "asset" && stored.kind !== "media") {
+      throw new PublicationObjectBadRequestError(
+        "object kind does not support chunks",
+      );
+    }
+    let cleanup: (() => Promise<void>) | null;
+    try {
+      const chunk = parsePublicationChunk({
+        contentRange: input.contentRange,
+        chunkSha256: input.chunkSha256,
+        size: input.size,
+        objectSize: stored.size,
+      });
+      cleanup = await uploadPublicationChunk({
+        bucket: requirePublicationBucket(),
+        scope: publicationTextHash(
+          JSON.stringify([
+            publicationPrincipalKey(input.principal),
+            payload.batchId,
+            stored.kind,
+            stored.sha256,
+          ]),
+        ),
+        body: input.body,
+        object: { ...stored, kind: stored.kind },
+        chunk,
+        alreadyLinked:
+          object.status === "linked" || object.status === "verified",
+        verifyFinal: async () => (await verifyR2Object(stored)).ok,
+      });
+      if (!cleanup) {
+        return {
+          ...receipt,
+          kind: stored.kind,
+          status: "partial" as const,
+          nextOffset: chunk.nextOffset,
+        };
+      }
+    } catch (error) {
+      if (error instanceof PublicationChunkError) {
+        throw new PublicationObjectBadRequestError(error.message);
+      }
+      throw new PublicationObjectStorageUnavailableError(
+        "R2 publication object chunk upload failed",
+      );
+    }
+    const verified = await verifyR2Object(stored);
+    if (!verified.ok) {
+      throw new PublicationObjectBadRequestError(verified.reason);
+    }
+    await markPublicationObjectLinked(object.id);
+    await cleanup().catch(() =>
+      console.warn("Could not remove publication object upload chunks"),
+    );
+    return { ...receipt, status: "linked" as const };
+  }
+
+  if (input.contentRange != null || input.chunkSha256 != null) {
+    throw new PublicationObjectBadRequestError(
+      "Chunk headers are only accepted for large publication objects",
     );
   }
   if (input.size !== claim.expectedSize) {
@@ -398,13 +488,7 @@ export async function uploadPublicationObject(input: {
       "R2 publication object upload failed",
     );
   }
-  const verified = await verifyR2Object({
-    contentType: claim.expectedContentType,
-    kind: object.kind,
-    r2Key: object.r2Key,
-    sha256: claim.expectedSha256,
-    size: claim.expectedSize,
-  });
+  const verified = await verifyR2Object(stored);
   if (!verified.ok) {
     await prisma.publicationObject.update({
       where: { id: object.id },
@@ -412,18 +496,17 @@ export async function uploadPublicationObject(input: {
     });
     throw new PublicationObjectBadRequestError(verified.reason);
   }
+  await markPublicationObjectLinked(object.id);
+  return { ...receipt, status: "linked" as const };
+}
+
+async function markPublicationObjectLinked(id: string) {
   await prisma.publicationObject.update({
-    where: { id: object.id },
+    where: { id },
     data: {
-      ...(object.status === "linked" ? {} : { status: "linked" }),
+      status: "linked",
       verifiedAt: new Date(),
       lastError: null,
     },
   });
-  return {
-    batchId: payload.batchId,
-    kind: object.kind,
-    sha256: object.sha256,
-    status: "linked" as const,
-  };
 }

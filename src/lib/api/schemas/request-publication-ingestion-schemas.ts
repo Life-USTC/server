@@ -2,7 +2,9 @@ import * as z from "zod";
 import { parsePublicationDateInput } from "@/features/publications/lib/publication-date";
 import {
   PUBLICATION_INGESTION_BATCH_MAX_ITEMS,
+  PUBLICATION_LARGE_OBJECT_MAX_BYTES,
   PUBLICATION_REVISION_MAX_OBJECTS,
+  publicationObjectMaxBytes,
 } from "@/features/publications/lib/publication-ingestion-limits";
 
 /** Crawler timestamps may be date-only or Shanghai-local naive datetimes. */
@@ -50,20 +52,25 @@ const contentTypeSchema = z
   .max(200)
   .regex(/^[^\s/]+\/[A-Za-z0-9!#$&^_.+-]+$/);
 
-export const publicationObjectManifestSchema = z.strictObject({
-  kind: z.enum(["body_html", "body_markdown", "media", "asset", "raw_page"]),
-  sha256: sha256Schema,
-  size: z
-    .number()
-    .int()
-    .nonnegative()
-    .max(32 * 1024 * 1024),
-  contentType: contentTypeSchema,
-  sortOrder: z.number().int().nonnegative().max(10_000).optional(),
-  altText: z.string().trim().max(1_000).optional(),
-  filename: z.string().trim().min(1).max(500).optional(),
-  sourceUrl: urlSchema.optional(),
-});
+export const publicationObjectManifestSchema = z
+  .strictObject({
+    kind: z.enum(["body_html", "body_markdown", "media", "asset", "raw_page"]),
+    sha256: sha256Schema,
+    size: z
+      .number()
+      .int()
+      .nonnegative()
+      .max(PUBLICATION_LARGE_OBJECT_MAX_BYTES),
+    contentType: contentTypeSchema,
+    sortOrder: z.number().int().nonnegative().max(10_000).optional(),
+    altText: z.string().trim().max(1_000).optional(),
+    filename: z.string().trim().min(1).max(500).optional(),
+    sourceUrl: urlSchema.optional(),
+  })
+  .refine((object) => object.size <= publicationObjectMaxBytes(object.kind), {
+    path: ["size"],
+    message: "Object size exceeds the limit for its kind",
+  });
 
 /**
  * Original publication image URLs keyed by the lowercase SHA-256 digest of
