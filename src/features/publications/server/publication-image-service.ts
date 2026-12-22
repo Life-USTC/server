@@ -6,7 +6,10 @@ import {
   getCloudflareR2PublicationsBucket,
   runCloudflareTraceSpan,
 } from "@/lib/ports/runtime";
-import { imageContentTypeFromPath } from "@/lib/storage/raster-content-type";
+import {
+  imageContentTypeFromPath,
+  normalizeRasterContentType,
+} from "@/lib/storage/raster-content-type";
 import {
   archivedImageType,
   imageResponseHeaders,
@@ -505,17 +508,13 @@ export async function archivePublicationImage(
   const archivedType = archivedImageType(previous, PUBLICATION_IMAGE_MAX_BYTES);
   // Only a larger authenticated upload can finish an existing JPEG. Never
   // refresh an archive just because the origin now serves different bytes.
-  if (
+  const alreadyArchived =
     archivedType &&
     (!upload ||
       archivedType !== "image/jpeg" ||
       !previous?.etag ||
       upload.size <= previous.size ||
-      previous.size < 3)
-  ) {
-    await upload?.request.body?.cancel().catch(() => undefined);
-    return "already_archived";
-  }
+      previous.size < 3);
 
   if (upload && upload.size > RASTER_IMAGE_MAX_BYTES) {
     const status = await archiveLargePublicationImage(
@@ -523,7 +522,11 @@ export async function archivePublicationImage(
       key,
       upload,
       previous,
-      archivedType === "image/jpeg",
+      alreadyArchived
+        ? "keep"
+        : archivedType === "image/jpeg"
+          ? "repair-jpeg"
+          : "store",
     );
     if (status === "unavailable") {
       throw new PublicationImageStorageUnavailableError(
@@ -532,6 +535,9 @@ export async function archivePublicationImage(
     }
     return status;
   }
+  if (alreadyArchived) return "already_archived";
+  if (upload && !normalizeRasterContentType(upload.contentType))
+    return "invalid_image";
 
   let image: { bytes: Uint8Array<ArrayBuffer>; contentType: string };
   if (upload) {

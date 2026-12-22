@@ -594,7 +594,7 @@ test("stream publication images through the authenticated 64 MiB archive limit",
   const observedAt = "2026-12-20";
   const limit = 64 * 1024 * 1024;
   const proxyLimit = 10 * 1024 * 1024;
-  const ids = ["boundary", "rejected", "direct"].map((name) => {
+  const ids = ["boundary", "rejected", "direct", "repair"].map((name) => {
     const url = `https://${host}/${runId}/${name}.png`;
     return { url, hash: sha256(url) };
   });
@@ -623,7 +623,12 @@ test("stream publication images through the authenticated 64 MiB archive limit",
     },
   });
   await expect(registration).toBeOK();
-  const [{ hash: boundary }, { hash: rejected }, { hash: direct }] = ids;
+  const [
+    { hash: boundary },
+    { hash: rejected },
+    { hash: direct },
+    { hash: repair },
+  ] = ids;
   const zeros = Buffer.alloc(64 * 1024);
   function payloadHash(size: number, first: Buffer) {
     const hash = createHash("sha256").update(first);
@@ -671,6 +676,31 @@ test("stream publication images through the authenticated 64 MiB archive limit",
     return listing.images[0].archived;
   }
 
+  async function expectImageBytes(
+    response: Response,
+    size: number,
+    checksum: string,
+  ) {
+    const length = response.headers.get("Content-Length");
+    const encoding = response.headers.get("Content-Encoding");
+    // Preview can stream the response without a length. Fetch also decodes
+    // encoded responses, so verify the bytes independently of HTTP framing.
+    if (length !== null && (!encoding || encoding === "identity"))
+      expect(length).toBe(String(size));
+    const received = createHash("sha256");
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error("Missing image stream");
+    let bytes = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      received.update(value);
+    }
+    expect(bytes).toBe(size);
+    expect(received.digest("hex")).toBe(checksum);
+  }
+
   const checksum = payloadHash(limit, onePixelPng);
   const saved = await upload(boundary, limit, onePixelPng, checksum);
   expect(saved.status).toBe(200);
@@ -679,16 +709,7 @@ test("stream publication images through the authenticated 64 MiB archive limit",
   const read = await fetch(new URL(path(boundary), registration.url()));
   expect(read.status).toBe(200);
   expect(read.headers.get("Content-Type")).toBe("image/png");
-  expect(read.headers.get("Content-Length")).toBe(String(limit));
-  const received = createHash("sha256");
-  const reader = read.body?.getReader();
-  if (!reader) throw new Error("Missing image stream");
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    received.update(value);
-  }
-  expect(received.digest("hex")).toBe(checksum);
+  await expectImageBytes(read, limit, checksum);
   const etag = read.headers.get("ETag");
   expect(etag).toBeTruthy();
   expect(
@@ -742,8 +763,7 @@ test("stream publication images through the authenticated 64 MiB archive limit",
     const unmarked = await fetch(new URL(path(direct), registration.url()));
     expect(unmarked.status).toBe(200);
     expect(unmarked.headers.get("Content-Type")).toBe("image/png");
-    expect(unmarked.headers.get("Content-Length")).toBe(String(body.length));
-    expect(Buffer.from(await unmarked.arrayBuffer())).toEqual(body);
+    await expectImageBytes(unmarked, body.length, sha256(body));
     const token = unmarked.headers.get("ETag");
     expect(token).toBeTruthy();
     expect(
@@ -753,6 +773,34 @@ test("stream publication images through the authenticated 64 MiB archive limit",
         })
       ).status(),
     ).toBe(304);
+
+    const partial = Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0, 4, 0x01, 0x02]);
+    await worker.env.R2_PUBLICATIONS.put(
+      `publications/images/url-sha256/${repair}`,
+      partial,
+      {
+        httpMetadata: { contentType: "image/jpeg" },
+        customMetadata: { verifiedRasterType: "image/jpeg" },
+      },
+    );
+    const beforeRepair = await request.get(path(repair));
+    await expect(beforeRepair).toBeOK();
+    // A JPEG with complete frame and scan headers but a different APP prefix.
+    const differentJpeg = Buffer.from([
+      0xff, 0xd8, 0xff, 0xe1, 0, 4, 0x01, 0x03, 0xff, 0xc0, 0, 11, 8, 0, 1, 0,
+      1, 1, 1, 0x11, 0, 0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0, 0xff, 0xd9,
+    ]);
+    const wrongPrefix = await upload(
+      repair,
+      proxyLimit + 1,
+      differentJpeg,
+      payloadHash(proxyLimit + 1, differentJpeg),
+    );
+    expect(wrongPrefix.status).toBe(200);
+    expect(await wrongPrefix.json()).toEqual({ status: "already_archived" });
+    const afterRepair = await request.get(path(repair));
+    expect(afterRepair.headers().etag).toBe(beforeRepair.headers().etag);
+    expect(await afterRepair.body()).toEqual(partial);
   } finally {
     await worker.dispose();
   }
@@ -1214,19 +1262,6 @@ test("archive a publication image, revalidate it and remove it in a new revision
   expect(invalid.status()).toBe(400);
   expect(await invalid.json()).toMatchObject({ code: "invalid_image" });
 
-  const large = Buffer.alloc(10 * 1024 * 1024 + 1);
-  onePixelPng.copy(large);
-  const oversized = await request.put(archivePath, {
-    headers: {
-      ...upload.headers,
-      "Content-Length": String(large.length),
-      "X-Content-SHA256": sha256(large),
-    },
-    data: large,
-  });
-  expect(oversized.status()).toBe(400);
-  expect(await oversized.json()).toMatchObject({ code: "response_too_large" });
-
   // A valid but incorrect declaration must not override the PNG signature.
   const archived = await request.put(archivePath, {
     ...upload,
@@ -1247,6 +1282,20 @@ test("archive a publication image, revalidate it and remove it in a new revision
   const duplicate = await request.put(archivePath, upload);
   await expect(duplicate).toBeOK();
   expect(await duplicate.json()).toEqual({ status: "already_archived" });
+
+  // An eligible upload above the proxy's 10 MiB limit also keeps the first archive.
+  const large = Buffer.alloc(10 * 1024 * 1024 + 1);
+  onePixelPng.copy(large);
+  const largerDuplicate = await request.put(archivePath, {
+    headers: {
+      ...upload.headers,
+      "Content-Length": String(large.length),
+      "X-Content-SHA256": sha256(large),
+    },
+    data: large,
+  });
+  await expect(largerDuplicate).toBeOK();
+  expect(await largerDuplicate.json()).toEqual({ status: "already_archived" });
 
   const image = await request.get(imagePath);
   await expect(image).toBeOK();

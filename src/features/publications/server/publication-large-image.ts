@@ -41,27 +41,50 @@ async function readChunk(
   return result.done ? undefined : result.value;
 }
 
-async function readUploadChunk(
+function boundedUpload(
   reader: ReadableStreamDefaultReader<Uint8Array>,
+  size: number,
   signal: AbortSignal,
 ) {
-  try {
-    return await readChunk(reader, signal);
-  } catch (error) {
-    if (signal.aborted) throw error;
-    throw new InvalidImage();
-  }
+  let received = 0;
+  let complete = false;
+  let malformed = false;
+  const read = async () => {
+    if (complete || malformed) return;
+    try {
+      const chunk = await readChunk(reader, signal);
+      if (!chunk) complete = true;
+      else received += chunk.byteLength;
+      if (received > size || (complete && received !== size))
+        throw new InvalidImage();
+      return chunk;
+    } catch (error) {
+      malformed = true;
+      if (signal.aborted) throw error;
+      throw new InvalidImage();
+    }
+  };
+  return {
+    read,
+    get complete() {
+      return complete;
+    },
+    async discard() {
+      // Drain only an already admitted request, under its original byte and
+      // time limits. This lets the proxy relay the rejection to its sender.
+      while (await read()) {
+        /* discard this chunk */
+      }
+    },
+  };
 }
 
-async function readImageStart(
-  reader: ReadableStreamDefaultReader<Uint8Array>,
-  signal: AbortSignal,
-) {
+async function readImageStart(read: ReturnType<typeof boundedUpload>["read"]) {
   const head = new Uint8Array(RASTER_IMAGE_PROBE_BYTES);
   let offset = 0;
   let rest: Uint8Array | undefined;
   while (offset < head.length) {
-    rest = await readUploadChunk(reader, signal);
+    rest = await read();
     if (!rest) break;
     const size = Math.min(rest.length, head.length - offset);
     head.set(rest.subarray(0, size), offset);
@@ -73,14 +96,13 @@ async function readImageStart(
 
 async function* imageChunks(
   start: Awaited<ReturnType<typeof readImageStart>>,
-  reader: ReadableStreamDefaultReader<Uint8Array>,
-  signal: AbortSignal,
+  read: ReturnType<typeof boundedUpload>["read"],
 ) {
   yield start.head;
   if (start.rest?.length) yield start.rest;
   start.rest = undefined;
   for (;;) {
-    const chunk = await readUploadChunk(reader, signal);
+    const chunk = await read();
     if (!chunk) return;
     yield chunk;
   }
@@ -136,23 +158,21 @@ export async function archiveLargePublicationImage(
   key: string,
   upload: PublicationImageUpload,
   previous: CloudflareR2Object | null,
-  repairJpeg: boolean,
+  mode: "store" | "keep" | "repair-jpeg",
 ) {
   const { request, size, sha256 } = upload;
   if (
     !request.body ||
-    !normalizeRasterContentType(upload.contentType) ||
+    (mode !== "keep" && !normalizeRasterContentType(upload.contentType)) ||
     !Number.isSafeInteger(size) ||
     size < 1 ||
     size > PUBLICATION_IMAGE_MAX_BYTES
   ) {
-    await request.body?.cancel().catch(() => undefined);
     return "invalid_image";
   }
   const Stream = (globalThis as { FixedLengthStream?: FixedLengthStream })
     .FixedLengthStream;
   if (!Stream || largeUploadActive) {
-    await request.body.cancel().catch(() => undefined);
     return "unavailable";
   }
 
@@ -162,8 +182,15 @@ export async function archiveLargePublicationImage(
   const timeout = new DOMException("Image upload timed out", "TimeoutError");
   const timer = setTimeout(() => transfer.abort(timeout), 60_000);
   const signal = AbortSignal.any([transfer.signal, request.signal]);
+  const input = boundedUpload(reader, size, signal);
   let previousReader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   let writer: WritableStreamDefaultWriter<Uint8Array> | undefined;
+  let stored: Promise<{ error?: unknown }> | undefined;
+  const storageFailed = (error: unknown) => {
+    // An R2 conflict or output error must not cancel the incoming request.
+    void writer?.abort(error).catch(() => undefined);
+    return { error };
+  };
   const cancel = () => {
     void reader.cancel().catch(() => undefined);
     void previousReader?.cancel().catch(() => undefined);
@@ -171,15 +198,21 @@ export async function archiveLargePublicationImage(
   };
   signal.addEventListener("abort", cancel, { once: true });
   try {
-    const start = await readImageStart(reader, signal);
+    if (mode === "keep") {
+      await input.discard();
+      return "already_archived";
+    }
+    const start = await readImageStart(input.read);
     const type = detectRasterContentType(start.head);
-    if (!type) return "invalid_image";
-    if (repairJpeg) {
-      if (type !== "image/jpeg" || !previous?.etag) return "already_archived";
+    if (!type) throw new InvalidImage();
+    const jpeg = type === "image/jpeg" ? new PublicationJpegFrame() : undefined;
+    if (jpeg && !jpeg.append(start.head)) throw new InvalidImage();
+    if (mode === "repair-jpeg") {
+      if (type !== "image/jpeg" || !previous?.etag) throw new ArchiveConflict();
       const old = await bucket.get(key);
       if (!old || old.size !== previous.size || old.etag !== previous.etag) {
         await old?.body.cancel().catch(() => undefined);
-        return "already_archived";
+        throw new ArchiveConflict();
       }
       previousReader = old.body.getReader();
     }
@@ -189,11 +222,10 @@ export async function archiveLargePublicationImage(
       previousReader && previous
         ? archivePrefix(previousReader, previous.size, signal)
         : undefined;
-    const jpeg = type === "image/jpeg" ? new PublicationJpegFrame() : undefined;
     const digest = createHash("sha256");
     const stream = new Stream(size);
     writer = stream.writable.getWriter();
-    const stored = bucket
+    stored = bucket
       .put(key, stream.readable, {
         httpMetadata: { contentType: type },
         customMetadata: { verifiedRasterType: type },
@@ -203,69 +235,67 @@ export async function archiveLargePublicationImage(
           : { etagDoesNotMatch: "*" },
       })
       .then(
-        (result) => {
-          if (result === null) transfer.abort(new ArchiveConflict());
-          return { result };
-        },
-        (error: unknown) => {
-          transfer.abort(error);
-          return { error };
-        },
+        (result) =>
+          result === null ? storageFailed(new ArchiveConflict()) : {},
+        storageFailed,
       );
 
-    try {
-      let count = 0;
-      let finalByte: number | undefined;
-      for await (const chunk of imageChunks(start, reader, signal)) {
-        if (!chunk.length) continue;
-        count += chunk.length;
-        if (count > size || (jpeg && !jpeg.append(chunk)))
-          throw new InvalidImage();
-        digest.update(chunk);
-        await prefix?.check(chunk);
-        // R2 can commit after receiving the declared length. Hold the last
-        // byte until EOF and all checksum, framing and prefix checks pass.
-        let payload = chunk;
-        if (count === size) {
-          finalByte = chunk[chunk.length - 1];
-          payload = chunk.subarray(0, -1);
-        }
-        if (payload.length) await writer.write(payload);
+    let count = 0;
+    let finalByte: number | undefined;
+    for await (const chunk of imageChunks(start, input.read)) {
+      if (!chunk.length) continue;
+      if (jpeg && count > 0 && !jpeg.append(chunk)) throw new InvalidImage();
+      count += chunk.length;
+      digest.update(chunk);
+      await prefix?.check(chunk);
+      // R2 can commit after receiving the declared length. Hold the last
+      // byte until EOF and all checksum, framing and prefix checks pass.
+      let payload = chunk;
+      if (count === size) {
+        finalByte = chunk[chunk.length - 1];
+        payload = chunk.subarray(0, -1);
       }
-      if (
-        count !== size ||
-        finalByte === undefined ||
-        digest.digest("hex") !== sha256 ||
-        (jpeg && jpeg.end === undefined)
-      )
-        throw new InvalidImage();
-      if (prefix && (jpeg?.end ?? 0) <= (previous?.size ?? 0))
-        throw new ArchiveConflict();
-      await prefix?.finish();
-      signal.throwIfAborted();
-      await writer.write(Uint8Array.of(finalByte));
-      await writer.close();
-    } catch (error) {
-      await writer.abort(error).catch(() => undefined);
-      await stored;
-      throw error;
+      if (payload.length) await writer.write(payload);
     }
+    if (
+      count !== size ||
+      finalByte === undefined ||
+      digest.digest("hex") !== sha256 ||
+      (jpeg && jpeg.end === undefined)
+    )
+      throw new InvalidImage();
+    if (prefix && (jpeg?.end ?? 0) <= (previous?.size ?? 0))
+      throw new ArchiveConflict();
+    await prefix?.finish();
+    signal.throwIfAborted();
+    await writer.write(Uint8Array.of(finalByte));
+    await writer.close();
     const result = await stored;
     if ("error" in result) throw result.error;
-    return result.result === null ? "already_archived" : "archived";
+    return "archived";
   } catch (error) {
-    if (error instanceof InvalidImage) return "invalid_image";
+    let cause = error;
+    if (!signal.aborted) {
+      try {
+        await input.discard();
+      } catch (drainError) {
+        cause = drainError;
+      }
+    }
+    await writer?.abort(cause).catch(() => undefined);
+    const result = await stored;
+    if (signal.reason === timeout) return "unavailable";
+    if (cause instanceof InvalidImage) return "invalid_image";
     if (
-      error instanceof ArchiveConflict ||
-      signal.reason instanceof ArchiveConflict
+      cause instanceof ArchiveConflict ||
+      result?.error instanceof ArchiveConflict
     )
       return "already_archived";
-    if (signal.reason === timeout) return "unavailable";
-    throw error;
+    throw cause;
   } finally {
     clearTimeout(timer);
     signal.removeEventListener("abort", cancel);
-    await reader.cancel().catch(() => undefined);
+    if (!input.complete) await reader.cancel().catch(() => undefined);
     reader.releaseLock();
     await previousReader?.cancel().catch(() => undefined);
     previousReader?.releaseLock();
