@@ -867,7 +867,7 @@ test("serve bounded direct R2 image archives without replacing oversized objects
   const archivePath = (hash: string) =>
     `/api/ingestion/publications/images/${hash}`;
   const archiveKey = (hash: string) => `publications/images/url-sha256/${hash}`;
-  const maximum = 128 * 1024 * 1024;
+  const maximum = 160 * 1024 * 1024;
   const largeSize = maximum;
   const [large, overLimit] = registered;
 
@@ -883,7 +883,7 @@ test("serve bounded direct R2 image archives without replacing oversized objects
   }
 
   // A proxy stream has no declared length. Seed the same R2 object in
-  // fixed-size parts so the test runner never has to build a 128 MiB buffer.
+  // fixed-size parts so the test runner never buffers the full image.
   async function putPaddedPng(hash: string, size: number, verified = false) {
     const upload = await bucket.createMultipartUpload(archiveKey(hash), {
       httpMetadata: { contentType: "image/png" },
