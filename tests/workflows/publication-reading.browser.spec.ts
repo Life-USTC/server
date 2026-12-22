@@ -17,6 +17,7 @@ test("read merged article tables and download named files from the body or attac
   const campus = `reading.ustc.edu.cn/${run}/plan.pdf`;
   const archive = `${origin}${digest(run)}.rar`;
   const archiveName = "案例参考.rar";
+  const legacyFormLabel = "/userfiles/files/报名表.doc";
   const notes = `${origin}week_03.pdf`;
   const signup = `${origin}open_day?term=fall_26`;
   const rar = Buffer.from(`Rar!\x1a\x07\x00${run}`);
@@ -223,6 +224,14 @@ test("read merged article tables and download named files from the body or attac
     `<${origin}literal\\_path> · ${origin}keep%5C_both%5C_values`,
     "",
     `[报名表](${origin}form "报名表.docx")`,
+    "",
+    `[**_/userfiles/files/报名表 .doc_**](${origin}form)`,
+    "",
+    `[/userfiles/files/旧表.doc](${origin}form) · [详见 ${legacyFormLabel}](${origin}form) · [报名表.doc](${origin}form)`,
+    "",
+    `保留原图 [${image(photo)}**${legacyFormLabel}**](${origin}form)`,
+    "",
+    `尚未归档 [**${legacyFormLabel}**](${origin}missing-form.doc)`,
     "",
     `[af34c581f79b80dd42a48989.pdf](${file})`,
     "",
@@ -1128,6 +1137,41 @@ test("read merged article tables and download named files from the body or attac
   await expect(list).not.toContainText("application/");
   await expect(list.getByRole("link").first()).toContainText(name);
   await expect(list.getByRole("link").nth(1)).toContainText("报名表.docx");
+  const savedForm = article.getByRole("link", {
+    name: "报名表.docx",
+    exact: true,
+  });
+  const savedFormPath = `/api/publications/objects/asset/${digest(form)}?publication=${publicationId}`;
+  await expect(savedForm).toHaveAttribute("href", savedFormPath);
+  await expect(savedForm).toHaveAttribute("download", "报名表.docx");
+  await expect(savedForm.locator("strong em")).toHaveText("报名表.docx");
+  expect(detail.renderedBodyHtml).toContain(
+    "<strong><em>报名表.docx</em></strong>",
+  );
+  for (const label of [
+    "/userfiles/files/旧表.doc",
+    `详见 ${legacyFormLabel}`,
+    "报名表.doc",
+  ])
+    await expect(
+      article.getByRole("link", { name: label, exact: true }),
+    ).toHaveAttribute("href", savedFormPath);
+  const illustratedForm = article
+    .locator("p")
+    .filter({ hasText: "保留原图" })
+    .getByRole("link");
+  await expect(illustratedForm.locator("img")).toHaveCount(1);
+  await expect(illustratedForm.locator("strong")).toHaveText(legacyFormLabel);
+  const unarchivedForm = article
+    .locator("p")
+    .filter({ hasText: "尚未归档" })
+    .getByRole("link");
+  await expect(unarchivedForm).toHaveText(legacyFormLabel);
+  await expect(unarchivedForm).toHaveAttribute(
+    "href",
+    `${origin}missing-form.doc`,
+  );
+  await expect(unarchivedForm).not.toHaveAttribute("download");
   const second = "哲学硕士研究生培养方案 (2).pdf";
   await expect(list.getByRole("link").nth(2)).toContainText(second);
   await expect(article.getByRole("link", { name: "附录.rar" })).toHaveAttribute(
