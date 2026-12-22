@@ -726,7 +726,10 @@ requirements:
     - A large object is unavailable to readers while staged. Matching chunk retries return their own
       acknowledgment, and concurrent valid final requests can both confirm the same linked object.
     - A whole-object checksum mismatch discards that staged transfer and lets the client start again
-      at byte zero on the same batch claim.
+      at byte zero on the same batch claim. If rotating the temporary session fails, the response is
+      retryable until the reset can be confirmed.
+    - If a previously staged part disappears or an in-flight upload observes a changed session,
+      the client can retry the same batch. A matching verified final object can still confirm a replay.
 - id: publications.unchanged-objects
   category: consistency
   rule: An unchanged item still re-registers its object claims against the current batch so a redelivery

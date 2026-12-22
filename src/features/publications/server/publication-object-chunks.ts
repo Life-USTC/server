@@ -9,6 +9,8 @@ const GENERATION =
 
 export class PublicationChunkError extends Error {}
 
+class PublicationChunkInterruptedError extends Error {}
+
 class WholeObjectMismatchError extends PublicationChunkError {}
 
 type ObjectManifest = {
@@ -158,14 +160,14 @@ async function retireSession(
   parts: number,
 ) {
   const generation = crypto.randomUUID();
+  // A failed whole-object digest must allow a new transfer on the same
+  // batch. A failed storage call is retryable. A lost condition means the old
+  // generation is already inactive, so only its keys are safe to delete.
+  await bucket.put(session.marker, generation, {
+    ...markerOptions(generation),
+    onlyIf: { etagMatches: session.etag },
+  });
   try {
-    // A failed whole-object digest must allow a new transfer on the same
-    // batch. Rotate atomically before deleting, so stale cleanup can't remove
-    // a retry's new chunks. A lost condition means another request rotated it.
-    await bucket.put(session.marker, generation, {
-      ...markerOptions(generation),
-      onlyIf: { etagMatches: session.etag },
-    });
     await bucket.delete(
       Array.from({ length: parts }, (_, i) => chunkKey(session, i)),
     );
@@ -189,11 +191,27 @@ async function requirePreviousChunks(
   });
   const sizes = new Map(listing.objects.map((o) => [o.key, o.size]));
   for (let i = 0; i < index; i++) {
-    if (sizes.get(chunkKey(session, i)) !== CHUNK_BYTES) {
-      throw new PublicationChunkError(
-        `Expected publication chunk at byte ${i * CHUNK_BYTES}`,
+    const size = sizes.get(chunkKey(session, i));
+    if (size === CHUNK_BYTES) continue;
+    if (size !== undefined) {
+      throw new WholeObjectMismatchError("Stored chunk length differs");
+    }
+    // Seeing a later staged part proves this prefix had already existed.
+    // Preserve retryability when a final PUT is retried before a fresh
+    // transfer has sent that prefix again.
+    if (
+      listing.objects.some(
+        ({ key }) => Number(key.slice(session.prefix.length)) > i,
+      ) ||
+      (await bucket.head(session.marker))?.etag !== session.etag
+    ) {
+      throw new PublicationChunkInterruptedError(
+        "Publication chunk prefix disappeared",
       );
     }
+    throw new PublicationChunkError(
+      `Expected publication chunk at byte ${i * CHUNK_BYTES}`,
+    );
   }
 }
 
@@ -211,10 +229,14 @@ async function saveChunk(
   if (saved !== null) return;
 
   const existing = await bucket.get(key);
+  if (!existing) {
+    throw new PublicationChunkInterruptedError(
+      "Previously staged chunk disappeared",
+    );
+  }
   if (
-    !existing ||
     (await publicationStreamChecksum(existing.body, chunk.size)) !==
-      chunk.sha256
+    chunk.sha256
   ) {
     throw new PublicationChunkError("Conflicting publication object chunk");
   }
@@ -240,9 +262,14 @@ async function assembleChunks(
       for (let i = 0; i < parts; i++) {
         const expected = Math.min(CHUNK_BYTES, object.size - i * CHUNK_BYTES);
         const stored = await bucket.get(chunkKey(session, i));
-        if (!stored || stored.size !== expected) {
-          await stored?.body.cancel();
-          throw new PublicationChunkError("Missing publication object chunk");
+        if (!stored) {
+          throw new PublicationChunkInterruptedError(
+            "Previously staged chunk disappeared",
+          );
+        }
+        if (stored.size !== expected) {
+          await stored.body.cancel();
+          throw new WholeObjectMismatchError("Stored chunk length differs");
         }
         let received = 0;
         for await (const bytes of streamBytes(stored.body)) {
@@ -345,7 +372,7 @@ export async function uploadPublicationChunk(input: {
       await bucket
         .delete(chunkKey(session, chunk.index))
         .catch(() => undefined);
-      throw new PublicationChunkError(
+      throw new PublicationChunkInterruptedError(
         "Publication object upload has restarted",
       );
     }
@@ -353,14 +380,18 @@ export async function uploadPublicationChunk(input: {
     await assembleChunks(bucket, session, object, parts);
     return () => retireSession(bucket, session, parts);
   } catch (error) {
-    if (error instanceof WholeObjectMismatchError) {
-      await retireSession(bucket, session, parts);
-    }
     // Concurrent finalization can publish and retire the temporary chunks
     // while this request is reading them. Prove the replay against the
-    // completed object in that case too.
-    if (error instanceof PublicationChunkError && (await input.verifyFinal())) {
+    // completed object before reporting a failed transfer.
+    if (
+      (error instanceof PublicationChunkError ||
+        error instanceof PublicationChunkInterruptedError) &&
+      (await input.verifyFinal())
+    ) {
       return replay();
+    }
+    if (error instanceof WholeObjectMismatchError) {
+      await retireSession(bucket, session, parts);
     }
     throw error;
   }
