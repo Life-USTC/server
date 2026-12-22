@@ -21,6 +21,7 @@ import {
   remarkPublicationLinks,
   splitFileIconClass,
 } from "./publication-markdown-links";
+import { remarkPublicationPrices } from "./publication-markdown-prices";
 import { remarkPublicationStrong } from "./publication-markdown-strong";
 import { remarkPublicationTables } from "./publication-markdown-tables";
 import type { PublicPublicationImage } from "./publication-public-read-service";
@@ -32,6 +33,7 @@ const renderedBodies = new Map<string, string>();
 let characters = 0;
 const remarkPlugins: PluggableList = [
   [remarkInlineExtensions, { preservePlusSuffixes: true }],
+  remarkPublicationPrices,
   remarkPublicationStrong,
   remarkPublicationTables,
   remarkPublicationLinks,

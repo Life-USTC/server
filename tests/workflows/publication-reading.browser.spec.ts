@@ -46,6 +46,33 @@ test("read merged article tables and download named files from the body or attac
     ],
     ["other@tuition.example", "mailto:help@tuition.example%E3%80%82"],
   ];
+  const prices = [
+    "报名费为US$2800（含住宿费），入台办理费为US$20。",
+    "住宿费约$3400/学期, 保险费$941, 书本费约$60，食堂餐费$50/周。",
+    "项目费用：申请费$45，学费$100/课程。",
+    "资助额度：每人每年：$1000（以日元支付），总资助：$50/每人。",
+    "申请费: $25（不可退）、住宿申请费: $1,200.50。",
+    "应缴纳费用为$ 1,280,\u00a0其中包含项目培训/科研费$180。",
+    "项目费用为$\u00a01,380，实验材料费$\u00a0180。",
+    "$ 4500 (约为¥29，446)，包含项目费和住宿费，或$6000（约为¥39,261）。",
+    "项目费用为$ 4650 美元，(约为¥31,806，以实时汇率为准), 其中包含项目注册费$2093。",
+    "优惠学费本科生$7,213/人；研究生 $8,792/人。",
+    "学费$7900 (含不可退还押金$3000)、实习费$2900（可选）。",
+    "课程费用：$2350（120学时）、$1175（60学时）。",
+    "晚餐费用：大人$10，老人(65岁以上)及小孩(10岁以下)$5．",
+    "捐款方案为每人承诺捐款$100，实际捐款额承诺不会高于$100。",
+    "国际长途电话费从1993年的$2.20/min到2004年的$0.05/min。",
+  ];
+  const termPrices = "学费：$8200/学期、$16,200/两学期、$24,000/三学期";
+  const groupPrices = "学员 $20，非学员 $25，含材料费。";
+  const donationPrices = [
+    "学生: $5, $10, $15",
+    "工程/学术: $50, $100, $150",
+    "金融/法律: $200-$500",
+  ];
+  const feesWithMath = "另有申请费$15，学费$90";
+  const escapedPrices = "申请费$120，学费$20";
+  const priceLink = `${origin}costs?q=$20#details`;
   const markdown = [
     "| | |",
     "|---|---|",
@@ -296,6 +323,66 @@ test("read merged article tables and download named files from the body or attac
     "独立句号 [。](mailto:help@tuition.example%E3%80%82)",
     "",
     "`[邮件示例](mailto:help@tuition.example。)`",
+    "",
+    ...prices.flatMap((price) => [price, ""]),
+    `**${termPrices}**（秋季报价）。`,
+    "",
+    `费用与公式：${feesWithMath} $2x+1$。`,
+    "",
+    `费用与链接：${feesWithMath}。[缴费说明](${priceLink})`,
+    "",
+    `转义金额：${escapedPrices.replaceAll("$", "\\$")}。`,
+    "",
+    `行内代码金额：\`${escapedPrices}\``,
+    "",
+    "```text",
+    escapedPrices,
+    "```",
+    "",
+    `[链接正文：${escapedPrices}](${priceLink})`,
+    "",
+    "双美元示例：申请费$$120，学费$$20。",
+    "",
+    "含括号的公式：申请费$ 120，学费$ 2(3)$。",
+    "",
+    "保留有空格的公式：申请费$ 2+3 $。",
+    "",
+    "保留计价公式：$12/min到下一项$3/min+x$。",
+    "",
+    `[**带粗体的链接：$20/人，报价$30/人**](${priceLink})`,
+    "",
+    "六、费用和报名",
+    "",
+    groupPrices,
+    "",
+    "学员 $20，非学员 $25。无费用题注。",
+    "",
+    "收费",
+    "",
+    "以下为计算方法。",
+    "",
+    "学员 $20，非学员 $25。跨段示例。",
+    "",
+    "费用",
+    "",
+    "学员 $20，非学员 $25+2$。含运算符。",
+    "",
+    "建议以一小时薪资为捐款额度：",
+    "",
+    ...donationPrices.flatMap((row) => [row, ""]),
+    "下面演示如何输入公式。",
+    "",
+    "纯数字: $5, $10, $15",
+    "",
+    "费用标准如下：",
+    "",
+    "仅范围: $200-$500",
+    "",
+    "收费标准：",
+    "",
+    "负号: $-5, $10",
+    "",
+    "真实公式: $x+1$",
   ].join("\n");
   const html = `<table><tr><td></td><td></td></tr><tr><td></td><td></td></tr></table>
     <table><tr><td>报考指南</td></tr></table>
@@ -476,6 +563,14 @@ test("read merged article tables and download named files from the body or attac
   await expect(detailResponse).toBeOK();
   const detail = await detailResponse.json();
   expect(detail.revision.bodyMarkdown).toBe(markdown);
+  for (const price of prices) {
+    expect(detail.renderedBodyHtml).toContain(`<p>${price}</p>`);
+  }
+  expect(detail.renderedBodyHtml).toContain(`<strong>${termPrices}</strong>`);
+  expect(detail.renderedBodyHtml).toContain(`<p>${groupPrices}</p>`);
+  for (const row of donationPrices) {
+    expect(detail.renderedBodyHtml).toContain(`<p>${row}</p>`);
+  }
   expect(detail.renderedBodyHtml).toContain(
     "<td><strong>王志刚 理学博士</strong></td>",
   );
@@ -511,6 +606,86 @@ test("read merged article tables and download named files from the body or attac
   ).toHaveCount(0);
   const table = page.getByRole("table").first();
   const article = page.locator(".publication-body");
+  for (const price of prices) {
+    const paragraph = article.locator("p").filter({ hasText: price });
+    await expect(paragraph).toHaveText(price);
+    await expect(paragraph.locator(".katex")).toHaveCount(0);
+  }
+  const termPriceList = article
+    .locator("strong")
+    .filter({ hasText: termPrices });
+  await expect(termPriceList).toHaveText(termPrices);
+  await expect(termPriceList.locator(".katex")).toHaveCount(0);
+  const adjacentMath = article.locator("p").filter({ hasText: "费用与公式：" });
+  await expect(adjacentMath).toContainText(feesWithMath);
+  await expect(adjacentMath.locator(".katex annotation")).toHaveText("2x+1");
+  const feeLink = article.getByRole("link", { name: "缴费说明" });
+  await expect(feeLink).toHaveAttribute("href", priceLink);
+  await expect(feeLink.locator("..")).toContainText(feesWithMath);
+  await expect(
+    article.locator("p").filter({ hasText: "转义金额：" }),
+  ).toHaveText(`转义金额：${escapedPrices}。`);
+  await expect(
+    article.locator("p").filter({ hasText: "行内代码金额：" }).locator("code"),
+  ).toHaveText(escapedPrices);
+  await expect(
+    article.locator("pre code").filter({ hasText: escapedPrices }),
+  ).toContainText(escapedPrices);
+  const mathLink = article.locator("a").filter({ hasText: "链接正文：" });
+  await expect(mathLink).toHaveAttribute("href", priceLink);
+  await expect(mathLink.locator(".katex annotation")).toHaveText("120，学费");
+  for (const label of ["双美元示例：", "含括号的公式："]) {
+    await expect(
+      article
+        .locator("p")
+        .filter({ hasText: label })
+        .locator(".katex annotation"),
+    ).toHaveText("120，学费");
+  }
+  await expect(
+    article
+      .locator("p")
+      .filter({ hasText: "保留有空格的公式：" })
+      .locator(".katex annotation"),
+  ).toHaveText("2+3");
+  await expect(
+    article
+      .locator("p")
+      .filter({ hasText: "保留计价公式：" })
+      .locator(".katex annotation"),
+  ).toHaveText("12/min到下一项");
+  const boldPriceLink = article
+    .locator("a")
+    .filter({ hasText: "带粗体的链接：" });
+  await expect(boldPriceLink).toHaveAttribute("href", priceLink);
+  await expect(boldPriceLink.locator("strong .katex annotation")).toHaveText(
+    "20/人，报价",
+  );
+  const groupPriceList = article.locator("p").filter({ hasText: groupPrices });
+  await expect(groupPriceList).toHaveText(groupPrices);
+  await expect(groupPriceList.locator(".katex")).toHaveCount(0);
+  for (const suffix of ["无费用题注。", "跨段示例。", "含运算符。"]) {
+    await expect(
+      article
+        .locator("p")
+        .filter({ hasText: suffix })
+        .locator(".katex annotation"),
+    ).toHaveText("20，非学员");
+  }
+  for (const row of donationPrices) {
+    const item = article.locator("p").filter({ hasText: row });
+    await expect(item).toHaveText(row);
+    await expect(item.locator(".katex")).toHaveCount(0);
+  }
+  for (const [label, expression] of [
+    ["纯数字:", "5,"],
+    ["仅范围:", "200-"],
+    ["负号:", "-5,"],
+    ["真实公式:", "x+1"],
+  ]) {
+    const item = article.locator("p").filter({ hasText: label });
+    await expect(item.locator(".katex annotation")).toHaveText(expression);
+  }
   const formLine = article.locator("p").filter({ hasText: "办理流程（" });
   await expect(formLine).toHaveText(`办理流程${applicationForm}下载申请表`);
   await expect(
@@ -770,6 +945,20 @@ test("read merged article tables and download named files from the body or attac
     "x****y",
     "x++y",
     "m^{**1.**}n",
+    "2x+1",
+    "120，学费",
+    "120，学费",
+    "120，学费",
+    "2+3",
+    "12/min到下一项",
+    "20/人，报价",
+    "20，非学员",
+    "20，非学员",
+    "20，非学员",
+    "5,",
+    "200-",
+    "-5,",
+    "x+1",
   ]);
   await expect(
     article.getByText("编程示例：C++ 和 C++，VC++.net 与 SDK++。", {

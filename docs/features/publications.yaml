@@ -209,6 +209,9 @@ requirements:
     - Detail retains bodyMarkdown and returns sanitized HTML with the inline image and plain-text caption in source order.
     - Tables and formulas are rendered, and unavailable Markdown produces an empty renderedBodyHtml without using bodyText.
     - Clock ranges, seconds and ordinary colon text remain literal text in the rendered body.
+    - Keep paired dollar amounts readable when a fee, scholarship, donation, currency conversion or
+      repeated price unit identifies a quotation. Display both dollar signs and wrap the description
+      with its paragraph. Preserve emphasis, formulas, code, escapes, links and the stored Markdown.
     - An explicit mail link to one ASCII address drops a final Chinese full stop from its destination,
       including its UTF-8 percent encoding. A separate stop keeps its link when immediately after the
       matching visible address. Keep the label, visible punctuation and stored Markdown.
