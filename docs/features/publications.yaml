@@ -279,6 +279,9 @@ requirements:
       at the top so the reader can identify the group without scrolling down.
     - A rejoined table with short values can show all five columns on a narrow screen. Its headers and data
       align in the same table. Wider content remains keyboard-scrollable within the article.
+    - A verified wide text form with many merged cells and blank fields uses smaller cell spacing.
+      In a verified four-column outline, narrow leading columns can hold blank rowspans and single-character
+      group markers. Keep merged cells, headings and text, and retain keyboard scrolling when needed.
     - On phones, a regular text table with short values followed by a column of long descriptions gives
       more room to the descriptions. The reader can scroll the table to read every column. Preserve the
       desktop layout and the existing treatment of merged cells, images and links.

@@ -1398,6 +1398,218 @@ test("restore merged table cells beside a bare URL with Markdown escapes", async
   await expect(article.locator("code")).toHaveText(escaped);
 });
 
+test("compact verified merged forms and blank outline columns", async ({
+  page,
+  request,
+}) => {
+  const run = randomUUID();
+  const host = "merged-columns.example";
+  const observedAt = "2026-12-01";
+  const href = `https://${host}/${run}/instructions`;
+  const imageId = digest(`https://${host}/${run}/material.png`);
+  type Field = [text: string, span: number];
+  const wideForm = (
+    heading: string,
+    content?: "link" | "image",
+    matches = true,
+  ) => {
+    const first: Field[] = [
+      [heading, 1],
+      ["", 1],
+      ["所在院系", 1],
+      ["", 1],
+      ["修读年级", 1],
+      ["", 1],
+      ["申请方向", 1],
+      ["", 1],
+      ["报名校区", 1],
+      ["", 1],
+      ["联系地址", 1],
+      ["", 1],
+    ];
+    const group: Field[] = [
+      ["课程选择", 2],
+      ["", 2],
+      ["上传材料", 2],
+      ["", 2],
+      ["请核对报名材料与审核状态", 2],
+      ["", 2],
+    ];
+    const fields: Field[][] = [first, group, group, group];
+    const md = fields.map((row, index) => {
+      const padded = row.flatMap(([value, span]) => [
+        value,
+        ...Array(span - 1).fill(""),
+      ]);
+      if (index === 0 && content === "link")
+        padded[0] = `[${heading}](${href})`;
+      if (index === 0 && content === "image")
+        padded[1] = `![](/api/publications/images/${imageId})`;
+      return `| ${padded.join(" | ")} |`;
+    });
+    const html = fields
+      .map(
+        (row, index) =>
+          `<tr>${row
+            .map(([value, span], column) => {
+              if (index === 0 && column === 0 && !matches)
+                value = "归档标题已经改变";
+              return `<td${span > 1 ? ` colspan="${span}"` : ""}>${value}</td>`;
+            })
+            .join("")}</tr>`,
+      )
+      .join("");
+    return {
+      markdown: [`|${" |".repeat(12)}`, `|${"---|".repeat(12)}`, ...md].join(
+        "\n",
+      ),
+      html: `<table>${html}</table>`,
+    };
+  };
+  const outline = (title: string, group = "") => ({
+    markdown: [
+      "| | | | |",
+      "|---|---|---|---|",
+      `| A | ${title} | | |`,
+      "| | 分类标题 | | |",
+      `| ${group} | STD-01 | 申请资格和办理时限 | |`,
+      "| STD-02 | 线上报名材料及注意事项 | | |",
+    ].join("\n"),
+    html: `<table><tr><td>A</td><td colspan="3">${title}</td></tr>
+      <tr><td rowspan="3"></td><td colspan="3">分类标题</td></tr>
+      <tr><td rowspan="2">${group}</td><td>STD-01</td><td>申请资格和办理时限</td></tr>
+      <tr><td>STD-02</td><td>线上报名材料及注意事项</td></tr></table>`,
+  });
+  const fixtures = [
+    wideForm("学籍姓名"),
+    wideForm("带链接的申请表", "link"),
+    wideForm("带图像的申请表", "image"),
+    wideForm("未核实的申请表", undefined, false),
+    outline("课程目录"),
+    outline("带组名的目录", "有效组名"),
+  ];
+  const files = [
+    {
+      kind: "body_markdown",
+      contentType: "text/markdown",
+      bytes: Buffer.from(fixtures.map(({ markdown }) => markdown).join("\n\n")),
+    },
+    {
+      kind: "body_html",
+      contentType: "text/html",
+      bytes: Buffer.from(fixtures.map(({ html }) => html).join("\n")),
+    },
+  ];
+  const objects = files.map(({ bytes, ...file }) => ({
+    ...file,
+    size: bytes.length,
+    sha256: digest(bytes),
+  }));
+  const headers = {
+    "X-Publication-Ingestion-Secret": "local-publication-workflow",
+  };
+  const batch = await request.post("/api/ingestion/publications/batches", {
+    headers,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: run,
+      batchId: run,
+      observedAt,
+      sources: [{ id: run, name: "课程资料", allowedHosts: [host] }],
+      items: [
+        {
+          sourceId: run,
+          canonicalUrl: `https://${host}/${run}`,
+          title: "课程资料表格",
+          publicationType: "notice",
+          observedAt,
+          revisionHash: digest(run),
+          objects,
+        },
+      ],
+    },
+  });
+  await expect(batch).toBeOK();
+  const [{ publicationId }] = (await batch.json()).results;
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers,
+    data: {
+      batchId: run,
+      objects: objects.map(({ kind, sha256 }) => ({ kind, sha256 })),
+    },
+  });
+  await expect(plan).toBeOK();
+  for (const entry of (await plan.json()).objects) {
+    if (entry.status === "already_present") continue;
+    const file = files.find(({ bytes }) => digest(bytes) === entry.sha256);
+    await expect(
+      await request.put(entry.uploadUrl, {
+        headers: { ...headers, ...entry.requiredHeaders },
+        data: file?.bytes,
+      }),
+    ).toBeOK();
+  }
+
+  await page.goto(`/news/${publicationId}`);
+  const article = page.locator(".publication-body");
+  const tables = article.getByRole("table");
+  await expect(tables).toHaveCount(6);
+  const compactForm = article.locator(".publication-table-merged-form");
+  await expect(compactForm).toHaveCount(1);
+  await expect(
+    compactForm.getByRole("cell", { name: "学籍姓名" }),
+  ).toBeVisible();
+  await expect(
+    compactForm.getByRole("cell", { name: "课程选择" }).first(),
+  ).toHaveAttribute("colspan", "2");
+  const localScroll = () =>
+    compactForm.evaluate((frame) => frame.scrollWidth > frame.clientWidth);
+  if ((page.viewportSize()?.width ?? 1280) < 500) {
+    await expect.poll(localScroll).toBe(true);
+    await expect(compactForm).toHaveAttribute("tabindex", "0");
+  } else {
+    await expect.poll(localScroll).toBe(false);
+  }
+
+  const compactOutline = article.locator(".publication-table-outline");
+  await expect(compactOutline).toHaveCount(1);
+  await expect(
+    compactOutline.getByRole("cell", { name: "课程目录" }),
+  ).toHaveAttribute("colspan", "3");
+  const gutter = compactOutline.locator(
+    '[data-publication-table-indent="inner"]',
+  );
+  await expect(gutter).toHaveAttribute("rowspan", "2");
+  await expect
+    .poll(() => gutter.evaluate((cell) => cell.getBoundingClientRect().width))
+    .toBeLessThanOrEqual(20);
+  await expect
+    .poll(() =>
+      compactOutline.evaluate(
+        (frame) => frame.scrollWidth <= frame.clientWidth,
+      ),
+    )
+    .toBe(true);
+  await expect(
+    tables.filter({ hasText: "带链接的申请表" }).getByRole("link"),
+  ).toHaveAttribute("href", href);
+  await expect(
+    tables.filter({ hasText: "带图像的申请表" }).locator("img"),
+  ).toHaveCount(1);
+  await expect(
+    tables.filter({ hasText: "未核实的申请表" }).locator("[colspan]"),
+  ).toHaveCount(0);
+  await expect(
+    tables
+      .filter({ hasText: "有效组名" })
+      .getByRole("cell", { name: "有效组名" }),
+  ).toHaveAttribute("rowspan", "2");
+  expect(
+    await article.evaluate((body) => body.scrollWidth <= body.clientWidth),
+  ).toBe(true);
+});
+
 test("rejoin a verified detached table header and keep all five short columns visible", async ({
   page,
   request,
