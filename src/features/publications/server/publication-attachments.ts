@@ -103,6 +103,14 @@ function readableStem(value: unknown) {
   return stem && Array.from(stem).slice(0, 60).join("").trimEnd();
 }
 
+function descriptiveStem(stem: string | undefined): stem is string {
+  return (
+    stem !== undefined &&
+    !uploadPlaceholder.test(stem) &&
+    !pinyinInitials.test(stem)
+  );
+}
+
 const downloadTitleBytes = 180;
 const filenameEncoder = new TextEncoder();
 
@@ -133,18 +141,11 @@ const sourceFileTypes = new Map([
   ["音频", "MP3"],
 ]);
 
-export function labelStandaloneSourceFile(
+function standaloneSourceFile(
   publication: PublicationWithAttachments,
   tree: Root,
 ) {
-  const { attachmentAliases, canonicalUrl, revision } = publication;
-  if (
-    attachmentAliases &&
-    typeof attachmentAliases === "object" &&
-    Object.keys(attachmentAliases).length
-  )
-    return false;
-
+  const { canonicalUrl, revision } = publication;
   const [paragraph] = tree.children;
   if (
     tree.children.length !== 1 ||
@@ -152,7 +153,7 @@ export function labelStandaloneSourceFile(
     paragraph.tagName !== "p" ||
     paragraph.children.length !== 1
   )
-    return false;
+    return;
   const [link] = paragraph.children;
   if (
     link?.type !== "element" ||
@@ -161,11 +162,11 @@ export function labelStandaloneSourceFile(
     typeof link.properties.href !== "string" ||
     link.properties.download !== undefined
   )
-    return false;
+    return;
   const [label] = link.children;
-  if (label?.type !== "text") return false;
+  if (label?.type !== "text") return;
   const type = sourceFileTypes.get(label.value);
-  if (!type) return false;
+  if (!type) return;
 
   const target = URL.parse(link.properties.href);
   const source = URL.parse(revision.sourcePageUrl ?? canonicalUrl);
@@ -177,7 +178,7 @@ export function labelStandaloneSourceFile(
     target.port ||
     !target.pathname.toLowerCase().endsWith(`.${type.toLowerCase()}`)
   )
-    return false;
+    return;
   if (target.origin !== source?.origin) {
     // Historical source pages can predate their canonical HTTPS URL.
     const canonical = URL.parse(canonicalUrl);
@@ -192,12 +193,27 @@ export function labelStandaloneSourceFile(
       canonical.username ||
       canonical.password
     )
-      return false;
+      return;
   }
+  return { link, label, type };
+}
 
+export function labelStandaloneSourceFile(
+  publication: PublicationWithAttachments,
+  tree: Root,
+) {
+  const { attachmentAliases, revision } = publication;
+  if (
+    attachmentAliases &&
+    typeof attachmentAliases === "object" &&
+    Object.keys(attachmentAliases).length
+  )
+    return false;
+  const file = standaloneSourceFile(publication, tree);
+  if (!file) return false;
   const title = publicationTitleStem(revision.title);
   if (!title || sourceFileTypes.has(title)) return false;
-  label.value = `${title}（原站 ${type}）`;
+  file.label.value = `${title}（原站 ${file.type}）`;
   return true;
 }
 
@@ -273,6 +289,7 @@ type AttachmentLink = {
   label: string;
   caption: string | undefined;
   placeholderOrder: number | undefined;
+  standalonePdf: boolean;
 };
 
 export function publicationAttachments(
@@ -283,6 +300,13 @@ export function publicationAttachments(
     publication;
   const base = revision.sourcePageUrl ?? canonicalUrl;
   const assets = objects.filter((object) => object.kind === "asset");
+  const standalone = assets.length
+    ? standaloneSourceFile(publication, tree)
+    : undefined;
+  const standalonePdfLink =
+    standalone?.type === "PDF" && standalone.link.properties.title === undefined
+      ? standalone.link
+      : undefined;
   const byUrl = new Map<string, PublicPublicationObject | null>();
   const captionOwners = new Map<string, string | null>();
   function reserveCaption(name: string | undefined, sha256: string) {
@@ -352,6 +376,11 @@ export function publicationAttachments(
         label,
         caption,
         placeholderOrder: generatedLabel ? placeholderCount++ : undefined,
+        standalonePdf:
+          node === standalonePdfLink &&
+          asset.contentType === "application/pdf" &&
+          asset.sourceUrl !== null &&
+          key === documentUrl(asset.sourceUrl, base),
       });
       links.set(asset.sha256, group);
     });
@@ -414,10 +443,7 @@ export function publicationAttachments(
     ]
       .map(readableStem)
       .find(Boolean);
-    const hasReadableName =
-      name !== undefined &&
-      !uploadPlaceholder.test(name) &&
-      !pinyinInitials.test(name);
+    const hasReadableName = descriptiveStem(name);
     const label =
       name ??
       `${title ?? "Attachment"}${assets.length > 1 ? ` - ${index + 1}` : ""}`;
@@ -427,7 +453,26 @@ export function publicationAttachments(
     usedStems.add(stem.toLowerCase());
     const filename = stem + (extension || ".bin");
     const url = `${asset.url}?publication=${encodeURIComponent(id)}`;
-    return { asset, anchors, stem, filename, url, hasReadableName, extension };
+    const standaloneTitle = name ?? title;
+    const standalonePdfLabel =
+      anchors[0]?.standalonePdf &&
+      extension === ".pdf" &&
+      descriptiveStem(standaloneTitle) &&
+      !sourceFileTypes.has(standaloneTitle) &&
+      !/^(?:attachment|file|pdf)$/i.test(standaloneTitle) &&
+      !codedUploadName(`${standaloneTitle}.pdf`)
+        ? filename
+        : undefined;
+    return {
+      asset,
+      anchors,
+      stem,
+      filename,
+      url,
+      hasReadableName,
+      extension,
+      standalonePdfLabel,
+    };
   });
 }
 
@@ -461,6 +506,7 @@ export function linkPublicationAttachments(
     filename,
     url,
     hasReadableName,
+    standalonePdfLabel,
   } of attachments) {
     const placeholderLabel = hasReadableName
       ? filename
@@ -470,7 +516,7 @@ export function linkPublicationAttachments(
         anchor,
         filename,
         url,
-        placeholderOrder === undefined ? undefined : placeholderLabel,
+        placeholderOrder === undefined ? standalonePdfLabel : placeholderLabel,
         hasReadableName,
       );
   }
