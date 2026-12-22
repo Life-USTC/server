@@ -17,11 +17,16 @@ test("read merged article tables and download named files from the body or attac
   const campus = `reading.ustc.edu.cn/${run}/plan.pdf`;
   const archive = `${origin}${digest(run)}.rar`;
   const archiveName = "案例参考.rar";
+  const archiveAlias = `${origin}archive-mirror.rar`;
+  const genericRar = `[Attachment.rar](${archive} "Attachment.rar")`;
+  const zipUrl = `${origin}archive.zip`;
+  const zipName = "毕业论文答辩材料.zip";
   const legacyFormLabel = "/userfiles/files/报名表.doc";
   const notes = `${origin}week_03.pdf`;
   const signup = `${origin}open_day?term=fall_26`;
   const rar = Buffer.from(`Rar!\x1a\x07\x00${run}`);
   const icon = `https://${host}/_ueditor/themes/default/images/icon_pdf.gif`;
+  const zipIcon = `https://${host}/_ueditor/themes/default/images/icon_zip.gif`;
   const photo = `${origin}icon_pdf.gif`;
   const image = (url: string) => `![](/api/publications/images/${digest(url)})`;
   const unregisteredIcon = image(
@@ -245,6 +250,28 @@ test("read merged article tables and download named files from the body or attac
     "",
     `[附录.rar](${origin}appendix.rar)`,
     "",
+    `附件：${genericRar}`,
+    "",
+    `附件下载：**${image(zipIcon)}**[**附件.zip**](${zipUrl})`,
+    "",
+    `附件下载：**${image(zipIcon)}**[**申请材料.zip**](${zipUrl})`,
+    "",
+    `附件1：${genericRar}`,
+    "",
+    `请阅读${genericRar}中的说明。`,
+    "",
+    `附件：[Attachment 2.rar](${archive} "Attachment 2.rar")`,
+    "",
+    `附件：[Attachment.rar](${archiveAlias} "Attachment.rar")`,
+    "",
+    `附件：[Attachment.rar](${origin}appendix.rar "Attachment.rar")`,
+    "",
+    `附件：[Attachment.rar](${origin}unarchived.rar "Attachment.rar")`,
+    "",
+    "| 项目 | 原始文件 |",
+    "| --- | --- |",
+    `| 归档说明 | 附件：${genericRar} |`,
+    "",
     "**研究项目：高分子****物理****材料。**",
     "",
     "详见 **报告已发布。****报名说明** 和 **Office****办公室**。",
@@ -425,6 +452,12 @@ test("read merged article tables and download named files from the body or attac
     <script>alert(1)</script>`;
   const pdf = Buffer.from(`%PDF-1.7\n${run}`);
   const otherPdf = Buffer.from(`%PDF-1.7\nother-${run}`);
+  const zip = Buffer.concat([
+    Buffer.from("PK\x05\x06"),
+    Buffer.alloc(16),
+    Buffer.from([run.length, 0]),
+    Buffer.from(run),
+  ]);
   // Some archived DOCX packages have both a .doc filename and a Word 97 MIME label.
   const header = Buffer.alloc(30);
   const entry = "word/document.xml";
@@ -476,6 +509,13 @@ test("read merged article tables and download named files from the body or attac
       sourceUrl: `${origin}appendix.rar`,
       bytes: Buffer.from(`%PDF-1.7\nappendix-${run}`),
     },
+    {
+      kind: "asset",
+      contentType: "application/zip",
+      filename: zipName,
+      sourceUrl: zipUrl,
+      bytes: zip,
+    },
   ];
   const headers = {
     "X-Publication-Ingestion-Secret": "local-publication-workflow",
@@ -503,12 +543,17 @@ test("read merged article tables and download named files from the body or attac
           publicationType: "notice",
           title: "研究生培养方案",
           summary: `附件：${name}报名...`,
-          imageSources: { [digest(icon)]: icon, [digest(photo)]: photo },
+          imageSources: {
+            [digest(icon)]: icon,
+            [digest(photo)]: photo,
+            [digest(zipIcon)]: zipIcon,
+          },
           rawMetadata: {
             attachmentAliases: {
               [`${origin}mirror.pdf`]: digest(pdf),
               [notes]: digest(pdf),
               [`${origin}admissions`]: digest("not in this revision"),
+              [archiveAlias]: digest(rar),
             },
           },
           revisionHash: digest(run),
@@ -572,6 +617,13 @@ test("read merged article tables and download named files from the body or attac
   await expect(detailResponse).toBeOK();
   const detail = await detailResponse.json();
   expect(detail.revision.bodyMarkdown).toBe(markdown);
+  const zipPath = `/api/publications/objects/asset/${digest(zip)}?publication=${publicationId}`;
+  expect(detail.renderedBodyHtml).toContain(
+    `<p>附件：<a href="${rarPath}" title="Attachment.rar" download="${archiveName}">${archiveName}</a></p>`,
+  );
+  expect(detail.renderedBodyHtml).toContain(
+    `<a href="${zipPath}" download="${zipName}"><strong>${zipName}</strong></a>`,
+  );
   for (const price of prices) {
     expect(detail.renderedBodyHtml).toContain(`<p>${price}</p>`);
   }
@@ -1132,7 +1184,7 @@ test("read merged article tables and download named files from the body or attac
     path,
   );
   const list = page.getByRole("region", { name: /附件|Attachments/i });
-  await expect(list.getByRole("link")).toHaveCount(5);
+  await expect(list.getByRole("link")).toHaveCount(6);
   await expect(list).not.toContainText(digest(form));
   await expect(list).not.toContainText("application/");
   await expect(list.getByRole("link").first()).toContainText(name);
@@ -1178,12 +1230,47 @@ test("read merged article tables and download named files from the body or attac
     "download",
     "附录.pdf",
   );
-  await expect(article.locator(`a[href="${rarPath}"]`)).toHaveText([
-    archiveName,
-    "阅读案例说明",
-  ]);
+  const originalRarLinks = article.locator(`a[href="${rarPath}"]`);
+  await expect(originalRarLinks.nth(0)).toHaveText(archiveName);
+  await expect(originalRarLinks.nth(1)).toHaveText("阅读案例说明");
+  const genericArchiveLink = article
+    .locator(`a[title="Attachment.rar"]`)
+    .filter({ hasText: archiveName });
+  await expect(genericArchiveLink).toHaveAttribute("href", rarPath);
+  await expect(genericArchiveLink).toHaveAttribute("download", archiveName);
+  await expect(
+    article.getByRole("link", { name: "Attachment.rar", exact: true }),
+  ).toHaveCount(6);
+  await expect(
+    article.getByRole("link", { name: "Attachment 2.rar", exact: true }),
+  ).toHaveCount(1);
+  const zipLink = article.getByRole("link", { name: zipName, exact: true });
+  await expect(zipLink.locator("strong")).toHaveText(zipName);
+  await expect(
+    article.locator(`p:has(a[href="${zipPath}"]) > strong > img`),
+  ).toHaveCount(2);
+  await expect(
+    article.getByRole("link", { name: "申请材料.zip", exact: true }),
+  ).toHaveAttribute("href", zipPath);
+  for (const link of [zipLink, list.getByRole("link", { name: zipName })]) {
+    await expect(link).toHaveAttribute("href", zipPath);
+    await expect(link).toHaveAttribute("download", zipName);
+  }
+  const zipResponse = await request.get(zipPath);
+  await expect(zipResponse).toBeOK();
+  expect(
+    decodeURIComponent(
+      zipResponse
+        .headers()
+        ["content-disposition"].split("filename*=UTF-8''")[1],
+    ),
+  ).toBe(zipName);
+  expect(await zipResponse.body()).toEqual(zip);
+  const zipPending = page.waitForEvent("download");
+  await zipLink.click();
+  expect((await zipPending).suggestedFilename()).toBe(zipName);
   for (const section of [article, list]) {
-    const link = section.getByRole("link", { name: archiveName });
+    const link = section.getByRole("link", { name: archiveName }).first();
     await expect(link).toHaveAttribute("href", rarPath);
     await expect(link).toHaveAttribute("download", archiveName);
     const pending = page.waitForEvent("download");

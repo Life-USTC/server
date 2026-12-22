@@ -321,6 +321,10 @@ requirements:
       video labels. The stored Markdown is unchanged.
     - Bare file URLs and opaque filenames use the readable label. The detail header omits summaries that
       repeat the file list. The stored summary and Markdown remain unchanged.
+    - A standalone attachment line with the generic Attachment.rar label or a bold 附件.zip label beside
+      its local archive icon uses the resolved readable filename of a directly matched verified archive.
+      Preserve emphasis, the icon, titles, link destinations and stored Markdown. Keep authored labels,
+      numbered links and links within prose or tables.
     - In generated 《文件》 and （另附文件） links, use the readable name of the matching archived
       file when filename evidence is available. Otherwise, show the resolved file type when known.
       Number distinct unnamed downloads of the same type in the order their placeholders appear.
