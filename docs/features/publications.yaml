@@ -569,6 +569,9 @@ requirements:
       verified extension, original link text and distinct authored filenames.
     - A generic 视频 link keeps its visible text. When the video has no descriptive name, use the
       article title for the download and distinguish multiple recordings in the same article.
+    - A verified MP4 whose only name and caption are a generated WeChat video timestamp uses the
+      readable article title for the download and the timestamp link. Preserve existing descriptive
+      names, other captions, player labels and stored Markdown.
     - A generic 音频 link to an MP3 recording keeps its visible text. When the recording has no descriptive
       filename or label, use the article title for the download. Preserve authored filenames and descriptive
       audio labels.
@@ -586,6 +589,8 @@ requirements:
       An unavailable probe leaves the article readable and does not prevent other files from being checked.
       Downloads always check ambiguous formats independently.
     - Known Office and MP4 formats keep usable extensions. Conflicting or insufficient evidence preserves the default.
+    - When a verified download recorded as PDF already resolves to MP4, a plain .pdf link label with the
+      same filename stem follows the .mp4 filename. Preserve mismatched labels, rich captions and unmatched links.
     - Both application/vnd.rar and application/x-rar-compressed yield a single .rar extension.
       A .rar label on another type cannot select the download extension.
     - A verified attachment whose entire label is a legacy /userfiles/files/ path can display its saved

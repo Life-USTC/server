@@ -338,6 +338,29 @@ type AttachmentLink = {
   archiveLabel?: ArchiveLabel;
 };
 
+const wechatVideoTimestamp =
+  /^视频[:：] (微信视频20\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])_(?:[01]\d|2[0-3])[0-5]\d[0-5]\d_\d{3})\.mp4$/;
+
+function wechatVideoPlaceholder(anchors: AttachmentLink[], stem: string) {
+  const caption = anchors.find(({ label }) => label !== "视频")?.label;
+  const generated = caption && wechatVideoTimestamp.exec(caption)?.[1];
+  if (
+    !generated ||
+    (stem !== generated && stem !== `视频 ${generated}`) ||
+    !anchors.every(({ anchor }) => {
+      const [text] = anchor.children;
+      return (
+        anchor.children.length === 1 &&
+        anchor.properties.title === undefined &&
+        text?.type === "text" &&
+        (text.value === caption || text.value === "视频")
+      );
+    })
+  )
+    return;
+  return caption;
+}
+
 const romanizedAnnualReport = /^[a-z]+((?:19|20)\d{2})nian[a-z]+nianbao\.pdf$/i;
 const annualReportTitle =
   /^\p{Script=Han}{2,}((?:19|20)\d{2})年\p{Script=Han}{2,}年报(?:（\p{Script=Han}{1,10}版）)?$/u;
@@ -543,8 +566,18 @@ export function publicationAttachments(
     ]
       .map(readableStem)
       .find(Boolean);
+    const generatedVideoLabel =
+      asset.contentType === "video/mp4" &&
+      extension === ".mp4" &&
+      descriptiveStem(title) &&
+      !sourceFileTypes.has(title) &&
+      name &&
+      name !== title
+        ? wechatVideoPlaceholder(anchors, name)
+        : undefined;
     const hasReadableName = descriptiveStem(name);
     const label =
+      (generatedVideoLabel ? title : undefined) ??
       name ??
       `${title ?? "Attachment"}${assets.length > 1 ? ` - ${index + 1}` : ""}`;
     let stem = label;
@@ -572,6 +605,7 @@ export function publicationAttachments(
       hasReadableName,
       extension,
       standalonePdfLabel,
+      generatedVideoLabel,
     };
   });
 }
@@ -609,6 +643,7 @@ export function linkPublicationAttachments(
     stem,
     extension,
     standalonePdfLabel,
+    generatedVideoLabel,
   } of attachments) {
     const placeholderLabel = hasReadableName
       ? filename
@@ -623,6 +658,17 @@ export function linkPublicationAttachments(
         !codedUploadName(filename)
       )
         archiveLabel.text.value = filename;
+      const [text] = anchor.children;
+      if (
+        extension === ".mp4" &&
+        anchor.children.length === 1 &&
+        text?.type === "text" &&
+        (text.value === generatedVideoLabel ||
+          (asset.contentType === "application/pdf" &&
+            /\.pdf$/i.test(text.value) &&
+            text.value.slice(0, -4) === stem))
+      )
+        text.value = filename;
       linkPublicationAttachment(
         anchor,
         filename,
