@@ -511,12 +511,13 @@ type DetachedHeader = ArchivePosition & {
   width: number;
 };
 
-function plainText(node: ElementContent): boolean {
+function plainText(node: ElementContent, allowBreaks = false): boolean {
   return (
     node.type === "text" ||
     (node.type === "element" &&
-      (node.tagName === "strong" || node.tagName === "em") &&
-      node.children.every(plainText))
+      ((allowBreaks && node.tagName === "br") ||
+        ((node.tagName === "strong" || node.tagName === "em") &&
+          node.children.every((child) => plainText(child, allowBreaks)))))
   );
 }
 
@@ -526,7 +527,8 @@ function compactTable(table: Element, width: number) {
     rows(table).every((row) =>
       elements(row).every(
         (cell) =>
-          cellText(cell).trim().length <= 8 && cell.children.every(plainText),
+          cellText(cell).trim().length <= 8 &&
+          cell.children.every((child) => plainText(child)),
       ),
     )
   );
@@ -562,7 +564,7 @@ function markTextColumns(table: Element) {
         cell.properties.rowSpan ||
         cell.properties.colSpan ||
         cell.properties.style ||
-        !cell.children.every(plainText)
+        !cell.children.every((child) => plainText(child, true))
       )
         return false;
       const text = cellText(cell).trim();
@@ -607,7 +609,7 @@ function shortLabelsWithDescription(grid: Element[][]) {
       return (
         estimatedTextWidth(name) <= 72 &&
         /^\p{L}[\p{L}\p{M} :：.-]*$/u.test(name) &&
-        label.children.every(plainText) &&
+        label.children.every((child) => plainText(child)) &&
         !label.properties.colSpan &&
         !value.properties.colSpan &&
         value.children.every(descriptionInline)
@@ -637,7 +639,7 @@ function shortMatrix(grid: Element[][]) {
         span > width ||
         value.length > 8 ||
         /\p{Nd}{5}/u.test(value) ||
-        !cell.children.every(plainText)
+        !cell.children.every((child) => plainText(child, true))
       )
         return false;
       columns += span;

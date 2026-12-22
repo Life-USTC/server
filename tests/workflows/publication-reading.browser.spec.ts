@@ -1456,7 +1456,7 @@ test("rejoin a verified detached table header and keep all five short columns vi
     "|---|---|---|---|---|---|",
     "| 签到 | 08:00–10:00 | 携带证件 | 东区大厅 | 全体人员 | 自备文具 |",
     "",
-    ...scheduleMarkdown("实践环节", "校区教学大楼第一会议室", "线下"),
+    ...scheduleMarkdown("实践环节", "校区教学大楼&#10;第一会议室", "线下"),
     "",
     ...scheduleMarkdown("并列说明", description, "线下"),
     "",
@@ -1464,7 +1464,7 @@ test("rejoin a verified detached table header and keep all five short columns vi
     "",
     ...scheduleMarkdown(
       "报名方式",
-      "校区教学大楼第一会议室",
+      "校区教学大楼&#10;第一会议室",
       `[预约](${linkedFormat})`,
     ),
     "",
@@ -1476,9 +1476,9 @@ test("rejoin a verified detached table header and keep all five short columns vi
     "|---|---|",
     `| 活动说明 | ${longDescription} |`,
     "",
-    ...matrixMarkdown("组别", "5"),
+    ...matrixMarkdown("组别", "**5&#10;6**"),
     "",
-    ...matrixMarkdown("识别号", "12345678"),
+    ...matrixMarkdown("识别号", "12345&#10;67"),
     "",
     ...matrixMarkdown("推荐链接", `[参考资料](${linkedFormat})`),
   ].join("\n");
@@ -1629,13 +1629,17 @@ test("rejoin a verified detached table header and keep all five short columns vi
   ).toHaveText([
     "签到",
     "2026年6月29日",
-    "校区教学大楼第一会议室",
+    /^校区教学大楼\s*第一会议室$/,
     "线下",
     description,
   ]);
-  await expect(
-    tables.filter({ hasText: "报名方式" }).getByRole("link").first(),
-  ).toHaveAttribute("href", linkedFormat);
+  await expect(schedule.locator("td > br")).toHaveCount(2);
+  const booking = tables.filter({ hasText: "报名方式" });
+  await expect(booking.getByRole("link").first()).toHaveAttribute(
+    "href",
+    linkedFormat,
+  );
+  await expect(booking.locator("td > br")).toHaveCount(2);
   const information = tables.filter({
     has: page.getByRole("columnheader", { name: "负责单位", exact: true }),
   });
@@ -1656,9 +1660,12 @@ test("rejoin a verified detached table header and keep all five short columns vi
   await expect(
     information.getByRole("link", { name: "阅读原文" }),
   ).toHaveAttribute("href", linkedFormat);
+  await expect(matrix.locator("td strong br")).toHaveCount(1);
+  const identifiers = tables.filter({ hasText: "识别号" });
   await expect(
-    tables.getByRole("cell", { name: "12345678", exact: true }),
+    identifiers.getByRole("cell", { name: /^12345\s*67$/ }),
   ).toHaveCount(1);
+  await expect(identifiers.locator("td > br")).toHaveCount(1);
   await expect(
     tables
       .filter({ hasText: "推荐链接" })

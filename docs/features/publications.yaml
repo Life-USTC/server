@@ -286,6 +286,9 @@ requirements:
       row so that a reader can identify a long description without scrolling to its middle.
       A wide matrix of short program values fits the desktop reader when space permits and stays
       keyboard-scrollable on phones. Keep the row and column order, headers and cell contents.
+    - A line break inside an otherwise eligible header or data cell preserves the regular text-column
+      and short-matrix layouts. Keep the displayed line breaks and apply the existing checks on
+      content, spans and short values.
     - In a text table with four or more columns, a long plain source URL in a merged row cell can wrap.
       Reduce horizontal cell padding so more columns stay visible. Keep narrow-screen scrolling inside the table
       and preserve the spacing for compact tables, image tables and ordinary download links.
