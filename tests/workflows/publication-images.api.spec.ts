@@ -867,7 +867,7 @@ test("serve bounded direct R2 image archives without replacing oversized objects
   const archivePath = (hash: string) =>
     `/api/ingestion/publications/images/${hash}`;
   const archiveKey = (hash: string) => `publications/images/url-sha256/${hash}`;
-  const maximum = 160 * 1024 * 1024;
+  const maximum = 192 * 1024 * 1024;
   const largeSize = maximum;
   const [large, overLimit] = registered;
 
