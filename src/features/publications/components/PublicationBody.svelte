@@ -203,6 +203,23 @@ function retryImages() {
       min-width: var(--publication-cell-min-width, 8.75em);
     }
 
+    @media (width < 48rem) {
+      :global(.publication-table-text-columns) {
+        --publication-cell-min-width: 0px;
+        --publication-cell-inline-padding: 0.375rem;
+      }
+
+      :global(.publication-table-text-columns > table) {
+        min-inline-size: 32rem;
+        table-layout: fixed;
+      }
+
+      :global(.publication-table-text-columns > table :is(th, td)) {
+        width: var(--publication-text-column-width, auto);
+        overflow-wrap: anywhere;
+      }
+    }
+
     /* Keep the group label visible when a long URL shares a narrow table. */
     :global(.publication-table table:has(td[rowspan]):not(:has(tr > :nth-child(4))) :is(th, td)) {
       min-width: 3.25em;

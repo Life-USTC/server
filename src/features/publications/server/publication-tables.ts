@@ -511,12 +511,12 @@ type DetachedHeader = ArchivePosition & {
   width: number;
 };
 
-function shortText(node: ElementContent): boolean {
+function plainText(node: ElementContent): boolean {
   return (
     node.type === "text" ||
     (node.type === "element" &&
       (node.tagName === "strong" || node.tagName === "em") &&
-      node.children.every(shortText))
+      node.children.every(plainText))
   );
 }
 
@@ -526,10 +526,63 @@ function compactTable(table: Element, width: number) {
     rows(table).every((row) =>
       elements(row).every(
         (cell) =>
-          cellText(cell).trim().length <= 8 && cell.children.every(shortText),
+          cellText(cell).trim().length <= 8 && cell.children.every(plainText),
       ),
     )
   );
+}
+
+function markTextColumns(table: Element) {
+  const grid = rows(table).map((row) => elements(row));
+  const [first] = grid;
+  if (
+    !first ||
+    grid.length < 3 ||
+    first.length < 4 ||
+    first.length > 6 ||
+    elements(table, "colgroup").length
+  )
+    return false;
+
+  const description = first.length - 1;
+  const longest = first.slice(0, description).map(() => 0);
+  let descriptions = 0;
+  for (const row of grid) {
+    if (row.length !== first.length) return false;
+    for (const [index, cell] of row.entries()) {
+      if (
+        (cell.tagName !== "th" && cell.tagName !== "td") ||
+        cell.properties.rowSpan ||
+        cell.properties.colSpan ||
+        cell.properties.style ||
+        !cell.children.every(plainText)
+      )
+        return false;
+      const text = cellText(cell).trim();
+      // Estimate text widths in tenths of an em.
+      let width = 0;
+      for (const char of text) width += char.charCodeAt(0) <= 255 ? 6 : 10;
+      if (index < description) {
+        if (width > 130) return false;
+        longest[index] = Math.max(longest[index], width);
+      } else if (
+        width >= 240 &&
+        /\p{Script=Han}{4}|(?:\p{L}{2,}\s+){3}\p{L}{2,}/u.test(text)
+      ) {
+        descriptions++;
+      }
+    }
+  }
+  if (descriptions < 2) return false;
+
+  // Budget around three lines of text per short column at narrow widths.
+  const widths = longest.map((width) => Math.max(3, Math.ceil(width / 30) + 1));
+  if (widths.reduce((sum, width) => sum + width, 0) > 18) return false;
+  for (const [index, width] of widths.entries()) {
+    first[index].properties.style =
+      `--publication-text-column-width: ${width}em`;
+  }
+  return true;
 }
 
 function markMergedUrlCells(table: Element) {
@@ -673,14 +726,14 @@ export function formatPublicationTables(
     }
     const compact = joined && compactTable(table, joined.width);
     if (!compact) markMergedUrlCells(table);
+    const className = ["publication-table"];
+    if (compact) className.push("publication-table-compact");
+    else if (!joined && markTextColumns(table))
+      className.push("publication-table-text-columns");
     const wrapper: Element = {
       type: "element",
       tagName: "div",
-      properties: {
-        className: compact
-          ? ["publication-table", "publication-table-compact"]
-          : ["publication-table"],
-      },
+      properties: { className },
       children: [table],
     };
     if (joined) {
