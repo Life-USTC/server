@@ -3690,3 +3690,135 @@ test("skip only the archived NSRL recommendations before the article", async ({
     articleBody.getByRole("link", { name: "采购通知" }),
   ).toHaveAttribute("href", `${site}/purchasing`);
 });
+
+test("wrap legacy publication alignment without editing the text or links", async ({
+  page,
+  request,
+}) => {
+  const run = randomUUID();
+  const blanks = "\u3000".repeat(12);
+  const gap = `${blanks}\u00a0${blanks}`;
+  const href = "https://example.com/schedule?day=1#morning";
+  const paragraph = `08:30　开幕${gap}会议室 [会议资料](${href}) \`A${gap}B\` $x^2$`;
+  const indentation = "\u3000".repeat(96);
+  const blockquote = `> 会议日程\n> ${indentation} (第一场)`;
+  const markdown = [
+    paragraph,
+    blockquote,
+    "会议　地点",
+    `纯尾部空白${gap}`,
+    `[附件${gap}原题](https://example.com/reference.pdf)`,
+    `第一行${gap}旧韵\n第二行　旧韵\n第三行　旧韵`,
+    `:::center\n署名${gap}日期\n:::`,
+    `| 名称 | 会场 |\n|---|---|\n| 讲座${gap}安排 | A |`,
+    `\`\`\`\nA${gap}B\n\`\`\``,
+  ].join("\n\n");
+
+  const headers = {
+    "X-Publication-Ingestion-Secret": "local-publication-workflow",
+  };
+  const observedAt = "2026-12-20T10:00:00Z";
+  const sha256 = digest(markdown);
+  const batch = await request.post("/api/ingestion/publications/batches", {
+    headers,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: run,
+      batchId: run,
+      observedAt,
+      sources: [{ id: run, name: "Legacy schedules" }],
+      items: [
+        {
+          sourceId: run,
+          canonicalUrl: `https://example.com/notices/${run}`,
+          publicationType: "notice",
+          title: "会议日程",
+          observedAt,
+          revisionHash: digest(run),
+          objects: [
+            {
+              kind: "body_markdown",
+              contentType: "text/markdown",
+              size: Buffer.byteLength(markdown),
+              sha256,
+            },
+          ],
+        },
+      ],
+    },
+  });
+  await expect(batch).toBeOK();
+  const {
+    results: [{ publicationId }],
+  } = await batch.json();
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers,
+    data: { batchId: run, objects: [{ kind: "body_markdown", sha256 }] },
+  });
+  await expect(plan).toBeOK();
+  const {
+    objects: [object],
+  } = await plan.json();
+  if (object.status !== "already_present")
+    await expect(
+      await request.put(object.uploadUrl, {
+        headers: { ...headers, ...object.requiredHeaders },
+        data: markdown,
+      }),
+    ).toBeOK();
+
+  const response = await request.get(`/api/publications/${publicationId}`);
+  await expect(response).toBeOK();
+  const detail = await response.json();
+  expect(detail.revision.bodyMarkdown).toBe(markdown);
+  expect(detail.renderedBodyHtml).not.toContain("<wbr");
+  expect(detail.renderedBodyHtml).toContain(`<code>A${gap}B</code>`);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/news/${publicationId}`);
+  const article = page.locator(".publication-body");
+  const wrapped = article.locator("p.publication-alignment-wrap");
+  await expect(wrapped).toHaveCount(2);
+  const agenda = wrapped.first();
+  const attachment = agenda.getByRole("link", {
+    name: "会议资料",
+    exact: true,
+  });
+  await expect(attachment).toHaveAttribute("href", href);
+  await expect(attachment).toHaveCSS("line-break", "auto");
+  await expect(agenda.locator("code")).toHaveCSS("line-break", "auto");
+  await expect(agenda.locator(".katex")).toHaveCSS("line-break", "auto");
+  await expect(agenda).toHaveCSS("line-break", "anywhere");
+  // The untouched link/code/table examples above can be wider than the
+  // viewport. Measure the prose-only block and read its DOM and selection.
+  const quote = wrapped.last();
+  const layout = await quote.evaluate((el) => {
+    const selection = getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    const active = {
+      width: el.clientWidth,
+      scrollWidth: el.scrollWidth,
+      height: el.clientHeight,
+      text: el.textContent,
+      selection: selection?.toString(),
+    };
+    el.classList.remove("publication-alignment-wrap");
+    const previous = {
+      width: el.scrollWidth,
+      height: el.clientHeight,
+      selection: selection?.toString(),
+    };
+    el.classList.add("publication-alignment-wrap");
+    selection?.removeAllRanges();
+    return { active, previous };
+  });
+  expect(layout.active.text).toBe(`会议日程\n${indentation} (第一场)`);
+  expect(layout.active.selection).toBe(layout.previous.selection);
+  expect(layout.active.scrollWidth).toBe(layout.active.width);
+  expect(layout.previous.width).toBeGreaterThan(layout.active.width);
+  expect(layout.active.height).toBeLessThanOrEqual(layout.previous.height + 32);
+});

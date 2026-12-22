@@ -213,6 +213,9 @@ requirements:
       keep their original destinations.
     - Tables and formulas are rendered, and unavailable Markdown produces an empty renderedBodyHtml without using bodyText.
     - Clock ranges, seconds and ordinary colon text remain literal text in the rendered body.
+    - Publication prose with long runs of full-width alignment blanks can wrap within the reader.
+      Keep the original text and selection, link addresses, code, formulas, explicit multiline
+      verse, boxed Markdown directives, and tables. The shared Markdown preview keeps its own layout.
     - Keep paired dollar amounts readable when a fee, scholarship, donation, currency conversion or
       repeated price unit identifies a quotation. Display both dollar signs and wrap the description
       with its paragraph. Preserve emphasis, formulas, code, escapes, links and the stored Markdown.
