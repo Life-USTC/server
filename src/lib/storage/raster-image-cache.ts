@@ -11,6 +11,7 @@ import {
 import { normalizeRasterContentType } from "./raster-content-type";
 import {
   RASTER_IMAGE_MAX_BYTES,
+  RASTER_IMAGE_PROBE_BYTES,
   readRasterImage,
   withImageDeadline,
 } from "./read-raster-image";
@@ -22,9 +23,11 @@ export function imageResponseHeaders(cache: HeadersInit, etag?: string) {
   return headers;
 }
 
-export function archivedImageType(object: CloudflareR2Object | null) {
-  if (!object || object.size <= 0 || object.size > RASTER_IMAGE_MAX_BYTES)
-    return undefined;
+export function archivedImageType(
+  object: CloudflareR2Object | null,
+  maxBytes = RASTER_IMAGE_MAX_BYTES,
+) {
+  if (!object || object.size <= 0 || object.size > maxBytes) return undefined;
   return normalizeRasterContentType(object.httpMetadata?.contentType);
 }
 
@@ -45,9 +48,38 @@ async function readObjectWithRetry(
   });
 }
 
-function needsVerification(object: CloudflareR2Object) {
-  const type = archivedImageType(object);
+function needsVerification(object: CloudflareR2Object, maxBytes: number) {
+  const type = archivedImageType(object, maxBytes);
   return Boolean(type && object.customMetadata?.verifiedRasterType !== type);
+}
+
+async function inspectLargeImageType(
+  bucket: CloudflareR2Bucket,
+  key: string,
+  object: CloudflareR2Object,
+  declared: string,
+) {
+  const length = RASTER_IMAGE_PROBE_BYTES;
+  const prefix = await bucket.get(key, { range: { offset: 0, length } });
+  if (
+    !prefix ||
+    !object.etag ||
+    prefix.etag !== object.etag ||
+    prefix.size !== object.size
+  ) {
+    await prefix?.body.cancel();
+    throw new Error("Could not verify the same archived image version");
+  }
+  const image = await withImageDeadline((signal) =>
+    readRasterImage(new Response(prefix.body), declared, signal, length),
+  );
+  if ("reason" in image) {
+    if (image.reason === "content_type") return;
+    throw new Error("Could not read archived image prefix");
+  }
+  if (image.bytes.length !== length)
+    throw new Error("Incomplete archived image prefix");
+  return image.contentType;
 }
 
 export async function readCachedImage(
@@ -56,6 +88,7 @@ export async function readCachedImage(
   request: Request,
   cache: HeadersInit,
   defer?: (promise: Promise<unknown>) => void,
+  maxBytes = RASTER_IMAGE_MAX_BYTES,
 ): Promise<{ response: Response } | { previousEtag?: string }> {
   let object = await readObjectWithRetry(
     bucket,
@@ -64,11 +97,11 @@ export async function readCachedImage(
   );
   // R2 can return metadata alone for a matching validator. Only a verified
   // representation can answer that request without inspecting its bytes.
-  if (object && !object.body && needsVerification(object)) {
+  if (object && !object.body && needsVerification(object, maxBytes)) {
     object = await readObjectWithRetry(bucket, key);
   }
   if (!object) return {};
-  const declared = archivedImageType(object);
+  const declared = archivedImageType(object, maxBytes);
   if (!declared) {
     await object.body?.cancel();
     return { previousEtag: object.etag };
@@ -76,7 +109,25 @@ export async function readCachedImage(
 
   let body: BodyInit | undefined = object.body;
   let contentType = declared;
-  if (needsVerification(object)) {
+  const verify = needsVerification(object, maxBytes);
+  if (verify && object.size > RASTER_IMAGE_MAX_BYTES) {
+    // The range and response body must come from the same R2 version.
+    // Leave large archives in place instead of copying them to refresh metadata.
+    const type = await inspectLargeImageType(
+      bucket,
+      key,
+      object,
+      declared,
+    ).catch(async (error: unknown) => {
+      await object?.body?.cancel().catch(() => undefined);
+      throw error;
+    });
+    if (!type) {
+      await object.body?.cancel();
+      return { previousEtag: object.etag };
+    }
+    contentType = type;
+  } else if (verify) {
     if (!object.body) return { previousEtag: object.etag };
     const response = new Response(object.body);
     const image = await withImageDeadline((signal) =>

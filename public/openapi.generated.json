@@ -11777,11 +11777,12 @@
               }
             }
           }
-        }
+        },
+        "description": "Origin fetches by the Worker are limited to 10 MiB. For larger images use an authenticated byte upload."
       },
       "put": {
         "operationId": "put-api-ingestion-publications-images-hash",
-        "summary": "Archive crawler-verified raster bytes (Content-Length, Content-Type and",
+        "summary": "Archive crawler-verified raster image bytes through 64 MiB",
         "tags": [
           "Api"
         ],
@@ -11861,7 +11862,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Supply Content-Length, a raster Content-Type and X-Content-SHA256 (64 lowercase hexadecimal characters for the complete body). Uploads may contain up to 67,108,864 bytes inclusive. The first complete archive is retained. A larger JPEG can complete a truncated copy only when its bytes match the existing prefix."
       }
     },
     "/api/ingestion/publications/objects/plan": {

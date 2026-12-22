@@ -4,6 +4,7 @@ import {
 } from "./raster-content-type";
 
 export const RASTER_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+export const RASTER_IMAGE_PROBE_BYTES = 64 * 1024;
 
 export type ImageReadFailure =
   | "timeout"
@@ -35,12 +36,13 @@ export async function readRasterImage(
   response: Request | Response,
   declaredType: string | null | undefined,
   signal: AbortSignal,
+  maxBytes = RASTER_IMAGE_MAX_BYTES,
 ): Promise<RasterImage | { reason: ImageReadFailure }> {
   if (!normalizeRasterContentType(declaredType)) {
     await response.body?.cancel().catch(() => undefined);
     return { reason: "content_type" };
   }
-  if (Number(response.headers.get("Content-Length")) > RASTER_IMAGE_MAX_BYTES) {
+  if (Number(response.headers.get("Content-Length")) > maxBytes) {
     await response.body?.cancel().catch(() => undefined);
     return { reason: "response_too_large" };
   }
@@ -58,13 +60,13 @@ export async function readRasterImage(
       if (signal.aborted) return { reason: "timeout" };
       if (done) break;
       const nextSize = size + value.byteLength;
-      if (nextSize > RASTER_IMAGE_MAX_BYTES) {
+      if (nextSize > maxBytes) {
         await cancel();
         return { reason: "response_too_large" };
       }
       if (nextSize > bytes.length) {
         const capacity = Math.min(
-          RASTER_IMAGE_MAX_BYTES,
+          maxBytes,
           Math.max(nextSize, bytes.length * 2),
         );
         const buffer = new Uint8Array(capacity);
