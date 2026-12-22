@@ -2022,6 +2022,155 @@ test("name legacy downloads from file metadata and article labels even with remo
   }
 });
 
+test("name an unlabeled table image link during failure and retry", async ({
+  page,
+  request,
+}) => {
+  const run = randomUUID();
+  const host = "library-map.example";
+  const origin = `https://${host}/${run}`;
+  const mapIcon = `${origin}/map.gif`;
+  const photo = `${origin}/photo.gif`;
+  const missing = `${origin}/missing.gif`;
+  const target = `${origin}/rooms.aspx?id=west`;
+  const rendition = `${origin}/other-size.jpg`;
+  const remoteDownload = `${origin}/download/`;
+  const proxy = (url: string) => `/api/publications/images/${digest(url)}`;
+  const image = (url: string, alt = "") => `![${alt}](${proxy(url)})`;
+  const markdown = [
+    "| | | |",
+    "|---|---|---|",
+    "| 索书号 | 馆藏地 | 状态 |",
+    `| A1 | 西区阅览室 [${image(mapIcon)}](${target}) | 在馆 |`,
+    `| A2 | 东区阅览室 [${image(photo, "原有馆舍图")}](${origin}/east) | 在馆 |`,
+    `| A3 | 中区阅览室 [${image(missing)}](${origin}/central) | 在馆 |`,
+    `| A4 | 南区阅览室 [${image(photo)}](${rendition}) | 在馆 |`,
+    `| A5 | 北区阅览室 [${image(photo)}](${origin}/north "原有链接标题") | 在馆 |`,
+    `| A6 | 新区阅览室 [${image(photo)}](${remoteDownload}) | 在馆 |`,
+    "",
+    `[${image(photo)}](${origin}/outside)`,
+  ].join("\n");
+  const bytes = Buffer.from(markdown);
+  const object = {
+    kind: "body_markdown",
+    contentType: "text/markdown",
+    size: bytes.length,
+    sha256: digest(bytes),
+  };
+  const headers = {
+    "X-Publication-Ingestion-Secret": "local-publication-workflow",
+  };
+  const observedAt = "2026-12-01";
+  const batch = await request.post("/api/ingestion/publications/batches", {
+    headers,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: run,
+      batchId: run,
+      observedAt,
+      sources: [{ id: run, name: "图书馆", allowedHosts: [host] }],
+      items: [
+        {
+          sourceId: run,
+          canonicalUrl: origin,
+          title: "期刊馆藏",
+          publicationType: "notice",
+          observedAt,
+          revisionHash: digest(run),
+          imageSources: { [digest(mapIcon)]: mapIcon, [digest(photo)]: photo },
+          objects: [object],
+        },
+      ],
+    },
+  });
+  await expect(batch).toBeOK();
+  const [{ publicationId }] = (await batch.json()).results;
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers,
+    data: {
+      batchId: run,
+      objects: [{ kind: object.kind, sha256: object.sha256 }],
+    },
+  });
+  await expect(plan).toBeOK();
+  const [upload] = (await plan.json()).objects;
+  await expect(
+    await request.put(upload.uploadUrl, {
+      headers: { ...headers, ...upload.requiredHeaders },
+      data: bytes,
+    }),
+  ).toBeOK();
+
+  const detail = await request.get(`/api/publications/${publicationId}`);
+  await expect(detail).toBeOK();
+  const { renderedBodyHtml, revision } = await detail.json();
+  expect(revision.bodyMarkdown).toBe(markdown);
+  expect(renderedBodyHtml).not.toContain('alt="馆藏地"');
+  const gif = Buffer.from(
+    "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==",
+    "base64",
+  );
+  await page.route(`**${proxy(mapIcon)}*`, (route) => {
+    const retry = new URL(route.request().url()).searchParams.has("retry");
+    return retry
+      ? route.fulfill({ contentType: "image/gif", body: gif })
+      : route.fulfill({ status: 404 });
+  });
+  await page.route(`**${proxy(photo)}`, (route) =>
+    route.fulfill({ contentType: "image/gif", body: gif }),
+  );
+  await page.route(`**${proxy(missing)}`, (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  await page.goto(`/news/${publicationId}`);
+  const article = page.locator(".publication-body");
+  const link = article.getByRole("link", { name: "馆藏地", exact: true });
+  const map = link.getByRole("img", { name: "馆藏地" });
+  await expect(link).toHaveAttribute("href", target);
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(map).toBeVisible();
+  await expect
+    .poll(() =>
+      map.evaluate((img: HTMLImageElement) => ({
+        failed: img.complete && img.naturalWidth === 0,
+        showsLabel: img.getBoundingClientRect().width > 40,
+      })),
+    )
+    .toEqual({ failed: true, showsLabel: true });
+  await link.focus();
+  await expect(link).toBeFocused();
+  await expect(
+    article.getByRole("link", { name: "原有馆舍图" }),
+  ).toHaveAttribute("href", `${origin}/east`);
+  for (const href of [
+    `${origin}/central`,
+    rendition,
+    remoteDownload,
+    `${origin}/north`,
+    `${origin}/outside`,
+  ]) {
+    await expect(article.locator(`a[href="${href}"] img`)).toHaveAttribute(
+      "alt",
+      "",
+    );
+  }
+  await expect(
+    article.locator(`a[href="${rendition}"] + .publication-zoom`),
+  ).toHaveAttribute("href", proxy(photo));
+  await expect(
+    article.getByRole("link", { name: "原有链接标题" }),
+  ).toHaveAttribute("href", `${origin}/north`);
+  const retry = page.getByRole("button", { name: /重试图片|Retry images/i });
+  await expect(retry).toBeVisible();
+  await retry.click();
+  await expect(map).toHaveAttribute("src", `${proxy(mapIcon)}?retry=1`);
+  await expect(map).toHaveJSProperty("naturalWidth", 1);
+  await expect(link).toHaveAccessibleName("馆藏地");
+  await expect(link).toHaveAttribute("href", target);
+  await expect(retry).toBeHidden();
+});
+
 test("omit a duplicated article lead after a verified standalone media download", async ({
   page,
   request,

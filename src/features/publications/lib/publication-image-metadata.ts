@@ -193,6 +193,123 @@ function formatDownloads(
   return changed;
 }
 
+function tableHeading(cell: Element) {
+  const parts = cell.children.flatMap((node) =>
+    node.type === "element" && ["strong", "em"].includes(node.tagName)
+      ? node.children
+      : [node],
+  );
+  if (!parts.every((node) => node.type === "text")) return "";
+  const label = parts
+    .map(({ value }) => value)
+    .join("")
+    .trim()
+    .replace(/\s+/g, " ");
+  return /^\p{L}[\p{L}\p{M} ]{0,23}$/u.test(label) ? label : "";
+}
+
+function linkOpensPage(link: Element) {
+  if (typeof link.properties.href !== "string") return false;
+  const url = URL.parse(link.properties.href);
+  if (
+    !url ||
+    !["http:", "https:"].includes(url.protocol) ||
+    url.username ||
+    url.password
+  )
+    return false;
+  const name = url.pathname.replace(/\/+$/, "").split("/").pop() ?? "";
+  return (
+    /^(?:[\w~-]+(?:\.(?:html?|aspx?|jspx?|php|cgi))?)?$/i.test(name) &&
+    !/^(?:download|attachment|file)(?:[._-]|$)/i.test(name) &&
+    !Array.from(url.searchParams.keys()).some((key) =>
+      /^(?:download|attachment|filename|file|image|format|mime)$/i.test(key),
+    )
+  );
+}
+
+function labelTablePageLinks(tree: Root, urls: Set<string>) {
+  visit(tree, "element", (table) => {
+    if (table.tagName !== "table") return;
+    const sections = table.children.filter(
+      (node): node is Element =>
+        node.type === "element" && ["thead", "tbody"].includes(node.tagName),
+    );
+    const head = sections.find((section) => section.tagName === "thead");
+    const tableRows = (section: Element) =>
+      section.children.filter(
+        (node): node is Element =>
+          node.type === "element" && node.tagName === "tr",
+      );
+    if (head && (head !== sections[0] || tableRows(head).length !== 1)) return;
+    const [first, ...rows] = sections
+      .flatMap(tableRows)
+      .map((row) =>
+        row.children.filter((node): node is Element => node.type === "element"),
+      );
+    if (
+      !first ||
+      first.length < 2 ||
+      !rows.length ||
+      [first, ...rows].some(
+        (row) =>
+          row.length !== first.length ||
+          row.some(
+            (cell) =>
+              !["td", "th"].includes(cell.tagName) ||
+              cell.properties.rowSpan !== undefined ||
+              cell.properties.colSpan !== undefined,
+          ),
+      )
+    )
+      return;
+    const headings = first.map(tableHeading);
+    if (headings.includes("") || new Set(headings).size !== headings.length)
+      return;
+    for (const row of rows) {
+      for (const [column, cell] of row.entries()) {
+        const [link, other] = cell.children.filter(
+          (node) => node.type === "element",
+        );
+        if (
+          cell.tagName !== "td" ||
+          !link ||
+          other ||
+          link.tagName !== "a" ||
+          link.children.length !== 1 ||
+          link.properties.download !== undefined ||
+          link.properties.ariaHidden ||
+          link.properties.ariaLabel ||
+          link.properties.ariaLabelledBy ||
+          link.properties.title ||
+          !linkOpensPage(link) ||
+          // Legacy first rows use plain data cells. Require text beside the
+          // icon as well as a heading so image grids keep their own treatment.
+          (!head &&
+            !cell.children.some(
+              (node) => node.type === "text" && node.value.trim(),
+            ))
+        )
+          continue;
+        const [image] = link.children;
+        if (
+          image.type === "element" &&
+          image.tagName === "img" &&
+          typeof image.properties.src === "string" &&
+          urls.has(image.properties.src) &&
+          !image.properties.alt &&
+          !image.properties.title &&
+          !image.properties.ariaHidden &&
+          !image.properties.ariaLabel &&
+          !image.properties.ariaLabelledBy
+        ) {
+          image.properties.alt = headings[column];
+        }
+      }
+    }
+  });
+}
+
 /** Keep the existing action on a linked rendition and offer the archived image separately. */
 function linkTableImages(tree: Root, urls: Set<string>, openImage: string) {
   let count = 0;
@@ -323,7 +440,10 @@ export function publicationPoster(
       ),
     );
   const tablePhotos = inlineImageUrls.size > 0 && html.includes("<table");
-  if (tablePhotos) linkTableImages(body, inlineImageUrls, openImage);
+  if (tablePhotos) {
+    labelTablePageLinks(body, inlineImageUrls);
+    linkTableImages(body, inlineImageUrls, openImage);
+  }
   return {
     cover,
     renderedBodyHtml:

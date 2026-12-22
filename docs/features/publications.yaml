@@ -295,6 +295,9 @@ requirements:
       photographs and the names that distinguish multiple versions of a file.
     - When an image without alternate text is the entire label of a verified download, keep the cover
       and show the filename in the same link. The filename must remain readable when the image cannot load.
+    - In a regular data table, an unlabeled image that links to a page can use a clear column heading
+      as alternate text. The link remains usable if the image fails to load. Preserve its destination,
+      existing labels, download names and image controls.
     - The body and file list offer the same named download. The list includes file sizes and preserves explicit
       sort order, falling back to the order of first mention. Structured attribution stays visible.
     - A body consisting solely of an 附件, 视频 or 音频 link to a matching same-origin PDF, MP4 or MP3
