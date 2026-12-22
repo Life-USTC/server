@@ -1,4 +1,3 @@
--- @param $1:batchSize
 SELECT
   cr.id,
   concat_ws(
@@ -27,4 +26,4 @@ WHERE
 ORDER BY
   a."revisionId" DESC
 LIMIT
-  $1
+  32

@@ -220,6 +220,9 @@ jobs:
                 --set=maintenance_password=maintenance-runtime-test-password \
                 --file=prisma/roles/production-runtime-bootstrap.sql
               ALLOW_DATABASE_SEED=true DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" sh prisma/seed.sh
+              if [[ "$shard" == 1 ]]; then
+                SQL_MAX_BLOCKS=128 bun --no-env-file scripts/check-query-plans.ts
+              fi
 
               reports="$RUNNER_TEMP/playwright-reports/$shard"
               mkdir -p "$reports"

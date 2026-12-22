@@ -135,3 +135,18 @@ discovery for anonymous and signed-in requests. Both runs use the local
 preview. The unfinished upload takes about five seconds and checks the
 Worker's read deadline. It does not establish whether an already-started
 mutation can be rolled back.
+
+## PostgreSQL query plans
+
+After preparing the clients and seeding the disposable database, use the
+restricted application `DATABASE_URL` and run
+`SQL_MAX_BLOCKS=128 bun --no-env-file scripts/check-query-plans.ts`.
+CI runs this once on shard 1. The block ceiling applies per query to the
+small seed, which has sections but no publications. The publication checks
+verify page limits even when empty. For a nonempty archive, run the
+`publication-images.api.spec.ts` case matching `complete a partial JPEG` first.
+
+On a representative test snapshot, omit `SQL_MAX_BLOCKS` to measure shared
+blocks before choosing a ceiling for that dataset. Compare runs on the same
+snapshot. The read-only check reports execution time but gates on result
+bounds, temporary writes and block work, avoiding timing noise on CI runners.
