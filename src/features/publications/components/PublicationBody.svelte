@@ -174,6 +174,11 @@ function retryImages() {
       --publication-cell-inline-padding: 0.3125rem;
     }
 
+    :global(.publication-table-short-matrix tr > :first-child),
+    :global(.publication-table-short-matrix tr:first-child > *) {
+      white-space: nowrap;
+    }
+
     :global(.publication-table table:has(.publication-table-url-cell > a[href^="http" i]:not([download]))) {
       --publication-cell-min-width: 6em;
       --publication-cell-inline-padding: 0.625rem;
@@ -235,7 +240,7 @@ function retryImages() {
       }
 
       :global(.publication-table-short-labels > table tr > :first-child) {
-        width: 5.75rem;
+        width: 6.125rem;
       }
     }
 
