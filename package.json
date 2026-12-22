@@ -93,7 +93,7 @@
     "@cloudflare/config": "^1.1.1",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
-    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/client": "2.6.0",
     "@playwright/test": "^1.66.0",
     "@sveltejs/adapter-cloudflare": "^10.0.1",
     "@sveltejs/kit": "^3.5.3",
