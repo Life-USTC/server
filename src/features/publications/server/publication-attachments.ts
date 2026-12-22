@@ -51,9 +51,19 @@ const uploadPlaceholder = /^(?:fujian|wechatimg)\d+$/i;
 const pinyinInitials = /^(?:\d{4})?[bcdfghjklmnpqrstvwxyz]{2,12}$/;
 const codedUploads = [
   /^(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[a-z](?:\d{1,3}[a-z]{0,3})?(?:[-_]\d{1,3})?$/,
+  /^(?:19|20)\d{6}[a-z]{2,6}\d{1,2}[a-z]{1,3}$/i,
   /^(?:19|20)\d{2}[a-z]{1,6}\d{1,3}[a-z]{0,5}(?:[-_]\d{1,3})?$/,
+  /^20\d{2}[A-Z]{2,8}-[A-Z]{2,8}f\d{1,3}$/,
+  /^(?:19|20)\d{6}[a-z]{4,12}-[bcdfghjklmnpqrstvwxyz]{2,4}$/i,
+  /^[bcdfghjklmnpqrstvwxyz]{2,4}\d{1,3}[bcdfghjklmnpqrstvwxyz]{2,4}$/i,
+  /^(?=[a-z]{6,13}$)(?=[a-z]*[jqxz])[bcdfghjklmnpqrstvwxyz]{2,6}i[bcdfghjklmnpqrstvwxyz]{2,6}$/i,
   /^[bcdfghjklmnpqrstvwxyz]{3,12}(?:19|20)\d{2}[bcdfghjklmnpqrstvwxyz]{0,4}$/,
 ];
+function codedUploadName(value: string | null | undefined) {
+  if (!value || !suffix.test(value)) return;
+  const stem = value.replace(suffix, "");
+  return codedUploads.some((pattern) => pattern.test(stem)) ? stem : undefined;
+}
 // The date alone is insufficient evidence. Require a document title with a
 // subject, including for headings followed by a parenthesized edition.
 const documentType =
@@ -183,16 +193,24 @@ function documentCaption(label: string) {
     )
     .replace(/^(?:《([^《》]+)》|“([^“”]+)”)(?=（[^（）]+）$|$)/u, "$1$2")
     .trim();
-  const subject = name.replace(documentType, "");
+  // Ignore paired punctuation when testing the title, but preserve it in
+  // names such as “十二五”规划教材推荐表 and “3+2”联合培养项目申请表.
+  const title = name
+    .replace(/《([^《》]+)》/gu, "$1")
+    .replace(/“([^“”]+)”/gu, "$1");
+  const core = documentType.test(title)
+    ? title
+    : title.replace(/[-—_]\p{Script=Han}{1,8}$/u, "");
+  const subject = core.replace(documentType, "");
   if (
-    subject === name ||
+    subject === core ||
     (subject.match(/\p{Script=Han}/gu)?.length ?? 0) < 3 ||
     /^(?:(?:本|该)(?:项目|活动|表)|相关|有关|附件|点击|查看|下载|详见|填写|提交|上传)/u.test(
       subject,
     ) ||
     /^(?:中英文|中文|英文)(?:版|版本)?$/u.test(subject) ||
-    /[<>:"/\\|?*《》。，；！？;!]|(?<!申)请|点击|详见|下载|查看|参见|见附件|须填写|需提交/u.test(
-      name,
+    /[<>:"/\\|?*《》“”。，；！？;!]|(?<!申)请|点击|详见|下载|查看|参见|见附件|须填写|需提交/u.test(
+      title,
     )
   )
     return;
@@ -208,8 +226,7 @@ function sourceLabel(
 ) {
   if (!original || !suffix.test(original)) return;
   const stem = original.replace(suffix, "");
-  if (codedUploads.some((pattern) => pattern.test(stem)))
-    return documentTitle ?? original;
+  if (codedUploadName(original)) return documentTitle ?? original;
   if (!uploadPlaceholder.test(stem) && !pinyinInitials.test(stem))
     return original;
   const distinctLabels = new Set(labels.filter(Boolean));
@@ -351,14 +368,21 @@ export function publicationAttachments(
       anchors.every((link) => !link.label || link.caption === caption)
         ? caption
         : undefined;
+    const uploadedName = sourceName(asset.sourceUrl);
+    const codedSourceStem = codedUploadName(uploadedName);
+    const filenameStem = asset.filename?.replace(suffix, "").toLowerCase();
+    const filenameIsCodedSource =
+      documentTitle &&
+      codedSourceStem &&
+      filenameStem === codedSourceStem.toLowerCase();
     const name = [
-      asset.filename,
+      filenameIsCodedSource ? undefined : asset.filename,
       ...names.filter(
         (name) =>
           typeof name === "string" && name.length <= 2048 && suffix.test(name),
       ),
       asset.altText,
-      sourceLabel(sourceName(asset.sourceUrl), labels, documentTitle),
+      sourceLabel(uploadedName, labels, documentTitle),
       ...names,
     ]
       .map(readableStem)
