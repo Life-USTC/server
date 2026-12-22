@@ -1,3 +1,8 @@
+import { publicationMediaRange } from "@/features/publications/lib/publication-media-range";
+import type {
+  CloudflareR2Bucket,
+  CloudflareR2Object,
+} from "@/lib/adapters/cloudflare-runtime";
 import { prisma } from "@/lib/db/prisma";
 import {
   normalizeEtag,
@@ -83,11 +88,112 @@ async function readPublicObject(input: {
   return record;
 }
 
-export async function getPublicPublicationObjectResponse(input: {
+function hasPublicationStorageMetadata(
+  object: CloudflareR2Object,
+  record: StorageRow,
+) {
+  return (
+    object.size === record.size &&
+    (object.httpMetadata?.contentType === undefined ||
+      object.httpMetadata.contentType === record.contentType)
+  );
+}
+
+type PublicationObjectReadInput = {
   request: Request;
   kind: PublicPublicationObject["kind"];
   sha256: string;
-}) {
+};
+
+async function publicationStorageDownload(
+  input: PublicationObjectReadInput,
+  record: StorageRow,
+  stream: ReadableStream<Uint8Array>,
+  headers: Headers,
+  size: number,
+  status: 200 | 206,
+) {
+  const stem = await record.downloadStem?.().catch(() => undefined);
+  const { body, disposition } = await publicationDownload(
+    input.kind,
+    input.sha256,
+    record.contentType,
+    stream,
+    stem,
+  );
+  headers.set("Content-Type", record.contentType);
+  headers.set("Content-Length", String(size));
+  headers.set("Content-Disposition", disposition);
+  headers.set("X-Content-Type-Options", "nosniff");
+  return new Response(body, { status, headers });
+}
+
+// An undefined response falls back to the ordinary read. It acquires its own
+// metadata and validator if the range precondition or object version changes.
+async function readPublicationMediaRange(
+  input: PublicationObjectReadInput,
+  bucket: CloudflareR2Bucket,
+  record: StorageRow,
+  range: NonNullable<ReturnType<typeof publicationMediaRange>>,
+  cacheHeaders: Headers,
+): Promise<Response | null | undefined> {
+  const metadata = await bucket.head(record.r2Key);
+  if (!metadata || !hasPublicationStorageMetadata(metadata, record))
+    return null;
+
+  const headers = new Headers(cacheHeaders);
+  const etag = metadata.etag ? normalizeEtag(metadata.etag) : "";
+  if (etag) headers.set("ETag", etag);
+  if (requestMatchesEtag(input.request, etag)) {
+    return new Response(null, { status: 304, headers });
+  }
+
+  // Only the strong ETag from our full response can be used for If-Range.
+  const strongEtag = etag && !etag.startsWith("W/") ? etag : null;
+  const ifRange = input.request.headers.get("If-Range");
+  if (ifRange !== null && ifRange !== strongEtag) return undefined;
+
+  if (range === "unsatisfiable") {
+    headers.set("Content-Range", `bytes */${metadata.size}`);
+    return new Response(null, { status: 416, headers });
+  }
+  if (!strongEtag || !metadata.version) return undefined;
+
+  const object = await bucket.get(record.r2Key, {
+    onlyIf: new Headers({ "If-Match": strongEtag }),
+    range,
+  });
+  if (!object) return null;
+  if (!hasPublicationStorageMetadata(object, record)) {
+    await object.body?.cancel();
+    return null;
+  }
+  if (
+    !object.body ||
+    object.etag !== metadata.etag ||
+    object.version !== metadata.version ||
+    object.range?.offset !== range.offset ||
+    object.range.length !== range.length
+  ) {
+    await object.body?.cancel();
+    return undefined;
+  }
+
+  const end = range.offset + range.length - 1;
+  headers.set("Content-Range", `bytes ${range.offset}-${end}/${object.size}`);
+  return publicationStorageDownload(
+    input,
+    record,
+    object.body,
+    headers,
+    range.length,
+    206,
+  );
+}
+
+export async function getPublicPublicationObjectResponse(
+  input: PublicationObjectReadInput,
+) {
   const articleId =
     input.kind === "asset"
       ? new URL(input.request.url).searchParams.get("publication")
@@ -104,22 +210,37 @@ export async function getPublicPublicationObjectResponse(input: {
   }
 
   const bucket = requirePublicationsBucket();
+  const headers = new Headers(PUBLICATION_OBJECT_CACHE_HEADERS);
+  if (
+    (input.kind === "asset" || input.kind === "media") &&
+    /^(?:audio|video)\//.test(record.contentType)
+  ) {
+    headers.set("Accept-Ranges", "bytes");
+    const range =
+      input.request.method === "GET" &&
+      publicationMediaRange(input.request.headers.get("Range"), record.size);
+    if (range) {
+      const ranged = await readPublicationMediaRange(
+        input,
+        bucket,
+        record,
+        range,
+        headers,
+      );
+      if (ranged !== undefined) return ranged;
+    }
+  }
   // Validate metadata and return bytes from one R2 version, including on 304s.
   const options = revalidationOptions(input.request);
   const object = options
     ? await bucket.get(record.r2Key, options)
     : await bucket.get(record.r2Key);
   if (!object) return null;
-  if (
-    object.size !== record.size ||
-    (object.httpMetadata?.contentType !== undefined &&
-      object.httpMetadata.contentType !== record.contentType)
-  ) {
+  if (!hasPublicationStorageMetadata(object, record)) {
     await object.body?.cancel();
     return null;
   }
 
-  const headers = new Headers(PUBLICATION_OBJECT_CACHE_HEADERS);
   const etag = object.etag ? normalizeEtag(object.etag) : undefined;
   if (etag) headers.set("ETag", etag);
   if (requestMatchesEtag(input.request, etag ?? "")) {
@@ -128,17 +249,12 @@ export async function getPublicPublicationObjectResponse(input: {
   }
   if (!object.body) return null;
 
-  const stem = await record.downloadStem?.().catch(() => undefined);
-  headers.set("Content-Type", record.contentType);
-  headers.set("Content-Length", String(object.size));
-  const { body, disposition } = await publicationDownload(
-    input.kind,
-    input.sha256,
-    record.contentType,
+  return publicationStorageDownload(
+    input,
+    record,
     object.body,
-    stem,
+    headers,
+    object.size,
+    200,
   );
-  headers.set("Content-Disposition", disposition);
-  headers.set("X-Content-Type-Options", "nosniff");
-  return new Response(body, { headers });
 }
