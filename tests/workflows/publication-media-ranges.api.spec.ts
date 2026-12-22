@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { type APIResponse, expect, test } from "@playwright/test";
 
 const ingestionHeaders = {
   "X-Publication-Ingestion-Secret": "local-publication-workflow",
@@ -9,6 +9,16 @@ const cachePolicy = {
   "cache-control": "public, no-cache, no-transform",
   "cloudflare-cdn-cache-control": "no-store",
 };
+
+// A local HTTP proxy can reframe a fixed-size Worker response as a stream.
+// Check the exact bytes in either case, including the declared length if sent.
+async function expectBytes(response: APIResponse, expected: Buffer) {
+  const length = response.headers()["content-length"];
+  if (length !== undefined) expect(length).toBe(String(expected.length));
+  const received = await response.body();
+  expect(received).toHaveLength(expected.length);
+  expect(received).toEqual(expected);
+}
 
 function sha256(value: Buffer | string) {
   return createHash("sha256").update(value).digest("hex");
@@ -125,11 +135,10 @@ test("seek in current public video and audio with byte ranges and validators", a
   expect(full.headers()).toMatchObject({
     ...cachePolicy,
     "accept-ranges": "bytes",
-    "content-length": String(video.bytes.length),
     "content-type": "video/mp4",
     "content-disposition": "inline",
   });
-  expect(await full.body()).toEqual(video.bytes);
+  await expectBytes(full, video.bytes);
 
   await test.step("stream a closed interval, an open interval and suffix bytes", async () => {
     for (const { file, range, start, end, ifRange } of [
@@ -157,13 +166,12 @@ test("seek in current public video and audio with byte ranges and validators", a
         ...cachePolicy,
         "accept-ranges": "bytes",
         "content-range": `bytes ${start}-${end}/${file.bytes.length}`,
-        "content-length": String(end - start + 1),
         "content-type": file.manifest.contentType,
         "content-disposition": "inline",
         "x-content-type-options": "nosniff",
       });
       if (file === video) expect(part.headers().etag).toBe(etag);
-      expect(await part.body()).toEqual(file.bytes.subarray(start, end + 1));
+      await expectBytes(part, file.bytes.subarray(start, end + 1));
     }
   });
 
@@ -266,7 +274,7 @@ test("seek in current public video and audio with byte ranges and validators", a
       "content-disposition": complete.headers()["content-disposition"],
       etag: complete.headers().etag,
     });
-    expect(await clip.body()).toEqual(videoDownload.bytes.subarray(1, 4));
+    await expectBytes(clip, videoDownload.bytes.subarray(1, 4));
 
     const unrelated = await request.get(
       `${videoDownload.path}?publication=${randomUUID()}`,
@@ -308,7 +316,7 @@ test("seek in current public video and audio with byte ranges and validators", a
       headers: { Range: range, "If-None-Match": etag, "If-Range": etag },
     });
     expect(unpublished.status()).toBe(404);
-    expect(unpublished.headers()["cache-control"]).toBe("no-store");
+    expect(unpublished.headers()["cache-control"]).toBe("private, no-store");
     expect(unpublished.headers()).not.toHaveProperty("content-range");
     expect(unpublished.headers()).not.toHaveProperty("accept-ranges");
     expect(unpublished.headers()).not.toHaveProperty("etag");
