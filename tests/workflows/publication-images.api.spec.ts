@@ -15,6 +15,112 @@ function sha256(value: string | Buffer) {
   return createHash("sha256").update(value).digest("hex");
 }
 
+test("restore matching table spans from a verified HTML archive up to 1 MiB", async ({
+  request,
+}) => {
+  const runId = randomUUID();
+  const host = "publication-table-archive.example";
+  const observedAt = "2026-12-22T02:00:00Z";
+  const markdown = [
+    "| Group | Plan |",
+    "| --- | --- |",
+    "| Shared | First |",
+    "| Second | |",
+  ].join("\n");
+  const head = `<!-- ${runId} `;
+  const table = `--><table><thead><tr><th>Group</th><th>Plan</th></tr></thead><tbody>
+    <tr><td rowspan="2">Shared</td><td>First</td></tr><tr><td>Second</td></tr></tbody></table>`;
+  const limit = 1024 * 1024;
+  const markdownObject = {
+    kind: "body_markdown",
+    contentType: "text/markdown",
+    bytes: Buffer.from(markdown),
+  };
+  const files = [
+    markdownObject,
+    ...[512 * 1024 + 1, limit, limit + 1].map((size) => ({
+      kind: "body_html",
+      contentType: "text/html",
+      bytes: Buffer.from(
+        head + " ".repeat(size - head.length - table.length) + table,
+      ),
+    })),
+  ].map(({ bytes, ...object }) => ({
+    bytes,
+    manifest: { ...object, sha256: sha256(bytes), size: bytes.length },
+  }));
+  const [body, ...archives] = files;
+  const batch = await request.post(batches, {
+    headers: ingestionHeaders,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: runId,
+      batchId: runId,
+      observedAt,
+      sources: [{ id: runId, name: "Table archives", allowedHosts: [host] }],
+      items: archives.map(({ manifest }) => ({
+        sourceId: runId,
+        canonicalUrl: `https://${host}/${runId}/${manifest.size}`,
+        publicationType: "notice",
+        title: `Archived table ${manifest.size}`,
+        observedAt,
+        revisionHash: manifest.sha256,
+        objects: [body.manifest, manifest],
+      })),
+    },
+  });
+  await expect(batch).toBeOK();
+  const { results } = await batch.json();
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers: ingestionHeaders,
+    data: {
+      batchId: runId,
+      objects: files.map(({ manifest: { kind, sha256 } }) => ({
+        kind,
+        sha256,
+      })),
+    },
+  });
+  await expect(plan).toBeOK();
+  for (const upload of (await plan.json()).objects) {
+    if (upload.status === "already_present") continue;
+    const file = files.find(
+      ({ manifest }) => manifest.sha256 === upload.sha256,
+    );
+    if (!file) throw new Error("Unexpected upload");
+    await expect(
+      await request.put(upload.uploadUrl, {
+        headers: { ...ingestionHeaders, ...upload.requiredHeaders },
+        data: file.bytes,
+      }),
+    ).toBeOK();
+  }
+
+  for (const [index, { manifest }] of archives.entries()) {
+    await test.step(`read public detail with a ${manifest.size}-byte archive`, async () => {
+      const read = await request.get(
+        `/api/publications/${results[index].publicationId}`,
+      );
+      await expect(read).toBeOK();
+      const { renderedBodyHtml, revision } = await read.json();
+      expect(revision.bodyMarkdown).toBe(markdown);
+      expect(revision.objects).toContainEqual(
+        expect.objectContaining(manifest),
+      );
+      if (manifest.size <= limit) {
+        expect(renderedBodyHtml).toContain('<td rowspan="2">Shared</td>');
+        expect(renderedBodyHtml).toMatch(/<tr>\s*<td>Second<\/td>\s*<\/tr>/);
+      } else {
+        expect(renderedBodyHtml).toContain("<td>Shared</td>");
+        expect(renderedBodyHtml).toMatch(
+          /<tr>\s*<td>Second<\/td>\s*<td><\/td>\s*<\/tr>/,
+        );
+      }
+    });
+  }
+});
+
 test("download archived attachments with safe extensions and unchanged content types", async ({
   request,
 }) => {

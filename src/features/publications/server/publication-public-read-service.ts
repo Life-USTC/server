@@ -266,6 +266,7 @@ export type PublicPublicationDetail = {
 };
 
 const PUBLICATION_BODY_MARKDOWN_MAX_BYTES = 32 * 1024 * 1024;
+const PUBLICATION_TABLE_SOURCE_MAX_BYTES = 1024 * 1024;
 
 export type PublicPublicationList = {
   data: PublicPublicationListItem[];
@@ -884,7 +885,9 @@ async function readBodyObject(
   kind: "body_markdown" | "body_html",
 ) {
   const maxBytes =
-    kind === "body_markdown" ? PUBLICATION_BODY_MARKDOWN_MAX_BYTES : 512 * 1024;
+    kind === "body_markdown"
+      ? PUBLICATION_BODY_MARKDOWN_MAX_BYTES
+      : PUBLICATION_TABLE_SOURCE_MAX_BYTES;
   const link = revision.objectLinks.find((candidate) => {
     const object = mapObjectLink(candidate);
     return object?.kind === kind;
