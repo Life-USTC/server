@@ -35,7 +35,7 @@ import { publicPublicationWhereSql } from "./publication-public-visibility";
 const PUBLICATION_IMAGE_ORIGIN = "ustc.edu.cn";
 const PUBLICATION_IMAGE_R2_PREFIX = "publications/images/url-sha256/";
 const PUBLICATION_IMAGE_MAX_REDIRECTS = 5;
-export const PUBLICATION_IMAGE_R2_MAX_BYTES = 160 * 1024 * 1024;
+export const PUBLICATION_IMAGE_R2_MAX_BYTES = 192 * 1024 * 1024;
 
 // Keep only a retry deadline per URL hash, never a response or an in-flight
 // request. Each isolate can forget deadlines independently.

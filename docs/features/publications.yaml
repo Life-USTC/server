@@ -463,7 +463,7 @@ requirements:
     upload may complete a truncated JPEG only when the existing bytes are an exact prefix ending
     before that marker and the stored object is unchanged.
     Authenticated image byte uploads require Content-Length and a SHA-256 checksum and admit up to 64 MiB
-    inclusive. Direct R2 image objects up to 160 MiB inclusive qualify for archive classification and public
+    inclusive. Direct R2 image objects up to 192 MiB inclusive qualify for archive classification and public
     reads. Objects over this limit are unavailable and cannot be replaced by upload or origin refresh.
     Above 10 MiB, one upload per Worker isolate streams to R2 and commits after all byte and framing checks
     complete. Large archives without type verification metadata use a bounded signature read tied to the
@@ -499,7 +499,7 @@ requirements:
       photo and changes the ETag. Different photos, truncated uploads, extra bytes appended to a
       complete photo and simultaneous uploads cannot replace a complete image.
     - An authenticated upload of 64 MiB succeeds. Oversized uploads, failed checksums and incomplete uploads
-      leave the archive unchanged. A direct R2 image of 160 MiB is reported as archived and streams to the
+      leave the archive unchanged. A direct R2 image of 192 MiB is reported as archived and streams to the
       public reader. An archived object one byte over that limit is unavailable and remains unchanged after
       upload and origin-refresh attempts.
     - Later reads and conditional 304 use the archived bytes and ETag without fetching the origin again
