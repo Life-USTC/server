@@ -46,6 +46,18 @@ test("read merged article tables and download named files from the body or attac
     ],
     ["other@tuition.example", "mailto:help@tuition.example%E3%80%82"],
   ];
+  const prices = [
+    "报名费为US$2800（含住宿费），入台办理费为US$20。",
+    "住宿费约$3400/学期, 保险费$941, 书本费约$60，食堂餐费$50/周。",
+    "项目费用：申请费$45，学费$100/课程。",
+    "资助额度：每人每年：$1000（以日元支付），总资助：$50/每人。",
+    "申请费: $25（不可退）、住宿申请费: $1,200.50。",
+    "应缴纳费用为$ 1,280,\u00a0其中包含项目培训/科研费$180。",
+    "项目费用为$\u00a01,380，实验材料费$\u00a0180。",
+  ];
+  const feesWithMath = "另有申请费$15，学费$90";
+  const escapedPrices = "申请费$120，学费$20";
+  const priceLink = `${origin}costs?q=$20#details`;
   const markdown = [
     "| | |",
     "|---|---|",
@@ -296,6 +308,27 @@ test("read merged article tables and download named files from the body or attac
     "独立句号 [。](mailto:help@tuition.example%E3%80%82)",
     "",
     "`[邮件示例](mailto:help@tuition.example。)`",
+    "",
+    ...prices.flatMap((price) => [price, ""]),
+    `费用与公式：${feesWithMath} $2x+1$。`,
+    "",
+    `费用与链接：${feesWithMath}。[缴费说明](${priceLink})`,
+    "",
+    `转义金额：${escapedPrices.replaceAll("$", "\\$")}。`,
+    "",
+    `行内代码金额：\`${escapedPrices}\``,
+    "",
+    "```text",
+    escapedPrices,
+    "```",
+    "",
+    `[链接正文：${escapedPrices}](${priceLink})`,
+    "",
+    "双美元示例：申请费$$120，学费$$20。",
+    "",
+    "含括号的公式：申请费$ 120，学费$ 2(3)$。",
+    "",
+    "保留有空格的公式：申请费$ 2+3 $。",
   ].join("\n");
   const html = `<table><tr><td></td><td></td></tr><tr><td></td><td></td></tr></table>
     <table><tr><td>报考指南</td></tr></table>
@@ -476,6 +509,9 @@ test("read merged article tables and download named files from the body or attac
   await expect(detailResponse).toBeOK();
   const detail = await detailResponse.json();
   expect(detail.revision.bodyMarkdown).toBe(markdown);
+  for (const price of prices) {
+    expect(detail.renderedBodyHtml).toContain(`<p>${price}</p>`);
+  }
   expect(detail.renderedBodyHtml).toContain(
     "<td><strong>王志刚 理学博士</strong></td>",
   );
@@ -511,6 +547,43 @@ test("read merged article tables and download named files from the body or attac
   ).toHaveCount(0);
   const table = page.getByRole("table").first();
   const article = page.locator(".publication-body");
+  for (const price of prices) {
+    const paragraph = article.locator("p").filter({ hasText: price });
+    await expect(paragraph).toHaveText(price);
+    await expect(paragraph.locator(".katex")).toHaveCount(0);
+  }
+  const adjacentMath = article.locator("p").filter({ hasText: "费用与公式：" });
+  await expect(adjacentMath).toContainText(feesWithMath);
+  await expect(adjacentMath.locator(".katex annotation")).toHaveText("2x+1");
+  const feeLink = article.getByRole("link", { name: "缴费说明" });
+  await expect(feeLink).toHaveAttribute("href", priceLink);
+  await expect(feeLink.locator("..")).toContainText(feesWithMath);
+  await expect(
+    article.locator("p").filter({ hasText: "转义金额：" }),
+  ).toHaveText(`转义金额：${escapedPrices}。`);
+  await expect(
+    article.locator("p").filter({ hasText: "行内代码金额：" }).locator("code"),
+  ).toHaveText(escapedPrices);
+  await expect(
+    article.locator("pre code").filter({ hasText: escapedPrices }),
+  ).toContainText(escapedPrices);
+  const mathLink = article.locator("a").filter({ hasText: "链接正文：" });
+  await expect(mathLink).toHaveAttribute("href", priceLink);
+  await expect(mathLink.locator(".katex annotation")).toHaveText("120，学费");
+  for (const label of ["双美元示例：", "含括号的公式："]) {
+    await expect(
+      article
+        .locator("p")
+        .filter({ hasText: label })
+        .locator(".katex annotation"),
+    ).toHaveText("120，学费");
+  }
+  await expect(
+    article
+      .locator("p")
+      .filter({ hasText: "保留有空格的公式：" })
+      .locator(".katex annotation"),
+  ).toHaveText("2+3");
   const formLine = article.locator("p").filter({ hasText: "办理流程（" });
   await expect(formLine).toHaveText(`办理流程${applicationForm}下载申请表`);
   await expect(
@@ -770,6 +843,11 @@ test("read merged article tables and download named files from the body or attac
     "x****y",
     "x++y",
     "m^{**1.**}n",
+    "2x+1",
+    "120，学费",
+    "120，学费",
+    "120，学费",
+    "2+3",
   ]);
   await expect(
     article.getByText("编程示例：C++ 和 C++，VC++.net 与 SDK++。", {
