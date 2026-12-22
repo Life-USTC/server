@@ -198,7 +198,7 @@ requirements:
   rule: Public detail returns renderedBodyHtml from the shared sanitized Markdown renderer and revision image
     annotation. Web and native readers use this same result, preserving source block order, captions, tables
     and formulas without losing literal clock times or ordinary colon text. Only matching verified files on the
-    current article replace document links. A verified HTML archive up to 512 KiB may supply numeric cell spans
+    current article replace document links. A verified HTML archive up to 1 MiB may supply numeric cell spans
     when the complete table agrees with the Markdown. No archived markup enters the result.
     The field is empty when bodyMarkdown is unavailable. Lists do not include rendered bodies.
   acceptance:
@@ -239,7 +239,7 @@ requirements:
     - On historical NSRL articles, skip a leading WebPlus recommendation sidebar only when all six dated
       news links, the matching “more” icon and link, and a following body are present. Preserve the original
       Markdown, ordinary headings and the same text from other publishers.
-    - Padded rows regain matching merged cells. A missing, invalid or inconsistent archive preserves the Markdown table.
+    - Padded rows regain matching merged cells from an archive of at most 1 MiB. A larger, missing, invalid or inconsistent archive preserves the Markdown table.
       If conversion omits an earlier archive table, restore spans only from a unique later match in order,
       within the bounded lookahead, with agreeing cell text and a complete valid grid. Each archive table is used once.
     - When restoring spans in a padded table, join a detached single row of column headers to the body-only table
