@@ -129,7 +129,9 @@ export async function putPublicationObjectRoute(
       principal: auth,
       size: Number(contentLength),
     });
-    return schemaJsonResponse(publicationObjectUploadResponseSchema, result);
+    return schemaJsonResponse(publicationObjectUploadResponseSchema, result, {
+      status: result.status === "partial" ? 202 : 200,
+    });
   } catch (error) {
     return mapObjectError(error);
   }

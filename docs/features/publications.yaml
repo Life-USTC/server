@@ -861,13 +861,13 @@ requirements:
       No report body replaces the original and the suggestion stays out of the public API.
 - id: publications.object-size-limit
   category: validation
-  rule: The inclusive object manifest limit is 1 GiB for asset and media and 32 MiB for body_html,
+  rule: The inclusive object manifest limit is 2,147,483,647 bytes for asset and media and 32 MiB for body_html,
     body_markdown and raw_page. These bounds are separate from the ingestion JSON body limit.
   acceptance:
     given: Otherwise valid ingestion items with manifests for each object kind.
     when: The batch route receives each kind's maximum object size and one byte more.
     then:
-    - Exactly 1 GiB is accepted for asset and media.
+    - Exactly 2,147,483,647 bytes is accepted for asset and media.
     - Exactly 32 MiB is accepted for body_html, body_markdown and raw_page.
     - One byte above the limit for the kind is rejected.
 - id: publications.revision-object-count

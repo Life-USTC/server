@@ -51,8 +51,8 @@ test("publication object size limits allow large assets and media only", async (
   request,
 }) => {
   const limits = [
-    { kind: "asset", contentType: "application/pdf", size: 1024 ** 3 },
-    { kind: "media", contentType: "video/mp4", size: 1024 ** 3 },
+    { kind: "asset", contentType: "application/pdf", size: 2 ** 31 - 1 },
+    { kind: "media", contentType: "video/mp4", size: 2 ** 31 - 1 },
     { kind: "body_html", contentType: "text/html", size: 2 * chunkSize },
     {
       kind: "body_markdown",
@@ -238,7 +238,7 @@ test("a large publication asset resumes sequentially and links only verified byt
   await test.step("stage and replay a partial prefix without exposing it", async () => {
     for (const index of [0, 0, 1]) {
       const response = await put(index);
-      await expect(response).toBeOK();
+      expect(response.status()).toBe(202);
       expect(await response.json()).toEqual(partial((index + 1) * chunkSize));
     }
     expect((await put(0, Buffer.alloc(chunkSize, 0x7c))).status()).toBe(400);
@@ -257,7 +257,7 @@ test("a large publication asset resumes sequentially and links only verified byt
 
   const complete = await Promise.all([put(2), put(2)]);
   for (const response of complete) {
-    await expect(response).toBeOK();
+    expect(response.status()).toBe(200);
     expect(await response.json()).toEqual(linked);
   }
 

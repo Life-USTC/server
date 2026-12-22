@@ -5,7 +5,8 @@ export const PUBLICATION_INGESTION_BATCH_MAX_ITEMS = 100;
 export const PUBLICATION_REVISION_MAX_OBJECTS = 200;
 
 export const PUBLICATION_SINGLE_UPLOAD_MAX_BYTES = 32 * 1024 * 1024;
-export const PUBLICATION_LARGE_OBJECT_MAX_BYTES = 1024 * 1024 * 1024;
+// PublicationObject.size and the upload claim use signed 32-bit columns.
+export const PUBLICATION_LARGE_OBJECT_MAX_BYTES = 2 ** 31 - 1;
 export const PUBLICATION_UPLOAD_CHUNK_BYTES = 16 * 1024 * 1024;
 
 export function publicationObjectMaxBytes(kind: string) {
