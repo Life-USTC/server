@@ -1413,6 +1413,20 @@ test("rejoin a verified detached table header and keep all five short columns vi
   ];
   const widths = (last = 48) =>
     `<colgroup><col width="52"><col width="170"><col width="62"><col width="34"><col width="${last}"></colgroup>`;
+  const description =
+    "请提前完成线上登记，并在现场签到后出示报名确认页。无法到场的同学可在预约平台选择下一场活动，也可以联系工作人员办理变更。";
+  const scheduleMarkdown = (
+    heading: string,
+    place: string,
+    format: string,
+    details = description,
+  ) => [
+    `| ${heading} | 活动日期 | 工作地点 | 形式 | 现场安排 |`,
+    "|---|---|---|---|---|",
+    `| 签到 | 2026年6月29日 | ${place} | ${format} | ${details} |`,
+    `| 研讨 | 2026年7月2日 | ${place} | ${format} | ${details} |`,
+  ];
+  const linkedFormat = "https://detached-table.example/schedule";
   const markdown = [
     ...variants.flatMap(({ label, group }) => [
       `| ${label} | **单位** | 总人数 | 男 | 女 |`,
@@ -1429,6 +1443,18 @@ test("rejoin a verified detached table header and keep all five short columns vi
     "| 体检步骤 | 登记时段 | 备注 | 工作地点 | 参检对象 | 附件说明 |",
     "|---|---|---|---|---|---|",
     "| 签到 | 08:00–10:00 | 携带证件 | 东区大厅 | 全体人员 | 自备文具 |",
+    "",
+    ...scheduleMarkdown("实践环节", "校区教学大楼第一会议室", "线下"),
+    "",
+    ...scheduleMarkdown("并列说明", description, "线下"),
+    "",
+    ...scheduleMarkdown("前置说明", description, "线下", "已安排"),
+    "",
+    ...scheduleMarkdown(
+      "报名方式",
+      "校区教学大楼第一会议室",
+      `[预约](${linkedFormat})`,
+    ),
   ].join("\n");
   const archive = variants
     .map(({ label, group, lastWidth, separator, unmarked, archivedCount }) => {
@@ -1555,10 +1581,35 @@ test("rejoin a verified detached table header and keep all five short columns vi
       tables.filter({ hasText: group }).getByRole("columnheader"),
     ).toHaveCount(0);
   }
-  await expect(tables).toHaveCount(10);
+  await expect(tables).toHaveCount(14);
   const process = tables.filter({ hasText: "体检步骤" });
   await expect(process.getByRole("columnheader")).toHaveCount(6);
   await expect(process.getByRole("cell", { name: "签到" })).toBeVisible();
+  const schedule = tables.filter({ hasText: "实践环节" });
+  const schedulePanel = schedule.locator("..");
+  await expect(schedulePanel).toHaveClass(/\bpublication-table-text-columns\b/);
+  await expect(article.locator(".publication-table-text-columns")).toHaveCount(
+    1,
+  );
+  await expect(schedule.getByRole("columnheader")).toHaveText([
+    "实践环节",
+    "活动日期",
+    "工作地点",
+    "形式",
+    "现场安排",
+  ]);
+  await expect(
+    schedule.locator("tbody tr").first().getByRole("cell"),
+  ).toHaveText([
+    "签到",
+    "2026年6月29日",
+    "校区教学大楼第一会议室",
+    "线下",
+    description,
+  ]);
+  await expect(
+    tables.filter({ hasText: "报名方式" }).getByRole("link").first(),
+  ).toHaveAttribute("href", linkedFormat);
 
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
@@ -1590,7 +1641,35 @@ test("rejoin a verified detached table header and keep all five short columns vi
         }),
       )
       .toBe(true);
+    await expect
+      .poll(() =>
+        schedule.evaluate((table) => {
+          const panel = table.closest(".publication-table");
+          const cells = Array.from(table.querySelectorAll("thead th"));
+          if (!panel || cells.length !== 5) return false;
+          const isNarrow = window.innerWidth < 768;
+          const edge = panel.getBoundingClientRect();
+          return (
+            getComputedStyle(table).tableLayout ===
+              (isNarrow ? "fixed" : "auto") &&
+            panel.scrollWidth > panel.clientWidth + 1 === isNarrow &&
+            document.documentElement.scrollWidth <= window.innerWidth &&
+            cells
+              .slice(0, 4)
+              .every(
+                (cell) => cell.getBoundingClientRect().right <= edge.right + 1,
+              ) &&
+            (!isNarrow || cells[4].getBoundingClientRect().width > 200)
+          );
+        }),
+      )
+      .toBe(true);
   }
+  await expect(schedulePanel).toHaveAttribute("tabindex", "0");
+  await schedulePanel.press("ArrowRight");
+  await expect
+    .poll(() => schedulePanel.evaluate((node) => node.scrollLeft))
+    .toBeGreaterThan(0);
   const wide = process.locator("..");
   await expect(wide).toHaveAttribute("tabindex", "0");
   await wide.press("ArrowRight");
