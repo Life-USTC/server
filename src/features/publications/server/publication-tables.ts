@@ -667,6 +667,75 @@ function plainTableLayout(table: Element) {
   if (shortMatrix(grid)) return "publication-table-short-matrix";
 }
 
+function compactMergedForm(grid: Element[][]) {
+  if (!grid.some((row) => row.length >= 6)) return false;
+  const cells = grid.flat();
+  return (
+    cells.filter((cell) => Number(cell.properties.colSpan) > 1).length * 2 >
+      cells.length && cells.filter(empty).length * 4 >= cells.length
+  );
+}
+
+function markOutlineColumns(grid: Element[][]) {
+  const leading: Element[][] = [[], []];
+  const until = [0, 0];
+  for (const [index, row] of grid.entries()) {
+    let column = 0;
+    for (const cell of row) {
+      while (until[column] > index) column++;
+      if (column >= leading.length) break;
+      const rows = Number(cell.properties.rowSpan ?? 1);
+      const columns = Number(cell.properties.colSpan ?? 1);
+      if (columns === 1) {
+        const text = cellText(cell).trim();
+        if (
+          !empty(cell) &&
+          (rows > 1 ||
+            !/^[\p{L}\p{N}]$/u.test(text) ||
+            !cell.children.every((child) => child.type === "text"))
+        )
+          return false;
+        leading[column].push(cell);
+      }
+      for (let i = column; i < Math.min(column + columns, leading.length); i++)
+        until[i] = index + rows;
+      column += columns;
+    }
+  }
+  if (
+    !leading.every((column) =>
+      column.some((cell) => Number(cell.properties.rowSpan) > 1 && empty(cell)),
+    )
+  )
+    return false;
+  for (const [index, column] of leading.entries()) {
+    for (const cell of column)
+      cell.properties.dataPublicationTableIndent =
+        index === 0 ? "outer" : "inner";
+  }
+  return true;
+}
+
+function mergedTableLayout(table: Element, grid: Element[][], width: number) {
+  if (
+    (width !== 4 && width < 8) ||
+    elements(table, "colgroup").length ||
+    !grid.every((row) =>
+      row.every(
+        (cell) =>
+          (cell.tagName === "th" || cell.tagName === "td") &&
+          !cell.properties.style &&
+          cell.children.every((child) => plainText(child, true)),
+      ),
+    )
+  )
+    return;
+  if (width === 4 && markOutlineColumns(grid))
+    return "publication-table-outline";
+  if (width >= 8 && compactMergedForm(grid))
+    return "publication-table-merged-form";
+}
+
 function markMergedUrlCells(table: Element) {
   const grid = rows(table).map((row) => elements(row));
   if (!grid.some((row) => row.length >= 4)) return;
@@ -719,6 +788,7 @@ export function formatPublicationTables(
     const inferred = normalizeHeader(table);
     const original = originals[position++];
     let joined: DetachedHeader | undefined;
+    let verifiedGrid: { rows: Element[][]; width: number } | undefined;
     if (original) {
       try {
         const rendered = rows(table);
@@ -776,6 +846,8 @@ export function formatPublicationTables(
           }
         }
         if (updates) {
+          if (updates.some((row) => row.length < cells.length))
+            verifiedGrid = { rows: updates, width: cells.length };
           for (const [rowIndex, row] of rendered.entries())
             row.children = updates[rowIndex];
         }
@@ -813,7 +885,9 @@ export function formatPublicationTables(
     else if (!joined) {
       const layout = markTextColumns(table)
         ? "publication-table-text-columns"
-        : plainTableLayout(table);
+        : (plainTableLayout(table) ??
+          (verifiedGrid &&
+            mergedTableLayout(table, verifiedGrid.rows, verifiedGrid.width)));
       if (layout) className.push(layout);
     }
     const wrapper: Element = {

@@ -174,6 +174,31 @@ function retryImages() {
       --publication-cell-inline-padding: 0.3125rem;
     }
 
+    :global(.publication-table-merged-form) {
+      --publication-cell-min-width: clamp(4.25em, 20vw, 4.9em);
+      --publication-cell-inline-padding: 0.375rem;
+    }
+
+    :global(.publication-table-merged-form > table td:empty) {
+      --publication-cell-min-width: 2em;
+    }
+
+    :global(.publication-table-merged-form > table :is(th, td)) {
+      padding-block: 0.375rem;
+    }
+
+    :global(.publication-table-outline [data-publication-table-indent="outer"]) {
+      --publication-indent-width: 2rem;
+      --publication-indent-padding: 0.25rem;
+      width: var(--publication-indent-width);
+    }
+
+    :global(.publication-table-outline [data-publication-table-indent="inner"]) {
+      --publication-indent-width: 1rem;
+      --publication-indent-padding: 0.125rem;
+      width: var(--publication-indent-width);
+    }
+
     :global(.publication-table-short-matrix tr > :first-child),
     :global(.publication-table-short-matrix tr:first-child > *) {
       white-space: nowrap;
@@ -199,18 +224,18 @@ function retryImages() {
     }
 
     :global(.publication-table :is(th, td)) {
-      min-width: var(--publication-cell-min-width, 6.5em);
+      min-width: var(--publication-indent-width, var(--publication-cell-min-width, 6.5em));
       border: 0;
       border-block-end: 1px solid var(--color-border);
       border-inline-end: 1px solid var(--color-border);
-      padding: 0.625rem var(--publication-cell-inline-padding, 0.875rem);
+      padding: 0.625rem var(--publication-indent-padding, var(--publication-cell-inline-padding, 0.875rem));
       vertical-align: middle;
       overflow-wrap: break-word;
       text-wrap: pretty;
     }
 
     :global(.publication-table table:has(tr > :nth-child(4)) :is(th, td)) {
-      min-width: var(--publication-cell-min-width, 8.75em);
+      min-width: var(--publication-indent-width, var(--publication-cell-min-width, 8.75em));
     }
 
     @media (width < 48rem) {
@@ -246,19 +271,19 @@ function retryImages() {
 
     /* Keep the group label visible when a long URL shares a narrow table. */
     :global(.publication-table table:has(td[rowspan]):not(:has(tr > :nth-child(4))) :is(th, td)) {
-      min-width: 3.25em;
-      padding-inline: 0.625rem;
+      min-width: var(--publication-indent-width, 3.25em);
+      padding-inline: var(--publication-indent-padding, 0.625rem);
       overflow-wrap: anywhere;
     }
 
     :global(.publication-table table:has(td[rowspan]):not(:has(tr > :nth-child(4))) td[rowspan]:not([rowspan="2"], [rowspan="3"])) {
-      min-width: min(5.5em, 24vw);
+      min-width: var(--publication-indent-width, min(5.5em, 24vw));
       vertical-align: top;
     }
 
     /* Let long citations and URLs wrap inside a full-width profile row. */
     :global(.publication-table table:has(td[colspan]:only-child):not(:has(tr > :nth-child(4))) :is(th, td)) {
-      min-width: min(6.5em, 28vw);
+      min-width: var(--publication-indent-width, min(6.5em, 28vw));
       overflow-wrap: anywhere;
     }
 
