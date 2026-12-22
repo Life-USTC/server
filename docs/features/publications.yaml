@@ -282,6 +282,10 @@ requirements:
     - On phones, a regular text table with short values followed by a column of long descriptions gives
       more room to the descriptions. The reader can scroll the table to read every column. Preserve the
       desktop layout and the existing treatment of merged cells, images and links.
+    - On narrow screens, short labels in two-column program descriptions align with the start of the
+      row so that a reader can identify a long description without scrolling to its middle.
+      A wide matrix of short program values fits the desktop reader when space permits and stays
+      keyboard-scrollable on phones. Keep the row and column order, headers and cell contents.
     - In a text table with four or more columns, a long plain source URL in a merged row cell can wrap.
       Reduce horizontal cell padding so more columns stay visible. Keep narrow-screen scrolling inside the table
       and preserve the spacing for compact tables, image tables and ordinary download links.

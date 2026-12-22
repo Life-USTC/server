@@ -1427,6 +1427,18 @@ test("rejoin a verified detached table header and keep all five short columns vi
     `| 研讨 | 2026年7月2日 | ${place} | ${format} | ${details} |`,
   ];
   const linkedFormat = "https://detached-table.example/schedule";
+  const longDescription = description.repeat(5);
+  const smallValues = Array.from({ length: 10 }, (_, index) =>
+    String(index + 1),
+  );
+  const matrixMarkdown = (heading: string, lastValue: string) => [
+    `| ${heading} | ${smallValues
+      .slice(1)
+      .map((value) => `第${value}组`)
+      .join(" | ")} |`,
+    `| ${smallValues.map(() => "---").join(" | ")} |`,
+    `| ${smallValues.slice(0, -1).join(" | ")} | ${lastValue} |`,
+  ];
   const markdown = [
     ...variants.flatMap(({ label, group }) => [
       `| ${label} | **单位** | 总人数 | 男 | 女 |`,
@@ -1455,6 +1467,20 @@ test("rejoin a verified detached table header and keep all five short columns vi
       "校区教学大楼第一会议室",
       `[预约](${linkedFormat})`,
     ),
+    "",
+    "| 负责单位 | 国际交流办公室 |",
+    "|---|---|",
+    `| 活动说明 | ${longDescription} [阅读原文](${linkedFormat}) |`,
+    "",
+    "| 完整团队介绍及人员分工 | 国际交流办公室 |",
+    "|---|---|",
+    `| 活动说明 | ${longDescription} |`,
+    "",
+    ...matrixMarkdown("组别", "5"),
+    "",
+    ...matrixMarkdown("识别号", "12345678"),
+    "",
+    ...matrixMarkdown("推荐链接", `[参考资料](${linkedFormat})`),
   ].join("\n");
   const archive = variants
     .map(({ label, group, lastWidth, separator, unmarked, archivedCount }) => {
@@ -1581,7 +1607,7 @@ test("rejoin a verified detached table header and keep all five short columns vi
       tables.filter({ hasText: group }).getByRole("columnheader"),
     ).toHaveCount(0);
   }
-  await expect(tables).toHaveCount(14);
+  await expect(tables).toHaveCount(19);
   const process = tables.filter({ hasText: "体检步骤" });
   await expect(process.getByRole("columnheader")).toHaveCount(6);
   await expect(process.getByRole("cell", { name: "签到" })).toBeVisible();
@@ -1609,6 +1635,34 @@ test("rejoin a verified detached table header and keep all five short columns vi
   ]);
   await expect(
     tables.filter({ hasText: "报名方式" }).getByRole("link").first(),
+  ).toHaveAttribute("href", linkedFormat);
+  const information = tables.filter({
+    has: page.getByRole("columnheader", { name: "负责单位", exact: true }),
+  });
+  const matrix = tables.filter({
+    has: page.getByRole("columnheader", { name: "组别", exact: true }),
+  });
+  const matrixPanel = matrix.locator("..");
+  await expect(information.locator("..")).toHaveClass(
+    /\bpublication-table-short-labels\b/,
+  );
+  await expect(article.locator(".publication-table-short-labels")).toHaveCount(
+    1,
+  );
+  await expect(matrixPanel).toHaveClass(/\bpublication-table-short-matrix\b/);
+  await expect(article.locator(".publication-table-short-matrix")).toHaveCount(
+    1,
+  );
+  await expect(
+    information.getByRole("link", { name: "阅读原文" }),
+  ).toHaveAttribute("href", linkedFormat);
+  await expect(
+    tables.getByRole("cell", { name: "12345678", exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    tables
+      .filter({ hasText: "推荐链接" })
+      .getByRole("link", { name: "参考资料" }),
   ).toHaveAttribute("href", linkedFormat);
 
   for (const width of [1280, 390, 320]) {
@@ -1664,11 +1718,27 @@ test("rejoin a verified detached table header and keep all five short columns vi
         }),
       )
       .toBe(true);
+    await expect(
+      information.getByRole("cell", { name: "活动说明", exact: true }),
+    ).toHaveCSS("vertical-align", width < 768 ? "top" : "middle");
+    await expect
+      .poll(() =>
+        matrixPanel.evaluate((panel) => ({
+          scrolls: panel.scrollWidth > panel.clientWidth + 1,
+          overflow: getComputedStyle(panel).overflowX,
+        })),
+      )
+      .toEqual({ scrolls: width < 768, overflow: "auto" });
   }
   await expect(schedulePanel).toHaveAttribute("tabindex", "0");
   await schedulePanel.press("ArrowRight");
   await expect
     .poll(() => schedulePanel.evaluate((node) => node.scrollLeft))
+    .toBeGreaterThan(0);
+  await expect(matrixPanel).toHaveAttribute("tabindex", "0");
+  await matrixPanel.press("ArrowRight");
+  await expect
+    .poll(() => matrixPanel.evaluate((node) => node.scrollLeft))
     .toBeGreaterThan(0);
   const wide = process.locator("..");
   await expect(wide).toHaveAttribute("tabindex", "0");
