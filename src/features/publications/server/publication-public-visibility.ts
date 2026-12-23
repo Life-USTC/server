@@ -40,7 +40,7 @@ export function publicationSourcePredicates(filters: VisibilityFilters) {
       ? Prisma.sql`p."sourceId" = ANY(${filters.source})`
       : Prisma.sql`true`,
     level: filters.organizationLevel?.length
-      ? Prisma.sql`s."organizationLevel"::text = ANY(${filters.organizationLevel})`
+      ? Prisma.sql`s."organizationLevel" = ANY(${filters.organizationLevel}::"PublicationSourceOrganizationLevel"[])`
       : Prisma.sql`true`,
   };
 }
@@ -56,9 +56,10 @@ export function publicPublicationSqlPredicates(
     Prisma.sql`p."publicationType"${typeCondition}`,
   ];
   if (filters.keyword) {
-    // A literal substring avoids treating user-supplied % and _ as wildcards.
+    // The explicit nonempty check admits the partial covering index.
+    // Free text still treats % and _ as literal characters.
     const match = isNoticeTopic(filters.keyword)
-      ? Prisma.sql`a.topics @> ARRAY[${filters.keyword}]::text[]`
+      ? Prisma.sql`a.topics <> '{}'::text[] AND a.topics @> ARRAY[${filters.keyword}]::text[]`
       : Prisma.sql`strpos(a."keywordText",${filters.keyword})>0`;
     publication.push(Prisma.sql`EXISTS (
       SELECT 1 FROM "PublicationAnalysis" a WHERE a."revisionId"=p."currentRevisionId" AND ${match}

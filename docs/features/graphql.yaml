@@ -236,10 +236,19 @@ requirements:
     - The upload metadata and object remain, and no success audit is written.
 - id: graphql.pagination
   category: validation
-  rule: 'Every GraphQL collection is bounded: Workspace todos, subscriptions, homeworks, schedules, exams and
-    notifications use PageInput, while nested Schedule.teachers, Schedule.teacherParticipations and Exam.examRooms
-    return their own PageInput-backed pages; inputs default to page 1 and pageSize 20, page must be between
-    1 and 100, and pageSize must be between 1 and 100.'
+  expectation:
+    kind: pagination
+    surface: graphql
+    scope: all_collections
+    input_type: PageInput
+    workspace: [todos, subscriptions, homeworks, schedules, exams, notifications]
+    independent_pages: [Schedule.teachers, Schedule.teacherParticipations, Exam.examRooms]
+    defaults: {page: 1, pageSize: 20}
+    inputs: [page, pageSize]
+    integer: true
+    minimum: 1
+    maximum: 100
+    out_of_range: reject
   acceptance:
     given: Owner-scoped workspace data and nested schedule/exam collections.
     when: The HTTP handler executes every core workspace page at default, minimum, maximum and invalid
@@ -250,8 +259,13 @@ requirements:
       at the requested 20 or 100.
 - id: graphql.search-boundary
   category: validation
-  rule: GraphQL search filter strings accept 2-200 characters, matching public catalog REST, Web, and
-    MCP search surfaces.
+  expectation:
+    kind: string_input
+    surface: graphql
+    input: search
+    consistent_with: [rest, web, mcp]
+    min_length: 2
+    max_length: 200
   acceptance:
     given: Search strings sit below, at, and above the2-200-character bounds.
     when: The GraphQL search validator parses them.

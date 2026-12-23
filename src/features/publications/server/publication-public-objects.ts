@@ -11,7 +11,9 @@ import {
 } from "@/lib/storage/r2-revalidation";
 import { publicationDownloadStem } from "./publication-body-render";
 import { publicationDownload } from "./publication-download";
-import { publicationObjectKey } from "./publication-ingestion-service";
+import { isContentAddressedImageReference } from "./publication-image-target";
+import { publicationObjectKey } from "./publication-ingestion-keys";
+import { readPublicationMediaImageReference } from "./publication-media-image-reference";
 import {
   readBodyObject,
   readPublicPublicationDetail,
@@ -25,7 +27,7 @@ import {
 import type { PublicPublicationObject } from "./publication-public-types";
 import { publicPublicationSqlPredicates } from "./publication-public-visibility";
 
-const PUBLICATION_OBJECT_CACHE_HEADERS = {
+export const PUBLICATION_OBJECT_CACHE_HEADERS = {
   // Bytes are immutable, but public eligibility belongs to the current revision.
   // Revalidate in the Worker before returning bytes or an ETag-only response.
   "Cache-Control": "public, no-cache, no-transform",
@@ -66,17 +68,19 @@ async function readPublicationAsset(
   };
 }
 
-async function readPublicObject(input: {
+export async function readPublicObject(input: {
   kind: PublicPublicationObject["kind"];
   sha256: string;
 }): Promise<StorageRow | undefined> {
   const { publication, revision } = publicPublicationSqlPredicates();
+  // Read current visibility even when Hyperdrive query caching is enabled.
   const [record] = await prisma.$queryRaw<StorageRow[]>`
     SELECT o."r2Key", o.size, o."contentType"
     FROM "PublicationObject" o
     WHERE o.kind = ${input.kind}::"PublicationObjectKind"
       AND o.sha256 = ${input.sha256}
       AND o.status = ANY(${[...PUBLIC_OBJECT_STATUSES]}::"PublicationObjectStatus"[])
+      AND NOW() IS NOT NULL
       AND EXISTS (
         SELECT 1 FROM "PublicationObjectLink" link
         JOIN "PublicationRevision" cr ON cr.id = link."revisionId"
@@ -236,25 +240,34 @@ export async function getPublicPublicationObjectResponse(
     ? await bucket.get(record.r2Key, options)
     : await bucket.get(record.r2Key);
   if (!object) return null;
-  if (!hasPublicationStorageMetadata(object, record)) {
+  let etag = object.etag ? normalizeEtag(object.etag) : "";
+  let body = object.body;
+  if (input.kind === "media" && isContentAddressedImageReference(object)) {
+    const image = await readPublicationMediaImageReference(bucket, object, {
+      ...record,
+      sha256: input.sha256,
+    });
+    if (!image) return null;
+    etag = normalizeEtag(image.etag);
+    body = new Response(image.bytes).body ?? undefined;
+  } else if (!hasPublicationStorageMetadata(object, record)) {
     await object.body?.cancel();
     return null;
   }
 
-  const etag = object.etag ? normalizeEtag(object.etag) : undefined;
   if (etag) headers.set("ETag", etag);
-  if (requestMatchesEtag(input.request, etag ?? "")) {
-    await object.body?.cancel();
+  if (requestMatchesEtag(input.request, etag)) {
+    await body?.cancel();
     return new Response(null, { status: 304, headers });
   }
-  if (!object.body) return null;
+  if (!body) return null;
 
   return publicationStorageDownload(
     input,
     record,
-    object.body,
+    body,
     headers,
-    object.size,
+    record.size,
     200,
   );
 }
