@@ -32,6 +32,7 @@ export function shuttlePanel({
   note,
   dateBadge,
   dateType,
+  timetableFeedback,
   empty,
   alternate,
   section,
@@ -147,6 +148,8 @@ export function shuttlePanel({
     return [...results.values()].sort((a, b) => a.rank.localeCompare(b.rank));
   }
   function boardingMenu(fid) {
+    const feedback = timetableFeedback();
+    if (feedback) return feedback;
     const options = departuresAt(fid);
     const choices = options.map((o) => {
       const time = o.depart
@@ -173,6 +176,9 @@ export function shuttlePanel({
   function jumpStop(i) {
     const ride = selectedTrip();
     if (!ride || !ride.route[i]) return;
+    render(setStop(i, ride));
+  }
+  function setStop(i, ride) {
     const sid = ride.route[i],
       k = campusForStop[sid],
       ref = rideStop(ride, i)[1];
@@ -191,7 +197,7 @@ export function shuttlePanel({
       st.stopIdx = null;
       toast("仅标出园区方位，未收录校内三维建筑。");
     }
-    render(ref ? "focus" : "reset");
+    return ref ? "focus" : "reset";
   }
   function recordedTime(ride, index) {
     if (!ride.times[index] && index === ride.end) {
@@ -336,16 +342,7 @@ export function shuttlePanel({
       selectStops(st.from, "from") +
       iBtn("swap", "", "ArrowLeftRight", "交换出发和到达站", "swap") +
       selectStops(st.to, "to") +
-      "</div>" +
-      '<div class="ride-summary"><span>' +
-      esc(dateType()) +
-      " · " +
-      weekText(st.date) +
-      "</span><span>" +
-      (B.dates[st.date]
-        ? "同车可达 " + rows.length + " 班"
-        : "当前快照未覆盖") +
-      "</span></div>";
+      "</div>";
     const boardLink = btn(
       "board-area",
       "all",
@@ -353,6 +350,16 @@ export function shuttlePanel({
       "plain-link journey-link",
     );
     if (back) header += '<div class="return-line">' + back + "</div>";
+    const feedback = timetableFeedback();
+    if (feedback) return header + feedback + boardLink;
+    header +=
+      '<div class="ride-summary"><span>' +
+      esc(dateType()) +
+      " · " +
+      weekText(st.date) +
+      "</span><span>" +
+      (B.dates[st.date] ? `同车可达 ${rows.length} 班` : "当前快照未覆盖") +
+      "</span></div>";
     if (!rows.length) {
       const noDate = !B.dates[st.date],
         same = campusForStop[st.from] === campusForStop[st.to];
@@ -515,6 +522,7 @@ export function shuttlePanel({
     departuresAt,
     boardingMenu,
     jumpStop,
+    setStop,
     busTab,
     getOptions,
     selectedTrip,
