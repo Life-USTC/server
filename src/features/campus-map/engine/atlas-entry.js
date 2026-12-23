@@ -1,6 +1,7 @@
 import { tileFrame } from "@life-ustc/campus-map";
 import { unzlibSync } from "fflate";
 import mapDirectory from "../data/directory.json";
+import { buildingFloors } from "../floors";
 import { calendarGrid } from "./calendarGrid.js";
 import { setContent } from "./content.js";
 import { catalogue, inScope } from "./discover.js";
@@ -86,18 +87,19 @@ export function mountMap(db, records, history, signal) {
   const { relations } = records;
   const listen = (node, name, handler) =>
     node.addEventListener(name, handler, { signal });
-  function decodeBytes(t) {
-    const raw = atob(t),
-      buf = new Uint8Array(raw.length);
-    for (let i = 0; i < raw.length; i++) buf[i] = raw.charCodeAt(i);
-    return unzlibSync(buf);
-  }
-  const lite = !db.models;
+  const { lite } = db;
+  const pendingFloors = new Set();
   const { campuses: C, rooms: R, transit: B, sources: S } = db;
   applyVenues(db, records.reading);
   const base = location.origin;
 
-  const bytes = lite ? null : (k) => decodeBytes(db.models[k]);
+  const bytes = lite
+    ? null
+    : async (id) => {
+        const res = await fetch(`/atlas/models/${id}.bin`, { signal });
+        if (!res.ok) throw new Error(id);
+        return unzlibSync(new Uint8Array(await res.arrayBuffer()));
+      };
   const { aliases, related: articleIndex, news } = applyDirectory(db);
 
   const all = areaOrder.flatMap((k) =>
@@ -2841,11 +2843,31 @@ export function mountMap(db, records, history, signal) {
       mapState.searchPins = searchPins;
     }
     if (st.filter === "class") mapState.wideFilter = new Set(Object.keys(R));
-    mapState.indoor =
-      !!db.indoor[f?.id]?.[st.floor] &&
+    if (
+      R[f?.id]?.floors[st.floor] &&
       st.tab === "places" &&
       !st.story &&
-      !st.query;
+      !st.query
+    ) {
+      const building = view.world.byId.get(f.id);
+      if (building.indoor) mapState.indoor = true;
+      else if (!pendingFloors.has(f.id)) {
+        pendingFloors.add(f.id);
+        buildingFloors(f.id)
+          .then(
+            (plans) => {
+              if (signal.aborted) return;
+              building.indoor = plans;
+              if (st.selected === f.id) render("keep", true);
+            },
+            () => {
+              if (!signal.aborted && st.selected === f.id)
+                toast("楼层图加载失败");
+            },
+          )
+          .finally(() => pendingFloors.delete(f.id));
+      }
+    }
     mapState.floor =
       st.room && !R[st.selected]
         ? ""
@@ -2941,9 +2963,13 @@ export function mountMap(db, records, history, signal) {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1200);
   }
-  function downloadModel(k) {
-    if (!lite && areaOrder.includes(k))
-      saveFile(bytes(k), k + ".glb", "model/gltf-binary");
+  async function downloadModel(k) {
+    if (lite || !areaOrder.includes(k)) return;
+    try {
+      saveFile(await bytes(k), k + ".glb", "model/gltf-binary");
+    } catch {
+      if (!signal.aborted) toast("模型下载失败");
+    }
   }
   function downloadMap() {
     const packet = {
