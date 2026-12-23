@@ -199,7 +199,7 @@ export class Viewer {
         "</div>",
     );
   }
-  async show(state, ride, action = "keep") {
+  show(state, ride, action = "keep") {
     this.clearPreview?.();
     clearTimeout(this.snapTimer);
     this.zoomOrigin = null;
@@ -367,34 +367,33 @@ export class Viewer {
         modeChange)
     )
       this.focus(action === "initial");
-    if (mode === "3d") {
-      if (!this.modelFn) {
-        this.fallback();
-        return;
-      }
-      try {
-        if (!this.gpu) {
-          const { CampusRenderer } = await import("@life-ustc/campus-map/gpu");
-          if (this.destroyed || this.mode !== mode) return;
-          this.gpu ??= new CampusRenderer(this.gl, () => {
-            if (!this.destroyed) this.fallback();
-          });
-        }
-        this.gpu.setShuttles(
-          this.layers.service ? this.shuttles : [],
-          this.world.byId,
-        );
-        this.syncSelection();
-      } catch (e) {
-        console.warn("3D unavailable", e.message);
-        this.frame.classList.remove("loading");
-        this.fallback();
-        return;
-      }
-    } else this.frame.classList.remove("loading");
+    if (mode === "3d" && !this.modelFn) return this.fallback();
+    if (mode === "3d" && this.gpu) this.syncSelection();
     this.request();
   }
+  async startRenderer() {
+    if (this.starting) return;
+    this.starting = true;
+    try {
+      const { CampusRenderer } = await import("@life-ustc/campus-map/gpu");
+      if (this.destroyed || this.mode !== "3d") return;
+      this.gpu = new CampusRenderer(this.gl, () => {
+        if (!this.destroyed) this.fallback();
+      });
+      this.syncSelection();
+      this.request();
+    } catch (error) {
+      console.warn("3D unavailable", error.message);
+      if (!this.destroyed) this.fallback();
+    } finally {
+      this.starting = false;
+    }
+  }
   syncSelection() {
+    this.gpu.setShuttles(
+      this.layers.service ? this.shuttles : [],
+      this.world.byId,
+    );
     if (this.f && !this.site.loaded) return;
     this.gpu.setSelected(
       this.f,
@@ -1022,25 +1021,35 @@ export class Viewer {
       if ($("#ride-layer").innerHTML !== output)
         setContent($("#ride-layer"), output);
     }
-    if (this.mode === "3d" && this.gpu) {
+    // At city scale a campus spans just a few dozen pixels.
+    const overview =
+      (v.zoom < 0.12 || visible.length === this.world.sites.length) &&
+      !this.deck;
+    if (this.mode === "3d" && !overview && visible.length && !this.gpu)
+      this.startRenderer();
+    let flat = this.mode === "2d" || overview || !this.gpu;
+    if (!flat) {
       for (const site of visible) {
         if (!moving || this.deck || this.layers.candidates)
           this.loadVisible(site);
         else this.loadTile(site);
       }
+      flat = !visible.some((site) => site.loaded || site.tile);
     }
+    this.gl.hidden = flat;
+    this.paper.hidden = !flat;
     const cached =
       moving &&
       !this.deck &&
       !this.layers.candidates &&
-      (this.mode === "2d" || visible.every((s) => s.tile));
+      (flat || visible.every((s) => s.tile));
     if (this.motion.hidden === cached) {
       this.motion.hidden = !cached;
       this.frame.classList.toggle("motion-render", cached);
     }
     const detail =
       cached &&
-      this.mode === "3d" &&
+      !flat &&
       this.detail &&
       this.detail.selection === this.gpu?.focusId &&
       this.detail.w === v.w &&
@@ -1068,7 +1077,7 @@ export class Viewer {
       this,
       surface?.getContext("2d") || this.context.c,
     );
-    if (this.mode === "2d") {
+    if (flat) {
       const ctx = cached ? surface.getContext("2d") : this.ctx;
       if (!cached) ctx.clearRect(0, 0, v.w, v.h);
       for (const site of visible) this.drawPaper(site, ctx);
@@ -2079,7 +2088,7 @@ export class Viewer {
         }
       }
     }
-    if (this.mode === "3d" && this.gpu) {
+    if (!this.gl.hidden && this.gpu) {
       const id = this.gpu.pick(x, y);
       if (id) return this.world.byId.get(id)?.anonymous ? null : id;
       if (this.v.zoom > 0.17) {
