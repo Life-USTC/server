@@ -142,5 +142,12 @@ export function buildSidebarNavigation(
     ].includes(pathname)
   )
     breadcrumbs.push({ href: pathname, label: copy.shell.inboxLabel });
+  if (pathname === "/campus/map")
+    breadcrumbs.splice(
+      0,
+      breadcrumbs.length,
+      { href: "/campus", label: labels.directory },
+      { href: pathname, label: copy.nav.campusMap },
+    );
   return { primary, sidebar, activeArea, breadcrumbs, peers, local };
 }

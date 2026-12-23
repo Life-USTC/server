@@ -1,0 +1,100 @@
+import { expect, test } from "@playwright/test";
+
+test("adjacent room polygons select and highlight their own classroom", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  await page.route("**/campus/map/lessons?**", (route) => {
+    requests.push(
+      new URL(route.request().url()).searchParams.get("building") ?? "",
+    );
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto("/campus/map/lite?room=3A103");
+  const activeFloor = page.locator('#room-layer [data-level="1"]');
+  await expect(activeFloor).toHaveAttribute("aria-hidden", "false");
+  await expect(activeFloor.locator(".current")).toHaveAttribute(
+    "data-v",
+    "3A103",
+  );
+  await expect(page.locator(".room-agenda")).toContainText("当天无已公布课程");
+
+  for (const code of ["3A102", "3A103", "3A104"]) {
+    await activeFloor.locator(`.room-shape[data-v="${code}"] polygon`).click();
+    await expect(activeFloor.locator(".current")).toHaveAttribute(
+      "data-v",
+      code,
+    );
+    await expect(page.locator("#floor-view header strong")).toHaveText(
+      `${code} · 1F`,
+    );
+    await expect(page).toHaveURL(new RegExp(`[?&]room=${code}(?:&|$)`));
+  }
+  expect(requests).toEqual(["w260224955"]);
+});
+
+test("a classroom without a floor plan shows course errors and can retry", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  await page.route("**/campus/map/lessons?**", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    requests.push(params.toString());
+    if (requests.length === 1) {
+      await route.fulfill({ status: 503 });
+      return;
+    }
+    const rows =
+      params.get("building") === "w1553426846"
+        ? [
+            [
+              "Catalog-A",
+              "08:00",
+              "09:35",
+              "太湖路课程",
+              "01",
+              23,
+              1,
+              "TH-A101",
+            ],
+            ["TH-A102", "08:00", "09:35", "隔壁课程", "02", 24, 2, "TH-A102"],
+          ]
+        : [["MS308", "10:00", "11:35", "数学课程", "03", 25, 3, "数院308"]];
+    await route.fulfill({ json: rows });
+  });
+
+  await page.goto("/campus/map/lite?room=TH-A101&date=2026-12-23");
+  const agenda = page.locator("#content .room-agenda");
+  await expect(agenda.getByRole("status")).toHaveText("课程加载失败");
+  await agenda.getByRole("button", { name: "重试" }).click();
+  await expect(
+    agenda.getByRole("link", { name: "太湖路课程" }),
+  ).toHaveAttribute("href", /\/catalog\/sections\/23$/);
+  await expect(agenda.getByText("隔壁课程")).toHaveCount(0);
+  await expect(page.locator("#floor-view")).toHaveCount(0);
+
+  await page.goto(
+    "/campus/map/lite?room=MS308&date=2026-12-23&panel=place&section=courses",
+  );
+  await expect(
+    page.getByRole("dialog").getByRole("link", { name: "数学课程" }),
+  ).toBeVisible();
+  await expect(page.locator("#floor-view")).toHaveCount(0);
+  expect(requests).toEqual([
+    "date=2026-12-23&building=w1553426846",
+    "date=2026-12-23&building=w1553426846",
+    "date=2026-12-23&building=w298766164",
+  ]);
+});
+
+test("public lessons require a known classroom building", async ({
+  request,
+}) => {
+  const endpoint = "/campus/map/lessons?date=2026-12-23";
+  expect((await request.get(endpoint)).status()).toBe(400);
+  expect((await request.get(`${endpoint}&building=w0`)).status()).toBe(400);
+  expect((await request.get(`${endpoint}&building=w298766164`)).ok()).toBe(
+    true,
+  );
+});
