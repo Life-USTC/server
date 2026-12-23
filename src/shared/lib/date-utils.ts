@@ -2,10 +2,9 @@ import type { Dayjs } from "dayjs";
 import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
 
 // The campus week starts on Sunday, independent of the display locale.
-export const getWeekStart = (date: Dayjs) => {
-  const day = date.startOf("day");
-  return day.subtract(day.day(), "day");
-};
+export const sundayOfWeek = (day: Dayjs) => day.subtract(day.day(), "day");
+
+export const getWeekStart = (date: Dayjs) => sundayOfWeek(date.startOf("day"));
 
 export const getWeekRange = (date: Dayjs) => {
   const start = getWeekStart(date);
