@@ -188,8 +188,8 @@ export function mountMap(db, records, history, signal) {
   };
   let syncing = true,
     replaceNext = false,
-    stackLevel = 0,
-    selectionRevision = 0;
+    stackLevel = 0;
+  let timetableStatus = "loading";
   const noticesOf = (id) => visibleNotices(st.date, st.time, id);
   const current = () => facets.get(st.selected);
   function syncSearch() {
@@ -247,6 +247,15 @@ export function mountMap(db, records, history, signal) {
       "<span>" +
       body +
       "</span></div>"
+    );
+  }
+  function timetableFeedback() {
+    if (timetableStatus === "ready") return "";
+    if (timetableStatus === "loading")
+      return `<div role="status">${note("正在加载校车时刻表…", "BusFront")}</div>`;
+    return (
+      `<div role="status">${note("校车时刻表加载失败", "TriangleAlert")}</div>` +
+      btn("retry-timetable", "", "重试加载校车时刻表", "inline-action")
     );
   }
   function dateBadge() {
@@ -652,18 +661,20 @@ export function mountMap(db, records, history, signal) {
       select("all", "全部") +
       list.map((k) => select(k, shortName[k])).join("") +
       "</div>";
-    if (!B.dates[st.date])
+    const feedback = timetableFeedback();
+    if (feedback) return header + feedback;
+    if (!B.dates[st.date]) {
+      const dates = Object.keys(B.dates).sort();
       return (
         header +
         empty(
           "当前快照无此日期",
-          "校车日期覆盖 " +
-            Object.keys(B.dates).sort()[0] +
-            " 至 " +
-            Object.keys(B.dates).sort().at(-1) +
-            "。请更改日期或查看平台时刻表。",
+          dates.length
+            ? `校车日期覆盖 ${dates[0]} 至 ${dates.at(-1)}。请更改日期或查看平台时刻表。`
+            : "当前快照没有已公布的日期。",
         )
       );
+    }
     if (!refs.length)
       return (
         header + empty("当天时刻表未列该校区", "可切换日期，或查看全部校区。")
@@ -1113,14 +1124,15 @@ export function mountMap(db, records, history, signal) {
     const help =
       fl !== "bus"
         ? ""
-        : !B.dates[st.date]
-          ? note("当前日期尚未收录。请切换日期或查校方时刻表。", "BusFront")
-          : extra.length
-            ? note(
-                "按当日班次显示站台、建筑和门区。只知道校区或文字方位时保留文字说明。",
-                "BusFront",
-              )
-            : note("当日已发布的班车表没有本站。", "BusFront");
+        : timetableFeedback() ||
+          (!B.dates[st.date]
+            ? note("当前日期尚未收录。请切换日期或查校方时刻表。", "BusFront")
+            : extra.length
+              ? note(
+                  "按当日班次显示站台、建筑和门区。只知道校区或文字方位时保留文字说明。",
+                  "BusFront",
+                )
+              : note("当日已发布的班车表没有本站。", "BusFront"));
     const nearby =
       fl === "bus"
         ? []
@@ -1240,6 +1252,7 @@ export function mountMap(db, records, history, signal) {
     departuresAt,
     boardingMenu,
     jumpStop,
+    setStop,
     busTab,
     getOptions,
     selectedTrip,
@@ -1263,6 +1276,7 @@ export function mountMap(db, records, history, signal) {
     note,
     dateBadge,
     dateType,
+    timetableFeedback,
     empty,
     alternate,
     section,
@@ -1281,6 +1295,19 @@ export function mountMap(db, records, history, signal) {
     );
     if (!$("#modal").open) $("#modal").showModal();
     $("#modal-inner .modal-content").scrollTop = 0;
+  }
+  function scheduleModal() {
+    modal("校车时刻表", busTab());
+    $("#modal .modal-content").dataset.timetablePanel = "";
+  }
+  function refreshScheduleModal() {
+    const panel = $("#modal[open] [data-timetable-panel]");
+    if (st.tab !== "bus" || !panel) return;
+    const active = document.activeElement;
+    const control = panel.contains(active) ? active.id : "";
+    setContent(panel, busTab());
+    if (control)
+      panel.querySelector("#" + control)?.focus({ preventScroll: true });
   }
   function leavePage() {
     if (syncing || !location.pathname.startsWith("/campus/map")) return;
@@ -1799,6 +1826,9 @@ export function mountMap(db, records, history, signal) {
     const title = r
       ? r.route.map((k) => routeLabel(k, r.table)).join(" → ")
       : stopName(st.from) + " → " + stopName(st.to);
+    const header = slimHead(title, "", "BusFront");
+    const feedback = timetableFeedback();
+    if (feedback) return header + feedback;
     const stop = r && st.stopIdx != null;
     const options = r && !stop ? departuresAt(rideStop(r, r.start)[1]) : [];
     const routes = options
@@ -1844,7 +1874,7 @@ export function mountMap(db, records, history, signal) {
           .join("")
       : "";
     return (
-      slimHead(title, "", "BusFront") +
+      header +
       (r
         ? '<div class="inside-list">' +
           stations +
@@ -1853,7 +1883,13 @@ export function mountMap(db, records, history, signal) {
           '发车</h4><div class="mini-rooms">' +
           times +
           "</div>"
-        : smallNote(rows.length ? "今日班次已结束" : "当天无直达班车")) +
+        : smallNote(
+            !B.dates[st.date]
+              ? "当前快照无此日期"
+              : rows.length
+                ? "今日班次已结束"
+                : "当天无直达班车",
+          )) +
       (routes ? '<div class="board-routes">' + routes + "</div>" : "") +
       (stop ? chipAction("trip-map", "", "ArrowLeft", "返回线路") : "") +
       (!rows.length ? alternate() : "")
@@ -2367,7 +2403,9 @@ export function mountMap(db, records, history, signal) {
     if (st.filter === "class") return buildingList();
     if (st.filter !== "all") {
       if (st.filter === "bus")
-        return panoramic() ? directory.catalog() : explore();
+        return panoramic()
+          ? timetableFeedback() + directory.catalog()
+          : explore();
       const g = directory.groups(),
         meals = st.filter === "food" ? mealPanel(inScope(st.scope)) : "";
       return (
@@ -2424,6 +2462,7 @@ export function mountMap(db, records, history, signal) {
       ![
         "venue-tab",
         "retry-lessons",
+        "retry-timetable",
         "enlarged-floor",
         "floor",
         "level",
@@ -2551,7 +2590,10 @@ export function mountMap(db, records, history, signal) {
         openVenue("news");
         break;
       case "bus-details":
-        modal("校车时刻表", busTab());
+        scheduleModal();
+        break;
+      case "retry-timetable":
+        if (timetableStatus === "error") void loadTransit(true);
         break;
       default:
         return false;
@@ -2573,16 +2615,18 @@ export function mountMap(db, records, history, signal) {
     signal,
     current,
   });
-  function render(action = "keep", keepScroll = false) {
+  function render(action = "keep", keepScroll = false, writeAddress = true) {
     if (!st.selected || st.tab !== "places") returnView = null;
     st.mode = st.preferred;
     const list = $("#content"),
       scroll = list.scrollTop;
     const atlas = $("#atlas");
+    const rows = st.tab === "bus" ? getOptions() : [];
+    const r = st.tab === "bus" ? selectedTrip(rows) : null;
     atlas.dataset.tab = st.tab;
     atlas.dataset.picked =
       st.selected || st.tab === "bus" || st.story ? "yes" : "no";
-    atlas.dataset.stop = st.tab === "bus" && st.stopIdx != null ? "yes" : "no";
+    atlas.dataset.stop = r && st.stopIdx != null ? "yes" : "no";
     atlas.dataset.room = st.room || "";
 
     const found =
@@ -2713,16 +2757,15 @@ export function mountMap(db, records, history, signal) {
         .join(""),
     );
     updateFold(atlas.classList.contains("folded"));
-    const rows = st.tab === "bus" ? getOptions() : [];
-    const r = st.tab === "bus" ? selectedTrip(rows) : null;
-
     const f = current();
     if (searchPins || found?.board) {
       const fit = searchPins
         ? "查看 " + searchPins.length + " 处位置"
         : areaOrder.includes(pinScope)
           ? "仅看校区"
-          : "未标站台";
+          : timetableStatus === "ready"
+            ? "未标站台"
+            : "查看校区范围";
       setContent(
         $("#ranges"),
         btn("map", "fit", icon("Scan", 14) + fit, "range chosen") +
@@ -2864,12 +2907,12 @@ export function mountMap(db, records, history, signal) {
       action,
     );
     updateCutaway(f);
-    syncAddress(r);
+    if (writeAddress) syncAddress(r);
   }
   function selectTab(key) {
     if (key === "bus") {
       if (st.tab === "bus") {
-        modal("校车时刻表", busTab());
+        scheduleModal();
         return;
       }
       const f = current();
@@ -3224,7 +3267,7 @@ export function mountMap(db, records, history, signal) {
         break;
       case "swap":
         openTransit(st.to, st.from);
-        if (el?.closest("#modal")) modal("校车时刻表", busTab());
+        if (el?.closest("#modal")) refreshScheduleModal();
         break;
       case "bus-location": {
         const r = selectedTrip();
@@ -3460,7 +3503,7 @@ export function mountMap(db, records, history, signal) {
     } else if (el.id === "from" || el.id === "to") {
       st[el.id] = Number(el.value);
       openTransit(st.from, st.to);
-      if ($("#modal").open) modal("校车时刻表", busTab());
+      refreshScheduleModal();
     }
   });
   const handle = $("#handle");
@@ -3537,7 +3580,6 @@ export function mountMap(db, records, history, signal) {
         replaceNext = false;
         return;
       }
-      selectionRevision++;
       const dest = new URL(location.href);
       if (
         dest.pathname.startsWith("/campus/map") &&
@@ -3633,12 +3675,7 @@ export function mountMap(db, records, history, signal) {
       st.rideKey = p.get("trip") || "";
       const requestedStop = p.get("stop");
       if (/^\d+$/.test(requestedStop || "")) st.stopIdx = +requestedStop;
-      const trip = selectedTrip();
-      if (trip && st.stopIdx != null && st.stopIdx < trip.route.length) {
-        jumpStop(st.stopIdx);
-        return;
-      }
-      render("initial");
+      render(restoreTransitStop() || "initial");
       return;
     }
     if (p.get("tab") === "news") {
@@ -3681,7 +3718,7 @@ export function mountMap(db, records, history, signal) {
     else if (entry?.mapView && entry.atlas === p.toString())
       view.restore(entry.mapView.camera);
     const panel = p.get("panel");
-    if (panel === "schedule" && st.tab === "bus") modal("校车时刻表", busTab());
+    if (panel === "schedule" && st.tab === "bus") scheduleModal();
     if (panel === "place" && current() && st.tab === "places")
       openVenue(p.get("section") || "");
     const key = mapParameters(
@@ -3701,31 +3738,40 @@ export function mountMap(db, records, history, signal) {
     if (location.href !== previousAddress) start();
   });
   start();
-  async function loadTransit() {
-    const revision = selectionRevision;
-    const timetable = await fetchTimetable(signal);
-    if (signal.aborted) return;
-    Object.assign(B, timetable);
+  function restoreTransitStop() {
+    if (timetableStatus !== "ready" || st.tab !== "bus" || st.stopIdx == null)
+      return;
+    const trip = selectedTrip();
     if (
-      revision === selectionRevision &&
-      st.tab === "bus" &&
-      st.stopIdx != null
-    ) {
-      const trip = selectedTrip();
-      if (trip && st.stopIdx < trip.route.length) {
-        replaceNext = true;
-        jumpStop(st.stopIdx);
-        return;
-      } else {
-        st.stopIdx = null;
-        replaceNext = true;
-      }
-    }
-    render("keep", true);
+      trip &&
+      (!st.rideKey || trip.key === st.rideKey) &&
+      trip.route[st.stopIdx]
+    )
+      return setStop(st.stopIdx, trip);
+    st.stopIdx = null;
   }
-  loadTransit().catch((error) => {
-    if (!signal.aborted) console.warn(error);
-  });
+  function refreshTimetable(action = "keep") {
+    // A timetable update can resolve the current URL's stop without creating a navigation entry.
+    render(action, true, false);
+    refreshScheduleModal();
+  }
+  async function loadTransit(retry = false) {
+    if (retry) {
+      timetableStatus = "loading";
+      refreshTimetable();
+    }
+    try {
+      const timetable = await fetchTimetable(signal);
+      if (signal.aborted) return;
+      Object.assign(B, timetable);
+      timetableStatus = "ready";
+    } catch {
+      if (signal.aborted) return;
+      timetableStatus = "error";
+    }
+    refreshTimetable(restoreTransitStop());
+  }
+  void loadTransit();
 
   return () => {
     view.destroyed = true;
