@@ -175,78 +175,32 @@ requirements:
     when: The page size is within or outside its bounds.
     then:
     - Valid sizes are echoed and invalid sizes return 400.
-- id: schedule.workspace-rest-weekday-bound
+- id: schedule.workspace-list-input-bounds
   category: validation
   applies_to:
   - my-schedule
   expectation:
-    kind: numeric_input
-    surface: rest
-    operation: GET /api/workspace/schedules
-    input: weekday
-    minimum: 1
-    maximum: 7
-    integer: true
-    optional: true
+    kind: numeric_inputs
+    operations:
+      rest: GET /api/workspace/schedules
+      mcp: workspace_schedule_list
+    inputs:
+      weekday:
+        minimum: 1
+        maximum: 7
+        integer: true
+        optional: true
+      limit:
+        minimum: 1
+        maximum: 300
+        default: 150
+        integer: true
   acceptance:
-    given: An authenticated caller lists personal schedules.
-    when: The weekday filter is omitted, at either boundary, fractional, or outside its interval.
+    given: An authenticated caller lists personal schedules through REST or MCP.
+    when: Weekday and limit inputs are omitted, at their boundaries, fractional, or outside their intervals.
     then:
-    - Omission leaves weekdays unfiltered; 1 and 7 pass, while fractional, zero, and values above 7 are rejected before reading.
-- id: schedule.workspace-rest-limit-bound
-  category: validation
-  applies_to:
-  - my-schedule
-  expectation:
-    kind: numeric_input
-    surface: rest
-    operation: GET /api/workspace/schedules
-    input: limit
-    minimum: 1
-    maximum: 300
-    default: 150
-    integer: true
-  acceptance:
-    given: An authenticated caller lists personal schedules.
-    when: The limit is omitted, at either boundary, fractional, or outside its interval.
-    then:
-    - Omission uses 150; 1 and 300 pass, while fractional, zero, and values above 300 are rejected before reading.
-- id: schedule.workspace-mcp-weekday-bound
-  category: validation
-  applies_to:
-  - my-schedule
-  expectation:
-    kind: numeric_input
-    surface: mcp
-    operation: workspace_schedule_list
-    input: weekday
-    minimum: 1
-    maximum: 7
-    integer: true
-    optional: true
-  acceptance:
-    given: An authenticated caller lists personal schedules.
-    when: The weekday filter is omitted, at either boundary, fractional, or outside its interval.
-    then:
-    - Omission leaves weekdays unfiltered; 1 and 7 pass, while fractional, zero, and values above 7 are rejected before reading.
-- id: schedule.workspace-mcp-limit-bound
-  category: validation
-  applies_to:
-  - my-schedule
-  expectation:
-    kind: numeric_input
-    surface: mcp
-    operation: workspace_schedule_list
-    input: limit
-    minimum: 1
-    maximum: 300
-    default: 150
-    integer: true
-  acceptance:
-    given: An authenticated caller lists personal schedules.
-    when: The limit is omitted, at either boundary, fractional, or outside its interval.
-    then:
-    - Omission uses 150; 1 and 300 pass, while fractional, zero, and values above 300 are rejected before reading.
+    - Omitted weekday leaves results unfiltered and omitted limit uses 150.
+    - Weekdays 1 and 7 and limits 1 and 300 pass; fractional or out-of-range values are rejected before reading.
 - id: schedule.graphql-teacher-participation-output
   category: behavior
   rule: Authorized workspace GraphQL schedules expose teacher identities and independent participation
@@ -282,8 +236,7 @@ capabilities:
           Shanghai calendar dates across REST, GraphQL and MCP.
         - Use /api/catalog/schedules for public schedule queries without personal subscription scope.
         requirement_refs:
-        - schedule.workspace-rest-weekday-bound
-        - schedule.workspace-rest-limit-bound
+        - schedule.workspace-list-input-bounds
     graphql:
       fields:
       - parent: Workspace
@@ -306,8 +259,7 @@ capabilities:
           section.code, room, teachers[], and scheduleGroup.
         - Omit semesterId for all subscribed terms or specify one current or past term.
         requirement_refs:
-        - schedule.workspace-mcp-weekday-bound
-        - schedule.workspace-mcp-limit-bound
+        - schedule.workspace-list-input-bounds
     presentation:
       kind: fields
       views:

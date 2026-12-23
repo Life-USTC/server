@@ -268,13 +268,14 @@ requirements:
       page: 1
       pageSize: 20
     legacy_input: limit
-    legacy_default: 100
-    legacy_response_shape: array
+    legacy_fields: [counts, todos]
     mutually_exclusive: true
     mixed_mode_status: 400
     paginated_data: filtered_todos
     pagination_metadata: complete
     global_counts_path: meta.counts
+  requirement_refs:
+  - todo.rest-list-limit
   acceptance:
     given: An owner has 205 pending todos and completed history, and another owner has a private todo.
     when: Session and scoped OAuth readers exhaust pages, request legacy limits and submit mixed or invalid inputs.
@@ -291,8 +292,8 @@ requirements:
       input: items
     - operation: todosDelete
       input: ids
-    minimum: 1
-    maximum: 100
+    min_items: 1
+    max_items: 100
   acceptance:
     given: A caller submits either GraphQL batch mutation.
     when: The input contains 1, 100, zero, or more than 100 IDs.
@@ -751,7 +752,6 @@ capabilities:
         required_scopes:
         - workspace.todo:write
         rest_equivalent: PATCH /api/workspace/todos/batch
-        mcp_equivalent: workspace_todo_update
         requirement_refs:
         - todo.graphql-batch-input-bounds
         - graphql.batch-unique-ids
@@ -763,7 +763,6 @@ capabilities:
         required_scopes:
         - workspace.todo:write
         rest_equivalent: DELETE /api/workspace/todos/batch
-        mcp_equivalent: workspace_todo_delete
         requirement_refs:
         - todo.graphql-batch-input-bounds
         - graphql.batch-unique-ids
