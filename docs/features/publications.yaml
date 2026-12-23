@@ -281,6 +281,9 @@ requirements:
     when: Open both detail pages in desktop and mobile browsers.
     then:
     - Body blocks preserve source order; image metadata and captions render as plain text without active HTML.
+    - A publication whose only body image is displayed as its cover shows that image once without an
+      empty-body message. A gallery retains its opening cover and remaining inline images. A genuinely
+      empty publication and a metadata-only WeChat publication retain their existing messages.
     - Wide tables scroll within the article on desktop and mobile. Empty synthetic headers are removed,
       bold heading rows become column headers when their cells do not span following rows, and schedule cells
       retain complete clock ranges. An inferred heading row with a rowspan stays with the rows it spans so that

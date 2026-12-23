@@ -94,9 +94,11 @@ const articleInformation = $derived(
   {/snippet}
 
     <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
-      {#key publication}
-        <PublicationBody html={publication.renderedBodyHtml} inlineImageUrls={publication.inlineImageUrls} emptyLabel={publication.wechatMetadata && revision.sourcePageUrl ? copy.wechatMetadata : copy.noBody} {copy} />
-      {/key}
+      {#if !publication.cover || publication.wechatMetadata || publication.renderedBodyHtml.trim()}
+        {#key publication}
+          <PublicationBody html={publication.renderedBodyHtml} inlineImageUrls={publication.inlineImageUrls} emptyLabel={publication.wechatMetadata && revision.sourcePageUrl ? copy.wechatMetadata : copy.noBody} {copy} />
+        {/key}
+      {/if}
     {#if revision.sourcePageUrl}
       <footer class="flex flex-wrap items-center gap-x-5 gap-y-1 border-t pt-3">
         <Button href={revision.sourcePageUrl}

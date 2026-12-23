@@ -2940,6 +2940,146 @@ test("keep whole article titles for unnamed downloads across the reader and save
   }
 });
 
+test("show a cover-only publication without an empty-body message", async ({
+  page,
+  request,
+}) => {
+  const run = randomUUID();
+  const host = "article-photos.example";
+  const origin = `https://${host}/${run}`;
+  const photographs = ["statue", "plaque"].map((name) => {
+    const url = `${origin}/${name}.png`;
+    const hash = digest(url);
+    return { url, hash, path: `/api/publications/images/${hash}` };
+  });
+  const titles = ["校园塑像", "校园图集", "无正文记录"];
+  const documents = [1, 2].map((count) => {
+    const markdown = photographs
+      .slice(0, count)
+      .map(({ path }) => `![](${path})`)
+      .join("\n\n");
+    return { markdown, sha256: digest(markdown) };
+  });
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNY5KIAAAKSAQdM4segAAAAAElFTkSuQmCC",
+    "base64",
+  );
+  const headers = {
+    "X-Publication-Ingestion-Secret": "local-publication-workflow",
+  };
+  const observedAt = "2026-12-01";
+  const batch = await request.post("/api/ingestion/publications/batches", {
+    headers,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: run,
+      batchId: run,
+      observedAt,
+      sources: [{ id: run, name: "校园图片", allowedHosts: [host] }],
+      items: titles.map((title, index) => {
+        const document = documents[index];
+        return {
+          sourceId: run,
+          canonicalUrl: `${origin}/${index}`,
+          sourcePageUrl: `${origin}/${index}`,
+          title,
+          publicationType: "news",
+          observedAt,
+          revisionHash: digest(`${run}/${index}`),
+          imageSources: Object.fromEntries(
+            photographs
+              .slice(0, index === 1 ? 2 : 1)
+              .map(({ hash, url }) => [hash, url]),
+          ),
+          objects: document
+            ? [
+                {
+                  kind: "body_markdown",
+                  contentType: "text/markdown",
+                  sha256: document.sha256,
+                  size: Buffer.byteLength(document.markdown),
+                },
+              ]
+            : [],
+        };
+      }),
+    },
+  });
+  await expect(batch).toBeOK();
+  const { results } = await batch.json();
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers,
+    data: {
+      batchId: run,
+      objects: documents.map(({ sha256 }) => ({
+        kind: "body_markdown",
+        sha256,
+      })),
+    },
+  });
+  await expect(plan).toBeOK();
+  for (const entry of (await plan.json()).objects) {
+    await expect(
+      await request.put(entry.uploadUrl, {
+        headers: { ...headers, ...entry.requiredHeaders },
+        data: documents.find(({ sha256 }) => sha256 === entry.sha256)?.markdown,
+      }),
+    ).toBeOK();
+  }
+  for (const { hash } of photographs) {
+    await expect(
+      await request.put(`/api/ingestion/publications/images/${hash}`, {
+        headers: {
+          ...headers,
+          "Content-Type": "image/png",
+          "Content-Length": String(png.length),
+          "X-Content-SHA256": digest(png),
+        },
+        data: png,
+      }),
+    ).toBeOK();
+  }
+
+  const emptyBody = page.getByText(
+    /^(暂无正文。|No body text is available\.)$/,
+  );
+  const images = page.locator('img[src^="/api/publications/images/"]');
+  for (const [index, title] of titles.entries()) {
+    const { publicationId } = results[index];
+    const detail = await request.get(`/api/publications/${publicationId}`);
+    await expect(detail).toBeOK();
+    const document = documents[index];
+    const { renderedBodyHtml, revision } = await detail.json();
+    expect(revision.bodyMarkdown).toBe(document?.markdown ?? null);
+    expect((renderedBodyHtml.match(/<img\b/g) ?? []).length).toBe(
+      document ? index + 1 : 0,
+    );
+
+    await page.goto(`/news/${publicationId}`);
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    if (document) {
+      await expect(emptyBody).toBeHidden();
+      await expect(images).toHaveCount(index + 1);
+      const cover = page.locator(`a[href="${photographs[0].path}"]`);
+      await expect(cover.getByRole("img", { name: title })).toHaveJSProperty(
+        "naturalWidth",
+        1,
+      );
+      await expect(page.locator(".publication-body img")).toHaveCount(index);
+      if (index === 1) {
+        await expect(page.locator(".publication-body img")).toHaveAttribute(
+          "src",
+          photographs[1].path,
+        );
+      }
+    } else {
+      await expect(emptyBody).toBeVisible();
+      await expect(images).toHaveCount(0);
+    }
+  }
+});
+
 test("name an unlabeled table image link during failure and retry", async ({
   page,
   request,
