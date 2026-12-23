@@ -157,6 +157,12 @@ For a large fixed read or a write that returns rows, put one statement in
 or transaction that owns the request's RLS context. Check nullability at outer
 joins and aggregates. Keep dynamic predicates in reviewed Prisma fragments.
 
+Keep `NOW() IS NOT NULL` on the device approval, decision and grant reads.
+Those reads need fresh authorization state. The stable function keeps them
+out of [Hyperdrive's query cache](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/).
+The [query plan checks](docs/test-runtime.md#postgresql-query-plans) verify
+the fixed embedding limit against the worker's batch size.
+
 For direct adapter reads, pass a generated query and its parameter metadata
 to `typedStatement`. Verify the decoded shape of JSON results. Use
 `prismaStatement` only for Prisma SQL with integer and text parameters.

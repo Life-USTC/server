@@ -220,8 +220,17 @@ jobs:
                 --set=maintenance_password=maintenance-runtime-test-password \
                 --file=prisma/roles/production-runtime-bootstrap.sql
               ALLOW_DATABASE_SEED=true DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" sh prisma/seed.sh
+
               if [[ "$shard" == 1 ]]; then
-                SQL_MAX_BLOCKS=128 bun --no-env-file scripts/check-query-plans.ts
+                # Keep plan data independent of the selected Playwright case.
+                (
+                  plans=life_ustc_test_plans
+                  createdb --maintenance-db="$admin/life_ustc_test" --template="$database" "$plans"
+                  trap 'dropdb --maintenance-db="$admin/life_ustc_test" "$plans"' EXIT
+                  psql "$admin/$plans" -Xq -v ON_ERROR_STOP=1 -f scripts/seed-query-plans.sql
+                  DATABASE_URL="${DATABASE_URL%/*}/$plans" SQL_MAX_BLOCKS=512 \
+                    bun --no-env-file scripts/check-query-plans.ts --full-pages
+                )
               fi
 
               reports="$RUNNER_TEMP/playwright-reports/$shard"

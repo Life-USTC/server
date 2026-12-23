@@ -138,15 +138,28 @@ mutation can be rolled back.
 
 ## PostgreSQL query plans
 
-After preparing the clients and seeding the disposable database, use the
-restricted application `DATABASE_URL` and run
-`SQL_MAX_BLOCKS=128 bun --no-env-file scripts/check-query-plans.ts`.
-CI runs this once on shard 1. The block ceiling applies per query to the
-small seed, which has sections but no publications. The publication checks
-verify page limits even when empty. For a nonempty archive, run the
-`publication-images.api.spec.ts` case matching `complete a partial JPEG` first.
+Run `bun --no-env-file scripts/check-query-plans.ts` with the restricted
+application `DATABASE_URL` to measure a test snapshot. Compare the same
+data before and after changes. The read-only check reports execution time
+and rejects missing limits, oversized pages and temporary writes.
 
-On a representative test snapshot, omit `SQL_MAX_BLOCKS` to measure shared
-blocks before choosing a ceiling for that dataset. Compare runs on the same
-snapshot. The read-only check reports execution time but gates on result
-bounds, temporary writes and block work, avoiding timing noise on CI runners.
+CI measures the same workload regardless of which Playwright case runs
+first. It clones the seeded shard before that case, adds 64 publications
+to the copy, then drops it. To reproduce with the local URLs above, run
+the following in Bash after seeding and before starting the preview.
+
+```bash
+(
+  set -e
+  plans=life_ustc_test_plans
+  createdb --maintenance-db="$FUNCTION_OWNER_DATABASE_URL" --template=life_ustc_test "$plans"
+  trap 'dropdb --maintenance-db="$FUNCTION_OWNER_DATABASE_URL" "$plans"' EXIT
+  psql "${FUNCTION_OWNER_DATABASE_URL%/*}/$plans" -Xq -v ON_ERROR_STOP=1 -f scripts/seed-query-plans.sql
+  DATABASE_URL="${DATABASE_URL%/*}/$plans" SQL_MAX_BLOCKS=512 \
+    bun --no-env-file scripts/check-query-plans.ts --full-pages
+)
+```
+
+Both publication queries must fill their pages within 512 shared block
+accesses each. The embedding query must return exactly the worker batch
+size. The semester read retains its tighter 128-block ceiling.

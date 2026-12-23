@@ -2,10 +2,9 @@ import { publicSearchTerms } from "@/features/search/lib/public-search";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { pendingPublicationEmbeddings } from "@/generated/prisma/sql/pendingPublicationEmbeddings";
 import { getPublicationVectorBindings } from "@/lib/ports/runtime";
+import { PUBLICATION_EMBEDDING_BATCH_SIZE } from "../lib/publication-ingestion-limits";
 
 type Bindings = NonNullable<ReturnType<typeof getPublicationVectorBindings>>;
-// Keep the short-page check in sync with the fixed LIMIT in pendingPublicationEmbeddings.sql.
-const batchSize = 32;
 
 async function embed({ ai }: Bindings, text: string[]) {
   const { data } = await ai.run("@cf/baai/bge-m3", { text });
@@ -48,7 +47,7 @@ export async function indexPublicationEmbeddings(db: PrismaClient) {
       data: { embeddingVersion: 1 },
     });
     processed += saved.count;
-    if (rows.length < batchSize) break;
+    if (rows.length < PUBLICATION_EMBEDDING_BATCH_SIZE) break;
   }
   return { processed };
 }
