@@ -29,7 +29,7 @@ export class ContextMap {
         q.at(-1).rect = range(q.at(-1));
       }
     }
-    for (const [, n, g] of data.roads) g.rect = range(g);
+    for (const [, , g] of data.roads) g.rect = range(g);
     for (const r of data.rivers) r.rect = range(r);
     this.paths = new Map();
     const append = (key, points, close = false) => {
@@ -51,7 +51,7 @@ export class ContextMap {
     for (const [, g] of nearby?.buildings || []) append("building", g, true);
     for (const [, minor, , g] of nearby?.streets || [])
       append(minor ? "minor" : "street", g);
-    for (const [k, n, g] of data.zones) g.rect = range(g[0]);
+    for (const [, , g] of data.zones) g.rect = range(g[0]);
   }
   paint(
     w,
@@ -179,7 +179,7 @@ export class ContextMap {
         fillPoly(g, water ? "#c3dde8" : "#d7e8d4");
       for (const [, g] of detail.buildings) fillPoly(g, "#dce5df");
       c.strokeStyle = "#ffffff";
-      for (const [, minor, name, g] of detail.streets) {
+      for (const [, minor, , g] of detail.streets) {
         if (!inView(g.rect) || (minor && scale < 0.22)) continue;
         c.beginPath();
         strokePath(g.map(p));

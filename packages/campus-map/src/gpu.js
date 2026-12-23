@@ -1,6 +1,5 @@
 import {
   BufferGeometry,
-  Color,
   DirectionalLight,
   DoubleSide,
   ExtrudeGeometry,
