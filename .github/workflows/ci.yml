@@ -70,7 +70,7 @@ jobs:
             | group_by(.)
             | [.[] | length as $n | .[0] as $file | range(1; $n + 1) | "\(.)/\($n) \($file)"]
             | length as $count
-            | ($count / (8 * 40) | ceil) as $waves
+            | ($count / (8 * 80) | ceil) as $waves
             | ([$count, 8 * $waves] | min) as $groups
             | [range(0; $groups) as $i | {
                 group: ($i + 1), groups: $groups,
