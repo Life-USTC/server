@@ -27,7 +27,7 @@ import {
 import type { PublicPublicationObject } from "./publication-public-types";
 import { publicPublicationSqlPredicates } from "./publication-public-visibility";
 
-const PUBLICATION_OBJECT_CACHE_HEADERS = {
+export const PUBLICATION_OBJECT_CACHE_HEADERS = {
   // Bytes are immutable, but public eligibility belongs to the current revision.
   // Revalidate in the Worker before returning bytes or an ETag-only response.
   "Cache-Control": "public, no-cache, no-transform",
@@ -68,17 +68,19 @@ async function readPublicationAsset(
   };
 }
 
-async function readPublicObject(input: {
+export async function readPublicObject(input: {
   kind: PublicPublicationObject["kind"];
   sha256: string;
 }): Promise<StorageRow | undefined> {
   const { publication, revision } = publicPublicationSqlPredicates();
+  // Read current visibility even when Hyperdrive query caching is enabled.
   const [record] = await prisma.$queryRaw<StorageRow[]>`
     SELECT o."r2Key", o.size, o."contentType"
     FROM "PublicationObject" o
     WHERE o.kind = ${input.kind}::"PublicationObjectKind"
       AND o.sha256 = ${input.sha256}
       AND o.status = ANY(${[...PUBLIC_OBJECT_STATUSES]}::"PublicationObjectStatus"[])
+      AND NOW() IS NOT NULL
       AND EXISTS (
         SELECT 1 FROM "PublicationObjectLink" link
         JOIN "PublicationRevision" cr ON cr.id = link."revisionId"

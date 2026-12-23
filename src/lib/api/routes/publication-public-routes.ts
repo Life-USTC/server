@@ -208,6 +208,8 @@ export async function getPublicPublicationImageRoute(
           return imageOriginFailure();
         }
         const response = result ?? notFound("Publication image not found");
+        // An unregistered hash is a capability probe that needs no origin fetch.
+        response.headers.set("X-Publication-Image-References", "sha256-v2");
         if (span) {
           span.setAttribute("http.response.status_code", response.status);
           if (response.status === 304) {

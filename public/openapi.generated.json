@@ -8368,6 +8368,7 @@
       "get": {
         "operationId": "get-api-publications-images-hash",
         "summary": "Lazily fetch and cache an image referenced by a public publication's",
+        "description": "Advertises content-addressed image reference support with X-Publication-Image-References: sha256-v2 on 200, 304, and 404 responses for a valid hash.",
         "tags": [
           "Api"
         ],
@@ -8385,6 +8386,17 @@
         "responses": {
           "200": {
             "description": "Binary response",
+            "headers": {
+              "X-Publication-Image-References": {
+                "description": "Content-addressed image reference protocol supported by the reader",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "sha256-v2"
+                  ]
+                }
+              }
+            },
             "content": {
               "application/octet-stream": {
                 "schema": {
@@ -8395,7 +8407,18 @@
             }
           },
           "304": {
-            "description": "Response 304"
+            "description": "Response 304",
+            "headers": {
+              "X-Publication-Image-References": {
+                "description": "Content-addressed image reference protocol supported by the reader",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "sha256-v2"
+                  ]
+                }
+              }
+            }
           },
           "400": {
             "description": "Error response",
@@ -8409,6 +8432,17 @@
           },
           "404": {
             "description": "Error response",
+            "headers": {
+              "X-Publication-Image-References": {
+                "description": "Content-addressed image reference protocol supported by the reader",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "sha256-v2"
+                  ]
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
