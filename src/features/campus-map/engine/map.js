@@ -1032,9 +1032,9 @@ export class Viewer {
       for (const site of visible) {
         if (!moving || this.deck || this.layers.candidates)
           this.loadVisible(site);
-        else this.loadTile(site);
+        else if (site.loaded) this.loadTile(site);
       }
-      flat = !visible.some((site) => site.loaded || site.tile);
+      flat = !visible.some((site) => site.loaded);
     }
     this.gl.hidden = flat;
     this.paper.hidden = !flat;
