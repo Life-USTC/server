@@ -118,6 +118,7 @@ test("retry and paginate the current map search", async ({ page }) => {
     });
   });
   await page.goto("/campus/map/lite?campus=east");
+  await expect(page.locator("#when svg")).toBeAttached();
   await page.locator("#search").fill("示例活动");
   await page.getByText("重试加载相关内容").click();
   const more = page.getByText("加载更多相关内容");

@@ -2379,6 +2379,7 @@ export function mountMap(db, history, signal) {
       ![
         "venue-tab",
         "retry-lessons",
+        "more-records",
         "enlarged-floor",
         "floor",
         "level",
