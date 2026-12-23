@@ -12,9 +12,9 @@ Back on the map until the visitor leaves the first selection.
   `data/directory.json` by feature ID. Use the directory key for external
   links and CampusPlace. The optional tile coordinates are pixels in the
   corresponding WebP, measured from the top left. Keep them in sync when
-  changing the tile framing. Models are zlib-compressed GLBs keyed by campus.
+  changing the tile framing. Models in `models/<campus>.bin` are zlib-compressed GLBs loaded as campuses enter the viewport.
 - The room inventory in `rooms.json` is grouped by building and floor.
-  `indoor.json` contains the corresponding projected rings and label centers
+  `indoor/<building>.json` contains the corresponding projected rings and label centers
   in campus-local coordinates. Never infer floor geometry from a schedule.
   The location tests compare the room lists for every traced floor.
 - Organization addresses are explicit YoungOrganizationPlace rows. See

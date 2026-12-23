@@ -1,13 +1,9 @@
 <script lang="ts" module>
-type Floor = {
-  outline: number[][];
-  rooms: Record<string, { ring: number[][] }>;
-};
-let indoor: Promise<Record<string, Record<string, Floor>>> | undefined;
+import { buildingFloors } from "./floors";
+
 async function preview(id: string, code: string) {
-  indoor ??= fetch("/atlas/indoor.json").then((r) => r.json());
   try {
-    const floor = Object.values((await indoor)[id] ?? {}).find((f) =>
+    const floor = Object.values(await buildingFloors(id)).find((f) =>
       Object.hasOwn(f.rooms, code),
     );
     if (!floor) return;
@@ -20,7 +16,6 @@ async function preview(id: string, code: string) {
       box: [x, y, Math.max(...xs) - x + 3, Math.max(...ys) - y + 3].join(" "),
     };
   } catch {
-    indoor = undefined;
     return;
   }
 }
