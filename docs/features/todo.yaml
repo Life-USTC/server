@@ -366,7 +366,7 @@ requirements:
     when: The collection is empty, at each boundary, too large, or contains duplicate IDs.
     then:
     - Accepted requests reach the service for every item; invalid sizes or repeated normalized targets produce no service calls.
-  rationale: Normalized duplicate targets are rejected before any write, matching GraphQL and avoiding conflicting repeated state changes in one batch.
+  rationale: Rejecting conflicting updates matches GraphQL batch behavior.
 - id: todo.rest-batch-delete-bounds
   category: validation
   applies_to:
@@ -384,7 +384,6 @@ requirements:
     when: The collection is empty, at each boundary, too large, or contains duplicate IDs.
     then:
     - Accepted requests reach the service for every item; invalid sizes or repeated normalized targets produce no service calls.
-  rationale: Normalized duplicate targets are rejected before any write, matching GraphQL and avoiding conflicting repeated state changes in one batch.
 - id: todo.rest-patch-ownership
   category: authorization
   applies_to:

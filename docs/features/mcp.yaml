@@ -94,8 +94,16 @@ requirements:
       a data payload.
 - id: mcp.catalog-pagination
   category: validation
-  rule: Academic semester, course, section and teacher MCP lists accept page/limit1-100 with defaults
-    page1 and limit20.
+  expectation:
+    kind: pagination
+    surface: mcp
+    scope: [semester, course, section, teacher]
+    defaults: {page: 1, limit: 20}
+    inputs: [page, limit]
+    integer: true
+    minimum: 1
+    maximum: 100
+    out_of_range: reject
   rationale: Tool inventory is canonical in mcp.personal-workspace-focus. Young pagination has its own
     documented domain bounds.
   acceptance:
@@ -103,7 +111,7 @@ requirements:
       routes, receiving omitted, boundary and out-of-range pagination inputs.
     when: Anonymous clients invoke the real HTTP transport and read pagination metadata.
     then:
-    - Default and1/100 values return the requested bounded page.
+    - Defaults and both boundary values return the requested bounded page.
     - 0/101 page or limit values reject before data results.
 - id: mcp.aggregate-before-fanout
   category: presentation
@@ -311,8 +319,13 @@ requirements:
     - The request returns401 and leaves the reservation unchanged with no completed upload row.
 - id: mcp.request-body-limit
   category: validation
-  rule: All MCP JSON request bodies have an inclusive64KiB byte limit before optional authentication or
-    business dispatch. Oversized declared or streamed bodies return413.
+  expectation:
+    kind: json_body_limit
+    surface: mcp
+    max_bytes: 65536
+    oversize_status: 413
+    measure: [declared, streamed]
+    before: [optional_authentication, dispatch]
   acceptance:
     given: A private database and Node HTTP MCP server receiving a valid 65536-byte JSON-RPC request
       and larger bodies, including a direct chunked Request stream.
@@ -355,8 +368,14 @@ requirements:
     - The native handshake and public call succeed with a complete structured result.
 - id: mcp.request-batch-rejection
   category: validation
-  rule: JSON-RPC arrays return400/-32600 before authentication, mutation budgets, usage accounting or
-    tool execution. Clients send one MCP request per HTTP POST.
+  expectation:
+    kind: error_response
+    surface: mcp
+    condition: json_rpc_array
+    requests_per_post: 1
+    status: 400
+    json_rpc_code: -32600
+    before: [authentication, mutation_budget, usage_accounting, tool_execution]
   acceptance:
     given: A private database, Node HTTP routes and a signed todo-write grant.
     when: Submit JSON-RPC arrays of0,1,2,50 and51 write requests within the body byte limit.

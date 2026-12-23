@@ -255,11 +255,31 @@ requirements:
       Navigation among eligible pages continues the interval. Use completed reports within the
       selection for weighted mean, median, P90 and visit count. Show raw sample size separately.
     - Weight lifecycle counts, feature calls and changed favorite quantities by sample interval.
-      Only committed changes to sections, directly saved events and organizers count. No-ops,
-      reminder edits and rollbacks add nothing. Show additions as positive and removals as negative.
-    - Refresh item and distinct owner counts from a single aggregate every ten minutes. The
-      total deduplicates owners across collections. Use one complete snapshot at or before the
-      selected end, show its observation time and hide stale or absent counts.
+      Count committed additions and removals of courses, sections, teachers, publications, rooms,
+      directly saved events and organizers once per changed relation. Retries without a change,
+      preference edits, rollbacks and account cleanup add nothing. Sign removals negatively.
+    - Every ten minutes read one aggregate snapshot. By type, count relations, distinct targets
+      and distinct owners. Deduplicate owners across types and scope target identities by type.
+      A course saved directly and a section in that course are separate favorites. Report distinct
+      courses represented by sections and the union with directly saved courses separately.
+    - Use a complete snapshot at the selected cutoff and show its observation time. Withhold counts
+      at least 30 minutes old. Identify older three-type snapshots and partial change coverage.
+      Never backfill the new categories, target counts or tool executions with zeros.
+- id: admin.mcp-tool-usage
+  category: behavior
+  rule: Measure execution at the registered tool callback. Transport requests, RPC messages,
+    registered capabilities, feature operations and executed tools have separate denominators.
+  acceptance:
+    given: Discovery, invalid calls, a callback returning an application error, and a successful call.
+    when: The MCP server handles these requests.
+    then:
+    - Each callback attempts one measurement on completion including output validation. Discovery,
+      unknown names and requests rejected before execution produce no callback point.
+    - Use only a registered tool name, bounded operation class and outcome, and elapsed milliseconds.
+      Distinguish business failures, handler exceptions and invalid output. Exclude arguments, results,
+      request and account identifiers, credentials and exception text.
+    - Report weighted counts with raw sample sizes. Failed reporting preserves the original result
+      or exception. Display declines before execution separately from executed tool outcomes.
 - id: admin.cloudflare-observability-cutover
   category: behavior
   rule: Use only the existing Analytics Engine binding for product measurements. Keep the

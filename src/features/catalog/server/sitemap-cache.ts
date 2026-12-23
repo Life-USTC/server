@@ -1,11 +1,6 @@
-import {
-  cachedCatalogRuntimeData,
-  PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS,
-} from "@/features/catalog/server/catalog-runtime-cache";
+import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
 import { sha256Base64Url } from "@/lib/crypto/web-crypto";
 import { getCanonicalOrigin } from "@/lib/site-url";
-
-export const SITEMAP_RUNTIME_CACHE_TTL_MS = PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS;
 
 type SitemapDocument = {
   body: string;

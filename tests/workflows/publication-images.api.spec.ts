@@ -605,7 +605,15 @@ test("stream publication images through the authenticated 64 MiB archive limit",
   const observedAt = "2026-12-20";
   const limit = 64 * 1024 * 1024;
   const proxyLimit = 10 * 1024 * 1024;
-  const ids = ["boundary", "rejected", "direct", "repair"].map((name) => {
+  const ids = [
+    "boundary",
+    "rejected",
+    "direct",
+    "repair",
+    "shared",
+    "copy",
+    "chain",
+  ].map((name) => {
     const url = `https://${host}/${runId}/${name}.png`;
     return { url, hash: sha256(url) };
   });
@@ -639,6 +647,9 @@ test("stream publication images through the authenticated 64 MiB archive limit",
     { hash: rejected },
     { hash: direct },
     { hash: repair },
+    { hash: shared },
+    { hash: copy },
+    { hash: chain },
   ] = ids;
   const zeros = Buffer.alloc(64 * 1024);
   function payloadHash(size: number, first: Buffer) {
@@ -761,6 +772,75 @@ test("stream publication images through the authenticated 64 MiB archive limit",
     persist: { path: ".agent-work/playwright/v3" },
   });
   try {
+    const bucket = worker.env.R2_PUBLICATIONS;
+    const key = (id: string) => `publications/images/url-sha256/${id}`;
+    const encoded = Buffer.from(
+      "UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAdQoooWpP+BiOh/AAA=",
+      "base64",
+    );
+    const metadata = {
+      transform: "webp-lossless-v1",
+      "original-sha256": sha256(onePixelPng),
+      "original-content-type": "image/png",
+      "original-size": String(onePixelPng.length),
+      "original-width": "1",
+      "original-height": "1",
+      "original-orientation": "1",
+      "stored-sha256": sha256(encoded),
+      "stored-content-type": "image/webp",
+      "stored-size": String(encoded.length),
+      "stored-width": "1",
+      "stored-height": "1",
+    };
+    const target = await bucket.put(key(shared), encoded, {
+      httpMetadata: { contentType: "image/webp" },
+      customMetadata: metadata,
+    });
+    const reference = (id: string, to: string, etag: string, overrides = {}) =>
+      bucket.put(key(id), to, {
+        httpMetadata: {
+          contentType: "application/vnd.life-ustc.image-reference",
+        },
+        customMetadata: {
+          ...metadata,
+          "image-ref": to,
+          "target-etag": etag,
+          ...overrides,
+        },
+      });
+    const marker = await reference(copy, shared, target.etag);
+    expect(await archived(copy)).toBe(true);
+    const sharedResponse = await request.get(path(copy));
+    await expect(sharedResponse).toBeOK();
+    expect(await sharedResponse.body()).toEqual(encoded);
+    expect(sharedResponse.headers()["content-type"]).toBe("image/webp");
+    expect(sharedResponse.headers().etag).toBe(`"${target.etag}"`);
+    expect(
+      (
+        await request.get(path(copy), {
+          headers: { "If-None-Match": sharedResponse.headers().etag },
+        })
+      ).status(),
+    ).toBe(304);
+    const keep = await request.post(`${objects}/${copy}`, {
+      headers: ingestionHeaders,
+    });
+    await expect(keep).toBeOK();
+    expect(await keep.json()).toMatchObject({ status: "already_archived" });
+    await reference(chain, copy, marker.etag);
+    expect(await archived(chain)).toBe(false);
+    for (const mismatch of [
+      { "original-sha256": sha256("other") },
+      { "stored-sha256": sha256("other") },
+      { "image-ref": "../other" },
+      { "target-etag": "stale" },
+    ]) {
+      await reference(chain, shared, target.etag, mismatch);
+      expect(await archived(chain)).toBe(false);
+    }
+    await bucket.delete(key(shared));
+    expect(await archived(copy)).toBe(false);
+
     const body = Buffer.alloc(proxyLimit + 1);
     onePixelPng.copy(body);
     await worker.env.R2_PUBLICATIONS.put(
@@ -813,6 +893,272 @@ test("stream publication images through the authenticated 64 MiB archive limit",
     expect(afterRepair.headers().etag).toBe(beforeRepair.headers().etag);
     expect(await afterRepair.body()).toEqual(partial);
   } finally {
+    await worker.dispose();
+  }
+});
+
+test("serve pinned image targets and recheck the live media and URL links", async ({
+  request,
+}) => {
+  const runId = randomUUID();
+  const host = "pinned-archive-image.example";
+  const managedUrl = `https://${host}/${runId}/managed.png`;
+  const mediaUrl = `https://${host}/${runId}/media.png`;
+  const managedHash = sha256(managedUrl);
+  const mediaHash = sha256(mediaUrl);
+  const imagePath = (hash: string) => `/api/publications/images/${hash}`;
+  const archivePath = "/api/ingestion/publications/images";
+  const archiveKey = (hash: string) => `publications/images/url-sha256/${hash}`;
+  const bytes = Buffer.concat([onePixelPng, Buffer.from(runId)]);
+  const digest = sha256(bytes);
+  const managedKey = `publications/images/sha256/${digest.slice(0, 2)}/${digest}`;
+  const mediaKey = `publications/media/sha256/${digest.slice(0, 2)}/${digest}`;
+  const contentType = "image/png";
+  const manifest = {
+    kind: "media",
+    sha256: digest,
+    size: bytes.length,
+    contentType,
+  };
+  const batch = {
+    protocolVersion: "1",
+    producerVersion: "playwright",
+    clientRunId: runId,
+    sources: [
+      { id: runId, name: "Pinned publication images", allowedHosts: [host] },
+    ],
+  };
+  const publication = {
+    sourceId: runId,
+    publicationType: "news",
+    title: "Pinned archive workflow",
+    observedAt: "2026-12-20T00:00:00Z",
+  };
+  const imageArticle = {
+    ...publication,
+    canonicalUrl: `https://${host}/${runId}/images`,
+    revisionHash: sha256(`${runId}-images`),
+  };
+  const mediaArticle = {
+    ...publication,
+    canonicalUrl: `https://${host}/${runId}/media`,
+    revisionHash: sha256(`${runId}-media`),
+  };
+  await expect(
+    await request.post(batches, {
+      headers: ingestionHeaders,
+      data: {
+        ...batch,
+        batchId: runId,
+        observedAt: publication.observedAt,
+        items: [
+          {
+            ...imageArticle,
+            imageSources: { [managedHash]: managedUrl, [mediaHash]: mediaUrl },
+          },
+          { ...mediaArticle, objects: [manifest] },
+        ],
+      },
+    }),
+  ).toBeOK();
+
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers: ingestionHeaders,
+    data: { batchId: runId, objects: [{ kind: "media", sha256: digest }] },
+  });
+  await expect(plan).toBeOK();
+  const [upload] = (await plan.json()).objects;
+  await expect(
+    await request.put(upload.uploadUrl, {
+      headers: { ...ingestionHeaders, ...upload.requiredHeaders },
+      data: bytes,
+    }),
+  ).toBeOK();
+
+  const { getPlatformProxy } = await import("wrangler");
+  const worker = await getPlatformProxy<Cloudflare.Env>({
+    configPath: "wrangler.dev.jsonc",
+    remoteBindings: false,
+    persist: { path: ".agent-work/playwright/v3" },
+  });
+  const bucket = worker.env.R2_PUBLICATIONS;
+  const referenceType = "application/vnd.life-ustc.image-reference";
+  function putReference(
+    hash: string,
+    kind: string,
+    etag: string,
+    overrides = {},
+    body = digest,
+  ) {
+    return bucket.put(archiveKey(hash), body, {
+      httpMetadata: { contentType: referenceType },
+      customMetadata: {
+        "image-ref": digest,
+        "target-kind": kind,
+        "target-etag": etag,
+        "original-sha256": digest,
+        "stored-sha256": digest,
+        "stored-content-type": contentType,
+        "stored-size": String(bytes.length),
+        ...overrides,
+      },
+    });
+  }
+  async function expectArchived(hash: string, archived: boolean) {
+    const after = (BigInt(`0x${hash}`) - 1n).toString(16).padStart(64, "0");
+    const response = await request.get(archivePath, {
+      headers: ingestionHeaders,
+      params: { after, limit: 1 },
+    });
+    await expect(response).toBeOK();
+    expect((await response.json()).images[0]).toMatchObject({ hash, archived });
+  }
+  async function replaceArticle(
+    article: typeof imageArticle,
+    observedAt: string,
+  ) {
+    await expect(
+      await request.post(batches, {
+        headers: ingestionHeaders,
+        data: {
+          ...batch,
+          batchId: randomUUID(),
+          observedAt,
+          items: [
+            {
+              ...article,
+              observedAt,
+              revisionHash: sha256(article.revisionHash + observedAt),
+            },
+          ],
+        },
+      }),
+    ).toBeOK();
+  }
+  try {
+    const managed = await bucket.put(managedKey, bytes, {
+      httpMetadata: { contentType },
+      customMetadata: { kind: "image", sha256: digest },
+      sha256: digest,
+    });
+    const media = await bucket.head(mediaKey);
+    expect(media).not.toBeNull();
+    const mediaEtag = media?.etag ?? "";
+    const probe = await request.get(imagePath(sha256(randomUUID())), {
+      params: { probe: randomUUID() },
+      headers: { "Cache-Control": "no-cache" },
+    });
+    expect(probe.status()).toBe(404);
+    expect(probe.headers()).toMatchObject({
+      "x-publication-image-references": "sha256-v2",
+      "cache-control": "no-store",
+    });
+
+    const marker = await putReference(managedHash, "image", managed.etag);
+    await putReference(mediaHash, "media", mediaEtag);
+    for (const [hash, etag] of [
+      [managedHash, managed.etag],
+      [mediaHash, mediaEtag],
+    ]) {
+      await expectArchived(hash, true);
+      const response = await request.get(imagePath(hash));
+      await expect(response).toBeOK();
+      expect(await response.body()).toEqual(bytes);
+      expect(response.headers()).toMatchObject({
+        "content-type": contentType,
+        "x-publication-image-references": "sha256-v2",
+        etag: `"${etag}"`,
+      });
+      if (hash === mediaHash)
+        expect(response.headers()["cloudflare-cdn-cache-control"]).toBe(
+          "no-store",
+        );
+      const conditional = await request.get(imagePath(hash), {
+        headers: { "If-None-Match": `"${etag}"` },
+      });
+      expect(conditional.status()).toBe(304);
+      const prewarm = await request.post(`${archivePath}/${hash}`, {
+        headers: ingestionHeaders,
+      });
+      await expect(prewarm).toBeOK();
+      expect(await prewarm.json()).toEqual({ status: "already_archived" });
+    }
+    const markerValidator = await request.get(imagePath(managedHash), {
+      headers: { "If-None-Match": `"${marker.etag}"` },
+    });
+    await expect(markerValidator).toBeOK();
+    expect(await markerValidator.body()).toEqual(bytes);
+
+    for (const [overrides, body] of [
+      [{ "target-kind": "asset" }, digest],
+      [{ "image-ref": `../${digest.slice(3)}` }, digest],
+      [{ "stored-size": `0${bytes.length}` }, digest],
+      [{ "stored-content-type": "image/gif" }, digest],
+      [{ "target-etag": "0".repeat(32) }, digest],
+      [{ "stored-sha256": sha256("different") }, digest],
+      [{}, sha256("different")],
+    ] as const) {
+      await putReference(managedHash, "image", managed.etag, overrides, body);
+      await expectArchived(managedHash, false);
+      expect((await request.get(imagePath(managedHash))).status()).toBe(404);
+    }
+    const wrongBytes = Buffer.from(bytes);
+    wrongBytes[bytes.length - 1] ^= 1;
+    const wrongTarget = await bucket.put(managedKey, wrongBytes, {
+      httpMetadata: { contentType },
+      customMetadata: { kind: "image", sha256: digest },
+    });
+    await putReference(managedHash, "image", wrongTarget.etag);
+    expect(
+      (
+        await request.get(imagePath(managedHash), {
+          headers: { "If-None-Match": `"${wrongTarget.etag}"` },
+        })
+      ).status(),
+    ).toBe(404);
+    await bucket.delete(managedKey);
+    await expectArchived(managedHash, false);
+    expect(
+      (
+        await request.post(`${archivePath}/${managedHash}`, {
+          headers: ingestionHeaders,
+        })
+      ).status(),
+    ).toBe(503);
+    expect(
+      (await bucket.head(archiveKey(managedHash)))?.httpMetadata?.contentType,
+    ).toBe(referenceType);
+
+    await replaceArticle(mediaArticle, "2026-12-21T00:00:00Z");
+    await expectArchived(mediaHash, false);
+    const revoked = await request.get(imagePath(mediaHash), {
+      headers: { "If-None-Match": `"${mediaEtag}"` },
+    });
+    expect(revoked.status()).toBe(404);
+    expect(revoked.headers()["cache-control"]).toBe("no-store");
+    expect(await bucket.head(mediaKey)).not.toBeNull();
+
+    await bucket.put(managedKey, bytes, {
+      httpMetadata: { contentType },
+      customMetadata: { kind: "image", sha256: digest },
+    });
+    await putReference(managedHash, "image", managed.etag);
+    await expect(await request.get(imagePath(managedHash))).toBeOK();
+    await replaceArticle(imageArticle, "2026-12-22T00:00:00Z");
+    expect(
+      (
+        await request.get(imagePath(managedHash), {
+          headers: { "If-None-Match": `"${managed.etag}"` },
+        })
+      ).status(),
+    ).toBe(404);
+  } finally {
+    await bucket.delete([
+      archiveKey(managedHash),
+      archiveKey(mediaHash),
+      managedKey,
+      mediaKey,
+    ]);
     await worker.dispose();
   }
 });

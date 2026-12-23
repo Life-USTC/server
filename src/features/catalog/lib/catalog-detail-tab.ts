@@ -17,12 +17,6 @@ export function isCatalogDetailTab(
   return value != null && catalogDetailTabSet.has(value);
 }
 
-export function parseCatalogDetailTab(
-  value: string | null | undefined,
-): CatalogDetailTab {
-  return isCatalogDetailTab(value) ? value : "overview";
-}
-
 export function courseDetailPagePath(
   jwId: number | string,
   tab?: CatalogDetailTab,

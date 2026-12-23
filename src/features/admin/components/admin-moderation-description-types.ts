@@ -27,8 +27,3 @@ export type AdminModerationDescriptionCopy = {
   showingResults: string;
   showingResultsOne: string;
 };
-
-export type AdminModerationDescriptionOption = {
-  label: string;
-  value: string;
-};

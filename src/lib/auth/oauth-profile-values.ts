@@ -24,16 +24,3 @@ export const firstStringValue = (
   }
   return null;
 };
-
-export function firstBooleanValue(
-  profile: OAuthProfile,
-  keys: readonly string[],
-) {
-  for (const key of keys) {
-    const value = profile[key];
-    if (typeof value === "boolean") {
-      return value;
-    }
-  }
-  return false;
-}

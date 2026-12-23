@@ -1,7 +1,6 @@
 import type {
   CommentStatus,
   CommentVisibility,
-  Prisma,
 } from "@/generated/prisma/client";
 
 export type CommentVisibilityViewer = {
@@ -37,28 +36,6 @@ export function isLoggedInOnlyCommentVisibleToViewer(
 ) {
   if (visibility !== "logged_in_only") return true;
   return viewer.isAuthenticated;
-}
-
-export function directlyVisibleCommentWhere(
-  viewer: CommentVisibilityViewer,
-): Prisma.CommentWhereInput {
-  const visibleStatus: Prisma.CommentWhereInput = viewer.isAdmin
-    ? { status: { in: ["active", "softbanned"] } }
-    : viewer.userId
-      ? {
-          OR: [
-            { status: "active" },
-            { status: "softbanned", userId: viewer.userId },
-          ],
-        }
-      : { status: "active" };
-
-  return {
-    AND: [
-      visibleStatus,
-      ...(viewer.isAuthenticated ? [] : [{ visibility: "public" as const }]),
-    ],
-  };
 }
 
 export function shouldHideCommentByVisibilityPolicy(

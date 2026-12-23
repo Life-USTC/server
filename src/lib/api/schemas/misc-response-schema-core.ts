@@ -5,21 +5,7 @@ import {
   busCampusSchema,
   sectionCompactSchema,
 } from "./academic-response-schema-core";
-import { dateTimeSchema, paginationSchema } from "./response-schema-primitives";
-
-export const appleAppSiteAssociationResponseSchema = z.object({
-  applinks: z.object({
-    details: z.array(
-      z.object({
-        appIDs: z.array(z.string()),
-        components: z.array(
-          z.object({ "/": z.string(), exclude: z.boolean().optional() }),
-        ),
-      }),
-    ),
-  }),
-  webcredentials: z.object({ apps: z.array(z.string()) }),
-});
+import { dateTimeSchema } from "./response-schema-primitives";
 
 export const viewerContextSchema = z.object({
   userId: z.string().nullable(),
@@ -139,60 +125,6 @@ export const workspaceLinkPinResponseSchema = z.object({
   error: z.string().nullable(),
 });
 
-export const catalogLinkListResponseSchema = z.object({
-  links: z.array(
-    z.object({
-      slug: z.string(),
-      title: z.string(),
-      url: z.url(),
-      description: z.string(),
-      titlePinyin: z.string(),
-      descriptionPinyin: z.string(),
-      category: z.enum(["academic", "community", "services", "campus"]),
-      icon: z.enum([
-        "book-open",
-        "clipboard-list",
-        "building",
-        "graduation-cap",
-        "mail",
-        "monitor-play",
-        "network",
-        "school",
-        "users",
-      ]),
-      group: z.enum([
-        "mostClicked",
-        "study",
-        "life",
-        "tech",
-        "classroom",
-        "external",
-        "graduate",
-        "leastClicked",
-      ]),
-      locale: z.enum(["zh-cn", "en-us"]),
-    }),
-  ),
-});
-
-export const openApiDocumentResponseSchema = z.object({
-  openapi: z.string(),
-  info: z.object({
-    title: z.string(),
-    version: z.string(),
-    description: z.string().optional(),
-  }),
-  servers: z
-    .array(
-      z.object({
-        url: z.string(),
-        description: z.string().optional(),
-      }),
-    )
-    .optional(),
-  paths: z.record(z.string(), z.unknown()),
-});
-
 export const meResponseSchema = z.object({
   id: z.string(),
   email: z.string().nullable(),
@@ -226,30 +158,6 @@ export const accountClientActivityResponseSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 
-export const publicUserProfileResponseSchema = z.object({
-  user: z.object({
-    id: z.string(),
-    username: z.string().nullable(),
-    name: z.string().nullable(),
-    image: z.string().nullable(),
-    createdAt: dateTimeSchema,
-    _count: z.object({
-      comments: z.number().int().nonnegative(),
-      uploads: z.number().int().nonnegative(),
-      homeworksCreated: z.number().int().nonnegative(),
-    }),
-  }),
-  weeks: z.array(
-    z.array(
-      z.object({
-        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-        count: z.number().int().nonnegative(),
-      }),
-    ),
-  ),
-  totalContributions: z.number().int().nonnegative(),
-});
-
 export const todoItemSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -265,20 +173,6 @@ export const todoCountsSchema = z.object({
   incomplete: z.number().int().nonnegative(),
   completed: z.number().int().nonnegative(),
   overdue: z.number().int().nonnegative(),
-});
-
-export const todosListResponseSchema = z.union([
-  z.object({ counts: todoCountsSchema, todos: z.array(todoItemSchema) }),
-  z.object({
-    data: z.array(todoItemSchema),
-    pagination: paginationSchema,
-    meta: z.object({ counts: todoCountsSchema }),
-  }),
-]);
-
-export const todoUpdateResponseSchema = z.object({
-  success: z.boolean(),
-  todo: todoItemSchema,
 });
 
 export const todoCompletionBatchResponseSchema = z.object({
@@ -325,10 +219,6 @@ export const openApiErrorSchema = z.object({
 
 export const successResponseSchema = z.object({
   success: z.boolean(),
-});
-
-export const idResponseSchema = z.object({
-  id: z.string(),
 });
 
 export { busCampusSchema };

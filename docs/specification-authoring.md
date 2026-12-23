@@ -8,6 +8,11 @@ executable tests demonstrate observed behavior.
   `policies/`, and architectural decisions in `decisions/`.
 - Keep requirement IDs stable and unique. Link to the owning requirement instead
   of repeating it. Use `rationale` to explain a decision.
+- Use `expectation.kind` and typed fields for repeated operations, limits,
+  ordering and failure behavior. Include units in field names and distinguish
+  omission from invalid input. Use `rule` for behavior that needs prose.
+- Reference shared expectations through `requirement_refs`. Keep protocol
+  defaults with the owning protocol and link to them from feature capabilities.
 - State acceptance in terms of inputs and observable outcomes. Keep test file
   names and individual assertions out of requirements; workflows may cover
   several requirements together.

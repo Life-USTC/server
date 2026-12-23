@@ -465,7 +465,3 @@ export async function searchGlobally(input: {
     ),
   };
 }
-
-export function hasGlobalSearchQuery(query: string) {
-  return query.trim().length >= CATALOG_SEARCH_MIN_LENGTH;
-}

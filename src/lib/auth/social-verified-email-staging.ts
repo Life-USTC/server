@@ -31,7 +31,3 @@ export function consumeStagedSocialVerifiedEmail(
   pendingSocialVerifiedEmails.delete(key);
   return staged;
 }
-
-export function clearStagedSocialVerifiedEmails() {
-  pendingSocialVerifiedEmails.clear();
-}
