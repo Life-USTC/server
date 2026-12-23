@@ -1,4 +1,5 @@
 import { error } from "@sveltejs/kit";
+import { locate } from "@/features/campus-map/server/locations";
 import { roomCodeSchema } from "@/features/rooms/server/room-map-schema";
 import { getRoomMapForValidatedCode } from "@/features/rooms/server/room-map-service";
 import { getMessages } from "@/i18n/messages.server";
@@ -12,6 +13,7 @@ export const load: PageServerLoad = async ({ locals, params, parent }) => {
   const copy = getMessages(locals.locale).roomMap;
   return {
     map,
+    mapLink: locate(map.code, true)[0],
     rawRoom: params.code.trim(),
     copy,
     socialMetadata: updateSocialMetadata((await parent()).socialMetadata, {

@@ -1,5 +1,6 @@
 <script lang="ts">
 import CollectionPage from "#lib/components/CollectionPage.svelte";
+import PlaceLink from "@/features/campus-map/PlaceLink.svelte";
 import RoomMapPreview from "@/features/rooms/components/RoomMapPreview.svelte";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import type { PageData } from "./$types";
@@ -9,7 +10,7 @@ let { data }: { data: PageData } = $props();
 
 <svelte:head><title>{data.map.code} - Life@USTC</title></svelte:head>
 <CollectionPage width="content" panel={false} title={data.map.code}>
-  {#snippet actions()}{#if data.map.status !== "unavailable"}<SaveButton type="room" id={data.map.code} name={data.map.code} />{/if}{/snippet}
+  {#snippet actions()}{#if data.mapLink}<PlaceLink target={data.mapLink} label={data.copy.title}/>{/if}{#if data.map.status !== "unavailable"}<SaveButton type="room" id={data.map.code} name={data.map.code} />{/if}{/snippet}
   {#snippet eyebrowContent()}
     <a
       href={`/catalog/rooms?${new URLSearchParams({ room: data.rawRoom })}`}

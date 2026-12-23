@@ -43,17 +43,6 @@ onMount(() => {
         news: [],
       },
       {
-        reading: {},
-        relations: {
-          organizations: {},
-          events: {},
-          announcements: {},
-          channels: {},
-          articles: {},
-          posts: [],
-        },
-      },
-      {
         get state() {
           return page.state;
         },

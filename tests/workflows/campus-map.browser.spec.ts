@@ -1,5 +1,19 @@
 import { expect, test } from "@playwright/test";
 
+test("an event opens its own location and AED stays in the current campus", async ({
+  page,
+}) => {
+  await page.goto("/catalog/young-events/dev-scenario-young-event");
+  await page
+    .locator('main a[href="/campus/map?place=east.library"]')
+    .first()
+    .click();
+  await expect(page.locator("#atlas")).toContainText("东区图书馆");
+  const aed = page.locator("#aed-tool");
+  await aed.click();
+  await expect(aed).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/place=east.library/);
+});
 test("map uses the campus directory and keeps classroom state in history", async ({
   page,
   isMobile,
@@ -29,4 +43,32 @@ test("a dated shuttle and a metro station open directly", async ({ page }) => {
   await expect(page.locator("#atlas")).toContainText("先研院");
   await page.goto("/campus/map?tab=network&station=南七里&line=6号线");
   await expect(page.locator("#atlas")).toContainText("南七里");
+});
+
+test("the map only requests related content after a search or selection", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on("request", (req) => {
+    if (new URL(req.url()).pathname === "/campus/map/records")
+      requests.push(req.url());
+  });
+  await page.goto("/campus/map/lite?campus=east&date=2026-12-23");
+  await expect(page.locator("#when svg")).toBeAttached();
+  expect(requests).toHaveLength(0);
+  const response = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === "/campus/map/records",
+  );
+  await page.locator("#search").fill("第二课堂示例活动");
+  const records = await response;
+  expect(records.ok()).toBeTruthy();
+  const result = page.locator(
+    '#content [data-do="event"][data-v="dev-scenario-young-event"]',
+  );
+  await expect(result).toContainText("第二课堂示例活动");
+  await result.click();
+  await expect(page).toHaveURL(
+    /\/catalog\/young-events\/dev-scenario-young-event$/,
+  );
+  expect(requests).toHaveLength(1);
 });
