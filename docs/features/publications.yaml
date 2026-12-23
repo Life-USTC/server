@@ -298,6 +298,10 @@ requirements:
     - A verified wide text form with many merged cells and blank fields uses smaller cell spacing.
       In a verified four-column outline, narrow leading columns can hold blank rowspans and single-character
       group markers. Keep merged cells, headings and text, and retain keyboard scrolling when needed.
+    - In a verified six-column text table with a complete header and one group cell spanning the body,
+      the group label starts at the first data row. On phones, columns containing only short text take
+      less horizontal space. Keep long columns readable and preserve heading and cell order, spans,
+      and keyboard scrolling.
     - On phones, a regular text table with short values followed by a column of long descriptions gives
       more room to the descriptions. The reader can scroll the table to read every column. Preserve the
       desktop layout and the existing treatment of merged cells, images and links.

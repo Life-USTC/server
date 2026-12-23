@@ -207,6 +207,17 @@ function retryImages() {
       width: var(--publication-indent-width);
     }
 
+    :global(.publication-table-grouped-roster tbody td[rowspan]) {
+      vertical-align: top;
+    }
+
+    @media (width < 48rem) {
+      :global(.publication-table-grouped-roster [data-publication-short-column]) {
+        --publication-cell-min-width: 4em;
+        --publication-cell-inline-padding: 0.375rem;
+      }
+    }
+
     :global(.publication-table-short-matrix tr > :first-child),
     :global(.publication-table-short-matrix tr:first-child > *) {
       white-space: nowrap;
