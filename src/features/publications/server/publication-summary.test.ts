@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import assert from "node:assert/strict";
+import { test } from "node:test";
 import { normalizeNoticeText } from "../lib/notice-topics";
 import { analyzePublication } from "./publication-analysis";
 import { publicationListSummary } from "./publication-summary";
@@ -12,14 +13,15 @@ const article = {
 } as const;
 
 test("omit the School of Management site description from previews and keyword analysis", () => {
-  expect(
+  assert.equal(
     publicationListSummary(article.sourceId, article.title, schoolDescription),
-  ).toBe("");
+    "",
+  );
   const { keywordText } = analyzePublication({
     ...article,
     summary: schoolDescription,
   });
-  expect(keywordText).toBe(normalizeNoticeText(article.title));
+  assert.equal(keywordText, normalizeNoticeText(article.title));
 });
 
 test("keep the same text from another publisher and longer article summaries", () => {
@@ -30,11 +32,16 @@ test("keep the same text from another publisher and longer article summaries", (
       summary: `${schoolDescription}本次讲座将于周五举行。`,
     },
   ]) {
-    expect(publicationListSummary(sourceId, article.title, summary)).toBe(
+    assert.equal(
+      publicationListSummary(sourceId, article.title, summary),
       summary,
     );
-    expect(
-      analyzePublication({ ...article, sourceId, summary }).keywordText,
-    ).toContain(normalizeNoticeText(summary));
+    assert.ok(
+      analyzePublication({
+        ...article,
+        sourceId,
+        summary,
+      }).keywordText.includes(normalizeNoticeText(summary)),
+    );
   }
 });
