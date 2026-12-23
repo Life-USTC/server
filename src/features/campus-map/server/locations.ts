@@ -6,7 +6,7 @@ import {
   directoryKeys,
   venueOverride,
 } from "../engine/directory-model.js";
-import { clean, roomChoice } from "../engine/room-code.js";
+import { clean, roomAddress, roomChoice } from "../engine/room-code.js";
 
 type Place = {
   tile?: number[];
@@ -171,8 +171,7 @@ function classroomMentions(value: string) {
     const before = clean(
       normalized.slice(Math.max(0, start - maxRoomHeadingLength - 32), start),
     );
-    const context = before.replace(/:+$/, "");
-    const heading = roomHeadings.find((prefix) => context.endsWith(prefix));
+    const heading = roomHeadings.find((prefix) => before.endsWith(prefix));
     const numeric = /^\d+$/.test(clean(token));
     // Numeric codes in prose need a campus/building heading to distinguish
     // them from dates, quantities, and other incidental numbers.
@@ -187,9 +186,7 @@ function classroomMentions(value: string) {
 export function locate(text: string | null | undefined, address = false) {
   const found = new Map<string, NonNullable<ReturnType<typeof destination>>>();
   if (!text) return [];
-  for (const value of text
-    .normalize("NFKC")
-    .split(/[\n、,，。；;！!？?·/／]+/)) {
+  for (const value of roomAddress(text).split(/[\n、,，。；;！!？?·/／]+/)) {
     const input = normalizePlace(value);
     if (!input) continue;
     const exact = classroom(value);

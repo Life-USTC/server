@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { roomChoice } from "../engine/room-code.js";
+import { publicationTerms, roomChoice } from "../engine/room-code.js";
 import { destination, eventDestinations, locate } from "./locations";
 import { publicationLocations } from "./publication-locations";
 
@@ -143,5 +143,23 @@ test("only a room's own heading qualifies its campus", () => {
   assert.deepEqual(
     locate("3A103（限2102人）", true).map((x) => x.room),
     ["3A103"],
+  );
+});
+
+test("qualified search and inline locations use the same separators", () => {
+  for (const separator of ["：", "·", "/", "—", " ／ "]) {
+    const west = "西区三教" + separator + "A103";
+    const east = "东区" + separator + "3A103";
+    assert.ok(publicationTerms(west).includes("3A103"));
+    assert.deepEqual(
+      locate(west, true).map((x) => x.room),
+      ["3A103"],
+    );
+    assert.deepEqual(locate(east, true), []);
+    assert.deepEqual(locate("活动地点在" + east), []);
+  }
+  assert.deepEqual(
+    locate("3A103/3A105", true).map((x) => x.room),
+    ["3A103", "3A105"],
   );
 });

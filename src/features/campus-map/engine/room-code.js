@@ -5,6 +5,13 @@ export const clean = (s) =>
     .normalize("NFKC")
     .toUpperCase()
     .replace(/[\s\-·‐‑–—.、()，,（）|#]/g, "");
+// Keep a campus or building qualifier attached to the following room.
+// A slash between two room numbers remains a list separator.
+export function roomAddress(value) {
+  return String(value)
+    .normalize("NFKC")
+    .replace(/(\p{Script=Han})[ \t:·/]+(?=[A-Za-z0-9])/gu, "$1");
+}
 export const reportedRooms = catalog.reported;
 
 // A heading, a short room code and an unqualified address can all match
@@ -67,7 +74,7 @@ export function buildRoomDirectory({
       references.set(clean(qualifier + name), record);
   }
   function resolve(raw, index) {
-    const value = clean(raw).replace(/(?:教室|室)$/, "");
+    const value = clean(roomAddress(raw)).replace(/(?:教室|室)$/, "");
     const has = (k) =>
       !index || (index instanceof Map ? index.has(k) : Object.hasOwn(index, k));
     const options = [...(exact.get(value) || [])].filter(has).sort();

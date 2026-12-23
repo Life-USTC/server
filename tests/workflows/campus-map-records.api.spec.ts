@@ -101,9 +101,25 @@ test("new and revised publications use the current room index before any map vis
       rooms: ["G2-B503"],
     });
     expect(await ingest("3A105", 3, true)).toEqual(id);
-    await expect(
-      await request.get("/__scheduled", { params: { cron: "*/10 * * * *" } }),
-    ).toBeOK();
+    // Other workflows can have several batches of pending Markdown. Wait for
+    // this revision to be indexed without triggering a map read.
+    await expect
+      .poll(
+        async () => {
+          await expect(
+            await request.get("/__scheduled", {
+              params: { cron: "*/10 * * * *" },
+            }),
+          ).toBeOK();
+          const result = await db.query(
+            'SELECT a."markdownIndexed" FROM "Publication" p JOIN "PublicationAnalysis" a ON a."revisionId"=p."currentRevisionId" WHERE p.id=$1',
+            [id],
+          );
+          return result.rows[0]?.markdownIndexed;
+        },
+        { timeout: 15000, intervals: [200] },
+      )
+      .toBe(true);
     expect(await lookup({ q: "3A105" }, id)).toMatchObject({
       rooms: ["3A105"],
     });
