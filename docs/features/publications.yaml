@@ -471,8 +471,21 @@ requirements:
   rule: Successful image origin responses are archived in R2 with finite response cache lifetimes. Later
     authorized reads reuse the archive and provider ETag for conditional requests. An authorized URL
     may reference one direct archived raster up to 10 MiB in the same namespace if both original and
-    stored SHA-256 metadata and the target ETag match. Missing, chained or changed targets do not count
-    as archived. Each URL retains its own registry and visibility checks. Origin failures are
+    stored SHA-256 metadata and the target ETag match. Alternatively, the trusted writer can pin an
+    exact raster of up to 10 MiB at publications/images/sha256/{shard}/{digest} or
+    publications/media/sha256/{shard}/{digest}, where shard is the first two characters of the
+    lowercase SHA-256 digest. The marker uses application/vnd.life-ustc.image-reference, a 64-byte
+    ASCII digest body, and metadata target-kind (image or media), image-ref, target-etag (bare
+    lowercase single-part ETag), original-sha256, stored-sha256, stored-size (decimal byte count),
+    and stored-content-type (canonical raster MIME type). The three marker digests, the target's sha256
+    metadata, and the served bytes must match. The target's kind, ETag, size, and MIME type must also
+    match. Targets are retained as long as any URL reference needs them.
+    Each URL retains its own registry and visibility checks. Media references also require the
+    live public object authorization and revalidate with the Worker before a full or conditional
+    response. Missing, chained, changed or unauthorized targets do not count as archived.
+    An unavailable content-addressed target returns a public 404 and an archive prewarm 503,
+    preserving the pinned marker for repair without fetching a changed origin.
+    Origin failures are
     never stored in R2 or cached by clients. After an upstream 404 or 410, the same Worker
     isolate may defer automatic retries for up to 30 seconds. Every request still checks the current
     public reference and R2 first. Explicit reader retries, no-cache requests and authenticated
@@ -1089,6 +1102,9 @@ capabilities:
         notes:
         - Resolves only a hash linked to a current public news or notice revision from the ingestion imageSources
           map; there is no arbitrary URL proxy parameter.
+        - Returns X-Publication-Image-References with value sha256-v2 on successful and conditional
+          responses and on the no-store 404 for a valid unmatched hash. A trusted writer can probe this
+          capability with a random valid hash without fetching an image from its origin.
         - An explicit retry=1 bypasses only the short delay for a missing upstream image.
         - Successful raster images are cached in R2 under a URL-hash namespace with finite cache headers
           because the upstream URL may change. Invalid origins, redirect targets, credentials, custom
