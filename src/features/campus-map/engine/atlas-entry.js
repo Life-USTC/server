@@ -2150,7 +2150,7 @@ export function mountMap(db, records, history, signal) {
     );
   }
   function lessonItems(fid, date, room) {
-    return classroomLessons(lessons.get(fid, date), room, base, !!R[fid]);
+    return classroomLessons(lessons.get(fid, date), room, !!R[fid]);
   }
   function refreshAgendas(fid, date) {
     for (const content of $$(

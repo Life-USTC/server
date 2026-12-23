@@ -45,7 +45,7 @@ export function classroomSchedules(entries, signal, onChange) {
   };
 }
 
-export function classroomLessons(schedule, selectedRoom, base, hasPlan) {
+export function classroomLessons(schedule, selectedRoom, hasPlan) {
   if (!schedule || schedule.status === "loading")
     return '<p role="status">正在加载课程…</p>';
   if (schedule.status === "error")
@@ -66,7 +66,7 @@ export function classroomLessons(schedule, selectedRoom, base, hasPlan) {
         esc(end) +
         '</span></div><div class="lesson-title">' +
         url(
-          `${base}/catalog/sections/${encodeURIComponent(jwId)}`,
+          `/catalog/sections/${encodeURIComponent(jwId)}`,
           title,
           "lesson-link",
         ) +
