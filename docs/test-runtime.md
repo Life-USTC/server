@@ -39,7 +39,7 @@ bun run test --list --fully-parallel --test-list=.agent-work/test-list.txt --sha
 ```
 
 CI distributes shards across up to eight concurrent jobs. Each job runs at
-most 40 cases, so 320 executions fit in one wave. At 321 cases, CI schedules
+most 80 cases, so 640 executions fit in one wave. At 641 cases, CI schedules
 two waves of eight jobs.
 
 Every job installs Chromium once and shares its dependencies, PostgreSQL
