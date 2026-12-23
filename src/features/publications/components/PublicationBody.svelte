@@ -1,4 +1,5 @@
 <script lang="ts">
+import { tick } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
 import RenderedMarkdown from "#lib/components/RenderedMarkdown.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
@@ -54,22 +55,79 @@ function updateStatus(element: HTMLDivElement) {
   }
 }
 
+function imageOnlyLink(image: HTMLImageElement) {
+  const link = image.parentElement;
+  if (
+    !(link instanceof HTMLAnchorElement) ||
+    link.hasAttribute("download") ||
+    image.currentSrc !== image.src ||
+    Array.from(link.childNodes).some(
+      (child) =>
+        child !== image &&
+        (child.nodeType !== Node.TEXT_NODE || child.textContent?.trim()),
+    )
+  ) {
+    return null;
+  }
+  return link;
+}
+
 function observeImages(element: HTMLDivElement) {
   const controller = new AbortController();
   const options = { capture: true, signal: controller.signal };
+  const suspended = new WeakMap<HTMLAnchorElement, string>();
+  function restoreLink(link: HTMLAnchorElement) {
+    const href = suspended.get(link);
+    if (href && !link.hasAttribute("href")) link.setAttribute("href", href);
+    suspended.delete(link);
+  }
+  function updateLink(image: HTMLImageElement) {
+    const link = imageOnlyLink(image);
+    if (!link) return;
+    if (image.complete && image.naturalWidth > 0) {
+      if (suspended.get(link) === imagePath(image)) restoreLink(link);
+      return;
+    }
+    const href = link.getAttribute("href");
+    if (href !== imagePath(image) || !isFailedImage(image)) return;
+    const focused = document.activeElement === link;
+    suspended.set(link, href);
+    link.removeAttribute("href");
+    if (focused) {
+      void tick().then(() => {
+        if (
+          !controller.signal.aborted &&
+          (document.activeElement === link ||
+            document.activeElement === document.body)
+        ) {
+          retryButton?.focus({ preventScroll: true });
+        }
+      });
+    }
+  }
   function onImageEvent({ target, type }: Event) {
     if (!(target instanceof HTMLImageElement) || !isRegisteredImage(target))
       return;
+    updateLink(target);
     if (pending.delete(target) || type === "error") updateStatus(element);
   }
   element.addEventListener("load", onImageEvent, options);
   element.addEventListener("error", onImageEvent, options);
   // Images in the server-rendered article may have failed before hydration.
   queueMicrotask(() => {
-    if (!controller.signal.aborted) updateStatus(element);
+    if (controller.signal.aborted) return;
+    for (const image of element.querySelectorAll("img")) {
+      if (isRegisteredImage(image)) updateLink(image);
+    }
+    updateStatus(element);
   });
   return () => {
     controller.abort();
+    for (const link of element.querySelectorAll<HTMLAnchorElement>(
+      "a:not([href])",
+    )) {
+      restoreLink(link);
+    }
     pending.clear();
   };
 }
@@ -119,7 +177,7 @@ function retryImages() {
   for (const image of body.querySelectorAll("img")) {
     if (!isFailedImage(image)) continue;
     // A deliberate retry should reach the source even shortly after a 404.
-    // Keep the surrounding link and registered image identity unchanged.
+    // Keep the surrounding anchor and the same registered image identity.
     const replacement = image.cloneNode(false) as HTMLImageElement;
     replacement.setAttribute("src", imagePath(image) + retrySuffix);
     replacement.loading = "eager";

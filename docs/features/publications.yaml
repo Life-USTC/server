@@ -351,8 +351,10 @@ requirements:
       Repeated links to the same file share a label. Preserve surrounding prose, authored labels
       and links without a matching public attachment. Keep the stored and served filenames.
     - Missing Markdown never falls back to bodyText, and rendering raises no page errors.
-    - Inline image failures preserve links, text and captions. Retrying re-requests only visible failed registered
-      images, once per deliberate action. Loaded, hidden and unregistered images do not trigger the retry notice.
+    - Inline image failures preserve text, captions, and links with text or a different destination. A link containing
+      only the failed registered image loses its link action and keyboard stop while its destination is that same image.
+      A successful retry restores the link. Retrying re-requests only visible failed registered images, once per
+      deliberate action. Loaded, hidden and unregistered images do not trigger the retry notice.
 - id: publications.attribution-label-filter
   category: presentation
   rule: Detail attribution omits crawler site/栏目 placeholders, bare punctuation, and URL-only values so

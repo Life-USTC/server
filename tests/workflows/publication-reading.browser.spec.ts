@@ -3264,7 +3264,7 @@ test("keep the group label visible and fit short columns in archived six-column 
   }
 });
 
-test("name an unlabeled table image link during failure and retry", async ({
+test("keep useful image links and suspend only failed self-links until retry succeeds", async ({
   page,
   request,
 }) => {
@@ -3291,6 +3291,12 @@ test("name an unlabeled table image link during failure and retry", async ({
     `| A6 | 新区阅览室 [${image(photo)}](${remoteDownload}) | 在馆 |`,
     "",
     `[${image(photo)}](${origin}/outside)`,
+    "",
+    `[${image(mapIcon)}](${mapIcon})`,
+    "",
+    `[${image(mapIcon, "阅览室照片")} 查看原图](${mapIcon})`,
+    "",
+    `[${image(photo, "完整馆舍照片")}](${photo})`,
   ].join("\n");
   const bytes = Buffer.from(markdown);
   const object = {
@@ -3405,11 +3411,29 @@ test("name an unlabeled table image link during failure and retry", async ({
   ).toHaveAttribute("href", `${origin}/north`);
   const retry = page.getByRole("button", { name: /重试图片|Retry images/i });
   await expect(retry).toBeVisible();
+  const failedImage = article.locator(`img[alt=""][src^="${proxy(mapIcon)}"]`);
+  const failedLink = failedImage.locator("..");
+  await expect(failedImage).toHaveCount(1);
+  await expect(failedLink).not.toHaveAttribute("href", /.+/);
+  await failedLink.evaluate((element: HTMLElement) => element.focus());
+  await expect(failedLink).not.toBeFocused();
+  await expect(article.getByRole("link", { name: /查看原图/ })).toHaveAttribute(
+    "href",
+    mapIcon,
+  );
+  await expect(
+    article.getByRole("link", { name: "完整馆舍照片", exact: true }),
+  ).toHaveAttribute("href", proxy(photo));
   await retry.click();
   await expect(map).toHaveAttribute("src", `${proxy(mapIcon)}?retry=1`);
   await expect(map).toHaveJSProperty("naturalWidth", 1);
   await expect(link).toHaveAccessibleName("馆藏地");
   await expect(link).toHaveAttribute("href", target);
+  await expect(failedImage).toHaveJSProperty("naturalWidth", 1);
+  await expect(failedLink).toHaveAttribute("href", proxy(mapIcon));
+  await expect(failedLink).toHaveAttribute("target", "_blank");
+  await failedLink.focus();
+  await expect(failedLink).toBeFocused();
   await expect(retry).toBeHidden();
 });
 

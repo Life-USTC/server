@@ -301,10 +301,14 @@ test("read an article during image failure and retry only its visible failed ima
       page.getByRole("link", { name: "Placeholder", exact: true }),
     ).toHaveAttribute("href", placeholder.origin);
     const gallery = page.getByRole("table").filter({ hasText: "Hall plan" });
-    const zoom = gallery.getByRole("link", {
-      name: `${labels.open} · Hall plan`,
+    const zoom = gallery.locator("a.publication-zoom").filter({
+      has: page.locator(`img[src^="${plan.path}"]`),
     });
-    await expect(zoom).toHaveAttribute("href", plan.path);
+    await expect(zoom).toHaveAttribute(
+      "aria-label",
+      `${labels.open} · Hall plan`,
+    );
+    await expect(zoom).not.toHaveAttribute("href", /.+/);
     await expect(zoom).toHaveAttribute("target", "_blank");
     await expect(gallery.locator("a a")).toHaveCount(0);
     await expect(
@@ -312,7 +316,7 @@ test("read an article during image failure and retry only its visible failed ima
     ).toHaveAttribute("href", `${encodeURI(cover.origin)}?size=large`);
     await expect(
       gallery.getByRole("link", { name: new RegExp(labels.open) }),
-    ).toHaveCount(4);
+    ).toHaveCount(3);
     await expect(gallery).toHaveCSS("table-layout", "fixed");
     const routes = page.getByRole("table").filter({ hasText: "Route" });
     await expect(routes).toHaveCSS("table-layout", "auto");
@@ -335,6 +339,7 @@ test("read an article during image failure and retry only its visible failed ima
     retryResponse.resolve();
     await expect(failed).toBeVisible();
     await expect(retry).toBeEnabled();
+    await expect(zoom).not.toHaveAttribute("href", /.+/);
     await retry.press("Enter");
     expectedAttempts.plan = 3;
     await expect.poll(() => attempts).toEqual(expectedAttempts);
@@ -362,6 +367,12 @@ test("read an article during image failure and retry only its visible failed ima
     const articleLink = page.getByRole("link", { name: "Library route" });
     await expect(articleLink).toBeFocused();
     await expect(zoom.locator("img")).toHaveJSProperty("naturalWidth", 1);
+    await expect(zoom).toHaveAttribute("href", plan.path);
+    await expect(zoom).toHaveRole("link");
+    await expect(zoom).toHaveAccessibleName(`${labels.open} · Hall plan`);
+    await expect(
+      gallery.getByRole("link", { name: new RegExp(labels.open) }),
+    ).toHaveCount(4);
     await zoom.focus();
     await page
       .context()
