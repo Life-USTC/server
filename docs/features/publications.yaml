@@ -165,6 +165,31 @@ requirements:
     - Only folded groups with multiple members expose siblingCount, excluding the representative itself.
     - The detail includes all twenty-two other same-title/day siblings with source links and excludes
       itself and the different-day publication; singleton detail has an empty array.
+- id: publications.image-reference-probe-protocol
+  category: consistency
+  expectation:
+    kind: response_headers
+    value: sha256-v2
+    endpoints:
+    - operation: GET /api/publications/images/{hash}
+      header: X-Publication-Image-References
+      scope: image
+      statuses: [200, 304, 404]
+    - operation: GET /api/publications/objects/{kind}/{sha256}
+      when: kind is media
+      header: X-Publication-Media-Image-References
+      scope: media
+      statuses: [200, 206, 304, 404]
+    unmatched_status: 404
+    unmatched_cache_control: no-store
+    image_probe: trusted_writer_random_valid_hash
+    image_probe_fetches_origin: false
+  acceptance:
+    given: A trusted writer and anonymous readers have managed image and media references.
+    when: They read full and conditional matches, plus valid unmatched digests from both endpoints.
+    then:
+    - Each endpoint returns only its declared header with sha256-v2 on its listed statuses, including 206 for media.
+    - Random valid unmatched hashes return 404 with no-store; a trusted image-hash probe does not fetch an origin.
 - id: publications.public-object-read
   category: authorization
   rule: Object reads require a verified or linked object associated with the current non-tombstone revision
@@ -184,8 +209,6 @@ requirements:
       image of the same SHA-256. Validate its marker and the target's ETag, byte count, raster type
       and actual SHA-256 before serving bytes or confirming a validator. The media URL still requires
       its own current revision link and uses the ordinary media download and cache headers.
-    - A media GET reports X-Publication-Media-Image-References sha256-v2 on successful responses,
-      conditional responses and 404s. A random missing digest returns 404 with no-store.
     - Ingestion verifies an eligible reference against a pending media claim. A valid direct upload may
       restore the original bytes at the media key.
 - id: publications.publication-markdown
@@ -1100,6 +1123,8 @@ capabilities:
           published date (see reprint-folding), independent of the list fold parameter.
       - path: /api/publications/objects/{kind}/{sha256}
         method: GET
+        requirement_refs:
+        - publications.image-reference-probe-protocol
         notes:
         - The server derives and checks the R2 content-addressed key; clients cannot choose an arbitrary
           key.
@@ -1107,12 +1132,11 @@ capabilities:
           attachments support single byte ranges and strong If-Range validators.
       - path: /api/publications/images/{hash}
         method: GET
+        requirement_refs:
+        - publications.image-reference-probe-protocol
         notes:
         - Resolves only a hash linked to a current public news or notice revision from the ingestion imageSources
           map; there is no arbitrary URL proxy parameter.
-        - Returns X-Publication-Image-References with value sha256-v2 on successful and conditional
-          responses and on the no-store 404 for a valid unmatched hash. A trusted writer can probe this
-          capability with a random valid hash without fetching an image from its origin.
         - An explicit retry=1 bypasses only the short delay for a missing upstream image.
         - Successful raster images are cached in R2 under a URL-hash namespace with finite cache headers
           because the upstream URL may change. Invalid origins, redirect targets, credentials, custom
