@@ -26,8 +26,13 @@ export interface RoomMapAssets {
 }
 let cached: { manifest: RoomMapManifest; expires: number } | undefined;
 
+function freshRoomMapManifest(): RoomMapManifest | undefined {
+  return cached && cached.expires > Date.now() ? cached.manifest : undefined;
+}
+
 async function loadRoomMapManifest(): Promise<RoomMapManifest> {
-  if (cached && cached.expires > Date.now()) return cached.manifest;
+  const manifest = freshRoomMapManifest();
+  if (manifest) return manifest;
   const raw = await fetchLifeUstcStaticJson<unknown>("room_maps.json", null);
   const parsed = roomMapManifestSchema.safeParse(raw);
   if (!parsed.success) {
@@ -76,6 +81,14 @@ function roomsByCode(manifest: RoomMapManifest) {
   return index;
 }
 
+async function loadRoomMapLookupAssets(code: string): Promise<RoomMapAssets> {
+  const manifest = freshRoomMapManifest();
+  // The marked image is already known. Keep both reads parallel when it isn't.
+  if (manifest && roomsByCode(manifest).has(code))
+    return { manifest, rules: [] };
+  return loadRoomMapAssets();
+}
+
 function lookupCanonicalRoomMap(code: string, assets: RoomMapAssets): RoomMap {
   const room = roomsByCode(assets.manifest).get(code);
   if (room)
@@ -106,7 +119,7 @@ const compareFloors = (left: RoomMapFloor, right: RoomMapFloor) =>
 export async function loadRoomMapDirectory(rawRoom: string) {
   const room = roomCodeSchema.safeParse(rawRoom);
   const assets = room.success
-    ? await loadRoomMapAssets()
+    ? await loadRoomMapLookupAssets(room.data)
     : { manifest: await loadRoomMapManifest(), rules: [] };
 
   return {
@@ -151,5 +164,5 @@ function listRoomMapBuildings(manifest: RoomMapManifest): RoomMapBuilding[] {
 export async function getRoomMapForValidatedCode(
   code: string,
 ): Promise<RoomMap> {
-  return lookupCanonicalRoomMap(code, await loadRoomMapAssets());
+  return lookupCanonicalRoomMap(code, await loadRoomMapLookupAssets(code));
 }
