@@ -405,7 +405,7 @@ export class Viewer {
     );
   }
   loadVisible(site) {
-    if (site.loading || site.loaded) return;
+    if (site.loading || site.loaded || performance.now() < site.retryAt) return;
     site.loading = true;
     this.gpu
       .loadSite(site, this.modelFn)
@@ -417,8 +417,9 @@ export class Viewer {
       })
       .catch((error) => {
         if (this.destroyed || this.mode !== "3d") return;
-        console.warn("3D unavailable", error.message);
-        this.fallback();
+        site.retryAt = performance.now() + 30000;
+        console.warn("Campus model unavailable", site.id, error.message);
+        this.request();
       })
       .finally(() => {
         site.loading = false;
@@ -1037,7 +1038,8 @@ export class Viewer {
       flat = !visible.some((site) => site.loaded);
     }
     this.gl.hidden = flat;
-    this.paper.hidden = !flat;
+    const paperSites = flat ? visible : visible.filter((site) => !site.loaded);
+    this.paper.hidden = !paperSites.length;
     const cached =
       moving &&
       !this.deck &&
@@ -1077,13 +1079,14 @@ export class Viewer {
       this,
       surface?.getContext("2d") || this.context.c,
     );
-    if (flat) {
+    if (paperSites.length) {
       const ctx = cached ? surface.getContext("2d") : this.ctx;
       if (!cached) ctx.clearRect(0, 0, v.w, v.h);
-      for (const site of visible) this.drawPaper(site, ctx);
-    } else if (cached) {
+      for (const site of paperSites) this.drawPaper(site, ctx);
+    }
+    if (!flat && cached) {
       this.drawTiles(visible, surface.getContext("2d"), detail);
-    } else if (this.gpu) {
+    } else if (!flat) {
       this.gpu.draw(v, visible, moving);
       this.detail =
         this.f || v.zoom >= 1.25 ? { ...v, selection: this.gpu.focusId } : null;
@@ -2074,8 +2077,9 @@ export class Viewer {
     exclude.push(...used);
   }
   hit(x, y) {
-    if (this.mode === "2d") {
+    if (!this.paper.hidden) {
       for (const site of this.visible) {
+        if (!this.gl.hidden && site.loaded) continue;
         const [dx, dy] = this.offset(x - this.v.w / 2, y - this.v.h / 2);
         for (const walk of site.architecture?.walks || []) {
           const a = this.v.cx + dx - site.origin[0],
@@ -2104,12 +2108,13 @@ export class Viewer {
           );
           if (plaza) return plaza.id;
         }
-        return null;
+        if (this.paper.hidden) return null;
       }
     }
     const f = [...this.world.features].reverse();
     for (const q of f) {
       if (
+        (!this.gl.hidden && this.world.index[q.campus]?.loaded) ||
         q.anonymous ||
         !q.poly ||
         (q.kind === "candidate" && !this.layers.candidates)

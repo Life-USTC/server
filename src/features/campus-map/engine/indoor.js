@@ -10,6 +10,7 @@ export function deck(f, site, level, room) {
   const [x, y] = site.origin;
   const layers = Object.entries(f.indoor).map(([k, plan]) => {
     const floor = document.createElementNS(group.namespaceURI, "g");
+    const active = k === String(level);
     const lines = [plan.outline, ...plan.holes]
       .map((ring) => "M" + ring.map((p) => p.join(",")).join("L") + "Z")
       .join("");
@@ -34,7 +35,7 @@ export function deck(f, site, level, room) {
         "data-v": code,
         "aria-label": code,
         role: "button",
-        tabindex: 0,
+        tabindex: active ? 0 : -1,
       });
       const text = svg("text", {
         "font-size": size + "em",
@@ -51,7 +52,7 @@ export function deck(f, site, level, room) {
     }
     floor.style.display = "none";
     floor.dataset.level = k;
-    floor.setAttribute("aria-hidden", String(k !== +level));
+    floor.setAttribute("aria-hidden", String(!active));
     group.append(floor);
     return { k: +k, floor };
   });

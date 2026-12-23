@@ -44,6 +44,7 @@ export function readMapParams(search, hash) {
 }
 export function mapParameters(st, f, ride) {
   const p = new URLSearchParams();
+  if (st.mode === "2d") p.set("mode", "2d");
   if (st.tab === "feeder") {
     p.set("feeder", st.feeder);
     p.set("place", st.boarding);
@@ -54,7 +55,7 @@ export function mapParameters(st, f, ride) {
   } else if (st.tab === "bus") {
     p.set("from", st.from);
     p.set("to", st.to);
-    if (ride) p.set("trip", ride.key);
+    if (ride?.key || st.rideKey) p.set("trip", ride?.key || st.rideKey);
     if (st.stopIdx != null) p.set("stop", st.stopIdx);
   } else if (st.query) p.set("q", st.query);
   else if (st.story) {
