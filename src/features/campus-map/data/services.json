@@ -1,0 +1,6631 @@
+{
+  "calendar": {
+    "2026-08-01": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-02": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-03": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-04": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-05": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-06": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-07": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-08": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-09": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-10": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-11": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-12": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-13": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-14": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-15": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-16": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-17": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-18": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-19": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-20": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-21": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-22": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-23": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-24": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-25": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-26": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-27": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-28": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-29": {
+      "summer": true,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-30": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": 101,
+      "examFrom": null
+    },
+    "2026-08-31": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-01": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-02": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-03": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-04": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-05": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-06": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-07": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-08": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-09": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-10": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-11": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-12": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-13": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-14": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-15": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-16": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-17": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-18": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-19": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-20": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-21": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-22": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-23": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-24": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-25": {
+      "summer": false,
+      "exam": false,
+      "holiday": true,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-26": {
+      "summer": false,
+      "exam": false,
+      "holiday": true,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-27": {
+      "summer": false,
+      "exam": false,
+      "holiday": true,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-28": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-29": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-09-30": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-01": {
+      "summer": false,
+      "exam": false,
+      "holiday": true,
+      "meal": 41,
+      "examFrom": null
+    },
+    "2026-10-02": {
+      "summer": false,
+      "exam": false,
+      "holiday": true,
+      "meal": 41,
+      "examFrom": null
+    },
+    "2026-10-03": {
+      "summer": false,
+      "exam": false,
+      "holiday": true,
+      "meal": 41,
+      "examFrom": null
+    },
+    "2026-10-04": {
+      "summer": false,
+      "exam": false,
+      "holiday": true,
+      "meal": 41,
+      "examFrom": null
+    },
+    "2026-10-05": {
+      "summer": false,
+      "exam": false,
+      "holiday": true,
+      "meal": 41,
+      "examFrom": null
+    },
+    "2026-10-06": {
+      "summer": false,
+      "exam": false,
+      "holiday": true,
+      "meal": 41,
+      "examFrom": null
+    },
+    "2026-10-07": {
+      "summer": false,
+      "exam": false,
+      "holiday": true,
+      "meal": 41,
+      "examFrom": null
+    },
+    "2026-10-08": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-09": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-10": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-11": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-12": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-13": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-14": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-15": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-16": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-17": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-18": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-19": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-20": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-21": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-22": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-23": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-24": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-25": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-26": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-27": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-28": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-29": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-30": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-10-31": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-01": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-02": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-03": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-04": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-05": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-06": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-07": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-08": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-09": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-10": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-11": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-12": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-13": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-14": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-15": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-16": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-17": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-18": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-19": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-20": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-21": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-22": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-23": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-24": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-25": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-26": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-27": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-28": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-29": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-11-30": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-01": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-02": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-03": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-04": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-05": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-06": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-07": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-08": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-09": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-10": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-11": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-12": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-13": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-14": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-15": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-16": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-17": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-18": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": "16:00"
+    },
+    "2026-12-19": {
+      "summer": false,
+      "exam": true,
+      "holiday": false,
+      "meal": null,
+      "examFrom": "00:00"
+    },
+    "2026-12-20": {
+      "summer": false,
+      "exam": true,
+      "holiday": false,
+      "meal": null,
+      "examFrom": "00:00"
+    },
+    "2026-12-21": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-22": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-23": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-24": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-25": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-26": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-27": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-28": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-29": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-30": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2026-12-31": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2027-01-01": {
+      "summer": false,
+      "exam": false,
+      "holiday": true,
+      "meal": null,
+      "examFrom": null
+    },
+    "2027-01-02": {
+      "summer": false,
+      "exam": false,
+      "holiday": true,
+      "meal": null,
+      "examFrom": null
+    },
+    "2027-01-03": {
+      "summer": false,
+      "exam": false,
+      "holiday": true,
+      "meal": null,
+      "examFrom": null
+    },
+    "2027-01-04": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2027-01-05": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2027-01-06": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2027-01-07": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2027-01-08": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2027-01-09": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2027-01-10": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2027-01-11": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2027-01-12": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2027-01-13": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2027-01-14": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    },
+    "2027-01-15": {
+      "summer": false,
+      "exam": false,
+      "holiday": false,
+      "meal": null,
+      "examFrom": null
+    }
+  },
+  "records": {
+    "0": {
+      "title": "东区学生食堂",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 101
+    },
+    "1": {
+      "title": "东区学生食堂",
+      "state": "时间待核实",
+      "kind": "muted",
+      "detail": "暑期结束，当天常规服务请查新通知。",
+      "source": 101
+    },
+    "2": {
+      "title": "东区学生食堂",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 41
+    },
+    "3": {
+      "title": "东苑餐厅",
+      "state": "停伙安排",
+      "kind": "alert",
+      "detail": "8 月 20 日中餐恢复，未公布精确时刻。",
+      "source": 101
+    },
+    "4": {
+      "title": "东苑餐厅",
+      "state": "中餐恢复",
+      "kind": "warn",
+      "detail": "8 月 20 日中餐恢复，未公布精确时刻。",
+      "source": 101
+    },
+    "5": {
+      "title": "东苑餐厅",
+      "state": "按通知恢复",
+      "kind": "ok",
+      "detail": "8 月 20 日中餐起恢复，未列各餐次的具体时刻。",
+      "source": 101
+    },
+    "6": {
+      "title": "东苑餐厅",
+      "state": "时间待核实",
+      "kind": "muted",
+      "detail": "已过恢复日，常规时间另查。",
+      "source": 101
+    },
+    "7": {
+      "title": "东苑餐厅",
+      "state": "停伙安排",
+      "kind": "alert",
+      "detail": "10 月 7 日中餐恢复，未公布精确时刻。",
+      "source": 41
+    },
+    "8": {
+      "title": "东苑餐厅",
+      "state": "中餐恢复",
+      "kind": "warn",
+      "detail": "10 月 7 日中餐恢复，未公布精确时刻。",
+      "source": 41
+    },
+    "9": {
+      "title": "沁园春餐厅",
+      "state": "恢复待定",
+      "kind": "warn",
+      "detail": "7 月 31 日晚餐后停伙。通知未列恢复日期，请核对后续安排。",
+      "source": 101
+    },
+    "10": {
+      "title": "沁园春餐厅",
+      "state": "停伙安排",
+      "kind": "alert",
+      "detail": "10 月 7 日中餐恢复，未公布精确时刻。",
+      "source": 41
+    },
+    "11": {
+      "title": "沁园春餐厅",
+      "state": "中餐恢复",
+      "kind": "warn",
+      "detail": "10 月 7 日中餐恢复，未公布精确时刻。",
+      "source": 41
+    },
+    "12": {
+      "title": "东苑风味餐厅",
+      "state": "恢复待定",
+      "kind": "warn",
+      "detail": "7 月 31 日晚餐后停伙。通知未列恢复日期，请核对后续安排。",
+      "source": 101
+    },
+    "13": {
+      "title": "东苑风味餐厅",
+      "state": "改造停业",
+      "kind": "alert",
+      "detail": "通知发布时后堂改造，未列恢复日期。",
+      "source": 41
+    },
+    "14": {
+      "title": "蜗壳时光茶餐厅",
+      "state": "恢复待定",
+      "kind": "warn",
+      "detail": "7 月 31 日晚餐后停伙。通知未列恢复日期，请核对后续安排。",
+      "source": 101
+    },
+    "15": {
+      "title": "蜗壳时光茶餐厅",
+      "state": "停伙安排",
+      "kind": "alert",
+      "detail": "10 月 7 日中餐恢复，未公布精确时刻。",
+      "source": 41
+    },
+    "16": {
+      "title": "蜗壳时光茶餐厅",
+      "state": "中餐恢复",
+      "kind": "warn",
+      "detail": "10 月 7 日中餐恢复，未公布精确时刻。",
+      "source": 41
+    },
+    "17": {
+      "title": "东区教工餐厅",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 101
+    },
+    "18": {
+      "title": "东区教工餐厅",
+      "state": "时间待核实",
+      "kind": "muted",
+      "detail": "暑期结束，当天常规服务请查新通知。",
+      "source": 101
+    },
+    "19": {
+      "title": "东区教工餐厅",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 41
+    },
+    "20": {
+      "title": "美食广场",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 101
+    },
+    "21": {
+      "title": "美食广场",
+      "state": "时间待核实",
+      "kind": "muted",
+      "detail": "暑期结束，当天常规服务请查新通知。",
+      "source": 101
+    },
+    "22": {
+      "title": "美食广场",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 41
+    },
+    "23": {
+      "title": "星座餐厅",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 101
+    },
+    "24": {
+      "title": "星座餐厅",
+      "state": "时间待核实",
+      "kind": "muted",
+      "detail": "暑期结束，当天常规服务请查新通知。",
+      "source": 101
+    },
+    "25": {
+      "title": "星座餐厅",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 41
+    },
+    "26": {
+      "title": "桃李苑餐厅",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 101
+    },
+    "27": {
+      "title": "桃李苑餐厅",
+      "state": "时间待核实",
+      "kind": "muted",
+      "detail": "暑期结束，当天常规服务请查新通知。",
+      "source": 101
+    },
+    "28": {
+      "title": "桃李苑餐厅",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 41
+    },
+    "29": {
+      "title": "夜餐部",
+      "state": "停伙安排",
+      "kind": "alert",
+      "detail": "8 月 16 日中餐恢复，未公布精确时刻。",
+      "source": 101
+    },
+    "30": {
+      "title": "夜餐部",
+      "state": "中餐恢复",
+      "kind": "warn",
+      "detail": "8 月 16 日中餐恢复，未公布精确时刻。",
+      "source": 101
+    },
+    "31": {
+      "title": "夜餐部",
+      "state": "按通知恢复",
+      "kind": "ok",
+      "detail": "8 月 16 日中餐起恢复，未列各餐次的具体时刻。",
+      "source": 101
+    },
+    "32": {
+      "title": "夜餐部",
+      "state": "时间待核实",
+      "kind": "muted",
+      "detail": "已过恢复日，常规时间另查。",
+      "source": 101
+    },
+    "33": {
+      "title": "夜餐部",
+      "state": "停伙安排",
+      "kind": "alert",
+      "detail": "10 月 7 日晚餐恢复，未公布精确时刻。",
+      "source": 41
+    },
+    "34": {
+      "title": "夜餐部",
+      "state": "晚餐恢复",
+      "kind": "warn",
+      "detail": "10 月 7 日晚餐恢复，未公布精确时刻。",
+      "source": 41
+    },
+    "35": {
+      "title": "西区学生食堂",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 101
+    },
+    "36": {
+      "title": "西区学生食堂",
+      "state": "时间待核实",
+      "kind": "muted",
+      "detail": "暑期结束，当天常规服务请查新通知。",
+      "source": 101
+    },
+    "37": {
+      "title": "西区学生食堂",
+      "state": "停伙安排",
+      "kind": "alert",
+      "detail": "10 月 7 日中餐恢复，未公布精确时刻。",
+      "source": 41
+    },
+    "38": {
+      "title": "西区学生食堂",
+      "state": "中餐恢复",
+      "kind": "warn",
+      "detail": "10 月 7 日中餐恢复，未公布精确时刻。",
+      "source": 41
+    },
+    "39": {
+      "title": "金桔园餐厅",
+      "state": "停伙安排",
+      "kind": "alert",
+      "detail": "8 月 30 日中餐恢复，未公布精确时刻。",
+      "source": 101
+    },
+    "40": {
+      "title": "金桔园餐厅",
+      "state": "中餐恢复",
+      "kind": "warn",
+      "detail": "8 月 30 日中餐恢复，未公布精确时刻。",
+      "source": 101
+    },
+    "41": {
+      "title": "金桔园餐厅",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 41
+    },
+    "42": {
+      "title": "正阳楼餐厅",
+      "state": "停伙安排",
+      "kind": "alert",
+      "detail": "8 月 30 日中餐恢复，未公布精确时刻。",
+      "source": 101
+    },
+    "43": {
+      "title": "正阳楼餐厅",
+      "state": "中餐恢复",
+      "kind": "warn",
+      "detail": "8 月 30 日中餐恢复，未公布精确时刻。",
+      "source": 101
+    },
+    "44": {
+      "title": "正阳楼餐厅",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 41
+    },
+    "45": {
+      "title": "西三餐厅",
+      "state": "停伙安排",
+      "kind": "alert",
+      "detail": "8 月 30 日中餐恢复，未公布精确时刻。",
+      "source": 101
+    },
+    "46": {
+      "title": "西三餐厅",
+      "state": "中餐恢复",
+      "kind": "warn",
+      "detail": "8 月 30 日中餐恢复，未公布精确时刻。",
+      "source": 101
+    },
+    "47": {
+      "title": "西三餐厅",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 41
+    },
+    "48": {
+      "title": "芳华餐厅",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 101
+    },
+    "49": {
+      "title": "芳华餐厅",
+      "state": "时间待核实",
+      "kind": "muted",
+      "detail": "暑期结束，当天常规服务请查新通知。",
+      "source": 101
+    },
+    "50": {
+      "title": "芳华餐厅",
+      "state": "停伙安排",
+      "kind": "alert",
+      "detail": "10 月 7 日中餐恢复，未公布精确时刻。",
+      "source": 41
+    },
+    "51": {
+      "title": "芳华餐厅",
+      "state": "中餐恢复",
+      "kind": "warn",
+      "detail": "10 月 7 日中餐恢复，未公布精确时刻。",
+      "source": 41
+    },
+    "52": {
+      "title": "西苑餐厅",
+      "state": "晚餐后停伙",
+      "kind": "warn",
+      "detail": "8 月 1 日晚餐后维修，8 月 21 日早餐恢复。",
+      "source": 101
+    },
+    "53": {
+      "title": "西苑餐厅",
+      "state": "停伙安排",
+      "kind": "alert",
+      "detail": "8 月 21 日早餐恢复，未公布精确时刻。",
+      "source": 101
+    },
+    "54": {
+      "title": "西苑餐厅",
+      "state": "早餐恢复",
+      "kind": "warn",
+      "detail": "8 月 21 日早餐恢复，未公布精确时刻。",
+      "source": 101
+    },
+    "55": {
+      "title": "西苑餐厅",
+      "state": "按通知恢复",
+      "kind": "ok",
+      "detail": "8 月 21 日早餐起恢复，未列各餐次的具体时刻。",
+      "source": 101
+    },
+    "56": {
+      "title": "西苑餐厅",
+      "state": "时间待核实",
+      "kind": "muted",
+      "detail": "已过恢复日，常规时间另查。",
+      "source": 101
+    },
+    "57": {
+      "title": "西苑餐厅",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 41
+    },
+    "58": {
+      "title": "西区教工餐厅",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 101
+    },
+    "59": {
+      "title": "西区教工餐厅",
+      "state": "时间待核实",
+      "kind": "muted",
+      "detail": "暑期结束，当天常规服务请查新通知。",
+      "source": 101
+    },
+    "60": {
+      "title": "西区教工餐厅",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 41
+    },
+    "61": {
+      "title": "南区学生食堂一楼",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 101
+    },
+    "62": {
+      "title": "南区学生食堂一楼",
+      "state": "时间待核实",
+      "kind": "muted",
+      "detail": "暑期结束，当天常规服务请查新通知。",
+      "source": 101
+    },
+    "63": {
+      "title": "南区学生食堂一楼",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 41
+    },
+    "64": {
+      "title": "南区学生食堂二楼",
+      "state": "停伙安排",
+      "kind": "alert",
+      "detail": "8 月 30 日中餐恢复，未公布精确时刻。",
+      "source": 101
+    },
+    "65": {
+      "title": "南区学生食堂二楼",
+      "state": "中餐恢复",
+      "kind": "warn",
+      "detail": "8 月 30 日中餐恢复，未公布精确时刻。",
+      "source": 101
+    },
+    "66": {
+      "title": "南区学生食堂二楼",
+      "state": "停伙安排",
+      "kind": "alert",
+      "detail": "10 月 7 日中餐恢复，未公布精确时刻。",
+      "source": 41
+    },
+    "67": {
+      "title": "南区学生食堂二楼",
+      "state": "中餐恢复",
+      "kind": "warn",
+      "detail": "10 月 7 日中餐恢复，未公布精确时刻。",
+      "source": 41
+    },
+    "68": {
+      "title": "高新学生食堂 A 区一楼",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "供餐根据就餐人数动态调整，具体时刻未列。",
+      "source": 101
+    },
+    "69": {
+      "title": "高新学生食堂 A 区一楼",
+      "state": "时间待核实",
+      "kind": "muted",
+      "detail": "暑期结束，当天常规服务请查新通知。",
+      "source": 101
+    },
+    "70": {
+      "title": "高新学生食堂 A 区一楼",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "供餐根据就餐人数动态调整，具体时刻未列。",
+      "source": 41
+    },
+    "71": {
+      "title": "高新学生食堂 A 区二楼",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "供餐根据就餐人数动态调整，具体时刻未列。",
+      "source": 101
+    },
+    "72": {
+      "title": "高新学生食堂 A 区二楼",
+      "state": "时间待核实",
+      "kind": "muted",
+      "detail": "暑期结束，当天常规服务请查新通知。",
+      "source": 101
+    },
+    "73": {
+      "title": "高新学生食堂 A 区二楼",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "供餐根据就餐人数动态调整，具体时刻未列。",
+      "source": 41
+    },
+    "74": {
+      "title": "高新学生食堂 B 区",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 101
+    },
+    "75": {
+      "title": "高新学生食堂 B 区",
+      "state": "时间待核实",
+      "kind": "muted",
+      "detail": "暑期结束，当天常规服务请查新通知。",
+      "source": 101
+    },
+    "76": {
+      "title": "高新学生食堂 B 区",
+      "state": "按通知营业",
+      "kind": "ok",
+      "detail": "仅指本项服务。档口与具体开餐时刻另查现场公告。",
+      "source": 41
+    },
+    "77": [
+      {
+        "title": "校史馆参观",
+        "periods": [["09:30", "17:30"]],
+        "detail": "09:30–17:30 · 开放日 17:00 停止入馆",
+        "source": 93,
+        "stop": "17:00"
+      }
+    ],
+    "78": [
+      {
+        "title": "校史馆参观",
+        "periods": [["14:00", "17:30"]],
+        "detail": "14:00–17:30 · 开放日 17:00 停止入馆",
+        "source": 93,
+        "stop": "17:00"
+      }
+    ],
+    "79": [
+      {
+        "title": "校史馆参观",
+        "periods": [],
+        "detail": "开放日 17:00 停止入馆",
+        "source": 93,
+        "stop": "17:00"
+      }
+    ],
+    "80": [
+      {
+        "title": "校史馆参观",
+        "periods": [["09:30", "17:30"]],
+        "detail": "09:30–17:30 · 周一、三、五下午及周末",
+        "source": "arch"
+      }
+    ],
+    "81": [
+      {
+        "title": "校史馆参观",
+        "periods": [["14:00", "17:30"]],
+        "detail": "14:00–17:30 · 周一、三、五下午及周末",
+        "source": "arch"
+      }
+    ],
+    "82": [
+      {
+        "title": "校史馆参观",
+        "periods": [],
+        "detail": "周一、三、五下午及周末",
+        "source": "arch"
+      }
+    ],
+    "83": [
+      {
+        "title": "参观时间",
+        "state": "假期待核实",
+        "detail": "请查档案文博院最新安排。",
+        "source": "arch",
+        "kind": "muted"
+      }
+    ],
+    "84": [
+      {
+        "title": "五楼东自习室",
+        "periods": [["08:00", "23:00"]],
+        "detail": "08:00–23:00 · 每天",
+        "source": 91
+      },
+      {
+        "title": "二楼服务台",
+        "periods": [],
+        "detail": "周一、三、五上午",
+        "source": 91
+      }
+    ],
+    "85": [
+      {
+        "title": "五楼东自习室",
+        "periods": [["08:00", "23:00"]],
+        "detail": "08:00–23:00 · 每天",
+        "source": 91
+      },
+      {
+        "title": "二楼服务台",
+        "periods": [["08:30", "11:30"]],
+        "detail": "08:30–11:30 · 周一、三、五上午",
+        "source": 91
+      }
+    ],
+    "86": [
+      {
+        "title": "五楼东、西自习室",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00 · 每天",
+        "source": "hours"
+      },
+      {
+        "title": "二楼服务台",
+        "periods": [["08:00", "22:00"]],
+        "detail": "08:00–22:00",
+        "source": "hours"
+      },
+      {
+        "title": "二楼至四楼阅览与借阅",
+        "periods": [["08:00", "22:00"]],
+        "detail": "08:00–22:00 · 含英才书苑及社科、科技借阅室",
+        "source": "hours"
+      },
+      {
+        "title": "六楼科技查新与咨询",
+        "periods": [],
+        "detail": "周一至周五",
+        "source": "hours"
+      }
+    ],
+    "87": [
+      {
+        "title": "五楼东、西自习室",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00 · 每天",
+        "source": "hours"
+      },
+      {
+        "title": "二楼服务台",
+        "periods": [["08:00", "22:00"]],
+        "detail": "08:00–22:00",
+        "source": "hours"
+      },
+      {
+        "title": "二楼至四楼阅览与借阅",
+        "periods": [["08:00", "22:00"]],
+        "detail": "08:00–22:00 · 含英才书苑及社科、科技借阅室",
+        "source": "hours"
+      },
+      {
+        "title": "六楼科技查新与咨询",
+        "periods": [["08:00", "12:00"], ["14:00", "18:00"]],
+        "detail": "08:00–12:00、14:00–18:00 · 周一至周五",
+        "source": "hours"
+      }
+    ],
+    "88": [
+      {
+        "title": "法定节日",
+        "state": "部分开放",
+        "detail": "自习室及公共空间开放，西区和高新区另开放研讨室。公告未给出当日具体时刻。",
+        "source": 48,
+        "kind": "warn"
+      }
+    ],
+    "89": [
+      {
+        "title": "五楼东、西自习室",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00 · 按周末安排",
+        "source": 48
+      },
+      {
+        "title": "二楼服务台",
+        "periods": [["08:00", "22:00"]],
+        "detail": "08:00–22:00",
+        "source": 48
+      },
+      {
+        "title": "二楼至四楼阅览与借阅",
+        "periods": [["08:00", "22:00"]],
+        "detail": "08:00–22:00 · 含英才书苑及社科、科技借阅室",
+        "source": 48
+      },
+      {
+        "title": "六楼科技查新与咨询",
+        "periods": [],
+        "detail": "周一至周五",
+        "source": 48
+      }
+    ],
+    "90": [
+      {
+        "title": "元旦假期",
+        "state": "待核实",
+        "detail": "本快照未收录假期开放细则。",
+        "source": "hours",
+        "kind": "muted"
+      }
+    ],
+    "91": [
+      {
+        "title": "博物馆展厅",
+        "periods": [["09:30", "17:30"]],
+        "detail": "09:30–17:30 · 周二、四闭馆，17:00 停止入馆",
+        "source": 93,
+        "stop": "17:00"
+      }
+    ],
+    "92": [
+      {
+        "title": "博物馆展厅",
+        "periods": [["14:00", "17:30"]],
+        "detail": "14:00–17:30 · 周二、四闭馆，17:00 停止入馆",
+        "source": 93,
+        "stop": "17:00"
+      }
+    ],
+    "93": [
+      {
+        "title": "博物馆展厅",
+        "periods": [],
+        "detail": "周二、四闭馆，17:00 停止入馆",
+        "source": 93,
+        "stop": "17:00"
+      }
+    ],
+    "94": [
+      {
+        "title": "博物馆展厅",
+        "periods": [["09:30", "17:30"]],
+        "detail": "09:30–17:30 · 周一闭馆，17:00 停止入馆",
+        "source": "museum",
+        "stop": "17:00"
+      }
+    ],
+    "95": [
+      {
+        "title": "博物馆展厅",
+        "periods": [],
+        "detail": "周一闭馆，17:00 停止入馆",
+        "source": "museum",
+        "stop": "17:00"
+      }
+    ],
+    "96": [
+      {
+        "title": "博物馆展厅",
+        "state": "假期待核实",
+        "detail": "请查看博物馆公布的节日安排。",
+        "source": "museum",
+        "kind": "muted"
+      }
+    ],
+    "97": [
+      {
+        "title": "柜面服务",
+        "state": "假期待核实",
+        "detail": "日常时间为 08:00–12:00、14:00–18:00。当前日期的假期安排未收录。",
+        "source": "net",
+        "kind": "muted"
+      }
+    ],
+    "98": [
+      {
+        "title": "网络信息中心柜面",
+        "periods": [["08:00", "12:00"], ["14:00", "18:00"]],
+        "detail": "08:00–12:00、14:00–18:00 · 周一至周日",
+        "source": "net"
+      }
+    ],
+    "99": [
+      {
+        "title": "人事证明自助打印",
+        "state": "服务时间待核实",
+        "detail": "设在行政服务中心内，仅上班时间可用。",
+        "source": "hr",
+        "kind": "muted"
+      }
+    ],
+    "100": [
+      {
+        "title": "人事证明自助打印",
+        "state": "服务时间待核实",
+        "detail": "请另查所在大楼的开放时间。",
+        "source": "hr",
+        "kind": "muted"
+      }
+    ],
+    "101": [
+      {
+        "title": "西区运动场",
+        "state": "计划封闭",
+        "detail": "原通知计划全场施工至 9 月 10 日，实际时间以追加通知为准。",
+        "source": 98,
+        "kind": "alert"
+      }
+    ],
+    "102": [
+      {
+        "title": "一楼自习室",
+        "periods": [["08:00", "23:00"]],
+        "detail": "08:00–23:00 · 每天",
+        "source": 91
+      },
+      {
+        "title": "一楼服务台",
+        "periods": [],
+        "detail": "周一、三、五上午",
+        "source": 91
+      }
+    ],
+    "103": [
+      {
+        "title": "一楼自习室",
+        "periods": [["08:00", "23:00"]],
+        "detail": "08:00–23:00 · 每天",
+        "source": 91
+      },
+      {
+        "title": "一楼服务台",
+        "periods": [["08:30", "11:30"]],
+        "detail": "08:30–11:30 · 周一、三、五上午",
+        "source": 91
+      }
+    ],
+    "104": [
+      {
+        "title": "一楼、三楼自习室",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00 · 每天",
+        "source": "hours"
+      },
+      {
+        "title": "一楼服务台",
+        "periods": [["08:00", "22:00"]],
+        "detail": "08:00–22:00",
+        "source": "hours"
+      },
+      {
+        "title": "一至三楼研讨室",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00 · 需另查预约",
+        "source": "hours"
+      },
+      {
+        "title": "一楼中文报刊阅览室",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00",
+        "source": "hours"
+      },
+      {
+        "title": "四楼语言学习与国际交流中心",
+        "periods": [["09:00", "21:00"]],
+        "detail": "09:00–21:00",
+        "source": "hours"
+      },
+      {
+        "title": "十二楼西文书库",
+        "periods": [],
+        "detail": "周一至周五",
+        "source": "hours"
+      }
+    ],
+    "105": [
+      {
+        "title": "一楼、三楼自习室",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00 · 每天",
+        "source": "hours"
+      },
+      {
+        "title": "一楼服务台",
+        "periods": [["08:00", "22:00"]],
+        "detail": "08:00–22:00",
+        "source": "hours"
+      },
+      {
+        "title": "一至三楼研讨室",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00 · 需另查预约",
+        "source": "hours"
+      },
+      {
+        "title": "一楼中文报刊阅览室",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00",
+        "source": "hours"
+      },
+      {
+        "title": "四楼语言学习与国际交流中心",
+        "periods": [["09:00", "21:00"]],
+        "detail": "09:00–21:00",
+        "source": "hours"
+      },
+      {
+        "title": "十二楼西文书库",
+        "periods": [["08:00", "12:00"], ["14:00", "18:00"]],
+        "detail": "08:00–12:00、14:00–18:00 · 周一至周五",
+        "source": "hours"
+      }
+    ],
+    "106": [
+      {
+        "title": "一楼、三楼自习室",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00 · 按周末安排",
+        "source": 48
+      },
+      {
+        "title": "一楼服务台",
+        "periods": [["08:00", "22:00"]],
+        "detail": "08:00–22:00",
+        "source": 48
+      },
+      {
+        "title": "一至三楼研讨室",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00 · 需另查预约",
+        "source": 48
+      },
+      {
+        "title": "一楼中文报刊阅览室",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00",
+        "source": 48
+      },
+      {
+        "title": "四楼语言学习与国际交流中心",
+        "periods": [["09:00", "21:00"]],
+        "detail": "09:00–21:00",
+        "source": 48
+      },
+      {
+        "title": "十二楼西文书库",
+        "periods": [],
+        "detail": "周一至周五",
+        "source": 48
+      }
+    ],
+    "107": [
+      {
+        "title": "西区门诊",
+        "state": "当期时间未核实",
+        "detail": "恢复通知自 12 月 9 日起适用，不能反推此前时段。",
+        "source": 505,
+        "kind": "muted"
+      }
+    ],
+    "108": [
+      {
+        "title": "西区门诊",
+        "periods": [["08:00", "11:45"], ["14:00", "17:30"]],
+        "detail": "08:00–11:45、14:00–17:30 · 周一至周五",
+        "source": 505
+      }
+    ],
+    "109": [
+      {
+        "title": "西区门诊",
+        "periods": [],
+        "detail": "周一至周五",
+        "source": 505
+      }
+    ],
+    "110": [
+      {
+        "title": "西区门诊",
+        "state": "节假日待核实",
+        "detail": "当前快照未收录节假日门诊安排。",
+        "source": 505,
+        "kind": "muted"
+      }
+    ],
+    "111": [
+      {
+        "title": "进出规则",
+        "state": "通行时间待核实",
+        "detail": "有门点或通道记录，人员资格、开放方向和时间尚未核实。",
+        "source": null,
+        "kind": "muted"
+      }
+    ],
+    "112": [
+      {
+        "title": "黄山路北门",
+        "state": "临时管控",
+        "detail": "研考期间请校内师生绕行。",
+        "source": 426,
+        "kind": "alert"
+      }
+    ],
+    "113": [
+      {
+        "title": "滑冰场",
+        "state": "场次待核实",
+        "detail": "2026 年 4 月公告为试运行安排。请在中国科大体育运动预约管理小程序中查询当日场次。",
+        "source": null,
+        "kind": "muted"
+      }
+    ],
+    "114": [
+      {
+        "title": "网络信息中心柜面",
+        "periods": [],
+        "detail": "周一至周五，节假日另查",
+        "source": "net"
+      }
+    ],
+    "115": [
+      {
+        "title": "网络信息中心柜面",
+        "periods": [["08:00", "12:00"], ["14:00", "18:00"]],
+        "detail": "08:00–12:00、14:00–18:00 · 周一至周五，节假日另查",
+        "source": "net"
+      }
+    ],
+    "116": [
+      {
+        "title": "西区柜面",
+        "state": "假期暂停",
+        "detail": "周末和法定节假日不办公，调休安排待核实。",
+        "source": "net",
+        "kind": "muted"
+      }
+    ],
+    "117": [
+      {
+        "title": "西区网络柜台",
+        "state": "楼宇临时封闭",
+        "detail": "研考期间三教封闭，柜台能否办理业务请先咨询网络信息中心。",
+        "source": 426,
+        "kind": "alert"
+      }
+    ],
+    "118": [
+      {
+        "title": "110 教学空间、112 研讨室",
+        "state": "假期另查",
+        "detail": "每日 08:00–22:00 · 须预约并通过审核，至少 3 人。",
+        "source": "ipbTeach",
+        "kind": "muted"
+      },
+      {
+        "title": "107 自助 3D 打印",
+        "state": "假期另查",
+        "detail": "每日 08:00–22:00 · 位于负一层路演厅，设备与门禁均需预约。",
+        "source": "ipbPrint",
+        "kind": "muted"
+      },
+      {
+        "title": "105 加工实验室",
+        "state": "假期另查",
+        "detail": "每日 08:00–22:00 · 首次登录需完成安全答题，按基地要求申请。",
+        "source": "ipbFab",
+        "kind": "muted"
+      },
+      {
+        "title": "102 焊接实验室",
+        "state": "假期另查",
+        "detail": "每日 08:00–22:00 · 首次登录需完成安全答题，按基地要求申请。",
+        "source": "ipbLab",
+        "kind": "muted"
+      }
+    ],
+    "119": [
+      {
+        "title": "110 教学空间、112 研讨室",
+        "state": "预约时段内",
+        "detail": "每日 08:00–22:00 · 须预约并通过审核，至少 3 人。",
+        "source": "ipbTeach",
+        "kind": "muted",
+        "periods": [["08:00", "22:00"]],
+        "booking": true
+      },
+      {
+        "title": "107 自助 3D 打印",
+        "state": "预约时段内",
+        "detail": "每日 08:00–22:00 · 位于负一层路演厅，设备与门禁均需预约。",
+        "source": "ipbPrint",
+        "kind": "muted",
+        "periods": [["08:00", "22:00"]],
+        "booking": true
+      },
+      {
+        "title": "105 加工实验室",
+        "state": "预约时段内",
+        "detail": "每日 08:00–22:00 · 首次登录需完成安全答题，按基地要求申请。",
+        "source": "ipbFab",
+        "kind": "muted",
+        "periods": [["08:00", "22:00"]],
+        "booking": true
+      },
+      {
+        "title": "102 焊接实验室",
+        "state": "预约时段内",
+        "detail": "每日 08:00–22:00 · 首次登录需完成安全答题，按基地要求申请。",
+        "source": "ipbLab",
+        "kind": "muted",
+        "periods": [["08:00", "22:00"]],
+        "booking": true
+      }
+    ],
+    "120": [
+      {
+        "title": "羽毛球场、乒乓球 1 室",
+        "state": "施工暂停",
+        "detail": "施工期间部分区域关闭，其他项目另有入口安排。",
+        "source": 107,
+        "kind": "alert"
+      },
+      {
+        "title": "健身、篮球、舞蹈",
+        "state": "分入口通行",
+        "detail": "健身、篮球走西南门，舞蹈房走东门。须另查预约。",
+        "source": 107,
+        "kind": "warn"
+      }
+    ],
+    "121": [
+      {
+        "title": "三楼自习室",
+        "periods": [["08:00", "23:00"]],
+        "detail": "08:00–23:00 · 每天",
+        "source": 91
+      },
+      {
+        "title": "一楼服务台",
+        "periods": [],
+        "detail": "周一、三、五上午",
+        "source": 91
+      }
+    ],
+    "122": [
+      {
+        "title": "三楼自习室",
+        "periods": [["08:00", "23:00"]],
+        "detail": "08:00–23:00 · 每天",
+        "source": 91
+      },
+      {
+        "title": "一楼服务台",
+        "periods": [["08:30", "11:30"]],
+        "detail": "08:30–11:30 · 周一、三、五上午",
+        "source": 91
+      }
+    ],
+    "123": [
+      {
+        "title": "二至三楼自习室",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00 · 每天",
+        "source": "hours"
+      },
+      {
+        "title": "一楼服务台",
+        "periods": [["08:30", "17:30"]],
+        "detail": "08:30–17:30",
+        "source": "hours"
+      },
+      {
+        "title": "五至六楼学生研讨室",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00 · 需另查预约",
+        "source": "hours"
+      },
+      {
+        "title": "四楼音乐视听空间",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00",
+        "source": "hours"
+      },
+      {
+        "title": "四楼 VR 语言学习中心",
+        "periods": [["09:00", "21:00"]],
+        "detail": "09:00–21:00",
+        "source": "hours"
+      },
+      {
+        "title": "四楼寰宇光影空间",
+        "periods": [],
+        "detail": "周一至周五",
+        "source": "hours"
+      },
+      {
+        "title": "九楼综合书库",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00",
+        "source": "hours"
+      }
+    ],
+    "124": [
+      {
+        "title": "二至三楼自习室",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00 · 每天",
+        "source": "hours"
+      },
+      {
+        "title": "一楼服务台",
+        "periods": [["08:30", "17:30"]],
+        "detail": "08:30–17:30",
+        "source": "hours"
+      },
+      {
+        "title": "五至六楼学生研讨室",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00 · 需另查预约",
+        "source": "hours"
+      },
+      {
+        "title": "四楼音乐视听空间",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00",
+        "source": "hours"
+      },
+      {
+        "title": "四楼 VR 语言学习中心",
+        "periods": [["09:00", "21:00"]],
+        "detail": "09:00–21:00",
+        "source": "hours"
+      },
+      {
+        "title": "四楼寰宇光影空间",
+        "periods": [["08:30", "17:30"]],
+        "detail": "08:30–17:30 · 周一至周五",
+        "source": "hours"
+      },
+      {
+        "title": "九楼综合书库",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00",
+        "source": "hours"
+      }
+    ],
+    "125": [
+      {
+        "title": "二至三楼自习室",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00 · 按周末安排",
+        "source": 48
+      },
+      {
+        "title": "一楼服务台",
+        "periods": [["08:30", "17:30"]],
+        "detail": "08:30–17:30",
+        "source": 48
+      },
+      {
+        "title": "五至六楼学生研讨室",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00 · 需另查预约",
+        "source": 48
+      },
+      {
+        "title": "四楼音乐视听空间",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00",
+        "source": 48
+      },
+      {
+        "title": "四楼 VR 语言学习中心",
+        "periods": [["09:00", "21:00"]],
+        "detail": "09:00–21:00",
+        "source": 48
+      },
+      {
+        "title": "四楼寰宇光影空间",
+        "periods": [],
+        "detail": "周一至周五",
+        "source": 48
+      },
+      {
+        "title": "九楼综合书库",
+        "periods": [["07:00", "23:00"]],
+        "detail": "07:00–23:00",
+        "source": 48
+      }
+    ]
+  },
+  "table": {
+    "w271365634": [
+      {
+        "from": "2026-08-01",
+        "until": "2026-08-29",
+        "ref": 77,
+        "weekdays": [0, 6]
+      },
+      {
+        "from": "2026-08-03",
+        "until": "2026-08-28",
+        "ref": 78,
+        "weekdays": [1, 3, 5]
+      },
+      {
+        "from": "2026-08-04",
+        "until": "2026-08-27",
+        "ref": 79,
+        "weekdays": [2, 4]
+      },
+      {
+        "from": "2026-08-30",
+        "until": "2026-09-20",
+        "ref": 80,
+        "weekdays": [0, 6]
+      },
+      {
+        "from": "2026-10-10",
+        "until": "2026-12-27",
+        "ref": 80,
+        "weekdays": [0, 6]
+      },
+      {
+        "from": "2027-01-09",
+        "until": "2027-01-10",
+        "ref": 80
+      },
+      {
+        "from": "2026-08-31",
+        "until": "2026-09-23",
+        "ref": 81,
+        "weekdays": [1, 3, 5]
+      },
+      {
+        "from": "2026-09-28",
+        "until": "2026-09-30",
+        "ref": 81,
+        "weekdays": [1, 3]
+      },
+      {
+        "from": "2026-10-09",
+        "until": "2026-12-30",
+        "ref": 81,
+        "weekdays": [1, 3, 5]
+      },
+      {
+        "from": "2027-01-04",
+        "until": "2027-01-15",
+        "ref": 81,
+        "weekdays": [1, 3, 5]
+      },
+      {
+        "from": "2026-09-01",
+        "until": "2026-09-29",
+        "ref": 82,
+        "weekdays": [2, 4]
+      },
+      {
+        "from": "2026-10-08",
+        "until": "2027-01-14",
+        "ref": 82,
+        "weekdays": [2, 4]
+      },
+      {
+        "from": "2026-09-25",
+        "until": "2026-10-04",
+        "ref": 83,
+        "weekdays": [0, 4, 5, 6]
+      },
+      {
+        "from": "2026-10-05",
+        "until": "2026-10-07",
+        "ref": 83
+      },
+      {
+        "from": "2027-01-01",
+        "until": "2027-01-03",
+        "ref": 83
+      }
+    ],
+    "w284161541": [
+      {
+        "from": "2026-08-01",
+        "until": "2026-08-29",
+        "ref": 84,
+        "weekdays": [0, 2, 4, 6]
+      },
+      {
+        "from": "2026-08-03",
+        "until": "2026-08-28",
+        "ref": 85,
+        "weekdays": [1, 3, 5]
+      },
+      {
+        "from": "2026-08-30",
+        "until": "2026-09-20",
+        "ref": 86,
+        "weekdays": [0, 6]
+      },
+      {
+        "from": "2026-10-10",
+        "until": "2026-12-27",
+        "ref": 86,
+        "weekdays": [0, 6]
+      },
+      {
+        "from": "2027-01-09",
+        "until": "2027-01-10",
+        "ref": 86
+      },
+      {
+        "from": "2026-08-31",
+        "until": "2026-09-24",
+        "ref": 87,
+        "weekdays": [1, 2, 3, 4, 5]
+      },
+      {
+        "from": "2026-09-28",
+        "until": "2026-09-30",
+        "ref": 87
+      },
+      {
+        "from": "2026-10-08",
+        "until": "2026-12-31",
+        "ref": 87,
+        "weekdays": [1, 2, 3, 4, 5]
+      },
+      {
+        "from": "2027-01-04",
+        "until": "2027-01-15",
+        "ref": 87,
+        "weekdays": [1, 2, 3, 4, 5]
+      },
+      {
+        "from": "2026-09-25",
+        "until": "2026-10-02",
+        "ref": 88,
+        "weekdays": [4, 5]
+      },
+      {
+        "from": "2026-10-03",
+        "until": "2026-10-03",
+        "ref": 88
+      },
+      {
+        "from": "2026-09-26",
+        "until": "2026-09-27",
+        "ref": 89
+      },
+      {
+        "from": "2026-10-04",
+        "until": "2026-10-07",
+        "ref": 89
+      },
+      {
+        "from": "2027-01-01",
+        "until": "2027-01-03",
+        "ref": 90
+      }
+    ],
+    "museum6": [
+      {
+        "from": "2026-08-01",
+        "until": "2026-08-29",
+        "ref": 91,
+        "weekdays": [0, 6]
+      },
+      {
+        "from": "2026-08-03",
+        "until": "2026-08-28",
+        "ref": 92,
+        "weekdays": [1, 3, 5]
+      },
+      {
+        "from": "2026-08-04",
+        "until": "2026-08-27",
+        "ref": 93,
+        "weekdays": [2, 4]
+      },
+      {
+        "from": "2026-08-30",
+        "until": "2026-09-24",
+        "ref": 94,
+        "weekdays": [0, 2, 3, 4, 5, 6]
+      },
+      {
+        "from": "2026-09-29",
+        "until": "2026-09-30",
+        "ref": 94
+      },
+      {
+        "from": "2026-10-08",
+        "until": "2026-12-31",
+        "ref": 94,
+        "weekdays": [0, 2, 3, 4, 5, 6]
+      },
+      {
+        "from": "2027-01-05",
+        "until": "2027-01-15",
+        "ref": 94,
+        "weekdays": [0, 2, 3, 4, 5, 6]
+      },
+      {
+        "from": "2026-08-31",
+        "until": "2026-09-28",
+        "ref": 95,
+        "weekdays": [1]
+      },
+      {
+        "from": "2026-10-12",
+        "until": "2027-01-11",
+        "ref": 95,
+        "weekdays": [1]
+      },
+      {
+        "from": "2026-09-25",
+        "until": "2026-10-04",
+        "ref": 96,
+        "weekdays": [0, 4, 5, 6]
+      },
+      {
+        "from": "2026-10-05",
+        "until": "2026-10-07",
+        "ref": 96
+      },
+      {
+        "from": "2027-01-01",
+        "until": "2027-01-03",
+        "ref": 96
+      }
+    ],
+    "net-east": [
+      {
+        "from": "2026-08-01",
+        "until": "2026-08-29",
+        "ref": 97
+      },
+      {
+        "from": "2026-09-25",
+        "until": "2026-10-04",
+        "ref": 97,
+        "weekdays": [0, 4, 5, 6]
+      },
+      {
+        "from": "2026-10-05",
+        "until": "2026-10-07",
+        "ref": 97
+      },
+      {
+        "from": "2027-01-01",
+        "until": "2027-01-03",
+        "ref": 97
+      },
+      {
+        "from": "2026-08-30",
+        "until": "2026-09-24",
+        "ref": 98
+      },
+      {
+        "from": "2026-09-28",
+        "until": "2026-09-30",
+        "ref": 98
+      },
+      {
+        "from": "2026-10-08",
+        "until": "2026-12-31",
+        "ref": 98
+      },
+      {
+        "from": "2027-01-04",
+        "until": "2027-01-15",
+        "ref": 98
+      }
+    ],
+    "hr-old": [
+      {
+        "from": "2026-08-01",
+        "until": "2027-01-15",
+        "ref": 99
+      }
+    ],
+    "hr-east": [
+      {
+        "from": "2026-08-01",
+        "until": "2027-01-15",
+        "ref": 100
+      }
+    ],
+    "w259869888": [
+      {
+        "from": "2026-08-01",
+        "until": "2026-09-10",
+        "ref": 101
+      }
+    ],
+    "w259873139": [
+      {
+        "from": "2026-08-01",
+        "until": "2026-08-29",
+        "ref": 102,
+        "weekdays": [0, 2, 4, 6]
+      },
+      {
+        "from": "2026-08-03",
+        "until": "2026-08-28",
+        "ref": 103,
+        "weekdays": [1, 3, 5]
+      },
+      {
+        "from": "2026-08-30",
+        "until": "2026-09-20",
+        "ref": 104,
+        "weekdays": [0, 6]
+      },
+      {
+        "from": "2026-10-10",
+        "until": "2026-12-27",
+        "ref": 104,
+        "weekdays": [0, 6]
+      },
+      {
+        "from": "2027-01-09",
+        "until": "2027-01-10",
+        "ref": 104
+      },
+      {
+        "from": "2026-08-31",
+        "until": "2026-09-24",
+        "ref": 105,
+        "weekdays": [1, 2, 3, 4, 5]
+      },
+      {
+        "from": "2026-09-28",
+        "until": "2026-09-30",
+        "ref": 105
+      },
+      {
+        "from": "2026-10-08",
+        "until": "2026-12-31",
+        "ref": 105,
+        "weekdays": [1, 2, 3, 4, 5]
+      },
+      {
+        "from": "2027-01-04",
+        "until": "2027-01-15",
+        "ref": 105,
+        "weekdays": [1, 2, 3, 4, 5]
+      },
+      {
+        "from": "2026-09-25",
+        "until": "2026-10-02",
+        "ref": 88,
+        "weekdays": [4, 5]
+      },
+      {
+        "from": "2026-10-03",
+        "until": "2026-10-03",
+        "ref": 88
+      },
+      {
+        "from": "2026-09-26",
+        "until": "2026-09-27",
+        "ref": 106
+      },
+      {
+        "from": "2026-10-04",
+        "until": "2026-10-07",
+        "ref": 106
+      },
+      {
+        "from": "2027-01-01",
+        "until": "2027-01-03",
+        "ref": 90
+      }
+    ],
+    "n2653323524": [
+      {
+        "from": "2026-08-01",
+        "until": "2026-12-08",
+        "ref": 107
+      },
+      {
+        "from": "2026-12-09",
+        "until": "2026-12-31",
+        "ref": 108,
+        "weekdays": [1, 2, 3, 4, 5]
+      },
+      {
+        "from": "2027-01-04",
+        "until": "2027-01-15",
+        "ref": 108,
+        "weekdays": [1, 2, 3, 4, 5]
+      },
+      {
+        "from": "2026-12-12",
+        "until": "2026-12-27",
+        "ref": 109,
+        "weekdays": [0, 6]
+      },
+      {
+        "from": "2027-01-09",
+        "until": "2027-01-10",
+        "ref": 109
+      },
+      {
+        "from": "2027-01-01",
+        "until": "2027-01-03",
+        "ref": 110
+      }
+    ],
+    "n3313383432": [
+      {
+        "from": "2026-08-01",
+        "until": "2026-12-18",
+        "ref": 111
+      },
+      {
+        "from": "2026-12-21",
+        "until": "2027-01-15",
+        "ref": 111
+      },
+      {
+        "from": "2026-12-19",
+        "until": "2026-12-20",
+        "ref": 112
+      }
+    ],
+    "n3313383433": [
+      {
+        "from": "2026-08-01",
+        "until": "2026-12-18",
+        "ref": 111
+      },
+      {
+        "from": "2026-12-21",
+        "until": "2027-01-15",
+        "ref": 111
+      },
+      {
+        "from": "2026-12-19",
+        "until": "2026-12-20",
+        "ref": 112
+      }
+    ],
+    "n13611028701": [
+      {
+        "from": "2026-08-01",
+        "until": "2027-01-15",
+        "ref": 113
+      }
+    ],
+    "net-west": [
+      {
+        "from": "2026-08-01",
+        "until": "2026-08-29",
+        "ref": 97
+      },
+      {
+        "from": "2026-08-30",
+        "until": "2026-09-20",
+        "ref": 114,
+        "weekdays": [0, 6]
+      },
+      {
+        "from": "2026-10-10",
+        "until": "2026-12-13",
+        "ref": 114,
+        "weekdays": [0, 6]
+      },
+      {
+        "from": "2026-12-26",
+        "until": "2026-12-27",
+        "ref": 114
+      },
+      {
+        "from": "2027-01-09",
+        "until": "2027-01-10",
+        "ref": 114
+      },
+      {
+        "from": "2026-08-31",
+        "until": "2026-09-24",
+        "ref": 115,
+        "weekdays": [1, 2, 3, 4, 5]
+      },
+      {
+        "from": "2026-09-28",
+        "until": "2026-09-30",
+        "ref": 115
+      },
+      {
+        "from": "2026-10-08",
+        "until": "2026-12-31",
+        "ref": 115,
+        "weekdays": [1, 2, 3, 4, 5]
+      },
+      {
+        "from": "2027-01-04",
+        "until": "2027-01-15",
+        "ref": 115,
+        "weekdays": [1, 2, 3, 4, 5]
+      },
+      {
+        "from": "2026-09-25",
+        "until": "2026-10-04",
+        "ref": 116,
+        "weekdays": [0, 4, 5, 6]
+      },
+      {
+        "from": "2026-10-05",
+        "until": "2026-10-07",
+        "ref": 116
+      },
+      {
+        "from": "2027-01-01",
+        "until": "2027-01-03",
+        "ref": 116
+      },
+      {
+        "from": "2026-12-19",
+        "until": "2026-12-20",
+        "ref": 117
+      }
+    ],
+    "w1135310372": [
+      {
+        "from": "2026-08-01",
+        "until": "2026-08-29",
+        "ref": 118
+      },
+      {
+        "from": "2026-09-25",
+        "until": "2026-10-04",
+        "ref": 118,
+        "weekdays": [0, 4, 5, 6]
+      },
+      {
+        "from": "2026-10-05",
+        "until": "2026-10-07",
+        "ref": 118
+      },
+      {
+        "from": "2027-01-01",
+        "until": "2027-01-03",
+        "ref": 118
+      },
+      {
+        "from": "2026-08-30",
+        "until": "2026-09-24",
+        "ref": 119
+      },
+      {
+        "from": "2026-09-28",
+        "until": "2026-09-30",
+        "ref": 119
+      },
+      {
+        "from": "2026-10-08",
+        "until": "2026-12-31",
+        "ref": 119
+      },
+      {
+        "from": "2027-01-04",
+        "until": "2027-01-15",
+        "ref": 119
+      }
+    ],
+    "w1435368250": [
+      {
+        "from": "2026-08-01",
+        "until": "2026-08-31",
+        "ref": 120
+      }
+    ],
+    "libhigh": [
+      {
+        "from": "2026-08-01",
+        "until": "2026-08-29",
+        "ref": 121,
+        "weekdays": [0, 2, 4, 6]
+      },
+      {
+        "from": "2026-08-03",
+        "until": "2026-08-28",
+        "ref": 122,
+        "weekdays": [1, 3, 5]
+      },
+      {
+        "from": "2026-08-30",
+        "until": "2026-09-20",
+        "ref": 123,
+        "weekdays": [0, 6]
+      },
+      {
+        "from": "2026-10-10",
+        "until": "2026-12-27",
+        "ref": 123,
+        "weekdays": [0, 6]
+      },
+      {
+        "from": "2027-01-09",
+        "until": "2027-01-10",
+        "ref": 123
+      },
+      {
+        "from": "2026-08-31",
+        "until": "2026-09-24",
+        "ref": 124,
+        "weekdays": [1, 2, 3, 4, 5]
+      },
+      {
+        "from": "2026-09-28",
+        "until": "2026-09-30",
+        "ref": 124
+      },
+      {
+        "from": "2026-10-08",
+        "until": "2026-12-31",
+        "ref": 124,
+        "weekdays": [1, 2, 3, 4, 5]
+      },
+      {
+        "from": "2027-01-04",
+        "until": "2027-01-15",
+        "ref": 124,
+        "weekdays": [1, 2, 3, 4, 5]
+      },
+      {
+        "from": "2026-09-25",
+        "until": "2026-10-02",
+        "ref": 88,
+        "weekdays": [4, 5]
+      },
+      {
+        "from": "2026-10-03",
+        "until": "2026-10-03",
+        "ref": 88
+      },
+      {
+        "from": "2026-09-26",
+        "until": "2026-09-27",
+        "ref": 125
+      },
+      {
+        "from": "2026-10-04",
+        "until": "2026-10-07",
+        "ref": 125
+      },
+      {
+        "from": "2027-01-01",
+        "until": "2027-01-03",
+        "ref": 90
+      }
+    ],
+    "net-high": [
+      {
+        "from": "2026-08-01",
+        "until": "2026-08-29",
+        "ref": 97
+      },
+      {
+        "from": "2026-09-25",
+        "until": "2026-10-04",
+        "ref": 97,
+        "weekdays": [0, 4, 5, 6]
+      },
+      {
+        "from": "2026-10-05",
+        "until": "2026-10-07",
+        "ref": 97
+      },
+      {
+        "from": "2027-01-01",
+        "until": "2027-01-03",
+        "ref": 97
+      },
+      {
+        "from": "2026-08-30",
+        "until": "2026-09-24",
+        "ref": 98
+      },
+      {
+        "from": "2026-09-28",
+        "until": "2026-09-30",
+        "ref": 98
+      },
+      {
+        "from": "2026-10-08",
+        "until": "2026-12-31",
+        "ref": 98
+      },
+      {
+        "from": "2027-01-04",
+        "until": "2027-01-15",
+        "ref": 98
+      }
+    ]
+  },
+  "services": [
+    "campus-fall",
+    "gaoxin-dec",
+    "taihu-dec",
+    "finance",
+    "exam",
+    "gaoxin-aug",
+    "taihu-nov",
+    "taihu-aug",
+    "gaoxin-summer",
+    "campus-summer"
+  ],
+  "stops": {
+    "1": "东区",
+    "2": "西区",
+    "3": "北区",
+    "4": "南区",
+    "5": "先研院",
+    "6": "高新区",
+    "7": "太湖路园区",
+    "8": "国金院",
+    "9": "高新南门"
+  },
+  "stopOptions": [6, 9, 1, 2, 3, 4, 5, 7, 8],
+  "campusForStop": {
+    "1": "east",
+    "2": "west",
+    "3": "north",
+    "4": "south",
+    "5": "iat",
+    "6": "high",
+    "7": "taihu",
+    "8": "finance",
+    "9": "high"
+  },
+  "stopByCampus": {
+    "east": 1,
+    "west": 2,
+    "north": 3,
+    "south": 4,
+    "iat": 5,
+    "high": 6,
+    "taihu": 7,
+    "finance": 8
+  },
+  "stopInfo": {
+    "1": {
+      "default": ["东区校车站", "n3523137479", "一教西侧，下穿隧道北侧。"],
+      "taihu-dec": [
+        "东区校车站",
+        "n3523137479",
+        "一教西侧，下穿隧道北侧。",
+        72
+      ],
+      "finance": [
+        "东区北门",
+        "n2755623225",
+        "国金院班车在北门乘车。门点供辨认，具体停车位置以现场为准。"
+      ],
+      "taihu-nov": [
+        "东区校车站",
+        "n3523137479",
+        "一教西侧，下穿隧道北侧。",
+        72
+      ],
+      "taihu-aug": ["东区校车站", "n3523137479", "一教西侧，下穿隧道北侧。", 72]
+    },
+    "2": {
+      "default": ["西区校车站", "n2658999815", "请在站牌处核对乘车方向。"]
+    },
+    "3": {
+      "default": [
+        "北区南门对面",
+        "north.boarding",
+        "黄山路南侧，北区正门对面。"
+      ]
+    },
+    "4": {
+      "default": ["南区", "south.boarding", "仅标至园区，具体站台待核实。"]
+    },
+    "5": {
+      "default": ["先研院", "iat.boarding", "仅标至园区，具体站台待核实。"]
+    },
+    "6": {
+      "default": [
+        "高新校区",
+        null,
+        "该版时刻表只标校区。适用乘车点请核对原通知。"
+      ],
+      "gaoxin-dec": [
+        "高新体育馆校车站",
+        "high.gym-stop",
+        "上车点在高新体育馆与学生食堂 A 区之间的天桥下。",
+        2,
+        "高新体育馆"
+      ],
+      "exam": [
+        "师生活动中心南侧",
+        "w1435370291",
+        "研考加班车临时乘车点，仅标出参照建筑。",
+        426
+      ]
+    },
+    "7": {
+      "default": [
+        "太湖路教学楼东侧",
+        "w1553426846",
+        "8 月试运行公告所列站台。地图标出教学楼，新表未附精确坐标。",
+        72
+      ]
+    },
+    "8": {
+      "default": [
+        "国金院北门",
+        "finance.boarding",
+        "烟墩路北门附近，具体站牌待核实。"
+      ]
+    },
+    "9": {
+      "default": [
+        "高新南门校车站",
+        "high.inside",
+        "师生活动中心南侧，校内上车。",
+        2
+      ]
+    }
+  },
+  "sources": {
+    "gaoxin-dec": 2,
+    "taihu-dec": 1,
+    "exam": 426,
+    "taihu-aug": 72,
+    "gaoxin-aug": 83,
+    "campus-fall": 84,
+    "taihu-nov": 31
+  },
+  "signatures": {
+    "gaoxin-dec": 3,
+    "taihu-dec": 3,
+    "exam": 426,
+    "taihu-nov": 31
+  },
+  "meals": [
+    {
+      "campus": "east",
+      "place": "w284161542",
+      "title": "东区学生食堂",
+      "days": {
+        "2026-08-01": 0,
+        "2026-08-02": 0,
+        "2026-08-03": 0,
+        "2026-08-04": 0,
+        "2026-08-05": 0,
+        "2026-08-06": 0,
+        "2026-08-07": 0,
+        "2026-08-08": 0,
+        "2026-08-09": 0,
+        "2026-08-10": 0,
+        "2026-08-11": 0,
+        "2026-08-12": 0,
+        "2026-08-13": 0,
+        "2026-08-14": 0,
+        "2026-08-15": 0,
+        "2026-08-16": 0,
+        "2026-08-17": 0,
+        "2026-08-18": 0,
+        "2026-08-19": 0,
+        "2026-08-20": 0,
+        "2026-08-21": 0,
+        "2026-08-22": 0,
+        "2026-08-23": 0,
+        "2026-08-24": 0,
+        "2026-08-25": 0,
+        "2026-08-26": 0,
+        "2026-08-27": 0,
+        "2026-08-28": 0,
+        "2026-08-29": 0,
+        "2026-08-30": 1,
+        "2026-10-01": 2,
+        "2026-10-02": 2,
+        "2026-10-03": 2,
+        "2026-10-04": 2,
+        "2026-10-05": 2,
+        "2026-10-06": 2,
+        "2026-10-07": 2
+      }
+    },
+    {
+      "campus": "east",
+      "place": null,
+      "title": "东苑餐厅",
+      "days": {
+        "2026-08-01": 3,
+        "2026-08-02": 3,
+        "2026-08-03": 3,
+        "2026-08-04": 3,
+        "2026-08-05": 3,
+        "2026-08-06": 3,
+        "2026-08-07": 3,
+        "2026-08-08": 3,
+        "2026-08-09": 3,
+        "2026-08-10": 3,
+        "2026-08-11": 3,
+        "2026-08-12": 3,
+        "2026-08-13": 3,
+        "2026-08-14": 3,
+        "2026-08-15": 3,
+        "2026-08-16": 3,
+        "2026-08-17": 3,
+        "2026-08-18": 3,
+        "2026-08-19": 3,
+        "2026-08-20": 4,
+        "2026-08-21": 5,
+        "2026-08-22": 5,
+        "2026-08-23": 5,
+        "2026-08-24": 5,
+        "2026-08-25": 5,
+        "2026-08-26": 5,
+        "2026-08-27": 5,
+        "2026-08-28": 5,
+        "2026-08-29": 5,
+        "2026-08-30": 6,
+        "2026-10-01": 7,
+        "2026-10-02": 7,
+        "2026-10-03": 7,
+        "2026-10-04": 7,
+        "2026-10-05": 7,
+        "2026-10-06": 7,
+        "2026-10-07": 8
+      }
+    },
+    {
+      "campus": "east",
+      "place": null,
+      "title": "沁园春餐厅",
+      "days": {
+        "2026-08-01": 9,
+        "2026-08-02": 9,
+        "2026-08-03": 9,
+        "2026-08-04": 9,
+        "2026-08-05": 9,
+        "2026-08-06": 9,
+        "2026-08-07": 9,
+        "2026-08-08": 9,
+        "2026-08-09": 9,
+        "2026-08-10": 9,
+        "2026-08-11": 9,
+        "2026-08-12": 9,
+        "2026-08-13": 9,
+        "2026-08-14": 9,
+        "2026-08-15": 9,
+        "2026-08-16": 9,
+        "2026-08-17": 9,
+        "2026-08-18": 9,
+        "2026-08-19": 9,
+        "2026-08-20": 9,
+        "2026-08-21": 9,
+        "2026-08-22": 9,
+        "2026-08-23": 9,
+        "2026-08-24": 9,
+        "2026-08-25": 9,
+        "2026-08-26": 9,
+        "2026-08-27": 9,
+        "2026-08-28": 9,
+        "2026-08-29": 9,
+        "2026-08-30": 9,
+        "2026-10-01": 10,
+        "2026-10-02": 10,
+        "2026-10-03": 10,
+        "2026-10-04": 10,
+        "2026-10-05": 10,
+        "2026-10-06": 10,
+        "2026-10-07": 11
+      }
+    },
+    {
+      "campus": "east",
+      "place": null,
+      "title": "东苑风味餐厅",
+      "days": {
+        "2026-08-01": 12,
+        "2026-08-02": 12,
+        "2026-08-03": 12,
+        "2026-08-04": 12,
+        "2026-08-05": 12,
+        "2026-08-06": 12,
+        "2026-08-07": 12,
+        "2026-08-08": 12,
+        "2026-08-09": 12,
+        "2026-08-10": 12,
+        "2026-08-11": 12,
+        "2026-08-12": 12,
+        "2026-08-13": 12,
+        "2026-08-14": 12,
+        "2026-08-15": 12,
+        "2026-08-16": 12,
+        "2026-08-17": 12,
+        "2026-08-18": 12,
+        "2026-08-19": 12,
+        "2026-08-20": 12,
+        "2026-08-21": 12,
+        "2026-08-22": 12,
+        "2026-08-23": 12,
+        "2026-08-24": 12,
+        "2026-08-25": 12,
+        "2026-08-26": 12,
+        "2026-08-27": 12,
+        "2026-08-28": 12,
+        "2026-08-29": 12,
+        "2026-08-30": 12,
+        "2026-10-01": 13,
+        "2026-10-02": 13,
+        "2026-10-03": 13,
+        "2026-10-04": 13,
+        "2026-10-05": 13,
+        "2026-10-06": 13,
+        "2026-10-07": 13
+      }
+    },
+    {
+      "campus": "east",
+      "place": null,
+      "title": "蜗壳时光茶餐厅",
+      "days": {
+        "2026-08-01": 14,
+        "2026-08-02": 14,
+        "2026-08-03": 14,
+        "2026-08-04": 14,
+        "2026-08-05": 14,
+        "2026-08-06": 14,
+        "2026-08-07": 14,
+        "2026-08-08": 14,
+        "2026-08-09": 14,
+        "2026-08-10": 14,
+        "2026-08-11": 14,
+        "2026-08-12": 14,
+        "2026-08-13": 14,
+        "2026-08-14": 14,
+        "2026-08-15": 14,
+        "2026-08-16": 14,
+        "2026-08-17": 14,
+        "2026-08-18": 14,
+        "2026-08-19": 14,
+        "2026-08-20": 14,
+        "2026-08-21": 14,
+        "2026-08-22": 14,
+        "2026-08-23": 14,
+        "2026-08-24": 14,
+        "2026-08-25": 14,
+        "2026-08-26": 14,
+        "2026-08-27": 14,
+        "2026-08-28": 14,
+        "2026-08-29": 14,
+        "2026-08-30": 14,
+        "2026-10-01": 15,
+        "2026-10-02": 15,
+        "2026-10-03": 15,
+        "2026-10-04": 15,
+        "2026-10-05": 15,
+        "2026-10-06": 15,
+        "2026-10-07": 16
+      }
+    },
+    {
+      "campus": "east",
+      "place": null,
+      "title": "东区教工餐厅",
+      "days": {
+        "2026-08-01": 17,
+        "2026-08-02": 17,
+        "2026-08-03": 17,
+        "2026-08-04": 17,
+        "2026-08-05": 17,
+        "2026-08-06": 17,
+        "2026-08-07": 17,
+        "2026-08-08": 17,
+        "2026-08-09": 17,
+        "2026-08-10": 17,
+        "2026-08-11": 17,
+        "2026-08-12": 17,
+        "2026-08-13": 17,
+        "2026-08-14": 17,
+        "2026-08-15": 17,
+        "2026-08-16": 17,
+        "2026-08-17": 17,
+        "2026-08-18": 17,
+        "2026-08-19": 17,
+        "2026-08-20": 17,
+        "2026-08-21": 17,
+        "2026-08-22": 17,
+        "2026-08-23": 17,
+        "2026-08-24": 17,
+        "2026-08-25": 17,
+        "2026-08-26": 17,
+        "2026-08-27": 17,
+        "2026-08-28": 17,
+        "2026-08-29": 17,
+        "2026-08-30": 18,
+        "2026-10-01": 19,
+        "2026-10-02": 19,
+        "2026-10-03": 19,
+        "2026-10-04": 19,
+        "2026-10-05": 19,
+        "2026-10-06": 19,
+        "2026-10-07": 19
+      }
+    },
+    {
+      "campus": "east",
+      "place": null,
+      "title": "美食广场",
+      "days": {
+        "2026-08-01": 20,
+        "2026-08-02": 20,
+        "2026-08-03": 20,
+        "2026-08-04": 20,
+        "2026-08-05": 20,
+        "2026-08-06": 20,
+        "2026-08-07": 20,
+        "2026-08-08": 20,
+        "2026-08-09": 20,
+        "2026-08-10": 20,
+        "2026-08-11": 20,
+        "2026-08-12": 20,
+        "2026-08-13": 20,
+        "2026-08-14": 20,
+        "2026-08-15": 20,
+        "2026-08-16": 20,
+        "2026-08-17": 20,
+        "2026-08-18": 20,
+        "2026-08-19": 20,
+        "2026-08-20": 20,
+        "2026-08-21": 20,
+        "2026-08-22": 20,
+        "2026-08-23": 20,
+        "2026-08-24": 20,
+        "2026-08-25": 20,
+        "2026-08-26": 20,
+        "2026-08-27": 20,
+        "2026-08-28": 20,
+        "2026-08-29": 20,
+        "2026-08-30": 21,
+        "2026-10-01": 22,
+        "2026-10-02": 22,
+        "2026-10-03": 22,
+        "2026-10-04": 22,
+        "2026-10-05": 22,
+        "2026-10-06": 22,
+        "2026-10-07": 22
+      }
+    },
+    {
+      "campus": "east",
+      "place": null,
+      "title": "星座餐厅",
+      "days": {
+        "2026-08-01": 23,
+        "2026-08-02": 23,
+        "2026-08-03": 23,
+        "2026-08-04": 23,
+        "2026-08-05": 23,
+        "2026-08-06": 23,
+        "2026-08-07": 23,
+        "2026-08-08": 23,
+        "2026-08-09": 23,
+        "2026-08-10": 23,
+        "2026-08-11": 23,
+        "2026-08-12": 23,
+        "2026-08-13": 23,
+        "2026-08-14": 23,
+        "2026-08-15": 23,
+        "2026-08-16": 23,
+        "2026-08-17": 23,
+        "2026-08-18": 23,
+        "2026-08-19": 23,
+        "2026-08-20": 23,
+        "2026-08-21": 23,
+        "2026-08-22": 23,
+        "2026-08-23": 23,
+        "2026-08-24": 23,
+        "2026-08-25": 23,
+        "2026-08-26": 23,
+        "2026-08-27": 23,
+        "2026-08-28": 23,
+        "2026-08-29": 23,
+        "2026-08-30": 24,
+        "2026-10-01": 25,
+        "2026-10-02": 25,
+        "2026-10-03": 25,
+        "2026-10-04": 25,
+        "2026-10-05": 25,
+        "2026-10-06": 25,
+        "2026-10-07": 25
+      }
+    },
+    {
+      "campus": "middle",
+      "place": "n10582867650",
+      "title": "桃李苑餐厅",
+      "days": {
+        "2026-08-01": 26,
+        "2026-08-02": 26,
+        "2026-08-03": 26,
+        "2026-08-04": 26,
+        "2026-08-05": 26,
+        "2026-08-06": 26,
+        "2026-08-07": 26,
+        "2026-08-08": 26,
+        "2026-08-09": 26,
+        "2026-08-10": 26,
+        "2026-08-11": 26,
+        "2026-08-12": 26,
+        "2026-08-13": 26,
+        "2026-08-14": 26,
+        "2026-08-15": 26,
+        "2026-08-16": 26,
+        "2026-08-17": 26,
+        "2026-08-18": 26,
+        "2026-08-19": 26,
+        "2026-08-20": 26,
+        "2026-08-21": 26,
+        "2026-08-22": 26,
+        "2026-08-23": 26,
+        "2026-08-24": 26,
+        "2026-08-25": 26,
+        "2026-08-26": 26,
+        "2026-08-27": 26,
+        "2026-08-28": 26,
+        "2026-08-29": 26,
+        "2026-08-30": 27,
+        "2026-10-01": 28,
+        "2026-10-02": 28,
+        "2026-10-03": 28,
+        "2026-10-04": 28,
+        "2026-10-05": 28,
+        "2026-10-06": 28,
+        "2026-10-07": 28
+      }
+    },
+    {
+      "campus": "middle",
+      "place": null,
+      "title": "夜餐部",
+      "days": {
+        "2026-08-01": 29,
+        "2026-08-02": 29,
+        "2026-08-03": 29,
+        "2026-08-04": 29,
+        "2026-08-05": 29,
+        "2026-08-06": 29,
+        "2026-08-07": 29,
+        "2026-08-08": 29,
+        "2026-08-09": 29,
+        "2026-08-10": 29,
+        "2026-08-11": 29,
+        "2026-08-12": 29,
+        "2026-08-13": 29,
+        "2026-08-14": 29,
+        "2026-08-15": 29,
+        "2026-08-16": 30,
+        "2026-08-17": 31,
+        "2026-08-18": 31,
+        "2026-08-19": 31,
+        "2026-08-20": 31,
+        "2026-08-21": 31,
+        "2026-08-22": 31,
+        "2026-08-23": 31,
+        "2026-08-24": 31,
+        "2026-08-25": 31,
+        "2026-08-26": 31,
+        "2026-08-27": 31,
+        "2026-08-28": 31,
+        "2026-08-29": 31,
+        "2026-08-30": 32,
+        "2026-10-01": 33,
+        "2026-10-02": 33,
+        "2026-10-03": 33,
+        "2026-10-04": 33,
+        "2026-10-05": 33,
+        "2026-10-06": 33,
+        "2026-10-07": 34
+      }
+    },
+    {
+      "campus": "west",
+      "place": "n2655271982",
+      "building": "w259862455",
+      "title": "西区学生食堂",
+      "days": {
+        "2026-08-01": 35,
+        "2026-08-02": 35,
+        "2026-08-03": 35,
+        "2026-08-04": 35,
+        "2026-08-05": 35,
+        "2026-08-06": 35,
+        "2026-08-07": 35,
+        "2026-08-08": 35,
+        "2026-08-09": 35,
+        "2026-08-10": 35,
+        "2026-08-11": 35,
+        "2026-08-12": 35,
+        "2026-08-13": 35,
+        "2026-08-14": 35,
+        "2026-08-15": 35,
+        "2026-08-16": 35,
+        "2026-08-17": 35,
+        "2026-08-18": 35,
+        "2026-08-19": 35,
+        "2026-08-20": 35,
+        "2026-08-21": 35,
+        "2026-08-22": 35,
+        "2026-08-23": 35,
+        "2026-08-24": 35,
+        "2026-08-25": 35,
+        "2026-08-26": 35,
+        "2026-08-27": 35,
+        "2026-08-28": 35,
+        "2026-08-29": 35,
+        "2026-08-30": 36,
+        "2026-10-01": 37,
+        "2026-10-02": 37,
+        "2026-10-03": 37,
+        "2026-10-04": 37,
+        "2026-10-05": 37,
+        "2026-10-06": 37,
+        "2026-10-07": 38
+      }
+    },
+    {
+      "campus": "west",
+      "place": "n2655271985",
+      "building": "w259862455",
+      "title": "金桔园餐厅",
+      "days": {
+        "2026-08-01": 39,
+        "2026-08-02": 39,
+        "2026-08-03": 39,
+        "2026-08-04": 39,
+        "2026-08-05": 39,
+        "2026-08-06": 39,
+        "2026-08-07": 39,
+        "2026-08-08": 39,
+        "2026-08-09": 39,
+        "2026-08-10": 39,
+        "2026-08-11": 39,
+        "2026-08-12": 39,
+        "2026-08-13": 39,
+        "2026-08-14": 39,
+        "2026-08-15": 39,
+        "2026-08-16": 39,
+        "2026-08-17": 39,
+        "2026-08-18": 39,
+        "2026-08-19": 39,
+        "2026-08-20": 39,
+        "2026-08-21": 39,
+        "2026-08-22": 39,
+        "2026-08-23": 39,
+        "2026-08-24": 39,
+        "2026-08-25": 39,
+        "2026-08-26": 39,
+        "2026-08-27": 39,
+        "2026-08-28": 39,
+        "2026-08-29": 39,
+        "2026-08-30": 40,
+        "2026-10-01": 41,
+        "2026-10-02": 41,
+        "2026-10-03": 41,
+        "2026-10-04": 41,
+        "2026-10-05": 41,
+        "2026-10-06": 41,
+        "2026-10-07": 41
+      }
+    },
+    {
+      "campus": "west",
+      "place": "n2653309056",
+      "building": "w259862455",
+      "title": "正阳楼餐厅",
+      "days": {
+        "2026-08-01": 42,
+        "2026-08-02": 42,
+        "2026-08-03": 42,
+        "2026-08-04": 42,
+        "2026-08-05": 42,
+        "2026-08-06": 42,
+        "2026-08-07": 42,
+        "2026-08-08": 42,
+        "2026-08-09": 42,
+        "2026-08-10": 42,
+        "2026-08-11": 42,
+        "2026-08-12": 42,
+        "2026-08-13": 42,
+        "2026-08-14": 42,
+        "2026-08-15": 42,
+        "2026-08-16": 42,
+        "2026-08-17": 42,
+        "2026-08-18": 42,
+        "2026-08-19": 42,
+        "2026-08-20": 42,
+        "2026-08-21": 42,
+        "2026-08-22": 42,
+        "2026-08-23": 42,
+        "2026-08-24": 42,
+        "2026-08-25": 42,
+        "2026-08-26": 42,
+        "2026-08-27": 42,
+        "2026-08-28": 42,
+        "2026-08-29": 42,
+        "2026-08-30": 43,
+        "2026-10-01": 44,
+        "2026-10-02": 44,
+        "2026-10-03": 44,
+        "2026-10-04": 44,
+        "2026-10-05": 44,
+        "2026-10-06": 44,
+        "2026-10-07": 44
+      }
+    },
+    {
+      "campus": "west",
+      "place": "n2653309055",
+      "building": "w259862455",
+      "title": "西三餐厅",
+      "days": {
+        "2026-08-01": 45,
+        "2026-08-02": 45,
+        "2026-08-03": 45,
+        "2026-08-04": 45,
+        "2026-08-05": 45,
+        "2026-08-06": 45,
+        "2026-08-07": 45,
+        "2026-08-08": 45,
+        "2026-08-09": 45,
+        "2026-08-10": 45,
+        "2026-08-11": 45,
+        "2026-08-12": 45,
+        "2026-08-13": 45,
+        "2026-08-14": 45,
+        "2026-08-15": 45,
+        "2026-08-16": 45,
+        "2026-08-17": 45,
+        "2026-08-18": 45,
+        "2026-08-19": 45,
+        "2026-08-20": 45,
+        "2026-08-21": 45,
+        "2026-08-22": 45,
+        "2026-08-23": 45,
+        "2026-08-24": 45,
+        "2026-08-25": 45,
+        "2026-08-26": 45,
+        "2026-08-27": 45,
+        "2026-08-28": 45,
+        "2026-08-29": 45,
+        "2026-08-30": 46,
+        "2026-10-01": 47,
+        "2026-10-02": 47,
+        "2026-10-03": 47,
+        "2026-10-04": 47,
+        "2026-10-05": 47,
+        "2026-10-06": 47,
+        "2026-10-07": 47
+      }
+    },
+    {
+      "campus": "west",
+      "place": "n2655281933",
+      "building": "w260058591",
+      "title": "芳华餐厅",
+      "days": {
+        "2026-08-01": 48,
+        "2026-08-02": 48,
+        "2026-08-03": 48,
+        "2026-08-04": 48,
+        "2026-08-05": 48,
+        "2026-08-06": 48,
+        "2026-08-07": 48,
+        "2026-08-08": 48,
+        "2026-08-09": 48,
+        "2026-08-10": 48,
+        "2026-08-11": 48,
+        "2026-08-12": 48,
+        "2026-08-13": 48,
+        "2026-08-14": 48,
+        "2026-08-15": 48,
+        "2026-08-16": 48,
+        "2026-08-17": 48,
+        "2026-08-18": 48,
+        "2026-08-19": 48,
+        "2026-08-20": 48,
+        "2026-08-21": 48,
+        "2026-08-22": 48,
+        "2026-08-23": 48,
+        "2026-08-24": 48,
+        "2026-08-25": 48,
+        "2026-08-26": 48,
+        "2026-08-27": 48,
+        "2026-08-28": 48,
+        "2026-08-29": 48,
+        "2026-08-30": 49,
+        "2026-10-01": 50,
+        "2026-10-02": 50,
+        "2026-10-03": 50,
+        "2026-10-04": 50,
+        "2026-10-05": 50,
+        "2026-10-06": 50,
+        "2026-10-07": 51
+      }
+    },
+    {
+      "campus": "west",
+      "place": "n2655281934",
+      "building": "w260058591",
+      "title": "西苑餐厅",
+      "days": {
+        "2026-08-01": 52,
+        "2026-08-02": 53,
+        "2026-08-03": 53,
+        "2026-08-04": 53,
+        "2026-08-05": 53,
+        "2026-08-06": 53,
+        "2026-08-07": 53,
+        "2026-08-08": 53,
+        "2026-08-09": 53,
+        "2026-08-10": 53,
+        "2026-08-11": 53,
+        "2026-08-12": 53,
+        "2026-08-13": 53,
+        "2026-08-14": 53,
+        "2026-08-15": 53,
+        "2026-08-16": 53,
+        "2026-08-17": 53,
+        "2026-08-18": 53,
+        "2026-08-19": 53,
+        "2026-08-20": 53,
+        "2026-08-21": 54,
+        "2026-08-22": 55,
+        "2026-08-23": 55,
+        "2026-08-24": 55,
+        "2026-08-25": 55,
+        "2026-08-26": 55,
+        "2026-08-27": 55,
+        "2026-08-28": 55,
+        "2026-08-29": 55,
+        "2026-08-30": 56,
+        "2026-10-01": 57,
+        "2026-10-02": 57,
+        "2026-10-03": 57,
+        "2026-10-04": 57,
+        "2026-10-05": 57,
+        "2026-10-06": 57,
+        "2026-10-07": 57
+      }
+    },
+    {
+      "campus": "west",
+      "place": "n3642451760",
+      "title": "西区教工餐厅",
+      "days": {
+        "2026-08-01": 58,
+        "2026-08-02": 58,
+        "2026-08-03": 58,
+        "2026-08-04": 58,
+        "2026-08-05": 58,
+        "2026-08-06": 58,
+        "2026-08-07": 58,
+        "2026-08-08": 58,
+        "2026-08-09": 58,
+        "2026-08-10": 58,
+        "2026-08-11": 58,
+        "2026-08-12": 58,
+        "2026-08-13": 58,
+        "2026-08-14": 58,
+        "2026-08-15": 58,
+        "2026-08-16": 58,
+        "2026-08-17": 58,
+        "2026-08-18": 58,
+        "2026-08-19": 58,
+        "2026-08-20": 58,
+        "2026-08-21": 58,
+        "2026-08-22": 58,
+        "2026-08-23": 58,
+        "2026-08-24": 58,
+        "2026-08-25": 58,
+        "2026-08-26": 58,
+        "2026-08-27": 58,
+        "2026-08-28": 58,
+        "2026-08-29": 58,
+        "2026-08-30": 59,
+        "2026-10-01": 60,
+        "2026-10-02": 60,
+        "2026-10-03": 60,
+        "2026-10-04": 60,
+        "2026-10-05": 60,
+        "2026-10-06": 60,
+        "2026-10-07": 60
+      }
+    },
+    {
+      "campus": "south",
+      "place": "o503f975f-e141-4361-84b7-bb2793fb0909",
+      "title": "南区学生食堂一楼",
+      "days": {
+        "2026-08-01": 61,
+        "2026-08-02": 61,
+        "2026-08-03": 61,
+        "2026-08-04": 61,
+        "2026-08-05": 61,
+        "2026-08-06": 61,
+        "2026-08-07": 61,
+        "2026-08-08": 61,
+        "2026-08-09": 61,
+        "2026-08-10": 61,
+        "2026-08-11": 61,
+        "2026-08-12": 61,
+        "2026-08-13": 61,
+        "2026-08-14": 61,
+        "2026-08-15": 61,
+        "2026-08-16": 61,
+        "2026-08-17": 61,
+        "2026-08-18": 61,
+        "2026-08-19": 61,
+        "2026-08-20": 61,
+        "2026-08-21": 61,
+        "2026-08-22": 61,
+        "2026-08-23": 61,
+        "2026-08-24": 61,
+        "2026-08-25": 61,
+        "2026-08-26": 61,
+        "2026-08-27": 61,
+        "2026-08-28": 61,
+        "2026-08-29": 61,
+        "2026-08-30": 62,
+        "2026-10-01": 63,
+        "2026-10-02": 63,
+        "2026-10-03": 63,
+        "2026-10-04": 63,
+        "2026-10-05": 63,
+        "2026-10-06": 63,
+        "2026-10-07": 63
+      }
+    },
+    {
+      "campus": "south",
+      "place": "o503f975f-e141-4361-84b7-bb2793fb0909",
+      "title": "南区学生食堂二楼",
+      "days": {
+        "2026-08-01": 64,
+        "2026-08-02": 64,
+        "2026-08-03": 64,
+        "2026-08-04": 64,
+        "2026-08-05": 64,
+        "2026-08-06": 64,
+        "2026-08-07": 64,
+        "2026-08-08": 64,
+        "2026-08-09": 64,
+        "2026-08-10": 64,
+        "2026-08-11": 64,
+        "2026-08-12": 64,
+        "2026-08-13": 64,
+        "2026-08-14": 64,
+        "2026-08-15": 64,
+        "2026-08-16": 64,
+        "2026-08-17": 64,
+        "2026-08-18": 64,
+        "2026-08-19": 64,
+        "2026-08-20": 64,
+        "2026-08-21": 64,
+        "2026-08-22": 64,
+        "2026-08-23": 64,
+        "2026-08-24": 64,
+        "2026-08-25": 64,
+        "2026-08-26": 64,
+        "2026-08-27": 64,
+        "2026-08-28": 64,
+        "2026-08-29": 64,
+        "2026-08-30": 65,
+        "2026-10-01": 66,
+        "2026-10-02": 66,
+        "2026-10-03": 66,
+        "2026-10-04": 66,
+        "2026-10-05": 66,
+        "2026-10-06": 66,
+        "2026-10-07": 67
+      }
+    },
+    {
+      "campus": "high",
+      "place": "w1435377505",
+      "title": "高新学生食堂 A 区一楼",
+      "days": {
+        "2026-08-01": 68,
+        "2026-08-02": 68,
+        "2026-08-03": 68,
+        "2026-08-04": 68,
+        "2026-08-05": 68,
+        "2026-08-06": 68,
+        "2026-08-07": 68,
+        "2026-08-08": 68,
+        "2026-08-09": 68,
+        "2026-08-10": 68,
+        "2026-08-11": 68,
+        "2026-08-12": 68,
+        "2026-08-13": 68,
+        "2026-08-14": 68,
+        "2026-08-15": 68,
+        "2026-08-16": 68,
+        "2026-08-17": 68,
+        "2026-08-18": 68,
+        "2026-08-19": 68,
+        "2026-08-20": 68,
+        "2026-08-21": 68,
+        "2026-08-22": 68,
+        "2026-08-23": 68,
+        "2026-08-24": 68,
+        "2026-08-25": 68,
+        "2026-08-26": 68,
+        "2026-08-27": 68,
+        "2026-08-28": 68,
+        "2026-08-29": 68,
+        "2026-08-30": 69,
+        "2026-10-01": 70,
+        "2026-10-02": 70,
+        "2026-10-03": 70,
+        "2026-10-04": 70,
+        "2026-10-05": 70,
+        "2026-10-06": 70,
+        "2026-10-07": 70
+      }
+    },
+    {
+      "campus": "high",
+      "place": "w1435377505",
+      "title": "高新学生食堂 A 区二楼",
+      "days": {
+        "2026-08-01": 71,
+        "2026-08-02": 71,
+        "2026-08-03": 71,
+        "2026-08-04": 71,
+        "2026-08-05": 71,
+        "2026-08-06": 71,
+        "2026-08-07": 71,
+        "2026-08-08": 71,
+        "2026-08-09": 71,
+        "2026-08-10": 71,
+        "2026-08-11": 71,
+        "2026-08-12": 71,
+        "2026-08-13": 71,
+        "2026-08-14": 71,
+        "2026-08-15": 71,
+        "2026-08-16": 71,
+        "2026-08-17": 71,
+        "2026-08-18": 71,
+        "2026-08-19": 71,
+        "2026-08-20": 71,
+        "2026-08-21": 71,
+        "2026-08-22": 71,
+        "2026-08-23": 71,
+        "2026-08-24": 71,
+        "2026-08-25": 71,
+        "2026-08-26": 71,
+        "2026-08-27": 71,
+        "2026-08-28": 71,
+        "2026-08-29": 71,
+        "2026-08-30": 72,
+        "2026-10-01": 73,
+        "2026-10-02": 73,
+        "2026-10-03": 73,
+        "2026-10-04": 73,
+        "2026-10-05": 73,
+        "2026-10-06": 73,
+        "2026-10-07": 73
+      }
+    },
+    {
+      "campus": "high",
+      "place": "w1435377506",
+      "title": "高新学生食堂 B 区",
+      "days": {
+        "2026-08-01": 74,
+        "2026-08-02": 74,
+        "2026-08-03": 74,
+        "2026-08-04": 74,
+        "2026-08-05": 74,
+        "2026-08-06": 74,
+        "2026-08-07": 74,
+        "2026-08-08": 74,
+        "2026-08-09": 74,
+        "2026-08-10": 74,
+        "2026-08-11": 74,
+        "2026-08-12": 74,
+        "2026-08-13": 74,
+        "2026-08-14": 74,
+        "2026-08-15": 74,
+        "2026-08-16": 74,
+        "2026-08-17": 74,
+        "2026-08-18": 74,
+        "2026-08-19": 74,
+        "2026-08-20": 74,
+        "2026-08-21": 74,
+        "2026-08-22": 74,
+        "2026-08-23": 74,
+        "2026-08-24": 74,
+        "2026-08-25": 74,
+        "2026-08-26": 74,
+        "2026-08-27": 74,
+        "2026-08-28": 74,
+        "2026-08-29": 74,
+        "2026-08-30": 75,
+        "2026-10-01": 76,
+        "2026-10-02": 76,
+        "2026-10-03": 76,
+        "2026-10-04": 76,
+        "2026-10-05": 76,
+        "2026-10-06": 76,
+        "2026-10-07": 76
+      }
+    }
+  ],
+  "defaultTrip": {
+    "from": 9,
+    "to": 2
+  },
+  "areas": {
+    "east": {
+      "name": "东校区",
+      "short": "东区",
+      "map": true
+    },
+    "west": {
+      "name": "西校区",
+      "short": "西区",
+      "map": true
+    },
+    "middle": {
+      "name": "中校区",
+      "short": "中区",
+      "map": true
+    },
+    "north": {
+      "name": "北校区",
+      "short": "北区",
+      "map": true
+    },
+    "south": {
+      "name": "南校区",
+      "short": "南区",
+      "map": true
+    },
+    "high": {
+      "name": "高新校区",
+      "short": "高新",
+      "map": true
+    },
+    "taihu": {
+      "name": "太湖路园区",
+      "short": "太湖路",
+      "map": true
+    },
+    "iat": {
+      "name": "先研院",
+      "short": "先研院",
+      "map": true
+    },
+    "finance": {
+      "name": "国金院",
+      "short": "国金院",
+      "map": true
+    }
+  },
+  "groups": {
+    "core": ["east", "west", "middle", "north"],
+    "city": ["east", "west", "middle", "north", "south", "taihu"]
+  },
+  "adjustments": {
+    "1": 3,
+    "2": 3
+  },
+  "sourceLinks": {
+    "gaoxin-aug": "https://life-ustc.tiankaima.dev/news/cmtj6zn4v017cpsp7kl29xoh7",
+    "taihu-nov": "https://www.ustc.edu.cn/info/1366/25967.htm"
+  },
+  "directionStops": {
+    "1-3": [
+      "北区南门旁",
+      "north.return",
+      "往西区在黄山路北侧，停车位置为示意。"
+    ],
+    "2-1": [
+      "华罗庚像西侧下客点",
+      "east.alight",
+      "东区西大门入校，沿中直路直行，在华罗庚像西侧路口前靠右下车。"
+    ],
+    "3-1": [
+      "华罗庚像西侧下客点",
+      "east.alight",
+      "东区西大门入校，沿中直路直行，在华罗庚像西侧路口前靠右下车。"
+    ],
+    "2-5": ["先研院附近", null, "仅示意经过先研院附近，站台未核实。"],
+    "6-5": ["先研院附近", null, "仅示意经过先研院附近，站台未核实。"],
+    "4-3": [
+      "北区南门旁",
+      "north.return",
+      "往西区在黄山路北侧，停车位置为示意。"
+    ],
+    "4-1": [
+      "华罗庚像西侧下客点",
+      "east.alight",
+      "东区西大门入校，沿中直路直行，在华罗庚像西侧路口前靠右下车。"
+    ],
+    "7-1": [
+      "华罗庚像西侧下客点",
+      "east.alight",
+      "东区西大门入校，沿中直路直行，在华罗庚像西侧路口前靠右下车。"
+    ]
+  },
+  "shuttlePaths": {
+    "2-3": {
+      "points": [
+        [3907.9, 5925.2],
+        [4210.9, 5930],
+        [4278.2, 5931.8],
+        [4363.6, 5933.9],
+        [4382.6, 5934.4],
+        [4475.5, 5936.8],
+        [4530.2, 5938.2],
+        [4578.6, 5939.4],
+        [4585, 5939.5],
+        [4673.2, 5940.9],
+        [4755.9, 5942.8],
+        [4847.2, 5944.9],
+        [4864.8, 5945.4],
+        [4946, 5947.3],
+        [4984.1, 5948.7]
+      ],
+      "draft": false,
+      "leave": "west-out"
+    },
+    "3-1": {
+      "points": [
+        [4984.1, 5948.7],
+        [5039.9, 5950.7],
+        [4994.5, 5877.7],
+        [4964.4, 5829.3],
+        [4921.9, 5761.1],
+        [4903.3, 5731.1],
+        [4870.9, 5678.5],
+        [4847.7, 5641],
+        [4825.2, 5606],
+        [4815.7, 5590.6],
+        [4811.3, 5583.7],
+        [4844.6, 5564.3]
+      ],
+      "draft": false,
+      "enter": "east-in"
+    },
+    "1-3": {
+      "points": [
+        [4844.6, 5564.3],
+        [4856.9, 5587.2],
+        [4868.7, 5607],
+        [4920, 5690.2],
+        [5061.5, 5920],
+        [5081.7, 5952.8],
+        [5093.3, 5974.4],
+        [5053.2, 5972.1],
+        [4984.1, 5970.4]
+      ],
+      "draft": false,
+      "leave": "east-out"
+    },
+    "3-2": {
+      "points": [
+        [4984.1, 5970.4],
+        [4900.1, 5968.3],
+        [4890.1, 5968.1],
+        [4709.4, 5963.6],
+        [4641.8, 5961.9],
+        [4523.9, 5959],
+        [4390.3, 5955.7],
+        [4263.9, 5952.6],
+        [4214.9, 5951.4],
+        [4211.2, 5951.3],
+        [4205.3, 5951.1],
+        [4158, 5949.9],
+        [4087.3, 5948],
+        [3907.5, 5943.2],
+        [3907.9, 5925.2]
+      ],
+      "draft": false,
+      "enter": "west-in"
+    },
+    "2-1": {
+      "points": [
+        [3907.9, 5925.2],
+        [4210.9, 5930],
+        [4278.2, 5931.8],
+        [4363.6, 5933.9],
+        [4382.6, 5934.4],
+        [4475.5, 5936.8],
+        [4530.2, 5938.2],
+        [4578.6, 5939.4],
+        [4585, 5939.5],
+        [4673.2, 5940.9],
+        [4755.9, 5942.8],
+        [4847.2, 5944.9],
+        [4864.8, 5945.4],
+        [4946, 5947.3],
+        [4984.1, 5948.7],
+        [5039.9, 5950.7],
+        [4994.5, 5877.7],
+        [4964.4, 5829.3],
+        [4921.9, 5761.1],
+        [4903.3, 5731.1],
+        [4870.9, 5678.5],
+        [4847.7, 5641],
+        [4825.2, 5606],
+        [4815.7, 5590.6],
+        [4811.3, 5583.7],
+        [4844.6, 5564.3]
+      ],
+      "draft": false,
+      "enter": "east-in",
+      "leave": "west-out"
+    },
+    "1-2": {
+      "points": [
+        [4844.6, 5564.3],
+        [4856.9, 5587.2],
+        [4868.7, 5607],
+        [4920, 5690.2],
+        [5061.5, 5920],
+        [5081.7, 5952.8],
+        [5093.3, 5974.4],
+        [5053.2, 5972.1],
+        [4984.1, 5970.4],
+        [4900.1, 5968.3],
+        [4890.1, 5968.1],
+        [4709.4, 5963.6],
+        [4641.8, 5961.9],
+        [4523.9, 5959],
+        [4390.3, 5955.7],
+        [4263.9, 5952.6],
+        [4214.9, 5951.4],
+        [4211.2, 5951.3],
+        [4205.3, 5951.1],
+        [4158, 5949.9],
+        [4087.3, 5948],
+        [3907.5, 5943.2],
+        [3907.9, 5925.2]
+      ],
+      "draft": false,
+      "leave": "east-out",
+      "enter": "west-in"
+    },
+    "2-6": {
+      "points": [
+        [3907.9, 5925.2],
+        [3907.5, 5943.2],
+        [3669.9, 5938.9],
+        [3494.1, 5933.8],
+        [3410.1, 5931.4],
+        [3408.4, 5988.3],
+        [3393.6, 6490],
+        [3393.5, 6499.9],
+        [3392.3, 6535],
+        [3391.6, 6554.9],
+        [3390.3, 6595.3],
+        [3387, 6691.5],
+        [3373.2, 6769.2],
+        [3365.2, 6942.2],
+        [3360.8, 7001.4],
+        [3362, 7024.8],
+        [3367.4, 7052.1],
+        [3379, 7110.1],
+        [3389.3, 7137.7],
+        [3406.6, 7165.1],
+        [3423.6, 7189.9],
+        [3458.8, 7223.7],
+        [3507.4, 7251.4],
+        [3595.2, 7288.2],
+        [3693.9, 7329.5],
+        [3690.1, 7346.4],
+        [3612.3, 7312.2],
+        [3567, 7292.4],
+        [3547.5, 7284.3],
+        [3468.7, 7251.8],
+        [3330.9, 7199.8],
+        [3297.8, 7186.3],
+        [3286.5, 7181.8],
+        [3260.8, 7173.1],
+        [3228.1, 7162],
+        [3132.2, 7129.5],
+        [3044.1, 7100.9],
+        [2972, 7080.2],
+        [2897.3, 7062],
+        [2794.3, 7039.8],
+        [2756.4, 7032.9],
+        [2704.1, 7027.7],
+        [2689.1, 7026.2],
+        [2591.9, 7018.6],
+        [2477.6, 7009.5],
+        [2468.2, 7009.6],
+        [2256.4, 7013.4],
+        [2089.3, 7022.2],
+        [1969.8, 7039.5],
+        [1854.6, 7061.3],
+        [1757.8, 7080.3],
+        [1753.5, 7081.3],
+        [1689, 7096.2],
+        [1609.5, 7123.8],
+        [1469.1, 7172.5],
+        [1458, 7176.3],
+        [1175.1, 7269.3],
+        [819.2, 7406.9],
+        [731.1, 7438.7],
+        [711.1, 7445.9],
+        [525.2, 7513],
+        [489.9, 7526.8],
+        [370.1, 7568.4],
+        [130.7, 7618.9],
+        [81.9, 7624.3],
+        [23.4, 7628.5],
+        [-86.4, 7627.7],
+        [-143.6, 7627.3],
+        [-238.3, 7620.4],
+        [-329.5, 7609],
+        [-625.2, 7547.7],
+        [-635.8, 7545.5],
+        [-1051, 7459.4],
+        [-1218.7, 7426.4],
+        [-1226.5, 7424.8],
+        [-1610.8, 7347.5],
+        [-1622.7, 7345.1],
+        [-1959, 7277.3],
+        [-1969.3, 7275.3],
+        [-2308.3, 7209.1],
+        [-2551.6, 7161.6],
+        [-2714.6, 7129.8],
+        [-2725.4, 7127.7],
+        [-2738, 7125.2],
+        [-2979.5, 7077.9],
+        [-3139.5, 7046.8],
+        [-3165, 7035.6],
+        [-3410.3, 7035],
+        [-4192.2, 7023.5],
+        [-4453, 7020.9],
+        [-4762.4, 7015.6],
+        [-5207.3, 7007.8],
+        [-5220.1, 7007.5],
+        [-5680.7, 6999.3],
+        [-5701, 6999],
+        [-6270.1, 6988.9],
+        [-6632, 6982.4],
+        [-6694.2, 6981.4],
+        [-6810.6, 6979.9],
+        [-7058.1, 6976.2],
+        [-7257.8, 6973.6],
+        [-7456.7, 6970.3],
+        [-7683.7, 6966.4],
+        [-7705.8, 6966],
+        [-7705.8, 6948.8],
+        [-7705.8, 6935.1],
+        [-7706.2, 6661.7],
+        [-7706.5, 6634.8],
+        [-7706.2, 6628.2],
+        [-7706.3, 6554.1],
+        [-7706, 6322.4],
+        [-7706, 6315.5],
+        [-7706.8, 6186.2],
+        [-7707, 6064.4],
+        [-7713.9, 5855.9],
+        [-7715.3, 5813.4],
+        [-7715, 5797.7],
+        [-7707.9, 5417.8],
+        [-7708.1, 5237.7],
+        [-7708.1, 5225.7],
+        [-7708.5, 4947.8],
+        [-7708.9, 4683.1],
+        [-7708.9, 4663],
+        [-7709.1, 4499.6],
+        [-7709.3, 4372.9],
+        [-7709.6, 4120],
+        [-7709.7, 4113.8],
+        [-7714.2, 3671.1],
+        [-8015, 3672.9],
+        [-8036.2, 3672.8],
+        [-8044, 3666.9],
+        [-8053.6, 3666.8],
+        [-8093.5, 3667.4],
+        [-8137.1, 3682.2],
+        [-8179, 3682.4],
+        [-8202.3, 3681.4],
+        [-8218.1, 3676.9],
+        [-8236.7, 3668],
+        [-8257, 3667.7],
+        [-8264.9, 3667.6]
+      ],
+      "draft": false,
+      "leave": "west-out",
+      "enter": "high-in"
+    },
+    "6-2": {
+      "points": [
+        [-8053.5, 3618.5],
+        [-8041.1, 3614.1],
+        [-8015.2, 3614.1],
+        [-7812.4, 3614.5],
+        [-7790.3, 3623.8],
+        [-7714.4, 3623],
+        [-7696.1, 3623],
+        [-7695.5, 3660.7],
+        [-7693.3, 3877.8],
+        [-7690.9, 4113.8],
+        [-7690.8, 4119.9],
+        [-7690, 4371.8],
+        [-7689.1, 4663.4],
+        [-7689.1, 4683.5],
+        [-7688.8, 4830.7],
+        [-7688.6, 4902.3],
+        [-7687.7, 5224.9],
+        [-7688.3, 5237.3],
+        [-7693.1, 5468.4],
+        [-7693.8, 5503.2],
+        [-7692.1, 5798],
+        [-7691.4, 5814.3],
+        [-7691.2, 5855.9],
+        [-7688.4, 6314.6],
+        [-7689.1, 6323.8],
+        [-7684.7, 6628.1],
+        [-7685, 6634.2],
+        [-7684.2, 6812.3],
+        [-7683.8, 6935.5],
+        [-7683.7, 6949.2],
+        [-7464.8, 6952.5],
+        [-7456.2, 6952.7],
+        [-7118, 6958.7],
+        [-6688.8, 6967.6],
+        [-6628, 6968.7],
+        [-5699.4, 6983.4],
+        [-5683, 6983.7],
+        [-5221.5, 6991.1],
+        [-5208.3, 6991.7],
+        [-4193.8, 7007.3],
+        [-3386.8, 7020.1],
+        [-3170, 7029],
+        [-3126.1, 7030.3],
+        [-3058.8, 7037.7],
+        [-3004.7, 7048.8],
+        [-2303.7, 7192.7],
+        [-2194.6, 7214],
+        [-1609.6, 7327.9],
+        [-1182.4, 7414.6],
+        [-658.4, 7520.3],
+        [-471.1, 7558.4],
+        [-326, 7587.9],
+        [-237.9, 7599],
+        [-144.8, 7605.9],
+        [29.5, 7607.8],
+        [75.3, 7603.6],
+        [136.1, 7593.6],
+        [360.8, 7541.6],
+        [479, 7503.3],
+        [822.6, 7381.5],
+        [965, 7331.5],
+        [1167.4, 7252.5],
+        [1465.1, 7154],
+        [1685.4, 7076.4],
+        [1855.5, 7037.8],
+        [1966.7, 7018.1],
+        [2088.8, 7002.5],
+        [2120.6, 7000.8],
+        [2252.2, 6993.6],
+        [2365.1, 6993.2],
+        [2468.3, 6993.1],
+        [2610.4, 7002.7],
+        [2743.6, 7014.7],
+        [2789, 7021.2],
+        [2808.1, 7025],
+        [2836.9, 7030.7],
+        [2865.8, 7036.4],
+        [2875.7, 7038.3],
+        [2947.6, 7054],
+        [3004.4, 7069.6],
+        [3144.1, 7107.6],
+        [3155.4, 7107.4],
+        [3204.3, 7106.5],
+        [3250.7, 7090.1],
+        [3253, 7088.6],
+        [3286.7, 7065.8],
+        [3298.4, 7054.4],
+        [3318.3, 7028.4],
+        [3338.4, 6987.9],
+        [3349.6, 6943.9],
+        [3353.5, 6876.6],
+        [3353.8, 6870.9],
+        [3359, 6766.7],
+        [3355.6, 6743.4],
+        [3353.5, 6729.2],
+        [3352.8, 6681.4],
+        [3355.2, 6566.2],
+        [3356.7, 6495.4],
+        [3356.9, 6483.8],
+        [3358.4, 6432.9],
+        [3360.6, 6355.1],
+        [3360.7, 6350.5],
+        [3363.5, 6252.3],
+        [3365.8, 6168.7],
+        [3370.3, 6010.3],
+        [3372.2, 5943.6],
+        [3372.6, 5930.3],
+        [3372.9, 5908],
+        [3411.1, 5909.1],
+        [3547.6, 5912.9],
+        [3670.6, 5916.4],
+        [3907.9, 5925.2]
+      ],
+      "draft": false,
+      "enter": "west-in",
+      "leave": "high-out"
+    },
+    "2-5": {
+      "points": [
+        [3907.9, 5925.2],
+        [3907.5, 5943.2],
+        [3669.9, 5938.9],
+        [3494.1, 5933.8],
+        [3410.1, 5931.4],
+        [3408.4, 5988.3],
+        [3393.6, 6490],
+        [3393.5, 6499.9],
+        [3392.3, 6535],
+        [3391.6, 6554.9],
+        [3390.3, 6595.3],
+        [3387, 6691.5],
+        [3373.2, 6769.2],
+        [3365.2, 6942.2],
+        [3360.8, 7001.4],
+        [3362, 7024.8],
+        [3367.4, 7052.1],
+        [3379, 7110.1],
+        [3389.3, 7137.7],
+        [3406.6, 7165.1],
+        [3423.6, 7189.9],
+        [3458.8, 7223.7],
+        [3507.4, 7251.4],
+        [3595.2, 7288.2],
+        [3693.9, 7329.5],
+        [3690.1, 7346.4],
+        [3612.3, 7312.2],
+        [3567, 7292.4],
+        [3547.5, 7284.3],
+        [3468.7, 7251.8],
+        [3330.9, 7199.8],
+        [3297.8, 7186.3],
+        [3286.5, 7181.8],
+        [3260.8, 7173.1],
+        [3228.1, 7162],
+        [3132.2, 7129.5],
+        [3044.1, 7100.9],
+        [2972, 7080.2],
+        [2897.3, 7062],
+        [2794.3, 7039.8],
+        [2756.4, 7032.9],
+        [2704.1, 7027.7],
+        [2689.1, 7026.2],
+        [2591.9, 7018.6],
+        [2477.6, 7009.5],
+        [2468.2, 7009.6],
+        [2256.4, 7013.4],
+        [2089.3, 7022.2],
+        [1969.8, 7039.5],
+        [1854.6, 7061.3],
+        [1757.8, 7080.3],
+        [1753.5, 7081.3],
+        [1689, 7096.2],
+        [1609.5, 7123.8],
+        [1469.1, 7172.5],
+        [1458, 7176.3],
+        [1175.1, 7269.3],
+        [819.2, 7406.9],
+        [731.1, 7438.7],
+        [711.1, 7445.9],
+        [525.2, 7513],
+        [489.9, 7526.8],
+        [370.1, 7568.4],
+        [130.7, 7618.9],
+        [81.9, 7624.3],
+        [23.4, 7628.5],
+        [-86.4, 7627.7],
+        [-143.6, 7627.3],
+        [-238.3, 7620.4],
+        [-329.5, 7609],
+        [-625.2, 7547.7],
+        [-635.8, 7545.5],
+        [-1051, 7459.4],
+        [-1218.7, 7426.4],
+        [-1226.5, 7424.8],
+        [-1610.8, 7347.5],
+        [-1622.7, 7345.1],
+        [-1959, 7277.3],
+        [-1969.3, 7275.3],
+        [-2308.3, 7209.1],
+        [-2551.6, 7161.6],
+        [-2714.6, 7129.8],
+        [-2725.4, 7127.7],
+        [-2738, 7125.2],
+        [-2979.5, 7077.9],
+        [-3139.5, 7046.8],
+        [-3165, 7035.6],
+        [-3410.3, 7035],
+        [-4192.2, 7023.5],
+        [-4453, 7020.9],
+        [-4762.4, 7015.6],
+        [-5207.3, 7007.8],
+        [-5220.1, 7007.5],
+        [-5680.7, 6999.3],
+        [-5701, 6999],
+        [-6270.1, 6988.9],
+        [-6632, 6982.4],
+        [-6694.2, 6981.4],
+        [-6810.6, 6979.9],
+        [-7058.1, 6976.2],
+        [-7257.8, 6973.6],
+        [-7456.7, 6970.3],
+        [-7683.7, 6966.4],
+        [-7705.8, 6966],
+        [-7705.8, 6948.8],
+        [-7705.8, 6935.1],
+        [-7706.2, 6661.7],
+        [-7706.5, 6634.8],
+        [-7706.2, 6628.2],
+        [-7706.3, 6554.1],
+        [-7706, 6322.4],
+        [-7706, 6315.5],
+        [-7706.8, 6186.2],
+        [-7707, 6064.4],
+        [-7713.9, 5855.9],
+        [-7715.3, 5813.4],
+        [-7715, 5797.7],
+        [-7707.9, 5417.8],
+        [-7708.1, 5237.7],
+        [-7708.1, 5225.7],
+        [-7708.5, 4947.8],
+        [-7708.9, 4683.1],
+        [-7708.9, 4663],
+        [-7709.1, 4499.6],
+        [-7709.3, 4372.9]
+      ],
+      "draft": false,
+      "leave": "west-out"
+    },
+    "5-6": {
+      "points": [
+        [-7709.3, 4372.9],
+        [-7709.6, 4120],
+        [-7709.7, 4113.8],
+        [-7714.2, 3671.1],
+        [-8015, 3672.9],
+        [-8036.2, 3672.8],
+        [-8044, 3666.9],
+        [-8053.6, 3666.8],
+        [-8093.5, 3667.4],
+        [-8137.1, 3682.2],
+        [-8179, 3682.4],
+        [-8202.3, 3681.4],
+        [-8218.1, 3676.9],
+        [-8236.7, 3668],
+        [-8257, 3667.7],
+        [-8264.9, 3667.6]
+      ],
+      "draft": false,
+      "enter": "high-in"
+    },
+    "6-5": {
+      "points": [
+        [-8053.5, 3618.5],
+        [-8041.1, 3614.1],
+        [-8015.2, 3614.1],
+        [-7812.4, 3614.5],
+        [-7790.3, 3623.8],
+        [-7714.4, 3623],
+        [-7696.1, 3623],
+        [-7695.5, 3660.7],
+        [-7693.3, 3877.8],
+        [-7690.9, 4113.8],
+        [-7690.8, 4119.9],
+        [-7690, 4371.8]
+      ],
+      "draft": false,
+      "leave": "high-out"
+    },
+    "5-2": {
+      "points": [
+        [-7690, 4371.8],
+        [-7689.1, 4663.4],
+        [-7689.1, 4683.5],
+        [-7688.8, 4830.7],
+        [-7688.6, 4902.3],
+        [-7687.7, 5224.9],
+        [-7688.3, 5237.3],
+        [-7693.1, 5468.4],
+        [-7693.8, 5503.2],
+        [-7692.1, 5798],
+        [-7691.4, 5814.3],
+        [-7691.2, 5855.9],
+        [-7688.4, 6314.6],
+        [-7689.1, 6323.8],
+        [-7684.7, 6628.1],
+        [-7685, 6634.2],
+        [-7684.2, 6812.3],
+        [-7683.8, 6935.5],
+        [-7683.7, 6949.2],
+        [-7464.8, 6952.5],
+        [-7456.2, 6952.7],
+        [-7118, 6958.7],
+        [-6688.8, 6967.6],
+        [-6628, 6968.7],
+        [-5699.4, 6983.4],
+        [-5683, 6983.7],
+        [-5221.5, 6991.1],
+        [-5208.3, 6991.7],
+        [-4193.8, 7007.3],
+        [-3386.8, 7020.1],
+        [-3170, 7029],
+        [-3126.1, 7030.3],
+        [-3058.8, 7037.7],
+        [-3004.7, 7048.8],
+        [-2303.7, 7192.7],
+        [-2194.6, 7214],
+        [-1609.6, 7327.9],
+        [-1182.4, 7414.6],
+        [-658.4, 7520.3],
+        [-471.1, 7558.4],
+        [-326, 7587.9],
+        [-237.9, 7599],
+        [-144.8, 7605.9],
+        [29.5, 7607.8],
+        [75.3, 7603.6],
+        [136.1, 7593.6],
+        [360.8, 7541.6],
+        [479, 7503.3],
+        [822.6, 7381.5],
+        [965, 7331.5],
+        [1167.4, 7252.5],
+        [1465.1, 7154],
+        [1685.4, 7076.4],
+        [1855.5, 7037.8],
+        [1966.7, 7018.1],
+        [2088.8, 7002.5],
+        [2120.6, 7000.8],
+        [2252.2, 6993.6],
+        [2365.1, 6993.2],
+        [2468.3, 6993.1],
+        [2610.4, 7002.7],
+        [2743.6, 7014.7],
+        [2789, 7021.2],
+        [2808.1, 7025],
+        [2836.9, 7030.7],
+        [2865.8, 7036.4],
+        [2875.7, 7038.3],
+        [2947.6, 7054],
+        [3004.4, 7069.6],
+        [3144.1, 7107.6],
+        [3155.4, 7107.4],
+        [3204.3, 7106.5],
+        [3250.7, 7090.1],
+        [3253, 7088.6],
+        [3286.7, 7065.8],
+        [3298.4, 7054.4],
+        [3318.3, 7028.4],
+        [3338.4, 6987.9],
+        [3349.6, 6943.9],
+        [3353.5, 6876.6],
+        [3353.8, 6870.9],
+        [3359, 6766.7],
+        [3355.6, 6743.4],
+        [3353.5, 6729.2],
+        [3352.8, 6681.4],
+        [3355.2, 6566.2],
+        [3356.7, 6495.4],
+        [3356.9, 6483.8],
+        [3358.4, 6432.9],
+        [3360.6, 6355.1],
+        [3360.7, 6350.5],
+        [3363.5, 6252.3],
+        [3365.8, 6168.7],
+        [3370.3, 6010.3],
+        [3372.2, 5943.6],
+        [3372.6, 5930.3],
+        [3372.9, 5908],
+        [3411.1, 5909.1],
+        [3547.6, 5912.9],
+        [3670.6, 5916.4],
+        [3907.9, 5925.2]
+      ],
+      "draft": false,
+      "enter": "west-in"
+    },
+    "1-4": {
+      "points": [
+        [4844.6, 5564.3],
+        [4811.3, 5583.7],
+        [4797.1, 5555.2],
+        [4778.6, 5517.8],
+        [4743.5, 5432.6],
+        [4726.6, 5378.3],
+        [4709.9, 5324.4],
+        [4699.1, 5270.4],
+        [4692.9, 5239],
+        [4687.9, 5214.2],
+        [4682.8, 5188.4],
+        [4675.4, 5130.5],
+        [4670.2, 5090.3],
+        [4667.9, 5073],
+        [4660.1, 5012.9],
+        [4659.4, 5008],
+        [4658, 4998.6],
+        [4691.9, 4995.8],
+        [4732.9, 4991.9],
+        [4863.1, 4976.1],
+        [4904.8, 4971.1],
+        [4978.2, 4962.5],
+        [5103.7, 4947.9],
+        [5116.4, 4946.2],
+        [5257.6, 4929.6],
+        [5421.1, 4910.5],
+        [5469.3, 4904.9],
+        [5479.9, 4903.3],
+        [5551.5, 4900.4],
+        [5562.5, 4900.4],
+        [5745.3, 4897.3],
+        [5839.4, 4896],
+        [5907.5, 4895.1],
+        [6056.6, 4893],
+        [6145, 4894.1],
+        [6224.3, 4895.1],
+        [6313.3, 4896.2],
+        [6361.7, 4896.2],
+        [6542.9, 4896.2],
+        [6570.6, 4896.2],
+        [6568.5, 4842.2],
+        [6564.7, 4769.6],
+        [6552.4, 4534.1],
+        [6549.1, 4470.2],
+        [6548.1, 4451.9],
+        [6545.2, 4395.5],
+        [6541.6, 4327.2],
+        [6540.6, 4308],
+        [6539, 4259.7],
+        [6535.4, 4153.1],
+        [6532.1, 4052.9],
+        [6526.3, 3878.8],
+        [6523, 3779.7]
+      ],
+      "draft": true,
+      "leave": "east-out",
+      "enter": "south-in"
+    },
+    "4-1": {
+      "points": [
+        [6523, 3779.7],
+        [6520.3, 3698],
+        [6513, 3523],
+        [6512.6, 3514.9],
+        [6520.7, 3513.3],
+        [6529.8, 3511.5],
+        [6534, 3510.7],
+        [6538, 3509.9],
+        [6540.7, 3509.4],
+        [6540.8, 3513.2],
+        [6541, 3517.7],
+        [6544.1, 3590],
+        [6547.7, 3672.9],
+        [6550, 3731.3],
+        [6582.6, 4452.1],
+        [6583.8, 4471.1],
+        [6599.1, 4896.6],
+        [6599.6, 4911.1],
+        [6592.7, 4911.5],
+        [6588, 4911.6],
+        [6583.2, 4911.5],
+        [6571.2, 4911.5],
+        [6516.5, 4911.4],
+        [6457.9, 4911.3],
+        [6392.7, 4911.2],
+        [6250, 4911],
+        [6177.4, 4910.8],
+        [6115.5, 4910.7],
+        [6057.1, 4910],
+        [5985.1, 4910.5],
+        [5914.1, 4910.9],
+        [5745.5, 4912.1],
+        [5651.1, 4912.7],
+        [5484.4, 4913.9],
+        [5473.6, 4914.2],
+        [5391, 4924.5],
+        [5256.6, 4941.3],
+        [5228.4, 4945.1],
+        [5118.1, 4958.6],
+        [5105.7, 4960.2],
+        [4906.1, 4983.5],
+        [4863.4, 4990.4],
+        [4850.3, 4991.9],
+        [4733.7, 5005.3],
+        [4694.5, 5009.5],
+        [4701.1, 5059.8],
+        [4704.3, 5086.8],
+        [4713.8, 5157.6],
+        [4744.7, 5316.2],
+        [4776.5, 5417.5],
+        [4812.9, 5497.7],
+        [4815.5, 5503.3],
+        [4844.6, 5564.3]
+      ],
+      "draft": true,
+      "enter": "east-in",
+      "leave": "south-out"
+    },
+    "3-4": {
+      "points": [
+        [4984.1, 5948.7],
+        [5039.9, 5950.7],
+        [4994.5, 5877.7],
+        [4964.4, 5829.3],
+        [4921.9, 5761.1],
+        [4903.3, 5731.1],
+        [4870.9, 5678.5],
+        [4847.7, 5641],
+        [4825.2, 5606],
+        [4815.7, 5590.6],
+        [4811.3, 5583.7],
+        [4797.1, 5555.2],
+        [4778.6, 5517.8],
+        [4743.5, 5432.6],
+        [4726.6, 5378.3],
+        [4709.9, 5324.4],
+        [4699.1, 5270.4],
+        [4692.9, 5239],
+        [4687.9, 5214.2],
+        [4682.8, 5188.4],
+        [4675.4, 5130.5],
+        [4670.2, 5090.3],
+        [4667.9, 5073],
+        [4660.1, 5012.9],
+        [4659.4, 5008],
+        [4658, 4998.6],
+        [4691.9, 4995.8],
+        [4732.9, 4991.9],
+        [4863.1, 4976.1],
+        [4904.8, 4971.1],
+        [4978.2, 4962.5],
+        [5103.7, 4947.9],
+        [5116.4, 4946.2],
+        [5257.6, 4929.6],
+        [5421.1, 4910.5],
+        [5469.3, 4904.9],
+        [5479.9, 4903.3],
+        [5551.5, 4900.4],
+        [5562.5, 4900.4],
+        [5745.3, 4897.3],
+        [5839.4, 4896],
+        [5907.5, 4895.1],
+        [6056.6, 4893],
+        [6145, 4894.1],
+        [6224.3, 4895.1],
+        [6313.3, 4896.2],
+        [6361.7, 4896.2],
+        [6542.9, 4896.2],
+        [6570.6, 4896.2],
+        [6568.5, 4842.2],
+        [6564.7, 4769.6],
+        [6552.4, 4534.1],
+        [6549.1, 4470.2],
+        [6548.1, 4451.9],
+        [6545.2, 4395.5],
+        [6541.6, 4327.2],
+        [6540.6, 4308],
+        [6539, 4259.7],
+        [6535.4, 4153.1],
+        [6532.1, 4052.9],
+        [6526.3, 3878.8],
+        [6523, 3779.7]
+      ],
+      "draft": true,
+      "enter": "south-in"
+    },
+    "4-3": {
+      "points": [
+        [6523, 3779.7],
+        [6520.3, 3698],
+        [6513, 3523],
+        [6512.6, 3514.9],
+        [6520.7, 3513.3],
+        [6529.8, 3511.5],
+        [6534, 3510.7],
+        [6538, 3509.9],
+        [6540.7, 3509.4],
+        [6540.8, 3513.2],
+        [6541, 3517.7],
+        [6544.1, 3590],
+        [6547.7, 3672.9],
+        [6550, 3731.3],
+        [6582.6, 4452.1],
+        [6583.8, 4471.1],
+        [6599.1, 4896.6],
+        [6599.6, 4911.1],
+        [6592.7, 4911.5],
+        [6588, 4911.6],
+        [6583.2, 4911.5],
+        [6571.2, 4911.5],
+        [6516.5, 4911.4],
+        [6457.9, 4911.3],
+        [6392.7, 4911.2],
+        [6250, 4911],
+        [6177.4, 4910.8],
+        [6115.5, 4910.7],
+        [6057.1, 4910],
+        [5985.1, 4910.5],
+        [5914.1, 4910.9],
+        [5745.5, 4912.1],
+        [5651.1, 4912.7],
+        [5484.4, 4913.9],
+        [5473.6, 4914.2],
+        [5391, 4924.5],
+        [5256.6, 4941.3],
+        [5228.4, 4945.1],
+        [5118.1, 4958.6],
+        [5105.7, 4960.2],
+        [4906.1, 4983.5],
+        [4863.4, 4990.4],
+        [4850.3, 4991.9],
+        [4733.7, 5005.3],
+        [4694.5, 5009.5],
+        [4701.1, 5059.8],
+        [4704.3, 5086.8],
+        [4713.8, 5157.6],
+        [4744.7, 5316.2],
+        [4776.5, 5417.5],
+        [4812.9, 5497.7],
+        [4815.5, 5503.3],
+        [4844.6, 5564.3],
+        [4856.9, 5587.2],
+        [4868.7, 5607],
+        [4920, 5690.2],
+        [5061.5, 5920],
+        [5081.7, 5952.8],
+        [5093.3, 5974.4],
+        [5053.2, 5972.1],
+        [4984.1, 5970.4]
+      ],
+      "draft": true,
+      "leave": "south-out"
+    },
+    "7-1": {
+      "points": [
+        [8022, 4882.8],
+        [8021.7, 4894.1],
+        [7990.6, 4895.8],
+        [7932, 4897.4],
+        [7838.5, 4900],
+        [7735.7, 4901.8],
+        [7683.3, 4902.7],
+        [7555.1, 4905],
+        [7465.6, 4904.4],
+        [7371.2, 4903.9],
+        [7364.9, 4903.8],
+        [7252.4, 4906.5],
+        [7241.6, 4906.2],
+        [7158.5, 4906.8],
+        [7012.1, 4907.9],
+        [6992.5, 4908],
+        [6986.7, 4908],
+        [6781.2, 4909.7],
+        [6725.3, 4910.1],
+        [6643.6, 4910.8],
+        [6610.9, 4911.1],
+        [6599.6, 4911.1],
+        [6592.7, 4911.5],
+        [6588, 4911.6],
+        [6583.2, 4911.5],
+        [6571.2, 4911.5],
+        [6516.5, 4911.4],
+        [6457.9, 4911.3],
+        [6392.7, 4911.2],
+        [6250, 4911],
+        [6177.4, 4910.8],
+        [6115.5, 4910.7],
+        [6057.1, 4910],
+        [5985.1, 4910.5],
+        [5914.1, 4910.9],
+        [5745.5, 4912.1],
+        [5651.1, 4912.7],
+        [5484.4, 4913.9],
+        [5473.6, 4914.2],
+        [5391, 4924.5],
+        [5256.6, 4941.3],
+        [5228.4, 4945.1],
+        [5118.1, 4958.6],
+        [5105.7, 4960.2],
+        [4906.1, 4983.5],
+        [4863.4, 4990.4],
+        [4850.3, 4991.9],
+        [4733.7, 5005.3],
+        [4694.5, 5009.5],
+        [4701.1, 5059.8],
+        [4704.3, 5086.8],
+        [4713.8, 5157.6],
+        [4744.7, 5316.2],
+        [4776.5, 5417.5],
+        [4812.9, 5497.7],
+        [4815.5, 5503.3],
+        [4844.6, 5564.3]
+      ],
+      "draft": true,
+      "enter": "east-in",
+      "leave": "taihu-out"
+    },
+    "1-7": {
+      "points": [
+        [4844.6, 5564.3],
+        [4811.3, 5583.7],
+        [4797.1, 5555.2],
+        [4778.6, 5517.8],
+        [4743.5, 5432.6],
+        [4726.6, 5378.3],
+        [4709.9, 5324.4],
+        [4699.1, 5270.4],
+        [4692.9, 5239],
+        [4687.9, 5214.2],
+        [4682.8, 5188.4],
+        [4675.4, 5130.5],
+        [4670.2, 5090.3],
+        [4667.9, 5073],
+        [4660.1, 5012.9],
+        [4659.4, 5008],
+        [4658, 4998.6],
+        [4691.9, 4995.8],
+        [4732.9, 4991.9],
+        [4863.1, 4976.1],
+        [4904.8, 4971.1],
+        [4978.2, 4962.5],
+        [5103.7, 4947.9],
+        [5116.4, 4946.2],
+        [5257.6, 4929.6],
+        [5421.1, 4910.5],
+        [5469.3, 4904.9],
+        [5479.9, 4903.3],
+        [5551.5, 4900.4],
+        [5562.5, 4900.4],
+        [5745.3, 4897.3],
+        [5839.4, 4896],
+        [5907.5, 4895.1],
+        [6056.6, 4893],
+        [6145, 4894.1],
+        [6224.3, 4895.1],
+        [6313.3, 4896.2],
+        [6361.7, 4896.2],
+        [6542.9, 4896.2],
+        [6570.6, 4896.2],
+        [6582.7, 4896.4],
+        [6587.2, 4896.5],
+        [6592.2, 4896.3],
+        [6599.1, 4896.6],
+        [6610.1, 4896.5],
+        [6646.3, 4896.2],
+        [6915.8, 4893.9],
+        [7012.1, 4893.1],
+        [7242.1, 4891.2],
+        [7253, 4891.5],
+        [7350.5, 4890.4],
+        [7368.7, 4890.2],
+        [7428.4, 4889.5],
+        [7468.9, 4889.1],
+        [7548.6, 4888.2],
+        [7555.1, 4888.1],
+        [7838.2, 4884.9],
+        [7968, 4883.4],
+        [8022, 4882.8]
+      ],
+      "draft": true,
+      "leave": "east-out",
+      "enter": "taihu-in"
+    },
+    "9-6": {
+      "points": [
+        [-8155.440854600863, 3132.637587948034],
+        [-8152.9, 3209.9],
+        [-8257.5, 3210.9],
+        [-8268.7, 3211],
+        [-8272.9, 3217.1],
+        [-8319.9, 3286.4],
+        [-8321.4, 3296.6],
+        [-8314.7, 3332.1],
+        [-8309, 3363.5],
+        [-8308.9, 3373],
+        [-8316.2, 3412.6],
+        [-8320.5, 3422.4],
+        [-8352.4, 3408]
+      ],
+      "draft": true
+    },
+    "1-8": {
+      "points": [
+        [5169.9, 5926.1],
+        [5170.6, 5903.2],
+        [5169, 5884.8],
+        [5160.1, 5879.8],
+        [5153.8, 5873.8],
+        [5068.3, 5854.3],
+        [5063.5, 5846.4],
+        [5064.2, 5837.5],
+        [5064.6, 5832.4],
+        [5065.1, 5825.8],
+        [5070.7, 5749.7],
+        [5073.8, 5708.1],
+        [5074.7, 5696.6],
+        [5029.3, 5693.4],
+        [5010.5, 5692.1],
+        [4997.3, 5691.2],
+        [4999.6, 5652.8],
+        [5002.2, 5610],
+        [5004.5, 5583.4],
+        [5006, 5564.8],
+        [5007, 5553.8],
+        [4924, 5548.1],
+        [4911.1, 5549.3],
+        [4898.6, 5556.7],
+        [4895.9, 5557.4],
+        [4887.2, 5559.8],
+        [4882.2, 5560.3],
+        [4874.8, 5560.1],
+        [4870.3, 5560.3],
+        [4857.2, 5560.6],
+        [4844.6, 5564.3],
+        [4811.3, 5583.7],
+        [4797.1, 5555.2],
+        [4778.6, 5517.8],
+        [4743.5, 5432.6],
+        [4726.6, 5378.3],
+        [4709.9, 5324.4],
+        [4699.1, 5270.4],
+        [4692.9, 5239],
+        [4687.9, 5214.2],
+        [4682.8, 5188.4],
+        [4675.4, 5130.5],
+        [4670.2, 5090.3],
+        [4667.9, 5073],
+        [4660.1, 5012.9],
+        [4659.4, 5008],
+        [4658, 4998.6],
+        [4691.9, 4995.8],
+        [4732.9, 4991.9],
+        [4863.1, 4976.1],
+        [4904.8, 4971.1],
+        [4978.2, 4962.5],
+        [5103.7, 4947.9],
+        [5116.4, 4946.2],
+        [5257.6, 4929.6],
+        [5421.1, 4910.5],
+        [5469.3, 4904.9],
+        [5479.9, 4903.3],
+        [5551.5, 4900.4],
+        [5562.5, 4900.4],
+        [5745.3, 4897.3],
+        [5839.4, 4896],
+        [5907.5, 4895.1],
+        [6056.6, 4893],
+        [6145, 4894.1],
+        [6224.3, 4895.1],
+        [6313.3, 4896.2],
+        [6361.7, 4896.2],
+        [6542.9, 4896.2],
+        [6570.6, 4896.2],
+        [6568.5, 4842.2],
+        [6564.7, 4769.6],
+        [6552.4, 4534.1],
+        [6549.1, 4470.2],
+        [6548.1, 4451.9],
+        [6545.2, 4395.5],
+        [6541.6, 4327.2],
+        [6540.6, 4308],
+        [6539, 4259.7],
+        [6535.4, 4153.1],
+        [6532.1, 4052.9],
+        [6526.3, 3878.8],
+        [6523, 3779.7],
+        [6520.3, 3698],
+        [6513, 3523],
+        [6512.6, 3514.9],
+        [6512.4, 3476.4],
+        [6500.9, 3384.2],
+        [6499.3, 3371.5],
+        [6497.4, 3284.6],
+        [6495, 3177.7],
+        [6494.7, 3164.9],
+        [6492.6, 3071.8],
+        [6490.7, 3008.5],
+        [6488.4, 2931.8],
+        [6487.3, 2900],
+        [6486.2, 2861],
+        [6485.8, 2850.3],
+        [6486.4, 2777.2],
+        [6487.6, 2754.2],
+        [6495.7, 2678.6],
+        [6501.9, 2589.1],
+        [6502.1, 2586.6],
+        [6515.1, 2399.7],
+        [6526.1, 2239.4],
+        [6528.6, 2201.9],
+        [6529.5, 2189.4],
+        [6545.5, 1963.5],
+        [6548.4, 1925.1],
+        [6554.2, 1839.4],
+        [6558.9, 1772.5],
+        [6564.9, 1693.9],
+        [6573, 1581],
+        [6574.7, 1549.9],
+        [6582.6, 1337.7],
+        [6585.3, 1284.6],
+        [6586.2, 1274.1],
+        [6589, 1261.3],
+        [6591.7, 1249.4],
+        [6596.7, 1232],
+        [6600.9, 1164],
+        [6605.4, 1112],
+        [6610.6, 1051],
+        [6613.6, 1015.7],
+        [6622.6, 895.7],
+        [6631.7, 783.9],
+        [6640.4, 656.5],
+        [6644.7, 594.2],
+        [6653.2, 447.1],
+        [6654.2, 419],
+        [6670.7, 112.3],
+        [6677.9, 64.6],
+        [6685.1, -89.4],
+        [6686.9, -227.3],
+        [6687, -234.1],
+        [6687, -236.7],
+        [6687.1, -340.6],
+        [6686.7, -506.6],
+        [6686.6, -530.6],
+        [6686.1, -737.7],
+        [6685.2, -1096.6],
+        [6685.1, -1108],
+        [6683.7, -1641],
+        [6683.7, -1665],
+        [6683.6, -1709.9],
+        [6683.4, -1760.7],
+        [6678.8, -3515.2],
+        [6678.8, -3529.8],
+        [6678.8, -3548.8],
+        [6678.7, -3557.2],
+        [6678.6, -3622.3],
+        [6678.3, -3778.6],
+        [6678.2, -3838.7],
+        [6678.1, -3892.8],
+        [6677.5, -4182.4],
+        [6677.5, -4219],
+        [6676.9, -4510.8],
+        [6676.9, -4550],
+        [6676.6, -4711.6],
+        [6676.3, -4856.7],
+        [6676.2, -4896.2],
+        [6675.7, -5203.4],
+        [6675.6, -5217.3],
+        [6675.7, -5240],
+        [6675.5, -5309],
+        [6674.7, -5548.7],
+        [6674.6, -5586.7],
+        [6673.6, -5897.3],
+        [6673.4, -5942.3],
+        [6672.9, -6266.4],
+        [6672.5, -6283.7],
+        [6684.4, -6283.2],
+        [6686.3, -6482.9],
+        [6686.6, -6516.3],
+        [6685.2, -6702.9],
+        [6683.7, -6998.5],
+        [6683.9, -7050.5],
+        [6696.3, -7050.5],
+        [6702.5, -7050.5],
+        [6716.4, -7050.5],
+        [6722.2, -7050.5],
+        [6730.3, -7050.6],
+        [7053.9, -7051.3],
+        [7190.2, -7051.6],
+        [7189.1, -7369.3],
+        [7054, -7369.6],
+        [6935.4, -7369.5]
+      ],
+      "draft": true,
+      "enter": "finance-in"
+    },
+    "8-1": {
+      "points": [
+        [6935.4, -7369.5],
+        [7054, -7369.6],
+        [7189.1, -7369.3],
+        [7190.2, -7051.6],
+        [7053.9, -7051.3],
+        [6730.3, -7050.6],
+        [6722.2, -7050.5],
+        [6716.4, -7050.5],
+        [6702.5, -7050.5],
+        [6696.3, -7050.5],
+        [6683.9, -7050.5],
+        [6683.7, -6998.5],
+        [6685.2, -6702.9],
+        [6686.6, -6516.3],
+        [6686.3, -6482.9],
+        [6684.4, -6283.2],
+        [6672.5, -6283.7],
+        [6672.9, -6266.4],
+        [6673.4, -5942.3],
+        [6673.6, -5897.3],
+        [6674.6, -5586.7],
+        [6674.7, -5548.7],
+        [6675.5, -5309],
+        [6675.7, -5240],
+        [6675.6, -5217.3],
+        [6675.7, -5203.4],
+        [6676.2, -4896.2],
+        [6676.3, -4856.7],
+        [6676.6, -4711.6],
+        [6676.9, -4550],
+        [6676.9, -4510.8],
+        [6677.5, -4219],
+        [6677.5, -4182.4],
+        [6678.1, -3892.8],
+        [6678.2, -3838.7],
+        [6678.3, -3778.6],
+        [6678.6, -3622.3],
+        [6678.7, -3557.2],
+        [6678.8, -3548.8],
+        [6678.8, -3529.8],
+        [6678.8, -3515.2],
+        [6683.4, -1760.7],
+        [6683.6, -1709.9],
+        [6683.7, -1665],
+        [6683.7, -1641],
+        [6685.1, -1108],
+        [6685.2, -1096.6],
+        [6686.1, -737.7],
+        [6686.6, -530.6],
+        [6686.7, -506.6],
+        [6687.1, -340.6],
+        [6687, -236.7],
+        [6687, -234.1],
+        [6686.9, -227.3],
+        [6685.1, -89.4],
+        [6677.9, 64.6],
+        [6670.7, 112.3],
+        [6654.2, 419],
+        [6653.2, 447.1],
+        [6644.7, 594.2],
+        [6640.4, 656.5],
+        [6631.7, 783.9],
+        [6622.6, 895.7],
+        [6613.6, 1015.7],
+        [6610.6, 1051],
+        [6605.4, 1112],
+        [6600.9, 1164],
+        [6596.7, 1232],
+        [6591.7, 1249.4],
+        [6589, 1261.3],
+        [6586.2, 1274.1],
+        [6585.3, 1284.6],
+        [6582.6, 1337.7],
+        [6574.7, 1549.9],
+        [6573, 1581],
+        [6564.9, 1693.9],
+        [6558.9, 1772.5],
+        [6554.2, 1839.4],
+        [6548.4, 1925.1],
+        [6545.5, 1963.5],
+        [6529.5, 2189.4],
+        [6528.6, 2201.9],
+        [6526.1, 2239.4],
+        [6515.1, 2399.7],
+        [6502.1, 2586.6],
+        [6501.9, 2589.1],
+        [6495.7, 2678.6],
+        [6487.6, 2754.2],
+        [6486.4, 2777.2],
+        [6485.8, 2850.3],
+        [6486.2, 2861],
+        [6487.3, 2900],
+        [6488.4, 2931.8],
+        [6490.7, 3008.5],
+        [6492.6, 3071.8],
+        [6494.7, 3164.9],
+        [6495, 3177.7],
+        [6497.4, 3284.6],
+        [6499.3, 3371.5],
+        [6500.9, 3384.2],
+        [6512.4, 3476.4],
+        [6512.6, 3514.9],
+        [6513, 3523],
+        [6520.3, 3698],
+        [6523, 3779.7],
+        [6526.3, 3878.8],
+        [6532.1, 4052.9],
+        [6535.4, 4153.1],
+        [6539, 4259.7],
+        [6540.6, 4308],
+        [6541.6, 4327.2],
+        [6545.2, 4395.5],
+        [6548.1, 4451.9],
+        [6549.1, 4470.2],
+        [6552.4, 4534.1],
+        [6564.7, 4769.6],
+        [6568.5, 4842.2],
+        [6570.6, 4896.2],
+        [6542.9, 4896.2],
+        [6361.7, 4896.2],
+        [6313.3, 4896.2],
+        [6224.3, 4895.1],
+        [6145, 4894.1],
+        [6056.6, 4893],
+        [5907.5, 4895.1],
+        [5839.4, 4896],
+        [5745.3, 4897.3],
+        [5562.5, 4900.4],
+        [5551.5, 4900.4],
+        [5479.9, 4903.3],
+        [5469.3, 4904.9],
+        [5421.1, 4910.5],
+        [5257.6, 4929.6],
+        [5116.4, 4946.2],
+        [5103.7, 4947.9],
+        [4978.2, 4962.5],
+        [4904.8, 4971.1],
+        [4863.1, 4976.1],
+        [4732.9, 4991.9],
+        [4691.9, 4995.8],
+        [4658, 4998.6],
+        [4659.4, 5008],
+        [4660.1, 5012.9],
+        [4667.9, 5073],
+        [4670.2, 5090.3],
+        [4675.4, 5130.5],
+        [4682.8, 5188.4],
+        [4687.9, 5214.2],
+        [4692.9, 5239],
+        [4699.1, 5270.4],
+        [4709.9, 5324.4],
+        [4726.6, 5378.3],
+        [4743.5, 5432.6],
+        [4778.6, 5517.8],
+        [4797.1, 5555.2],
+        [4811.3, 5583.7],
+        [4844.6, 5564.3],
+        [4857.2, 5560.6],
+        [4870.3, 5560.3],
+        [4874.8, 5560.1],
+        [4882.2, 5560.3],
+        [4887.2, 5559.8],
+        [4895.9, 5557.4],
+        [4898.6, 5556.7],
+        [4911.1, 5549.3],
+        [4924, 5548.1],
+        [5007, 5553.8],
+        [5006, 5564.8],
+        [5004.5, 5583.4],
+        [5002.2, 5610],
+        [4999.6, 5652.8],
+        [4997.3, 5691.2],
+        [5010.5, 5692.1],
+        [5029.3, 5693.4],
+        [5074.7, 5696.6],
+        [5073.8, 5708.1],
+        [5070.7, 5749.7],
+        [5065.1, 5825.8],
+        [5064.6, 5832.4],
+        [5064.2, 5837.5],
+        [5063.5, 5846.4],
+        [5068.3, 5854.3],
+        [5153.8, 5873.8],
+        [5160.1, 5879.8],
+        [5169, 5884.8],
+        [5170.6, 5903.2],
+        [5169.9, 5926.1]
+      ],
+      "draft": true,
+      "leave": "finance-out"
+    },
+    "2-4": {
+      "points": [
+        [3907.9, 5925.2],
+        [4210.9, 5930],
+        [4278.2, 5931.8],
+        [4363.6, 5933.9],
+        [4382.6, 5934.4],
+        [4475.5, 5936.8],
+        [4530.2, 5938.2],
+        [4578.6, 5939.4],
+        [4585, 5939.5],
+        [4673.2, 5940.9],
+        [4755.9, 5942.8],
+        [4847.2, 5944.9],
+        [4864.8, 5945.4],
+        [4946, 5947.3],
+        [4984.1, 5948.7],
+        [5039.9, 5950.7],
+        [4994.5, 5877.7],
+        [4964.4, 5829.3],
+        [4921.9, 5761.1],
+        [4903.3, 5731.1],
+        [4870.9, 5678.5],
+        [4847.7, 5641],
+        [4825.2, 5606],
+        [4815.7, 5590.6],
+        [4811.3, 5583.7],
+        [4797.1, 5555.2],
+        [4778.6, 5517.8],
+        [4743.5, 5432.6],
+        [4726.6, 5378.3],
+        [4709.9, 5324.4],
+        [4699.1, 5270.4],
+        [4692.9, 5239],
+        [4687.9, 5214.2],
+        [4682.8, 5188.4],
+        [4675.4, 5130.5],
+        [4670.2, 5090.3],
+        [4667.9, 5073],
+        [4660.1, 5012.9],
+        [4659.4, 5008],
+        [4658, 4998.6],
+        [4691.9, 4995.8],
+        [4732.9, 4991.9],
+        [4863.1, 4976.1],
+        [4904.8, 4971.1],
+        [4978.2, 4962.5],
+        [5103.7, 4947.9],
+        [5116.4, 4946.2],
+        [5257.6, 4929.6],
+        [5421.1, 4910.5],
+        [5469.3, 4904.9],
+        [5479.9, 4903.3],
+        [5551.5, 4900.4],
+        [5562.5, 4900.4],
+        [5745.3, 4897.3],
+        [5839.4, 4896],
+        [5907.5, 4895.1],
+        [6056.6, 4893],
+        [6145, 4894.1],
+        [6224.3, 4895.1],
+        [6313.3, 4896.2],
+        [6361.7, 4896.2],
+        [6542.9, 4896.2],
+        [6570.6, 4896.2],
+        [6568.5, 4842.2],
+        [6564.7, 4769.6],
+        [6552.4, 4534.1],
+        [6549.1, 4470.2],
+        [6548.1, 4451.9],
+        [6545.2, 4395.5],
+        [6541.6, 4327.2],
+        [6540.6, 4308],
+        [6539, 4259.7],
+        [6535.4, 4153.1],
+        [6532.1, 4052.9],
+        [6526.3, 3878.8],
+        [6523, 3779.7]
+      ],
+      "draft": true,
+      "leave": "west-out",
+      "enter": "south-in"
+    },
+    "4-2": {
+      "points": [
+        [6523, 3779.7],
+        [6520.3, 3698],
+        [6513, 3523],
+        [6512.6, 3514.9],
+        [6520.7, 3513.3],
+        [6529.8, 3511.5],
+        [6534, 3510.7],
+        [6538, 3509.9],
+        [6540.7, 3509.4],
+        [6540.8, 3513.2],
+        [6541, 3517.7],
+        [6544.1, 3590],
+        [6547.7, 3672.9],
+        [6550, 3731.3],
+        [6582.6, 4452.1],
+        [6583.8, 4471.1],
+        [6599.1, 4896.6],
+        [6599.6, 4911.1],
+        [6592.7, 4911.5],
+        [6588, 4911.6],
+        [6583.2, 4911.5],
+        [6571.2, 4911.5],
+        [6516.5, 4911.4],
+        [6457.9, 4911.3],
+        [6392.7, 4911.2],
+        [6250, 4911],
+        [6177.4, 4910.8],
+        [6115.5, 4910.7],
+        [6057.1, 4910],
+        [5985.1, 4910.5],
+        [5914.1, 4910.9],
+        [5745.5, 4912.1],
+        [5651.1, 4912.7],
+        [5484.4, 4913.9],
+        [5473.6, 4914.2],
+        [5391, 4924.5],
+        [5256.6, 4941.3],
+        [5228.4, 4945.1],
+        [5118.1, 4958.6],
+        [5105.7, 4960.2],
+        [4906.1, 4983.5],
+        [4863.4, 4990.4],
+        [4850.3, 4991.9],
+        [4733.7, 5005.3],
+        [4694.5, 5009.5],
+        [4701.1, 5059.8],
+        [4704.3, 5086.8],
+        [4713.8, 5157.6],
+        [4744.7, 5316.2],
+        [4776.5, 5417.5],
+        [4812.9, 5497.7],
+        [4815.5, 5503.3],
+        [4844.6, 5564.3],
+        [4856.9, 5587.2],
+        [4868.7, 5607],
+        [4920, 5690.2],
+        [5061.5, 5920],
+        [5081.7, 5952.8],
+        [5093.3, 5974.4],
+        [5053.2, 5972.1],
+        [4984.1, 5970.4],
+        [4900.1, 5968.3],
+        [4890.1, 5968.1],
+        [4709.4, 5963.6],
+        [4641.8, 5961.9],
+        [4523.9, 5959],
+        [4390.3, 5955.7],
+        [4263.9, 5952.6],
+        [4214.9, 5951.4],
+        [4211.2, 5951.3],
+        [4205.3, 5951.1],
+        [4158, 5949.9],
+        [4087.3, 5948],
+        [3907.5, 5943.2],
+        [3907.9, 5925.2]
+      ],
+      "draft": true,
+      "enter": "west-in",
+      "leave": "south-out"
+    }
+  },
+  "pathExceptions": {
+    "exam": {
+      "2-6": {
+        "draft": true,
+        "points": [
+          [3907.9, 5925.2],
+          [3907.5, 5943.2],
+          [3669.9, 5938.9],
+          [3494.1, 5933.8],
+          [3410.1, 5931.4],
+          [3408.4, 5988.3],
+          [3393.6, 6490],
+          [3393.5, 6499.9],
+          [3392.3, 6535],
+          [3391.6, 6554.9],
+          [3390.3, 6595.3],
+          [3387, 6691.5],
+          [3373.2, 6769.2],
+          [3365.2, 6942.2],
+          [3360.8, 7001.4],
+          [3362, 7024.8],
+          [3367.4, 7052.1],
+          [3379, 7110.1],
+          [3389.3, 7137.7],
+          [3406.6, 7165.1],
+          [3423.6, 7189.9],
+          [3458.8, 7223.7],
+          [3507.4, 7251.4],
+          [3595.2, 7288.2],
+          [3693.9, 7329.5],
+          [3690.1, 7346.4],
+          [3612.3, 7312.2],
+          [3567, 7292.4],
+          [3547.5, 7284.3],
+          [3468.7, 7251.8],
+          [3330.9, 7199.8],
+          [3297.8, 7186.3],
+          [3286.5, 7181.8],
+          [3260.8, 7173.1],
+          [3228.1, 7162],
+          [3132.2, 7129.5],
+          [3044.1, 7100.9],
+          [2972, 7080.2],
+          [2897.3, 7062],
+          [2794.3, 7039.8],
+          [2756.4, 7032.9],
+          [2704.1, 7027.7],
+          [2689.1, 7026.2],
+          [2591.9, 7018.6],
+          [2477.6, 7009.5],
+          [2468.2, 7009.6],
+          [2256.4, 7013.4],
+          [2089.3, 7022.2],
+          [1969.8, 7039.5],
+          [1854.6, 7061.3],
+          [1757.8, 7080.3],
+          [1753.5, 7081.3],
+          [1689, 7096.2],
+          [1609.5, 7123.8],
+          [1469.1, 7172.5],
+          [1458, 7176.3],
+          [1175.1, 7269.3],
+          [819.2, 7406.9],
+          [731.1, 7438.7],
+          [711.1, 7445.9],
+          [525.2, 7513],
+          [489.9, 7526.8],
+          [370.1, 7568.4],
+          [130.7, 7618.9],
+          [81.9, 7624.3],
+          [23.4, 7628.5],
+          [-86.4, 7627.7],
+          [-143.6, 7627.3],
+          [-238.3, 7620.4],
+          [-329.5, 7609],
+          [-625.2, 7547.7],
+          [-635.8, 7545.5],
+          [-1051, 7459.4],
+          [-1218.7, 7426.4],
+          [-1226.5, 7424.8],
+          [-1610.8, 7347.5],
+          [-1622.7, 7345.1],
+          [-1959, 7277.3],
+          [-1969.3, 7275.3],
+          [-2308.3, 7209.1],
+          [-2551.6, 7161.6],
+          [-2714.6, 7129.8],
+          [-2725.4, 7127.7],
+          [-2738, 7125.2],
+          [-2979.5, 7077.9],
+          [-3139.5, 7046.8],
+          [-3165, 7035.6],
+          [-3410.3, 7035],
+          [-4192.2, 7023.5],
+          [-4453, 7020.9],
+          [-4762.4, 7015.6],
+          [-5207.3, 7007.8],
+          [-5220.1, 7007.5],
+          [-5680.7, 6999.3],
+          [-5701, 6999],
+          [-6270.1, 6988.9],
+          [-6632, 6982.4],
+          [-6694.2, 6981.4],
+          [-6810.6, 6979.9],
+          [-7058.1, 6976.2],
+          [-7257.8, 6973.6],
+          [-7456.7, 6970.3],
+          [-7683.7, 6966.4],
+          [-7705.8, 6966],
+          [-7705.8, 6948.8],
+          [-7705.8, 6935.1],
+          [-7706.2, 6661.7],
+          [-7706.5, 6634.8],
+          [-7706.2, 6628.2],
+          [-7706.3, 6554.1],
+          [-7706, 6322.4],
+          [-7706, 6315.5],
+          [-7706.8, 6186.2],
+          [-7707, 6064.4],
+          [-7713.9, 5855.9],
+          [-7715.3, 5813.4],
+          [-7715, 5797.7],
+          [-7707.9, 5417.8],
+          [-7708.1, 5237.7],
+          [-7708.1, 5225.7],
+          [-7708.5, 4947.8],
+          [-7708.9, 4683.1],
+          [-7708.9, 4663],
+          [-7709.1, 4499.6],
+          [-7709.3, 4372.9],
+          [-7709.6, 4120],
+          [-7709.7, 4113.8],
+          [-7714.2, 3671.1],
+          [-8015, 3672.9],
+          [-8036.2, 3672.8],
+          [-8044, 3666.9],
+          [-8053.6, 3666.8],
+          [-8093.5, 3667.4],
+          [-8137.1, 3682.2],
+          [-8179, 3682.4],
+          [-8202.3, 3681.4],
+          [-8218.1, 3676.9],
+          [-8236.7, 3668],
+          [-8257, 3667.7],
+          [-8264.9, 3667.6],
+          [-8265.1, 3620.2],
+          [-8265.3, 3587.4],
+          [-8320.5, 3587.4],
+          [-8412, 3587.5],
+          [-8507.1, 3587.7],
+          [-8513.5, 3587.4],
+          [-8522.3, 3584.3],
+          [-8532, 3579.3],
+          [-8538.4, 3572.6],
+          [-8542.5, 3566.2],
+          [-8544, 3562.8],
+          [-8545.3, 3559.8],
+          [-8547, 3552.9],
+          [-8547.5, 3441],
+          [-8544.2, 3412.2],
+          [-8544.2, 3393.6],
+          [-8385.5, 3393.4],
+          [-8383.6, 3393.4],
+          [-8369.3, 3393.1],
+          [-8352.4, 3408],
+          [-8320.5, 3422.4],
+          [-8316.2, 3412.6],
+          [-8308.9, 3373],
+          [-8309, 3363.5],
+          [-8314.7, 3332.1],
+          [-8321.4, 3296.6],
+          [-8319.9, 3286.4],
+          [-8272.9, 3217.1],
+          [-8268.7, 3211],
+          [-8257.5, 3210.9],
+          [-8152.9, 3209.9],
+          [-8200.5, 3166]
+        ],
+        "leave": "west-out"
+      },
+      "6-2": {
+        "draft": true,
+        "points": [
+          [-8200.5, 3166],
+          [-8152.9, 3209.9],
+          [-8257.5, 3210.9],
+          [-8268.7, 3211],
+          [-8272.9, 3217.1],
+          [-8319.9, 3286.4],
+          [-8321.4, 3296.6],
+          [-8314.7, 3332.1],
+          [-8309, 3363.5],
+          [-8308.9, 3373],
+          [-8316.2, 3412.6],
+          [-8320.5, 3422.4],
+          [-8352.4, 3408],
+          [-8320.5, 3422.4],
+          [-8306.7, 3439.9],
+          [-8218.4, 3439],
+          [-8197, 3439.1],
+          [-8149.7, 3439.3],
+          [-8149.7, 3601.5],
+          [-8075.3, 3601.4],
+          [-8070.5, 3600.3],
+          [-8053.4, 3593.1],
+          [-8053.5, 3618.5],
+          [-8041.1, 3614.1],
+          [-8015.2, 3614.1],
+          [-7812.4, 3614.5],
+          [-7790.3, 3623.8],
+          [-7714.4, 3623],
+          [-7696.1, 3623],
+          [-7695.5, 3660.7],
+          [-7693.3, 3877.8],
+          [-7690.9, 4113.8],
+          [-7690.8, 4119.9],
+          [-7690, 4371.8],
+          [-7689.1, 4663.4],
+          [-7689.1, 4683.5],
+          [-7688.8, 4830.7],
+          [-7688.6, 4902.3],
+          [-7687.7, 5224.9],
+          [-7688.3, 5237.3],
+          [-7693.1, 5468.4],
+          [-7693.8, 5503.2],
+          [-7692.1, 5798],
+          [-7691.4, 5814.3],
+          [-7691.2, 5855.9],
+          [-7688.4, 6314.6],
+          [-7689.1, 6323.8],
+          [-7684.7, 6628.1],
+          [-7685, 6634.2],
+          [-7684.2, 6812.3],
+          [-7683.8, 6935.5],
+          [-7683.7, 6949.2],
+          [-7464.8, 6952.5],
+          [-7456.2, 6952.7],
+          [-7118, 6958.7],
+          [-6688.8, 6967.6],
+          [-6628, 6968.7],
+          [-5699.4, 6983.4],
+          [-5683, 6983.7],
+          [-5221.5, 6991.1],
+          [-5208.3, 6991.7],
+          [-4193.8, 7007.3],
+          [-3386.8, 7020.1],
+          [-3170, 7029],
+          [-3126.1, 7030.3],
+          [-3058.8, 7037.7],
+          [-3004.7, 7048.8],
+          [-2303.7, 7192.7],
+          [-2194.6, 7214],
+          [-1609.6, 7327.9],
+          [-1182.4, 7414.6],
+          [-658.4, 7520.3],
+          [-471.1, 7558.4],
+          [-326, 7587.9],
+          [-237.9, 7599],
+          [-144.8, 7605.9],
+          [29.5, 7607.8],
+          [75.3, 7603.6],
+          [136.1, 7593.6],
+          [360.8, 7541.6],
+          [479, 7503.3],
+          [822.6, 7381.5],
+          [965, 7331.5],
+          [1167.4, 7252.5],
+          [1465.1, 7154],
+          [1685.4, 7076.4],
+          [1855.5, 7037.8],
+          [1966.7, 7018.1],
+          [2088.8, 7002.5],
+          [2120.6, 7000.8],
+          [2252.2, 6993.6],
+          [2365.1, 6993.2],
+          [2468.3, 6993.1],
+          [2610.4, 7002.7],
+          [2743.6, 7014.7],
+          [2789, 7021.2],
+          [2808.1, 7025],
+          [2836.9, 7030.7],
+          [2865.8, 7036.4],
+          [2875.7, 7038.3],
+          [2947.6, 7054],
+          [3004.4, 7069.6],
+          [3144.1, 7107.6],
+          [3155.4, 7107.4],
+          [3204.3, 7106.5],
+          [3250.7, 7090.1],
+          [3253, 7088.6],
+          [3286.7, 7065.8],
+          [3298.4, 7054.4],
+          [3318.3, 7028.4],
+          [3338.4, 6987.9],
+          [3349.6, 6943.9],
+          [3353.5, 6876.6],
+          [3353.8, 6870.9],
+          [3359, 6766.7],
+          [3355.6, 6743.4],
+          [3353.5, 6729.2],
+          [3352.8, 6681.4],
+          [3355.2, 6566.2],
+          [3356.7, 6495.4],
+          [3356.9, 6483.8],
+          [3358.4, 6432.9],
+          [3360.6, 6355.1],
+          [3360.7, 6350.5],
+          [3363.5, 6252.3],
+          [3365.8, 6168.7],
+          [3370.3, 6010.3],
+          [3372.2, 5943.6],
+          [3372.6, 5930.3],
+          [3372.9, 5908],
+          [3411.1, 5909.1],
+          [3547.6, 5912.9],
+          [3670.6, 5916.4],
+          [3907.9, 5925.2]
+        ],
+        "enter": "west-in"
+      }
+    }
+  },
+  "accessPaths": {
+    "east-out": [
+      [4995.5, 5636.7],
+      [4999.5, 5636.7],
+      [5002.2, 5610],
+      [5004.5, 5583.4],
+      [5006, 5564.8],
+      [5007, 5553.8],
+      [4924, 5548.1],
+      [4911.1, 5549.3],
+      [4898.6, 5556.7],
+      [4895.9, 5557.4],
+      [4887.2, 5559.8],
+      [4882.2, 5560.3],
+      [4874.8, 5560.1],
+      [4870.3, 5560.3],
+      [4857.2, 5560.6],
+      [4844.6, 5564.3]
+    ],
+    "east-in": [
+      [4844.6, 5564.3],
+      [4857.2, 5560.6],
+      [4870.3, 5560.3],
+      [4874.8, 5560.1],
+      [4882.2, 5560.3],
+      [4887.2, 5559.8],
+      [4895.9, 5557.4],
+      [4898.6, 5556.7],
+      [4911.1, 5549.3],
+      [4924, 5548.1],
+      [4986, 5552.4],
+      [4996, 5551.5]
+    ],
+    "west-out": [
+      [3881.1, 5642.4],
+      [3887.1, 5636.1],
+      [3886.1, 5635.2],
+      [3881.8, 5626.1],
+      [3888.8, 5618.2],
+      [3902.6, 5616.1],
+      [3923.5, 5631.7],
+      [3924.8, 5636.9],
+      [3921.6, 5642.1],
+      [3918.1, 5647.7],
+      [3918.2, 5696.2],
+      [3918.3, 5727.6],
+      [3918.5, 5788.8],
+      [3918.7, 5794.6],
+      [3918.3, 5801.2],
+      [3918.8, 5848.5],
+      [3918.9, 5858.4],
+      [3921.2, 5871.3],
+      [3921, 5876.6],
+      [3921.2, 5884.1],
+      [3920.5, 5888.6],
+      [3907.9, 5925.2]
+    ],
+    "west-in": [
+      [3907.9, 5925.2],
+      [3895.3, 5887.6],
+      [3895, 5883.3],
+      [3895.9, 5872.6],
+      [3895.5, 5870],
+      [3900.6, 5859.4],
+      [3900.7, 5848.2],
+      [3901.2, 5802.2],
+      [3901.2, 5795.5],
+      [3901.2, 5789.3],
+      [3901, 5767.2],
+      [3900.7, 5730.9],
+      [3900.7, 5728],
+      [3900.4, 5673.1],
+      [3900.3, 5647.1],
+      [3887.1, 5636.1],
+      [3881.1, 5642.4]
+    ],
+    "south-out": [
+      [6245, 3741.7],
+      [6229.7, 3759.4],
+      [6231, 3761.6],
+      [6231.6, 3764],
+      [6231.2, 3766.6],
+      [6230, 3768.8],
+      [6228.2, 3770.6],
+      [6225.9, 3771.6],
+      [6224.7, 3771.7],
+      [6223.3, 3771.8],
+      [6225, 3790.8],
+      [6273.1, 3789],
+      [6313.9, 3787.5],
+      [6523, 3779.7]
+    ],
+    "south-in": [
+      [6523, 3779.7],
+      [6313.9, 3787.5],
+      [6273.1, 3789],
+      [6225, 3790.8],
+      [6223.3, 3771.8],
+      [6224.7, 3771.7],
+      [6225.9, 3771.6],
+      [6228.2, 3770.6],
+      [6230, 3768.8],
+      [6231.2, 3766.6],
+      [6231.6, 3764],
+      [6231, 3761.6],
+      [6229.7, 3759.4],
+      [6245, 3741.7]
+    ],
+    "taihu-out": [
+      [7907.1, 4686.9],
+      [7921.1, 4687],
+      [7971.6, 4687.6],
+      [7987.8, 4699.7],
+      [8011.9, 4722.9],
+      [8019.8, 4741.7],
+      [8020.9, 4810.6],
+      [8022, 4882.8]
+    ],
+    "taihu-in": [
+      [8022, 4882.8],
+      [8020.9, 4810.6],
+      [8019.8, 4741.7],
+      [8011.9, 4722.9],
+      [7987.8, 4699.7],
+      [7971.6, 4687.6],
+      [7921.1, 4687],
+      [7907.1, 4686.9]
+    ],
+    "finance-out": [[6956.5, -7398.4], [6935.4, -7369.5]],
+    "finance-in": [[6935.4, -7369.5], [6956.5, -7398.4]],
+    "high-in": [
+      [-8264.9, 3667.6],
+      [-8265.1, 3620.2],
+      [-8265.3, 3587.4],
+      [-8320.5, 3587.4],
+      [-8412, 3587.5],
+      [-8507.1, 3587.7],
+      [-8513.5, 3587.4],
+      [-8522.3, 3584.3],
+      [-8532, 3579.3],
+      [-8538.4, 3572.6],
+      [-8542.5, 3566.2],
+      [-8544, 3562.8],
+      [-8545.3, 3559.8],
+      [-8547, 3552.9],
+      [-8547.5, 3441],
+      [-8544.2, 3412.2],
+      [-8544.2, 3393.6],
+      [-8385.5, 3393.4],
+      [-8383.6, 3393.4],
+      [-8369.3, 3393.1],
+      [-8352.4, 3408]
+    ],
+    "high-out": [
+      [-8352.4, 3408],
+      [-8320.5, 3422.4],
+      [-8306.7, 3439.9],
+      [-8218.4, 3439],
+      [-8197, 3439.1],
+      [-8149.7, 3439.3],
+      [-8149.7, 3601.5],
+      [-8075.3, 3601.4],
+      [-8070.5, 3600.3],
+      [-8053.4, 3593.1],
+      [-8053.5, 3618.5]
+    ]
+  },
+  "feeders": {
+    "复兴集": {
+      "line": "4号线",
+      "hours": "07:00–19:00",
+      "transfer": "high.fuxingji",
+      "partial": true,
+      "stops": [
+        "high.inside",
+        "high.fuzhan",
+        "high.fuchuang",
+        "high.fuwen",
+        "high.fuxingji",
+        "high.wenbai"
+      ],
+      "drop": "high.drop",
+      "path": {
+        "color": "#bb511d",
+        "indices": [0, 4, 5, 6, 9, 14, 19],
+        "turn": 9,
+        "points": [
+          [-8155.440854600863, 3132.637587948034],
+          [-8155, 3101],
+          [-8140, 3097],
+          [-8135, 3074],
+          [-8068, 3074],
+          [-7587, 3073],
+          [-7094, 3070],
+          [-6710, 3068],
+          [-6692, 3062],
+          [-6690, 3045],
+          [-6690, 2626],
+          [-6694, 2610],
+          [-6710, 2600],
+          [-6840, 2600],
+          [-7188, 2600],
+          [-7682, 2600],
+          [-7700, 2610],
+          [-7700, 3065],
+          [-7716, 3083],
+          [-8138.510854600862, 3101.237587948034]
+        ]
+      }
+    },
+    "科大先研院": {
+      "line": "6号线",
+      "hours": "07:00–22:30",
+      "transfer": "iat.chuangxin",
+      "stops": [
+        "high.inside",
+        "high.fuzhan",
+        "high.shilian",
+        "iat.xishi",
+        "iat.quantum-east",
+        "n4911897245",
+        "iat.chuangxin",
+        "iat.chuangyan",
+        "high.fuxing-home",
+        "high.fuchuang"
+      ],
+      "drop": "high.drop",
+      "path": {
+        "color": "#00766e",
+        "indices": [0, 3, 9, 11, 13, 16, 19, 20, 21, 24, 28],
+        "points": [
+          [-8155.440854600863, 3132.637587948034],
+          [-8155, 3101],
+          [-8138, 3084],
+          [-8068, 3084],
+          [-8045, 3084],
+          [-8038, 3076],
+          [-8046, 3069],
+          [-8550, 3074],
+          [-8568, 3085],
+          [-8581, 3230],
+          [-8594, 3390],
+          [-8590, 3759],
+          [-8586, 4113],
+          [-8588, 4477],
+          [-8588, 4627],
+          [-8572, 4646],
+          [-8470, 4648],
+          [-7732, 4661],
+          [-7712, 4645],
+          [-7712, 4531],
+          [-7713, 4264],
+          [-7714, 3789],
+          [-7715, 3095],
+          [-7698, 3073],
+          [-7587, 3074],
+          [-7576, 3078],
+          [-7587, 3083],
+          [-8128, 3084],
+          [-8138.510854600862, 3101.237587948034]
+        ]
+      }
+    }
+  }
+}
