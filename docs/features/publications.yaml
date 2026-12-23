@@ -366,8 +366,8 @@ requirements:
       label as another. One category repeats the title and another identifies a topic.
     when: A reader filters, searches, groups reprints and opens both notices.
     then:
-    - The site label, including the NSRL publisher name on its own articles, and duplicate category disappear.
-      The complete sentence and distinct category remain.
+    - A site label from the NSRL or the School of Management disappears on that publisher's own articles.
+      Duplicate categories disappear. The complete sentence and distinct category remain.
     - A useful article lead may describe a link preview without repeating the first paragraph on the page.
       A standalone generic audio or video download for a verified attachment can precede that lead. The
       article keeps the download and its full lead, including when the repeated summary spans two paragraphs.
