@@ -25,6 +25,13 @@ import {
   readRasterImage,
   withImageDeadline,
 } from "@/lib/storage/read-raster-image";
+import {
+  hasContentAddressedImageTarget,
+  IMAGE_DIGEST_PATTERN,
+  IMAGE_REFERENCE_TYPE,
+  isContentAddressedImageReference,
+  readContentAddressedImageResponse,
+} from "./publication-image-reference";
 import { publicationTextHash } from "./publication-ingestion-keys";
 import { publicationJpegEnd } from "./publication-jpeg";
 import {
@@ -196,6 +203,7 @@ export function parsePublicationImageOrigin(
 
 async function findImageSource(hash: string) {
   const sources = await withRuntimeDatabaseAdapter("app", async (adapter) => {
+    // A withdrawal must take effect even when Hyperdrive query caching is enabled.
     const query = Prisma.sql`
         SELECT image.url, source."allowedHosts", source."blockedHosts"
         FROM "PublicationImageSource" image
@@ -205,6 +213,7 @@ async function findImageSource(hash: string) {
           AND p."currentRevisionId" = cr.id
         JOIN "PublicationSource" source ON source.id = p."sourceId"
         WHERE image.id = ${hash} AND ${publicPublicationWhereSql()}
+          AND NOW() IS NOT NULL
       `;
     const result = await adapter.queryRaw(prismaStatement(query));
     return result.rows as [string, string[], string[]][];
@@ -242,9 +251,6 @@ export function publicationImageR2Key(hash: string) {
   return `${PUBLICATION_IMAGE_R2_PREFIX}${hash}`;
 }
 
-const imageReferenceType = "application/vnd.life-ustc.image-reference";
-const digestPattern = /^[a-f0-9]{64}$/;
-
 // Only the trusted direct writer can create these markers. A matching URL
 // alone is insufficient: pin both the source bytes and the stored version.
 async function sharedImage(
@@ -252,7 +258,7 @@ async function sharedImage(
   read: (key: string) => Promise<CloudflareR2Object | null>,
 ) {
   if (
-    marker.httpMetadata?.contentType !== imageReferenceType ||
+    marker.httpMetadata?.contentType !== IMAGE_REFERENCE_TYPE ||
     marker.size !== 64
   )
     return null;
@@ -261,9 +267,9 @@ async function sharedImage(
   if (
     !meta ||
     !hash ||
-    !digestPattern.test(hash) ||
-    !digestPattern.test(meta["original-sha256"] ?? "") ||
-    !digestPattern.test(meta["stored-sha256"] ?? "") ||
+    !IMAGE_DIGEST_PATTERN.test(hash) ||
+    !IMAGE_DIGEST_PATTERN.test(meta["original-sha256"] ?? "") ||
+    !IMAGE_DIGEST_PATTERN.test(meta["stored-sha256"] ?? "") ||
     !meta["target-etag"]
   )
     return null;
@@ -424,6 +430,22 @@ function requirePublicationsBucket() {
   return bucket;
 }
 
+async function hasArchivedImageReference(
+  bucket: ReturnType<typeof requirePublicationsBucket>,
+  key: string,
+  object: CloudflareR2Object,
+) {
+  if (isContentAddressedImageReference(object)) {
+    return hasContentAddressedImageTarget(
+      object,
+      key,
+      (key) => bucket.get(key),
+      (key) => bucket.head(key),
+    );
+  }
+  return Boolean(await sharedImage(object, (key) => bucket.head(key)));
+}
+
 export async function listPublicationImagesForArchive(
   after: string,
   limit: number,
@@ -470,7 +492,7 @@ export async function listPublicationImagesForArchive(
         // its target without adding a head request for ordinary images.
         const listed = covered ? listedObjects.get(key) : undefined;
         const object =
-          !covered || listed?.httpMetadata?.contentType === imageReferenceType
+          !covered || listed?.httpMetadata?.contentType === IMAGE_REFERENCE_TYPE
             ? await bucket.head(key)
             : (listed ?? null);
         return {
@@ -479,7 +501,7 @@ export async function listPublicationImagesForArchive(
           archived: Boolean(
             archivedImageType(object, PUBLICATION_IMAGE_R2_MAX_BYTES) ||
               (object &&
-                (await sharedImage(object, (target) => bucket.head(target)))),
+                (await hasArchivedImageReference(bucket, key, object))),
           ),
         };
       }),
@@ -553,12 +575,15 @@ export async function archivePublicationImage(
       "Stored publication image exceeds the archive limit",
     );
   }
-  if (
-    previous &&
-    (await sharedImage(previous, (target) => bucket.head(target)))
-  ) {
+  if (previous && (await hasArchivedImageReference(bucket, key, previous))) {
     await upload?.request.body?.cancel().catch(() => undefined);
     return "already_archived";
+  }
+  if (previous && isContentAddressedImageReference(previous)) {
+    await upload?.request.body?.cancel().catch(() => undefined);
+    throw new PublicationImageStorageUnavailableError(
+      "Content-addressed publication image target unavailable",
+    );
   }
   const archivedType = archivedImageType(
     previous,
@@ -684,9 +709,20 @@ export async function getPublicationImageResponse(input: {
     PUBLICATION_IMAGE_CACHE_HEADERS,
     input.defer,
     PUBLICATION_IMAGE_R2_MAX_BYTES,
-    sharedImage,
+    async (marker, read) => {
+      if (!isContentAddressedImageReference(marker))
+        return sharedImage(marker, read);
+      const response = await readContentAddressedImageResponse(
+        marker,
+        key,
+        read,
+        input.request,
+        PUBLICATION_IMAGE_CACHE_HEADERS,
+      );
+      return response ? { response } : { unavailableReference: true };
+    },
   );
-  if ("tooLarge" in cached) return null;
+  if ("tooLarge" in cached || "unavailableReference" in cached) return null;
   if ("response" in cached) {
     originRetryAt.delete(input.hash);
     return cached.response;
