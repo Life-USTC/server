@@ -14,7 +14,6 @@ onMount(() => {
   async function start() {
     const files = [
       "campuses",
-      "indoor",
       "rooms",
       "style",
       "sources",
@@ -22,9 +21,8 @@ onMount(() => {
       "nearby",
       "profiles",
       "contained",
-      "license",
     ];
-    if (page.url.searchParams.get("mode") !== "2d") files.push("models");
+    const lite = page.url.searchParams.get("mode") === "2d";
     const [engine, entries] = await Promise.all([
       import("@/features/campus-map/engine/atlas-entry.js"),
       Promise.all(
@@ -39,6 +37,7 @@ onMount(() => {
     destroy = engine.mountMap(
       {
         ...Object.fromEntries(entries),
+        lite,
         transit: { dates: {}, patterns: [], trips: {}, routes: {}, meta: {} },
         news: [],
       },

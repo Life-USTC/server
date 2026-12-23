@@ -135,14 +135,11 @@ export class Viewer {
       const f = this.world.byId.get(id);
       if (f) {
         f.hasPlan = true;
-        f.indoor = db.indoor[id];
-        if (f.indoor) {
-          f.lv ||= Math.max(...Object.keys(f.indoor).map(Number));
-          f.h ||= f.lv * 4;
-          f.poly ||= this.world.index[f.campus].surfaces.find(
-            (a) => a.id === id,
-          )?.poly;
-        }
+        f.lv ||= Math.max(...Object.keys(db.rooms[id].floors).map(Number));
+        f.h ||= f.lv * 4;
+        f.poly ||= this.world.index[f.campus].surfaces.find(
+          (a) => a.id === id,
+        )?.poly;
       }
     }
 
@@ -172,17 +169,6 @@ export class Viewer {
     this.motion.hidden = true;
     this.motion.setAttribute("aria-hidden", "true");
     this.frame.insertBefore(this.motion, this.paper);
-    if (modelFn)
-      for (const site of this.world.sites) {
-        const image = new Image();
-        image.src = "/atlas/sites/" + site.id + ".webp";
-        image
-          .decode()
-          .then(() => {
-            site.tile = { ...tileFrame(site), image };
-          })
-          .catch(() => {});
-      }
     this.captions = $("#campus-labels");
     this.context = new ContextMap($("#surround"), db.district, db.nearby);
     this.ctx = this.paper.getContext("2d", { alpha: true });
@@ -394,26 +380,11 @@ export class Viewer {
             if (!this.destroyed) this.fallback();
           });
         }
-        if (!this.gpu.id) {
-          this.frame.classList.add("loading");
-          this.loading ??= this.gpu.load(this.world.sites, this.modelFn);
-          await this.loading;
-          if (this.destroyed) return;
-          if (this.mode !== mode) return;
-          this.frame.classList.remove("loading");
-        }
         this.gpu.setShuttles(
           this.layers.service ? this.shuttles : [],
           this.world.byId,
         );
-        this.gpu.setSelected(
-          this.f,
-          this.layers.candidates,
-          this.site,
-          this.floor,
-          this.room,
-          !!cutting,
-        );
+        this.syncSelection();
       } catch (e) {
         console.warn("3D unavailable", e.message);
         this.frame.classList.remove("loading");
@@ -422,6 +393,49 @@ export class Viewer {
       }
     } else this.frame.classList.remove("loading");
     this.request();
+  }
+  syncSelection() {
+    if (this.f && !this.site.loaded) return;
+    this.gpu.setSelected(
+      this.f,
+      this.layers.candidates,
+      this.site,
+      this.floor,
+      this.room,
+      !!this.deck,
+    );
+  }
+  loadVisible(site) {
+    if (site.loading || site.loaded) return;
+    site.loading = true;
+    this.gpu
+      .loadSite(site, this.modelFn)
+      .then(() => {
+        site.loaded = true;
+        if (this.destroyed || this.mode !== "3d") return;
+        this.syncSelection();
+        this.request();
+      })
+      .catch((error) => {
+        if (this.destroyed || this.mode !== "3d") return;
+        console.warn("3D unavailable", error.message);
+        this.fallback();
+      })
+      .finally(() => {
+        site.loading = false;
+      });
+  }
+  loadTile(site) {
+    if (site.tileRequested) return;
+    site.tileRequested = true;
+    const image = new Image();
+    image.src = "/atlas/sites/" + site.id + ".webp";
+    image
+      .decode()
+      .then(() => {
+        site.tile = { ...tileFrame(site), image };
+      })
+      .catch(() => {});
   }
   size() {
     const v = this.v,
@@ -1008,6 +1022,13 @@ export class Viewer {
       if ($("#ride-layer").innerHTML !== output)
         setContent($("#ride-layer"), output);
     }
+    if (this.mode === "3d" && this.gpu) {
+      for (const site of visible) {
+        if (!moving || this.deck || this.layers.candidates)
+          this.loadVisible(site);
+        else this.loadTile(site);
+      }
+    }
     const cached =
       moving &&
       !this.deck &&
@@ -1053,7 +1074,7 @@ export class Viewer {
       for (const site of visible) this.drawPaper(site, ctx);
     } else if (cached) {
       this.drawTiles(visible, surface.getContext("2d"), detail);
-    } else if (this.gpu?.id) {
+    } else if (this.gpu) {
       this.gpu.draw(v, visible, moving);
       this.detail =
         this.f || v.zoom >= 1.25 ? { ...v, selection: this.gpu.focusId } : null;
