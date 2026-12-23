@@ -1,7 +1,7 @@
 import { listWorkspaceAssignments } from "@/features/subscriptions/server/subscription-homework-list";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
-import { getDefaultWeekStart } from "@/shared/lib/date-utils";
+import { getWeekStart } from "@/shared/lib/date-utils";
 import {
   buildPreviewCalendarPayload,
   buildSemesterCalendarPayload,
@@ -63,7 +63,7 @@ export async function getWorkspaceOverviewData(
   } = semesterContext;
 
   const calendarMode = options.calendarMode ?? "semester";
-  const previewWeekStart = getDefaultWeekStart(
+  const previewWeekStart = getWeekStart(
     options.overviewWeek ? shanghaiDayjs(options.overviewWeek) : referenceNow,
   );
   const previewStart = dayjsMin(referenceNow.startOf("day"), previewWeekStart);

@@ -6,8 +6,7 @@ import {
   createShanghaiDateTimeFormatter,
   formatShanghaiDate,
 } from "@/lib/time/shanghai-format";
-
-export const CAMPUS_WEEK_STARTS_ON = 0;
+import { sundayOfWeek } from "@/shared/lib/date-utils";
 
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH_KEY_PATTERN = /^\d{4}-\d{2}$/;
@@ -86,17 +85,13 @@ export function addCampusMonths(monthKey: string, months: number) {
   return start.add(months, "month").format(APP_DATE_ONLY_FORMAT).slice(0, 7);
 }
 
-function campusWeekStart(key: string, weekStartsOn = CAMPUS_WEEK_STARTS_ON) {
-  const date = requireCampusDateKey(key);
-  const diff = (date.day() - weekStartsOn + 7) % 7;
-  return date.subtract(diff, "day");
+function campusWeekStart(key: string) {
+  // Parsed keys already start at midnight. Normalizing again can shift year 0099 to 1999.
+  return sundayOfWeek(requireCampusDateKey(key));
 }
 
-export function campusWeekStartKey(
-  key: string,
-  weekStartsOn = CAMPUS_WEEK_STARTS_ON,
-) {
-  return campusWeekStart(key, weekStartsOn).format(APP_DATE_ONLY_FORMAT);
+export function campusWeekStartKey(key: string) {
+  return campusWeekStart(key).format(APP_DATE_ONLY_FORMAT);
 }
 
 export function campusDateKeyRange(startKey: string, endKey: string) {

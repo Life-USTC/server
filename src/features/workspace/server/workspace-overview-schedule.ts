@@ -1,8 +1,5 @@
 import type { AppLocale } from "@/i18n/config";
-import {
-  createWeekDayFormatter,
-  getDefaultWeekRange,
-} from "@/shared/lib/date-utils";
+import { createWeekDayFormatter, getWeekRange } from "@/shared/lib/date-utils";
 import {
   buildSessions,
   buildTimeSlots,
@@ -23,13 +20,13 @@ export function buildWorkspaceOverviewSchedule({
   workspaceSections: Parameters<typeof buildSessions>[0];
   homeworks: Parameters<typeof computeHomeworkBuckets>[0];
   locale: AppLocale;
-  referenceNow: ReturnType<typeof getDefaultWeekRange>["start"];
+  referenceNow: ReturnType<typeof getWeekRange>["start"];
 }) {
   const sessions = sortSessionsByStart(buildSessions(workspaceSections));
   const todayStart = referenceNow.startOf("day");
   const tomorrowStart = todayStart.add(1, "day");
   const { start: weekStart, endExclusive: weekEnd } =
-    getDefaultWeekRange(referenceNow);
+    getWeekRange(referenceNow);
   const todaySessions = filterSessionsByDay(sessions, todayStart);
   const tomorrowSessions = filterSessionsByDay(sessions, tomorrowStart);
   const weeklySessions = selectWeeklySessions(sessions, weekStart, weekEnd);
