@@ -48,14 +48,6 @@ export function youngClockTime(
   return time ? time.slice(0, 5) : null;
 }
 
-export function youngMonthDay(value: string | null | undefined): string | null {
-  const date = youngDateTime(value)?.split(" ")[0];
-  if (!date) return null;
-  const [, month, day] = date.split("-");
-  if (!month || !day) return null;
-  return `${Number(month)}-${Number(day)}`;
-}
-
 export function youngListDayLabel(
   dateKey: string,
   locale: string,

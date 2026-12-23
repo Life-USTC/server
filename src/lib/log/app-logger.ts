@@ -75,11 +75,3 @@ export function logServerActionError(
 ) {
   logAppEvent("error", message, { source: "server-action", ...context }, error);
 }
-
-export function logClientError(
-  message: string,
-  error: unknown,
-  context: AppLogContext = {},
-) {
-  logAppEvent("warn", message, { source: "client", ...context }, error);
-}

@@ -140,8 +140,6 @@ export const PUBLIC_REST_FEATURES = [
   "workspace.upload",
 ] as const satisfies readonly RestFeature[];
 
-export type PublicRestFeature = (typeof PUBLIC_REST_FEATURES)[number];
-
 export function restReadScope(feature: RestFeature) {
   return `${feature}:read` as const;
 }
@@ -149,7 +147,3 @@ export function restReadScope(feature: RestFeature) {
 export function restWriteScope(feature: RestFeature) {
   return `${feature}:write` as const;
 }
-
-export const MCP_FEATURES = PUBLIC_REST_FEATURES;
-
-export type McpFeature = (typeof MCP_FEATURES)[number];

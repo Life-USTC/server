@@ -20,14 +20,3 @@ export function createPendingEnhancedAction(input: {
     };
   };
 }
-
-/**
- * The outcome message the server action reported, when it carries detail the
- * client cannot reconstruct (an import summary, a count, a resolved name).
- */
-export function serverOutcomeMessage(
-  data: Record<string, unknown> | undefined,
-) {
-  const message = data?.message;
-  return typeof message === "string" && message.trim() !== "" ? message : null;
-}

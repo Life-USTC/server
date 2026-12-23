@@ -1,5 +1,4 @@
 import { nextHomeworkClassStarts } from "@/features/homeworks/lib/homework-due-shortcuts";
-import type { Prisma } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 import {
@@ -9,28 +8,6 @@ import {
 
 export const SECTION_SUBSCRIPTION_NOTE =
   "Saved sections update your Life@USTC schedule. They are not official USTC course enrollment.";
-
-export const subscribedSectionDetailSelect = {
-  id: true,
-  jwId: true,
-  semesterId: true,
-  retiredAt: true,
-} satisfies Prisma.SectionSelect;
-
-export type SubscribedSectionDetail = Prisma.SectionGetPayload<{
-  select: typeof subscribedSectionDetailSelect;
-}>;
-
-export function subscribedSectionsFromUser(
-  user:
-    | {
-        sectionSubscriptions: Array<{ section: SubscribedSectionDetail }>;
-      }
-    | null
-    | undefined,
-): SubscribedSectionDetail[] {
-  return user?.sectionSubscriptions.map((row) => row.section) ?? [];
-}
 
 export type SectionOption = {
   id: number;
