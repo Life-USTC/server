@@ -121,6 +121,22 @@ The gate reads public GitHub Actions results. An optional
 `RELEASE_GITHUB_TOKEN` build secret with Actions and Contents read access can
 raise the API limit for shared runners.
 
+### Production diagnostics
+
+The production Worker disables automatic invocation records in
+[Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/).
+Keep `logs.head_sampling_rate` at `1` so Cloudflare does not sample out
+application errors or slow requests. The [application sampler](src/lib/log/request-log-sampling.ts)
+still limits routine success logs. [Traces](https://developers.cloudflare.com/workers/observability/traces/)
+sample 20% of invocations separately. Use Workers metrics for traffic and
+error rates and Analytics Engine for application aggregates.
+
+After release, filter by the deployed version and check for application
+events and spans over a busy interval. Expect no new `cf-worker-event`
+records for that version. To restore per-invocation diagnostics for future
+traffic, set `observability.logs.invocation_logs` to `true` in
+[wrangler.jsonc](wrangler.jsonc) and follow the usual release process.
+
 ## Catalog database
 
 Server owns the PostgreSQL schema, migrations, API and cache endpoint. Seed
