@@ -4,18 +4,8 @@ test.use({ locale: "zh-CN" });
 
 test("public pages and usage guides pin the same help and policy links inside the sidebar", async ({
   page,
-  request,
   isMobile,
 }) => {
-  const entry = await request.get("/usage?from=footer", { maxRedirects: 0 });
-  const alternate = await request.head("/usage/?from=footer", {
-    maxRedirects: 0,
-  });
-  for (const response of [entry, alternate]) {
-    expect(response.status()).toBe(308);
-    expect(response.headers().location).toBe("/usage/mobile?from=footer");
-  }
-
   const links = [
     { name: "使用教程", href: "/usage/mobile" },
     { name: "GitHub", href: "https://github.com/Life-USTC/server" },

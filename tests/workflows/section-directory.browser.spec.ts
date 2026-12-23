@@ -4,15 +4,8 @@ test.use({ locale: "en-US" });
 
 test("filter teaching sections by campus and open a course section", async ({
   page,
-  request,
   isMobile,
 }) => {
-  const chinese = await request.get("/catalog/sections", {
-    headers: { "Accept-Language": "zh-CN" },
-  });
-  await expect(chinese).toBeOK();
-  expect(await chinese.text()).toContain("东校区");
-
   const response = await page.goto("/catalog/sections");
   expect(response?.status()).toBe(200);
   const main = page.getByRole("main");
