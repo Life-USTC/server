@@ -178,13 +178,13 @@ export function publicationPageQuery(
     ORDER BY ${matchOrder}`;
 }
 
-export function latestHeadlineQuery(limit: number) {
+export function latestHeadlineQuery(limit: number, source?: string[]) {
   return Prisma.sql`
     SELECT p.id, s.name AS "sourceName", cr.title, cr."publishedAt"
     FROM "Publication" p
     JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
     JOIN "PublicationSource" s ON s.id = p."sourceId"
-    WHERE ${publicPublicationWhereSql()}
+    WHERE ${publicPublicationWhereSql({ source })}
     ORDER BY p."publishedAt" DESC NULLS LAST, p."lastSeenAt" DESC, p.id
     LIMIT ${publicationLimit(limit, 20)}`;
 }

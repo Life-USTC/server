@@ -354,7 +354,7 @@ function removeFilter(event: MouseEvent, href: string) {
             </h2>
             <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 record-meta">
               <PublicationTypeBadge type={item.publicationType} {copy} />
-              <a class="min-w-0 hover:underline [overflow-wrap:anywhere]" href={publicationListHref({ source: [item.source.id] })}>{item.source.name}</a>
+              <a class="min-w-0 hover:underline [overflow-wrap:anywhere]" href={item.organizerHref ?? publicationListHref({ source: [item.source.id] })}>{item.source.name}</a>
               <span>{copy.organizationLevelLabels[item.source.organizationLevel]}</span>
               {#if item.revision.publishedAt}<span>{formatShanghaiDate(item.revision.publishedAt)}</span>{/if}
               {#if item.revision.updatedAtSource && (!item.revision.publishedAt || formatShanghaiDate(item.revision.updatedAtSource) !== formatShanghaiDate(item.revision.publishedAt))}
