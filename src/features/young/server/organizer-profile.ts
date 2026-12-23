@@ -1,3 +1,4 @@
+import { destination } from "@/features/campus-map/server/locations";
 import { CATALOG_PAGE_SIZE } from "@/features/catalog/server/catalog-page-constants";
 import { listPublicationHeadlines } from "@/features/publications/server/publication-public-read-service";
 import { Prisma } from "@/generated/prisma/client";
@@ -75,5 +76,8 @@ export async function organizerProfile(id: string) {
   const stories = sources.length
     ? await listPublicationHeadlines(CATALOG_PAGE_SIZE, sources)
     : [];
-  return { places, stories };
+  return {
+    places: places.map((p) => ({ ...p, target: destination(p.placeKey) })),
+    stories,
+  };
 }

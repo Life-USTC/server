@@ -19,6 +19,7 @@ import {
   TransitLayer,
   validNetwork,
 } from "./network.js";
+import { matchPlaces, priority } from "./place-search.js";
 import {
   applyDirectory,
   cleanDate,
@@ -28,7 +29,8 @@ import {
 } from "./places.js";
 import { platformEstimate } from "./platform.js";
 import { bindPreview } from "./preview.js";
-import { roomChoice, roomKey } from "./room-code.js";
+import { recordLoader, recordStore } from "./records.js";
+import { roomAddress, roomChoice, roomKey } from "./room-code.js";
 import {
   availability,
   boardingReferences,
@@ -79,15 +81,14 @@ import {
 import policy from "./venue-data.js";
 import { applyVenues, roomChoices, venueKind } from "./venue-model.js";
 
-export function mountMap(db, records, history, signal) {
+export function mountMap(db, history, signal) {
   db.directory = structuredClone(mapDirectory);
-  const { relations } = records;
   const listen = (node, name, handler) =>
     node.addEventListener(name, handler, { signal });
   const { lite } = db;
   const pendingFloors = new Set();
   const { campuses: C, rooms: R, transit: B, sources: S } = db;
-  applyVenues(db, records.reading);
+  applyVenues(db);
   const base = location.origin;
 
   const bytes = lite
@@ -98,6 +99,7 @@ export function mountMap(db, records, history, signal) {
         return unzlibSync(new Uint8Array(await res.arrayBuffer()));
       };
   const { aliases, related: articleIndex, news } = applyDirectory(db);
+  const records = recordStore(db, news, articleIndex);
 
   const all = areaOrder.flatMap((k) =>
     C[k].features
@@ -524,30 +526,6 @@ export function mountMap(db, records, history, signal) {
     view,
     feed,
   });
-  const priorities = policy.priority;
-  function priority(f) {
-    if (f.archived) return 0;
-    const i = priorities.indexOf(f.id);
-    if (i >= 0) return 1000 - i;
-    if (f.limit) return 3;
-    if (f.kind === "door") return 5;
-    if (f.kind === "passage") return 120;
-    if (f.kind === "candidate") return 1;
-    if (f.kind === "counter") return 172;
-    if (f.anonymous && !f.match) return 2;
-    if (f.cat === "gate") return f.name.includes("未命名") ? 10 : 180;
-    return f.cat === "class"
-      ? 200
-      : f.cat === "library"
-        ? 190
-        : f.cat === "food"
-          ? 160
-          : f.cat === "home"
-            ? 28
-            : f.cat === "building"
-              ? 30
-              : 94;
-  }
   function describePlace(f) {
     if (f.publicStop) return "公交站";
     if (f.restaurants) return f.restaurants.length + " 个餐厅";
@@ -738,12 +716,7 @@ export function mountMap(db, records, history, signal) {
         rel: { pins: [], org: [], events: [] },
       };
     }
-    q = q
-      .replace(/^G(\d+)R([A-Z]\d+)/i, "G$1$2")
-      .replace(
-        /([一二三四五六七八九])号学科楼/g,
-        (_, n) => "一二三四五六七八九".indexOf(n) + 1 + "号学科楼",
-      );
+    q = roomAddress(q);
     const term = clean(q),
       rel = relationSearch(q);
     const { key, options, ambiguous, prefixes, site, siteName } = roomChoice(
@@ -763,42 +736,13 @@ export function mountMap(db, records, history, signal) {
             a.code.localeCompare(b.code, "zh-CN", { numeric: true }),
           )
       : [];
-    const scoped = areaOrder
-      .flatMap((k) =>
-        [campusFull[k], shortName[k]].map((name) => [k, clean(name)]),
-      )
-      .sort((a, b) => b[1].length - a[1].length)
-      .find(([, name]) => term.startsWith(name) && term.length > name.length);
-    const exactAliases = new Set();
-    const candidates = all
-      .filter((f) => {
-        if (site && f.key === site) return true;
-        if (scoped && f.campus !== scoped[0]) return false;
-        if (f.kind === "candidate" && !st.layers.candidates) return false;
-        const names = [f.name, ...(f.alias || "").split(/\s+/), labelOf(f)].map(
-          clean,
-        );
-        const words = [...names, clean(catName(f.cat))];
-        const prefix = [campusFull[f.campus], shortName[f.campus]]
-          .map(clean)
-          .find((s) => term.startsWith(s));
-        const stem = prefix ? term.slice(prefix.length) : term;
-        if (names.includes(term) || (prefix && names.includes(stem)))
-          exactAliases.add(f.id);
-        return words.some((s) => s.includes(stem));
-      })
-      .sort(
-        (a, b) =>
-          Number(clean(b.name) === term) - Number(clean(a.name) === term) ||
-          Number(!!a.restaurants) - Number(!!b.restaurants) ||
-          priority(b) - priority(a),
-      );
-    const named = candidates.filter((f) => clean(f.name) === term);
-    const exactPlaces = named.length
-      ? named
-      : candidates.filter((f) => exactAliases.has(f.id) && !f.restaurants);
-    const places =
-      exactPlaces.length && !site && !matches.length ? exactPlaces : candidates;
+    const { places, exactPlaces } = matchPlaces(
+      all,
+      term,
+      site,
+      matches.length > 0,
+      st.layers.candidates,
+    );
     const stations = Object.keys(stops).filter((id) =>
       clean(stops[id] + " " + stopName(id) + "校车站 班车站").includes(term),
     );
@@ -869,6 +813,8 @@ export function mountMap(db, records, history, signal) {
     )
       pins = rel.pins;
     return {
+      tagged: places === exactPlaces ? places.map((f) => f.id) : [],
+      term,
       rel,
       exact,
       matches,
@@ -938,7 +884,6 @@ export function mountMap(db, records, history, signal) {
     const count =
       rel.org.length +
       rel.events.length +
-      rel.sources.length +
       matches.length +
       places.length +
       stations.length +
@@ -1533,13 +1478,6 @@ export function mountMap(db, records, history, signal) {
   }
   // Keep the first view about the current selection. Long lists and original
   // floor plans stay interactive in the same map, behind one deliberate action.
-  const {
-    announcements: letters,
-    organizations: orgs,
-    channels,
-    articles: postings,
-    events: activities,
-  } = relations;
   const chipAction = (a, v, ic, t, primary = false) =>
     btn(
       a,
@@ -1587,19 +1525,12 @@ export function mountMap(db, records, history, signal) {
     icon(flag ? "TriangleAlert" : "Info", 14) +
     esc(text) +
     "</p>";
-  const storedPosting = (a) =>
-    postings[a.id]?.revision === a.revision ? postings[a.id] : null;
-
   function letterModal(id) {
-    if (letters[id]?.pid) {
-      location.assign("/news/" + letters[id].pid);
-      return;
-    }
     const target = S[id]?.[2] || S[id]?.[1];
     if (target) location.assign(target);
   }
 
-  const allEvents = (entries = Object.entries(activities)) =>
+  const allEvents = (entries = Object.entries(records.activities)) =>
     entries
       .filter(([, e]) => (e.knownFrom || e.date) <= st.date)
       .sort(([, a], [, b]) => {
@@ -1625,27 +1556,24 @@ export function mountMap(db, records, history, signal) {
       }
     return [...rows]
       .map(([id, roles]) =>
-        quickRow("org", id, "University", orgs[id].name, [...roles].join("、")),
+        quickRow(
+          "org",
+          id,
+          "University",
+          records.orgs[id].name,
+          [...roles].join("、"),
+        ),
       )
       .join("");
   }
   const orgSpaces = (f) =>
-    Object.entries(orgs).flatMap(([id, o]) =>
+    Object.entries(records.orgs).flatMap(([id, o]) =>
       (o.spaces || [])
         .filter(([fid]) => fid === f.id)
         .map(([, room, level]) => ({ id, o, room, level })),
     );
-  const hostRole = (rel, id) =>
-    rel.hosts?.includes(id)
-      ? "主办"
-      : rel.runners?.includes(id)
-        ? "承办"
-        : rel.units?.includes(id)
-          ? "组织方"
-          : "相关机构";
-
   const eventLabel = (e) => (e.online ? "线上活动" : e.label || e.room || "");
-  const eventRow = ([id, e], org, at = "") =>
+  const eventRow = ([id, e]) =>
     quickRow(
       "event",
       id,
@@ -1654,31 +1582,20 @@ export function mountMap(db, records, history, signal) {
       [
         e.date > st.date ? "即将举行" : null,
         e.date,
-        org && hostRole(e, org),
+
         eventLabel(e),
       ]
         .filter(Boolean)
         .join(" · "),
     );
-  const articleRow = (a, org) =>
+  const articleRow = (a) =>
     quickRow(
       "story-all",
       a.id,
       "NotebookText",
       a.title,
-      (org ? hostRole(storedPosting(a), org) + " · " : "") +
-        a.published +
-        " · " +
-        a.source,
+      a.published + " · " + a.source,
     );
-  const officeRefs = (f) =>
-    Object.entries(orgs).filter(([id, o]) => o.mapRefs?.includes(f.id));
-  const orgAt = (f) =>
-    officeRefs(f)
-      .map(([id, o]) =>
-        quickRow("org", id, "University", o.name, "", "机构与动态"),
-      )
-      .join("");
   function placedSpaces(f) {
     return orgSpaces(f)
       .map(({ id, o, room }) =>
@@ -1696,11 +1613,10 @@ export function mountMap(db, records, history, signal) {
   function relationSearch(q) {
     const term = clean(q);
     const match = (terms) => terms.some((v) => clean(v).includes(term));
-    const org = Object.entries(orgs).filter(([, o]) =>
+    const org = Object.entries(records.orgs).filter(([, o]) =>
       match([o.name, ...o.also]),
     );
     const events = allEvents().filter(([, e]) => match([e.title]));
-    const sources = Object.entries(channels).filter(([, c]) => match([c.name]));
     const indexed = org.find(
       ([, o]) => o.spaces && match([o.name, ...o.also]) && term.length >= 3,
     );
@@ -1710,25 +1626,13 @@ export function mountMap(db, records, history, signal) {
       label: shortName[facets.get(fid).campus] + " · " + room,
       full: facets.get(fid).name + " " + room,
     }));
-    return { org, events, sources, pins };
+    return { org, events, pins };
   }
   function relationResults(r, last = false) {
     if (last)
-      return (
-        (r.events.length
-          ? section("相关活动", r.events.map((e) => eventRow(e)).join(""))
-          : "") +
-        (r.sources.length
-          ? section(
-              "发布来源",
-              r.sources
-                .map(([key, c]) =>
-                  quickRow("publisher", key, "Globe2", c.name, c.type),
-                )
-                .join(""),
-            )
-          : "")
-      );
+      return r.events.length
+        ? section("相关活动", r.events.map(eventRow).join(""))
+        : "";
     return r.org.length
       ? section(
           "机构",
@@ -1747,14 +1651,12 @@ export function mountMap(db, records, history, signal) {
       : "";
   }
   function openRelation(type, id, initial = false) {
-    const obj = { org: orgs, event: activities, publisher: channels }[type];
-    if (!Object.hasOwn(obj, id)) return false;
     const path =
-      type === "event"
+      type === "event" && Object.hasOwn(records.activities, id)
         ? "/catalog/young-events/" + encodeURIComponent(id)
-        : type === "publisher"
-          ? "/news?source=" + encodeURIComponent(id)
-          : orgs[id].page;
+        : type === "org" && Object.hasOwn(records.orgs, id)
+          ? records.orgs[id].page
+          : null;
     if (!path) return false;
     if (initial) location.replace(path);
     else location.assign(path);
@@ -2179,6 +2081,7 @@ export function mountMap(db, records, history, signal) {
       (levels ? '<div class="floor-select">' + levels + "</div>" : "") +
       (room ? "" : '<div class="mini-rooms">' + options + "</div>") +
       eventAction(f) +
+      recordsAction() +
       (room
         ? agenda(f)
         : btn("place-details", "", "课程与动态", "class-more")) +
@@ -2255,7 +2158,7 @@ export function mountMap(db, records, history, signal) {
       : all.filter(
           (a) => a.parent === f.id && !a.hidden && !/卫生间|厕所/.test(a.name),
         );
-    const related = room ? "" : placedSpaces(f) + orgAt(f);
+    const related = room ? "" : placedSpaces(f);
     if (related) choices.push(["org", "相关机构", () => related]);
     if (lessons.has(f.id)) choices.push(["courses", "课程", () => agenda(f)]);
     if (events.length)
@@ -2386,6 +2289,7 @@ export function mountMap(db, records, history, signal) {
         '">' +
         tabs +
         active[2]() +
+        recordsAction() +
         "</div>",
     );
   }
@@ -2398,7 +2302,7 @@ export function mountMap(db, records, history, signal) {
       );
     if (st.tab === "network") return networkPanel(st, facets);
     if (st.tab === "bus") return stopPlan(r, rows);
-    if (st.query) return results(st.query, found);
+    if (st.query) return results(st.query, found) + recordsAction();
     if (showClassCard(f)) return classCard(f);
     if (st.filter === "class") return buildingList();
     if (st.filter !== "all") {
@@ -2462,6 +2366,7 @@ export function mountMap(db, records, history, signal) {
       ![
         "venue-tab",
         "retry-lessons",
+        "more-records",
         "retry-timetable",
         "enlarged-floor",
         "floor",
@@ -2479,6 +2384,9 @@ export function mountMap(db, records, history, signal) {
     )
       closeModal();
     switch (a) {
+      case "more-records":
+        loader.more();
+        break;
       case "local-stop":
         jumpStop(+v);
         break;
@@ -2615,6 +2523,22 @@ export function mountMap(db, records, history, signal) {
     signal,
     current,
   });
+  const loader = recordLoader(
+    signal,
+    records.accept,
+    () => {
+      render("keep", true, false);
+      const section = document.querySelector("#modal[open] .venue-body")
+        ?.dataset.section;
+      if (section) openVenue(section);
+    },
+    records.clear,
+  );
+  function recordsAction() {
+    return loader.action
+      ? btn("more-records", "", loader.action, "inline-action")
+      : "";
+  }
   function render(action = "keep", keepScroll = false, writeAddress = true) {
     if (!st.selected || st.tab !== "places") returnView = null;
     st.mode = st.preferred;
@@ -2629,8 +2553,22 @@ export function mountMap(db, records, history, signal) {
     atlas.dataset.stop = r && st.stopIdx != null ? "yes" : "no";
     atlas.dataset.room = st.room || "";
 
-    const found =
+    let found =
       st.query && st.tab === "places" ? searchResults(st.query) : null;
+    const selected = current();
+    const targets = st.query
+      ? (found?.tagged ?? [])
+      : selected
+        ? [selected.id]
+        : [];
+    const children = targets.length
+      ? all.filter((f) => targets.includes(f.parent)).map((f) => f.id)
+      : [];
+    if (
+      loader.select(found?.term ?? st.query, [...targets, ...children]) &&
+      found
+    )
+      found = searchResults(st.query);
     const searchingAED = found?.pins[0]?.aed;
     const searchPins = !searchingAED && found?.pins.length ? found.pins : null;
     const pinAreas = new Set(

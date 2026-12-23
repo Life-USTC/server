@@ -1,15 +1,16 @@
+import { addVenueChild, venueOverride } from "./directory-model.js";
 import policy from "./venue-data.js";
 
 // Every venue resolves by the same stable feature ID. A floor plan, a building
 // outline and published opening hours are independent optional capabilities.
-export function applyVenues(db, reading) {
+export function applyVenues(db) {
   for (const [id, v] of Object.entries(policy.children)) {
     if (db.directory[id]) continue;
     const campus = db.directory[v.parent]?.campus;
     const site = db.campuses[campus],
       host = site?.features.find((f) => f.id === v.parent);
     if (!host) continue;
-    db.directory[id] = { ...v, campus };
+    addVenueChild(db.directory, id, v);
     site.features.push({
       id,
       kind: "counter",
@@ -22,12 +23,15 @@ export function applyVenues(db, reading) {
       match: "address",
     });
   }
+  for (const [id, aliases] of Object.entries(policy.eventLocations)) {
+    const row = db.directory[id];
+    if (row && !policy.overrides[id])
+      Object.assign(row, venueOverride(row, {}, aliases));
+  }
   for (const [id, v] of Object.entries(policy.overrides)) {
     const row = db.directory[id];
     if (!row) continue;
-    const { terms = "", ...override } = v;
-    row.terms = [row.terms, row.name, terms].filter(Boolean).join(" ");
-    Object.assign(row, override);
+    Object.assign(row, venueOverride(row, v, policy.eventLocations[id]));
     if (v.approximate) {
       const f = db.campuses[row.campus]?.features.find((o) => o.id === id);
       if (f) {
@@ -49,26 +53,6 @@ export function applyVenues(db, reading) {
         });
     }
   }
-  const previous = new Map(db.news.map((a) => [a.id, a]));
-  db.news = db.news.filter((a) => !Object.hasOwn(reading, a.id));
-  for (const [id, item] of Object.entries(reading)) {
-    const places = item.ids.filter((i) => db.directory[i]);
-    if (!places.length) continue;
-    db.news.push({
-      kind: item.kind,
-      summary: "",
-      at: {},
-      url: "/news/" + id,
-      ...previous.get(id),
-      id,
-      title: item.title,
-      source: item.source,
-      published: item.date,
-      places,
-      rooms: item.rooms,
-    });
-  }
-  db.news.sort((a, b) => b.published.localeCompare(a.published));
 }
 export function venueKind(plans, f) {
   return f && Object.keys(plans[f.id]?.floors || {}).length

@@ -41,7 +41,6 @@
     "test": "playwright test"
   },
   "dependencies": {
-    "@life-ustc/campus-map": "workspace:*",
     "@better-auth/cimd": "1.7.30",
     "@better-auth/core": "1.7.30",
     "@better-auth/mcp": "1.7.30",

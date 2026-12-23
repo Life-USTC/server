@@ -98,3 +98,21 @@ test("public lessons require a known classroom building", async ({
     true,
   );
 });
+
+test("imported discipline room spellings open the same traced classroom", async ({
+  page,
+}) => {
+  await page.goto("/campus/map/lite?campus=high");
+  await page.locator("#search").fill("G2RB503");
+  await page.locator('#content [data-v="G2-B503"]').first().click();
+  await expect(page.locator("#room-layer .current")).toHaveAttribute(
+    "data-v",
+    "G2-B503",
+  );
+  await expect(page).toHaveURL(/[?&]room=G2-B503(?:&|$)/);
+  await page.goto("/campus/map/lite?room=G2RB503");
+  await expect(page.locator("#room-layer .current")).toHaveAttribute(
+    "data-v",
+    "G2-B503",
+  );
+});

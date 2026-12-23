@@ -2,6 +2,7 @@
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
+import PlaceLink from "@/features/campus-map/PlaceLink.svelte";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import type {
   YoungEventPage,
@@ -56,7 +57,7 @@ const youngCopy = $derived(copy.youngEvents);
     {#if profile.places.length}
       <ul class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
         {#each profile.places as address (JSON.stringify([address.placeKey, address.detail]))}
-          <li>{[address.place.name, address.detail].filter(Boolean).join(" · ")}</li>
+          {@const label=[address.place.name,address.detail].filter(Boolean).join(" · ")}<li>{#if address.target}<PlaceLink target={address.target} {label} card/>{:else}{label}{/if}</li>
         {/each}
       </ul>
     {/if}

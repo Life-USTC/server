@@ -135,6 +135,9 @@ TO life_ustc_runtime;
 GRANT INSERT ON TABLE "SectionTeacher" TO life_ustc_runtime;
 GRANT UPDATE ("retiredAt", "updatedAt") ON TABLE "SectionTeacher" TO life_ustc_runtime;
 
+-- The worker projects map destinations without editing imported catalog facts.
+GRANT UPDATE ("mapVersion", "mapPlaceIds") ON TABLE "YoungEvent" TO life_ustc_runtime;
+
 GRANT SELECT, INSERT, UPDATE ON TABLE "Comment" TO life_ustc_runtime;
 GRANT INSERT, DELETE ON TABLE "CommentAttachment" TO life_ustc_runtime;
 GRANT INSERT ON TABLE "Homework" TO life_ustc_runtime;
