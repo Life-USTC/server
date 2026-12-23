@@ -130,11 +130,29 @@ test("bulk and repeated favorites count changed items and distinct owners across
   try {
     const grants = await db.query(`
       SELECT rolname FROM pg_roles WHERE rolname IN ('life_ustc_runtime', 'life_ustc_auth_runtime','life_ustc_maintenance_runtime')
-      AND has_function_privilege(rolname, 'public.favorite_usage()', 'EXECUTE')`);
+      AND has_function_privilege(rolname, 'public.favorite_object_usage()', 'EXECUTE')`);
     expect(grants.rows).toEqual([{ rolname: "life_ustc_maintenance_runtime" }]);
+    const maintenance = new Client({
+      connectionString: process.env.MAINTENANCE_DATABASE_URL,
+    });
+    await maintenance.connect();
+    try {
+      expect(
+        (
+          await maintenance.query(
+            "SELECT * FROM public.favorite_object_usage()",
+          )
+        ).rowCount,
+      ).toBe(8);
+      await expect(
+        maintenance.query('SELECT "userId" FROM "SavedItem"'),
+      ).rejects.toMatchObject({ code: "42501" });
+    } finally {
+      await maintenance.end();
+    }
     const before = (
       await db.query(
-        "SELECT items::int, owners::int FROM public.favorite_usage() WHERE kind='all'",
+        "SELECT items::int, owners::int FROM public.favorite_object_usage() WHERE kind='all'",
       )
     ).rows[0];
     for (const reminder of [true, false]) {
@@ -158,18 +176,28 @@ test("bulk and repeated favorites count changed items and distinct owners across
       favoriteSnapshotPoint(
         (
           await db.query(
-            "SELECT kind, items, owners FROM public.favorite_usage()",
+            "SELECT kind, items, owners, targets, courses FROM public.favorite_object_usage()",
           )
         ).rows,
       );
     const saved = await snapshot();
     expect(saved.indexes).toEqual(["favorite-snapshot"]);
-    expect(saved.blobs).toEqual(["favorite_snapshot_v1"]);
+    expect(saved.blobs).toEqual([
+      "favorite_snapshot_v2",
+      expect.any(String),
+      "1",
+      "2",
+      "0",
+      "0",
+      "0",
+      "0",
+    ]);
+    expect(saved.doubles).toHaveLength(18);
     expect(saved.doubles.slice(0, 2)).toEqual([
       before.items + 5,
       before.owners + 1,
     ]);
-    expect(saved.doubles.slice(6)).toEqual([2, 1]);
+    expect(saved.doubles.slice(6, 8)).toEqual([2, 1]);
     for (const path of [eventPath, organizerPath, schoolPath]) {
       for (let attempt = 0; attempt < 2; attempt++)
         await expect(
@@ -181,7 +209,7 @@ test("bulk and repeated favorites count changed items and distinct owners across
     ).toBeOK();
     const restored = await snapshot();
     expect(restored.doubles.slice(0, 2)).toEqual([before.items, before.owners]);
-    expect(restored.doubles.slice(6)).toEqual([0, 0]);
+    expect(restored.doubles.slice(6, 8)).toEqual([0, 0]);
   } finally {
     await db.query(
       'DELETE FROM "UserSectionSubscription" WHERE "userId"=$1 AND "sectionId"=ANY($2::int[])',
@@ -199,6 +227,74 @@ test("bulk and repeated favorites count changed items and distinct owners across
       'DELETE FROM "UserYoungSchoolOrganizerFavorite" WHERE "userId"=$1 AND "sourceId"=$2',
       [user.id, school.sourceId],
     );
+    await db.end();
+  }
+});
+
+test("course saves count distinct objects and owners independently of classes", async ({
+  request,
+  playwright,
+  baseURL,
+}) => {
+  const db = new Client({
+    connectionString: process.env.FUNCTION_OWNER_DATABASE_URL,
+  });
+  await db.connect();
+  const other = await playwright.request.newContext({
+    baseURL,
+    extraHTTPHeaders: { origin: baseURL ?? "" },
+  });
+  const { favoriteSnapshotPoint } = await import("@/lib/metrics/usage-points");
+  const read = async () =>
+    (await db.query("SELECT * FROM public.favorite_object_usage()")).rows;
+  const rows = await read();
+  const initial = favoriteSnapshotPoint(rows);
+  expect(() =>
+    favoriteSnapshotPoint(rows.filter((row) => row.kind !== "room")),
+  ).toThrow("Incomplete");
+  const {
+    rows: [course],
+  } = await db.query(`
+    SELECT c."jwId" FROM "UserSectionSubscription" u
+    JOIN "Section" s ON s.id = u."sectionId" JOIN "Course" c ON c.id = s."courseId"
+    GROUP BY c."jwId" HAVING count(DISTINCT s.id)>1 LIMIT 1`);
+  const coursePath = `/api/workspace/saved-items/course/${course.jwId}`;
+  const teacherPath = "/api/workspace/saved-items/teacher/1";
+  try {
+    await expect(
+      await request.post("/api/auth/sign-in/email", {
+        data: {
+          email: "dev-admin@debug.local",
+          password: "dev-admin-password",
+        },
+      }),
+    ).toBeOK();
+    await expect(
+      await other.post("/api/auth/sign-in/email", {
+        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+      }),
+    ).toBeOK();
+    for (const client of [request, other, other])
+      await expect(await client.put(coursePath)).toBeOK();
+    await expect(await request.put(teacherPath)).toBeOK();
+    const saved = favoriteSnapshotPoint(await read());
+    expect(saved.doubles.slice(0, 2)).toEqual([initial.doubles[0] + 3, 2]);
+    expect(saved.doubles.slice(8, 12)).toEqual([2, 2, 1, 1]);
+    expect(saved.blobs.slice(4, 6)).toEqual(["1", "1"]);
+    // One directly saved course was already represented by two classes.
+    expect(saved.doubles[16]).toBeLessThan(saved.doubles[2]);
+    expect(saved.doubles[17]).toBe(saved.doubles[16]);
+    expect(saved.doubles[17]).toBe(initial.doubles[17]);
+    expect(JSON.stringify(saved)).not.toContain(String(course.jwId));
+    for (const client of [request, request, other])
+      await expect(await client.delete(coursePath)).toBeOK();
+    await expect(await request.delete(teacherPath)).toBeOK();
+    expect(favoriteSnapshotPoint(await read())).toEqual(initial);
+  } finally {
+    await request.delete(coursePath);
+    await request.delete(teacherPath);
+    await other.delete(coursePath);
+    await other.dispose();
     await db.end();
   }
 });

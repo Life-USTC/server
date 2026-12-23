@@ -9,6 +9,7 @@ import {
 import { Prisma } from "@/generated/prisma/client";
 import { withUserDbContext, withUserDbReadSnapshot } from "@/lib/db/prisma";
 import { buildSqlPageResponse, type PageRow } from "@/lib/db/sql-page";
+import { recordFavoriteChange } from "@/lib/metrics/favorite-change";
 import { savedOrganizersPath } from "@/lib/navigation/directory";
 import {
   type FeatureScopeRequirement,
@@ -160,9 +161,14 @@ export async function setSavedItem(
       if (saved) {
         if (!(await exists(tx, type, id))) return null;
         // Unique partial indexes serialize concurrent PUTs. Keep the first timestamp.
-        await tx.savedItem.createMany({ data: [key], skipDuplicates: true });
+        const added = await tx.savedItem.createMany({
+          data: [key],
+          skipDuplicates: true,
+        });
+        recordFavoriteChange(type, "add", added.count);
       } else {
-        await tx.savedItem.deleteMany({ where: key });
+        const removed = await tx.savedItem.deleteMany({ where: key });
+        recordFavoriteChange(type, "remove", removed.count);
       }
       return state;
     });

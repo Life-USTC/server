@@ -1,3 +1,4 @@
+import type { SavedItemType } from "@/features/saved-items/lib/saved-target";
 import { APP_LOCALES, type AppLocale } from "@/i18n/config";
 import {
   getCloudflareAnalyticsEngineDataset,
@@ -21,7 +22,13 @@ import type {
 import type { RouteId } from "$app/types";
 import { FEATURE_OPERATION_LABELS } from "./feature-operation-labels";
 import { scheduledTaskName } from "./scheduled-tasks";
-import { accountReachPoint, favoriteSnapshotPoint } from "./usage-points";
+import {
+  accountReachPoint,
+  type FavoriteUsageRow,
+  favoriteSnapshotPoint,
+  mcpToolPoint,
+  type ToolExecutionOutcome,
+} from "./usage-points";
 
 type FeatureOperationAnalyticsInput = Record<
   keyof typeof FEATURE_OPERATION_LABELS,
@@ -1007,7 +1014,7 @@ export function writeAccountDeletedAnalytics() {
 }
 
 export function writeFavoriteChangeAnalytics(
-  kind: "section" | "event" | "organizer",
+  kind: SavedItemType,
   action: "add" | "remove",
   quantity: number,
 ) {
@@ -1020,7 +1027,7 @@ export function writeFavoriteChangeAnalytics(
 }
 
 export function writeFavoriteSnapshotAnalytics(
-  rows: readonly { kind: string; items: bigint; owners: bigint }[],
+  rows: readonly FavoriteUsageRow[],
 ) {
   writeAnalyticsDataPoint(favoriteSnapshotPoint(rows));
 }
@@ -1142,6 +1149,15 @@ export function writePageRequestAnalytics(input: PageRequestAnalyticsInput) {
       input.appIoObservedDurationMs,
     ],
   });
+}
+
+export function writeMcpToolAnalytics(
+  name: string,
+  outcome: ToolExecutionOutcome,
+  durationMs: number,
+) {
+  const point = mcpToolPoint(name, outcome, durationMs);
+  if (point) writeAnalyticsDataPoint(point);
 }
 
 export function writeMcpTransportAnalytics(input: McpTransportAnalyticsInput) {

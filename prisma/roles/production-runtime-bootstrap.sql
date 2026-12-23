@@ -664,6 +664,21 @@ REVOKE ALL ON FUNCTION public.favorite_usage() FROM PUBLIC, life_ustc_runtime, l
 GRANT EXECUTE ON FUNCTION public.favorite_usage() TO life_ustc_maintenance_runtime;
 REVOKE EXECUTE ON FUNCTION public.favorite_usage() FROM life_ustc_function_owner;
 
+GRANT SELECT ("userId", "courseJwId", "teacherId", "publicationId", "roomCode")
+  ON public."SavedItem" TO life_ustc_function_owner;
+GRANT SELECT ("id", "courseId") ON public."Section" TO life_ustc_function_owner;
+GRANT SELECT ("id", "jwId") ON public."Course" TO life_ustc_function_owner;
+GRANT SELECT ("youngId") ON public."UserYoungEventSubscription" TO life_ustc_function_owner;
+GRANT SELECT ("organizerId") ON public."UserYoungOrganizerSubscription" TO life_ustc_function_owner;
+GRANT SELECT ("sourceId") ON public."UserYoungSchoolOrganizerFavorite" TO life_ustc_function_owner;
+DROP POLICY IF EXISTS "SavedItem_usage" ON public."SavedItem";
+CREATE POLICY "SavedItem_usage" ON public."SavedItem"
+  FOR SELECT TO life_ustc_function_owner USING (true);
+ALTER FUNCTION public.favorite_object_usage() OWNER TO life_ustc_function_owner;
+REVOKE ALL ON FUNCTION public.favorite_object_usage() FROM PUBLIC, life_ustc_runtime, life_ustc_auth_runtime;
+GRANT EXECUTE ON FUNCTION public.favorite_object_usage() TO life_ustc_maintenance_runtime;
+REVOKE EXECUTE ON FUNCTION public.favorite_object_usage() FROM life_ustc_function_owner;
+
 ALTER FUNCTION public.list_section_calendar_subscribers(integer, text, integer) OWNER TO life_ustc_function_owner;
 GRANT EXECUTE ON FUNCTION public.list_section_calendar_subscribers(integer, text, integer) TO life_ustc_maintenance_runtime;
 REVOKE EXECUTE ON FUNCTION public.list_section_calendar_subscribers(integer, text, integer) FROM life_ustc_function_owner;
