@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { publicationTerms, roomChoice } from "../engine/room-code.js";
-import { destination, eventDestinations, locate } from "./locations";
+import catalog from "../data/search.json";
+import { clean, publicationTerms, roomChoice } from "../engine/room-code.js";
+import {
+  destination,
+  eventDestinations,
+  locate,
+  locationTerms,
+} from "./locations";
 import { publicationLocations } from "./publication-locations";
 
 test("campus addresses resolve to the same place as reviewed organization keys", () => {
@@ -162,4 +168,72 @@ test("qualified search and inline locations use the same separators", () => {
     locate("3A103/3A105", true).map((x) => x.room),
     ["3A103", "3A105"],
   );
+});
+
+test("catalog codes and common imported addresses survive search and reverse lookup", () => {
+  for (const [address, code] of [
+    ...catalog.buildings.flatMap((b) => b.codes.map((code) => [code, code])),
+    ["G2RB503", "G2-B503"],
+    ["高新校区学科2号楼B-503", "G2-B503"],
+    ["高新校区图教中心C区103", "GT-C103"],
+    ["太湖路校区A101教室", "TH-A101"],
+    ["东2409", "2409"],
+    ["教2307", "2307"],
+    ["东区第五教学5101", "5101"],
+    ["A103", "3A103"],
+  ]) {
+    assert.equal(roomChoice(address, undefined).code, code, address);
+    const link = eventDestinations(address, []).links.find(
+      (x) => x.room === code,
+    );
+    assert.ok(link, address);
+    assert.ok(
+      locationTerms(link.id).some((t) => clean(address).includes(clean(t))),
+      address,
+    );
+    assert.ok(publicationTerms(address).includes(clean(code)), address);
+  }
+});
+
+test("building names constrain short codes and preserve punctuation inside names", () => {
+  for (const address of [
+    "物质科研楼A404",
+    "高新校区1号学科楼A113教工之家",
+    "高新1号学科楼A216会议室",
+    "高新校区学科2号楼A-213",
+    "GT-A404",
+  ]) {
+    assert.ok(!locate(address, true).some((x) => x.room), address);
+  }
+  for (const [label, key] of [
+    ["西区第三教学楼 A、B 楼", "west.teaching-3-ab"],
+    ["东区服务楼", "w271365637"],
+    ["东区一教", "east.teaching-1"],
+    ["西区大礼堂", "west.activity"],
+  ]) {
+    assert.deepEqual(locate(label, true), [destination(key)], label);
+  }
+  assert.equal(locate("高新区图教中心C101多功能厅举行。")[0]?.room, "GT-C101");
+  assert.equal(locate("西校区第三教学楼3B103多功能教室")[0]?.room, "3B103");
+});
+
+test("published activity aliases resolve to buildings without inventing rooms", () => {
+  for (const [label, id] of [
+    ["物质科研楼A404", "w686068242"],
+    ["学科二号楼A419A", "w1435377494"],
+    ["高新校区学科2号楼B-101", "w1435377495"],
+    ["高新1号学科楼A216", "w1435377507"],
+    ["东活四楼有氧健身房", "w267624861"],
+    ["力5楼901", "w259865848"],
+    ["西图研讨室 214", "w259873139"],
+  ]) {
+    assert.deepEqual(locate(label, true), [destination(id)], label);
+    assert.ok(
+      locationTerms(id).some((t) => clean(label).includes(clean(t))),
+      label,
+    );
+  }
+  assert.deepEqual(locate("华东活动与东西图景"), []);
+  assert.deepEqual(locate("东区物质科研楼三楼报告厅", true), []);
+  assert.equal(locate("中校区艺术中心三楼303", true)[0]?.room, "ARTS303");
 });

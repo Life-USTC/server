@@ -1,6 +1,6 @@
 // Keep only one active request. A search can be superseded by a different
 // query or by selecting a place while the first response is still in flight.
-export function recordLoader(signal, accept, refresh) {
+export function recordLoader(signal, accept, refresh, clear) {
   let key = "",
     timer,
     active,
@@ -53,6 +53,7 @@ export function recordLoader(signal, accept, refresh) {
       failed = false;
       next = null;
       if (key) timer = setTimeout(request, query ? 180 : 0);
+      return clear();
     },
     get action() {
       return failed ? "重试加载相关内容" : next ? "加载更多相关内容" : "";
@@ -61,4 +62,45 @@ export function recordLoader(signal, accept, refresh) {
       if (!pending && (failed || next)) void request();
     },
   };
+}
+
+// Results belong to a single search or selection. Keep bundled stories, but
+// never carry a previous response's addresses across selection changes.
+export function recordStore(db, news, related) {
+  const bundled = db.news.slice();
+  const store = {
+    reading: Object.create(null),
+    orgs: Object.create(null),
+    activities: Object.create(null),
+    clear() {
+      if (
+        !Object.keys(store.reading).length &&
+        !Object.keys(store.orgs).length &&
+        !Object.keys(store.activities).length
+      )
+        return false;
+      store.reading = Object.create(null);
+      store.orgs = Object.create(null);
+      store.activities = Object.create(null);
+      rebuild();
+      return true;
+    },
+    accept({ reading, relations }) {
+      Object.assign(store.orgs, relations.organizations);
+      Object.assign(store.activities, relations.events);
+      Object.assign(store.reading, reading);
+      rebuild();
+    },
+  };
+  function rebuild() {
+    news.clear();
+    for (const item of bundled) news.set(item.id, item);
+    for (const [id, item] of Object.entries(store.reading))
+      news.set(id, { ...item, id, places: item.ids, published: item.date });
+    db.news = [...news.values()];
+    for (const entries of related.values()) entries.length = 0;
+    for (const item of db.news)
+      for (const id of item.places) related.get(id)?.push(item);
+  }
+  return store;
 }

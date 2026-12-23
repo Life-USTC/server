@@ -94,6 +94,9 @@ export async function mapRecords(
   const activities = events.flatMap((e) => {
     const { label, links } = eventDestinations(e.location, e.places);
     if (!links.length || !e.startAt) return [];
+    // Pending index matches are candidates only. An import can also change
+    // the address between the candidate query and this read.
+    if (!query && !links.some((link) => places.includes(link.id))) return [];
     const members = (role: string) =>
       e.organizationMembers.flatMap((m) =>
         m.role === role && register(m.organizationSourceId, m.organization.name)

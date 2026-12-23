@@ -7,6 +7,7 @@ import type { PageData } from "./$types";
 
 let { data }: { data: PageData } = $props();
 let failed = $state(false);
+let ready = $state(false);
 onMount(() => {
   const controller = new AbortController();
   const { signal } = controller;
@@ -53,6 +54,7 @@ onMount(() => {
       },
       signal,
     );
+    ready = true;
   }
   start().catch((error) => {
     if (!signal.aborted) {
@@ -87,7 +89,7 @@ onMount(() => {
 <aside aria-label="地图搜索与详情" id="panel">
 <button aria-label="调整面板高度" class="handle" data-do="expand" id="handle" type="button"><span></span></button>
 <div class="panel-top">
-<div class="search-box"><span aria-hidden="true" id="search-glyph"></span><input aria-label="搜索教室、地点、机构或活动" autocapitalize="characters" autocomplete="off" id="search" placeholder="搜教室、地点、机构或活动" spellcheck="false" type="search"/><button aria-label="清空搜索" class="clear" data-do="clear" hidden="" id="clear" title="清空搜索" type="button"></button><kbd id="slash">/</kbd></div>
+<div class="search-box"><span aria-hidden="true" id="search-glyph"></span><input aria-label="搜索教室、地点、机构或活动" autocapitalize="characters" autocomplete="off" id="search" disabled={!ready} placeholder="搜教室、地点、机构或活动" spellcheck="false" type="search"/><button aria-label="清空搜索" class="clear" data-do="clear" hidden="" id="clear" title="清空搜索" type="button"></button><kbd id="slash">/</kbd></div>
 <nav aria-label="地图功能" id="tabs"></nav><button aria-label="收起地图面板" data-do="fold" id="fold-panel" type="button"></button>
 </div>
 <div id="content" tabindex="-1"></div>

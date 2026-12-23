@@ -143,3 +143,59 @@ test("new and revised publications use the current room index before any map vis
     await db.end();
   }
 });
+
+test("event reverse lookup follows imports before and after the indexing sweep", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const id = randomUUID();
+  await db.connect();
+  async function lookup(place: string) {
+    const response = await request.get("/campus/map/records", {
+      params: { place },
+    });
+    await expect(response).toBeOK();
+    return (await response.json()).relations.events[id]?.rooms;
+  }
+  async function sweep() {
+    await expect(
+      await request.get("/__scheduled", { params: { cron: "*/10 * * * *" } }),
+    ).toBeOK();
+    return (
+      await db.query(
+        'SELECT "mapPlaceIds" FROM "YoungEvent" WHERE "youngId"=$1',
+        [id],
+      )
+    ).rows[0].mapPlaceIds;
+  }
+  const west = "w260224955",
+    high = "w1435377495";
+  try {
+    await db.query(
+      `INSERT INTO "YoungEvent" ("youngId",name,"isActive","rawJson","startAt","updatedAtUpstream",location)
+      VALUES ($1,'地图教室关联',true,'{}',now(),now(),'A103')`,
+      [id],
+    );
+    expect(await lookup(west)).toEqual(["3A103"]);
+    expect(await sweep()).toEqual([west]);
+    expect(await lookup(west)).toEqual(["3A103"]);
+    await db.query(
+      `UPDATE "YoungEvent" SET location=NULL, places=$2::jsonb WHERE "youngId"=$1`,
+      [id, JSON.stringify([{ placeInfo: "G2RB503" }])],
+    );
+    expect(await lookup(west)).toBeUndefined();
+    expect(await lookup(high)).toEqual(["G2-B503"]);
+    expect(await sweep()).toEqual([high]);
+    expect(await lookup(high)).toEqual(["G2-B503"]);
+    await db.query(`UPDATE "YoungEvent" SET places='[]' WHERE "youngId"=$1`, [
+      id,
+    ]);
+    expect(await lookup(high)).toBeUndefined();
+    expect(await sweep()).toEqual([]);
+  } finally {
+    await db.query('DELETE FROM "YoungEvent" WHERE "youngId"=$1', [id]);
+    await db.end();
+  }
+});

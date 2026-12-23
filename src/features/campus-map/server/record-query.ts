@@ -2,6 +2,7 @@ import { publicPublicationWhereSql } from "@/features/publications/server/public
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { clean, publicationTerms } from "../engine/room-code.js";
+import { eventMapVersion } from "./event-index";
 import { locationTerms } from "./locations";
 
 export const pageSize = 40;
@@ -23,10 +24,11 @@ export async function recordCandidates(
 ) {
   const event = query
     ? matches(Prisma.sql`e.name`, [query])
-    : matches(
-        Prisma.sql`concat_ws(' ', e.location, e.places::text)`,
+    : Prisma.sql`((e."mapVersion" >= ${eventMapVersion} AND e."mapPlaceIds" && ${places}::text[])
+      OR (e."mapVersion" < ${eventMapVersion} AND ${matches(
+        Prisma.sql`concat_ws(' ', e.location, jsonb_path_query_array(e.places, '$[*].placeInfo')::text)`,
         places.flatMap(locationTerms),
-      );
+      )}))`;
   const publication = places.length
     ? Prisma.sql`a."placeIds" && ${places}::text[]`
     : matches(

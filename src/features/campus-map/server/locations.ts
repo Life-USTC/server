@@ -41,9 +41,11 @@ const byKey = new Map<string, string>(
   ),
 );
 const aliases = new Map<string, Set<string>>();
+// Very short aliases are useful only next to an explicit floor or room.
+const roomPrefixes = new Map<string, Set<string>>();
 const canonical = new Map<string, Set<string>>();
 const rooms = new Map<string, { code: string; id: string }>();
-const roomTerms = new Map<string, Set<string>>();
+
 const campuses: Record<string, string[]> = search.campuses;
 const campusPrefixes = Object.entries(campuses)
   .flatMap(([site, prefixes]) => prefixes.map((prefix) => ({ site, prefix })))
@@ -57,7 +59,7 @@ const normalizePlace = (value: string) =>
 function alias(value: string, id: string, index = aliases) {
   const key = normalizePlace(value);
   if (
-    key.length < 4 ||
+    (key.length < 4 && index !== roomPrefixes) ||
     /^(?:\d+号?楼|学生公寓|(?:师生|学生)?活动中心|综合体育馆|教学楼)$/.test(key)
   )
     return;
@@ -77,8 +79,21 @@ for (const [id, row] of Object.entries(places)) {
   const original = directory[id as keyof typeof directory];
   if (original?.name && original.name !== row.name) alias(original.name, id);
   const prefixes = campuses[row.campus ?? ""] ?? [];
-  for (const term of row.terms?.split(/\s+/) ?? [])
+  if (/^\d+\s*号学科楼\s*[A-Z]\s*区$/.test(row.name))
+    alias(row.name.replace(/区$/, ""), id);
+  if (row.name.length === 3 && row.name.endsWith("楼")) {
+    // Generic names such as 科研楼 can be the end of a different building name.
+    const digit = "一二三四五六七八九".indexOf(row.name[1]);
+    if (digit >= 0) {
+      alias(row.name, id, roomPrefixes);
+      alias(row.name[0] + (digit + 1) + "楼", id, roomPrefixes);
+    }
+    for (const prefix of prefixes) alias(prefix + row.name, id, canonical);
+  }
+  for (const term of row.terms?.split(/\s+/) ?? []) {
+    if (/^[东西](?:图|活)$/.test(term)) alias(term, id, roomPrefixes);
     if (prefixes.some((p) => term.startsWith(p))) alias(term, id);
+  }
   for (const term of eventLocations[id] ?? []) alias(term, id);
   for (const p of prefixes)
     if (row.name.startsWith(p))
@@ -91,19 +106,24 @@ for (const [id, row] of Object.entries(places)) {
 for (const building of search.buildings) {
   const id = byKey.get(building.siteKey);
   if (!id) continue;
-  roomTerms.set(id, new Set([...building.names, ...building.codes]));
+  for (const name of building.names) {
+    if (/^[一二三四五六七八九]教$/.test(name) || /(?:主楼|副楼)$/.test(name))
+      for (const prefix of campuses[building.campus] ?? [])
+        alias(prefix + name, id);
+    if (name.includes("、")) alias(roomAddress(name), id, canonical);
+  }
   for (const code of building.codes) rooms.set(clean(code), { code, id });
 }
 for (const { code, fid } of venue.courseRooms) {
   rooms.set(clean(code), { code, id: fid });
-  roomTerms.get(fid)?.add(code);
 }
-const names = [...new Set([...aliases.keys(), ...canonical.keys()])].sort(
-  (a, b) => b.length - a.length,
-);
+const names = [
+  ...new Set([...aliases.keys(), ...canonical.keys(), ...roomPrefixes.keys()]),
+].sort((a, b) => b.length - a.length);
 const resolvedNames = new Map(
   names.flatMap((name) => {
-    const ids = canonical.get(name) ?? aliases.get(name);
+    const ids =
+      canonical.get(name) ?? aliases.get(name) ?? roomPrefixes.get(name);
     return ids?.size === 1 ? [[name, [...ids][0]] as const] : [];
   }),
 );
@@ -118,11 +138,28 @@ const roomHeadings = [
   ]),
 ].sort((a, b) => b.length - a.length);
 
+// Only used between an external import and the next indexing tick.
+// Keep the suffix too, so both A103 and G2RB503 survive candidate selection.
+const pendingTerms = new Map<string, Set<string>>();
+for (const [name, id] of resolvedNames) {
+  const terms = pendingTerms.get(id) ?? new Set<string>();
+  pendingTerms.set(id, terms);
+  terms.add(name);
+  const wing = /^([1-9])号学科楼([A-Z])$/.exec(name);
+  if (wing) {
+    for (const n of [wing[1], "一二三四五六七八九"[Number(wing[1]) - 1]]) {
+      terms.add(n + "号学科楼" + wing[2]);
+      terms.add("学科" + n + "号楼" + wing[2]);
+    }
+  }
+}
+for (const { code, id } of rooms.values()) {
+  const terms = pendingTerms.get(id) ?? new Set<string>();
+  pendingTerms.set(id, terms);
+  terms.add(clean(code).match(/\d{3,4}[A-Z]?$/)?.[0] ?? code);
+}
 export function locationTerms(id: string) {
-  return [
-    ...names.filter((name) => resolvedNames.get(name) === id),
-    ...(roomTerms.get(id) ?? []),
-  ].map(normalizePlace);
+  return [...(pendingTerms.get(id) ?? [])];
 }
 
 export function destination(key: string) {
@@ -176,6 +213,16 @@ function classroomMentions(value: string) {
     // Numeric codes in prose need a campus/building heading to distinguish
     // them from dates, quantities, and other incidental numbers.
     if (numeric && !heading) continue;
+    // A bare A404 is a valid shortcut in the search box. Inside another
+    // building's address it must not silently select a room in 三教.
+    if (
+      !heading &&
+      /^[A-Z]\d{3,4}$/.test(clean(token)) &&
+      before &&
+      !/(?:地点|教室|地址|在|到|至|和|及|:)$/.test(before) &&
+      roomChoice(token).key !== clean(token)
+    )
+      continue;
     const target = classroom((heading ?? "") + token);
     if (!target) continue;
     targets.set(target.href, target);
@@ -194,7 +241,8 @@ export function locate(text: string | null | undefined, address = false) {
       found.set(exact.href, exact);
     for (const target of classroomMentions(value))
       found.set(target.href, target);
-    const covered: { start: number; end: number }[] = [];
+    // Names are longest first. Each character can be claimed only once.
+    let covered: Uint8Array | undefined;
     for (const name of names) {
       for (
         let start = input.indexOf(name);
@@ -202,14 +250,21 @@ export function locate(text: string | null | undefined, address = false) {
         start = input.indexOf(name, start + name.length)
       ) {
         const end = start + name.length;
-        if (covered.some((span) => start < span.end && end > span.start))
+        if (
+          roomPrefixes.has(name) &&
+          !/^(?:\d{3}|[一二三四五六七八九十\d]+楼|研讨室)/.test(
+            input.slice(end, end + 6),
+          )
+        )
           continue;
-        covered.push({ start, end });
+        covered ??= new Uint8Array(input.length);
+        if (covered.subarray(start, end).includes(1)) continue;
+        covered.fill(1, start, end);
         const id = resolvedNames.get(name);
         if (!id) continue;
         const target = destination(id);
         const campus = campusPrefixes.find(({ prefix }) =>
-          input.slice(0, start).endsWith(prefix),
+          input.endsWith(prefix, start),
         );
         if (
           target &&

@@ -7,7 +7,7 @@ import {
 import { siteDescriptions } from "./publication-site-descriptions";
 
 // Refresh map destinations on current revisions, including historical publications.
-export const PUBLICATION_ANALYSIS_VERSION = 7;
+export const PUBLICATION_ANALYSIS_VERSION = 8;
 
 export type Article = {
   sourceId: string;

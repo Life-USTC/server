@@ -10,6 +10,20 @@ export const clean = (s) =>
 export function roomAddress(value) {
   return String(value)
     .normalize("NFKC")
+    .replace(/学科([一二三四五六七八九1-9])号楼/g, "$1号学科楼")
+    .replace(
+      /([一二三四五六七八九])号学科楼/g,
+      (_, n) => "一二三四五六七八九".indexOf(n) + 1 + "号学科楼",
+    )
+    .replace(
+      /(艺术(?:教学)?中心)(?:舞蹈教室|[一二三四五六七八九]楼)(?=\d{3})/g,
+      "$1",
+    )
+    .replace(/(?<![A-Z0-9])G(\d+)R(?=[A-Z]\d)/gi, "G$1")
+    .replace(/(?<=[A-Z])、(?=[A-Z]\s*楼)/gi, "")
+    .replace(/([A-Z])区(?=\s*\d{3,4})/gi, "$1")
+    .replace(/(^|[\s，,。；;:])东(?=\d{4}(?!\d))/g, "$1东区")
+    .replace(/(^|[\s，,。；;:])教(?=\d{4}(?!\d))/g, "$1")
     .replace(/(\p{Script=Han})[ \t:·/]+(?=[A-Za-z0-9])/gu, "$1");
 }
 export const reportedRooms = catalog.reported;
@@ -47,6 +61,7 @@ export function buildRoomDirectory({
     codes,
     prefix = "",
     bare = false,
+    campusBare = false,
   } of buildings) {
     const sites = ["", ...(campuses[campus] || [])];
     for (const code of codes) {
@@ -56,7 +71,10 @@ export function buildRoomDirectory({
         head && key.startsWith(head) ? key.slice(head.length) : key;
       for (const site of sites) {
         put(site, key, code);
-        if ((bare || reported[number]?.[0] === siteKey) && number !== key)
+        if (
+          (bare || (campusBare && site) || reported[number]?.[0] === siteKey) &&
+          number !== key
+        )
           put(site, number, code);
         for (const name of names) {
           put(site + name, key, code);

@@ -2157,6 +2157,8 @@ model YoungEvent {
   auditedAt          DateTime? @db.Timestamp(0)
   updatedAtUpstream  DateTime? @db.Timestamp(0)
   places             Json?
+  mapVersion         Int      @default(0)
+  mapPlaceIds        String[] @default([])
 
   /// Upstream identifiers and scope codes remain opaque until a source dictionary is available.
   categoryCode String?
@@ -2191,6 +2193,8 @@ model YoungEvent {
   @@index([organizerId, startAt])
   @@index([departmentId, id], map: "YoungEvent_departmentId_id_idx", where: raw("\"departmentId\" IS NOT NULL"))
   @@index([sourceMissing, startAt])
+  @@index([mapPlaceIds], type: Gin)
+  @@index([mapVersion, id])
   @@index([seriesParentYoungId, startAt, youngId])
 }
 

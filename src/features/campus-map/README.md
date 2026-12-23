@@ -27,8 +27,15 @@ Back on the map until the visitor leaves the first selection.
   stores place IDs and room codes for each current revision. The scheduled
   analysis job backfills older revisions and reads verified Markdown when plain
   text is missing. Results can be incomplete while the archive is being indexed.
-  Bump PUBLICATION_ANALYSIS_VERSION when changing destination rules or aliases.
-  Young events are matched from the current imported location and places fields.
+  The importer supplies Young event locations. Address edits invalidate the
+  affected event's map index in the same transaction. The ten-minute
+  `event-destinations` task indexes up to 500 events per pass. Pending rows
+  use address matching until indexed. Reapply the runtime role bootstrap
+  after migration and refresh the column privilege allowlist with
+  `prisma/roles/export-app-runtime-column-privileges.sql`. The worker only
+  needs to update `mapVersion` and `mapPlaceIds` on `YoungEvent`.
+  When changing the address rules, increment both `eventMapVersion` and
+  `PUBLICATION_ANALYSIS_VERSION` to refresh historical links.
 - The published bus release supplies the date-specific schedules. The map
   adds boarding locations and geometry from `services.json`. Metro exits,
   feeder paths, opening rules, AED records and venue corrections are dated
