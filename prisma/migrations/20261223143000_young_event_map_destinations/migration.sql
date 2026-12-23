@@ -20,3 +20,11 @@ CREATE TRIGGER invalidate_young_event_map
 BEFORE UPDATE OF location, places ON "YoungEvent"
 FOR EACH ROW WHEN (OLD.location IS DISTINCT FROM NEW.location OR OLD.places IS DISTINCT FROM NEW.places)
 EXECUTE FUNCTION invalidate_young_event_map();
+
+-- Existing installations run migrations without recreating the application role.
+DO $$
+BEGIN
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'life_ustc_runtime') THEN
+    GRANT UPDATE ("mapVersion", "mapPlaceIds") ON TABLE public."YoungEvent" TO life_ustc_runtime;
+  END IF;
+END $$;

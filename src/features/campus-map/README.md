@@ -30,8 +30,9 @@ Back on the map until the visitor leaves the first selection.
   The importer supplies Young event locations. Address edits invalidate the
   affected event's map index in the same transaction. The ten-minute
   `event-destinations` task indexes up to 500 events per pass. Pending rows
-  use address matching until indexed. Reapply the runtime role bootstrap
-  after migration and refresh the column privilege allowlist with
+  use address matching until indexed. Migrations grant existing runtime roles
+  the same access as fresh bootstrap. Refresh both privilege allowlists with
+  `prisma/roles/export-app-runtime-table-privileges.sql` and
   `prisma/roles/export-app-runtime-column-privileges.sql`. The worker only
   needs to update `mapVersion` and `mapPlaceIds` on `YoungEvent`.
   When changing the address rules, increment both `eventMapVersion` and
