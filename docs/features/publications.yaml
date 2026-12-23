@@ -68,6 +68,9 @@ requirements:
     - The title match precedes 推免 or 推荐免试 for 2027. All words must match. The web list shows the included synonyms.
     - Only whole terms expand. More than six distinct terms, URLs or SQL patterns use the existing phrase behavior.
     - Source, organization and type constraints apply before grouping. Pages beyond the end keep the exact total.
+    - An archived site description hidden for its publisher cannot match a literal term or improve a
+      lexical score in news or global search. Titles, canonical URLs, longer summaries and the same
+      words from another publisher remain searchable. The public revision retains its original summary.
     - The next uncached read reflects committed edits or withdrawals. Literal results never wait for a vector index update.
 - id: publications.semantic-search
   category: behavior
