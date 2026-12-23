@@ -1,6 +1,4 @@
 import type { TableFilterField, TableFilterLabels } from "@/lib/table-filters";
-
-export type CatalogColumnField = TableFilterField;
 export type CatalogColumnFilterProps = {
   label: string;
   fields?: TableFilterField[];

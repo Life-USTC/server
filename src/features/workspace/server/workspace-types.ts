@@ -37,20 +37,6 @@ export type TimeSlot = {
   endTime: number;
 };
 
-export type FocusCardItem = {
-  key: string;
-  icon: unknown;
-  title: string;
-  name: string;
-  meta: string;
-  sub: string;
-};
-
-export type Translate = (
-  key: string,
-  values?: Record<string, string | number | Date>,
-) => string;
-
 export type SemesterSummary = {
   id: number;
   nameCn: string | null;

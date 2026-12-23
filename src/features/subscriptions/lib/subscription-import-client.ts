@@ -80,28 +80,3 @@ export async function appendSubscribedSectionIds({
 
   return { addedCount, matchedSectionIds, unmatchedSectionIds };
 }
-
-export async function removeSubscribedSectionIds({
-  errorMessage,
-  sectionIds,
-}: {
-  errorMessage: string;
-  sectionIds: number[];
-}) {
-  if (sectionIds.length === 0) {
-    return;
-  }
-
-  const result = await apiClient.POST("/api/workspace/subscriptions/batch", {
-    signal: AbortSignal.timeout(15_000),
-    body: { action: "remove", sectionIds },
-  });
-  if (!result.response.ok) {
-    throw new Error(apiErrorMessage(result.error, errorMessage));
-  }
-  validatedPayload(
-    calendarSubscriptionBatchResponseSchema,
-    result.data,
-    errorMessage,
-  );
-}

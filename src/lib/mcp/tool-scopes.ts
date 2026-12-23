@@ -347,15 +347,7 @@ function isToolCallMessage(value: unknown): value is McpJsonRpcMessage & {
   );
 }
 
-/**
- * Parses a JSON-RPC MCP request body and returns tool names in request order,
- * preserving duplicate calls. Only `tools/call` messages are considered;
- * other methods (ping, initialization, `tools/list`, etc.) do not carry a
- * tool-name scope gate.
- *
- * The request is cloned before reading so the original body stream remains
- * available for downstream transport handling.
- */
+// Preserve call order and duplicates. Only tools/call messages need a tool scope.
 export function extractMcpToolCallNames(body: unknown): string[] {
   const messages = Array.isArray(body) ? body : [body];
   const names: string[] = [];
@@ -366,21 +358,4 @@ export function extractMcpToolCallNames(body: unknown): string[] {
   }
 
   return names;
-}
-
-export async function extractMcpToolCallNamesFromRequest(
-  request: Request,
-): Promise<string[]> {
-  if (request.method !== "POST") return [];
-  try {
-    return extractMcpToolCallNames(await request.clone().json());
-  } catch {
-    return [];
-  }
-}
-
-export async function extractMcpToolNamesFromRequest(
-  request: Request,
-): Promise<string[]> {
-  return Array.from(new Set(await extractMcpToolCallNamesFromRequest(request)));
 }

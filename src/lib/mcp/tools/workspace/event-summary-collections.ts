@@ -1,6 +1,5 @@
 import type { getNextBusDepartures } from "@/features/bus/server/bus-service";
 import type { listUserCalendarEvents } from "@/features/calendar/server/calendar-events";
-import { toCampusDateKey } from "@/lib/time/campus-date";
 import {
   summarizeBusDeparture,
   summarizeExamCard,
@@ -50,66 +49,6 @@ export function summarizeCalendarEvent(value: SummarizableCalendarEvent) {
   }
   if (value.type === "young_event") return { ...base, payload: value.payload };
   return { ...base, payload: summarizeTodoCard(value.payload) };
-}
-
-function createEventTypeCounts() {
-  return {
-    schedule: 0,
-    homework_due: 0,
-    exam: 0,
-    todo_due: 0,
-    young_event: 0,
-  };
-}
-
-export function summarizeCalendarEventCollection(
-  events: readonly CalendarEvent[],
-  options?: {
-    itemLimit?: number;
-    dayLimit?: number;
-  },
-) {
-  const itemLimit = options?.itemLimit ?? 5;
-  const dayLimit = options?.dayLimit ?? 7;
-  const byType = createEventTypeCounts();
-
-  const dayMap = new Map<
-    string,
-    {
-      date: string;
-      total: number;
-      byType: ReturnType<typeof createEventTypeCounts>;
-    }
-  >();
-
-  for (const event of events) {
-    byType[event.type] += 1;
-    const dayKey =
-      toCampusDateKey(
-        event.at ?? (event.type === "exam" ? event.payload.examDate : null),
-      ) ?? "unknown";
-    const existing = dayMap.get(dayKey);
-    if (existing) {
-      existing.total += 1;
-      existing.byType[event.type] += 1;
-      continue;
-    }
-    dayMap.set(dayKey, {
-      date: dayKey,
-      total: 1,
-      byType: {
-        ...createEventTypeCounts(),
-        [event.type]: 1,
-      },
-    });
-  }
-
-  return {
-    total: events.length,
-    byType,
-    items: events.slice(0, itemLimit).map(summarizeCalendarEvent),
-    days: Array.from(dayMap.values()).slice(0, dayLimit),
-  };
 }
 
 export function summarizeBusDepartureList(

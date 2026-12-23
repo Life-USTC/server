@@ -134,13 +134,6 @@ export async function resolveApiPrincipal(
   };
 }
 
-export async function resolveScopedApiUserId(
-  request: Request,
-  bearerScope: RestBearerScopeRequirement,
-): Promise<string | null> {
-  return (await resolveApiPrincipal(request, { bearerScope }))?.userId ?? null;
-}
-
 export async function resolveSessionUserId(
   request: Request,
 ): Promise<string | null> {

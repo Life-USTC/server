@@ -364,8 +364,7 @@ requirements:
     when: The user opens the mobile menu when needed and activates the shell link to that entity type’s owning
       collection.
     then:
-    - A directly opened course, section, or teacher detail page provides a reachable link to its owning collection
-      without requiring browser history.
+    - The collection link works without a previous page.
 - id: ui.detail-hero-3
   category: presentation
   topic: detail-hero
@@ -375,7 +374,7 @@ requirements:
     when: An anonymous browser selects Chinese and then English and loads each detail to read its level-one
       heading.
     then:
-    - h1 uses the primary display name of the current object, not an internal ID.
+    - The heading shows the display name in both locales.
 - id: ui.detail-hero-4
   category: presentation
   topic: detail-hero
@@ -399,8 +398,7 @@ requirements:
     given: An anonymous user opens a course detail with a public code at a 390-by-844 viewport.
     when: The browser measures the title, code, and document width, then follows the comments fragment.
     then:
-    - Course codes live in the title region, in plain monospace text before the name; the localized name remains
-      the dominant h1.
+    - The code precedes the course name.
 - id: ui.detail-two-column-stream-1
   category: presentation
   topic: detail-two-column-stream
@@ -836,8 +834,7 @@ requirements:
     when: The anonymous home document loads and the browser inspects its initial theme and the bootstrap script’s
       CSP nonce.
     then:
-    - A stored light/dark preference is applied to the document before application hydration, using a bootstrap
-      script authorized by the response CSP.
+    - The saved theme is active before hydration.
 - id: ui.workspace-footer-policy-1
   category: presentation
   topic: workspace-footer-policy
@@ -935,9 +932,7 @@ requirements:
     when: The browser reads each pending-filter explanation, then clears via Clear filter (todos) or selects
       unrestricted completion plus Apply (exams and homeworks).
     then:
-    - Filter-empty results explain the selection. Todos offer clear-filter from the default incomplete empty
-      state; exams and homeworks hide clear-filter until a non-default filter is active and reveal completed
-      rows by clearing the completion restriction and applying instead.
+    - Users can identify which filter hid their results.
 - id: ui.workspace-filters-and-empty-states-6
   category: presentation
   topic: workspace-filters-and-empty-states
@@ -1063,7 +1058,7 @@ requirements:
     when: The browser directly opens overview, calendar, homework, todos, exams, and subscriptions and counts
       and reads each level-one heading.
     then:
-    - Every signed-in workspace branch exposes exactly one localized level-one heading.
+    - Each branch has one localized h1.
 - id: ui.workspace-page-identity-2
   category: presentation
   topic: workspace-page-identity
@@ -1073,7 +1068,7 @@ requirements:
     when: The browser directly opens overview, calendar, homework, todos, exams, and subscriptions and counts
       and reads the accessible name of each main landmark.
     then:
-    - The main content landmark uses the same localized branch label.
+    - The main landmark matches the branch heading.
 - id: ui.workspace-page-identity-3
   category: presentation
   topic: workspace-page-identity
@@ -1083,7 +1078,7 @@ requirements:
     when: The browser directly opens overview, calendar, homework, todos, exams, and subscriptions and reads
       each document title.
     then:
-    - The document title identifies the active branch before the Life@USTC suffix.
+    - The active branch comes first in the title.
 - id: ui.workspace-page-identity-4
   category: presentation
   topic: workspace-page-identity
@@ -1106,8 +1101,7 @@ requirements:
     when: The browser measures the next-action section against the website-shortcuts section and the document
       against the viewport width.
     then:
-    - Mobile workspace overview displays its next learning/task actions before website-directory shortcuts,
-      within a layout that does not overflow the viewport horizontally.
+    - Learning and task actions appear before shortcuts.
 - id: ui.social-sharing-metadata-1
   category: presentation
   topic: social-sharing-metadata
@@ -1293,7 +1287,7 @@ requirements:
     when: The browser opens the menu and reads the primary navigation’s
       accessible name.
     then:
-    - 'The mobile drawer is named for primary navigation. The separate five-destination bottom primary landmark is named Primary navigation / 主导航 and is covered by modal overlays.'
+    - The primary navigation label matches the selected language.
 - id: ui.navigation-landmarks-3
   category: presentation
   topic: navigation-landmarks
@@ -1304,7 +1298,7 @@ requirements:
     when: The browser opens the mobile menu when needed and counts current-page links separately within every
       navigation landmark.
     then:
-    - Each navigation landmark contains at most one aria-current=page link. The desktop sidebar and mobile drawer identify the same destination.
+    - No landmark has multiple current pages.
 - id: ui.navigation-landmarks-4
   category: presentation
   topic: navigation-landmarks
@@ -1313,7 +1307,7 @@ requirements:
     given: An anonymous home page has loaded and no control has keyboard focus.
     when: The user presses Tab once to reach the skip link and then presses Enter.
     then:
-    - The first focusable shell control is a localized skip link that moves keyboard focus to main content.
+    - The first Tab reaches the skip link and activating it focuses main.
 - id: ui.navigation-landmarks-5
   category: presentation
   topic: navigation-landmarks
@@ -1471,8 +1465,7 @@ requirements:
     when: The user selects light, dark, and system in sequence; while system is selected, the emulated operating-system
       scheme changes from dark to light.
     then:
-    - Selecting light, dark, or system updates the displayed theme and saved preference. While system is selected,
-      a subsequent OS color-scheme change updates the displayed theme.
+    - Only system mode tracks subsequent OS changes.
 - id: ui.theme-no-js
   category: presentation
   topic: shell-layout
@@ -1483,7 +1476,7 @@ requirements:
     when: The browser loads the anonymous home document and reads main-content visibility and the root computed
       color scheme.
     then:
-    - With JavaScript disabled, the page remains readable and its CSS follows the operating-system color scheme.
+    - CSS follows the OS theme without scripts.
 - id: ui.footer-navigation-landmark
   category: presentation
   topic: navigation-landmarks

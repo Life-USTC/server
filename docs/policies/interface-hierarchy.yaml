@@ -956,7 +956,6 @@ topics:
   - calendar.feed-refresh-visible
   - calendar.feed-auth-before-cache
   - ical.committed-write-rebuilds
-  - admin.prometheus-gauge-cache
   - openapi.openapi-document-cache
 - id: committed-mutation-results
   title: Successful mutation results and committed owner state

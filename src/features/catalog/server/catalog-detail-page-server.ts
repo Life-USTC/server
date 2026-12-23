@@ -1,6 +1,5 @@
 import { redirect } from "@sveltejs/kit";
 import {
-  type CatalogDetailTab,
   isCatalogDetailTab,
   resolveCatalogDetailTabQueryRedirect,
 } from "@/features/catalog/lib/catalog-detail-tab";
@@ -30,9 +29,6 @@ import {
   getTeacherDetailCopy,
 } from "./catalog-detail-copy";
 import { parseSectionHistoryPage } from "./catalog-section-history-pagination";
-
-export type CourseDetailRouteSection = CatalogDetailTab;
-export type TeacherDetailRouteSection = CatalogDetailTab;
 
 type CourseDetailPageInput = {
   locals: App.Locals;

@@ -86,12 +86,3 @@ export function canManageSectionHomework(
     Boolean(homework && homework.createdById === viewer.userId)
   );
 }
-
-export function sectionHomeworkStatus(
-  homework: SectionHomework,
-  homeworkCopy: SectionDetailCopy["homeworks"],
-) {
-  return homework.completion
-    ? homeworkCopy.completedLabel
-    : homeworkCopy.pendingLabel;
-}
