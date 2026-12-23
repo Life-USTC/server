@@ -1,4 +1,9 @@
 import { createHmac } from "node:crypto";
+import {
+  hasExplicitMcpToolScopes,
+  isMcpWriteTool,
+  isPublicMcpTool,
+} from "@/lib/mcp/tool-scopes";
 
 // Shanghai month is included in a domain separate from the retired D1 key.
 // Use the observation time even if a streamed response finishes next month.
@@ -20,19 +25,76 @@ export function accountReachPoint(
   };
 }
 
-// A single point prevents a missing or sampled refresh from mixing counts
-// from different snapshots. Only the eight aggregate measures may leave SQL.
-export function favoriteSnapshotPoint(
-  rows: readonly { kind: string; items: bigint; owners: bigint }[],
+export type ToolExecutionOutcome =
+  | "success"
+  | "tool_error"
+  | "handler_error"
+  | "invalid_output";
+
+export function mcpToolPoint(
+  name: string,
+  outcome: ToolExecutionOutcome,
+  durationMs: number,
 ) {
-  const doubles = ["all", "section", "event", "organizer"].flatMap((kind) => {
-    const row = rows.find((item) => item.kind === kind);
+  // Accept only registry names, never an untrusted tools/call parameter.
+  if (!hasExplicitMcpToolScopes(name)) return;
+  const access =
+    name === "graphql_operation_run"
+      ? "graphql"
+      : isPublicMcpTool(name)
+        ? "public_read"
+        : isMcpWriteTool(name)
+          ? "write"
+          : "authorized_read";
+  return {
+    indexes: [`tool:${name}`],
+    blobs: ["mcp_tool_v1", name, access, outcome],
+    doubles: [durationMs],
+  };
+}
+
+export type FavoriteUsageRow = {
+  kind: string;
+  items: bigint;
+  owners: bigint;
+  targets: bigint;
+  courses: bigint;
+};
+
+// Retain the positions of the three original collections. A v2 point carries
+// every kind from the same SQL statement, even if other snapshots are sampled.
+const favoriteKinds = [
+  "section",
+  "event",
+  "organizer",
+  "course",
+  "teacher",
+  "publication",
+  "room",
+] as const;
+
+export function favoriteSnapshotPoint(rows: readonly FavoriteUsageRow[]) {
+  const byKind = new Map(rows.map((row) => [row.kind, row]));
+  function requireRow(kind: string) {
+    const row = byKind.get(kind);
     if (!row) throw new Error("Incomplete favorite snapshot");
-    return [Number(row.items), Number(row.owners)];
-  });
+    return row;
+  }
+  const all = requireRow("all");
+  const kinds = favoriteKinds.map(requireRow);
+  const totals = [all, ...kinds].flatMap((row) => [
+    Number(row.items),
+    Number(row.owners),
+  ]);
+  // The binding allows 20 doubles. Store the seven target counts as decimal
+  // strings so a dropped second point cannot mix data from separate refreshes.
   return {
     indexes: ["favorite-snapshot"],
-    blobs: ["favorite_snapshot_v1"],
-    doubles,
+    blobs: ["favorite_snapshot_v2", ...kinds.map((row) => String(row.targets))],
+    doubles: [
+      ...totals,
+      Number(requireRow("section").courses),
+      Number(all.courses),
+    ],
   };
 }

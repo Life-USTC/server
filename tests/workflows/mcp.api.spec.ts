@@ -27,6 +27,37 @@ for (const mode of ["legacy", "auto"] as const) {
       await test.step("load the full tool directory within its size budget", async () => {
         const listing = await client.listTools();
         expect(listing.nextCursor).toBeUndefined();
+        const { mcpToolPoint } = await import("@/lib/metrics/usage-points");
+        for (const { name } of listing.tools) {
+          const point = mcpToolPoint(name, "success", 14);
+          expect(point).toEqual({
+            indexes: [`tool:${name}`],
+            blobs: [
+              "mcp_tool_v1",
+              name,
+              expect.stringMatching(
+                /^(public_read|authorized_read|write|graphql)$/,
+              ),
+              "success",
+            ],
+            doubles: [14],
+          });
+        }
+        for (const [name, access] of [
+          ["catalog_course_get", "public_read"],
+          ["workspace_snapshot_get", "authorized_read"],
+          ["workspace_subscription_add", "write"],
+          ["graphql_operation_run", "graphql"],
+        ])
+          expect(mcpToolPoint(name, "tool_error", 0)?.blobs).toEqual([
+            "mcp_tool_v1",
+            name,
+            access,
+            "tool_error",
+          ]);
+        expect(
+          mcpToolPoint("catalog_unknown", "handler_error", 1),
+        ).toBeUndefined();
         expect(listing.tools.map((tool) => tool.name)).toContain(
           "workspace_snapshot_get",
         );

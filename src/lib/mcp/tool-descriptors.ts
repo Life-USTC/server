@@ -6,6 +6,9 @@ import type {
 import { z } from "zod";
 import { runCloudflareTraceSpan } from "@/lib/adapters/cloudflare-runtime";
 import { isRecord } from "@/lib/is-record";
+import { elapsedMs, monotonicNowMs } from "@/lib/log/observability-clock";
+import { writeMcpToolAnalytics } from "@/lib/metrics/analytics-engine";
+import type { ToolExecutionOutcome } from "@/lib/metrics/usage-points";
 import { PUBLIC_REST_SCOPES } from "@/lib/oauth/scope-registry";
 import { campusTimeHint, mcpTimeOutput } from "./campus-time-output";
 import { observeMcpFeature } from "./feature-observability";
@@ -173,6 +176,8 @@ export function installMcpToolDescriptorDefaults(server: McpServer) {
         "mcp.tool",
         { "gen_ai.tool.name": name },
         async (span) => {
+          const started = monotonicNowMs();
+          let outcome: ToolExecutionOutcome = "handler_error";
           try {
             return await observeMcpFeature(
               name,
@@ -217,10 +222,7 @@ export function installMcpToolDescriptorDefaults(server: McpServer) {
                       }
                     : payload;
                 validatingOutput = false;
-                span?.setAttribute(
-                  "mcp.tool.outcome",
-                  payload.success ? "success" : "tool_error",
-                );
+                outcome = payload.success ? "success" : "tool_error";
                 return {
                   ...(payload.success ? {} : { isError: true }),
                   structuredContent,
@@ -232,11 +234,11 @@ export function installMcpToolDescriptorDefaults(server: McpServer) {
               () => validatingOutput,
             );
           } catch (error) {
-            span?.setAttribute(
-              "mcp.tool.outcome",
-              validatingOutput ? "invalid_output" : "handler_error",
-            );
+            outcome = validatingOutput ? "invalid_output" : "handler_error";
             throw error;
+          } finally {
+            span?.setAttribute("mcp.tool.outcome", outcome);
+            writeMcpToolAnalytics(name, outcome, elapsedMs(started));
           }
         },
       );

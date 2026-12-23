@@ -498,6 +498,17 @@ test("a retracted article immediately leaves bookmark results and can still be r
     const [{ publicationId }] = (await ingested.json()).results;
     const target = `${listing}/publication/${publicationId}`;
     await expect(await request.put(target)).toBeOK();
+    const publicationCount = async () =>
+      (
+        await db.query(
+          "SELECT items, owners, targets FROM public.favorite_object_usage() WHERE kind='publication'",
+        )
+      ).rows[0];
+    expect(await publicationCount()).toEqual({
+      items: "1",
+      owners: "1",
+      targets: "1",
+    });
     const directoryState = async () => {
       const response = await request.post("/_internal/saved-items/states", {
         data: [{ type: "publication", id: publicationId }],
@@ -554,7 +565,18 @@ test("a retracted article immediately leaves bookmark results and can still be r
     expect((await (await request.get(target)).json()).saved).toBe(false);
     expect(await directoryState()).toEqual([{ ...article, saved: false }]);
     expect((await request.put(target)).status()).toBe(404);
+    // Visibility changes do not remove the stored relationship.
+    expect(await publicationCount()).toEqual({
+      items: "1",
+      owners: "1",
+      targets: "1",
+    });
     await expect(await request.delete(target)).toBeOK();
+    expect(await publicationCount()).toEqual({
+      items: "0",
+      owners: "0",
+      targets: "0",
+    });
   } finally {
     await db.query(
       'DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN (SELECT id FROM "Publication" WHERE "sourceId"=$1)',
