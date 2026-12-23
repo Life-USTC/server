@@ -159,185 +159,173 @@ export class CampusRenderer {
     this.token = 0;
     this.targets = [];
     this.overlay = null;
+    this.parts = [];
+    this.world = new Group();
+    this.scene.add(this.world);
     this.focusId = "";
     canvas.addEventListener("webglcontextlost", (e) => {
       e.preventDefault();
       onLost();
     });
   }
-  async load(sites, bytes) {
-    if (this.loading) return this.loading;
-    this.loading = Promise.all(
-      sites.map(async (site) => {
-        const b = bytes(site.id);
-        const { scene } = await this.loader.parseAsync(
-          b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength),
-          "",
-        );
-        const [x, y] = site.origin;
-        const features = new Map(site.features.map((f) => [f.id, f]));
-        const remove = [];
-        scene.traverse((m) => {
-          if (!m.isMesh) return;
-          const f = features.get(m.userData.osm);
-          if (f?.skin || f?.model || f?.court || f?.terrace) {
-            remove.push(m);
-            return;
-          }
-          if (f?.h && m.userData.displayHeight)
-            m.scale.y *= (f.h + 0.35) / (m.userData.displayHeight + 0.35);
-          m.receiveShadow = true;
-          if (["building", "landmark"].includes(m.userData.role)) {
-            m.castShadow = true;
-            Object.assign(m.userData, {
-              fid: m.userData.osm,
-              baseMaterial: m.material,
-            });
-            this.targets.push(m);
-          }
+  async loadSite(site, bytes) {
+    const b = await bytes(site.id);
+    const { scene } = await this.loader.parseAsync(
+      b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength),
+      "",
+    );
+    const [x, y] = site.origin;
+    const features = new Map(site.features.map((f) => [f.id, f]));
+    const remove = [];
+    scene.traverse((m) => {
+      if (!m.isMesh) return;
+      const f = features.get(m.userData.osm);
+      if (f?.skin || f?.model || f?.court || f?.terrace) {
+        remove.push(m);
+        return;
+      }
+      if (f?.h && m.userData.displayHeight)
+        m.scale.y *= (f.h + 0.35) / (m.userData.displayHeight + 0.35);
+      m.receiveShadow = true;
+      if (["building", "landmark"].includes(m.userData.role)) {
+        m.castShadow = true;
+        Object.assign(m.userData, {
+          fid: m.userData.osm,
+          baseMaterial: m.material,
         });
-        for (const m of remove) m.removeFromParent();
-        const finishes = new Map();
-        function volume(f, poly, base, top, color) {
-          if (!finishes.has(color))
-            finishes.set(color, new MeshStandardMaterial({ color }));
-          const m = guessMesh(
-            { poly, h: top, baseHeight: base },
-            finishes.get(color),
-          );
-          m.position.set(-x, base, y);
-          m.castShadow = true;
-          m.receiveShadow = true;
-          Object.assign(m.userData, { fid: f.id, baseMaterial: m.material });
-          scene.add(m);
-          return m;
-        }
-        for (const f of site.features) {
-          if (f.skin) {
-            for (const [base, top, wall, ring, cap] of f.volumes || [
-              [0.3, f.h + 0.3, f.skin],
-            ]) {
-              const poly = ring
-                ? [[ring.map(([u, v]) => [x + u, y + v])]]
-                : f.poly;
-              const cornice = Math.min(0.55, (top - base) * 0.2);
-              this.targets.push(volume(f, poly, base, top - cornice, wall));
-              this.targets.push(
-                volume(f, poly, top - cornice, top, cap || 0xe4e2db),
-              );
-            }
-          } else if (
-            f.localMesh ||
-            f.court ||
-            f.terrace ||
-            f.baseHeight != null
-          ) {
-            const base = f.baseHeight ?? 0.3;
-            this.targets.push(
-              volume(
-                f,
-                f.poly,
-                base,
-                base + f.h - (f.baseHeight ?? 0),
-                f.terrace
-                  ? 0xa7c28f
-                  : f.baseHeight != null
-                    ? 0x76aaa3
-                    : 0xece4d9,
-              ),
-            );
-          }
-        }
-        // Keep individual meshes for picking, but submit static geometry once per material.
-        scene.updateMatrixWorld(true);
-        const batches = new Map();
-        scene.traverse((m) => {
-          if (
-            features.get(m.userData.fid)?.hasPlan ||
-            !m.isMesh ||
-            m.isSkinnedMesh ||
-            Array.isArray(m.material)
-          )
-            return;
-          const key = [
-            m.material.uuid,
-            m.castShadow,
-            !!m.geometry.index,
-            ...Object.keys(m.geometry.attributes),
-          ].join(":");
-          if (!batches.has(key)) batches.set(key, []);
-          batches.get(key).push(m);
-        });
-        const frame = new Group();
-        frame.add(scene);
-        for (const meshes of batches.values()) {
-          if (meshes.length < 2) continue;
-          const parts = meshes.map((m) =>
-            m.geometry.clone().applyMatrix4(m.matrixWorld),
-          );
-          const geometry = mergeGeometries(parts);
-          for (const part of parts) part.dispose();
-          if (!geometry) continue;
-          const batch = new Mesh(geometry, meshes[0].material);
-          batch.castShadow = meshes[0].castShadow;
-          batch.receiveShadow = true;
-          frame.add(batch);
-          for (const m of meshes) {
-            m.visible = false;
-            m.userData.batched = true;
-          }
-        }
-        scene.position.set(x, 0, -y);
-        scene.updateMatrixWorld(true);
-        for (const m of frame.children)
-          if (m !== scene) m.position.copy(scene.position);
-        scene.traverse((m) => {
-          m.matrixAutoUpdate = false;
-          m.matrixWorldAutoUpdate = false;
-        });
-        const buildings = site.features.filter(
-          (f) =>
-            f.kind === "building" &&
-            f.how !== "landmark" &&
-            !f.model &&
-            !f.volumes,
-        );
-        const roofs = groupLines(buildings, (f) => f.h + 0.44, 0x4a6f68, 0.41);
-        const edge = groupLines([{ poly: site.border }], 0.11, 0x437f71, 0.85);
-        frame.add(roofs, edge);
-        // Only show subdivisions when an actual storey count or a teaching plan exists.
-        const guesses = new Group(),
-          mat = new MeshStandardMaterial({
-            color: 0xe7c998,
-            roughness: 1,
-            transparent: true,
-            opacity: 0.8,
-          });
-        for (const f of site.features.filter((f) => f.kind === "candidate")) {
-          const m = guessMesh(f, mat);
-          Object.assign(m.userData, {
-            baseMaterial: mat,
-            fid: f.id,
-            candidate: true,
-          });
-          guesses.add(m);
-          this.targets.push(m);
-        }
-        frame.add(guesses);
-        guesses.visible = false;
-        const { group, detail } = structures(site);
-        frame.add(group);
-        return { frame, scene, site, roofs, edge, guesses, group, detail };
-      }),
-    ).then((parts) => {
-      this.parts = parts;
-      this.world = new Group();
-      for (const group of parts) this.world.add(group.frame);
-      this.scene.add(this.world);
-      this.id = "all";
-      this.r.shadowMap.needsUpdate = true;
+        this.targets.push(m);
+      }
     });
-    return this.loading;
+    for (const m of remove) m.removeFromParent();
+    const finishes = new Map();
+    function volume(f, poly, base, top, color) {
+      if (!finishes.has(color))
+        finishes.set(color, new MeshStandardMaterial({ color }));
+      const m = guessMesh(
+        { poly, h: top, baseHeight: base },
+        finishes.get(color),
+      );
+      m.position.set(-x, base, y);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      Object.assign(m.userData, { fid: f.id, baseMaterial: m.material });
+      scene.add(m);
+      return m;
+    }
+    for (const f of site.features) {
+      if (f.skin) {
+        for (const [base, top, wall, ring, cap] of f.volumes || [
+          [0.3, f.h + 0.3, f.skin],
+        ]) {
+          const poly = ring ? [[ring.map(([u, v]) => [x + u, y + v])]] : f.poly;
+          const cornice = Math.min(0.55, (top - base) * 0.2);
+          this.targets.push(volume(f, poly, base, top - cornice, wall));
+          this.targets.push(
+            volume(f, poly, top - cornice, top, cap || 0xe4e2db),
+          );
+        }
+      } else if (f.localMesh || f.court || f.terrace || f.baseHeight != null) {
+        const base = f.baseHeight ?? 0.3;
+        this.targets.push(
+          volume(
+            f,
+            f.poly,
+            base,
+            base + f.h - (f.baseHeight ?? 0),
+            f.terrace ? 0xa7c28f : f.baseHeight != null ? 0x76aaa3 : 0xece4d9,
+          ),
+        );
+      }
+    }
+    // Keep individual meshes for picking, but submit static geometry once per material.
+    scene.updateMatrixWorld(true);
+    const batches = new Map();
+    scene.traverse((m) => {
+      if (
+        features.get(m.userData.fid)?.hasPlan ||
+        !m.isMesh ||
+        m.isSkinnedMesh ||
+        Array.isArray(m.material)
+      )
+        return;
+      const key = [
+        m.material.uuid,
+        m.castShadow,
+        !!m.geometry.index,
+        ...Object.keys(m.geometry.attributes),
+      ].join(":");
+      if (!batches.has(key)) batches.set(key, []);
+      batches.get(key).push(m);
+    });
+    const frame = new Group();
+    frame.add(scene);
+    for (const meshes of batches.values()) {
+      if (meshes.length < 2) continue;
+      const parts = meshes.map((m) =>
+        m.geometry.clone().applyMatrix4(m.matrixWorld),
+      );
+      const geometry = mergeGeometries(parts);
+      for (const part of parts) part.dispose();
+      if (!geometry) continue;
+      const batch = new Mesh(geometry, meshes[0].material);
+      batch.castShadow = meshes[0].castShadow;
+      batch.receiveShadow = true;
+      frame.add(batch);
+      for (const m of meshes) {
+        m.visible = false;
+        m.userData.batched = true;
+      }
+    }
+    scene.position.set(x, 0, -y);
+    scene.updateMatrixWorld(true);
+    for (const m of frame.children)
+      if (m !== scene) m.position.copy(scene.position);
+    scene.traverse((m) => {
+      m.matrixAutoUpdate = false;
+      m.matrixWorldAutoUpdate = false;
+    });
+    const buildings = site.features.filter(
+      (f) =>
+        f.kind === "building" && f.how !== "landmark" && !f.model && !f.volumes,
+    );
+    const roofs = groupLines(buildings, (f) => f.h + 0.44, 0x4a6f68, 0.41);
+    const edge = groupLines([{ poly: site.border }], 0.11, 0x437f71, 0.85);
+    frame.add(roofs, edge);
+    // Only show subdivisions when an actual storey count or a teaching plan exists.
+    const guesses = new Group(),
+      mat = new MeshStandardMaterial({
+        color: 0xe7c998,
+        roughness: 1,
+        transparent: true,
+        opacity: 0.8,
+      });
+    for (const f of site.features.filter((f) => f.kind === "candidate")) {
+      const m = guessMesh(f, mat);
+      Object.assign(m.userData, {
+        baseMaterial: mat,
+        fid: f.id,
+        candidate: true,
+      });
+      guesses.add(m);
+      this.targets.push(m);
+    }
+    frame.add(guesses);
+    guesses.visible = false;
+    const { group, detail } = structures(site);
+    frame.add(group);
+    this.parts.push({
+      frame,
+      scene,
+      site,
+      roofs,
+      edge,
+      guesses,
+      group,
+      detail,
+    });
+    this.world.add(frame);
+    this.focusId = "";
+    this.r.shadowMap.needsUpdate = true;
   }
   setShuttles(groups, locations) {
     const key = groups
