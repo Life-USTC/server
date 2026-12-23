@@ -1272,6 +1272,7 @@ model PublicationAnalysis {
   @@index([revisionId(sort: Desc)], map: "PublicationAnalysis_pending_embedding_idx", where: raw("\"embeddingVersion\" IS NULL"))
   @@index([topics], type: Gin)
   @@index([placeIds], type: Gin)
+  @@index([revisionId, topics], map: "PublicationAnalysis_topic_lookup_idx", where: raw("topics <> '{}'::text[]"))
 }
 
 /** Indexed registry for image URL hashes referenced by immutable revisions. */

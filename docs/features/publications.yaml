@@ -175,6 +175,31 @@ requirements:
     - Only folded groups with multiple members expose siblingCount, excluding the representative itself.
     - The detail includes all twenty-two other same-title/day siblings with source links and excludes
       itself and the different-day publication; singleton detail has an empty array.
+- id: publications.image-reference-probe-protocol
+  category: consistency
+  expectation:
+    kind: response_headers
+    value: sha256-v2
+    endpoints:
+    - operation: GET /api/publications/images/{hash}
+      header: X-Publication-Image-References
+      scope: image
+      statuses: [200, 304, 404]
+    - operation: GET /api/publications/objects/{kind}/{sha256}
+      when: kind is media
+      header: X-Publication-Media-Image-References
+      scope: media
+      statuses: [200, 206, 304, 404]
+    unmatched_status: 404
+    unmatched_cache_control: no-store
+    image_probe: trusted_writer_random_valid_hash
+    image_probe_fetches_origin: false
+  acceptance:
+    given: A trusted writer and anonymous readers have managed image and media references.
+    when: They read full and conditional matches, plus valid unmatched digests from both endpoints.
+    then:
+    - Each endpoint returns only its declared header with sha256-v2 on its listed statuses, including 206 for media.
+    - Random valid unmatched hashes return 404 with no-store; a trusted image-hash probe does not fetch an origin.
 - id: publications.public-object-read
   category: authorization
   rule: Object reads require a verified or linked object associated with the current non-tombstone revision
@@ -190,6 +215,12 @@ requirements:
     - Only verified or linked objects authorized by the current live public revision are readable.
     - Ineligible relationships, noncanonical keys, missing bytes, or mismatched storage metadata return
       404, including conditional requests.
+    - A media object for a raster image up to 10 MiB may store a one-hop reference to the managed
+      image of the same SHA-256. Validate its marker and the target's ETag, byte count, raster type
+      and actual SHA-256 before serving bytes or confirming a validator. The media URL still requires
+      its own current revision link and uses the ordinary media download and cache headers.
+    - Ingestion verifies an eligible reference against a pending media claim. A valid direct upload may
+      restore the original bytes at the media key.
 - id: publications.publication-markdown
   category: presentation
   rule: Detail loads a verified body_markdown object from R2 and returns bodyMarkdown or null, never substituting
@@ -481,8 +512,21 @@ requirements:
   rule: Successful image origin responses are archived in R2 with finite response cache lifetimes. Later
     authorized reads reuse the archive and provider ETag for conditional requests. An authorized URL
     may reference one direct archived raster up to 10 MiB in the same namespace if both original and
-    stored SHA-256 metadata and the target ETag match. Missing, chained or changed targets do not count
-    as archived. Each URL retains its own registry and visibility checks. Origin failures are
+    stored SHA-256 metadata and the target ETag match. Alternatively, the trusted writer can pin an
+    exact raster of up to 10 MiB at publications/images/sha256/{shard}/{digest} or
+    publications/media/sha256/{shard}/{digest}, where shard is the first two characters of the
+    lowercase SHA-256 digest. The marker uses application/vnd.life-ustc.image-reference, a 64-byte
+    ASCII digest body, and metadata target-kind (image or media), image-ref, target-etag (bare
+    lowercase single-part ETag), original-sha256, stored-sha256, stored-size (decimal byte count),
+    and stored-content-type (canonical raster MIME type). The three marker digests, the target's sha256
+    metadata, and the served bytes must match. The target's kind, ETag, size, and MIME type must also
+    match. Targets are retained as long as any URL reference needs them.
+    Each URL retains its own registry and visibility checks. Media references also require the
+    live public object authorization and revalidate with the Worker before a full or conditional
+    response. Missing, chained, changed or unauthorized targets do not count as archived.
+    An unavailable content-addressed target returns a public 404 and an archive prewarm 503,
+    preserving the pinned marker for repair without fetching a changed origin.
+    Origin failures are
     never stored in R2 or cached by clients. After an upstream 404 or 410, the same Worker
     isolate may defer automatic retries for up to 30 seconds. Every request still checks the current
     public reference and R2 first. Explicit reader retries, no-cache requests and authenticated
@@ -1089,6 +1133,8 @@ capabilities:
           published date (see reprint-folding), independent of the list fold parameter.
       - path: /api/publications/objects/{kind}/{sha256}
         method: GET
+        requirement_refs:
+        - publications.image-reference-probe-protocol
         notes:
         - The server derives and checks the R2 content-addressed key; clients cannot choose an arbitrary
           key.
@@ -1096,6 +1142,8 @@ capabilities:
           attachments support single byte ranges and strong If-Range validators.
       - path: /api/publications/images/{hash}
         method: GET
+        requirement_refs:
+        - publications.image-reference-probe-protocol
         notes:
         - Resolves only a hash linked to a current public news or notice revision from the ingestion imageSources
           map; there is no arbitrary URL proxy parameter.

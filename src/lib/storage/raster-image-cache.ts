@@ -92,9 +92,15 @@ export async function readCachedImage(
   resolveReference?: (
     object: CloudflareR2Object,
     read: (target: string) => Promise<CloudflareR2Object | null>,
-  ) => Promise<{ key: string; object: CloudflareR2Object } | null>,
+  ) => Promise<
+    | { key: string; object: CloudflareR2Object }
+    | { response: Response }
+    | { unavailableReference: true }
+    | null
+  >,
 ): Promise<
-  { response: Response } | { previousEtag?: string; tooLarge?: true }
+  | { response: Response }
+  | { previousEtag?: string; tooLarge?: true; unavailableReference?: true }
 > {
   let object = await readObjectWithRetry(
     bucket,
@@ -113,7 +119,8 @@ export async function readCachedImage(
       readObjectWithRetry(bucket, target),
     );
     if (resolved) {
-      await object.body?.cancel();
+      await object.body?.cancel().catch(() => undefined);
+      if (!("key" in resolved)) return resolved;
       key = resolved.key;
       object = resolved.object;
     }
