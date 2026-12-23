@@ -68,6 +68,9 @@ requirements:
     - The title match precedes 推免 or 推荐免试 for 2027. All words must match. The web list shows the included synonyms.
     - Only whole terms expand. More than six distinct terms, URLs or SQL patterns use the existing phrase behavior.
     - Source, organization and type constraints apply before grouping. Pages beyond the end keep the exact total.
+    - An archived site description hidden for its publisher cannot match a literal term or improve a
+      lexical score in news or global search. Titles, canonical URLs, longer summaries and the same
+      words from another publisher remain searchable. The public revision retains its original summary.
     - The next uncached read reflects committed edits or withdrawals. Literal results never wait for a vector index update.
 - id: publications.semantic-search
   category: behavior
@@ -207,8 +210,15 @@ requirements:
     when: Read the actual public detail and list routes over HTTP.
     then:
     - Detail retains bodyMarkdown and returns sanitized HTML with the inline image and plain-text caption in source order.
+    - A link containing only a registered image opens that same image on the platform if the destination
+      matches the exact source URL or differs only by UTF-8 percent encoding of non-ASCII path characters.
+      Compare queries, fragments and encoded ASCII verbatim. Separate image renditions and links with text
+      keep their original destinations.
     - Tables and formulas are rendered, and unavailable Markdown produces an empty renderedBodyHtml without using bodyText.
     - Clock ranges, seconds and ordinary colon text remain literal text in the rendered body.
+    - Publication prose with long runs of full-width alignment blanks can wrap within the reader.
+      Keep the original text and selection, link addresses, code, formulas, explicit multiline
+      verse, boxed Markdown directives, and tables. The shared Markdown preview keeps its own layout.
     - Keep paired dollar amounts readable when a fee, scholarship, donation, currency conversion or
       repeated price unit identifies a quotation. Display both dollar signs and wrap the description
       with its paragraph. Preserve emphasis, formulas, code, escapes, links and the stored Markdown.
@@ -219,6 +229,9 @@ requirements:
     - Bare HTTP and HTTPS addresses use literal underscores when the crawler escaped them. Keep Chinese
       sentence punctuation and following prose outside unambiguous addresses. Preserve explicit links,
       inline code, and the stored Markdown. Match the corrected address against verified downloads.
+    - A bare ASCII www host inside full-width parentheses keeps its inferred HTTP scheme.
+      Display the closing parenthesis and adjacent Chinese prose outside the link. Preserve explicit
+      links, destinations with paths or queries, Unicode hostnames, inline code and the stored Markdown.
     - Restore an escaped exclamation mark within an unambiguous bare HTTP or HTTPS path without a query or
       fragment. Use the corrected link text when checking the table against the archive for merged cells.
     - When a bare URL absorbs the start of an unescaped editor icon in the following prose, recover the
@@ -271,6 +284,9 @@ requirements:
     when: Open both detail pages in desktop and mobile browsers.
     then:
     - Body blocks preserve source order; image metadata and captions render as plain text without active HTML.
+    - A publication whose only body image is displayed as its cover shows that image once without an
+      empty-body message. A gallery retains its opening cover and remaining inline images. A genuinely
+      empty publication and a metadata-only WeChat publication retain their existing messages.
     - Wide tables scroll within the article on desktop and mobile. Empty synthetic headers are removed,
       bold heading rows become column headers when their cells do not span following rows, and schedule cells
       retain complete clock ranges. An inferred heading row with a rowspan stays with the rows it spans so that
@@ -282,6 +298,10 @@ requirements:
     - A verified wide text form with many merged cells and blank fields uses smaller cell spacing.
       In a verified four-column outline, narrow leading columns can hold blank rowspans and single-character
       group markers. Keep merged cells, headings and text, and retain keyboard scrolling when needed.
+    - In a verified six-column text table with a complete header and one group cell spanning the body,
+      the group label starts at the first data row. On phones, columns containing only short text take
+      less horizontal space. Keep long columns readable and preserve heading and cell order, spans,
+      and keyboard scrolling.
     - On phones, a regular text table with short values followed by a column of long descriptions gives
       more room to the descriptions. The reader can scroll the table to read every column. Preserve the
       desktop layout and the existing treatment of merged cells, images and links.
@@ -315,16 +335,26 @@ requirements:
       A legacy HTTP source page may use the article's canonical HTTPS origin on the same host and default ports.
       A link with other content, a different destination, or a mismatched type keeps its label. Preserve the
       original destination, link attributes and stored Markdown.
+    - A standalone plain 附件 link to a same-origin PDF shows the saved filename when it directly matches
+      a verified public PDF and the name comes from a readable file name or article title. Preserve rich or
+      authored labels, links in prose, links that match only through an alias, and the existing audio and
+      video labels. The stored Markdown is unchanged.
     - Bare file URLs and opaque filenames use the readable label. The detail header omits summaries that
       repeat the file list. The stored summary and Markdown remain unchanged.
+    - A standalone attachment line with the generic Attachment.rar label or a bold 附件.zip label beside
+      its local archive icon uses the resolved readable filename of a directly matched verified archive.
+      Preserve emphasis, the icon, titles, link destinations and stored Markdown. Keep authored labels,
+      numbered links and links within prose or tables.
     - In generated 《文件》 and （另附文件） links, use the readable name of the matching archived
       file when filename evidence is available. Otherwise, show the resolved file type when known.
       Number distinct unnamed downloads of the same type in the order their placeholders appear.
       Repeated links to the same file share a label. Preserve surrounding prose, authored labels
       and links without a matching public attachment. Keep the stored and served filenames.
     - Missing Markdown never falls back to bodyText, and rendering raises no page errors.
-    - Inline image failures preserve links, text and captions. Retrying re-requests only visible failed registered
-      images, once per deliberate action. Loaded, hidden and unregistered images do not trigger the retry notice.
+    - Inline image failures preserve text, captions, and links with text or a different destination. A link containing
+      only the failed registered image loses its link action and keyboard stop while its destination is that same image.
+      A successful retry restores the link. Retrying re-requests only visible failed registered images, once per
+      deliberate action. Loaded, hidden and unregistered images do not trigger the retry notice.
 - id: publications.attribution-label-filter
   category: presentation
   rule: Detail attribution omits crawler site/栏目 placeholders, bare punctuation, and URL-only values so
@@ -345,8 +375,8 @@ requirements:
       label as another. One category repeats the title and another identifies a topic.
     when: A reader filters, searches, groups reprints and opens both notices.
     then:
-    - The site label, including the NSRL publisher name on its own articles, and duplicate category disappear.
-      The complete sentence and distinct category remain.
+    - A site label from the NSRL or the School of Management disappears on that publisher's own articles.
+      Duplicate categories disappear. The complete sentence and distinct category remain.
     - A useful article lead may describe a link preview without repeating the first paragraph on the page.
       A standalone generic audio or video download for a verified attachment can precede that lead. The
       article keeps the download and its full lead, including when the repeated summary spans two paragraphs.
@@ -420,8 +450,10 @@ requirements:
       targets are never fetched and failures are not cached.
 - id: publications.image-response-validation
   category: validation
-  rule: Origin responses must be nonempty raster images of at most 10 MiB. Non-raster, empty, unsuccessful,
-    or oversized responses are rejected; streaming overflow cancels the body and cannot archive bytes.
+  rule: Worker origin fetches must return nonempty raster images of at most 10 MiB, including when the
+    origin does not provide a length. Larger publication images use authenticated byte uploads or the
+    standalone archiver. Non-raster, empty, unsuccessful, or oversized responses are rejected. Streaming
+    overflow cancels the body and cannot archive bytes.
     The detected raster signature determines the content type of the public response and new R2 object.
     Origin failures log a fixed reason and, for unsuccessful HTTP responses, the numeric upstream
     status. The production origin-failure event omits origin URLs, image hashes, headers, response bodies,
@@ -448,6 +480,12 @@ requirements:
     preserve a valid existing object. New JPEGs must include the main image's end marker. A verified
     upload may complete a truncated JPEG only when the existing bytes are an exact prefix ending
     before that marker and the stored object is unchanged.
+    Authenticated image byte uploads require Content-Length and a SHA-256 checksum and admit up to 64 MiB
+    inclusive. Direct R2 image objects up to 192 MiB inclusive qualify for archive classification and public
+    reads. Objects over this limit are unavailable and cannot be replaced by upload or origin refresh.
+    Above 10 MiB, one upload per Worker isolate streams to R2 and commits after all byte and framing checks
+    complete. Large archives without type verification metadata use a bounded signature read tied to the
+    same R2 ETag before public delivery.
     When the origin returns HTTP 429, the authenticated archive response
     reports at least 60 seconds in Retry-After and uses the origin's delay when it is longer.
     Archive errors include a fixed code when the upload fails raster validation or exceeds the byte limit,
@@ -478,6 +516,10 @@ requirements:
     - Given a partial JPEG containing a complete thumbnail, a matching full upload restores the main
       photo and changes the ETag. Different photos, truncated uploads, extra bytes appended to a
       complete photo and simultaneous uploads cannot replace a complete image.
+    - An authenticated upload of 64 MiB succeeds. Oversized uploads, failed checksums and incomplete uploads
+      leave the archive unchanged. A direct R2 image of 192 MiB is reported as archived and streams to the
+      public reader. An archived object one byte over that limit is unavailable and remains unchanged after
+      upload and origin-refresh attempts.
     - Later reads and conditional 304 use the archived bytes and ETag without fetching the origin again
       or advertising immutable caching.
 - id: publications.public-cache
@@ -507,6 +549,22 @@ requirements:
     - A download scoped to the first publication returns 404 after that publication drops the file,
       even if an unscoped URL remains readable through the second.
     - Once only hidden and historical links remain, both ordinary and conditional reads return 404 with no-store.
+- id: publications.audio-video-ranges
+  category: behavior
+  rule: A GET for a verified audio or video media object or attachment can stream one byte range
+    after the normal current-public-revision and object validation. Full and partial responses retain
+    the same safe content disposition and require browser revalidation. CDN storage remains disabled.
+  acceptance:
+    given: A public article links verified audio or video objects, including a named video attachment.
+    when: Read the published objects over HTTP with Range, If-Range and If-None-Match.
+    then:
+    - Closed, open-ended and suffix ranges return 206 with the exact requested bytes and range headers.
+    - Unsatisfiable single byte ranges return 416 with the total size. Unsupported, malformed and multiple
+      ranges use the ordinary response.
+    - A matching If-None-Match takes precedence and returns 304. If-Range requires the current strong
+      ETag when present. A stale or unsupported validator uses the ordinary response.
+    - Named video attachments keep their content disposition and publication-scoped authorization.
+      Withdrawn and unverified objects return 404 without exposing their range or validator.
 - id: publications.object-content-disposition
   category: privacy
   rule: Verified image/audio/video media objects may render inline. Other objects download with a generated
@@ -532,8 +590,14 @@ requirements:
     - A stored name that repeats a program upload code can use the full application title from its
       links. Preserve language qualifiers and keep distinct authored filenames, meaningful abbreviations,
       and ordinary captions without a document title.
+    - A PDF with a generated or missing filename can use the Chinese annual report title when its romanized
+      upload name carries the same report year and all link labels and titles agree. Keep the stated edition,
+      verified extension, original link text and distinct authored filenames.
     - A generic 视频 link keeps its visible text. When the video has no descriptive name, use the
       article title for the download and distinguish multiple recordings in the same article.
+    - A verified MP4 whose only name and caption are a generated WeChat video timestamp uses the
+      readable article title for the download and the timestamp link. Preserve existing descriptive
+      names, other captions, player labels and stored Markdown.
     - A generic 音频 link to an MP3 recording keeps its visible text. When the recording has no descriptive
       filename or label, use the article title for the download. Preserve authored filenames and descriptive
       audio labels.
@@ -541,6 +605,9 @@ requirements:
       A direct download gets the same number before and after the detail reader checks Office formats.
     - A title used as a fallback filename omits zero-width spaces before sanitization. The displayed title
       is unchanged. Bidirectional control characters still disqualify a label.
+    - An archived download may use up to 180 UTF-8 bytes of its sanitized fallback title, before numbering
+      and the verified extension. Keep titles that fit. Shorten longer titles at a character boundary and
+      prefer leaving the final Latin word whole. Recheck the shortened stem for unsafe names.
     - A WPS export can use the Word extension when its compound directory points to a verified Word
       header within the probe. The source suffix or a stream name alone cannot select the extension.
     - Detail checks at most the first 8 KiB of each ambiguous legacy Office file, with up to six
@@ -548,9 +615,13 @@ requirements:
       An unavailable probe leaves the article readable and does not prevent other files from being checked.
       Downloads always check ambiguous formats independently.
     - Known Office and MP4 formats keep usable extensions. Conflicting or insufficient evidence preserves the default.
+    - When a verified download recorded as PDF already resolves to MP4, a plain .pdf link label with the
+      same filename stem follows the .mp4 filename. Preserve mismatched labels, rich captions and unmatched links.
     - Both application/vnd.rar and application/x-rar-compressed yield a single .rar extension.
-      A .rar label on another type cannot select the download extension. The body can omit the
-      /userfiles/files/ upload directory when the remaining label exactly matches the saved name.
+      A .rar label on another type cannot select the download extension.
+    - A verified attachment whose entire label is a legacy /userfiles/files/ path can display its saved
+      filename when the basename matches. Accept padding before the extension and use the verified
+      Word-family extension for a matching stem. Preserve emphasis, authored captions and other links.
     - Returned bytes equal the verified stored fixture.
 - id: publications.read-transport-boundary
   category: behavior
@@ -709,8 +780,10 @@ requirements:
   rule: The server generates content-addressed object keys from registered manifests. Metadata may arrive
     before bytes. Planning permits only claims belonging to the accepted caller batch and distinguishes
     already verified objects from objects requiring upload. An authenticated Worker PUT verifies the declared
-    size, content type and SHA-256 before linking the uploaded object; there is no separate completion
-    endpoint. Object planning reads only the requested owned manifests and does not reload the stored batch receipt.
+    size, content type and SHA-256 before linking the uploaded object. Larger assets and media use
+    sequential verified chunks at the same upload URL. The final chunk completes the upload after
+    the verified full object is assembled in R2. Object planning reads the requested owned manifests
+    without reloading the stored batch receipt.
   acceptance:
     given: A real registered batch and local workerd R2 bucket with pending content-addressed manifests.
     when: Plan and PUT actual fixture bytes through production routes, including foreign-batch claims,
@@ -718,7 +791,14 @@ requirements:
     then:
     - Keys are server-derived; absent bytes require upload and claims from another batch are rejected.
     - Wrong sizes or hashes never link the object. Correct bytes persist with canonical metadata and status
-      linked; a repeated plan returns already_present.
+      linked. A repeated plan returns already_present.
+    - A large object is unavailable to readers while staged. Matching chunk retries return their own
+      acknowledgment, and concurrent valid final requests can both confirm the same linked object.
+    - A whole-object checksum mismatch discards that staged transfer and lets the client start again
+      at byte zero on the same batch claim. If rotating the temporary session fails, the response is
+      retryable until the reset can be confirmed.
+    - If a previously staged part disappears or an in-flight upload observes a changed session,
+      the client can retry the same batch. A matching verified final object can still confirm a replay.
 - id: publications.unchanged-objects
   category: consistency
   rule: An unchanged item still re-registers its object claims against the current batch so a redelivery
@@ -853,14 +933,15 @@ requirements:
       No report body replaces the original and the suggestion stays out of the public API.
 - id: publications.object-size-limit
   category: validation
-  rule: Each object manifest declares at most 32 MiB of object bytes. The bound is inclusive and is separate
-    from the ingestion JSON body limit.
+  rule: The inclusive object manifest limit is 2,147,483,647 bytes for asset and media and 32 MiB for body_html,
+    body_markdown and raw_page. These bounds are separate from the ingestion JSON body limit.
   acceptance:
-    given: An otherwise valid ingestion item has an object manifest.
-    when: The actual request schema parses a 32 MiB object size and one byte more.
+    given: Otherwise valid ingestion items with manifests for each object kind.
+    when: The batch route receives each kind's maximum object size and one byte more.
     then:
-    - Exactly 32 MiB is accepted.
-    - 32 MiB plus one byte is rejected.
+    - Exactly 2,147,483,647 bytes is accepted for asset and media.
+    - Exactly 32 MiB is accepted for body_html, body_markdown and raw_page.
+    - One byte above the limit for the kind is rejected.
 - id: publications.revision-object-count
   category: validation
   rule: A single revision accepts up to 200 object manifests including its bodies and attachments.
@@ -998,7 +1079,8 @@ capabilities:
         notes:
         - The server derives and checks the R2 content-addressed key; clients cannot choose an arbitrary
           key.
-        - Responses use ETag/immutable cache headers and safe content disposition.
+        - Responses use ETag revalidation and safe content disposition. Audio and video media and
+          attachments support single byte ranges and strong If-Range validators.
       - path: /api/publications/images/{hash}
         method: GET
         notes:
@@ -1112,9 +1194,21 @@ capabilities:
       - path: /api/ingestion/publications/objects/{batchId}/{kind}/{sha256}
         method: PUT
         notes:
-        - The server resolves the key from the registered manifest, streams the body through the Worker
-          R2 binding, and supplies the manifest SHA-256 to R2 for upload-time verification before linking
-          it.
+        - The server resolves the key from the registered manifest. Use the single PUT with
+          Content-Length and the canonical Content-Type for objects through 32 MiB.
+        - For assets and media above 32 MiB, send ordered 16 MiB PUT parts to the same authenticated
+          uploadUrl with the canonical Content-Type, each part's Content-Length, a
+          `Content-Range` of `bytes START-END/TOTAL`, and the lowercase hex part digest in
+          X-Publication-Chunk-Sha256. The last part can be shorter.
+        - A nonfinal success returns batchId, kind, sha256 of the entire object, status partial and
+          nextOffset equal to the submitted range's inclusive end plus one. The final success returns
+          batchId, kind, sha256 and status linked after full size and SHA-256 verification.
+        - Repeat a part with the same range and bytes after an interrupted response. A matching retry
+          retains its acknowledgment after completion. If the whole-object digest fails, restart
+          that transfer from zero.
+        - The Worker deletes temporary chunks after linking or rejecting a complete transfer. Configure
+          a seven-day R2 expiration scoped to publication-upload-chunks/v1/ to remove abandoned
+          chunks and session markers. Canonical publication objects use a different prefix.
       - path: /api/ingestion/publications/images
         method: GET
         notes:

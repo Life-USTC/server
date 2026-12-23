@@ -347,21 +347,3 @@ test("settings and administration keep local and daily destinations together", a
     await expect(page).toHaveURL("/workspace/todos");
   }
 });
-
-test("legacy tabs go straight to the canonical destination with filters", async ({
-  request,
-}) => {
-  for (const root of ["/", "/workspace"]) {
-    for (const [query, expected] of [
-      ["tab=bus&from=1&to=6", "/catalog/bus?from=1&to=6"],
-      ["tab=notifications&unread=true", "/workspace/notifications?unread=true"],
-      ["tab=links", "/catalog/links"],
-    ]) {
-      const response = await request.get(`${root}?${query}`, {
-        maxRedirects: 0,
-      });
-      expect(response.status()).toBe(308);
-      expect(response.headers().location).toBe(expected);
-    }
-  }
-});

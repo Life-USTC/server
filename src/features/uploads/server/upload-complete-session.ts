@@ -2,11 +2,11 @@
 import { uploadConfig } from "@/features/uploads/lib/upload-config";
 import {
   readUploadUsedBytes,
-  runOwnedUploadSerializableTransaction,
   UploadError,
 } from "@/features/uploads/server/upload-quota";
 import { UploadPendingPhase } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
+import { runUserSerializableTransaction } from "@/lib/db/serializable-transaction";
 import {
   claimUploadCompletionLease,
   releaseUploadCompletionLease,
@@ -72,7 +72,7 @@ async function completeUploadSession(
   try {
     const uploadedObject = await validateUploadedObject(input);
 
-    const reservation = await runOwnedUploadSerializableTransaction(
+    const reservation = await runUserSerializableTransaction(
       userId,
       async (tx): Promise<UploadCompletionResult> => {
         const completed = await findExistingUploadUsagePayload(
@@ -145,7 +145,6 @@ async function completeUploadSession(
           payload: uploadUsagePayload(upload, usedBytes + uploadedObject.size),
         };
       },
-      "Failed to finalize upload quota",
     );
 
     if (!reservation.ok) {

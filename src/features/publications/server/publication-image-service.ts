@@ -1,12 +1,17 @@
+import { Prisma } from "@/generated/prisma/client";
 import { publicationArchiveImages } from "@/generated/prisma/sql/publicationArchiveImages";
 import { prisma } from "@/lib/db/prisma";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
+import { prismaStatement } from "@/lib/db/typed-statement";
 import { logAppEvent } from "@/lib/log/app-logger";
 import {
   getCloudflareR2PublicationsBucket,
   runCloudflareTraceSpan,
 } from "@/lib/ports/runtime";
-import { imageContentTypeFromPath } from "@/lib/storage/raster-content-type";
+import {
+  imageContentTypeFromPath,
+  normalizeRasterContentType,
+} from "@/lib/storage/raster-content-type";
 import {
   archivedImageType,
   imageResponseHeaders,
@@ -15,15 +20,22 @@ import {
 } from "@/lib/storage/raster-image-cache";
 import {
   type ImageReadFailure,
+  RASTER_IMAGE_MAX_BYTES,
   readRasterImage,
   withImageDeadline,
 } from "@/lib/storage/read-raster-image";
 import { publicationTextHash } from "./publication-ingestion-keys";
 import { publicationJpegEnd } from "./publication-jpeg";
+import {
+  archiveLargePublicationImage,
+  type PublicationImageUpload,
+} from "./publication-large-image";
+import { publicPublicationWhereSql } from "./publication-public-visibility";
 
 const PUBLICATION_IMAGE_ORIGIN = "ustc.edu.cn";
 const PUBLICATION_IMAGE_R2_PREFIX = "publications/images/url-sha256/";
 const PUBLICATION_IMAGE_MAX_REDIRECTS = 5;
+export const PUBLICATION_IMAGE_R2_MAX_BYTES = 192 * 1024 * 1024;
 
 // Keep only a retry deadline per URL hash, never a response or an in-flight
 // request. Each isolate can forget deadlines independently.
@@ -50,7 +62,7 @@ export const PUBLICATION_IMAGE_CACHE_HEADERS = {
     "public, max-age=86400, stale-while-revalidate=604800, no-transform",
 } as const;
 
-export { RASTER_IMAGE_MAX_BYTES as PUBLICATION_IMAGE_MAX_BYTES } from "@/lib/storage/read-raster-image";
+export { PUBLICATION_IMAGE_MAX_BYTES } from "./publication-large-image";
 
 type PublicationImageSourceOwner = {
   originalUrl: string;
@@ -183,24 +195,17 @@ export function parsePublicationImageOrigin(
 
 async function findImageSource(hash: string) {
   const sources = await withRuntimeDatabaseAdapter("app", async (adapter) => {
-    const result = await adapter.queryRaw({
-      sql: `
+    const query = Prisma.sql`
         SELECT image.url, source."allowedHosts", source."blockedHosts"
         FROM "PublicationImageSource" image
         JOIN "PublicationRevisionImageSource" ref ON ref."imageSourceId" = image.id
-        JOIN "PublicationRevision" revision ON revision.id = ref."revisionId"
-        JOIN "Publication" publication ON publication.id = revision."publicationId"
-          AND publication."currentRevisionId" = revision.id
-        JOIN "PublicationSource" source ON source.id = publication."sourceId"
-        WHERE image.id = $1
-          AND NOT revision."isTombstone"
-          AND publication."deletedAt" IS NULL
-          AND revision."publicationType" IN ('news', 'notice')
-          AND publication."publicationType" IN ('news', 'notice')
-      `,
-      args: [hash],
-      argTypes: [{ scalarType: "string", arity: "scalar" }],
-    });
+        JOIN "PublicationRevision" cr ON cr.id = ref."revisionId"
+        JOIN "Publication" p ON p.id = cr."publicationId"
+          AND p."currentRevisionId" = cr.id
+        JOIN "PublicationSource" source ON source.id = p."sourceId"
+        WHERE image.id = ${hash} AND ${publicPublicationWhereSql()}
+      `;
+    const result = await adapter.queryRaw(prismaStatement(query));
     return result.rows as [string, string[], string[]][];
   });
   const source = sources[0];
@@ -428,6 +433,7 @@ export async function listPublicationImagesForArchive(
               covered
                 ? (listedObjects.get(key) ?? null)
                 : await bucket.head(key),
+              PUBLICATION_IMAGE_R2_MAX_BYTES,
             ),
           ),
         };
@@ -470,12 +476,7 @@ async function matchesArchivedPrefix(
 
 export async function archivePublicationImage(
   hash: string,
-  upload?: {
-    request: Request;
-    sha256: string;
-    size: number;
-    contentType: string;
-  },
+  upload?: PublicationImageUpload,
   expectedHost?: string,
 ) {
   const owner = await findImageSource(hash);
@@ -500,20 +501,49 @@ export async function archivePublicationImage(
   const bucket = requirePublicationsBucket();
   const key = publicationImageR2Key(hash);
   const previous = await bucket.head(key);
-  const archivedType = archivedImageType(previous);
+  if (previous && previous.size > PUBLICATION_IMAGE_R2_MAX_BYTES) {
+    await upload?.request.body?.cancel().catch(() => undefined);
+    throw new PublicationImageOriginError(
+      "response_too_large",
+      "Stored publication image exceeds the archive limit",
+    );
+  }
+  const archivedType = archivedImageType(
+    previous,
+    PUBLICATION_IMAGE_R2_MAX_BYTES,
+  );
   // Only a larger authenticated upload can finish an existing JPEG. Never
   // refresh an archive just because the origin now serves different bytes.
-  if (
+  const alreadyArchived =
     archivedType &&
     (!upload ||
       archivedType !== "image/jpeg" ||
       !previous?.etag ||
       upload.size <= previous.size ||
-      previous.size < 3)
-  ) {
-    await upload?.request.body?.cancel().catch(() => undefined);
-    return "already_archived";
+      previous.size < 3);
+
+  if (upload && upload.size > RASTER_IMAGE_MAX_BYTES) {
+    const status = await archiveLargePublicationImage(
+      bucket,
+      key,
+      upload,
+      previous,
+      alreadyArchived
+        ? "keep"
+        : archivedType === "image/jpeg"
+          ? "repair-jpeg"
+          : "store",
+    );
+    if (status === "unavailable") {
+      throw new PublicationImageStorageUnavailableError(
+        "Large publication image upload unavailable",
+      );
+    }
+    return status;
   }
+  if (alreadyArchived) return "already_archived";
+  if (upload && !normalizeRasterContentType(upload.contentType))
+    return "invalid_image";
 
   let image: { bytes: Uint8Array<ArrayBuffer>; contentType: string };
   if (upload) {
@@ -601,7 +631,9 @@ export async function getPublicationImageResponse(input: {
     input.request,
     PUBLICATION_IMAGE_CACHE_HEADERS,
     input.defer,
+    PUBLICATION_IMAGE_R2_MAX_BYTES,
   );
+  if ("tooLarge" in cached) return null;
   if ("response" in cached) {
     originRetryAt.delete(input.hash);
     return cached.response;

@@ -123,11 +123,15 @@ export async function putPublicationObjectRoute(
     const result = await uploadPublicationObject({
       body: request.body,
       contentType: request.headers.get("content-type"),
+      contentRange: request.headers.get("content-range"),
+      chunkSha256: request.headers.get("x-publication-chunk-sha256"),
       payload: parsed.data,
       principal: auth,
       size: Number(contentLength),
     });
-    return schemaJsonResponse(publicationObjectUploadResponseSchema, result);
+    return schemaJsonResponse(publicationObjectUploadResponseSchema, result, {
+      status: result.status === "partial" ? 202 : 200,
+    });
   } catch (error) {
     return mapObjectError(error);
   }

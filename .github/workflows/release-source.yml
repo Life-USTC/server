@@ -1,0 +1,23 @@
+name: Check release branch
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+jobs:
+  source:
+    name: Release source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require the repository's dev branch
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [[ "$HEAD_REPO" != "$GITHUB_REPOSITORY" || "$GITHUB_HEAD_REF" != dev ]]; then
+            echo "::error::Target dev for everyday changes. Only this repository's dev branch can release to main."
+            exit 1
+          fi

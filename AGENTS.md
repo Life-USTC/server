@@ -1,6 +1,9 @@
 # Life@USTC Server
 
 - Setup: [README](README.md). Contribution workflow: [CONTRIBUTING](CONTRIBUTING.md).
+- Start ordinary changes from `origin/dev` and squash-merge reviewed PRs into
+  `dev`. Only [release PRs](CONTRIBUTING.md#releases) target `main`. Leave the
+  release merge to a maintainer and preserve both long-lived branches.
 - Specifications: [docs/index.md](docs/index.md);
   read the feature in `docs/features/` and follow its `policy_refs`.
 - Testing: [business workflow tests](docs/test-runtime.md).

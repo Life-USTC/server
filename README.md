@@ -4,6 +4,10 @@ The Life@USTC campus app and API for Web, CLI, Bot, iOS, and MCP clients.
 
 Production: [life-ustc.tiankaima.dev](https://life-ustc.tiankaima.dev)
 
+Use `dev` for development and pull requests. Each Tuesday a
+[release PR](CONTRIBUTING.md#releases) collects pending changes for `main`,
+the production branch.
+
 Product requirements, feature scope, permissions, and interface presentation are
 maintained as structured specifications. Start with the [documentation index](docs/index.md)
 and the YAML files in [docs/features/](docs/features/).

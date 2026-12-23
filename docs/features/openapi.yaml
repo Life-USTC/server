@@ -498,8 +498,11 @@ capabilities:
       - path: /api/ingestion/publications/objects/{batchId}/{kind}/{sha256}
         method: PUT
         notes:
-        - Streams the object through the authenticated Worker R2 binding and verifies the manifest SHA-256
-          during upload.
+        - Accepts a single authenticated PUT through 32 MiB. For asset and media manifests above
+          32 MiB and up to 2,147,483,647 bytes, reuse this URL for ordered 16 MiB parts with Content-Range,
+          Content-Length, the manifest Content-Type and X-Publication-Chunk-Sha256.
+        - A nonfinal part returns HTTP 202 with status partial and nextOffset. The final part returns the existing
+          linked acknowledgment after the Worker verifies the assembled size and manifest SHA-256.
   platform-utility-routes:
     title: Platform Utility Routes
     auth: anon

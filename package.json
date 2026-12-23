@@ -31,10 +31,10 @@
     "hooks:install": "git config core.hooksPath .githooks",
     "graphql:schema": "bun --no-env-file scripts/graphql-schema.ts",
     "sql:format": "bun --no-env-file scripts/format-typed-sql.ts --write",
-    "sql:generate": "bun scripts/generate-prisma.ts --sql",
+    "sql:generate": "svelte-kit sync && bun scripts/generate-prisma.ts --sql",
     "sql:check": "bun scripts/generate-prisma.ts --check-sql",
-    "check:sql": "bun --no-env-file scripts/format-typed-sql.ts && bun --no-env-file scripts/check-sql.ts && bun test ./scripts/check-sql.test.ts",
-    "check": "bun run prepare && bun run check:sql && bun run graphql:schema --check && biome check && svelte-check --tsconfig ./tsconfig.json",
+    "check:sql": "bun --no-env-file scripts/format-typed-sql.ts && bun --no-env-file scripts/check-sql.ts && bun test ./scripts/check-sql.test.ts ./scripts/typed-sql.test.ts",
+    "check": "bun run prepare && bun run check:sql && bun test ./scripts/database-errors.test.ts ./src/features/publications/server/publication-summary.test.ts && bun run graphql:schema --check && biome check && svelte-check --tsconfig ./tsconfig.json",
     "test": "playwright test"
   },
   "dependencies": {

@@ -14,6 +14,12 @@ test("public catalog details keep their anonymous state for signed-in visitors",
   request,
 }) => {
   if (!baseURL) throw new Error("Missing workflow origin");
+  const chinese = await request.get("/catalog/sections", {
+    headers: { "Accept-Language": "zh-CN" },
+  });
+  await expect(chinese).toBeOK();
+  expect(await chinese.text()).toContain("东校区");
+
   const headers = { "Accept-Language": "en-US" };
   const signedIn = await playwright.request.newContext({
     baseURL,

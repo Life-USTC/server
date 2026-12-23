@@ -7,11 +7,13 @@ export type CloudflareR2Object = {
   customMetadata?: Record<string, string>;
   etag?: string;
   httpMetadata?: { contentType?: string };
+  range?: { offset?: number; length?: number; suffix?: number };
   size: number;
+  version?: string;
 };
 
 export type CloudflareR2Bucket = {
-  delete(key: string): Promise<void>;
+  delete(key: string | string[]): Promise<void>;
   get(
     key: string,
     options?: { range: { offset: number; length: number } },
@@ -20,14 +22,14 @@ export type CloudflareR2Bucket = {
   >;
   get(
     key: string,
-    options: { onlyIf: Headers },
+    options: { onlyIf: Headers; range?: { offset: number; length: number } },
   ): Promise<CloudflareR2Object | null>;
   head(key: string): Promise<CloudflareR2Object | null>;
   list(options: {
     prefix: string;
     startAfter?: string;
     limit: number;
-    include: ["httpMetadata"];
+    include?: ["httpMetadata"];
   }): Promise<{
     objects: (CloudflareR2Object & { key: string })[];
     truncated: boolean;

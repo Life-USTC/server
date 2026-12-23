@@ -35,17 +35,52 @@ compatibility, not validation of the current contract.
 
 ## Pull requests
 
+Branch from the latest `origin/dev`. Target `dev`, the default branch, and
+squash-merge after review and successful checks. Link completed issues with
+`Closes #123`. GitHub closes them at integration, which can precede production.
+If an older work branch targets `main`, change its base to `dev`, review the
+diff and rerun checks against the new base before merging.
+
 Use the [PR template](.github/PULL_REQUEST_TEMPLATE.md) to explain the behavior
 change, validation results, and applicable compatibility or migration concerns.
 The [CI workflow](.github/workflows/ci.yml) runs on pull requests; its jobs and
 the compatibility workflow provide the review checks.
 
+## Releases
+
+The [release workflow](.github/workflows/release-pr.yml) is scheduled on
+`dev` every Tuesday at 09:17 Asia/Shanghai (01:17 UTC). It opens one
+`dev` → `main` PR when there are pending changes. It skips empty batches
+and leaves an existing PR alone. The workflow has no deployment or merge step.
+
+[GitHub can delay scheduled runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+If the release PR is late or you need an earlier release, run **Open release PR**
+on `dev` from Actions or use `gh workflow run release-pr.yml --ref dev` in
+the Server repository. Both paths use the same duplicate check.
+
+1. If GitHub prompts for approval on a bot-created PR, a maintainer selects
+   **Approve workflows to run**. Verify **CI**, **OpenAPI compatibility**,
+   **GraphQL compatibility** and [**Release source**](.github/workflows/release-source.yml).
+   Review any deliberate contract changes again against production.
+2. Review the complete diff and database migrations. New merges into `dev`
+   update the open batch. Recheck the latest revision before publishing.
+   Fix issues through ordinary PRs to `dev`.
+3. A maintainer selects **Create a merge commit**. Keep `dev` and its history
+   so the next comparison starts after the released changes. Do not squash,
+   rebase, reset or delete the release branch.
+4. Verify the `main` push checks, [database deployment](.github/workflows/db-migrate-deploy.yml)
+   when applicable, Workers Builds result and production `/api/health`.
+   For a rollback, revert the affected changes through `dev` and open an
+   early release. Check migration compatibility before reverting code.
+
 ## Production Worker releases
 
-Keep the production branch on `main` and watch all paths. Use
+Keep one automatic Workers Builds trigger on `main` and watch all paths.
+Leave non-production branch builds disabled while PR previews are unused.
+GitHub still builds and tests the Playwright preview for pull requests. Use
 `bun install --frozen-lockfile` as the Workers Builds build command and
-`bun run release:worker` as its production deploy command. Keep preview
-commands separate. To inspect the decision locally without publishing,
+`bun run release:worker` as its production deploy command.
+To inspect the decision locally without publishing,
 run `bun run release:worker --check` from a clean, committed checkout.
 
 The deploy command compares the committed tree with the input fingerprint
@@ -86,6 +121,22 @@ The gate reads public GitHub Actions results. An optional
 `RELEASE_GITHUB_TOKEN` build secret with Actions and Contents read access can
 raise the API limit for shared runners.
 
+### Production diagnostics
+
+The production Worker disables automatic invocation records in
+[Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/).
+Keep `logs.head_sampling_rate` at `1` so Cloudflare does not sample out
+application errors or slow requests. The [application sampler](src/lib/log/request-log-sampling.ts)
+still limits routine success logs. [Traces](https://developers.cloudflare.com/workers/observability/traces/)
+sample 20% of invocations separately. Use Workers metrics for traffic and
+error rates and Analytics Engine for application aggregates.
+
+After release, filter by the deployed version and check for application
+events and spans over a busy interval. Expect no new `cf-worker-event`
+records for that version. To restore per-invocation diagnostics for future
+traffic, set `observability.logs.invocation_logs` to `true` in
+[wrangler.jsonc](wrangler.jsonc) and follow the usual release process.
+
 ## Catalog database
 
 Server owns the PostgreSQL schema, migrations, API and cache endpoint. Seed
@@ -116,11 +167,23 @@ bindings and run the affected workflows against PostgreSQL.
 
 ### TypedSQL
 
-For a large read with fixed SQL and bound parameters, put one statement in
+For a large fixed read or a write that returns rows, put one statement in
 `prisma/sql/<queryName>.sql`. Import its generated function from
 `@/generated/prisma/sql/<queryName>` and call `$queryRawTyped` on the same client
 or transaction that owns the request's RLS context. Check nullability at outer
 joins and aggregates. Keep dynamic predicates in reviewed Prisma fragments.
+
+Keep `NOW() IS NOT NULL` on the device approval, decision and grant reads.
+Those reads need fresh authorization state. The stable function keeps them
+out of [Hyperdrive's query cache](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/).
+The [query plan checks](docs/test-runtime.md#postgresql-query-plans) verify
+the fixed embedding limit against the worker's batch size.
+
+For direct adapter reads, pass a generated query and its parameter metadata
+to `typedStatement`. Verify the decoded shape of JSON results. Use
+`prismaStatement` only for Prisma SQL with integer and text parameters.
+Keep the adapter's role and transaction intact. Use `$executeRaw` when a
+write needs the affected row count.
 
 Use a disposable, fully migrated PostgreSQL database for generation. Set
 `FUNCTION_OWNER_DATABASE_URL` to its schema owner's URL for these commands.
@@ -132,9 +195,10 @@ DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bun run sql:check
 bun run check
 ```
 
-Commit the SQL and the matching generated modules in `prisma/typed-sql`.
+Commit the SQL, matching modules and `inputs.json` in `prisma/typed-sql`.
 Remove the corresponding module when deleting a query. Offline builds verify
-source hashes and restore both Worker and Node modules. CI regenerates both
-clients from a freshly migrated schema and compares their output with the
-committed files. Repeat generation after a Prisma upgrade or schema change
-that affects a query. Run the affected workflows with restricted runtime roles.
+source and schema hashes, check both Prisma package versions and restore
+the Worker and Node modules. CI regenerates both clients from a freshly
+migrated schema and compares their output with the committed files.
+Regenerate after changing the Prisma schema or upgrading Prisma. Run the
+affected workflows with restricted runtime roles.

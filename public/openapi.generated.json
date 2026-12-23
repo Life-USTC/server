@@ -11777,11 +11777,12 @@
               }
             }
           }
-        }
+        },
+        "description": "Origin fetches by the Worker are limited to 10 MiB. For larger images use an authenticated byte upload."
       },
       "put": {
         "operationId": "put-api-ingestion-publications-images-hash",
-        "summary": "Archive crawler-verified raster bytes (Content-Length, Content-Type and",
+        "summary": "Archive crawler-verified raster image bytes through 64 MiB",
         "tags": [
           "Api"
         ],
@@ -11861,7 +11862,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Supply Content-Length, a raster Content-Type and X-Content-SHA256 (64 lowercase hexadecimal characters for the complete body). Uploads may contain up to 67,108,864 bytes inclusive. The first complete archive is retained. A larger JPEG can complete a truncated copy only when its bytes match the existing prefix."
       }
     },
     "/api/ingestion/publications/objects/plan": {
@@ -12010,11 +12012,87 @@
               "maxLength": 128
             },
             "required": false
+          },
+          {
+            "in": "header",
+            "name": "Range",
+            "description": "One closed, open-ended or suffix byte range for verified audio and video objects. Unsupported and multiple ranges use the ordinary response.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "header",
+            "name": "If-Range",
+            "description": "The current strong ETag for a partial response. A different or unsupported validator requests the full object.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
           }
         ],
         "responses": {
           "200": {
             "description": "Binary response",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "Accept-Ranges": {
+                "description": "Advertises byte ranges on audio and video objects.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "bytes"
+                  ]
+                }
+              },
+              "ETag": {
+                "description": "The current object validator.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Binary response containing the selected byte range",
+            "headers": {
+              "Accept-Ranges": {
+                "description": "Advertises byte ranges on audio and video objects.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "bytes"
+                  ]
+                }
+              },
+              "Content-Range": {
+                "description": "Inclusive byte range and total object size.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "description": "Number of bytes in this response.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "ETag": {
+                "description": "The current object validator.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/octet-stream": {
                 "schema": {
@@ -12043,6 +12121,32 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "The single byte range is unsatisfiable",
+            "headers": {
+              "Accept-Ranges": {
+                "description": "Advertises byte ranges on audio and video objects.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "bytes"
+                  ]
+                }
+              },
+              "Content-Range": {
+                "description": "Total object size as bytes */SIZE.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "The current object validator.",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -12652,7 +12756,7 @@
     "/api/ingestion/publications/objects/{batchId}/{kind}/{sha256}": {
       "put": {
         "operationId": "put-api-ingestion-publications-objects-batchId-kind-sha256",
-        "summary": "Stream and verify one content-addressed publication object through the",
+        "summary": "Upload a publication object or the next part of a large file",
         "tags": [
           "Api"
         ],
@@ -12695,6 +12799,26 @@
               "pattern": "^[a-f0-9]{64}$"
             },
             "required": true
+          },
+          {
+            "name": "Content-Range",
+            "in": "header",
+            "required": false,
+            "description": "Required for each part of a large object. Use bytes START-END/TOTAL with an inclusive end and the full manifest size.",
+            "schema": {
+              "type": "string",
+              "pattern": "^bytes [0-9]{1,10}-[0-9]{1,10}/[0-9]{1,10}$"
+            }
+          },
+          {
+            "name": "X-Publication-Chunk-Sha256",
+            "in": "header",
+            "required": false,
+            "description": "Lowercase SHA-256 of the exact bytes in this part. Required for each part of a large object.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
           }
         ],
         "responses": {
@@ -12704,6 +12828,52 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/publicationObjectUploadResponseSchema"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "This part is stored. Continue at nextOffset. No completed object is acknowledged by this response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "batchId": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "asset",
+                        "media"
+                      ]
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "partial"
+                      ]
+                    },
+                    "nextOffset": {
+                      "type": "integer",
+                      "minimum": 16777216,
+                      "maximum": 2130706432,
+                      "multipleOf": 16777216
+                    }
+                  },
+                  "required": [
+                    "batchId",
+                    "kind",
+                    "sha256",
+                    "status",
+                    "nextOffset"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -12776,7 +12946,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Use a single PUT through 32 MiB. For larger asset and media objects, send sequential 16 MiB PUTs to the same URL. Only the final part may be shorter. Each PUT uses the manifest Content-Type and its actual Content-Length. Each part requires both chunk headers. An intermediate acknowledgment covers only the submitted part. The complete object must pass verification before it is linked."
       }
     },
     "/api/workspace/notifications/qq": {
@@ -39144,7 +39315,8 @@
                           "size": {
                             "type": "integer",
                             "minimum": 0,
-                            "maximum": 33554432
+                            "maximum": 2147483647,
+                            "description": "Assets and media accept up to 2,147,483,647 bytes. Body HTML, body Markdown and raw pages accept up to 33,554,432 bytes."
                           },
                           "contentType": {
                             "type": "string",

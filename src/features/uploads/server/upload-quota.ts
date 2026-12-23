@@ -1,5 +1,4 @@
 import { Prisma } from "@/generated/prisma/client";
-import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 
 export class UploadError extends Error {
   code: string;
@@ -26,18 +25,4 @@ export async function readUploadUsedBytes(
     FROM ${uploadUsageSql(now, replacingKey)}
   `;
   return Number(usage.usedBytes);
-}
-
-export async function runOwnedUploadSerializableTransaction<T>(
-  userId: string,
-  action: (tx: Prisma.TransactionClient) => Promise<T>,
-  failureMessage: string,
-) {
-  const normalizedUserId = userId.trim();
-  if (!normalizedUserId) throw new Error("RLS user ID is required");
-
-  return runSerializableTransaction(async (tx) => {
-    await tx.$queryRaw`SELECT set_config('app.user_id', ${normalizedUserId}, true)`;
-    return action(tx);
-  }, failureMessage);
 }

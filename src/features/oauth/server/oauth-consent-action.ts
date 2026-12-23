@@ -345,135 +345,131 @@ export async function createAcceptedOAuthAuthorization(input: {
   session: OAuthSession;
 }) {
   const normalizedAcceptedScopes = [...new Set(input.acceptedScopes)];
-  return runSerializableTransaction(
-    async (tx) => {
-      const request = await validateConsentRequest(tx, input.authorizeQuery);
-      if (
-        !request ||
-        !normalizedAcceptedScopes.every((scope) =>
-          request.requestedScopes.includes(scope),
-        )
-      ) {
-        return null;
-      }
+  return runSerializableTransaction(async (tx) => {
+    const request = await validateConsentRequest(tx, input.authorizeQuery);
+    if (
+      !request ||
+      !normalizedAcceptedScopes.every((scope) =>
+        request.requestedScopes.includes(scope),
+      )
+    ) {
+      return null;
+    }
 
-      const identity = {
-        clientId: request.clientId,
-        userId: input.session.user.id,
-      };
-      const resources = request.authorizeQuery.getAll("resource");
-      const userInfoClaims = requestedUserInfoClaims(
-        request.authorizeQuery.get("claims"),
-      );
-      let grantId: string;
-      let existingConsentId: string | null = null;
-      if (request.client.skipConsent === true) {
-        grantId = crypto.randomUUID();
-        await tx.oAuthConsent.deleteMany({ where: identity });
-      } else {
-        existingConsentId =
-          (
-            await tx.oAuthConsent.findUnique({
-              where: { clientId_userId: identity },
-              select: { id: true },
-            })
-          )?.id ?? null;
-        const consent = await tx.oAuthConsent.upsert({
-          where: { clientId_userId: identity },
-          create: {
-            ...identity,
-            resources,
-            requestedUserInfoClaims: userInfoClaims,
-            scopes: normalizedAcceptedScopes,
-          },
-          update: {},
-          select: {
-            grantId: true,
-            requestedUserInfoClaims: true,
-            resources: true,
-            scopes: true,
-          },
-        });
-        grantId = consent.grantId;
-        await tx.oAuthConsent.update({
-          where: { clientId_userId: identity },
-          data: {
-            requestedUserInfoClaims: mergeUniqueValues(
-              consent.requestedUserInfoClaims,
-              userInfoClaims,
-            ),
-            resources: mergeUniqueValues(consent.resources, resources),
-            scopes: mergeUniqueValues(
-              consent.scopes.filter((scope) =>
-                request.client.scopes.includes(scope),
-              ),
-              normalizedAcceptedScopes,
-            ),
-          },
-        });
-      }
-
-      const code = randomOAuthCode();
-      const iat = Math.floor(Date.now() / 1000);
-      const issuedAt = new Date(iat * 1000);
-      const query = new URLSearchParams(request.authorizeQuery);
-      query.set("scope", normalizedAcceptedScopes.join(" "));
-      removePrompt(query, "consent");
-      const queryObject = searchParamsToQuery(query);
-      const authTime = sessionCreatedAtMillis(input.session.session.createdAt);
-      await tx.verificationToken.create({
-        data: {
-          identifier: await hashOAuthClientSecretForDbStorage(code),
-          token: JSON.stringify({
-            type: "authorization_code",
-            query: queryObject,
-            userId: input.session.user.id,
-            sessionId: input.session.session.id,
-            referenceId: grantId,
-            ...(authTime !== null ? { authTime } : {}),
-          }),
-          expires: new Date((iat + OAUTH_CODE_EXPIRES_IN_SECONDS) * 1000),
-          createdAt: issuedAt,
-          updatedAt: issuedAt,
+    const identity = {
+      clientId: request.clientId,
+      userId: input.session.user.id,
+    };
+    const resources = request.authorizeQuery.getAll("resource");
+    const userInfoClaims = requestedUserInfoClaims(
+      request.authorizeQuery.get("claims"),
+    );
+    let grantId: string;
+    let existingConsentId: string | null = null;
+    if (request.client.skipConsent === true) {
+      grantId = crypto.randomUUID();
+      await tx.oAuthConsent.deleteMany({ where: identity });
+    } else {
+      existingConsentId =
+        (
+          await tx.oAuthConsent.findUnique({
+            where: { clientId_userId: identity },
+            select: { id: true },
+          })
+        )?.id ?? null;
+      const consent = await tx.oAuthConsent.upsert({
+        where: { clientId_userId: identity },
+        create: {
+          ...identity,
+          resources,
+          requestedUserInfoClaims: userInfoClaims,
+          scopes: normalizedAcceptedScopes,
+        },
+        update: {},
+        select: {
+          grantId: true,
+          requestedUserInfoClaims: true,
+          resources: true,
+          scopes: true,
         },
       });
-
-      await writeAuditLog(
-        {
-          action: existingConsentId
-            ? "oauth_authorization_update"
-            : "oauth_authorization_grant",
-          channel: "auth",
-          oauthClientId: request.clientId,
-          oauthGrantId: grantId,
-          sessionId: input.session.session.id,
-          subjectUserId: input.session.user.id,
-          targetId: existingConsentId ?? request.clientId,
-          targetType: existingConsentId ? "oauth_consent" : "oauth_client",
-          userId: input.session.user.id,
-          metadata: {
-            changedFields: ["resources", "scopes", "userinfoClaims"],
-            resourceCount: resources.length,
-            scopeCount: normalizedAcceptedScopes.length,
-          },
-          ...input.audit,
+      grantId = consent.grantId;
+      await tx.oAuthConsent.update({
+        where: { clientId_userId: identity },
+        data: {
+          requestedUserInfoClaims: mergeUniqueValues(
+            consent.requestedUserInfoClaims,
+            userInfoClaims,
+          ),
+          resources: mergeUniqueValues(consent.resources, resources),
+          scopes: mergeUniqueValues(
+            consent.scopes.filter((scope) =>
+              request.client.scopes.includes(scope),
+            ),
+            normalizedAcceptedScopes,
+          ),
         },
-        tx,
-      );
+      });
+    }
 
-      return {
-        clientId: request.clientId,
-        expectedGrantId: grantId,
-        redirectTarget: buildOAuthCallbackUrl({
-          code,
-          query,
-          redirectUri: request.redirectUri,
+    const code = randomOAuthCode();
+    const iat = Math.floor(Date.now() / 1000);
+    const issuedAt = new Date(iat * 1000);
+    const query = new URLSearchParams(request.authorizeQuery);
+    query.set("scope", normalizedAcceptedScopes.join(" "));
+    removePrompt(query, "consent");
+    const queryObject = searchParamsToQuery(query);
+    const authTime = sessionCreatedAtMillis(input.session.session.createdAt);
+    await tx.verificationToken.create({
+      data: {
+        identifier: await hashOAuthClientSecretForDbStorage(code),
+        token: JSON.stringify({
+          type: "authorization_code",
+          query: queryObject,
+          userId: input.session.user.id,
+          sessionId: input.session.session.id,
+          referenceId: grantId,
+          ...(authTime !== null ? { authTime } : {}),
         }),
-      };
-    },
-    "Failed to create OAuth authorization",
-    prisma,
-  );
+        expires: new Date((iat + OAUTH_CODE_EXPIRES_IN_SECONDS) * 1000),
+        createdAt: issuedAt,
+        updatedAt: issuedAt,
+      },
+    });
+
+    await writeAuditLog(
+      {
+        action: existingConsentId
+          ? "oauth_authorization_update"
+          : "oauth_authorization_grant",
+        channel: "auth",
+        oauthClientId: request.clientId,
+        oauthGrantId: grantId,
+        sessionId: input.session.session.id,
+        subjectUserId: input.session.user.id,
+        targetId: existingConsentId ?? request.clientId,
+        targetType: existingConsentId ? "oauth_consent" : "oauth_client",
+        userId: input.session.user.id,
+        metadata: {
+          changedFields: ["resources", "scopes", "userinfoClaims"],
+          resourceCount: resources.length,
+          scopeCount: normalizedAcceptedScopes.length,
+        },
+        ...input.audit,
+      },
+      tx,
+    );
+
+    return {
+      clientId: request.clientId,
+      expectedGrantId: grantId,
+      redirectTarget: buildOAuthCallbackUrl({
+        code,
+        query,
+        redirectUri: request.redirectUri,
+      }),
+    };
+  }, prisma);
 }
 
 async function createDeniedOAuthAuthorization(input: {

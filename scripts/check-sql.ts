@@ -11,8 +11,7 @@ function approvedRaw(path: string, call: ts.CallExpression) {
     ((path === "src/lib/db/sql-literals.ts" &&
       fn?.name?.text === "projectionColumns" &&
       arg === `\`\${alias}."\${column}"\``) ||
-      (path ===
-        "src/features/publications/server/publication-public-read-service.ts" &&
+      (path === "src/lib/db/sql-literals.ts" &&
         fn?.name?.text === "publicationLimit" &&
         arg === "String(value)"))
   );
@@ -60,8 +59,50 @@ function reviewedText(path: string, sql: ts.Expression | undefined) {
   );
 }
 
-function reviewedAdapter(path: string, arg: ts.Expression | undefined) {
+// Bind trusted constructors to their imports, independent of the business file.
+function namedImports(file: ts.SourceFile) {
+  const imports = new Map<string, string>();
+  for (const node of file.statements) {
+    if (
+      !ts.isImportDeclaration(node) ||
+      !ts.isStringLiteral(node.moduleSpecifier)
+    )
+      continue;
+    const bindings = node.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings)) continue;
+    for (const item of bindings.elements) {
+      const name = (item.propertyName ?? item.name).text;
+      imports.set(item.name.text, `${node.moduleSpecifier.text}#${name}`);
+    }
+  }
+  return imports;
+}
+
+function generatedQuery(
+  arg: ts.Expression | undefined,
+  imports: Map<string, string>,
+) {
+  if (!arg || !ts.isCallExpression(arg) || !ts.isIdentifier(arg.expression))
+    return false;
+  const source = imports.get(arg.expression.text);
+  return !!source && /^@\/generated\/prisma\/sql\/(\w+)#\1$/.test(source);
+}
+
+function reviewedAdapter(
+  path: string,
+  arg: ts.Expression | undefined,
+  imports: Map<string, string>,
+) {
   if (!arg) return false;
+  if (ts.isCallExpression(arg) && ts.isIdentifier(arg.expression)) {
+    const helper = imports.get(arg.expression.text);
+    if (helper === "@/lib/db/typed-statement#typedStatement")
+      return (
+        arg.arguments.length === 2 && generatedQuery(arg.arguments[0], imports)
+      );
+    if (helper === "@/lib/db/typed-statement#prismaStatement")
+      return arg.arguments.length === 1 && ts.isIdentifier(arg.arguments[0]);
+  }
   if (!ts.isObjectLiteralExpression(arg))
     return path === "src/lib/oauth/grant-usage.ts" && arg.getText() === "query";
   if (
@@ -75,14 +116,7 @@ function reviewedAdapter(path: string, arg: ts.Expression | undefined) {
   if (ts.isShorthandPropertyAssignment(field))
     return path === "src/features/section-detail/server/section-page-query.ts";
   if (!ts.isPropertyAssignment(field)) return false;
-  const sql = field.initializer;
-  return (
-    reviewedText(path, sql) ||
-    (path === "src/features/catalog/server/catalog-table-read-model.ts" &&
-      sql.getText() === "query.text") ||
-    (path === "src/features/catalog/server/public-catalog-filter-options.ts" &&
-      sql.getText() === "courseOptionsQuery.text")
-  );
+  return reviewedText(path, field.initializer);
 }
 
 export function checkSql(path: string, source: string) {
@@ -106,6 +140,7 @@ export function checkSql(path: string, source: string) {
       .join("");
   }
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+  const imports = namedImports(file);
   function reject(node: ts.Node, message: string) {
     const line = file.getLineAndCharacterOfPosition(node.getStart()).line + 1;
     issues.push(`${path}:${line} ${message}`);
@@ -144,7 +179,13 @@ export function checkSql(path: string, source: string) {
         (ts.isBindingElement(node) &&
           ts.isVariableDeclaration(node.parent.parent) &&
           node.parent.parent.initializer?.getText() === "Prisma") ||
-        ["$queryRaw", "$executeRaw", "queryRaw", "executeRaw"].includes(key)
+        [
+          "$queryRawTyped",
+          "$queryRaw",
+          "$executeRaw",
+          "queryRaw",
+          "executeRaw",
+        ].includes(key)
       )
         reject(node, "Keep Prisma SQL helpers on the Prisma namespace");
     }
@@ -193,6 +234,11 @@ export function checkSql(path: string, source: string) {
       !(owner === "Prisma" && call && approvedRaw(path, call))
     )
       reject(node, "Unreviewed raw SQL fragment");
+    if (
+      method === "$queryRawTyped" &&
+      (call?.arguments.length !== 1 || !generatedQuery(arg, imports))
+    )
+      reject(node, "Call a generated TypedSQL query directly");
     if (method === "$queryRaw" || method === "$executeRaw") {
       if (
         !ts.isTypeOfExpression(parent) &&
@@ -210,7 +256,7 @@ export function checkSql(path: string, source: string) {
     }
     if (
       (method === "queryRaw" || method === "executeRaw") &&
-      !reviewedAdapter(path, arg)
+      !reviewedAdapter(path, arg, imports)
     )
       reject(node, "Unreviewed adapter SQL");
     if (
@@ -220,6 +266,14 @@ export function checkSql(path: string, source: string) {
       !(
         path === "src/features/publications/server/publication-embeddings.ts" &&
         owner === "bindings.index"
+      ) &&
+      !(
+        path === "scripts/check-query-plans.ts" &&
+        owner === "db" &&
+        arg?.getText() ===
+          `\`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON, TIMING OFF) \${query.sql}\`` &&
+        call.arguments.length === 2 &&
+        call.arguments[1]?.getText() === "query.values"
       ) &&
       !(
         path === "scripts/inspect-young-organizers.ts" &&

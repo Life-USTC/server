@@ -15,6 +15,17 @@ function sha256(value: string | Buffer) {
   return createHash("sha256").update(value).digest("hex");
 }
 
+function paddedPngSha256(size: number) {
+  const digest = createHash("sha256").update(onePixelPng);
+  const zeros = Buffer.alloc(64 * 1024);
+  for (let remaining = size - onePixelPng.length; remaining > 0; ) {
+    const length = Math.min(zeros.length, remaining);
+    digest.update(zeros.subarray(0, length));
+    remaining -= length;
+  }
+  return digest.digest("hex");
+}
+
 test("restore matching table spans from a verified HTML archive up to 1 MiB", async ({
   request,
 }) => {
@@ -586,6 +597,416 @@ test("complete a partial JPEG only from a verified extension of the public archi
   }
 });
 
+test("stream publication images through the authenticated 64 MiB archive limit", async ({
+  request,
+}) => {
+  const runId = randomUUID();
+  const host = "large-publication-image.example";
+  const observedAt = "2026-12-20";
+  const limit = 64 * 1024 * 1024;
+  const proxyLimit = 10 * 1024 * 1024;
+  const ids = ["boundary", "rejected", "direct", "repair"].map((name) => {
+    const url = `https://${host}/${runId}/${name}.png`;
+    return { url, hash: sha256(url) };
+  });
+  const registration = await request.post(batches, {
+    headers: ingestionHeaders,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: runId,
+      batchId: runId,
+      observedAt,
+      sources: [{ id: runId, name: "Image archives", allowedHosts: [host] }],
+      items: [
+        {
+          sourceId: runId,
+          canonicalUrl: `https://${host}/${runId}`,
+          title: "Large archived images",
+          publicationType: "news",
+          observedAt,
+          revisionHash: sha256(runId),
+          imageSources: Object.fromEntries(
+            ids.map(({ hash, url }) => [hash, url]),
+          ),
+        },
+      ],
+    },
+  });
+  await expect(registration).toBeOK();
+  const [
+    { hash: boundary },
+    { hash: rejected },
+    { hash: direct },
+    { hash: repair },
+  ] = ids;
+  const zeros = Buffer.alloc(64 * 1024);
+  function payloadHash(size: number, first: Buffer) {
+    const hash = createHash("sha256").update(first);
+    for (let left = size - first.length; left > 0; left -= zeros.length)
+      hash.update(zeros.subarray(0, left));
+    return hash.digest("hex");
+  }
+  function upload(hash: string, size: number, first: Buffer, checksum: string) {
+    let remaining = size;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (!remaining) return controller.close();
+        const part = remaining === size ? first : zeros.subarray(0, remaining);
+        remaining -= part.length;
+        controller.enqueue(part);
+      },
+    });
+    const init = {
+      method: "PUT",
+      headers: {
+        ...ingestionHeaders,
+        "Content-Type": "image/png",
+        "Content-Length": String(size),
+        "X-Content-SHA256": checksum,
+      },
+      body,
+      duplex: "half",
+    };
+    return fetch(
+      new URL(`/api/ingestion/publications/images/${hash}`, registration.url()),
+      init,
+    );
+  }
+  const path = (hash: string) => `/api/publications/images/${hash}`;
+  const objects = "/api/ingestion/publications/images";
+  async function archived(hash: string) {
+    const after = (BigInt(`0x${hash}`) - 1n).toString(16).padStart(64, "0");
+    const response = await request.get(objects, {
+      headers: ingestionHeaders,
+      params: { after, limit: 1 },
+    });
+    await expect(response).toBeOK();
+    const listing = await response.json();
+    expect(listing.images[0]).toMatchObject({ hash });
+    return listing.images[0].archived;
+  }
+
+  async function expectImageBytes(
+    response: Response,
+    size: number,
+    checksum: string,
+  ) {
+    const length = response.headers.get("Content-Length");
+    const encoding = response.headers.get("Content-Encoding");
+    // Preview can stream the response without a length. Fetch also decodes
+    // encoded responses, so verify the bytes independently of HTTP framing.
+    if (length !== null && (!encoding || encoding === "identity"))
+      expect(length).toBe(String(size));
+    const received = createHash("sha256");
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error("Missing image stream");
+    let bytes = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      received.update(value);
+    }
+    expect(bytes).toBe(size);
+    expect(received.digest("hex")).toBe(checksum);
+  }
+
+  const checksum = payloadHash(limit, onePixelPng);
+  const saved = await upload(boundary, limit, onePixelPng, checksum);
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toEqual({ status: "archived" });
+  expect(await archived(boundary)).toBe(true);
+  const read = await fetch(new URL(path(boundary), registration.url()));
+  expect(read.status).toBe(200);
+  expect(read.headers.get("Content-Type")).toBe("image/png");
+  await expectImageBytes(read, limit, checksum);
+  const etag = read.headers.get("ETag");
+  expect(etag).toBeTruthy();
+  expect(
+    (
+      await request.get(path(boundary), {
+        headers: { "If-None-Match": etag ?? "" },
+      })
+    ).status(),
+  ).toBe(304);
+
+  const oversized = await upload(rejected, limit + 1, onePixelPng, checksum);
+  expect(oversized.status).toBe(400);
+  expect(await oversized.json()).toMatchObject({ code: "response_too_large" });
+  const wrongChecksum = await upload(
+    rejected,
+    proxyLimit + 1,
+    onePixelPng,
+    checksum,
+  );
+  expect(wrongChecksum.status).toBe(400);
+  expect(await wrongChecksum.json()).toMatchObject({ code: "invalid_image" });
+  // The JPEG signature alone cannot archive a large body without its frame.
+  const incomplete = Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0, 2]);
+  const broken = await upload(
+    rejected,
+    proxyLimit + 1,
+    incomplete,
+    payloadHash(proxyLimit + 1, incomplete),
+  );
+  expect(broken.status).toBe(400);
+  expect(await broken.json()).toMatchObject({ code: "invalid_image" });
+  expect(await archived(rejected)).toBe(false);
+
+  const { getPlatformProxy } = await import("wrangler");
+  const worker = await getPlatformProxy<Cloudflare.Env>({
+    configPath: "wrangler.dev.jsonc",
+    remoteBindings: false,
+    persist: { path: ".agent-work/playwright/v3" },
+  });
+  try {
+    const body = Buffer.alloc(proxyLimit + 1);
+    onePixelPng.copy(body);
+    await worker.env.R2_PUBLICATIONS.put(
+      `publications/images/url-sha256/${direct}`,
+      body,
+      {
+        httpMetadata: { contentType: "image/png" },
+      },
+    );
+    expect(await archived(direct)).toBe(true);
+    const unmarked = await fetch(new URL(path(direct), registration.url()));
+    expect(unmarked.status).toBe(200);
+    expect(unmarked.headers.get("Content-Type")).toBe("image/png");
+    await expectImageBytes(unmarked, body.length, sha256(body));
+    const token = unmarked.headers.get("ETag");
+    expect(token).toBeTruthy();
+    expect(
+      (
+        await request.get(path(direct), {
+          headers: { "If-None-Match": token ?? "" },
+        })
+      ).status(),
+    ).toBe(304);
+
+    const partial = Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0, 4, 0x01, 0x02]);
+    await worker.env.R2_PUBLICATIONS.put(
+      `publications/images/url-sha256/${repair}`,
+      partial,
+      {
+        httpMetadata: { contentType: "image/jpeg" },
+        customMetadata: { verifiedRasterType: "image/jpeg" },
+      },
+    );
+    const beforeRepair = await request.get(path(repair));
+    await expect(beforeRepair).toBeOK();
+    // A JPEG with complete frame and scan headers but a different APP prefix.
+    const differentJpeg = Buffer.from([
+      0xff, 0xd8, 0xff, 0xe1, 0, 4, 0x01, 0x03, 0xff, 0xc0, 0, 11, 8, 0, 1, 0,
+      1, 1, 1, 0x11, 0, 0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0, 0xff, 0xd9,
+    ]);
+    const wrongPrefix = await upload(
+      repair,
+      proxyLimit + 1,
+      differentJpeg,
+      payloadHash(proxyLimit + 1, differentJpeg),
+    );
+    expect(wrongPrefix.status).toBe(200);
+    expect(await wrongPrefix.json()).toEqual({ status: "already_archived" });
+    const afterRepair = await request.get(path(repair));
+    expect(afterRepair.headers().etag).toBe(beforeRepair.headers().etag);
+    expect(await afterRepair.body()).toEqual(partial);
+  } finally {
+    await worker.dispose();
+  }
+});
+
+test("serve bounded direct R2 image archives without replacing oversized objects", async ({
+  request,
+}) => {
+  const runId = randomUUID();
+  const host = "direct-r2-publication-image.example";
+  const sourceId = `direct-r2-${runId}`;
+  const canonicalUrl = `https://${host}/news/${runId}`;
+  const registered = ["within", "over-limit"].map((name) => {
+    const url = `https://${host}/images/${runId}/${name}.png`;
+    return { hash: sha256(url), url };
+  });
+  const registration = await request.post(batches, {
+    headers: ingestionHeaders,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: runId,
+      batchId: `${runId}-initial`,
+      observedAt: "2026-12-20T00:00:00Z",
+      sources: [
+        { id: sourceId, name: "Direct R2 images", allowedHosts: [host] },
+      ],
+      items: [
+        {
+          sourceId,
+          canonicalUrl,
+          publicationType: "news",
+          title: `Direct R2 image limits ${runId}`,
+          observedAt: "2026-12-20T00:00:00Z",
+          revisionHash: sha256(`${runId}-initial`),
+          imageSources: Object.fromEntries(
+            registered.map(({ hash, url }) => [hash, url]),
+          ),
+        },
+      ],
+    },
+  });
+  await expect(registration).toBeOK();
+
+  const { getPlatformProxy } = await import("wrangler");
+  const worker = await getPlatformProxy<Cloudflare.Env>({
+    configPath: "wrangler.dev.jsonc",
+    remoteBindings: false,
+    persist: { path: ".agent-work/playwright/v3" },
+  });
+  const bucket = worker.env.R2_PUBLICATIONS;
+  const imagePath = (hash: string) => `/api/publications/images/${hash}`;
+  const archivePath = (hash: string) =>
+    `/api/ingestion/publications/images/${hash}`;
+  const archiveKey = (hash: string) => `publications/images/url-sha256/${hash}`;
+  const maximum = 192 * 1024 * 1024;
+  const largeSize = maximum;
+  const [large, overLimit] = registered;
+
+  async function expectArchived(hash: string, expected: boolean) {
+    const after = (BigInt(`0x${hash}`) - 1n).toString(16).padStart(64, "0");
+    const response = await request.get("/api/ingestion/publications/images", {
+      headers: ingestionHeaders,
+      params: { after, limit: 1 },
+    });
+    await expect(response).toBeOK();
+    const result = await response.json();
+    expect(result.images[0]).toMatchObject({ hash, archived: expected });
+  }
+
+  // A proxy stream has no declared length. Seed the same R2 object in
+  // fixed-size parts so the test runner never buffers the full image.
+  async function putPaddedPng(hash: string, size: number, verified = false) {
+    const upload = await bucket.createMultipartUpload(archiveKey(hash), {
+      httpMetadata: { contentType: "image/png" },
+      ...(verified && { customMetadata: { verifiedRasterType: "image/png" } }),
+    });
+    try {
+      const parts = [];
+      const chunk = new Uint8Array(8 * 1024 * 1024);
+      chunk.set(onePixelPng);
+      for (let offset = 0; offset < size; offset += chunk.length) {
+        const length = Math.min(chunk.length, size - offset);
+        parts.push(
+          await upload.uploadPart(parts.length + 1, chunk.subarray(0, length)),
+        );
+        if (offset === 0) chunk.fill(0, 0, onePixelPng.length);
+      }
+      await upload.complete(parts);
+    } catch (error) {
+      await upload.abort().catch(() => undefined);
+      throw error;
+    }
+  }
+
+  try {
+    await putPaddedPng(large.hash, largeSize);
+    await expectArchived(large.hash, true);
+
+    const publicRead = await fetch(
+      new URL(imagePath(large.hash), registration.url()),
+    );
+    expect(publicRead.status).toBe(200);
+    expect(publicRead.headers.get("Content-Type")).toBe("image/png");
+    // Local R2 can stream multipart responses without Content-Length.
+    // Count and hash the bytes delivered to the public reader below.
+    const length = publicRead.headers.get("Content-Length");
+    if (length !== null) expect(Number(length)).toBe(largeSize);
+    const responseHash = createHash("sha256");
+    const reader = publicRead.body?.getReader();
+    if (!reader) throw new Error("Missing direct R2 image stream");
+    let received = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.byteLength;
+      responseHash.update(value);
+    }
+    expect(received).toBe(largeSize);
+    expect(responseHash.digest("hex")).toBe(paddedPngSha256(largeSize));
+    const etag = publicRead.headers.get("ETag");
+    expect(etag).toBeTruthy();
+    expect(
+      (
+        await request.get(imagePath(large.hash), {
+          headers: { "If-None-Match": etag ?? "" },
+        })
+      ).status(),
+    ).toBe(304);
+
+    await putPaddedPng(overLimit.hash, maximum + 1, true);
+    await expectArchived(overLimit.hash, false);
+    const tooLarge = await request.get(imagePath(overLimit.hash));
+    expect(tooLarge.status()).toBe(404);
+    expect(tooLarge.headers()["cache-control"]).toContain("no-store");
+
+    const smallUpload = await request.put(archivePath(overLimit.hash), {
+      headers: {
+        ...ingestionHeaders,
+        "Content-Type": "image/png",
+        "Content-Length": String(onePixelPng.length),
+        "X-Content-SHA256": sha256(onePixelPng),
+      },
+      data: onePixelPng,
+    });
+    expect(smallUpload.status()).toBe(422);
+    expect(await smallUpload.json()).toMatchObject({
+      code: "response_too_large",
+    });
+    const refresh = await request.post(archivePath(overLimit.hash), {
+      headers: ingestionHeaders,
+    });
+    expect(refresh.status()).toBe(422);
+    expect(await refresh.json()).toMatchObject({ code: "response_too_large" });
+    expect((await bucket.head(archiveKey(overLimit.hash)))?.size).toBe(
+      maximum + 1,
+    );
+
+    const withdrawal = await request.post(batches, {
+      headers: ingestionHeaders,
+      data: {
+        protocolVersion: "1",
+        producerVersion: "playwright",
+        clientRunId: runId,
+        batchId: `${runId}-withdrawal`,
+        observedAt: "2026-12-21T00:00:00Z",
+        sources: [
+          { id: sourceId, name: "Direct R2 images", allowedHosts: [host] },
+        ],
+        items: [
+          {
+            sourceId,
+            canonicalUrl,
+            publicationType: "news",
+            title: `Direct R2 image limits ${runId}`,
+            observedAt: "2026-12-21T00:00:00Z",
+            revisionHash: sha256(`${runId}-withdrawn`),
+            imageSources: {},
+          },
+        ],
+      },
+    });
+    await expect(withdrawal).toBeOK();
+    const withdrawn = await request.get(imagePath(large.hash), {
+      headers: { "If-None-Match": etag ?? "" },
+    });
+    expect(withdrawn.status()).toBe(404);
+  } finally {
+    await Promise.all(
+      registered.map(({ hash }) => bucket.delete(archiveKey(hash))),
+    );
+    await worker.dispose();
+  }
+});
+
 test("archive a publication image, revalidate it and remove it in a new revision", async ({
   request,
 }) => {
@@ -1042,19 +1463,6 @@ test("archive a publication image, revalidate it and remove it in a new revision
   expect(invalid.status()).toBe(400);
   expect(await invalid.json()).toMatchObject({ code: "invalid_image" });
 
-  const large = Buffer.alloc(10 * 1024 * 1024 + 1);
-  onePixelPng.copy(large);
-  const oversized = await request.put(archivePath, {
-    headers: {
-      ...upload.headers,
-      "Content-Length": String(large.length),
-      "X-Content-SHA256": sha256(large),
-    },
-    data: large,
-  });
-  expect(oversized.status()).toBe(400);
-  expect(await oversized.json()).toMatchObject({ code: "response_too_large" });
-
   // A valid but incorrect declaration must not override the PNG signature.
   const archived = await request.put(archivePath, {
     ...upload,
@@ -1075,6 +1483,20 @@ test("archive a publication image, revalidate it and remove it in a new revision
   const duplicate = await request.put(archivePath, upload);
   await expect(duplicate).toBeOK();
   expect(await duplicate.json()).toEqual({ status: "already_archived" });
+
+  // An eligible upload above the proxy's 10 MiB limit also keeps the first archive.
+  const large = Buffer.alloc(10 * 1024 * 1024 + 1);
+  onePixelPng.copy(large);
+  const largerDuplicate = await request.put(archivePath, {
+    headers: {
+      ...upload.headers,
+      "Content-Length": String(large.length),
+      "X-Content-SHA256": sha256(large),
+    },
+    data: large,
+  });
+  await expect(largerDuplicate).toBeOK();
+  expect(await largerDuplicate.json()).toEqual({ status: "already_archived" });
 
   const image = await request.get(imagePath);
   await expect(image).toBeOK();

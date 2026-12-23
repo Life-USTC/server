@@ -5,6 +5,7 @@ import { Client } from "pg";
 test("the analytics document disallows edge script injection", async ({
   request,
 }) => {
+  expect((await request.get("/metrics")).status()).toBe(404);
   const endpoint = "/_internal/web-analytics";
   const document = await request.get(endpoint);
   const head = await request.head(endpoint);

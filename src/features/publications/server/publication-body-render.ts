@@ -2,7 +2,7 @@ import type { Root } from "hast";
 import rehypeParse from "rehype-parse";
 import rehypeStringify from "rehype-stringify";
 import { type PluggableList, unified } from "unified";
-import { visit } from "unist-util-visit";
+import { SKIP, visit } from "unist-util-visit";
 import {
   annotatePublicationImages,
   publicationEditorIcons,
@@ -114,6 +114,47 @@ const fragments = unified()
 const standaloneSourceFile =
   /^<p><a href="https?:\/\/[^"]+"[^>]*>(?:附件|视频|音频)<\/a><\/p>$/i;
 
+// Imported schedules sometimes place a run of full-width blanks before a
+// speaker or room. A paragraph can exceed the reader width even with
+// overflow-wrap: anywhere. A class lets the reader wrap it without editing
+// the text or creating one DOM node per blank.
+const alignmentGap = /\u3000(?:[ \u00a0]*\u3000){7}/;
+
+function markAlignmentParagraphs(tree: Root) {
+  let marked = false;
+  visit(tree, "element", (node) => {
+    const { className } = node.properties;
+    if (
+      node.tagName === "figure" ||
+      node.tagName === "pre" ||
+      node.tagName === "table" ||
+      (Array.isArray(className) && className.includes("markdown-directive"))
+    )
+      return SKIP;
+    if (node.tagName !== "p") return;
+
+    // A run in the paragraph's own text is alignment evidence. A run in a
+    // link, code or formula does not qualify. Keep explicit verse lines.
+    let breaks = 0;
+    let gap = false;
+    for (const child of node.children) {
+      if (child.type === "element" && child.tagName === "br" && ++breaks > 1)
+        return SKIP;
+      if (child.type === "text" && alignmentGap.test(child.value.trimEnd()))
+        gap = true;
+    }
+    if (gap) {
+      node.properties.className = [
+        ...(Array.isArray(className) ? className : []),
+        "publication-alignment-wrap",
+      ];
+      marked = true;
+    }
+    return SKIP;
+  });
+  return marked;
+}
+
 function restoreSplitFileIcons(
   tree: Root,
   publication: PublicationWithAttachments,
@@ -224,7 +265,9 @@ export async function presentPublicationBody(
       ));
   const assets = publication.objects.some(({ kind }) => kind === "asset");
   const splitIcons = html.includes(`class="${splitFileIconClass}"`);
-  if (!tables && !annotateImages && !assets && !splitIcons) {
+  const alignment = alignmentGap.test(html);
+  const decorate = tables || annotateImages || assets || splitIcons;
+  if (!decorate && !alignment) {
     if (standaloneSourceFile.test(html)) {
       const tree = fragments.parse(html);
       if (labelStandaloneSourceFile(publication, tree))
@@ -236,6 +279,12 @@ export async function presentPublicationBody(
     return { html, objects: publication.objects };
   }
   const tree = fragments.parse(html);
+  const markedAlignment = alignment && markAlignmentParagraphs(tree);
+  if (!decorate)
+    return {
+      html: markedAlignment ? fragments.stringify(tree) : html,
+      objects: publication.objects,
+    };
   if (tables) {
     // Only a padded table can have missing spans. The archived HTML is
     // optional and a missing copy must never prevent reading Markdown.

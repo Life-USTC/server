@@ -7,6 +7,7 @@ import {
   analyzePublication,
   PUBLICATION_ANALYSIS_VERSION,
 } from "./publication-analysis";
+import { publicPublicationWhereSql } from "./publication-public-visibility";
 
 type Revision = { revisionId: string; item: Article };
 type Candidate = { id: string; revisionId: string };
@@ -58,9 +59,8 @@ export async function backfillPublicationAnalysis(db: PrismaClient) {
     WHERE a."revisionId"=p."currentRevisionId"
       AND a.version>=${PUBLICATION_ANALYSIS_VERSION}`;
   const eligible = Prisma.sql`
-    FROM "Publication" p JOIN "PublicationRevision" r ON r.id=p."currentRevisionId"
-    WHERE p."deletedAt" IS NULL AND NOT r."isTombstone"
-      AND p."publicationType" IN ('news','notice') AND r."publicationType" IN ('news','notice')`;
+    FROM "Publication" p JOIN "PublicationRevision" cr ON cr.id=p."currentRevisionId"
+    WHERE ${publicPublicationWhereSql()}`;
 
   // Pending revisions can be very sparse. Find a tick's IDs with one anti-join
   // instead of probing past every intervening article for each new page.
@@ -70,7 +70,7 @@ export async function backfillPublicationAnalysis(db: PrismaClient) {
       "publications.analysis_sweep",
       () =>
         db.$queryRaw<Candidate[]>`
-        SELECT p.id, r.id AS "revisionId" ${eligible}
+        SELECT p.id, cr.id AS "revisionId" ${eligible}
           ${before ? Prisma.sql`AND p.id<${before}` : Prisma.empty}
           AND NOT EXISTS (${current})
         ORDER BY p.id DESC NULLS LAST LIMIT ${PAGE_SIZE * MAX_PAGES}
@@ -99,8 +99,8 @@ export async function backfillPublicationAnalysis(db: PrismaClient) {
       "publications.analysis_seek",
       () =>
         db.$queryRaw<Pending[]>`
-        SELECT p."sourceId", r.id AS "revisionId", r."publicationType", p.title, p."publishedAt",
-          left(p.summary,600) AS summary,left(r."bodyText",600) AS "bodyText"
+        SELECT p."sourceId", cr.id AS "revisionId", cr."publicationType", p.title, p."publishedAt",
+          left(p.summary,600) AS summary,left(cr."bodyText",600) AS "bodyText"
         ${eligible} AND p."currentRevisionId"=ANY(${ids}::text[]) AND (${current}) IS NULL
       `,
     );

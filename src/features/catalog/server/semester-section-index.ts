@@ -1,4 +1,6 @@
+import { semesterSectionIndex } from "@/generated/prisma/sql/semesterSectionIndex";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
+import { typedStatement } from "@/lib/db/typed-statement";
 import { getCanonicalOrigin } from "@/lib/site-url";
 import { cachedCatalogRuntimeData } from "./catalog-runtime-cache";
 
@@ -16,33 +18,19 @@ function readSectionIndex(semesterJwId: number) {
   return withRuntimeDatabaseAdapter("app", async (db) => {
     // Read one snapshot. An existing semester with no active sections yields
     // one row containing [], while an unknown semester yields no row.
-    const result = await db.queryRaw({
-      sql: `
-        SELECT COALESCE((
-          SELECT json_agg(json_build_object(
-            'jwId', section."jwId",
-            'code', section.code,
-            'course', json_build_object('code', course.code, 'nameCn', course."nameCn"),
-            'teachers', COALESCE((
-              SELECT json_agg(json_build_object('nameCn', teacher."nameCn") ORDER BY teacher."jwId")
-              FROM "_SectionTeachers" link
-              JOIN "Teacher" teacher ON teacher.id = link."B"
-              WHERE link."A" = section.id
-            ), '[]'::json)
-          ) ORDER BY section."jwId")
-          FROM "Section" section
-          JOIN "Course" course ON course.id = section."courseId"
-          WHERE section."semesterId" = semester.id AND section."retiredAt" IS NULL
-        ), '[]'::json)
-        FROM "Semester" semester
-        WHERE semester."jwId" = $1
-      `,
-      args: [semesterJwId],
-      argTypes: [{ scalarType: "int", arity: "scalar" }],
-    });
+    const result = await db.queryRaw(
+      typedStatement(semesterSectionIndex(semesterJwId), [
+        { scalarType: "int", arity: "scalar" },
+      ]),
+    );
     const row = result.rows[0];
     if (!row) return null;
-    const sections: unknown = JSON.parse(row[0] as string);
+    const [json] = row;
+    if (typeof json !== "string")
+      throw new Error("Invalid semester section index row");
+    const sections: unknown = JSON.parse(json);
+    if (!Array.isArray(sections))
+      throw new Error("Invalid semester section index payload");
     return { semesterJwId, sections };
   });
 }
