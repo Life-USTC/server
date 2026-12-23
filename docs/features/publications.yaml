@@ -22,6 +22,16 @@ access:
     reads are anonymous REST/Web capabilities; ingestion remains a REST-only crawler exception and is
     not a Web, GraphQL, or MCP capability.
 requirements:
+- id: publications.organizer-links
+  category: presentation
+  rule: Web list and detail source names link to a school organizer with a detail page when a reviewed link or an unambiguous exact directory match exists. A reviewed exclusion suppresses matching. Unresolved sources retain the source filter.
+  surfaces:
+  - web
+  acceptance:
+    given: Two organizations match different aliases of one source.
+    when: A visitor follows the source name on a publication.
+    then:
+    - The link filters news until a reviewed decision identifies the correct organization.
 - id: publications.public-read
   category: authorization
   rule: Anonymous reads expose only non-deleted publications whose effective type is news or notice; detail

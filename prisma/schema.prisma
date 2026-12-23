@@ -1146,6 +1146,7 @@ enum PublicationSourceOrganizationLevel {
 }
 
 model PublicationSource {
+  organizerLink YoungPublicationLink?
   id                String   @id
   name              String
   organizationLevel PublicationSourceOrganizationLevel @default(unknown)
@@ -2226,8 +2227,40 @@ model YoungEventOrganizationSource {
   @@index([role, sourceId, eventId])
 }
 
+/// A reviewed decision overrides name matching. A null organization blocks a false match.
+model YoungPublicationLink {
+  sourceId String @id
+  organizationSourceId String?
+  evidence String
+  source PublicationSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  organization YoungOrganization? @relation(fields: [organizationSourceId], references: [sourceId], onDelete: Restrict)
+
+  @@index([organizationSourceId])
+}
+
+/// Stable map identity, independent of an event's free-text venue.
+model CampusPlace {
+  key String @id
+  name String
+  occupants YoungOrganizationPlace[]
+}
+
+model YoungOrganizationPlace {
+  organizationSourceId String
+  placeKey String
+  detail String @default("")
+  evidence String
+  organization YoungOrganization @relation(fields: [organizationSourceId], references: [sourceId], onDelete: Restrict)
+  place CampusPlace @relation(fields: [placeKey], references: [key], onDelete: Restrict)
+
+  @@id([organizationSourceId, placeKey, detail])
+  @@index([placeKey])
+}
+
 /// An organization identified by Young's opaque ID. A name needs separate source evidence.
 model YoungOrganization {
+  publications YoungPublicationLink[]
+  places YoungOrganizationPlace[]
   sourceId         String    @id
   name             String?
   nameObservedAt   DateTime? @db.Timestamp(3)

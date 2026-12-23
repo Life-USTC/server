@@ -5,6 +5,7 @@ import { publicationTextHash } from "@/features/publications/server/publication-
 import { getPublicationPageCopy } from "@/features/publications/server/publication-page-copy";
 import { getPublicPublicationById } from "@/features/publications/server/publication-public-read-service";
 import { publicationDetailSummary } from "@/features/publications/server/publication-summary";
+import { publicationOrganizerHrefs } from "@/features/young/server/organizer-profile";
 import { updateSocialMetadata } from "@/lib/social-metadata";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 import type { PageServerLoad } from "./$types";
@@ -41,6 +42,9 @@ export const load: PageServerLoad = async (event) => {
       publicationType: publication.publicationType,
       topics: publication.topics,
       source: publication.source,
+      organizerHref: (
+        await publicationOrganizerHrefs([publication.source.id])
+      ).get(publication.source.id),
       ...poster,
       wechatMetadata,
       campusReport:
