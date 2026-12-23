@@ -15,6 +15,14 @@ export type ReadImageObject = (
   key: string,
 ) => Promise<CloudflareR2Object | null>;
 
+export function isContentAddressedImageReference(marker: CloudflareR2Object) {
+  // The legacy URL writer also adds stored size and MIME metadata.
+  return (
+    marker.httpMetadata?.contentType === IMAGE_REFERENCE_TYPE &&
+    marker.customMetadata?.["target-kind"] !== undefined
+  );
+}
+
 export function parseContentAddressedImageReference(
   marker: CloudflareR2Object,
 ) {
@@ -104,6 +112,7 @@ export async function readContentAddressedImageBytes(
 ) {
   const { body } = object;
   if (!body) return null;
+  // S3 targets may carry only writer-supplied checksums in custom metadata.
   const image = await withImageDeadline((signal) =>
     readRasterImage(
       new Response(body),

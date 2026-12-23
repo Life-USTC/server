@@ -11,8 +11,8 @@ import {
 } from "@/lib/storage/r2-revalidation";
 import { publicationDownloadStem } from "./publication-body-render";
 import { publicationDownload } from "./publication-download";
-import { IMAGE_REFERENCE_TYPE } from "./publication-image-target";
-import { publicationObjectKey } from "./publication-ingestion-service";
+import { isContentAddressedImageReference } from "./publication-image-target";
+import { publicationObjectKey } from "./publication-ingestion-keys";
 import { readPublicationMediaImageReference } from "./publication-media-image-reference";
 import {
   readBodyObject,
@@ -242,10 +242,7 @@ export async function getPublicPublicationObjectResponse(
   if (!object) return null;
   let etag = object.etag ? normalizeEtag(object.etag) : "";
   let body = object.body;
-  if (
-    input.kind === "media" &&
-    object.httpMetadata?.contentType === IMAGE_REFERENCE_TYPE
-  ) {
+  if (input.kind === "media" && isContentAddressedImageReference(object)) {
     const image = await readPublicationMediaImageReference(bucket, object, {
       ...record,
       sha256: input.sha256,

@@ -109,6 +109,10 @@ test("read a managed image through an independently authorized media object", as
     expect(await verified.json()).toMatchObject({
       objects: [{ status: "already_present", uploadUrl: null }],
     });
+    expect(await bucket.head(mediaKey)).toMatchObject({
+      etag: marker.etag,
+      size: 64,
+    });
     const full = await request.get(path, { headers: { Range: "bytes=0-1" } });
     expect(full.status()).toBe(200);
     expect(full.headers()).toMatchObject({

@@ -9,7 +9,7 @@ import type {
 import type { PublicationIngestionServicePrincipal } from "@/lib/auth/service-principal";
 import { prisma } from "@/lib/db/prisma";
 import { getCloudflareR2PublicationsBucket } from "@/lib/ports/runtime";
-import { IMAGE_REFERENCE_TYPE } from "./publication-image-target";
+import { isContentAddressedImageReference } from "./publication-image-target";
 import {
   publicationObjectKey,
   publicationPrincipalKey,
@@ -71,10 +71,7 @@ async function verifyR2Object(input: {
   const bucket = requirePublicationBucket();
   const object = await bucket.head(input.r2Key);
   if (!object) return { ok: false as const, reason: "object is missing" };
-  if (
-    input.kind === "media" &&
-    object.httpMetadata?.contentType === IMAGE_REFERENCE_TYPE
-  ) {
+  if (input.kind === "media" && isContentAddressedImageReference(object)) {
     return (await readPublicationMediaImageReference(bucket, object, input))
       ? { ok: true as const }
       : {
