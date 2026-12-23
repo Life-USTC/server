@@ -250,9 +250,6 @@ export type PublicationIngestionBatchRequest = z.output<
 export type PublicationObjectManifest = z.output<
   typeof publicationObjectManifestSchema
 >;
-export type PublicationImageSources = z.output<
-  typeof publicationImageSourcesSchema
->;
 export type PublicationObjectPlanRequest = z.output<
   typeof publicationObjectPlanRequestSchema
 >;

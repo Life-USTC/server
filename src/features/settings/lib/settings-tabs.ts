@@ -19,16 +19,6 @@ export function isSettingsTab(
   return Boolean(value && settingsTabSet.has(value));
 }
 
-export function normalizeSettingsTab(
-  value: string | null | undefined,
-): SettingsTab {
-  return isSettingsTab(value) ? value : "profile";
-}
-
-export function settingsTabFromPathname(pathname: string): SettingsTab {
-  return normalizeSettingsTab(pathname.split("/").filter(Boolean).at(-1));
-}
-
 function resolveLegacySettingsTab(value: string | null) {
   if (value === "appearance" || value === "language") {
     return "preferences";

@@ -146,10 +146,6 @@ function listRoomMapBuildings(manifest: RoomMapManifest): RoomMapBuilding[] {
     );
 }
 
-export async function getRoomMap(input: string): Promise<RoomMap> {
-  return getRoomMapForValidatedCode(roomCodeSchema.parse(input));
-}
-
 /** Only for adapter output already validated by roomCodeSchema.
  * Its normalized result may legitimately be longer than the raw-input limit. */
 export async function getRoomMapForValidatedCode(

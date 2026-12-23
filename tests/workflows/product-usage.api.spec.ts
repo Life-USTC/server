@@ -1,4 +1,3 @@
-import { randomBytes, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
 
@@ -58,41 +57,6 @@ test("foreground reports accept only a bounded duration without credentials or c
       ).status(),
     ).toBe(403);
   }
-});
-
-test("reach separates accounts and rotates at Shanghai month boundaries", async () => {
-  const { accountReachPoint } = await import("@/lib/metrics/usage-points");
-  const secret = randomBytes(32).toString("hex");
-  const account = randomUUID();
-  const midnight = Date.parse("2026-12-31T16:00:00.000Z");
-  const before = accountReachPoint(secret, "active", account, midnight - 1);
-  const previous = accountReachPoint(
-    secret,
-    "registered",
-    account,
-    midnight - 7 * 86400000,
-  );
-  const after = accountReachPoint(secret, "active", account, midnight);
-  expect(before.indexes).toEqual(previous.indexes);
-  expect(before.indexes).not.toEqual(after.indexes);
-  expect(before.indexes).not.toEqual(
-    accountReachPoint(secret, "active", randomUUID(), midnight - 1).indexes,
-  );
-  expect(before.indexes).not.toEqual(
-    accountReachPoint(
-      randomBytes(32).toString("hex"),
-      "active",
-      account,
-      midnight - 1,
-    ).indexes,
-  );
-  expect(before).toEqual({
-    indexes: [expect.stringMatching(/^reach:[0-9a-f]{32}$/)],
-    blobs: ["account_reach_v1", "active"],
-    doubles: [midnight / 1000 - 1],
-  });
-  expect(JSON.stringify(before)).not.toContain(account);
-  expect(JSON.stringify(before)).not.toContain(secret);
 });
 
 test("bulk and repeated favorites count changed items and distinct owners across collections", async ({

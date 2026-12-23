@@ -100,7 +100,6 @@ requirements:
     when: The user invokes the create-comment tool with private fixture content, then the test reads the
       persisted comment and audit event.
     then:
-    - User creates a new comment on an object. MCP-originated writes include metadata.source=mcp.
     - Exactly one persisted event per actual change contains the actor, target, and source=mcp without
       copying private content.
 - id: audit.action-comment-edit
@@ -112,7 +111,6 @@ requirements:
     when: The user invokes the edit-comment tool with replacement private content, then the test reads
       the changed comment and audit event.
     then:
-    - User edits their own comment. MCP-originated writes include metadata.source=mcp.
     - Exactly one persisted event per actual change contains the actor, target, and source=mcp without
       copying private content.
 - id: audit.action-comment-delete
@@ -125,7 +123,6 @@ requirements:
     when: The user invokes the delete-comment tool, then the test reads the deleted comment state and
       audit event.
     then:
-    - User deletes their own comment. Transport-originated writes include safe metadata.source where available.
     - Exactly one persisted event per actual change contains the actor, target, and source=mcp without
       copying private content.
 - id: audit.action-comment-react
@@ -137,7 +134,6 @@ requirements:
     when: The user adds a reaction twice and removes it twice through MCP, reading persisted reaction
       and audit rows after each operation.
     then:
-    - User adds or removes a reaction on an active visible comment. MCP-originated writes include metadata.source=mcp.
     - Exactly one persisted event per actual change contains the actor, target, and source=mcp without
       copying private content.
     - Unchanged repeated add/remove operations add no audit event.
@@ -363,7 +359,6 @@ requirements:
     when: The production Better Auth sign-out endpoint handles that cookie, after which the test reads
       the session and account-sign-out audit rows.
     then:
-    - Records successful sign-out after the session transaction commits.
     - Exactly one successful persisted audit row identifies the actor and target without copying private
       field or token values.
 - id: audit.action-account-profile-update
@@ -376,8 +371,6 @@ requirements:
     when: The production Better Auth update-user endpoint receives a new private display name, after which
       the test reads the user and profile-update audit rows.
     then:
-    - Records successful profile changes with an allowlisted changed-field list, never field values or
-      request bodies.
     - Exactly one successful persisted audit row identifies the actor and target without copying private
       field or token values.
 - id: audit.action-account-credential-update
@@ -416,7 +409,6 @@ requirements:
     when: The production Better Auth unlink-account endpoint receives that provider account ID, after
       which the test reads the provider and unlink audit rows.
     then:
-    - Records successful provider unlinking after commit, excluding provider credentials and tokens.
     - Exactly one successful persisted audit row identifies the actor and target without copying private
       field or token values.
 - id: audit.action-account-delete

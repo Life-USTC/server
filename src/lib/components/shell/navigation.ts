@@ -440,27 +440,6 @@ export function buildShellNavGroups(
   );
 }
 
-export function buildAdminNavGroups(
-  copy: LayoutCopy,
-  viewer: ShellNavViewer,
-  context: SidebarContext,
-): ShellNavGroup[] {
-  const admin = buildShellFeatureGroups(copy, viewer).find(
-    (group) => group.id === "admin",
-  );
-  if (!admin) return [];
-  return [
-    {
-      id: "admin",
-      icon: GROUP_ICONS.admin,
-      label: admin.label,
-      links: admin.features.map((feature) =>
-        toSidebarLink(feature, copy, context),
-      ),
-    },
-  ];
-}
-
 function youngEventSidebarItem(
   pathname: string,
   pageData: Record<string, unknown>,

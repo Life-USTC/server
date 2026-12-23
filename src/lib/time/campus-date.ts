@@ -108,10 +108,6 @@ export function campusDateKeyRange(startKey: string, endKey: string) {
   );
 }
 
-export function campusWeekKeys(startKey: string) {
-  return campusDateKeyRange(startKey, addCampusDays(startKey, 6));
-}
-
 export function campusMonthGridKeys(monthKey: string) {
   const start = campusWeekStart(`${monthKey}-01`);
   return Array.from({ length: 6 }, (_, weekIndex) =>

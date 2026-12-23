@@ -299,7 +299,7 @@ requirements:
       rate-limit, and server-error outcomes.
     when: Each helper constructs its response, and the test reads its headers and JSON body.
     then:
-    - JSON responses default to `private, no-store`, including validation and auth errors.
+    - Success and error responses default to private, no-store.
 - id: rendering-and-cache.personal-overlays-9
   category: privacy
   topic: personal-overlays
@@ -323,7 +323,7 @@ requirements:
       200, 400, 401, 403, 404, or 500 and conflicting positive browser and CDN lifetimes.
     when: The production HTTP hook finalizes each response and the test reads both delivered cache headers.
     then:
-    - The HTTP boundary also sets CDN `no-store` for private responses.
+    - The CDN cannot cache the private response.
 - id: rendering-and-cache.personal-overlays-11
   category: privacy
   topic: personal-overlays
@@ -360,8 +360,7 @@ requirements:
     when: The production Worker dispatches each request through the public SSR entrypoint and finalizes its
       delivered response.
     then:
-    - Final HTML delivered to the browser and zone CDN uses private, no-store; shared storage applies only
-      to the internal anonymous entrypoint representation.
+    - Only the internal copy is shared.
 - id: rendering-and-cache.cache-layers-and-invalidation-2
   category: consistency
   topic: cache-layers-and-invalidation
@@ -723,10 +722,7 @@ cache_contracts:
       rendering-and-cache.cache-layers-and-invalidation-1,
       rendering-and-cache.cache-layers-and-invalidation-3,
       rendering-and-cache.cache-layers-and-invalidation-4,
-      rendering-and-cache.cache-layers-and-invalidation-5,
-      rendering-and-cache.cache-layers-and-invalidation-6,
       rendering-and-cache.cache-layers-and-invalidation-9,
-      rendering-and-cache.cache-layers-and-invalidation-12,
       description.public-cache-invalidation
     ]
   rationale: Only admitted routes and query forms share HTML; delivered responses remain private. Build is the entrypoint deployment
@@ -863,7 +859,6 @@ cache_contracts:
   requirement_refs:
     [
       rendering-and-cache.personal-overlays-9,
-      rendering-and-cache.cache-layers-and-invalidation-5,
       bus.route-search-public-cache,
       schedule.public-rest-locale-cache
     ]
@@ -1014,7 +1009,7 @@ cache_contracts:
     effect: purge
     layers: [zone_cdn]
     representations: [sitemap_xml]
-  requirement_refs: [rendering-and-cache.sitemap-freshness, rendering-and-cache.cache-layers-and-invalidation-5]
+  requirement_refs: [rendering-and-cache.sitemap-freshness]
   rationale: The ETag identifies XML content; matching conditional requests return an empty 304. Retired sections and inactive Young events
     are excluded on regeneration.
 - id: current-semester
@@ -1398,13 +1393,8 @@ cache_contracts:
   rationale: Total allowed export age is fresh_seconds plus stale_seconds. Credential authorization precedes internal cache and ETag reads
     despite no-store HTTP delivery. A failed enqueue remains retryable; committed source writes bypass stale-read coalescing.
 - id: operational-and-build-representations
-  representations: [prometheus_gauges, openapi_document, campus_link_definitions, static_guide_content]
+  representations: [openapi_document, campus_link_definitions, static_guide_content]
   layers:
-  - kind: database_metric_cache
-    representations: [prometheus_gauges]
-    freshness: {kind: ttl, fresh_seconds: 120, stale_seconds: 0, stale_use: none, age_from: metric_collected_at, expires_when: gt}
-    key_dimensions: [metric_snapshot]
-    clock_boundaries: []
   - kind: browser
     representations: [openapi_document]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: http_response, expires_when: gte}
@@ -1421,10 +1411,6 @@ cache_contracts:
     key_dimensions: [build]
     clock_boundaries: []
   invalidators:
-  - trigger: metric_refresh
-    effect: replace_value
-    layers: [database_metric_cache]
-    representations: [prometheus_gauges]
   - trigger: deployment
     effect: key_change
     layers: [application_build]
@@ -1433,8 +1419,8 @@ cache_contracts:
     effect: refetch_after_expiry
     layers: [browser, zone_cdn]
     representations: [openapi_document]
-  requirement_refs: [admin.prometheus-gauge-cache, openapi.openapi-document-cache, rendering-and-cache.cache-layers-and-invalidation-9]
-  rationale: Empty or over-age metric snapshots fail promptly during refresh contention. HTTP document lifetime is separate from build identity.
+  requirement_refs: [openapi.openapi-document-cache, rendering-and-cache.cache-layers-and-invalidation-9]
+  rationale: HTTP document lifetime is separate from build identity.
 policy_refs:
 - interface-hierarchy
 topics:

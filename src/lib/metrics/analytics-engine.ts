@@ -299,11 +299,6 @@ export type WorkspaceHomeworksRouteStage =
 
 export type WorkspaceSubscriptionsCurrentRouteStage = "auth" | "read";
 
-export type WorkspaceRouteStage =
-  | "db_context"
-  | WorkspaceHomeworksRouteStage
-  | WorkspaceSubscriptionsCurrentRouteStage;
-
 export type CommentsStage =
   | "target.resolve"
   | "viewer.context"

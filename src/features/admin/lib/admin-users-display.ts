@@ -1,14 +1,4 @@
 import { formatMessage } from "@/shared/lib/format-message";
-export function adminUsersPageHref(
-  page: number,
-  search: string | null | undefined,
-) {
-  const params = new URLSearchParams();
-  if (search) params.set("search", search);
-  if (page > 1) params.set("page", String(page));
-  const query = params.toString();
-  return query ? `/admin/users?${query}` : "/admin/users";
-}
 
 export function adminUserDisplayName(user: {
   email?: string | null;
