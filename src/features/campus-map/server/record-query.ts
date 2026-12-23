@@ -1,7 +1,7 @@
 import { publicPublicationWhereSql } from "@/features/publications/server/publication-public-visibility";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
-import { clean } from "../engine/room-code.js";
+import { clean, publicationTerms } from "../engine/room-code.js";
 import { locationTerms } from "./locations";
 
 export const pageSize = 40;
@@ -31,7 +31,7 @@ export async function recordCandidates(
     ? Prisma.sql`a."placeIds" && ${places}::text[]`
     : matches(
         Prisma.sql`concat_ws(' ', cr.title, CASE WHEN cr."publicationType"='news' THEN '新闻' ELSE '通知' END, array_to_string(a."roomCodes",' '))`,
-        [query],
+        publicationTerms(query),
       );
   const [eventRows, publicationRows] = await Promise.all([
     prisma.$queryRaw<{ id: number }[]>`

@@ -159,8 +159,8 @@ const maxRoomHeadingLength = Math.max(
   ...roomHeadings.map((heading) => heading.length),
 );
 
-function classroomMentions(value: string, address: boolean) {
-  const normalized = value.normalize("NFKC");
+function classroomMentions(value: string) {
+  const normalized = value.replace(/([A-Z])\((\d{3,4})\)/gi, "$1$2");
   const targets = new Map<
     string,
     NonNullable<ReturnType<typeof destination>>
@@ -171,21 +171,14 @@ function classroomMentions(value: string, address: boolean) {
     const before = clean(
       normalized.slice(Math.max(0, start - maxRoomHeadingLength - 32), start),
     );
-    const heading = roomHeadings.find((prefix) => before.endsWith(prefix));
+    const context = before.replace(/:+$/, "");
+    const heading = roomHeadings.find((prefix) => context.endsWith(prefix));
     const numeric = /^\d+$/.test(clean(token));
     // Numeric codes in prose need a campus/building heading to distinguish
     // them from dates, quantities, and other incidental numbers.
-    if (numeric && !address && !heading) continue;
+    if (numeric && !heading) continue;
     const target = classroom((heading ?? "") + token);
     if (!target) continue;
-    const campus = campusPrefixes
-      .filter(({ prefix }) => before.includes(clean(prefix)))
-      .sort(
-        (a, b) =>
-          before.lastIndexOf(clean(b.prefix)) -
-          before.lastIndexOf(clean(a.prefix)),
-      )[0];
-    if (campus && target.site !== campus.site) continue;
     targets.set(target.href, target);
   }
   return [...targets.values()];
@@ -196,13 +189,13 @@ export function locate(text: string | null | undefined, address = false) {
   if (!text) return [];
   for (const value of text
     .normalize("NFKC")
-    .split(/[\n、,，。；;：:！!？?·/／]+/)) {
+    .split(/[\n、,，。；;！!？?·/／]+/)) {
     const input = normalizePlace(value);
     if (!input) continue;
     const exact = classroom(value);
     if (exact && (address || !/^\d+(?:教室|室)?$/.test(input)))
       found.set(exact.href, exact);
-    for (const target of classroomMentions(value, address))
+    for (const target of classroomMentions(value))
       found.set(target.href, target);
     const covered: { start: number; end: number }[] = [];
     for (const name of names) {

@@ -62,6 +62,9 @@ test("qualified classroom aliases follow the same inventory as map search", () =
     "高新图教101室",
     "西区5101教室",
     "东区三教A103",
+    "东区—3A103",
+    "东区：3A103",
+    "东区三教：3A103",
   ]) {
     assert.equal(
       locate(label, true).some((target) => target.room),
@@ -125,5 +128,20 @@ test("publication location resolver reads Markdown-only news bodies", () => {
       bodyMarkdown: "请到东区第二教学楼2102教室集合。",
     }).map((link) => link.href),
     ["/campus/map?room=2102"],
+  );
+});
+
+test("only a room's own heading qualifies its campus", () => {
+  assert.deepEqual(
+    locate("在东区参加活动并前往3A103").map((x) => x.room),
+    ["3A103"],
+  );
+  assert.deepEqual(
+    locate("活动地点西区三教3A（201）").map((x) => x.room),
+    ["3A201"],
+  );
+  assert.deepEqual(
+    locate("3A103（限2102人）", true).map((x) => x.room),
+    ["3A103"],
   );
 });

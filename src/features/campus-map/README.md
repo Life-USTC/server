@@ -23,6 +23,12 @@ Back on the map until the visitor leaves the first selection.
   Place lookups and title searches filter before pagination. Each page examines up to
   40 events and 40 public publications, using the same resolver as the detail pages.
   Only matched metadata leaves the server. Unrecognized addresses remain text.
+- Deploy the database migrations before updating the worker. Publication analysis
+  stores place IDs and room codes for each current revision. The scheduled
+  analysis job backfills older revisions and reads verified Markdown when plain
+  text is missing. Results can be incomplete while the archive is being indexed.
+  Bump PUBLICATION_ANALYSIS_VERSION when changing destination rules or aliases.
+  Young events are matched from the current imported location and places fields.
 - The published bus release supplies the date-specific schedules. The map
   adds boarding locations and geometry from `services.json`. Metro exits,
   feeder paths, opening rules, AED records and venue corrections are dated

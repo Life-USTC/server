@@ -11,7 +11,8 @@ WITH
         topics TEXT[],
         "keywordText" text,
         "placeIds" TEXT[],
-        "roomCodes" TEXT[]
+        "roomCodes" TEXT[],
+        "hasBodyText" boolean
       )
       JOIN "Publication" p ON p."currentRevisionId" = a."revisionId"
     WHERE
@@ -26,7 +27,8 @@ WITH
         topics,
         "keywordText",
         "placeIds",
-        "roomCodes"
+        "roomCodes",
+        "markdownIndexed"
       )
     SELECT
       "revisionId",
@@ -34,17 +36,33 @@ WITH
       topics,
       "keywordText",
       "placeIds",
-      "roomCodes"
+      "roomCodes",
+      "hasBodyText"
     FROM
       input
     ON CONFLICT ("revisionId") DO UPDATE
     SET
       version = excluded.version,
-      "markdownIndexed" = FALSE,
+      "markdownIndexed" = CASE
+        WHEN existing.version = excluded.version
+        AND existing."markdownIndexed"
+        AND NOT excluded."markdownIndexed" THEN existing."markdownIndexed"
+        ELSE excluded."markdownIndexed"
+      END,
       topics = excluded.topics,
       "keywordText" = excluded."keywordText",
-      "placeIds" = excluded."placeIds",
-      "roomCodes" = excluded."roomCodes"
+      "placeIds" = CASE
+        WHEN existing.version = excluded.version
+        AND existing."markdownIndexed"
+        AND NOT excluded."markdownIndexed" THEN existing."placeIds"
+        ELSE excluded."placeIds"
+      END,
+      "roomCodes" = CASE
+        WHEN existing.version = excluded.version
+        AND existing."markdownIndexed"
+        AND NOT excluded."markdownIndexed" THEN existing."roomCodes"
+        ELSE excluded."roomCodes"
+      END
     WHERE
       existing.version <= excluded.version
     RETURNING

@@ -4,7 +4,7 @@ export const clean = (s) =>
   String(s)
     .normalize("NFKC")
     .toUpperCase()
-    .replace(/[\s\-·.、()，,（）|#]/g, "");
+    .replace(/[\s\-·‐‑–—.、()，,（）|#]/g, "");
 export const reportedRooms = catalog.reported;
 
 // A heading, a short room code and an unqualified address can all match
@@ -96,4 +96,11 @@ export function buildRoomDirectory({
 export const roomChoice = buildRoomDirectory(catalog);
 export function roomKey(raw, index) {
   return roomChoice(raw, index).key;
+}
+
+// A qualified address may contain no literal copy of its room code.
+export function publicationTerms(query) {
+  const term = clean(query);
+  const { code } = roomChoice(query, undefined);
+  return code && clean(code) !== term ? [term, clean(code)] : [term];
 }
