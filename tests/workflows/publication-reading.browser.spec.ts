@@ -3080,6 +3080,190 @@ test("show a cover-only publication without an empty-body message", async ({
   }
 });
 
+test("keep the group label visible and fit short columns in archived six-column rosters", async ({
+  page,
+  request,
+}) => {
+  const run = randomUUID();
+  const host = "alumni-roster.example";
+  const origin = `https://${host}/${run}`;
+  const link = `${origin}/profile`;
+  const headings = [
+    "分会",
+    "姓名",
+    "类别",
+    "培养项目及班级",
+    "校友会职责",
+    "工作单位及职务",
+  ];
+  const articleTables = ["甲组", "乙组", "丙组", "丁组", "戊组"].map(
+    (name, variant) => {
+      const values = Array.from({ length: 8 }, (_, index) => [
+        "测试甲",
+        variant === 3 ? `10000${index}` : "甲",
+        "研究生校友发展培训项目",
+        "区域活动协调与服务",
+        "校友交流与项目发展服务工作小组",
+      ]);
+      const groupLabels = values.map((_, index) => {
+        if (index === 0) return name;
+        if (variant === 4 && index === 7) return "另一组";
+        return null;
+      });
+      const archiveRows = values.map((row, index) => {
+        const label = groupLabels[index];
+        const span = index === 0 ? ` rowspan="${variant === 4 ? 7 : 8}"` : "";
+        const group = label ? `<td${span}>${label}</td>` : "";
+        return `<tr>${group}${row
+          .map((value, col) => {
+            if (variant === 1 && index === 0 && col === 4)
+              return `<td><a href="${link}">${value}</a></td>`;
+            if (variant === 2 && index === 0 && col === 4)
+              return "<td>归档中的不同说明</td>";
+            return `<td>${value}</td>`;
+          })
+          .join("")}</tr>`;
+      });
+      const markdownRows = values.map((row, index) => {
+        const label = groupLabels[index];
+        const cells = label ? [label, ...row] : [...row];
+        if (variant === 1 && index === 0) cells[5] = `[${cells[5]}](${link})`;
+        return `| ${cells.join(" | ")} |`;
+      });
+      return {
+        html: `<table><thead><tr>${headings.map((label) => `<th>${label}</th>`).join("")}</tr></thead><tbody>${archiveRows.join("")}</tbody></table>`,
+        markdown: [
+          `| ${headings.join(" | ")} |`,
+          `| ${headings.map(() => "---").join(" | ")} |`,
+          ...markdownRows,
+        ].join("\n"),
+      };
+    },
+  );
+  const files = [
+    {
+      kind: "body_markdown",
+      contentType: "text/markdown",
+      bytes: Buffer.from(
+        articleTables.map(({ markdown }) => markdown).join("\n\n"),
+      ),
+    },
+    {
+      kind: "body_html",
+      contentType: "text/html",
+      bytes: Buffer.from(articleTables.map(({ html }) => html).join("\n")),
+    },
+  ].map((file) => ({
+    ...file,
+    size: file.bytes.length,
+    sha256: digest(file.bytes),
+  }));
+  const headers = {
+    "X-Publication-Ingestion-Secret": "local-publication-workflow",
+  };
+  const observedAt = "2026-12-01";
+  const batch = await request.post("/api/ingestion/publications/batches", {
+    headers,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: run,
+      batchId: run,
+      observedAt,
+      sources: [{ id: run, name: "校友活动", allowedHosts: [host] }],
+      items: [
+        {
+          sourceId: run,
+          canonicalUrl: origin,
+          title: "校友分会理事工作记录",
+          publicationType: "news",
+          observedAt,
+          revisionHash: digest(run),
+          objects: files.map(({ bytes: _, ...object }) => object),
+        },
+      ],
+    },
+  });
+  await expect(batch).toBeOK();
+  const [{ publicationId }] = (await batch.json()).results;
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers,
+    data: {
+      batchId: run,
+      objects: files.map(({ kind, sha256 }) => ({ kind, sha256 })),
+    },
+  });
+  await expect(plan).toBeOK();
+  for (const entry of (await plan.json()).objects) {
+    await expect(
+      await request.put(entry.uploadUrl, {
+        headers: { ...headers, ...entry.requiredHeaders },
+        data: files.find(({ sha256 }) => sha256 === entry.sha256)?.bytes,
+      }),
+    ).toBeOK();
+  }
+
+  await page.goto(`/news/${publicationId}`);
+  const tables = page.locator(".publication-body .publication-table");
+  await expect(tables).toHaveCount(5);
+  const roster = tables.first();
+  await expect(roster).toHaveClass(/publication-table-grouped-roster/);
+  await expect(roster.getByRole("columnheader")).toHaveText(headings);
+  await expect(roster.getByRole("row")).toHaveCount(9);
+  const group = roster.getByRole("cell", { name: "甲组", exact: true });
+  await expect(group).toHaveAttribute("rowspan", "8");
+  await expect(group).toHaveCSS("vertical-align", "top");
+  await expect(roster.locator("[data-publication-short-column]")).toHaveCount(
+    18,
+  );
+  await expect(
+    roster.locator("thead th[data-publication-short-column]"),
+  ).toHaveText(["姓名", "类别"]);
+  for (const [index, name] of ["乙组", "丙组", "丁组", "戊组"].entries()) {
+    const control = tables.nth(index + 1);
+    await expect(
+      control.getByRole("cell", { name, exact: true }),
+    ).toBeVisible();
+    await expect(control).not.toHaveClass(/publication-table-grouped-roster/);
+  }
+  await expect(
+    tables.nth(1).getByRole("cell", { name: "乙组", exact: true }),
+  ).toHaveAttribute("rowspan", "8");
+  await expect(tables.nth(1).getByRole("link")).toHaveAttribute("href", link);
+  await expect(
+    tables.nth(3).getByText("100000", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    tables.nth(4).getByRole("cell", { name: "戊组", exact: true }),
+  ).toHaveAttribute("rowspan", "7");
+
+  const measure = () =>
+    roster.evaluate((container) => {
+      const cells = Array.from(container.querySelectorAll("thead th"));
+      return {
+        narrow: cells[1].getBoundingClientRect().width,
+        wide: cells[5].getBoundingClientRect().width,
+        width: container.clientWidth,
+        scroll: container.scrollWidth,
+      };
+    });
+  const layout = await measure();
+  if ((page.viewportSize()?.width ?? 1280) < 768) {
+    expect(layout.narrow).toBeLessThan(0.6 * layout.wide);
+    expect(layout.scroll).toBeGreaterThan(layout.width);
+    await expect(roster).toHaveAttribute("tabindex", "0");
+    await roster.focus();
+    await expect(roster).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect
+      .poll(() => roster.evaluate((element) => element.scrollLeft))
+      .toBeGreaterThan(0);
+  } else {
+    expect(layout.scroll).toBe(layout.width);
+    expect(layout.narrow).toBeGreaterThan(120);
+  }
+});
+
 test("name an unlabeled table image link during failure and retry", async ({
   page,
   request,
