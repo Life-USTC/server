@@ -53,7 +53,7 @@
     "@internationalized/date": "^3.12.4",
     "@life-ustc/campus-map": "workspace:*",
     "@lucide/svelte": "^1.70.0",
-    "@modelcontextprotocol/server": "2.5.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@scalar/api-reference": "^1.87.0",
