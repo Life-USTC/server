@@ -1,5 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import { publicationArchiveImages } from "@/generated/prisma/sql/publicationArchiveImages";
+import type { CloudflareR2Object } from "@/lib/adapters/cloudflare-runtime";
 import { prisma } from "@/lib/db/prisma";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { prismaStatement } from "@/lib/db/typed-statement";
@@ -241,6 +242,46 @@ export function publicationImageR2Key(hash: string) {
   return `${PUBLICATION_IMAGE_R2_PREFIX}${hash}`;
 }
 
+const imageReferenceType = "application/vnd.life-ustc.image-reference";
+const digestPattern = /^[a-f0-9]{64}$/;
+
+// Only the trusted direct writer can create these markers. A matching URL
+// alone is insufficient: pin both the source bytes and the stored version.
+async function sharedImage(
+  marker: CloudflareR2Object,
+  read: (key: string) => Promise<CloudflareR2Object | null>,
+) {
+  if (
+    marker.httpMetadata?.contentType !== imageReferenceType ||
+    marker.size !== 64
+  )
+    return null;
+  const meta = marker.customMetadata;
+  const hash = meta?.["image-ref"];
+  if (
+    !meta ||
+    !hash ||
+    !digestPattern.test(hash) ||
+    !digestPattern.test(meta["original-sha256"] ?? "") ||
+    !digestPattern.test(meta["stored-sha256"] ?? "") ||
+    !meta["target-etag"]
+  )
+    return null;
+  const key = publicationImageR2Key(hash);
+  const object = await read(key);
+  if (
+    object &&
+    archivedImageType(object, RASTER_IMAGE_MAX_BYTES) &&
+    object.etag === meta["target-etag"] &&
+    object.customMetadata?.["original-sha256"] === meta["original-sha256"] &&
+    object.customMetadata?.["stored-sha256"] === meta["stored-sha256"]
+  ) {
+    return { key, object };
+  }
+  await object?.body?.cancel();
+  return null;
+}
+
 function parseOriginRetryAfter(value: string | null) {
   if (!value) return undefined;
   if (/^[0-9]+$/.test(value)) {
@@ -425,16 +466,20 @@ export async function listPublicationImagesForArchive(
           listing &&
           (!listing.truncated ||
             (lastListedKey !== undefined && key <= lastListedKey));
+        // A list includes HTTP metadata only. Re-read a marker to validate
+        // its target without adding a head request for ordinary images.
+        const listed = covered ? listedObjects.get(key) : undefined;
+        const object =
+          !covered || listed?.httpMetadata?.contentType === imageReferenceType
+            ? await bucket.head(key)
+            : (listed ?? null);
         return {
           hash: id,
           host,
           archived: Boolean(
-            archivedImageType(
-              covered
-                ? (listedObjects.get(key) ?? null)
-                : await bucket.head(key),
-              PUBLICATION_IMAGE_R2_MAX_BYTES,
-            ),
+            archivedImageType(object, PUBLICATION_IMAGE_R2_MAX_BYTES) ||
+              (object &&
+                (await sharedImage(object, (target) => bucket.head(target)))),
           ),
         };
       }),
@@ -507,6 +552,13 @@ export async function archivePublicationImage(
       "response_too_large",
       "Stored publication image exceeds the archive limit",
     );
+  }
+  if (
+    previous &&
+    (await sharedImage(previous, (target) => bucket.head(target)))
+  ) {
+    await upload?.request.body?.cancel().catch(() => undefined);
+    return "already_archived";
   }
   const archivedType = archivedImageType(
     previous,
@@ -632,6 +684,7 @@ export async function getPublicationImageResponse(input: {
     PUBLICATION_IMAGE_CACHE_HEADERS,
     input.defer,
     PUBLICATION_IMAGE_R2_MAX_BYTES,
+    sharedImage,
   );
   if ("tooLarge" in cached) return null;
   if ("response" in cached) {
