@@ -1,0 +1,235 @@
+import schedule from "./services.js";
+import { btn, esc, icon, labelOf } from "./ui.js";
+
+const routes = Object.entries(schedule.feeders);
+export function feederLinks(id, places) {
+  const returning = routes.find(([, r]) => r.drop === id);
+  if (returning)
+    return (
+      "<p>仅下车 · 乘车请到校内师生活动中心南侧</p>" +
+      btn("place", returning[1].stops[0], "查看校内上车点", "inline-action")
+    );
+  return routes
+    .filter(([, r]) => r.stops.includes(id))
+    .map(([name, r]) => {
+      const back = r.stops.indexOf(id) >= r.stops.indexOf(r.transfer);
+      const dest = back ? "高新南门（校外下车）" : name + "地铁站";
+      const hours =
+        id === r.stops[0] ? "<small>本站发车 " + esc(r.hours) + "</small>" : "";
+      return btn(
+        "feeder",
+        name,
+        "<b>" +
+          esc(name + "接驳线") +
+          "</b>" +
+          icon("ChevronRight", 14) +
+          (hours || "<small>往 " + esc(dest) + "</small>"),
+        "feeder-link",
+      );
+    })
+    .join("");
+}
+export function feederRoute(name, id, places) {
+  const r = schedule.feeders[name];
+  if (!r) return "";
+  const stops = r.stops,
+    hub = stops[0],
+    end = r.drop;
+
+  const row = (fid, title, hint = "") =>
+    btn(
+      "place",
+      fid,
+      "<b>" + esc(title) + "</b><span>" + esc(hint) + "</span>",
+      "board-choice" + (fid === id ? " boarding" : ""),
+    );
+  const parts = stops.map((fid) =>
+    row(
+      fid,
+      labelOf(places.get(fid)),
+      fid === id
+        ? "上车"
+        : fid === r.transfer
+          ? "换乘" + r.line
+          : fid === hub
+            ? "始发"
+            : "",
+    ),
+  );
+
+  parts.push(row(end, "高新南门（校外）", "下车"));
+  return (
+    '<div class="feeder-switch">' +
+    routes
+      .map(([key, line]) =>
+        btn(
+          "feeder",
+          key,
+          line.line + " · " + key,
+          "",
+          "切换至" + key,
+          'aria-pressed="' + (key === name) + '"',
+        ),
+      )
+      .join("") +
+    "</div>" +
+    (r.partial ? "<small>虚线为推定返程走向</small>" : "") +
+    '<div class="inside-list feeder-stops">' +
+    parts.join("") +
+    "</div>"
+  );
+}
+export function feederPanel(name) {
+  const route = schedule.feeders[name];
+  return route
+    ? btn(
+        "place",
+        route.transfer,
+        "返校接驳 · 往高新南门" + icon("ChevronRight", 14),
+        "feeder-link",
+      )
+    : "";
+}
+export const feederHubs = new Set([
+  ...routes.flatMap(([, r]) => [r.stops[0], r.transfer, r.drop]),
+]);
+
+// Local metres in the district map. Stop indices refer to vertices in travel order.
+export function feederPath(name, boarding) {
+  const route = schedule.feeders[name];
+  return { ...route.path, name, boarding, ids: [...route.stops, route.drop] };
+}
+export function paintFeeder(c, view, line) {
+  const { color, indices, points, ids, turn, boarding } = line;
+  const pts = points.map((p) => view.proj(p)),
+    { w, h } = view.v;
+  c.save();
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  function stroke(path, dashed) {
+    c.beginPath();
+    for (const [x, y] of path) c.lineTo(x, y);
+    c.strokeStyle = "#fff";
+    c.lineWidth = 8;
+    c.stroke();
+    if (dashed) c.setLineDash([7, 6]);
+    c.strokeStyle = color;
+    c.lineWidth = 4.5;
+    c.stroke();
+    c.setLineDash([]);
+  }
+  stroke(pts.slice(0, turn ? turn + 1 : undefined));
+  if (turn) stroke(pts.slice(turn), true);
+  for (let i = 1; i < pts.length; i++) {
+    const [x, y] = pts[i - 1],
+      [u, v] = pts[i],
+      n = Math.floor(Math.hypot(u - x, v - y) / 62);
+    for (let j = 0; j < n; j++) {
+      const t = (j + 0.5) / n;
+      c.save();
+      c.translate(x + (u - x) * t, y + (v - y) * t);
+      c.rotate(Math.atan2(v - y, u - x));
+      c.beginPath();
+      c.moveTo(-4, -4);
+      c.lineTo(2, 0);
+      c.lineTo(-4, 4);
+      c.strokeStyle = color;
+      c.lineWidth = 5;
+      c.stroke();
+      c.strokeStyle = "white";
+      c.lineWidth = 2;
+      c.stroke();
+      c.restore();
+    }
+  }
+  const dots = ids.map((id, i) => {
+    const [x, y] = pts[indices[i]];
+    return { x, y, id, i };
+  });
+  const boxes = [
+    ...view.controlsInside(view.frame),
+    ...dots.map(({ x, y }) => [x - 6, y - 6, x + 6, y + 6]),
+  ];
+  c.font = "600 12px system-ui";
+  c.textBaseline = "middle";
+  c.textAlign = "center";
+  const transfer = schedule.feeders[line.name].transfer,
+    hub = ids[0],
+    end = ids.at(-1);
+  const priority = (id) =>
+    id === boarding
+      ? 5
+      : id === transfer
+        ? 4
+        : id === hub
+          ? 3
+          : id === end
+            ? 2
+            : 1;
+  for (const dot of dots
+    .slice()
+    .sort((a, b) => priority(b.id) - priority(a.id))) {
+    const { x, y, id } = dot;
+    if (x < 0 || x > w || y < 0 || y > h) continue;
+    c.beginPath();
+    c.arc(x, y, id === boarding ? 7 : 5, 0, Math.PI * 2);
+    c.fillStyle = id === boarding ? color : "white";
+    c.fill();
+    c.strokeStyle = id === boarding ? "white" : color;
+    c.lineWidth = 2;
+    c.stroke();
+    const label =
+      id === transfer
+        ? line.name + "站"
+        : id === hub
+          ? "高新南门 · 校内"
+          : id === end
+            ? "南门外下车"
+            : view.world.byId.get(id).name;
+    const width = c.measureText(label).width + 14;
+    for (const [dx, dy] of (id === end
+      ? [24, 50, -49]
+      : [-24, 24, -50, 50]
+    ).flatMap((d) => [
+      [0, d],
+      [-width * 0.4, d],
+      [width * 0.4, d],
+    ])) {
+      const a = Math.max(5, Math.min(w - width - 5, x + dx - width / 2)),
+        b = y + dy - 11,
+        box = [a, b, a + width, b + 22];
+      if (
+        b < 5 ||
+        b + 22 > h - 5 ||
+        boxes.some(
+          ([l, t, r, d]) =>
+            a < r + 3 && a + width > l - 3 && b < d + 3 && b + 22 > t - 3,
+        )
+      )
+        continue;
+      const tx = Math.max(a + 6, Math.min(a + width - 6, x));
+      if (Math.abs(dy) > 25 || Math.abs(tx - x) > 4) {
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(tx, b + (dy < 0 ? 22 : 0));
+        c.strokeStyle = color;
+        c.lineWidth = 1;
+        c.stroke();
+      }
+      c.beginPath();
+      c.roundRect(a, b, width, 22, 6);
+      c.fillStyle = id === boarding ? color : "#fffffff5";
+      c.fill();
+      c.strokeStyle = color;
+      c.lineWidth = 1;
+      c.stroke();
+      c.fillStyle = id === boarding ? "white" : "#163a3b";
+      c.fillText(label, a + width / 2, b + 11);
+      dot.box = box;
+      boxes.push(box);
+      break;
+    }
+  }
+  c.restore();
+  return dots;
+}

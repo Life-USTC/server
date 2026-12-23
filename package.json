@@ -34,7 +34,7 @@
     "sql:generate": "svelte-kit sync && bun scripts/generate-prisma.ts --sql",
     "sql:check": "bun scripts/generate-prisma.ts --check-sql",
     "check:sql": "bun --no-env-file scripts/format-typed-sql.ts && bun --no-env-file scripts/check-sql.ts && bun test ./scripts/check-sql.test.ts ./scripts/typed-sql.test.ts",
-    "check": "bun run prepare && bun run check:sql && bun test ./scripts/database-errors.test.ts ./src/features/publications/server/publication-summary.test.ts && bun run graphql:schema --check && biome check && svelte-check --tsconfig ./tsconfig.json",
+    "check": "bun run prepare && bun run check:sql && bun test ./scripts/database-errors.test.ts ./src/features/publications/server/publication-summary.test.ts ./src/features/campus-map/server/locations.test.ts && bun run graphql:schema --check && biome check && svelte-check --tsconfig ./tsconfig.json",
     "test": "playwright test"
   },
   "dependencies": {
@@ -62,12 +62,14 @@
     "diff": "^9.0.0",
     "dotenv": "^18.0.8",
     "esm-env": "^1.2.2",
+    "fflate": "0.8.2",
     "graphql": "16.14.2",
     "graphql-yoga": "5.24.6",
     "ical-generator": "^11.1.3",
     "ip-address": "10.7.7",
     "jose": "^6.3.0",
     "katex": "^0.19.1",
+    "lucide": "0.548.0",
     "pinyin-pro": "^3.29.5",
     "prisma": "7.10.1",
     "rehype-attr": "^4.1.3",
@@ -84,6 +86,7 @@
     "remark-rehype": "^11.1.2",
     "tailwind-merge": "^3.7.0",
     "tailwind-variants": "4.0.2",
+    "three": "0.180.0",
     "unified": "^11.0.5",
     "unist-util-visit": "^5.2.0",
     "zod": "4.6.7"

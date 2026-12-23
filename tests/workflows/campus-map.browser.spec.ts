@@ -1,0 +1,46 @@
+import { expect, test } from "@playwright/test";
+
+test("an event opens its own location and AED stays in the current campus", async ({
+  page,
+}) => {
+  await page.goto("/catalog/young-events/dev-scenario-young-event");
+  await page
+    .locator('main a[href="/campus/map?place=east.library"]')
+    .first()
+    .click();
+  await expect(page.locator("#atlas")).toContainText("东区图书馆");
+  const aed = page.locator("#aed-tool");
+  await aed.click();
+  await expect(aed).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/place=east.library/);
+});
+test("map uses the campus directory and keeps classroom state in history", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/campus/map?room=3A103&via=organizer-123");
+  if (!isMobile)
+    await expect(
+      page.locator('a[href="/campus"]:visible').first(),
+    ).toBeVisible();
+  const floor = page.locator("#floor-view");
+  await expect(floor).toHaveAttribute("data-level", "1");
+  await expect(page.locator("#room-layer .current")).toHaveAttribute(
+    "data-v",
+    "3A103",
+  );
+  await floor.locator('[data-v="3"]').click();
+  await expect(floor).toHaveAttribute("data-level", "3");
+  await page.goBack();
+  await expect(floor).toHaveAttribute("data-level", "1");
+  await page.goto("/campus/map/lite?room=G2B503");
+  await expect(page.locator("#atlas")).toContainText("G2-B503");
+  await expect(floor).toHaveAttribute("data-level", "5");
+  await expect(page.locator("#scene")).toBeHidden();
+});
+test("a dated shuttle and a metro station open directly", async ({ page }) => {
+  await page.goto("/campus/map?from=1&to=6&date=2026-12-23&time=10:51");
+  await expect(page.locator("#atlas")).toContainText("先研院");
+  await page.goto("/campus/map?tab=network&station=南七里&line=6号线");
+  await expect(page.locator("#atlas")).toContainText("南七里");
+});

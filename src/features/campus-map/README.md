@@ -1,0 +1,41 @@
+# Campus map
+
+The public directory links to `/campus/map`. The optional `place`, `room`, and
+`campus` parameters accept stable directory keys, room codes and campus IDs.
+`/campus/map/lite` selects 2D without downloading Three.js or the models.
+The browser owns camera and floor transitions. SvelteKit shallow history keeps
+Back on the map until the visitor leaves the first selection.
+
+## Data ownership
+
+- The engine joins the features in `public/atlas/campuses.json` to
+  `engine/directory.json` by feature ID. Use the directory key for external
+  links and CampusPlace. The optional tile coordinates are pixels in the
+  corresponding WebP, measured from the top left. Keep them in sync when
+  changing the tile framing. Models are zlib-compressed GLBs keyed by campus.
+- The room inventory in `rooms.json` is grouped by building and floor.
+  `indoor.json` contains the corresponding projected rings and label centers
+  in campus-local coordinates. Never infer floor geometry from a schedule.
+  The location tests compare the room lists for every traced floor.
+- Organization addresses are explicit YoungOrganizationPlace rows. See
+  [organizer imports](../../../prisma/organizers/README.md). Event and
+  publication text supplies links to destinations without writing addresses.
+  Map search loads up to 300 recently updated dated events and 150 recent
+  public headlines with summaries. Individual detail links are resolved
+  independently of those limits. Unrecognized addresses remain text.
+- The published bus release supplies the date-specific schedules. The map
+  adds boarding locations and geometry from `services.json`. Metro exits,
+  feeder paths, opening rules, AED records and venue corrections are dated
+  reference data. Review their source records when updating the map.
+  The lessons endpoint reads public sections by civil date only.
+
+## Assets and attribution
+
+The scene uses OpenStreetMap contributors' data via Geofabrik (2026-12-19,
+[ODbL](https://www.openstreetmap.org/copyright)), and supplementary Overture
+building candidates (2026-12-16.0, Qian Shi et al.,
+[CC BY 4.0](https://doi.org/10.5281/zenodo.8174931)).
+The USTC virtual campus and published teaching plans are visual references.
+Campus geometry, roof details, floor heights and amenities are illustrative.
+Reference URLs and library notices travel with the scene in
+`public/atlas/sources.json` and `public/atlas/license.json`.

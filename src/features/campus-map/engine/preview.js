@@ -1,0 +1,150 @@
+import { campusFull, esc } from "./ui.js";
+
+export function bindPreview(view, placeSummary, signal) {
+  const frame = view.frame;
+  const tip = document.createElement("div");
+  tip.className = "map-preview";
+  tip.hidden = true;
+  tip.setAttribute("aria-hidden", "true");
+  const outline = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  outline.setAttribute("class", "hover-shape");
+  outline.setAttribute("aria-hidden", "true");
+  frame.append(outline, tip);
+  let timer, point;
+  function hide() {
+    clearTimeout(timer);
+    point = null;
+    if (view.gpu?.hoverGroup) {
+      view.gpu.highlight(null);
+      view.request();
+    }
+    if (!tip.hidden) {
+      tip.hidden = true;
+      outline.replaceChildren();
+      frame.classList.remove("has-preview");
+    }
+  }
+  function show(x, y, target) {
+    if (
+      view.inputs.size ||
+      view.destination ||
+      view.zoomOrigin ||
+      !view.visible ||
+      !target.isConnected
+    )
+      return;
+    const tag = target.closest("[data-do]");
+    const area = view.campusAt(x, y, view.visible);
+    const station = tag ? null : view.transit?.at(x, y, area.pixels === 0);
+    const campus =
+      tag?.dataset.do === "campus"
+        ? view.world.index[tag.dataset.v]
+        : !tag &&
+            !station &&
+            area.pixels <= 3 &&
+            area.site &&
+            (view.smallSites.has(area.site.id) || view.transit?.active)
+          ? area.site
+          : null;
+    let text,
+      shape,
+      z = 0;
+    if (campus) {
+      text =
+        "<b>" + esc(campusFull[campus.id]) + "</b><span>点击查看校区</span>";
+      shape = campus.border;
+    } else if (station) {
+      text =
+        "<b>" +
+        esc(
+          station.name +
+            (station.exit
+              ? " · " +
+                station.exit +
+                (station.exit === "出入口" ? "" : " 口") +
+                (station.approx ? "（方位示意）" : "")
+              : ""),
+        ) +
+        "</b><span>" +
+        esc(
+          station.closed ? "未开放" : Object.keys(station.s.tables).join(" · "),
+        ) +
+        "</span>";
+    } else {
+      const id = tag ? tag.dataset.v : area.pixels < 80 ? view.hit(x, y) : null;
+      if (id?.key)
+        text =
+          "<b>" + esc(id.dest) + "</b><span>" + esc(id.depart) + " 发车</span>";
+      else {
+        const f = view.world.byId.get(id);
+        if (!f || f.anonymous || f.hidden || f.id === view.f?.id) return;
+        text = placeSummary(f.id);
+        if (!text) return;
+        if (view.mode === "3d" && view.gpu?.highlight(f)) view.request();
+        else if (!f.model) {
+          shape = f.poly;
+          z = f.h || 0;
+        }
+      }
+    }
+    if (shape) {
+      const path = document.createElementNS(outline.namespaceURI, "path");
+      path.setAttribute(
+        "d",
+        shape
+          .flatMap((poly) =>
+            poly.map(
+              (ring) =>
+                "M" +
+                ring.map((p) => view.proj(p, z).join(",")).join("L") +
+                "Z",
+            ),
+          )
+          .join(""),
+      );
+      outline.replaceChildren(path);
+    }
+    tip.innerHTML = text;
+    tip.hidden = false;
+    frame.classList.add("has-preview");
+    const w = tip.offsetWidth,
+      h = tip.offsetHeight;
+    const left = x + w + 22 < view.v.w ? x + 16 : x - w - 16;
+    const top = y - h > 14 ? y - h - 12 : y + 18;
+    tip.style.transform =
+      "translate(" +
+      Math.max(6, Math.min(view.v.w - w - 6, left)) +
+      "px," +
+      Math.max(6, Math.min(view.v.h - h - 6, top)) +
+      "px)";
+  }
+  frame.addEventListener("pointermove", (e) => {
+    if (
+      e.pointerType !== "mouse" ||
+      e.buttons ||
+      e.target.closest(
+        "#room-layer,.floatbar,.float-panel,#navtools,#ranges,a",
+      ) ||
+      view.destination
+    ) {
+      hide();
+      return;
+    }
+    const r = frame.getBoundingClientRect(),
+      x = e.clientX - r.left,
+      y = e.clientY - r.top;
+    if (
+      point &&
+      Math.hypot(point.x - x, point.y - y) < 5 &&
+      point.target === e.target
+    )
+      return;
+    hide();
+    point = { x, y, target: e.target };
+    timer = setTimeout(() => show(x, y, e.target), 125);
+  });
+  for (const name of ["pointerdown", "pointerleave", "wheel"])
+    frame.addEventListener(name, hide, { passive: true });
+  window.addEventListener("blur", hide, { signal });
+  view.clearPreview = hide;
+}
