@@ -3739,13 +3739,31 @@ export function mountMap(db, history, signal) {
     if (timetableStatus !== "ready" || st.tab !== "bus" || st.stopIdx == null)
       return;
     const trip = selectedTrip();
-    if (
-      trip &&
-      (!st.rideKey || trip.key === st.rideKey) &&
-      trip.route[st.stopIdx]
-    )
-      return setStop(st.stopIdx, trip);
+    const validTrip = trip && (!st.rideKey || trip.key === st.rideKey);
+    const action =
+      validTrip && trip.route[st.stopIdx]
+        ? setStop(st.stopIdx, trip)
+        : undefined;
+    if (action && st.stopIdx != null) return action;
     st.stopIdx = null;
+    if (!validTrip) st.rideKey = "";
+    // Preserve the schedule dialog, date and the browser's forward stack.
+    const url = new URL(location.href);
+    const params = readMapParams(url.search, url.hash);
+    params.delete("stop");
+    if (!validTrip) params.delete("trip");
+    if (new URLSearchParams(url.hash.slice(1)).size)
+      url.hash = params.toString();
+    else url.search = params.toString();
+    history.replaceState(
+      {
+        ...history.state,
+        atlas: mapParameters(st, current(), trip).toString(),
+      },
+      "",
+      url,
+    );
+    return action;
   }
   function refreshTimetable(action = "keep") {
     // A timetable update can resolve the current URL's stop without creating a navigation entry.

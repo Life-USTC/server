@@ -151,3 +151,16 @@ test("lite mode survives map URL updates and reloads", async ({ page }) => {
   await expect(page.locator("#floor-view")).toHaveAttribute("data-level", "3");
   await expect(page.locator("#mapview")).toHaveAttribute("data-mode", "2d");
 });
+
+test("an unknown stop is removed without closing the schedule or changing the trip", async ({
+  page,
+}) => {
+  await page.route("**/campus/map/transit", (route) =>
+    route.fulfill({ json: timetable }),
+  );
+  await page.goto(tripUrl.replace("stop=1", "stop=99"));
+  await expect(page).not.toHaveURL(/stop=/);
+  expect(new URL(page.url()).searchParams.get("trip")).toBe("22");
+  await expect(page.getByRole("dialog", { name: "校车时刻表" })).toBeVisible();
+  await expect(page.locator("#atlas")).toHaveAttribute("data-stop", "no");
+});
