@@ -23,12 +23,10 @@ export const IMAGE_DIGEST_PATTERN = /^[a-f0-9]{64}$/;
 type ReadObject = (key: string) => Promise<CloudflareR2Object | null>;
 
 export function isContentAddressedImageReference(marker: CloudflareR2Object) {
-  const metadata = marker.customMetadata;
+  // The legacy writer also adds stored size and MIME metadata after encoding.
   return (
     marker.httpMetadata?.contentType === IMAGE_REFERENCE_TYPE &&
-    (metadata?.["target-kind"] !== undefined ||
-      metadata?.["stored-size"] !== undefined ||
-      metadata?.["stored-content-type"] !== undefined)
+    marker.customMetadata?.["target-kind"] !== undefined
   );
 }
 

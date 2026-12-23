@@ -100,8 +100,7 @@ export async function readCachedImage(
   >,
 ): Promise<
   | { response: Response }
-  | { unavailableReference: true }
-  | { previousEtag?: string; tooLarge?: true }
+  | { previousEtag?: string; tooLarge?: true; unavailableReference?: true }
 > {
   let object = await readObjectWithRetry(
     bucket,

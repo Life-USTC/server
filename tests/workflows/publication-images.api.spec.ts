@@ -774,12 +774,26 @@ test("stream publication images through the authenticated 64 MiB archive limit",
   try {
     const bucket = worker.env.R2_PUBLICATIONS;
     const key = (id: string) => `publications/images/url-sha256/${id}`;
+    const encoded = Buffer.from(
+      "UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAdQoooWpP+BiOh/AAA=",
+      "base64",
+    );
     const metadata = {
-      "original-sha256": sha256("original"),
-      "stored-sha256": sha256(onePixelPng),
+      transform: "webp-lossless-v1",
+      "original-sha256": sha256(onePixelPng),
+      "original-content-type": "image/png",
+      "original-size": String(onePixelPng.length),
+      "original-width": "1",
+      "original-height": "1",
+      "original-orientation": "1",
+      "stored-sha256": sha256(encoded),
+      "stored-content-type": "image/webp",
+      "stored-size": String(encoded.length),
+      "stored-width": "1",
+      "stored-height": "1",
     };
-    const target = await bucket.put(key(shared), onePixelPng, {
-      httpMetadata: { contentType: "image/png" },
+    const target = await bucket.put(key(shared), encoded, {
+      httpMetadata: { contentType: "image/webp" },
       customMetadata: metadata,
     });
     const reference = (id: string, to: string, etag: string, overrides = {}) =>
@@ -798,8 +812,8 @@ test("stream publication images through the authenticated 64 MiB archive limit",
     expect(await archived(copy)).toBe(true);
     const sharedResponse = await request.get(path(copy));
     await expect(sharedResponse).toBeOK();
-    expect(await sharedResponse.body()).toEqual(onePixelPng);
-    expect(sharedResponse.headers()["content-type"]).toBe("image/png");
+    expect(await sharedResponse.body()).toEqual(encoded);
+    expect(sharedResponse.headers()["content-type"]).toBe("image/webp");
     expect(sharedResponse.headers().etag).toBe(`"${target.etag}"`);
     expect(
       (
