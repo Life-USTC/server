@@ -149,8 +149,11 @@ export async function getPublicPublicationObjectRoute(
       kind: parsed.kind,
       sha256: parsed.sha256,
     });
-    if (!result) return notFound("Publication object not found");
-    return result;
+    const response = result ?? notFound("Publication object not found");
+    if (parsed.kind === "media" && request.method === "GET") {
+      response.headers.set("X-Publication-Media-Image-References", "sha256-v2");
+    }
+    return response;
   } catch (error) {
     if (error instanceof PublicationReadStorageUnavailableError) {
       const response = handleRouteError(

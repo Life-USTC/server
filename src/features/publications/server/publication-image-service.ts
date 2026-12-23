@@ -27,11 +27,13 @@ import {
 } from "@/lib/storage/read-raster-image";
 import {
   hasContentAddressedImageTarget,
+  readContentAddressedImageResponse,
+} from "./publication-image-reference";
+import {
   IMAGE_DIGEST_PATTERN,
   IMAGE_REFERENCE_TYPE,
   isContentAddressedImageReference,
-  readContentAddressedImageResponse,
-} from "./publication-image-reference";
+} from "./publication-image-target";
 import { publicationTextHash } from "./publication-ingestion-keys";
 import { publicationJpegEnd } from "./publication-jpeg";
 import {
