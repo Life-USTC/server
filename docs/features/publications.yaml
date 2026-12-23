@@ -479,7 +479,10 @@ requirements:
 - id: publications.image-archive
   category: consistency
   rule: Successful image origin responses are archived in R2 with finite response cache lifetimes. Later
-    authorized reads reuse the archive and provider ETag for conditional requests; origin failures are
+    authorized reads reuse the archive and provider ETag for conditional requests. An authorized URL
+    may reference one direct archived raster up to 10 MiB in the same namespace if both original and
+    stored SHA-256 metadata and the target ETag match. Missing, chained or changed targets do not count
+    as archived. Each URL retains its own registry and visibility checks. Origin failures are
     never stored in R2 or cached by clients. After an upstream 404 or 410, the same Worker
     isolate may defer automatic retries for up to 30 seconds. Every request still checks the current
     public reference and R2 first. Explicit reader retries, no-cache requests and authenticated
