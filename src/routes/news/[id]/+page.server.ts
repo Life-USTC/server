@@ -1,5 +1,5 @@
 import { error } from "@sveltejs/kit";
-import { locate } from "@/features/campus-map/server/locations";
+import { publicationLocations } from "@/features/campus-map/server/publication-locations";
 import { publicationPoster } from "@/features/publications/lib/publication-image-metadata";
 import { findCampusReport } from "@/features/publications/server/publication-campus-report";
 import { publicationTextHash } from "@/features/publications/server/publication-ingestion-keys";
@@ -14,7 +14,7 @@ import type { PageServerLoad } from "./$types";
 export const load: PageServerLoad = async (event) => {
   const [layoutData, publication] = await Promise.all([
     event.parent(),
-    getPublicPublicationById(event.params.id, { includeBodyText: false }),
+    getPublicPublicationById(event.params.id),
   ]);
   const copy = getPublicationPageCopy(event.locals.locale);
   if (!publication) {
@@ -40,9 +40,7 @@ export const load: PageServerLoad = async (event) => {
   return {
     publication: {
       id: publication.id,
-      mapLinks: locate(
-        [revision.title, summary, revision.bodyMarkdown].join(" "),
-      ),
+      mapLinks: publicationLocations(revision),
       publicationType: publication.publicationType,
       topics: publication.topics,
       source: publication.source,

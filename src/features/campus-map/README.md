@@ -20,14 +20,16 @@ Back on the map until the visitor leaves the first selection.
 - Organization addresses are explicit YoungOrganizationPlace rows. See
   [organizer imports](../../../prisma/organizers/README.md). Event and
   publication text supplies links to destinations without writing addresses.
-  Selecting a place or searching loads up to 300 recently updated dated events and 150 recent
-  public headlines with summaries. Individual detail links are resolved
-  independently of those limits. Unrecognized addresses remain text.
+  Place lookups and title searches filter before pagination. Each page examines up to
+  40 events and 40 public publications, using the same resolver as the detail pages.
+  Only matched metadata leaves the server. Unrecognized addresses remain text.
 - The published bus release supplies the date-specific schedules. The map
   adds boarding locations and geometry from `services.json`. Metro exits,
   feeder paths, opening rules, AED records and venue corrections are dated
   reference data. Review their source records when updating the map.
-  The lessons endpoint reads public sections by civil date only.
+  The lessons endpoint reads public sections by building and civil date.
+  Refresh the calendar when the expiry test warns. Independently dated hours
+  retain their own validity intervals.
 
 ## Assets and attribution
 

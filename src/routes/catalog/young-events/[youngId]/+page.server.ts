@@ -21,7 +21,8 @@ export const load: PageServerLoad = async (event) => {
 
   return {
     ...data,
-    mapLinks: eventDestinations(data.event.location, data.event.places).links,
+    locations: eventDestinations(data.event.location, data.event.places)
+      .entries,
     socialMetadata: updateSocialMetadata(layoutData.socialMetadata, {
       description: data.copy.youngEvents.description,
       title: `${data.event.name} - Life@USTC`,

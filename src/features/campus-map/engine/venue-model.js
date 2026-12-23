@@ -1,3 +1,4 @@
+import { addVenueChild, venueOverride } from "./directory-model.js";
 import policy from "./venue-data.js";
 
 // Every venue resolves by the same stable feature ID. A floor plan, a building
@@ -9,7 +10,7 @@ export function applyVenues(db) {
     const site = db.campuses[campus],
       host = site?.features.find((f) => f.id === v.parent);
     if (!host) continue;
-    db.directory[id] = { ...v, campus };
+    addVenueChild(db.directory, id, v);
     site.features.push({
       id,
       kind: "counter",
@@ -22,12 +23,15 @@ export function applyVenues(db) {
       match: "address",
     });
   }
+  for (const [id, aliases] of Object.entries(policy.eventLocations)) {
+    const row = db.directory[id];
+    if (row && !policy.overrides[id])
+      Object.assign(row, venueOverride(row, {}, aliases));
+  }
   for (const [id, v] of Object.entries(policy.overrides)) {
     const row = db.directory[id];
     if (!row) continue;
-    const { terms = "", ...override } = v;
-    row.terms = [row.terms, row.name, terms].filter(Boolean).join(" ");
-    Object.assign(row, override);
+    Object.assign(row, venueOverride(row, v, policy.eventLocations[id]));
     if (v.approximate) {
       const f = db.campuses[row.campus]?.features.find((o) => o.id === id);
       if (f) {

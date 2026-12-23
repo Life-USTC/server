@@ -67,7 +67,7 @@ export function buildRoomDirectory({
       references.set(clean(qualifier + name), record);
   }
   function resolve(raw, index) {
-    const value = clean(raw);
+    const value = clean(raw).replace(/(?:教室|室)$/, "");
     const has = (k) =>
       !index || (index instanceof Map ? index.has(k) : Object.hasOwn(index, k));
     const options = [...(exact.get(value) || [])].filter(has).sort();

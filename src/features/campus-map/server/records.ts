@@ -4,20 +4,28 @@ import {
   youngOrganizerHref,
 } from "@/features/young/lib/young-organization-filter";
 import { prisma } from "@/lib/db/prisma";
-import { destination, eventDestinations, locate } from "./locations";
+import { destination, eventDestinations } from "./locations";
+
+import { publicationLocations } from "./publication-locations";
+import { pageSize, recordCandidates } from "./record-query";
 
 function day(value: Date) {
   return new Date(value.getTime() + 28800000).toISOString().slice(0, 10);
 }
-export async function mapRecords() {
+export async function mapRecords(
+  query: string,
+  places: string[],
+  offset: number,
+) {
+  const ids = await recordCandidates(query, places, offset);
   const [events, articles, organizations] = await Promise.all([
     prisma.youngEvent.findMany({
-      where: { startAt: { not: null } },
+      where: { id: { in: ids.events }, startAt: { not: null } },
       orderBy: [
         { updatedAtUpstream: { sort: "desc", nulls: "last" } },
         { id: "desc" },
       ],
-      take: 300,
+
       select: {
         youngId: true,
         name: true,
@@ -35,9 +43,9 @@ export async function mapRecords() {
       },
     }),
     prisma.publication.findMany({
-      where: publicPublicationWhere(),
+      where: { ...publicPublicationWhere(), id: { in: ids.publications } },
       orderBy: [{ publishedDateShanghai: "desc" }, { id: "desc" }],
-      take: 150,
+
       select: {
         id: true,
         sourceId: true,
@@ -46,6 +54,7 @@ export async function mapRecords() {
           select: {
             title: true,
             summary: true,
+            bodyText: true,
             publishedAt: true,
             publicationType: true,
           },
@@ -116,7 +125,7 @@ export async function mapRecords() {
     articles.flatMap((a) => {
       const r = a.currentRevision;
       if (!r?.title || !r.publishedAt) return [];
-      const links = locate([r.title, r.summary].join(" "));
+      const links = publicationLocations(r);
       return links.length
         ? [
             [
@@ -136,6 +145,7 @@ export async function mapRecords() {
     }),
   );
   return {
+    next: ids.more ? offset + pageSize : null,
     reading,
 
     relations: {

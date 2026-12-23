@@ -102,3 +102,26 @@ test("campus overview skips models, motion tiles and room geometry", async ({
   await expect(page.locator("#paper")).toBeVisible();
   expect(assets).toEqual([]);
 });
+
+test("retry and paginate the current map search", async ({ page }) => {
+  const offsets: (string | null)[] = [];
+  await page.route("**/campus/map/records?**", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    offsets.push(params.get("offset"));
+    if (offsets.length === 1) return route.fulfill({ status: 503 });
+    await route.fulfill({
+      json: {
+        relations: { events: {}, organizations: {} },
+        reading: {},
+        next: offsets.length === 2 ? 40 : null,
+      },
+    });
+  });
+  await page.goto("/campus/map/lite?campus=east");
+  await page.locator("#search").fill("示例活动");
+  await page.getByText("重试加载相关内容").click();
+  const more = page.getByText("加载更多相关内容");
+  await more.click();
+  await expect(more).toHaveCount(0);
+  expect(offsets).toEqual([null, null, "40"]);
+});

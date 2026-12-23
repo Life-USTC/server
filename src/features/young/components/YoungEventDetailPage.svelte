@@ -13,7 +13,7 @@ import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import PlaceLink from "@/features/campus-map/PlaceLink.svelte";
-import type { locate } from "@/features/campus-map/server/locations";
+import type { eventDestinations } from "@/features/campus-map/server/locations";
 import { UNION_TICKETING_LINK } from "@/features/catalog-links/lib/catalog-link-catalog-official-services";
 import {
   catalogLinkVisitHref,
@@ -58,12 +58,12 @@ type Props = {
     youngEvents: AppPageCopy["youngEvents"];
   };
   event: YoungWebEventDetail;
-  mapLinks?: ReturnType<typeof locate>;
+  locations: ReturnType<typeof eventDestinations>["entries"];
   locale: AppLocale;
   source: YoungSourceFreshness;
 };
 
-let { copy, event, locale, source, mapLinks = [] }: Props = $props();
+let { copy, event, locale, source, locations }: Props = $props();
 
 let CommentsPanel = $state<
   | typeof import("@/features/comments/components/CommentsPanel.svelte").default
@@ -113,14 +113,6 @@ const perSession = $derived(youngSeriesWithoutSignupWindow(event));
 const chooseSession = $derived(perSession && sessions.length > 0);
 const now = createYoungEventClock(() => [event, ...sessions], "timeline");
 const status = $derived(youngEventStatus(event, now(), youngCopy));
-const placeLabel = $derived(
-  event.location ??
-    event.places
-      ?.map((place) => place.placeInfo)
-      .filter(Boolean)
-      .join(" · ") ??
-    null,
-);
 const capacityLabel = $derived(
   youngEventCapacity(event, youngCopy.unknownValue),
 );
@@ -195,8 +187,26 @@ const showTicketing = $derived(
             {:else}{legacyOrganizer}{/if}
           </dd>
         {/if}
-        {#if placeLabel}
-          <dt>{youngCopy.location}</dt><dd>{#if mapLinks.length===1}<PlaceLink target={mapLinks[0]} label={placeLabel??undefined}/>{:else}{placeLabel}{#each mapLinks as target (target.href)}<PlaceLink {target}/>{/each}{/if}</dd>
+        {#if locations.length}
+          <dt>{youngCopy.location}</dt>
+          <dd class="grid gap-1">
+            {#each locations as { label, links } (label)}
+              <div>
+                {#if links.length === 1}
+                  <PlaceLink target={links[0]} {label} />
+                {:else}
+                  {label}
+                  {#if links.length}
+                    <div class="flex flex-wrap gap-x-3 gap-y-1">
+                      {#each links as target (target.href)}
+                        <PlaceLink {target} />
+                      {/each}
+                    </div>
+                  {/if}
+                {/if}
+              </div>
+            {/each}
+          </dd>
         {/if}
         {#if !perSession && event.requiresSignup === false}
           <dt>{youngCopy.signupRequirement}</dt><dd>{youngCopy.signupNotRequired}</dd>

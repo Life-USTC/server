@@ -27,6 +27,7 @@ import {
 } from "./places.js";
 import { platformEstimate } from "./platform.js";
 import { bindPreview } from "./preview.js";
+import { recordLoader } from "./records.js";
 import { roomChoice, roomKey } from "./room-code.js";
 import {
   availability,
@@ -2100,6 +2101,7 @@ export function mountMap(db, history, signal) {
       "</div>" +
       (room ? "" : '<div class="mini-rooms">' + options + "</div>") +
       eventAction(f) +
+      recordsAction() +
       (room
         ? agenda(f)
         : btn("place-details", "", "课程与动态", "class-more")) +
@@ -2327,6 +2329,7 @@ export function mountMap(db, history, signal) {
         '">' +
         tabs +
         active[2]() +
+        recordsAction() +
         "</div>",
     );
   }
@@ -2339,7 +2342,7 @@ export function mountMap(db, history, signal) {
       );
     if (st.tab === "network") return networkPanel(st, facets);
     if (st.tab === "bus") return stopPlan(r, rows);
-    if (st.query) return results(st.query, found);
+    if (st.query) return results(st.query, found) + recordsAction();
     if (f && venueKind(R, f) === "classroom") return classCard(f);
     if (st.filter === "class") return buildingList();
     if (st.filter !== "all") {
@@ -2417,6 +2420,9 @@ export function mountMap(db, history, signal) {
     )
       closeModal();
     switch (a) {
+      case "more-records":
+        loader.more();
+        break;
       case "local-stop":
         jumpStop(+v);
         break;
@@ -2557,30 +2563,41 @@ export function mountMap(db, history, signal) {
     signal,
     current,
   });
-  let requestedRecords = false;
-  async function readRecords() {
-    requestedRecords = true;
-    const response = await fetch("/campus/map/records", { signal });
-    if (!response.ok) throw Error("Public map records unavailable");
-    const { reading, relations } = await response.json();
-    if (signal.aborted) return;
-    Object.assign(orgs, relations.organizations);
-    Object.assign(activities, relations.events);
-    records.reading = reading;
-    for (const [id, item] of Object.entries(reading)) {
-      const article = { ...item, id, places: item.ids, published: item.date };
-      news.set(id, article);
-      db.news.push(article);
-      for (const key of article.places) articleIndex.get(key)?.push(article);
-    }
-    render("keep", true);
+  const loader = recordLoader(
+    signal,
+    ({ reading, relations }) => {
+      Object.assign(orgs, relations.organizations);
+      Object.assign(activities, relations.events);
+      Object.assign(records.reading, reading);
+      for (const [id, item] of Object.entries(reading)) {
+        if (news.has(id)) continue;
+        const article = { ...item, id, places: item.ids, published: item.date };
+        news.set(id, article);
+        db.news.push(article);
+        for (const key of article.places) articleIndex.get(key)?.push(article);
+      }
+    },
+    () => {
+      render("keep", true);
+      const section = document.querySelector("#modal[open] .venue-body")
+        ?.dataset.section;
+      if (section) openVenue(section);
+    },
+  );
+  function recordsAction() {
+    return loader.action
+      ? btn("more-records", "", loader.action, "inline-action")
+      : "";
   }
   function render(action = "keep", keepScroll = false) {
-    if (!requestedRecords && (st.query || current())) {
-      readRecords().catch((error) => {
-        if (!signal.aborted) console.warn(error);
-      });
-    }
+    const selected = current();
+    loader.select(
+      st.query,
+      selected?.id,
+      selected
+        ? all.filter((f) => f.parent === selected.id).map((f) => f.id)
+        : [],
+    );
 
     if (
       current() &&

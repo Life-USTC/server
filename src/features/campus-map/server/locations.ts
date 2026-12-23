@@ -1,6 +1,12 @@
 import directory from "../data/directory.json";
 import search from "../data/search.json";
 import venue from "../data/venue.json";
+import {
+  addVenueChild,
+  directoryKeys,
+  venueOverride,
+} from "../engine/directory-model.js";
+import { clean, roomChoice } from "../engine/room-code.js";
 
 type Place = {
   tile?: number[];
@@ -9,118 +15,199 @@ type Place = {
   cat: string;
   terms?: string;
   campus?: string;
+  parent?: string;
+  refParent?: string;
+  legacyKeys?: string[];
 };
-const places = new Map<string, Place>(
-  Object.entries({ ...directory, ...venue.children }),
+
+const places: Record<string, Place> = { ...directory };
+const overrides: Record<string, Partial<Place>> = venue.overrides;
+const eventLocations: Record<string, string[]> = venue.eventLocations;
+for (const [id, row] of Object.entries(venue.children))
+  addVenueChild(places, id, row);
+for (const id of new Set([
+  ...Object.keys(overrides),
+  ...Object.keys(eventLocations),
+]))
+  places[id] = venueOverride(
+    places[id],
+    overrides[id] ?? {},
+    eventLocations[id],
+  );
+
+const byKey = new Map<string, string>(
+  Object.entries(places).flatMap(([id, row]) =>
+    directoryKeys(id, row, venue.suppressed),
+  ),
 );
 const aliases = new Map<string, Set<string>>();
-const byKey = new Map<string, string>();
+const canonical = new Map<string, Set<string>>();
 const rooms = new Map<string, { code: string; id: string }>();
-const normalize = (value: string) =>
+const roomTerms = new Map<string, Set<string>>();
+const campuses: Record<string, string[]> = search.campuses;
+const campusPrefixes = Object.entries(campuses)
+  .flatMap(([site, prefixes]) => prefixes.map((prefix) => ({ site, prefix })))
+  .sort((a, b) => b.prefix.length - a.prefix.length);
+const normalizePlace = (value: string) =>
   value
     .normalize("NFKC")
     .toUpperCase()
     .replace(/[\s·‐‑–—-]+/g, "");
-function alias(value: string, id: string) {
-  const key = normalize(value);
+
+function alias(value: string, id: string, index = aliases) {
+  const key = normalizePlace(value);
   if (
     key.length < 4 ||
-    /^(.*\d+号?楼|学生公寓|师生活动中心|学生活动中心|综合体育馆|教学楼)$/.test(
-      key,
-    )
+    /^(?:\d+号?楼|学生公寓|(?:师生|学生)?活动中心|综合体育馆|教学楼)$/.test(key)
   )
     return;
-  const ids = aliases.get(key) ?? new Set<string>();
+  const ids = index.get(key) ?? new Set<string>();
   ids.add(id);
-  aliases.set(key, ids);
+  index.set(key, ids);
 }
-for (const [id, row] of places) {
-  if (Object.hasOwn(venue.suppressed, id)) continue;
-  byKey.set(row.key, id);
+
+for (const [id, row] of Object.entries(places)) {
   if (
+    Object.hasOwn(venue.suppressed, id) ||
     ["other", "road", "guess"].includes(row.cat) ||
     /(学院|学系|办公室|委员会|研究所)$/.test(row.name)
   )
     continue;
-  alias(row.name, id);
-  const prefixes =
-    search.campuses[row.campus as keyof typeof search.campuses] ?? [];
-  for (const term of row.terms?.split(" ") ?? [])
+  alias(row.name, id, canonical);
+  const original = directory[id as keyof typeof directory];
+  if (original?.name && original.name !== row.name) alias(original.name, id);
+  const prefixes = campuses[row.campus ?? ""] ?? [];
+  for (const term of row.terms?.split(/\s+/) ?? [])
     if (prefixes.some((p) => term.startsWith(p))) alias(term, id);
+  for (const term of eventLocations[id] ?? []) alias(term, id);
   for (const p of prefixes)
     if (row.name.startsWith(p))
-      for (const alt of prefixes) alias(alt + row.name.slice(p.length), id);
+      for (const alt of prefixes) {
+        const name = alt + row.name.slice(p.length);
+        alias(name, id, canonical);
+        alias(name.split(/[（(]/, 1)[0], id, canonical);
+      }
 }
-for (const [id, values] of Object.entries(venue.eventLocations))
-  for (const value of values) alias(value, id);
 for (const building of search.buildings) {
   const id = byKey.get(building.siteKey);
-  if (id)
-    for (const code of building.codes) rooms.set(normalize(code), { code, id });
+  if (!id) continue;
+  roomTerms.set(id, new Set([...building.names, ...building.codes]));
+  for (const code of building.codes) rooms.set(clean(code), { code, id });
 }
-for (const { code, fid } of venue.courseRooms)
-  rooms.set(normalize(code), { code, id: fid });
-const names = [...aliases.keys()].sort((a, b) => b.length - a.length);
+for (const { code, fid } of venue.courseRooms) {
+  rooms.set(clean(code), { code, id: fid });
+  roomTerms.get(fid)?.add(code);
+}
+const names = [...new Set([...aliases.keys(), ...canonical.keys()])].sort(
+  (a, b) => b.length - a.length,
+);
+const resolvedNames = new Map(
+  names.flatMap((name) => {
+    const ids = canonical.get(name) ?? aliases.get(name);
+    return ids?.size === 1 ? [[name, [...ids][0]] as const] : [];
+  }),
+);
+const buildingNames = search.buildings.flatMap(({ names }) => names).map(clean);
+const roomHeadings = [
+  ...new Set([
+    ...campusPrefixes.map(({ prefix }) => clean(prefix)),
+    ...buildingNames,
+    ...campusPrefixes.flatMap(({ prefix }) =>
+      buildingNames.map((name) => clean(prefix) + name),
+    ),
+  ]),
+].sort((a, b) => b.length - a.length);
+
+export function locationTerms(id: string) {
+  return [
+    ...names.filter((name) => resolvedNames.get(name) === id),
+    ...(roomTerms.get(id) ?? []),
+  ].map(normalizePlace);
+}
+
 export function destination(key: string) {
-  const id = byKey.get(key) ?? key;
-  const place = places.get(id);
-  if (!place || !byKey.has(place.key)) return null;
-  const site =
-    place.campus ??
-    places.get(venue.children[id as keyof typeof venue.children]?.parent)
-      ?.campus;
+  const id = byKey.get(key);
+  const place = id ? places[id] : undefined;
+  if (!id || !place) return null;
+  const parent = places[place.parent ?? place.refParent ?? ""];
   return {
     id,
     name: place.name,
-    tile:
-      place.tile ??
-      places.get(venue.children[id as keyof typeof venue.children]?.parent)
-        ?.tile,
-    site,
+    tile: place.tile ?? parent?.tile,
+    site: place.campus ?? parent?.campus,
     room: "",
-    href: "/campus/map?place=" + encodeURIComponent(place.key),
+    href: `/campus/map?place=${encodeURIComponent(place.key)}`,
   };
 }
+
+function classroom(value: string) {
+  const { code } = roomChoice(value, rooms);
+  const item = code ? rooms.get(clean(code)) : undefined;
+  const target = item && destination(item.id);
+  if (!item || !target) return null;
+  return {
+    ...target,
+    room: item.code,
+    name: item.code,
+    href: `/campus/map?room=${encodeURIComponent(item.code)}`,
+  };
+}
+
 export function locate(text: string | null | undefined, address = false) {
   const found = new Map<string, NonNullable<ReturnType<typeof destination>>>();
   if (!text) return [];
-  for (const match of text
+  for (const value of text
     .normalize("NFKC")
-    .toUpperCase()
-    .matchAll(
-      /(?<![A-Z0-9])(?:[A-Z]{0,3}\d?[A-Z]?[- ]?[A-Z]?\d{3,4}[A-Z]?)(?![A-Z0-9])/g,
-    )) {
-    const code = normalize(match[0]);
-    if (/^\d+$/.test(code) && (!address || normalize(text) !== code)) continue;
-    const item = rooms.get(code);
-    if (!item) continue;
-    const target = destination(item.id);
-    if (target)
-      found.set(item.code, {
-        ...target,
-        room: item.code,
-        name: item.code,
-        href: "/campus/map?room=" + encodeURIComponent(item.code),
-      });
-  }
-  const input = normalize(text);
-  const covered: string[] = [];
-  for (const name of names) {
-    if (!input.includes(name) || covered.some((other) => other.includes(name)))
-      continue;
-    const ids = aliases.get(name);
-    if (ids?.size !== 1) continue;
-    const id = [...ids][0];
-    const target = destination(id);
-    if (target && !Array.from(found.values()).some((x) => x.id === id))
-      found.set(id, target);
-    covered.push(name);
+    .split(/[\n、,，。；;：:！!？?·/／]+/)) {
+    const input = normalizePlace(value);
+    if (!input) continue;
+    const exact = classroom(value);
+    const numericLabel = /^\d+(?:教室|室)?$/.test(input);
+    if (exact && (!numericLabel || address)) found.set(exact.href, exact);
+    // Prose can mention canonical alphanumeric codes without a room heading.
+    // Address fields use the full classroom directory match, including its campus.
+    if (!exact && !address) {
+      for (const match of value
+        .toUpperCase()
+        .matchAll(
+          /(?<![A-Z0-9])(?:[A-Z]{0,4}\d?[A-Z]?[- ]?[A-Z]?\d{3,4}[A-Z]?)(?![A-Z0-9])/g,
+        )) {
+        if (/^\d+$/.test(clean(match[0]))) continue;
+        const before = clean(value.slice(0, match.index));
+        const heading = roomHeadings.find((prefix) => before.endsWith(prefix));
+        const target = classroom((heading ?? "") + match[0]);
+        if (target) found.set(target.href, target);
+      }
+    }
+    const covered: { start: number; end: number }[] = [];
+    for (const name of names) {
+      for (
+        let start = input.indexOf(name);
+        start >= 0;
+        start = input.indexOf(name, start + name.length)
+      ) {
+        const end = start + name.length;
+        if (covered.some((span) => start < span.end && end > span.start))
+          continue;
+        covered.push({ start, end });
+        const id = resolvedNames.get(name);
+        if (!id) continue;
+        const target = destination(id);
+        const campus = campusPrefixes.find(({ prefix }) =>
+          input.slice(0, start).endsWith(prefix),
+        );
+        if (
+          target &&
+          (!campus || target.site === campus.site) &&
+          ![...found.values()].some((x) => x.id === target.id)
+        )
+          found.set(target.href, target);
+      }
+    }
   }
   return [...found.values()];
 }
 
-// The free-text address and structured venue list are complementary.
-// Resolve each field separately so one address cannot shadow another.
 export function eventDestinations(
   location: string | null | undefined,
   places: unknown,
@@ -133,9 +220,16 @@ export function eventDestinations(
       if (typeof info === "string" && info.trim()) labels.add(info.trim());
     }
   }
+  const entries = [...labels].map((label) => ({
+    label,
+    links: locate(label, true),
+  }));
   const links = new Map<string, ReturnType<typeof locate>[number]>();
-  for (const label of labels) {
-    for (const target of locate(label, true)) links.set(target.href, target);
-  }
-  return { label: [...labels].join(" · "), links: [...links.values()] };
+  for (const entry of entries)
+    for (const target of entry.links) links.set(target.href, target);
+  return {
+    label: [...labels].join(" · "),
+    links: [...links.values()],
+    entries,
+  };
 }

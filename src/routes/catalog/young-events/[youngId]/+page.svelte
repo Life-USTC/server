@@ -15,7 +15,8 @@ let { data }: { data: PageData } = $props();
 {#if data.event}
   <YoungEventDetailPage
     copy={data.copy}
-    event={data.event} mapLinks={data.mapLinks}
+    event={data.event}
+    locations={data.locations}
     locale={data.locale}
     source={data.source}
   />
