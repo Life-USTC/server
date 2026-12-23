@@ -12058,6 +12058,15 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Publication-Media-Image-References": {
+                "description": "For media GET requests, advertises support for one-hop references to managed images.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "sha256-v2"
+                  ]
+                }
               }
             }
           },
@@ -12091,6 +12100,15 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "X-Publication-Media-Image-References": {
+                "description": "For media GET requests, advertises support for one-hop references to managed images.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "sha256-v2"
+                  ]
+                }
               }
             },
             "content": {
@@ -12103,7 +12121,18 @@
             }
           },
           "304": {
-            "description": "Response 304"
+            "description": "Response 304",
+            "headers": {
+              "X-Publication-Media-Image-References": {
+                "description": "For media GET requests, advertises support for one-hop references to managed images.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "sha256-v2"
+                  ]
+                }
+              }
+            }
           },
           "400": {
             "description": "Error response",
@@ -12121,6 +12150,17 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            },
+            "headers": {
+              "X-Publication-Media-Image-References": {
+                "description": "For media GET requests, advertises support for one-hop references to managed images.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "sha256-v2"
+                  ]
                 }
               }
             }
@@ -12147,6 +12187,15 @@
                 "description": "The current object validator.",
                 "schema": {
                   "type": "string"
+                }
+              },
+              "X-Publication-Media-Image-References": {
+                "description": "For media GET requests, advertises support for one-hop references to managed images.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "sha256-v2"
+                  ]
                 }
               }
             }

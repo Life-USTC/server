@@ -180,6 +180,14 @@ requirements:
     - Only verified or linked objects authorized by the current live public revision are readable.
     - Ineligible relationships, noncanonical keys, missing bytes, or mismatched storage metadata return
       404, including conditional requests.
+    - A media object for a raster image up to 10 MiB may store a one-hop reference to the managed
+      image of the same SHA-256. Validate its marker and the target's ETag, byte count, raster type
+      and actual SHA-256 before serving bytes or confirming a validator. The media URL still requires
+      its own current revision link and uses the ordinary media download and cache headers.
+    - A media GET reports X-Publication-Media-Image-References sha256-v2 on a successful or not-found
+      response. A random missing digest returns 404 with no-store.
+    - Ingestion verifies an eligible reference against a pending media claim. A valid direct upload may
+      restore the original bytes at the media key.
 - id: publications.publication-markdown
   category: presentation
   rule: Detail loads a verified body_markdown object from R2 and returns bodyMarkdown or null, never substituting
