@@ -165,6 +165,34 @@ requirements:
     - Only folded groups with multiple members expose siblingCount, excluding the representative itself.
     - The detail includes all twenty-two other same-title/day siblings with source links and excludes
       itself and the different-day publication; singleton detail has an empty array.
+- id: publications.image-reference-probe-protocol
+  category: consistency
+  expectation:
+    kind: response_headers
+    version: sha256-v2
+    endpoints:
+    - operation: GET /api/publications/images/{hash}
+      header: X-Publication-Image-References
+      scope: image
+    - operation: GET /api/publications/objects/{kind}/{sha256}
+      when: kind is media
+      header: X-Publication-Media-Image-References
+      scope: media
+    header_value: sha256-v2
+    statuses:
+    - 200
+    - 304
+    - 404
+    unmatched_status: 404
+    unmatched_cache_control: no-store
+    trusted_writer_random_valid_hash_probe: true
+    probe_fetches_origin: false
+  acceptance:
+    given: A trusted writer and anonymous readers have managed image and media references.
+    when: They read full and conditional matches, plus valid unmatched digests from both endpoints.
+    then:
+    - Each endpoint returns only its declared header with sha256-v2 on 200, 304 and 404 responses.
+    - Unmatched digests return 404 with no-store, and a trusted writer probe does not fetch an origin.
 - id: publications.public-object-read
   category: authorization
   rule: Object reads require a verified or linked object associated with the current non-tombstone revision
@@ -1100,6 +1128,8 @@ capabilities:
           published date (see reprint-folding), independent of the list fold parameter.
       - path: /api/publications/objects/{kind}/{sha256}
         method: GET
+        requirement_refs:
+        - publications.image-reference-probe-protocol
         notes:
         - The server derives and checks the R2 content-addressed key; clients cannot choose an arbitrary
           key.
@@ -1107,12 +1137,11 @@ capabilities:
           attachments support single byte ranges and strong If-Range validators.
       - path: /api/publications/images/{hash}
         method: GET
+        requirement_refs:
+        - publications.image-reference-probe-protocol
         notes:
         - Resolves only a hash linked to a current public news or notice revision from the ingestion imageSources
           map; there is no arbitrary URL proxy parameter.
-        - Returns X-Publication-Image-References with value sha256-v2 on successful and conditional
-          responses and on the no-store 404 for a valid unmatched hash. A trusted writer can probe this
-          capability with a random valid hash without fetching an image from its origin.
         - An explicit retry=1 bypasses only the short delay for a missing upstream image.
         - Successful raster images are cached in R2 under a URL-hash namespace with finite cache headers
           because the upstream URL may change. Invalid origins, redirect targets, credentials, custom
