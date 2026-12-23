@@ -176,15 +176,6 @@ export function availability(f, d, t, room = "", floor = "") {
   if (dated) return [dated];
   const meals = mealsAt(id, d);
   if (meals.length) return meals;
-  if (!withinSnapshot(d))
-    return [
-      info(
-        "当日安排",
-        "未收录",
-        "请查看学校当前公告。原型不将快照外的日期推算为开放或停运。",
-        null,
-      ),
-    ];
   const closure = visibleNotices(d, t, id).find((n) => n.tag === "交通");
   if (closure)
     return [
@@ -211,7 +202,11 @@ export function availability(f, d, t, room = "", floor = "") {
       return { ...item, state: active.state, kind: active.kind };
     });
 
-  const window = publishedWindow(id, d, isHoliday(d) || summer);
+  const window = publishedWindow(
+    id,
+    d,
+    !withinSnapshot(d) || isHoliday(d) || summer,
+  );
   if (window) {
     const value =
       window.periods?.map((p) => p.join("–")).join("、") || window.state;
@@ -228,7 +223,13 @@ export function availability(f, d, t, room = "", floor = "") {
     ];
   }
   const routine = policy.teachingHours;
-  if (routine?.targets.includes(id) && !summer && !isHoliday(d) && !examDay(d))
+  if (
+    withinSnapshot(d) &&
+    routine?.targets.includes(id) &&
+    !summer &&
+    !isHoliday(d) &&
+    !examDay(d)
+  )
     return [{ ...routine, kind: "muted", state: "教学楼作息参考" }];
   if (f.gateReported)
     return [
@@ -237,26 +238,6 @@ export function availability(f, d, t, room = "", floor = "") {
         "待核实",
         "校方资料提到此侧门区，未确认门禁时段、通行方向和具体入口位置。",
         f.gateSource || "gateRoad",
-      ),
-    ];
-  if (f.cat === "gate")
-    return [
-      info(
-        "进出规则",
-        f.limit ? "有限制标记" : "通行时间待核实",
-        f.limit
-          ? "开放数据将此处标为受限、专用或单向通行，请勿据此通行。"
-          : "有门点或通道记录，人员资格、开放方向和时间尚未核实。",
-        null,
-      ),
-    ];
-  if (f.cat === "class" || policy.classroomIndex.includes(id))
-    return [
-      info(
-        "教室开放",
-        "时段待核实",
-        "已收录的位置不能说明教室空闲。上课、考试与临时借用以教务安排为准。",
-        "catalog",
       ),
     ];
   if (f.hoursTag) {
@@ -284,18 +265,8 @@ export function availability(f, d, t, room = "", floor = "") {
           "非校方时间，出发前请确认",
         ),
       ];
-    return [
-      info(
-        "社区资料",
-        "营业时间待核实",
-        "有社区时间标记，缺少同期校方确认。可查看原始记录。",
-        null,
-      ),
-    ];
   }
-  return [
-    info("开放时间", "待核实", "暂无适用于该地点和日期的开放时间记录。", null),
-  ];
+  return [];
 }
 
 export function upcomingShuttles(bus, date, time) {

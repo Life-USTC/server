@@ -3,6 +3,7 @@ import { unzlibSync } from "fflate";
 import mapDirectory from "../data/directory.json";
 import { buildingFloors } from "../floors";
 import { calendarGrid } from "./calendarGrid.js";
+import { classroomLessons, classroomSchedules } from "./classroom.js";
 import { setContent } from "./content.js";
 import { catalogue, inScope } from "./discover.js";
 import { feederLinks, feederRoute } from "./feeders.js";
@@ -52,6 +53,7 @@ import {
 import schedule from "./services.js";
 import { shuttlePanel } from "./shuttlePanel.js";
 import { stories } from "./stories.js";
+import { fetchTimetable } from "./transit-loader.js";
 import {
   $,
   $$,
@@ -76,12 +78,7 @@ import {
   url,
 } from "./ui.js";
 import policy from "./venue-data.js";
-import {
-  applyVenues,
-  lessonLookup,
-  roomChoices,
-  venueKind,
-} from "./venue-model.js";
+import { applyVenues, roomChoices, venueKind } from "./venue-model.js";
 
 export function mountMap(db, history, signal) {
   db.directory = structuredClone(mapDirectory);
@@ -155,27 +152,7 @@ export function mountMap(db, history, signal) {
   const byRoom = new Map(entries.map((e) => [e.key, e]));
   if (byRoom.size !== entries.length)
     throw new Error("Duplicate normalized room code");
-  let lessons = lessonLookup(byRoom, clean, {});
-  let requestedDay;
-  async function readLessons(date) {
-    requestedDay = date;
-    try {
-      const response = await fetch(
-        "/campus/map/lessons?date=" + encodeURIComponent(date),
-        { signal },
-      );
-      if (!response.ok) throw new Error("Schedule unavailable");
-      const rows = await response.json();
-      if (signal.aborted || requestedDay !== date) return;
-      for (const row of rows)
-        row[0] =
-          byRoom.get(clean(row[0]))?.code ?? byRoom.get(clean(row[7]))?.code;
-      lessons = lessonLookup(byRoom, clean, { [date]: rows });
-      if (st.date === date && current()) render("keep", true);
-    } catch (error) {
-      if (!signal.aborted) console.warn(error);
-    }
-  }
+  const lessons = classroomSchedules(entries, signal, refreshAgendas);
   const media = matchMedia("(max-width: 800px)");
   const st = {
     line: "",
@@ -214,7 +191,8 @@ export function mountMap(db, history, signal) {
   };
   let syncing = true,
     replaceNext = false,
-    stackLevel = 0;
+    stackLevel = 0,
+    selectionRevision = 0;
   const noticesOf = (id) => visibleNotices(st.date, st.time, id);
   const current = () => facets.get(st.selected);
   function syncSearch() {
@@ -2050,9 +2028,23 @@ export function mountMap(db, history, signal) {
         }
       : notice;
   }
+  function showClassCard(f) {
+    return (
+      !!f &&
+      (venueKind(R, f) === "classroom" || (!!st.room && lessons.has(f.id)))
+    );
+  }
   function classCard(f) {
     const room = st.room,
-      { floors, current: floor, codes } = roomChoices(R, f.id, st.floor, room);
+      {
+        floors,
+        current: floor,
+        codes,
+      } = roomChoices(R, f.id, st.floor, room) ?? {
+        floors: [],
+        current: st.floor,
+        codes: [],
+      };
     const title = room || f.name,
       sub = room ? shortName[f.campus] + " · " + f.name : shortName[f.campus];
     const alert = classroomNotice(f, floor);
@@ -2090,15 +2082,18 @@ export function mountMap(db, history, signal) {
         ),
       )
       .join("");
-    const header = slimHead(title, room ? "" : sub, "GraduationCap", "release");
+    const header = slimHead(
+      title,
+      room && floors.length ? "" : sub,
+      "GraduationCap",
+      "release",
+    );
     return (
       '<div class="class-card">' +
       header +
       aedInfo(f) +
       warning +
-      '<div class="floor-select">' +
-      levels +
-      "</div>" +
+      (levels ? '<div class="floor-select">' + levels + "</div>" : "") +
       (room ? "" : '<div class="mini-rooms">' + options + "</div>") +
       eventAction(f) +
       recordsAction() +
@@ -2108,50 +2103,31 @@ export function mountMap(db, history, signal) {
       "</div>"
     );
   }
+  function lessonItems(fid, date, room) {
+    return classroomLessons(lessons.get(fid, date), room, base, !!R[fid]);
+  }
+  function refreshAgendas(fid, date) {
+    for (const content of $$(
+      "#content .lesson-items, #modal[open] .lesson-items",
+    )) {
+      if (content.dataset.building === fid && content.dataset.date === date)
+        setContent(content, lessonItems(fid, date, content.dataset.room));
+    }
+  }
   function agenda(f) {
-    const sessions = lessons.at(st.date, f.id, st.room);
+    void lessons.load(f.id, st.date);
     const head = btn(
       "time",
       "",
       icon("CalendarDays", 14) + niceDate(st.date) + " " + weekText(st.date),
       "inline-action",
     );
-    const items = (sessions || [])
-      .map(
-        ({ start, end, title, room, section, jwId }) =>
-          '<div class="lesson-entry"><div class="lesson-time"><b>' +
-          esc(start) +
-          "</b><span>" +
-          esc(end) +
-          '</span></div><div class="lesson-title">' +
-          url(
-            base + "/catalog/sections/" + encodeURIComponent(jwId),
-            title,
-            "lesson-link",
-          ) +
-          "<small>" +
-          esc(section) +
-          "</small></div>" +
-          (st.room
-            ? ""
-            : btn(
-                R[f.id] ? "room" : "course-room",
-                room,
-                esc(room) + icon("ChevronRight", 13),
-                "lesson-room",
-                "选中教室 " + room,
-              )) +
-          "</div>",
-      )
-      .join("");
     return (
       '<div class="room-agenda">' +
       head +
-      (items ||
-        "<p>" +
-          (sessions === null ? "当天课表未收录" : "当天无已公布课程") +
-          "</p>") +
-      "</div>"
+      `<div class="lesson-items" data-building="${attr(f.id)}" data-date="${attr(st.date)}" data-room="${attr(st.room)}">` +
+      lessonItems(f.id, st.date, st.room) +
+      "</div></div>"
     );
   }
   function venueInfo(f) {
@@ -2199,8 +2175,7 @@ export function mountMap(db, history, signal) {
         );
     const related = room ? "" : placedSpaces(f);
     if (related) choices.push(["org", "相关机构", () => related]);
-    if (plan || lessons.has(f.id))
-      choices.push(["courses", "课程", () => agenda(f)]);
+    if (lessons.has(f.id)) choices.push(["courses", "课程", () => agenda(f)]);
     if (events.length)
       choices.push([
         "events",
@@ -2264,12 +2239,12 @@ export function mountMap(db, history, signal) {
             )
             .join(""),
       ]);
-    const preferred = plan ? "courses" : "info";
+    const preferred = plan || (room && lessons.has(f.id)) ? "courses" : "info";
     choices.sort(
       (a, b) => Number(b[0] === preferred) - Number(a[0] === preferred),
     );
     const active =
-      choices.find(([k]) => k === (key || (plan ? "courses" : "info"))) ||
+      choices.find(([k]) => k === (key || preferred)) ||
       choices.find(([k]) => k !== "org") ||
       choices[0];
     const tabs =
@@ -2343,7 +2318,7 @@ export function mountMap(db, history, signal) {
     if (st.tab === "network") return networkPanel(st, facets);
     if (st.tab === "bus") return stopPlan(r, rows);
     if (st.query) return results(st.query, found) + recordsAction();
-    if (f && venueKind(R, f) === "classroom") return classCard(f);
+    if (showClassCard(f)) return classCard(f);
     if (st.filter === "class") return buildingList();
     if (st.filter !== "all") {
       if (st.filter === "bus")
@@ -2403,7 +2378,7 @@ export function mountMap(db, history, signal) {
       inModal &&
       ![
         "venue-tab",
-        "lesson-day",
+        "retry-lessons",
         "enlarged-floor",
         "floor",
         "level",
@@ -2476,15 +2451,8 @@ export function mountMap(db, history, signal) {
           preventScroll: true,
         });
         break;
-      case "lesson-day":
-        if (lessons.dates.includes(v)) {
-          st.date = v;
-          render("keep");
-          openVenue("courses");
-          $("#modal [data-do=lesson-day][aria-pressed=true]")?.focus({
-            preventScroll: true,
-          });
-        }
+      case "retry-lessons":
+        if (current()) void lessons.load(st.selected, st.date, true);
         break;
       case "more-places":
         modal("浏览校园", panoramic() ? overviewPanel() : explore());
@@ -2599,12 +2567,6 @@ export function mountMap(db, history, signal) {
         : [],
     );
 
-    if (
-      current() &&
-      venueKind(R, current()) === "classroom" &&
-      requestedDay !== st.date
-    )
-      void readLessons(st.date);
     if (!st.selected || st.tab !== "places") returnView = null;
     st.mode = st.preferred;
     const list = $("#content"),
@@ -2674,7 +2636,7 @@ export function mountMap(db, history, signal) {
     const lens =
       st.tab === "bus"
         ? "bus"
-        : st.filter === "class" || (current() && R[st.selected] && !st.story)
+        : st.filter === "class" || (showClassCard(current()) && !st.story)
           ? "class"
           : "places";
     atlas.dataset.lens = lens;
@@ -2687,7 +2649,7 @@ export function mountMap(db, history, signal) {
           ? "story"
           : st.tab === "bus"
             ? "bus"
-            : current() && venueKind(R, current()) === "classroom"
+            : showClassCard(current())
               ? "room"
               : st.selected
                 ? "place"
@@ -3531,27 +3493,11 @@ export function mountMap(db, history, signal) {
       u.hash = "";
       u.search = p.toString();
     }
-    if (
-      u.protocol === "file:" ||
-      !["127.0.0.1", "localhost", "[::1]"].includes(u.hostname)
-    ) {
-      modal(
-        "在地图中打开",
-        hint("复制下方定位参数，粘贴到相同版本地图地址的末尾。") +
-          '<input id="share-link" readonly value="' +
-          attr("#" + p) +
-          '">',
-      );
-      $("#share-link").select();
-      return;
-    }
     const fallback = () => {
       modal(
         "分享位置",
-        hint("本机预览地址，需在运行预览服务的电脑上打开。") +
-          '<input id="share-link" readonly value="' +
-          attr(u.href) +
-          '">',
+
+        '<input id="share-link" readonly value="' + attr(u.href) + '">',
       );
       $("#share-link").select();
     };
@@ -3561,7 +3507,7 @@ export function mountMap(db, history, signal) {
     }
     navigator.clipboard
       .writeText(u.href)
-      .then(() => toast("已复制此位置的本机预览链接"), fallback);
+      .then(() => toast("已复制位置链接"), fallback);
   }
   function goBack(fromStory) {
     if (stackLevel > 0 && history.state?.atlas) {
@@ -3584,6 +3530,7 @@ export function mountMap(db, history, signal) {
         replaceNext = false;
         return;
       }
+      selectionRevision++;
       const dest = new URL(location.href);
       if (
         dest.pathname.startsWith("/campus/map") &&
@@ -3609,6 +3556,7 @@ export function mountMap(db, history, signal) {
     replaceNext = false;
   }
   function loadSelection(p) {
+    if (p.get("mode") === "2d") st.preferred = st.mode = "2d";
     const room = byRoom.get(roomKey(p.get("room") || "", byRoom));
     const fid = aliases.get(p.get("place"));
     const campus = p.get("campus");
@@ -3675,16 +3623,12 @@ export function mountMap(db, history, signal) {
       st.to = +p.get("to");
       st.tab = "bus";
       st.mode = st.preferred;
-      const ride = p.get("trip");
-      if (ride && getOptions().some((r) => r.key === ride)) st.rideKey = ride;
+      st.rideKey = p.get("trip") || "";
+      const requestedStop = p.get("stop");
+      if (/^\d+$/.test(requestedStop || "")) st.stopIdx = +requestedStop;
       const trip = selectedTrip();
-      if (
-        trip &&
-        p.has("stop") &&
-        /^\d+$/.test(p.get("stop")) &&
-        +p.get("stop") < trip.route.length
-      ) {
-        jumpStop(+p.get("stop"));
+      if (trip && st.stopIdx != null && st.stopIdx < trip.route.length) {
+        jumpStop(st.stopIdx);
         return;
       }
       render("initial");
@@ -3751,11 +3695,25 @@ export function mountMap(db, history, signal) {
   });
   start();
   async function loadTransit() {
-    const res = await fetch("/campus/map/transit", { signal });
-    if (!res.ok) throw Error("Transit unavailable");
-    const timetable = await res.json();
+    const revision = selectionRevision;
+    const timetable = await fetchTimetable(signal);
     if (signal.aborted) return;
     Object.assign(B, timetable);
+    if (
+      revision === selectionRevision &&
+      st.tab === "bus" &&
+      st.stopIdx != null
+    ) {
+      const trip = selectedTrip();
+      if (trip && st.stopIdx < trip.route.length) {
+        replaceNext = true;
+        jumpStop(st.stopIdx);
+        return;
+      } else {
+        st.stopIdx = null;
+        replaceNext = true;
+      }
+    }
     render("keep", true);
   }
   loadTransit().catch((error) => {

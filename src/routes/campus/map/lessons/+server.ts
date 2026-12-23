@@ -1,4 +1,5 @@
 import { error, json } from "@sveltejs/kit";
+import { classroomRoomNames } from "@/features/campus-map/server/classroom-rooms";
 import { prisma } from "@/lib/db/prisma";
 import type { RequestHandler } from "./$types";
 
@@ -16,11 +17,16 @@ export const GET: RequestHandler = async ({ url }) => {
     day.toISOString().slice(0, 10) !== date
   )
     error(400);
+  const names = classroomRoomNames(url.searchParams.get("building") ?? "");
+  if (!names.length) error(400);
   const rows = await prisma.schedule.findMany({
     where: {
       date: day,
       section: { retiredAt: null },
-      room: { virtual: false },
+      room: {
+        virtual: false,
+        OR: [{ code: { in: names } }, { nameCn: { in: names } }],
+      },
     },
     orderBy: [{ startTime: "asc" }, { id: "asc" }],
     select: {

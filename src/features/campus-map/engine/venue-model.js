@@ -104,43 +104,8 @@ export function publishedWindow(id, date, isBreak) {
     (r) =>
       (!r.fromDate || date >= r.fromDate) && (!r.toDate || date <= r.toDate),
   );
-  if (!row) return { label: "开放时间", state: "时间待确认" };
-  if (row.excludeBreaks && isBreak)
-    return { label: row.label, state: "假期时段待确认" };
+  if (!row || (row.excludeBreaks && isBreak)) return null;
   if (row.closedWeekdays?.includes(new Date(date + "T00:00:00Z").getUTCDay()))
     return { label: row.label, state: "当日休息" };
   return row;
-}
-export function lessonLookup(byRoom, clean, week) {
-  // Index once, independent of the number of buildings or classes in the term.
-  const groups = new Map(),
-    available = new Set();
-  for (const [date, rows] of Object.entries(week)) {
-    for (const [room, start, end, title, section, jwId, id] of rows) {
-      const item = byRoom.get(clean(room));
-      if (!item) continue;
-      const key = date + "|" + item.fid;
-      available.add(item.fid);
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push({
-        room,
-        start,
-        end,
-        title,
-        section,
-        jwId,
-        id,
-        floor: item.floor,
-      });
-    }
-  }
-  return {
-    dates: Object.keys(week).sort(),
-    has: (fid) => available.has(fid),
-    at(date, fid, room = "") {
-      if (!Object.hasOwn(week, date)) return null;
-      const matches = groups.get(date + "|" + fid) || [];
-      return room ? matches.filter((m) => room === m.room) : matches;
-    },
-  };
 }
