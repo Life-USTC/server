@@ -12,6 +12,7 @@ Reference URLs and library notices travel with the scene in
 The Git revision pins the scene and its companion indexes under
 `src/features/campus-map/data`. Update both together. Directory IDs point to
 features in campuses.json. The optional tile coordinates use pixels from the
-upper-left corner of each campus WebP. Models are zlib-compressed GLBs.
+upper-left corner of each campus WebP. Models in `models/<campus>.bin` are
+zlib-compressed GLBs. Each `indoor/<building>.json` holds one building’s floors.
 The room inventory and projected floor rings share building and floor IDs.
 Run `bun test src/features/campus-map/data` after changing floor geometry.
