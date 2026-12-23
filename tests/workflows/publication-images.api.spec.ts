@@ -605,7 +605,15 @@ test("stream publication images through the authenticated 64 MiB archive limit",
   const observedAt = "2026-12-20";
   const limit = 64 * 1024 * 1024;
   const proxyLimit = 10 * 1024 * 1024;
-  const ids = ["boundary", "rejected", "direct", "repair"].map((name) => {
+  const ids = [
+    "boundary",
+    "rejected",
+    "direct",
+    "repair",
+    "shared",
+    "copy",
+    "chain",
+  ].map((name) => {
     const url = `https://${host}/${runId}/${name}.png`;
     return { url, hash: sha256(url) };
   });
@@ -639,6 +647,9 @@ test("stream publication images through the authenticated 64 MiB archive limit",
     { hash: rejected },
     { hash: direct },
     { hash: repair },
+    { hash: shared },
+    { hash: copy },
+    { hash: chain },
   ] = ids;
   const zeros = Buffer.alloc(64 * 1024);
   function payloadHash(size: number, first: Buffer) {
@@ -761,6 +772,61 @@ test("stream publication images through the authenticated 64 MiB archive limit",
     persist: { path: ".agent-work/playwright/v3" },
   });
   try {
+    const bucket = worker.env.R2_PUBLICATIONS;
+    const key = (id: string) => `publications/images/url-sha256/${id}`;
+    const metadata = {
+      "original-sha256": sha256("original"),
+      "stored-sha256": sha256(onePixelPng),
+    };
+    const target = await bucket.put(key(shared), onePixelPng, {
+      httpMetadata: { contentType: "image/png" },
+      customMetadata: metadata,
+    });
+    const reference = (id: string, to: string, etag: string, overrides = {}) =>
+      bucket.put(key(id), to, {
+        httpMetadata: {
+          contentType: "application/vnd.life-ustc.image-reference",
+        },
+        customMetadata: {
+          ...metadata,
+          "image-ref": to,
+          "target-etag": etag,
+          ...overrides,
+        },
+      });
+    const marker = await reference(copy, shared, target.etag);
+    expect(await archived(copy)).toBe(true);
+    const sharedResponse = await request.get(path(copy));
+    await expect(sharedResponse).toBeOK();
+    expect(await sharedResponse.body()).toEqual(onePixelPng);
+    expect(sharedResponse.headers()["content-type"]).toBe("image/png");
+    expect(sharedResponse.headers().etag).toBe(`"${target.etag}"`);
+    expect(
+      (
+        await request.get(path(copy), {
+          headers: { "If-None-Match": sharedResponse.headers().etag },
+        })
+      ).status(),
+    ).toBe(304);
+    const keep = await request.post(`${objects}/${copy}`, {
+      headers: ingestionHeaders,
+    });
+    await expect(keep).toBeOK();
+    expect(await keep.json()).toMatchObject({ status: "already_archived" });
+    await reference(chain, copy, marker.etag);
+    expect(await archived(chain)).toBe(false);
+    for (const mismatch of [
+      { "original-sha256": sha256("other") },
+      { "stored-sha256": sha256("other") },
+      { "image-ref": "../other" },
+      { "target-etag": "stale" },
+    ]) {
+      await reference(chain, shared, target.etag, mismatch);
+      expect(await archived(chain)).toBe(false);
+    }
+    await bucket.delete(key(shared));
+    expect(await archived(copy)).toBe(false);
+
     const body = Buffer.alloc(proxyLimit + 1);
     onePixelPng.copy(body);
     await worker.env.R2_PUBLICATIONS.put(

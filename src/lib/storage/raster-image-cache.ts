@@ -89,6 +89,10 @@ export async function readCachedImage(
   cache: HeadersInit,
   defer?: (promise: Promise<unknown>) => void,
   maxBytes = RASTER_IMAGE_MAX_BYTES,
+  resolveReference?: (
+    object: CloudflareR2Object,
+    read: (target: string) => Promise<CloudflareR2Object | null>,
+  ) => Promise<{ key: string; object: CloudflareR2Object } | null>,
 ): Promise<
   { response: Response } | { previousEtag?: string; tooLarge?: true }
 > {
@@ -97,6 +101,23 @@ export async function readCachedImage(
     key,
     revalidationOptions(request),
   );
+  if (
+    object &&
+    resolveReference &&
+    !archivedImageType(object, maxBytes) &&
+    object.size <= maxBytes
+  ) {
+    // A reference has its own validator. Fetch the target unconditionally so
+    // the response body and its identity are checked on the same R2 version.
+    const resolved = await resolveReference(object, (target) =>
+      readObjectWithRetry(bucket, target),
+    );
+    if (resolved) {
+      await object.body?.cancel();
+      key = resolved.key;
+      object = resolved.object;
+    }
+  }
   // R2 can return metadata alone for a matching validator. Only a verified
   // representation can answer that request without inspecting its bytes.
   if (object && !object.body && needsVerification(object, maxBytes)) {
