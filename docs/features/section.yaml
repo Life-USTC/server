@@ -392,7 +392,12 @@ requirements:
     - Private teacher contact values never appear.
 - id: section.catalog-id-list-bound
   category: validation
-  rule: The Section list ids and jwIds filters accept at most 100 identifiers on every transport.
+  expectation:
+    kind: collection_input
+    surface: all
+    operation: section_list
+    inputs: [ids, jwIds]
+    max_items: 100
   rationale: One ceiling for all transports keeps the generated IN list bounded; left unbounded, the MCP
     tool accepted roughly 8,000 identifiers inside its 64 KiB body.
 - id: section.exam-empty-scope
@@ -421,8 +426,6 @@ capabilities:
       routes:
       - path: /api/catalog/sections
         notes:
-        - REST page accepts 1-100, pageSize accepts 1-100, and search accepts 2-200 characters. Out-of-range
-          values are rejected instead of clamped.
         - Retired Sections are excluded.
     graphql:
       queries:
@@ -431,15 +434,12 @@ capabilities:
         rest_equivalent: GET /api/catalog/sections
         mcp_equivalent: catalog_section_search
         notes:
-        - PageInput defaults to page=1 and pageSize=20; page and pageSize must remain within 1-100, and
-          search within 2-200 characters.
         - Retired Sections are excluded.
     mcp:
       tools:
       - name: catalog_section_search
         rest_equivalent: GET /api/catalog/sections
         notes:
-        - MCP limit accepts 1-100 and rejects out-of-range values instead of clamping.
         - Default results return the available Chinese and English names of courses, campuses, and
           teachers once. Full mode also includes locale-resolved namePrimary and nameSecondary.
         - Retired Sections are excluded.
@@ -478,6 +478,11 @@ capabilities:
       - credits, stdCount, limitCount and teacherCount with an optional Op and an inclusive Max for between
       - sort by campus, capacity, code, course, credits, semester or teacher with asc or desc order
     requirement_refs:
+    - openapi.public-catalog-pagination-bounds
+    - graphql.pagination
+    - mcp.catalog-pagination
+    - openapi.public-catalog-search-boundaries
+    - graphql.search-boundary
     - subscription.subscription-language
   section-detail:
     title: Section Detail
