@@ -6,7 +6,6 @@ import {
 import { prisma } from "@/lib/db/prisma";
 import { destination, eventDestinations } from "./locations";
 
-import { publicationLocations } from "./publication-locations";
 import { pageSize, recordCandidates } from "./record-query";
 
 function day(value: Date) {
@@ -53,8 +52,7 @@ export async function mapRecords(
         currentRevision: {
           select: {
             title: true,
-            summary: true,
-            bodyText: true,
+            analysis: { select: { placeIds: true, roomCodes: true } },
             publishedAt: true,
             publicationType: true,
           },
@@ -125,8 +123,8 @@ export async function mapRecords(
     articles.flatMap((a) => {
       const r = a.currentRevision;
       if (!r?.title || !r.publishedAt) return [];
-      const links = publicationLocations(r);
-      return links.length
+      const index = r.analysis;
+      return index?.placeIds.length
         ? [
             [
               a.id,
@@ -136,8 +134,8 @@ export async function mapRecords(
                 title: r.title,
                 sourceId: a.sourceId,
                 source: a.source.name,
-                ids: links.map((x) => x.id),
-                rooms: links.map((x) => x.room).filter(Boolean),
+                ids: index.placeIds,
+                rooms: index.roomCodes,
               },
             ] as const,
           ]

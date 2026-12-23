@@ -43,13 +43,10 @@ export function recordLoader(signal, accept, refresh) {
     }
   }
   return {
-    select(query, place, children) {
+    select(query, places) {
       const params = new URLSearchParams();
       if (query?.trim()) params.set("q", query.trim().slice(0, 90));
-      else if (place) {
-        params.append("place", place);
-        for (const id of children) params.append("place", id);
-      }
+      for (const id of places) params.append("place", id);
       if (key === params.toString()) return;
       cancel();
       key = params.toString();

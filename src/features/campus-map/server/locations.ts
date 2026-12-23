@@ -153,6 +153,44 @@ function classroom(value: string) {
   };
 }
 
+const classroomTokens =
+  /(?<![A-Z0-9])(?:[A-Z]{0,4}\d?[A-Z]?[- ]?[A-Z]?\d{3,4}[A-Z]?|\d{3,4})(?![A-Z0-9])/gi;
+const maxRoomHeadingLength = Math.max(
+  ...roomHeadings.map((heading) => heading.length),
+);
+
+function classroomMentions(value: string, address: boolean) {
+  const normalized = value.normalize("NFKC");
+  const targets = new Map<
+    string,
+    NonNullable<ReturnType<typeof destination>>
+  >();
+  for (const match of normalized.matchAll(classroomTokens)) {
+    const token = match[0];
+    const start = match.index ?? 0;
+    const before = clean(
+      normalized.slice(Math.max(0, start - maxRoomHeadingLength - 32), start),
+    );
+    const heading = roomHeadings.find((prefix) => before.endsWith(prefix));
+    const numeric = /^\d+$/.test(clean(token));
+    // Numeric codes in prose need a campus/building heading to distinguish
+    // them from dates, quantities, and other incidental numbers.
+    if (numeric && !address && !heading) continue;
+    const target = classroom((heading ?? "") + token);
+    if (!target) continue;
+    const campus = campusPrefixes
+      .filter(({ prefix }) => before.includes(clean(prefix)))
+      .sort(
+        (a, b) =>
+          before.lastIndexOf(clean(b.prefix)) -
+          before.lastIndexOf(clean(a.prefix)),
+      )[0];
+    if (campus && target.site !== campus.site) continue;
+    targets.set(target.href, target);
+  }
+  return [...targets.values()];
+}
+
 export function locate(text: string | null | undefined, address = false) {
   const found = new Map<string, NonNullable<ReturnType<typeof destination>>>();
   if (!text) return [];
@@ -162,23 +200,10 @@ export function locate(text: string | null | undefined, address = false) {
     const input = normalizePlace(value);
     if (!input) continue;
     const exact = classroom(value);
-    const numericLabel = /^\d+(?:教室|室)?$/.test(input);
-    if (exact && (!numericLabel || address)) found.set(exact.href, exact);
-    // Prose can mention canonical alphanumeric codes without a room heading.
-    // Address fields use the full classroom directory match, including its campus.
-    if (!exact && !address) {
-      for (const match of value
-        .toUpperCase()
-        .matchAll(
-          /(?<![A-Z0-9])(?:[A-Z]{0,4}\d?[A-Z]?[- ]?[A-Z]?\d{3,4}[A-Z]?)(?![A-Z0-9])/g,
-        )) {
-        if (/^\d+$/.test(clean(match[0]))) continue;
-        const before = clean(value.slice(0, match.index));
-        const heading = roomHeadings.find((prefix) => before.endsWith(prefix));
-        const target = classroom((heading ?? "") + match[0]);
-        if (target) found.set(target.href, target);
-      }
-    }
+    if (exact && (address || !/^\d+(?:教室|室)?$/.test(input)))
+      found.set(exact.href, exact);
+    for (const target of classroomMentions(value, address))
+      found.set(target.href, target);
     const covered: { start: number; end: number }[] = [];
     for (const name of names) {
       for (

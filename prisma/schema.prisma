@@ -1264,10 +1264,14 @@ model PublicationAnalysis {
   topics      String[]
   embeddingVersion Int?
   keywordText String
+  placeIds String[] @default([])
+  roomCodes String[] @default([])
+  markdownIndexed Boolean @default(false)
   revision    PublicationRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
 
   @@index([revisionId(sort: Desc)], map: "PublicationAnalysis_pending_embedding_idx", where: raw("\"embeddingVersion\" IS NULL"))
   @@index([topics], type: Gin)
+  @@index([placeIds], type: Gin)
 }
 
 /** Indexed registry for image URL hashes referenced by immutable revisions. */

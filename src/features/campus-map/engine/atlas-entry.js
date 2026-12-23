@@ -861,6 +861,8 @@ export function mountMap(db, history, signal) {
     )
       pins = rel.pins;
     return {
+      tagged: places === exactPlaces ? places.map((f) => f.id) : [],
+      term,
       rel,
       exact,
       matches,
@@ -2559,15 +2561,6 @@ export function mountMap(db, history, signal) {
       : "";
   }
   function render(action = "keep", keepScroll = false) {
-    const selected = current();
-    loader.select(
-      st.query,
-      selected?.id,
-      selected
-        ? all.filter((f) => f.parent === selected.id).map((f) => f.id)
-        : [],
-    );
-
     if (!st.selected || st.tab !== "places") returnView = null;
     st.mode = st.preferred;
     const list = $("#content"),
@@ -2581,6 +2574,16 @@ export function mountMap(db, history, signal) {
 
     const found =
       st.query && st.tab === "places" ? searchResults(st.query) : null;
+    const selected = current();
+    const targets = st.query
+      ? (found?.tagged ?? [])
+      : selected
+        ? [selected.id]
+        : [];
+    const children = targets.length
+      ? all.filter((f) => targets.includes(f.parent)).map((f) => f.id)
+      : [];
+    loader.select(found?.term ?? st.query, [...targets, ...children]);
     const searchingAED = found?.pins[0]?.aed;
     const searchPins = !searchingAED && found?.pins.length ? found.pins : null;
     const pinAreas = new Set(
