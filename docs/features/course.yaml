@@ -98,10 +98,13 @@ requirements:
     - The page-2 reload is no-store and retains the retired offerings.
 - id: course.chronological-history
   category: consistency
-  rule: Historical offerings sort by the semester start date descending before pagination,
-    regardless of the upstream semester ID. Missing start dates follow known dates;
-    equal dates retain deterministic semester and section tie-breakers. Web and public
-    detail/history readers use the same chronological order.
+  expectation:
+    kind: ordered_page
+    operation: historical_offerings
+    readers: [web, public_detail, public_history]
+    before_pagination: true
+    primary: {field: semester_start_date, direction: desc, nulls: last}
+    tie_breakers: [semester, section]
   surfaces:
   - web
   acceptance:
@@ -220,24 +223,16 @@ capabilities:
     rest:
       routes:
       - path: /api/catalog/courses
-        notes:
-        - REST page accepts 1-100, pageSize accepts 1-100, and search accepts 2-200 characters. Out-of-range
-          values are rejected instead of clamped.
     graphql:
       queries:
       - name: courses
         parent: Catalog
         rest_equivalent: GET /api/catalog/courses
         mcp_equivalent: catalog_course_search
-        notes:
-        - PageInput defaults to page=1 and pageSize=20; page and pageSize must remain within 1-100, and
-          search within 2-200 characters.
     mcp:
       tools:
       - name: catalog_course_search
         rest_equivalent: GET /api/catalog/courses
-        notes:
-        - MCP limit accepts 1-100 and rejects out-of-range values instead of clamping.
     presentation:
       kind: fields
       views:
@@ -268,6 +263,11 @@ capabilities:
       - categoryId
       - classTypeId
     requirement_refs:
+    - openapi.public-catalog-pagination-bounds
+    - graphql.pagination
+    - mcp.catalog-pagination
+    - openapi.public-catalog-search-boundaries
+    - graphql.search-boundary
     - section.retired-read-semantics
   course-detail:
     title: Course Detail

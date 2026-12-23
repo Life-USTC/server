@@ -111,10 +111,13 @@ requirements:
     - Canonical URLs omit pagination and retired details remain reachable.
 - id: teacher.chronological-history
   category: consistency
-  rule: Historical offerings sort by the semester start date descending before pagination,
-    regardless of the upstream semester ID. Missing start dates follow known dates;
-    equal dates retain deterministic semester and section tie-breakers. Web and public
-    detail/history readers use the same chronological order.
+  expectation:
+    kind: ordered_page
+    operation: historical_offerings
+    readers: [web, public_detail, public_history]
+    before_pagination: true
+    primary: {field: semester_start_date, direction: desc, nulls: last}
+    tie_breakers: [semester, section]
   surfaces:
   - web
   acceptance:
@@ -192,6 +195,12 @@ requirements:
     - URL locale controls public output; bad pagination returns 400 and a missing teacher returns 404.
 capabilities:
   teacher-list:
+    requirement_refs:
+    - openapi.public-catalog-pagination-bounds
+    - graphql.pagination
+    - mcp.catalog-pagination
+    - openapi.public-catalog-search-boundaries
+    - graphql.search-boundary
     title: Teacher List & Filter
     auth: anon
     links:
@@ -205,24 +214,16 @@ capabilities:
     rest:
       routes:
       - path: /api/catalog/teachers
-        notes:
-        - REST page accepts 1-100, pageSize accepts 1-100, and search accepts 2-200 characters. Out-of-range
-          values are rejected instead of clamped.
     graphql:
       queries:
       - name: teachers
         parent: Catalog
         rest_equivalent: GET /api/catalog/teachers
         mcp_equivalent: catalog_teacher_search
-        notes:
-        - PageInput defaults to page=1 and pageSize=20; page and pageSize must remain within 1-100, and
-          search within 2-200 characters.
     mcp:
       tools:
       - name: catalog_teacher_search
         rest_equivalent: GET /api/catalog/teachers
-        notes:
-        - MCP limit accepts 1-100 and rejects out-of-range values instead of clamping.
     presentation:
       kind: fields
       views:

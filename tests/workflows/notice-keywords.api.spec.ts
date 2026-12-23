@@ -278,7 +278,13 @@ test("source types, topic history and subscriptions follow the current public re
     }
     const history = await request.get("/api/publications", {
       ...withTopics,
-      params: { source: sourceId, type: "notice", keyword: "班车", fold: 1 },
+      params: {
+        source: sourceId,
+        organizationLevel: "office,university",
+        type: "notice",
+        keyword: "班车",
+        fold: 1,
+      },
     });
     await expect(history).toBeOK();
     expect(history.headers()["content-type"]).toContain(topicMedia);
