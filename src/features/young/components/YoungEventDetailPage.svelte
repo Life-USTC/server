@@ -12,8 +12,6 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
-import PlaceLink from "@/features/campus-map/PlaceLink.svelte";
-import type { locate } from "@/features/campus-map/server/locations";
 import { UNION_TICKETING_LINK } from "@/features/catalog-links/lib/catalog-link-catalog-official-services";
 import {
   catalogLinkVisitHref,
@@ -58,12 +56,11 @@ type Props = {
     youngEvents: AppPageCopy["youngEvents"];
   };
   event: YoungWebEventDetail;
-  mapLinks?: ReturnType<typeof locate>;
   locale: AppLocale;
   source: YoungSourceFreshness;
 };
 
-let { copy, event, locale, source, mapLinks = [] }: Props = $props();
+let { copy, event, locale, source }: Props = $props();
 
 let CommentsPanel = $state<
   | typeof import("@/features/comments/components/CommentsPanel.svelte").default
@@ -196,7 +193,7 @@ const showTicketing = $derived(
           </dd>
         {/if}
         {#if placeLabel}
-          <dt>{youngCopy.location}</dt><dd>{#if mapLinks.length===1}<PlaceLink target={mapLinks[0]} label={placeLabel??undefined}/>{:else}{placeLabel}{#each mapLinks as target (target.href)}<PlaceLink {target}/>{/each}{/if}</dd>
+          <dt>{youngCopy.location}</dt><dd>{placeLabel}</dd>
         {/if}
         {#if !perSession && event.requiresSignup === false}
           <dt>{youngCopy.signupRequirement}</dt><dd>{youngCopy.signupNotRequired}</dd>

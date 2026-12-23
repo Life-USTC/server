@@ -3521,7 +3521,6 @@
     "noDataDescription": "该日期没有可显示的校车线路。"
   },
   "shell": {
-    "campusMap": "校园地图",
     "primaryDestinations": {
       "home": "首页",
       "day": "日程",
@@ -3579,7 +3578,6 @@
         "sections": "查找班级的时间、地点与教师",
         "teachers": "浏览教师及其开设的课程",
         "rooms": "在校园地图上查找教室位置",
-        "campusMap": "查找校区、楼宇、教室、AED 与交通站点",
         "bus": "校区之间的下一班校车与时刻表",
         "weather": "各校区当前天气与预报",
         "youngEvents": "第二课堂活动、日历与组织者",

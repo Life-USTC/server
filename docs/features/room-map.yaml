@@ -14,19 +14,6 @@ access:
   admin: Read room maps
   agent: Read room maps
 requirements:
-- id: room-map.campus
-  category: presentation
-  rule: The campus directory owns the public campus map. Known building and classroom links open in context, including when reached from organizers, events or publications.
-  surfaces:
-  - web
-  acceptance:
-    given: A mapped room, its building and a published transit calendar.
-    when: A visitor opens a room, changes floor, returns, then inspects transport or nearby AED locations.
-    then:
-    - Floor changes retain the street and building context. Back restores the previous room.
-    - The map breadcrumb returns to the campus directory regardless of the referring record.
-    - AED toggling keeps the selected area. Shuttle journeys use the published calendar for the selected date.
-    - Only public class sessions are shown. No viewer timetable, signup or contact information is returned.
 - id: room-map.normalization
   category: consistency
   rule: Trim room input, then accept at most 64 characters before NFKC normalization and uppercasing.

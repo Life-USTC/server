@@ -164,12 +164,6 @@ const GROUPS: ReadonlyArray<{
     id: "campus",
     features: [
       {
-        href: "/campus/map",
-        icon: MapIcon,
-        id: "campusMap",
-        label: (nav) => nav.campusMap,
-      },
-      {
         href: "/catalog/bus",
         icon: modelIcons.bus,
         id: "bus",
