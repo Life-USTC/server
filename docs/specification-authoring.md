@@ -33,8 +33,8 @@ expectation:
     rest: GET /api/workspace/schedules
     mcp: workspace_schedule_list
   inputs:
-    weekday: {type: integer, minimum: 1, maximum: 7, required: false}
-    limit: {type: integer, minimum: 1, maximum: 300, default: 150}
+    weekday: { type: integer, minimum: 1, maximum: 7, required: false }
+    limit: { type: integer, minimum: 1, maximum: 300, default: 150 }
 ```
 
 Bounds are inclusive. A default applies only to omitted input. Omit a field
