@@ -76,7 +76,7 @@ function selectDate(value: string) {
       sideOffset={8}
       collisionPadding={12}
       initialFocus={'[data-slot="calendar-day"][data-selected]'}
-      class="max-h-[var(--available-height)] w-80 max-w-[calc(100%-24px)] gap-1 overflow-y-auto p-2"
+      class="max-h-[var(--available-height)] w-80 max-w-[min(calc(100%-24px),var(--available-width))] gap-1 overflow-y-auto p-2"
     >
       <PopoverTitle class="sr-only">{busCopy.chooseTravelDate}</PopoverTitle>
       <Calendar

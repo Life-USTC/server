@@ -61,7 +61,7 @@ function pointFor(origin: number) {
       </Button>
     {/each}
   </div>
-  <Button variant="ghost" class="min-h-11 w-full text-primary-text" data-bus-all-routes onclick={onDirectory}>
+  <Button variant="ghost" class="min-h-11 w-full min-w-0 whitespace-normal text-primary-text" data-bus-all-routes onclick={onDirectory}>
     <TableIcon />{busCopy.board.allRoutes}<ChevronRightIcon />
   </Button>
 </section>

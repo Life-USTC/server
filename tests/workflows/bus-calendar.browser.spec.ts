@@ -53,6 +53,14 @@ test("the month popover leaves the board in place and selects a service date", a
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "175%";
   });
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return scrollWidth - clientWidth;
+      }),
+    )
+    .toBeLessThanOrEqual(1);
   await page.getByRole("button", { name: "Next day", exact: true }).click();
   await expect(date.locator("time")).toHaveAttribute("datetime", "2026-12-14");
   await expect(journey).toContainText("06:50");
@@ -62,8 +70,14 @@ test("the month popover leaves the board in place and selects a service date", a
 
   await date.click();
   await expect(calendar).toBeVisible();
-  const bounds = await calendar.boundingBox();
-  expect(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 320).toBe(true);
+  await expect
+    .poll(() =>
+      calendar.evaluate((element) => {
+        const { left, right } = element.getBoundingClientRect();
+        return Math.max(0, -left, right - document.documentElement.clientWidth);
+      }),
+    )
+    .toBeLessThanOrEqual(1);
   await calendar.getByLabel("Month", { exact: true }).selectOption("11");
   await expect(date.locator("time")).toHaveAttribute("datetime", "2026-12-11");
   await calendar

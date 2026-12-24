@@ -65,7 +65,7 @@ let {
 }: Props = $props();
 
 const destinationRow =
-  "grid h-auto grid-cols-[minmax(0,1fr)_3.25rem_3.5rem_.875rem] items-center gap-1.5 tabular-nums [&>span:not(:first-child)]:text-end @min-[736px]/bus:grid-cols-[minmax(0,1fr)_3.625rem_4rem_.875rem] @min-[736px]/bus:gap-2";
+  "grid h-auto grid-cols-[minmax(0,1fr)_3.25rem_3.5rem_.875rem] items-center gap-1.5 tabular-nums [&>span:not(:first-child)]:text-end @max-[15rem]/bus:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_.875rem] @max-[15rem]/bus:[&>:first-child]:col-span-3 @max-[15rem]/bus:[&>span:not(:first-child)]:text-start @min-[736px]/bus:grid-cols-[minmax(0,1fr)_3.625rem_4rem_.875rem] @min-[736px]/bus:gap-2";
 const recentKey = "life-ustc:recent-bus-route:v1";
 let recent = $state.raw<BusUserPreferenceSummary>();
 let storageFailed = $state(false);
@@ -378,9 +378,9 @@ function saveJourney(from: number, to: number) {
       {/each}
     {:else}
       <section aria-labelledby="bus-directory-title" data-bus-route-directory>
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-x-2">
           <h2 id="bus-directory-title" tabindex="-1" data-bus-focus="directory" class="text-base font-semibold">{busCopy.board.allRoutes}</h2>
-          <Button variant="ghost" class="min-h-11 px-2 text-primary-text" onclick={() => open({ view: "origins" })}>{busCopy.board.chooseOrigin}</Button>
+          <Button variant="ghost" class="min-h-11 min-w-0 max-w-full px-2 whitespace-normal text-primary-text" onclick={() => open({ view: "origins" })}>{busCopy.board.chooseOrigin}</Button>
         </div>
         <div class="mt-2 grid gap-2 @min-[736px]/bus:grid-cols-2">
           {#each activeRoutes as route (route.id)}
@@ -407,7 +407,7 @@ function saveJourney(from: number, to: number) {
           <ChevronDownIcon class="me-1 shrink-0 text-muted-foreground" />
         </Button>
         {#if destinations.length}
-          <div class="{destinationRow} px-2 pb-1.5 pt-4 text-xs text-muted-foreground">
+          <div class="{destinationRow} px-2 pb-1.5 pt-4 text-xs wrap-anywhere text-muted-foreground">
             <span>{busCopy.board.reachable}</span><span>{live ? busCopy.board.nextTrip : busCopy.board.firstTrip}</span><span>{busCopy.arrives}</span>
           </div>
           <ul>

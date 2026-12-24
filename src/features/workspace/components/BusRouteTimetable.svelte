@@ -54,8 +54,8 @@ const boarding = $derived(
 
 <section data-bus-route-timetable aria-labelledby="bus-route-title" class="grid min-w-0 gap-2">
   <div class="flex flex-wrap items-center justify-between gap-x-2">
-    <Button variant="ghost" class="-ms-2 min-h-11 px-2 text-primary-text" data-bus-back onclick={onBack}>
-      <ChevronLeftIcon />{backLabel}
+    <Button variant="ghost" class="-ms-2 min-h-11 min-w-0 max-w-full px-2 text-left whitespace-normal text-primary-text" data-bus-back onclick={onBack}>
+      <ChevronLeftIcon /><span class="min-w-0 wrap-anywhere">{backLabel}</span>
     </Button>
     <span class="text-xs text-muted-foreground">{formatMessage(busCopy.board.tripCount, { count: item.totalTrips })}</span>
   </div>
@@ -66,7 +66,7 @@ const boarding = $derived(
     <p class="text-xs text-muted-foreground">{formatMessage(busCopy.board.boarding, { stop: busBoardingName(thumbnails, boarding, translated) })}</p>
   {/if}
   {#if visible.earlierCount}
-    <Button variant="ghost" class="min-h-11 w-full text-primary-text" data-bus-earlier
+    <Button variant="ghost" class="min-h-11 w-full min-w-0 whitespace-normal text-primary-text" data-bus-earlier
       aria-expanded={showEarlier} onclick={() => earlier = !showEarlier}>
       {showEarlier ? busCopy.board.hideEarlier : formatMessage(busCopy.board.showEarlier, { count: visible.earlierCount })}
     </Button>
@@ -107,7 +107,7 @@ const boarding = $derived(
     <p class="text-xs text-muted-foreground">{busCopy.board.noMoreTrips}</p>
   {/if}
   {#if visible.laterCount}
-    <Button variant="ghost" class="min-h-11 w-full text-primary-text" data-bus-later
+    <Button variant="ghost" class="min-h-11 w-full min-w-0 whitespace-normal text-primary-text" data-bus-later
       aria-expanded={later} onclick={() => later = !later}>
       {later ? busCopy.board.hideLater : formatMessage(busCopy.board.showLater, { count: visible.laterCount })}
     </Button>
