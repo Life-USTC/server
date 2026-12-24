@@ -1,6 +1,89 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 
 test.use({ locale: "en-US" });
+
+test("the shuttle calendar matches the todo date picker", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-11T20:00:00+08:00"));
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+
+  async function calendarAppearance(calendar: Locator) {
+    const grid = calendar.getByRole("grid", { name: "December 2026" });
+    await expect(grid).toBeVisible();
+    const weekdays = grid.getByRole("columnheader");
+    await expect(weekdays).toHaveCount(7);
+    const styles = (element: Locator) =>
+      element.evaluate((node) => {
+        const style = getComputedStyle(node);
+        return {
+          width: style.width,
+          height: style.height,
+          borderRadius: style.borderRadius,
+          borderTopWidth: style.borderTopWidth,
+          fontSize: style.fontSize,
+          fontWeight: style.fontWeight,
+          color: style.color,
+          backgroundColor: style.backgroundColor,
+        };
+      });
+    const select = async (name: string) => {
+      const control = calendar.getByRole("combobox", { name, exact: true });
+      return {
+        style: await styles(control),
+        value: await control.inputValue(),
+        options: await control.locator("option").allTextContents(),
+      };
+    };
+    return {
+      weekdays: await weekdays.allTextContents(),
+      month: await select("Month"),
+      year: await select("Year"),
+      ordinaryDay: await styles(
+        grid.getByRole("gridcell", {
+          name: "Saturday, December 12, 2026",
+          selected: false,
+        }),
+      ),
+      selectedDay: await styles(
+        grid.getByRole("gridcell", {
+          name: "Sunday, December 13, 2026",
+          selected: true,
+        }),
+      ),
+    };
+  }
+
+  await page.goto("/workspace/todos");
+  await page.getByRole("button", { name: "Add Todo", exact: true }).click();
+  await page
+    .getByLabel("Due date", { exact: true })
+    .and(page.locator('input[type="datetime-local"]'))
+    .fill("2026-12-13T14:30");
+  await page.getByRole("button", { name: "Open calendar picker" }).click();
+  await page.mouse.move(0, 0);
+  const reference = await calendarAppearance(
+    page
+      .getByRole("dialog")
+      .filter({
+        has: page.getByRole("grid", { name: "December 2026" }),
+      })
+      .last(),
+  );
+
+  await page.goto("/catalog/bus?from=1&to=2&date=2026-12-13");
+  await page.getByTitle("Travel date", { exact: true }).click();
+  await page.mouse.move(0, 0);
+  const shuttle = page.getByRole("dialog", { name: "Choose travel date" });
+  expect(await calendarAppearance(shuttle)).toEqual(reference);
+});
 
 test("the month popover leaves the board in place and selects a service date", async ({
   page,
