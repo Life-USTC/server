@@ -1,5 +1,28 @@
 import { expect, test } from "@playwright/test";
 
+test("the same-floor classroom picker stays open when records finish loading", async ({
+  page,
+}) => {
+  const release = Promise.withResolvers<void>();
+  await page.route("**/campus/map/records?**", async (route) => {
+    await release.promise;
+    await route.abort();
+  });
+  await page.goto("/campus/map/lite?room=3A103");
+  const card = page.locator("#content .class-card");
+  const rooms = card.getByRole("group", { name: "1F 教室" });
+  await card.getByText("同层教室", { exact: true }).click();
+  await expect(rooms).toBeVisible();
+  release.resolve();
+  await expect(
+    card.getByRole("button", { name: "重试加载相关内容" }),
+  ).toBeVisible();
+  await expect(rooms).toBeVisible();
+  await rooms.getByRole("button", { name: "3A104" }).click();
+  await expect(page).toHaveURL(/[?&]room=3A104(?:&|$)/);
+  await expect(rooms).toBeHidden();
+});
+
 test("adjacent room polygons select and highlight their own classroom", async ({
   page,
 }) => {
