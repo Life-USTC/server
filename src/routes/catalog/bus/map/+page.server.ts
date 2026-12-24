@@ -8,7 +8,8 @@ const messages = {
   "en-us": enUsMessages,
 } satisfies Record<AppLocale, typeof enUsMessages>;
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, depends }) => {
+  depends("bus:map");
   const copy = messages[locals.locale];
   return {
     copy: {
