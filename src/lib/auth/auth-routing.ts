@@ -94,6 +94,7 @@ function isOAuthCallbackContinuation(url: URL): boolean {
 
 function isNonPageRequestPath(pathname: string): boolean {
   return (
+    pathname === "/api" ||
     pathname.startsWith("/api/") ||
     pathname.startsWith("/media/") ||
     pathname.startsWith("/.well-known/") ||

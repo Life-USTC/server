@@ -426,6 +426,7 @@
     "filter": "筛选 API 接口",
     "filterHint": "方法或路径",
     "noMatches": "没有匹配的接口",
+    "endpointJson": "当前接口 JSON",
     "rawSpecLink": "打开 OpenAPI 原始 JSON",
     "copied": "已复制到剪贴板",
     "markdownCopied": "Markdown 已复制",
