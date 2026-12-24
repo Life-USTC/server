@@ -504,6 +504,15 @@ test("narrow navigation keeps the current module and local link in view", async 
     await expect(
       page.locator("[data-local-navigation] [aria-current=page]"),
     ).toHaveAttribute("href", "/catalog/sections/9902001");
+    await expect
+      .poll(() =>
+        page
+          .locator("[data-detail-scroll-container]")
+          .evaluate(
+            (el) => el.getBoundingClientRect().width <= window.innerWidth,
+          ),
+      )
+      .toBe(true);
     const headings = page.locator("#arrangements h2");
     await expect(headings).toHaveCount(4);
     await expect
