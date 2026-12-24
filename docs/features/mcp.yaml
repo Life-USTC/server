@@ -49,14 +49,11 @@ requirements:
   applies_to:
   - protocol-endpoint
   expectation:
-    kind: enum_input
+    kind: input_constraints
     surface: service
     operation: mcpModeInputSchema
-    input: mode
-    values:
-    - default
-    - full
-    default: default
+    inputs:
+      mode: {type: enum, values: [default, full], default: default}
   acceptance:
     given: MCP output mode is absent, one of the supported values, or an unsupported input.
     when: The shared production MCP input schema parses each value.

@@ -27,10 +27,40 @@ requirements:
     - The map breadcrumb returns to the campus directory regardless of the referring record.
     - AED toggling keeps the selected area. Shuttle journeys use the published calendar for the selected date.
     - Only public class sessions are shown. No viewer timetable, signup or contact information is returned.
+- id: room-map.record-destinations
+  category: behavior
+  expectation:
+    kind: map_destinations
+    publications:
+      types: [news, notice]
+      sources: [title, summary, body_text]
+      missing_body_text: verified_markdown_text
+    events:
+      sources: [location, places]
+    resolve: [place, classroom]
+    duplicate_destinations: collapse
+    ambiguous_room: omit_room_link
+    preserve_detail_pages: true
+  acceptance:
+    given: A new notice names ３Ａ１０３ and a new activity repeats 3A103 in two venue fields.
+    when: A visitor opens each detail page and follows its classroom link.
+    then:
+    - Both records link once to the same room on the campus map.
+    - An incompatible campus qualifier never links to that room.
 - id: room-map.normalization
   category: consistency
-  rule: Trim room input, then accept at most 64 characters before NFKC normalization and uppercasing.
-    Normalized codes contain ASCII letters/digits with single separating hyphens.
+  expectation:
+    kind: input_constraints
+    surface: service
+    operation: normalize_room_code
+    inputs:
+      room:
+        type: string
+        trim: true
+        max_length: 64
+        length_check: after_trim_before_normalization
+        normalize: [NFKC, uppercase]
+        pattern: '^[A-Z0-9]+(-[A-Z0-9]+)*$'
   acceptance:
     given: Room codes contain lowercase/fullwidth characters, valid hyphens, invalid separators or boundary
       lengths.

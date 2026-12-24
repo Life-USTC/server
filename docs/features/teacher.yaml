@@ -130,9 +130,8 @@ requirements:
     - Reading the history leaves the arranged offerings unchanged.
 - id: teacher.history-page-validation
   category: validation
-  rule: Supplied sectionsPage values must be positive decimal integers without leading zeros, signs, fractions,
-    exponent notation or whitespace. Values above 450359962737050 are rejected before catalog or viewer
-    reads.
+  requirement_refs: [teacher.history-page-default]
+  rule: Reject leading zeros, signs, fractions, exponents, whitespace and unsafe offsets before catalog or viewer reads.
   acceptance:
     given: A teacher page is requested with malformed, nonpositive or unsafe history page input.
     when: The real page loader validates the URL.
@@ -174,8 +173,13 @@ requirements:
       readable.
 - id: teacher.history-page-default
   category: behavior
-  rule: Omitting sectionsPage opens the first teacher-history page. Valid decimal pages through 450359962737050
-    are forwarded unchanged and keep row offsets within safe integer range.
+  expectation:
+    kind: input_constraints
+    surface: web
+    operation: teacher_history
+    inputs:
+      sectionsPage: {type: integer, format: positive_decimal, minimum: 1, maximum: 450359962737050, default: 1}
+    invalid_status: 400
   acceptance:
     given: History page input is omitted or is a supported positive decimal integer.
     when: The real detail loader parses the history page.

@@ -424,6 +424,7 @@ requirements:
     - timeline
     - homework
     - schedule
+    without_exams: [timeline, exams, homework, schedule]
   acceptance:
     given: A teaching section has timelines for exams and the agenda, plus homework and class tables.
     when: The browser loads the detail at 1280 and 390 pixels and reads the agenda.

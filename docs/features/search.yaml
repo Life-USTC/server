@@ -34,8 +34,13 @@ requirements:
     - No old result or searching state is restored; ordinary default search behavior is preserved.
 - id: search.rest-query-bound
   category: validation
-  rule: REST global search accepts trimmed query strings of at most 200 characters, matching catalog list
-    search bounds.
+  expectation:
+    kind: input_constraints
+    surface: rest
+    operation: global_search
+    inputs:
+      query: {type: string, trim: true, max_length: 200}
+    invalid_status: 400
   acceptance:
     given: The production search route is reachable without credentials.
     when: Anonymous GET requests submit 200-character and 201-character queries.
@@ -44,10 +49,24 @@ requirements:
     - The overlong query returns 400 with the catalog search length error.
 - id: search.term-count-bound
   category: validation
-  rule: Academic and room searches use up to six distinct whitespace-separated terms and drop
-    further terms. Publications and Second Classroom activities follow publications.public-search
-    and young-event.public-search, which preserve an over-limit phrase. Organizer names use the
-    directory's full search text.
+  requirement_refs: [publications.public-search, young-event.public-search]
+  expectation:
+    kind: search_terms
+    scope: [academic, rooms]
+    split: whitespace
+    distinct_before_limit: true
+    max_terms: 6
+    overflow: drop_tail
+    section_match:
+      readers: [catalog, global]
+      across_terms: all
+      per_term: any
+      shared_fields: [course_name, course_code, section_code, teacher_name]
+      global_only: [teacher_code]
+    other_scopes:
+      publications: preserve_over_limit_phrase
+      young_events: preserve_over_limit_phrase
+      organizers: full_directory_query
   rationale: Each term becomes its own group of leading-wildcard ILIKE conditions, and the groups are
     ANDed, so the work multiplies per term. A pattern shorter than three characters cannot use the
     trigram indexes, so those groups are sequential scans; the 200-character bound alone would admit

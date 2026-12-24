@@ -275,8 +275,18 @@ requirements:
     - The successor commits the current filename and size.
 - id: upload.completion-expiry
   category: consistency
-  rule: Completion cannot settle if either the reservation or its completion lease expires during object
-    inspection.
+  expectation:
+    kind: transaction_effects
+    operation: complete_upload
+    reject_if_any_expire_during_inspection:
+    - reservation
+    - completion_lease
+    on_rejection:
+      create_completed_upload: false
+      preserve:
+      - object
+      release:
+      - completion_lease
   acceptance:
     given: An uploaded reservation begins completion.
     when: Its reservation or completion lease expires during inspection.
