@@ -219,6 +219,8 @@ requirements:
       image of the same SHA-256. Validate its marker and the target's ETag, byte count, raster type
       and actual SHA-256 before serving bytes or confirming a validator. The media URL still requires
       its own current revision link and uses the ordinary media download and cache headers.
+    - If a legacy raster claim used an incorrect MIME type, original-content-type must match the
+      claimed raster type exactly. Return the verified target type after checking its bytes.
     - Ingestion verifies an eligible reference against a pending media claim. A valid direct upload may
       restore the original bytes at the media key.
 - id: publications.publication-markdown
