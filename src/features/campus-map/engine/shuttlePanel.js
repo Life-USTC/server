@@ -215,7 +215,6 @@ export function shuttlePanel({
     const q = new URLSearchParams({
       from: String(st.from),
       to: String(st.to),
-      view: "timetable",
       date: st.date,
     });
     return links([

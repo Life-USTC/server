@@ -312,18 +312,18 @@ test("daily destinations stay one sidebar click away across modules", async ({
   expect(documents).toEqual([]);
 });
 
-test("reselecting a filtered page preserves the journey and history", async ({
+test("reselecting Shuttle Bus preserves the journey and history", async ({
   page,
   isMobile,
 }) => {
   await page.clock.setFixedTime(new Date("2026-12-15T11:00:00+08:00"));
-  const path = "/catalog/bus?from=1&to=6";
+  const path = "/catalog/bus?from=1&to=6&date=2026-12-16";
   await page.goto(path);
-  const schedule = page.getByRole("tab", { name: "Full timetable" });
-  await expect(page.locator("#bus-table-filters")).toHaveCount(0);
-  await page.getByRole("tab", { name: "Upcoming" }).press("ArrowRight");
-  await expect(schedule).toBeFocused();
-  await expect(page.locator("#bus-table-filters")).toBeVisible();
+  const journey = page.locator("[data-bus-journey]");
+  await expect(journey).toBeVisible();
+  await expect(
+    journey.getByRole("heading", { name: /东区.*高新/ }),
+  ).toBeVisible();
   const before = await page.evaluate(() => history.length);
   if (isMobile) await page.locator("[data-topbar-menu]").click();
   const nav = page.locator("[data-shell-navigation]");
@@ -333,7 +333,10 @@ test("reselecting a filtered page preserves the journey and history", async ({
   await nav.locator('a[href="/catalog/bus"]').press("Enter");
   if (isMobile) await expect(nav).toBeHidden();
   await expect(page).toHaveURL(path);
-  await expect(schedule).toHaveAttribute("aria-selected", "true");
+  await expect(journey).toBeVisible();
+  await expect(
+    journey.getByRole("heading", { name: /东区.*高新/ }),
+  ).toBeVisible();
   expect(await page.evaluate(() => history.length)).toBe(before);
 });
 
