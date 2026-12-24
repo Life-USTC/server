@@ -395,9 +395,9 @@ function saveJourney(from: number, to: number) {
         <Button variant="ghost" size="block" data-bus-origin-switch class="h-auto w-full justify-start gap-2.5 rounded-xl border p-1.5 text-left whitespace-normal"
           onclick={() => open({ view: "origins" })}>
           {#if originPreview}
-            <PlaceThumbnail site={originPreview.site} tile={originPreview.tile} class="h-[54px] w-24 shrink-0" zoom={0.43} />
+            <PlaceThumbnail site={originPreview.site} tile={originPreview.tile} class="h-[54px] w-[96px] shrink-0" zoom={0.43} />
           {/if}
-          <span class="grid min-w-0 flex-1 py-1">
+          <span class="grid min-w-0 flex-1 py-1 wrap-anywhere">
             <span class="text-xs font-normal text-muted-foreground">{busCopy.board.origin}</span>
             <strong class="text-lg font-semibold">{origin.namePrimary}</strong>
             {#if originPoints.length === 1 && originPoints[0] !== origin.namePrimary}
