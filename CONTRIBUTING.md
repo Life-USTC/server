@@ -58,14 +58,14 @@ If the release PR is late or you need an earlier release, run **Open release PR*
 on `dev` from Actions or use `gh workflow run release-pr.yml --ref dev` in
 the Server repository. Both paths use the same duplicate check.
 
-1. If GitHub prompts for approval on a bot-created PR, a maintainer selects
+1. If GitHub prompts for approval on a bot-created PR, select
    **Approve workflows to run**. Verify **CI**, **OpenAPI compatibility**,
    **GraphQL compatibility** and [**Release source**](.github/workflows/release-source.yml).
    Review any deliberate contract changes again against production.
 2. Review the complete diff and database migrations. New merges into `dev`
    update the open batch. Recheck the latest revision before publishing.
    Fix issues through ordinary PRs to `dev`.
-3. A maintainer selects **Create a merge commit**. Keep `dev` and its history
+3. Select **Create a merge commit**. Keep `dev` and its history
    so the next comparison starts after the released changes. Do not squash,
    rebase, reset or delete the release branch.
 4. Verify the `main` push checks, [database deployment](.github/workflows/db-migrate-deploy.yml)
