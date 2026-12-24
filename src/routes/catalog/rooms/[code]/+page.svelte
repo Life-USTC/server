@@ -9,8 +9,17 @@ let { data }: { data: PageData } = $props();
 </script>
 
 <svelte:head><title>{data.map.code} - Life@USTC</title></svelte:head>
-<CollectionPage width="content" panel={false} title={data.map.code}>
-  {#snippet actions()}{#if data.mapLink}<PlaceLink target={data.mapLink} label={data.locale === "zh-cn" ? "在校园地图中查看" : "View on campus map"}/>{/if}{#if data.map.status !== "unavailable"}<SaveButton type="room" id={data.map.code} name={data.map.code} />{/if}{/snippet}
+<CollectionPage width="content" panel={false} title={data.map.code} inlineActions>
+  {#snippet actions()}
+    {#if data.map.status !== "unavailable"}
+      <SaveButton type="room" id={data.map.code} name={data.map.code} />
+    {/if}
+  {/snippet}
+  {#snippet belowTitle()}
+    {#if data.mapLink}
+      <PlaceLink target={data.mapLink} label={data.locale === "zh-cn" ? "在校园地图中查看" : "View on campus map"} />
+    {/if}
+  {/snippet}
   {#snippet eyebrowContent()}
     <a
       href={`/catalog/rooms?${new URLSearchParams({ room: data.rawRoom })}`}

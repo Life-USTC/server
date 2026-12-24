@@ -119,7 +119,7 @@ requirements:
     - Different pages and supported filters return the correct isolated records and totals.
 - id: section.mobile-detail-actions
   category: presentation
-  rule: Mobile section detail places the view navigation below the identity and actions. Anonymous subscription actions sit by the title or wrap below it on the narrowest screens.
+  rule: Mobile section detail places the view navigation below the identity and actions. The save action stays at the right of the header for guests and signed-in readers, wrapping below the title on the narrowest screens.
   acceptance:
     given: An isolated Section has a long localized course name, a Teacher and populated semester, credit, capacity and period metadata.
     when: A browser opens Chinese and English detail at 320 and 390 pixel widths.
@@ -278,13 +278,12 @@ requirements:
     - Only successful personal-state resolution enables the subscription confirmation.
 - id: section.mobile-sticky-actions
   category: presentation
-  rule: The mobile subscription dialog contains section and personal calendar choices and remains reachable in a bottom action bar above the signed-in
-    shell navigation.
+  rule: Mobile section details keep the role editor or archived calendar action above the signed-in navigation when applicable.
   acceptance:
     given: A signed-in user opens an unsubscribed Section at mobile widths.
     when: The user scrolls the detail to its end, opens the calendar dialog and subscribes then unsubscribes at 320 and 390 pixel widths.
     then:
-    - The bottom action bar stays in the viewport above the signed-in shell navigation.
+    - Saving and removing a section use the same header button. The bottom bar appears only for role or calendar actions.
     - Both actions remain enabled and receive pointer hits without an overlay or navigation obscuring them.
     - The subscription dialog names the course separately from the heading. The heading reflects
       whether the user already subscribes. At 200% text, the actions remain reachable by scrolling

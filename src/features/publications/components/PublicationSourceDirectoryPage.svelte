@@ -177,7 +177,7 @@ const levelIndex = $derived(filteredGroups);
   title={copy.sourcesPageTitle}
 >
   {#if data.directory.groups.length === 0}
-    <EmptyState variant="results" title={copy.sourcesEmptyTitle} description={copy.sourcesEmptyDescription} />
+    <EmptyState variant="results" title={copy.sourcesEmptyTitle} />
   {:else}
     <form id="source-directory-filters" onsubmit={apply} class="flex flex-wrap items-end gap-3">
       <TableFieldFilter label={levelField.label} fields={[levelField]} values={draft} onchange={change} labels={data.tableFilterLabels} idPrefix="sources-level" formId="source-directory-filters" />

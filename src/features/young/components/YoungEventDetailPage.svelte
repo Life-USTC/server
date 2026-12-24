@@ -144,7 +144,7 @@ const showTicketing = $derived(
   {/if}
 <div class={["page-frame page-frame-content detail-frame-gutter relative pb-6", !event.imageUrl && "page-top-inset"]}>
   <div class="grid min-w-0 gap-4 border-b pb-6">
-    <PageHeader eyebrow={youngCategoryLabel(event.category, youngCopy) ?? youngCopy.eventName} title={event.name}>
+    <PageHeader inlineActions eyebrow={youngCategoryLabel(event.category, youngCopy) ?? youngCopy.eventName} title={event.name}>
       {#snippet belowTitle()}
         {#if event.seriesParent}
           <p class="mt-1 text-sm text-muted-foreground wrap-anywhere">

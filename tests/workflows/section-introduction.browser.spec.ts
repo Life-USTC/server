@@ -4,6 +4,35 @@ import { Client } from "pg";
 
 test.use({ locale: "zh-CN" });
 
+test("detail pages keep the save action at the right edge of the header", async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize({ width: isMobile ? 390 : 1280, height: 850 });
+  for (const path of [
+    "/catalog/sections/9902001",
+    "/catalog/courses/9901002/sections",
+    "/catalog/teachers/1",
+    "/catalog/rooms/3A204",
+    "/catalog/young-organizers/school%3Afixture-young-organizer-a",
+  ]) {
+    await page.goto(path);
+    const header = page.locator("header").filter({ has: page.locator("h1") });
+    const save = header.getByRole("link", { name: /登录后收藏/ });
+    await expect(save).toBeVisible();
+    const bounds = await save.evaluate((el) => {
+      const frame = el.closest("header")?.getBoundingClientRect();
+      if (!frame) throw new Error("Missing page header");
+      const button = el.getBoundingClientRect();
+      return [
+        Math.round(frame.right - button.right),
+        Math.round(button.top - frame.top),
+      ];
+    });
+    expect(bounds, path).toEqual([0, 0]);
+  }
+});
+
 test("section codes match course codes and deadlines precede the marker", async ({
   page,
 }) => {

@@ -39,7 +39,7 @@ type SectionHeaderViewer = {
 let {
   courseName,
   formError,
-  inlineMobileAction,
+  mobileActionBar,
   onOpenCalendar,
   onOpenSubscribe,
   onFavoriteChange,
@@ -49,7 +49,7 @@ let {
 }: {
   courseName: string;
   formError: string | null | undefined;
-  inlineMobileAction: boolean;
+  mobileActionBar: boolean;
   onOpenCalendar: () => void;
   onOpenSubscribe: () => void;
   onFavoriteChange: (saved: boolean) => void;
@@ -65,8 +65,8 @@ const shellCopy = getShellCopy();
 <PageHeader
   title={courseName}
   titleClass={hasCourseName ? "[overflow-wrap:anywhere]" : "font-mono [overflow-wrap:anywhere]"}
-  actionsClass={inlineMobileAction ? "ms-auto w-full justify-end self-start min-[24rem]:w-auto sm:self-center" : "hidden self-center md:flex"}
-  class="gap-1 [&>div:empty]:hidden max-[24rem]:[&>div]:gap-y-1"
+  inlineActions
+  class="gap-1 [&>div:empty]:hidden"
   density="detail"
 >
   {#snippet belowTitle()}
@@ -83,16 +83,20 @@ const shellCopy = getShellCopy();
     </div>
   {/snippet}
   {#snippet actions()}
+    {#if section.retiredAt != null || viewer.isSubscribed}
+      <div class={mobileActionBar ? "hidden md:flex" : "flex"}>
+        <SectionDetailPrimaryActions
+          {onOpenCalendar}
+          {onOpenSubscribe}
+          retired={section.retiredAt != null}
+          {sectionCopy}
+          {viewer}
+        />
+      </div>
+    {/if}
     {#if section.retiredAt == null || viewer.isSubscribed}
       <SaveButton type="section" id={section.jwId} name={courseName} onchange={onFavoriteChange} />
     {/if}
-    <SectionDetailPrimaryActions
-      onOpenCalendar={onOpenCalendar}
-      onOpenSubscribe={onOpenSubscribe}
-      retired={section.retiredAt != null}
-      {sectionCopy}
-      {viewer}
-    />
   {/snippet}
   {#snippet after()}
     {#if section.retiredAt != null || formError}

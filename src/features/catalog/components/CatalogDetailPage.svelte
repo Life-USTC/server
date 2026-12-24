@@ -31,6 +31,7 @@ const tabLabel = $derived(shellCopy().shell.detailNavigation[tab]);
 <CollectionPage
   layout="detail"
   density="detail"
+  inlineActions
   title={header.title}
   belowTitle={header.courseCode === undefined ? undefined : courseCode}
 >

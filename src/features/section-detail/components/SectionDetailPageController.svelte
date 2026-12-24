@@ -6,7 +6,6 @@ import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Separator } from "#lib/components/ui/separator/index.js";
 import { updateHomeworkCompletion } from "@/features/homeworks/lib/homework-completion-client";
-import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import { getSavedControls } from "@/features/saved-items/lib/saved-controls";
 import { detailPageModule } from "@/features/section-detail/lib/detail-page-module.svelte";
 import { primaryName, yesNoLabel } from "@/features/section-detail/lib/display";
@@ -86,6 +85,10 @@ const viewer = $derived({
 });
 const personalReady = $derived(!personalLoading && !personalFailed);
 const showPersonalStatus = $derived(personalReady && viewer.signedIn === true);
+
+const mobileActionBar = $derived(
+  showPersonalStatus && (viewer.isSubscribed || data.section.retiredAt != null),
+);
 
 async function finishPersonalLoad() {
   const info = document.getElementById("section-info");
@@ -400,7 +403,7 @@ const pageContent = $derived({
           section={data.section}
           {sectionCopy}
           {viewer}
-          inlineMobileAction={!showPersonalStatus}
+          {mobileActionBar}
         />
         {@render navigation()}
       </div>
@@ -434,13 +437,10 @@ const pageContent = $derived({
       </div>
     </div>
 
-    {#if showPersonalStatus}
+    {#if mobileActionBar}
     <div class="sticky bottom-0 z-10 bg-background md:hidden">
       <Separator />
       <div class="detail-frame-gutter flex items-center justify-end gap-2 py-3">
-        {#if data.section.retiredAt == null || viewer.isSubscribed}
-          <SaveButton type="section" id={data.section.jwId} name={courseName} onchange={favoriteChanged} />
-        {/if}
         <SectionDetailPrimaryActions
           onOpenCalendar={openCalendarDialog}
           onOpenSubscribe={openSubscribeDialog}
