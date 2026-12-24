@@ -82,9 +82,10 @@ let {
   .timeline.compact { --row-inset: .25rem; }
   .compact .subject { gap: .125rem; }
   .row { position: relative; display: grid; grid-template-columns: 4.4rem minmax(0,1fr); gap: 1rem; padding-block: var(--row-inset); }
-  .compact .row:has(.when:empty) { grid-template-columns: minmax(0,1fr); padding-inline-start: 1rem; }
+  .compact .row { grid-template-columns: 3.25rem minmax(0,1fr); padding-inline-start: 1rem; gap: .5rem; }
+  .compact .row:has(.when:empty) { grid-template-columns: minmax(0,1fr); }
   .compact .when:empty { display: none; }
-  .compact .row:has(.when:empty)::before, .compact .row:has(.when:empty)::after { left: .2rem; }
+  .compact .row::before, .compact .row::after { left: .2rem; }
   .when, .subject { display: flex; flex-direction: column; align-items: flex-start; }
   .when { font-size: .8125rem; line-height: 1.25rem; font-weight: 500; }
   .subject { gap: .25rem; overflow-wrap: anywhere; }
@@ -99,7 +100,7 @@ let {
   .row::after { top: var(--marker); width: .4375rem; height: .4375rem; border-radius: 50%; background: var(--event-color); transform: translate(-40%,-50%); }
 
   @container calendar (width < 14rem) {
-    .row { grid-template-columns: minmax(0, 1fr); gap: .125rem; padding-inline-start: .85rem; }
+    .row, .compact .row { grid-template-columns: minmax(0, 1fr); gap: .125rem; padding-inline-start: .85rem; }
     .row::before, .row::after { left: .2rem; }
     .when { display: block; }
     .when span + span::before { content: " – "; }

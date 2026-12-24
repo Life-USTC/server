@@ -195,7 +195,9 @@ test("classroom codes link to maps and named venues retain the building", async 
   const timetable = main.locator("#arrangements");
   await expect(timetable.getByText(lab, { exact: true })).toBeVisible();
   await expect(timetable.locator('a[href^="/catalog/rooms/"]')).toHaveCount(1);
-  await expect(main.getByText("东校区体育场", { exact: true })).toBeVisible();
+  await expect(
+    timetable.getByRole("link", { name: "东校区体育场" }),
+  ).toHaveAttribute("href", "/campus/map?place=east.field");
 
   const feed = await page.request.get(
     "/api/catalog/sections/9902001/calendar.ics",

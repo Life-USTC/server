@@ -4,6 +4,36 @@ import { Client } from "pg";
 
 test.use({ locale: "zh-CN" });
 
+test("section codes match course codes and deadlines follow the marker", async ({
+  page,
+}) => {
+  await page.goto("/catalog/sections/9902001");
+  const code = page.locator("[data-slot=catalog-code]");
+  const color = await code.evaluate((el) => getComputedStyle(el).color);
+  const first = page.locator("#timeline li > div").first();
+  await expect(first.locator("button")).toBeVisible();
+  const layout = await first.evaluate((row) => {
+    const bounds = row.getBoundingClientRect();
+    const when = row.querySelector("[aria-label]");
+    const button = row.querySelector("button");
+    const heading = row.closest("ol")?.previousElementSibling;
+    if (!when || !button || !heading) throw new Error("Missing dated homework");
+    const time = when.getBoundingClientRect();
+    const title = button.getBoundingClientRect();
+    const date = heading.getBoundingClientRect();
+    return {
+      grouped: date.bottom <= bounds.top,
+      markerFirst:
+        bounds.x + parseFloat(getComputedStyle(row, "::after").left) < time.x,
+      timeFirst:
+        time.right <= title.left && Math.abs(time.top - title.top) < 10,
+    };
+  });
+  expect(layout).toEqual({ grouped: true, markerFirst: true, timeFirst: true });
+  await code.click();
+  await expect(page.locator("p.font-mono").first()).toHaveCSS("color", color);
+});
+
 test("section information prioritizes teachers and introduction on a dedicated tab", async ({
   page,
   isMobile,

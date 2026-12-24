@@ -72,7 +72,7 @@ const shellCopy = getShellCopy();
   {#snippet belowTitle()}
     <div data-detail-identity class="mt-1 flex flex-wrap items-center gap-x-3 text-sm leading-6 text-muted-foreground">
       {#if hasCourseName}
-        <a class="font-mono text-primary-text hover:underline" title={shellCopy().shell.detailNavigation.relatedCourse} aria-label={shellCopy().shell.detailNavigation.relatedCourse + " " + section.code} data-slot="catalog-code" href={`/catalog/courses/${section.course.jwId}`}>{section.code}</a>
+        <a class="font-mono tabular-nums hover:text-primary-text hover:underline focus-visible:underline" title={shellCopy().shell.detailNavigation.relatedCourse} aria-label={shellCopy().shell.detailNavigation.relatedCourse + " " + section.code} data-slot="catalog-code" href={`/catalog/courses/${section.course.jwId}`}>{section.code}</a>
       {/if}
       {#if section.semester?.nameCn}<span>{formatSemesterName(locale, section.semester.nameCn)}</span>{/if}
       {#if section.teachers.length}

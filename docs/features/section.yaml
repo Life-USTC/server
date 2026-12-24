@@ -137,7 +137,7 @@ requirements:
     then:
     - The subscription action aligns to the right.
     - With exams, the Exams link immediately follows Overview and counts all rows in the exam table, including undated exams. The table precedes the timeline. With no exams, the timeline comes first and the exam link has no badge. Following any of the four anchors leaves all four sections on the page.
-    - The timeline aligns date and event side by side when space permits and stacks them on narrow screens. It shows the current Sunday through Saturday, unfinished exams and outstanding assignments. A completed assignment stays visible until its deadline. Archived semesters show all exams and assignments without past classes.
+    - Each date heads its own group. The marker precedes the time and event title on both desktop and mobile. Undated items omit the empty time column. It shows the current Sunday through Saturday, unfinished exams and outstanding assignments. A completed assignment stays visible until its deadline. Archived semesters show all exams and assignments without past classes.
     - Exams use the same campus completion time as the workspace, including overnight, partially timed and undated exams. Classes keep their number from the full schedule.
     - The agenda keeps its order when the main navigation expands or collapses. The discussion sidebar aligns with the top of the agenda when there is room for both. Equal official and section facts are displayed once, and total and actual hours remain distinguishable.
     - At 320 pixels with 200% text, long sign-in and calendar labels wrap without widening the reading column. Homework navigation leaves its heading and actions below the topbar.
