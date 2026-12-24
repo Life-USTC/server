@@ -107,7 +107,7 @@ requirements:
   rationale: Tool inventory is canonical in mcp.personal-workspace-focus. Young pagination has its own
     documented domain bounds.
   acceptance:
-    given: Four academic catalog tools in a case-owned database behind the production Node loopback
+    given: Academic catalog search and history tools in a case-owned database behind the production Node loopback
       routes, receiving omitted, boundary and out-of-range pagination inputs.
     when: Anonymous clients invoke the real HTTP transport and read pagination metadata.
     then:
@@ -159,7 +159,7 @@ requirements:
   category: presentation
   rule: Compact course search includes available category and education-level labels alongside the
     course name and identifiers. Course detail includes a teaching-section count and directs callers
-    to catalog_section_search for term filtering and section pagination.
+    to catalog_course_section_list for full history and catalog_section_search for active sections by term.
   acceptance:
     given: A course with known category and level and at least one teaching section.
     when: A caller uses course search and course detail in default mode.
@@ -652,10 +652,12 @@ capabilities:
         - catalog_semester_current
         - catalog_course_search
         - catalog_course_get
+        - catalog_course_section_list
         - catalog_section_search
         - catalog_section_get
         - catalog_teacher_search
         - catalog_teacher_get
+        - catalog_teacher_section_list
         - catalog_section_match_preview
       - name: Comments
         tools:

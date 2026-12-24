@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sectionHistoryEntrySchema } from "@/features/catalog/lib/section-history-response-schemas";
 import { paginationSchema } from "@/lib/api/schemas/response-schema-primitives";
 import { roomMapResponseSchema } from "@/lib/api/schemas/room-map-schemas";
 import { weatherSnapshotResponseSchema } from "@/lib/api/schemas/weather-response-schemas";
@@ -159,11 +160,36 @@ export const youngOrganizerGetSchema = objectOutputSchema({
   organizer: youngOrganizerSummarySchema.nullable(),
 });
 
+const compactHistoryEntry = compactSectionSummarySchema.extend({
+  retiredAt: sectionHistoryEntrySchema.shape.retiredAt,
+});
+const historyModes = {
+  default: z.union([
+    exactSuccessOutput({
+      data: z.array(compactHistoryEntry),
+      pagination: paginationSchema,
+    }),
+    exactFailureOutputSchema,
+  ]),
+  full: z.union([
+    exactSuccessOutput({
+      data: z.array(sectionHistoryEntrySchema),
+      pagination: paginationSchema,
+    }),
+    exactFailureOutputSchema,
+  ]),
+};
+const advertisedHistory = objectOutputSchema({
+  data: z.array(z.union([compactHistoryEntry, sectionHistoryEntrySchema])),
+  pagination: paginationSchema,
+});
+
 export const catalogAcademicModeOutputSchemas = {
   catalog_course_search: {
     default: paginatedCourseDefaultMcpSchema,
     full: paginatedCourseFullMcpSchema,
   },
+  catalog_course_section_list: historyModes,
   catalog_course_get: {
     default: z.union([
       exactSuccessOutput({
@@ -219,6 +245,7 @@ export const catalogAcademicModeOutputSchemas = {
     default: paginatedTeacherDefaultMcpSchema,
     full: paginatedTeacherFullMcpSchema,
   },
+  catalog_teacher_section_list: historyModes,
   catalog_teacher_get: {
     default: z.union([
       exactSuccessOutput({
@@ -297,6 +324,7 @@ export const catalogAdvertisedOutputSchemas: Record<
     data: z.array(z.union([compactCourseSchema, courseSchema])),
     pagination: paginatedCourseResponseSchema.shape.pagination,
   }),
+  catalog_course_section_list: advertisedHistory,
   catalog_course_get: objectOutputSchema({
     course: z.union([compactCourseSchema, courseDetailMcpSchema]).nullable(),
     sectionCount: z.number().int().nonnegative(),
@@ -319,6 +347,7 @@ export const catalogAdvertisedOutputSchemas: Record<
     data: z.array(z.union([compactCatalogTeacherSchema, teacherListSchema])),
     pagination: paginatedTeacherResponseSchema.shape.pagination,
   }),
+  catalog_teacher_section_list: advertisedHistory,
   catalog_teacher_get: objectOutputSchema({
     teacher: z
       .union([compactTeacherDetailSchema, teacherDetailMcpSchema])
@@ -430,6 +459,9 @@ export const catalogToolOutputSchemas: Record<string, McpToolOutputSchema> = {
   catalog_young_organizer_list: youngOrganizerListSchema,
   catalog_young_organizer_get: youngOrganizerGetSchema,
   catalog_course_search: advertisedCatalogOutputSchema("catalog_course_search"),
+  catalog_course_section_list: advertisedCatalogOutputSchema(
+    "catalog_course_section_list",
+  ),
   catalog_course_get: advertisedCatalogOutputSchema("catalog_course_get"),
   catalog_semester_list: paginatedSemesterMcpSchema,
   catalog_semester_current: objectOutputSchema({
@@ -444,6 +476,9 @@ export const catalogToolOutputSchemas: Record<string, McpToolOutputSchema> = {
   ),
   catalog_teacher_search: advertisedCatalogOutputSchema(
     "catalog_teacher_search",
+  ),
+  catalog_teacher_section_list: advertisedCatalogOutputSchema(
+    "catalog_teacher_section_list",
   ),
   catalog_teacher_get: advertisedCatalogOutputSchema("catalog_teacher_get"),
   catalog_schedule_list: advertisedCatalogOutputSchema("catalog_schedule_list"),

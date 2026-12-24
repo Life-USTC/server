@@ -36,6 +36,11 @@ export const GRAPHQL_FEATURE_RESOLVER_MAPPINGS = {
       feature: "catalog.course",
       operation: catalogListOperation,
     },
+    courseSections: {
+      feature: "catalog.section",
+      operation: "list",
+      classify: classifyCatalogDetail,
+    },
     course: {
       feature: "catalog.course",
       operation: "get",
@@ -53,6 +58,11 @@ export const GRAPHQL_FEATURE_RESOLVER_MAPPINGS = {
     teachers: {
       feature: "catalog.teacher",
       operation: catalogListOperation,
+    },
+    teacherSections: {
+      feature: "catalog.section",
+      operation: "list",
+      classify: classifyCatalogDetail,
     },
     teacher: {
       feature: "catalog.teacher",
