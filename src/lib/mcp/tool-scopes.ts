@@ -216,6 +216,7 @@ const TOOL_SCOPE_MAP: Record<string, ToolScopeRequirement[]> = {
   // Course catalog
   catalog_course_search: [],
   catalog_course_get: [],
+  catalog_course_section_list: [],
   catalog_semester_list: [],
   catalog_semester_current: [],
 
@@ -227,6 +228,7 @@ const TOOL_SCOPE_MAP: Record<string, ToolScopeRequirement[]> = {
   // Teachers
   catalog_teacher_search: [],
   catalog_teacher_get: [],
+  catalog_teacher_section_list: [],
 
   // Schedules
   catalog_schedule_list: [],

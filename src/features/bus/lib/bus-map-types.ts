@@ -27,6 +27,7 @@ export type BusMapActiveTrip = {
 };
 
 export type BusMapData = {
+  refreshAfterMs: number;
   campuses: BusMapCampusNode[];
   routes: BusMapRouteEdge[];
   activeTrips: BusMapActiveTrip[];

@@ -109,6 +109,7 @@ requirements:
     - Incremental reads use sectionsPage on the sections page without changing the current URL.
     - A direct page-two reload returns 3 rows with no-store.
     - Canonical URLs omit pagination and retired details remain reachable.
+    - Only the sections tab sends offering rows in Web HTML or navigation data. Other tabs reuse the first public core without serializing its history.
 - id: teacher.chronological-history
   category: consistency
   expectation:
@@ -183,7 +184,7 @@ requirements:
     - The maximum accepted page produces a safe row offset.
 - id: teacher.section-history-pagination
   category: consistency
-  rule: The teacher-scoped Section history REST endpoint returns every active and retired offering
+  rule: The teacher-scoped Section history in REST, GraphQL and MCP returns every active and retired offering
     through bounded pages, with localized public Section identity and retiredAt state. It uses the
     Teacher resource ID and does not alter global Section discovery.
   acceptance:
@@ -192,7 +193,9 @@ requirements:
     then:
     - Every related offering appears exactly once with stable newest-semester order and exact totals.
     - Retired state is explicit; unrelated offerings and private Teacher contacts are absent.
-    - URL locale controls public output; bad pagination returns 400 and a missing teacher returns 404.
+    - REST respects URL locale, returns 400 for bad pagination and 404 for a missing teacher.
+    - GraphQL returns null for an unknown teacher and rejects invalid IDs or pages with BAD_USER_INPUT.
+    - MCP reports not_found for an unknown teacher. Both modes preserve retiredAtMs and full mode includes retiredAt.
 capabilities:
   teacher-list:
     requirement_refs:
@@ -282,10 +285,16 @@ capabilities:
         parent: Catalog
         rest_equivalent: GET /api/catalog/teachers/[id]
         mcp_equivalent: catalog_teacher_get
+      - name: teacherSections
+        parent: Catalog
+        rest_equivalent: GET /api/catalog/teachers/[id]/sections
+        mcp_equivalent: catalog_teacher_section_list
     mcp:
       tools:
       - name: catalog_teacher_get
         rest_equivalent: GET /api/catalog/teachers/[id]
+      - name: catalog_teacher_section_list
+        rest_equivalent: GET /api/catalog/teachers/[id]/sections
     presentation:
       kind: fields
       views:

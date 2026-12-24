@@ -96,6 +96,7 @@ requirements:
     - All 23 offerings are reachable without duplicates.
     - All 23 offerings remain visible after loading, no range summary is rendered, and the sections page canonical URL is preserved.
     - The page-2 reload is no-store and retains the retired offerings.
+    - Only the sections tab sends offering rows in Web HTML or navigation data. Other tabs reuse the first public core without serializing its history.
 - id: course.chronological-history
   category: consistency
   expectation:
@@ -198,7 +199,7 @@ requirements:
     - User, Session, UserSectionSubscription and AuditLog remain empty after the reads complete.
 - id: course.section-history-pagination
   category: consistency
-  rule: The course-scoped Section history REST endpoint returns every active and retired offering
+  rule: The course-scoped Section history in REST, GraphQL and MCP returns every active and retired offering
     through bounded pages, with the existing localized public Section identity and retiredAt state.
     Global Section discovery continues to exclude retired offerings.
   acceptance:
@@ -207,7 +208,9 @@ requirements:
     then:
     - Every related offering appears exactly once with stable newest-semester order and exact totals.
     - Retired state is explicit; unrelated offerings and private Teacher contacts are absent.
-    - URL locale controls public output; bad pagination returns 400 and a missing course returns 404.
+    - REST respects URL locale, returns 400 for bad pagination and 404 for a missing course.
+    - GraphQL returns null for an unknown course and rejects invalid IDs or pages with BAD_USER_INPUT.
+    - MCP reports not_found for an unknown course. Both modes preserve retiredAtMs and full mode includes retiredAt.
 capabilities:
   course-list:
     title: Course List & Filter
@@ -299,10 +302,16 @@ capabilities:
         parent: Catalog
         rest_equivalent: GET /api/catalog/courses/[jwId]
         mcp_equivalent: catalog_course_get
+      - name: courseSections
+        parent: Catalog
+        rest_equivalent: GET /api/catalog/courses/[jwId]/sections
+        mcp_equivalent: catalog_course_section_list
     mcp:
       tools:
       - name: catalog_course_get
         rest_equivalent: GET /api/catalog/courses/[jwId]
+      - name: catalog_course_section_list
+        rest_equivalent: GET /api/catalog/courses/[jwId]/sections
     presentation:
       kind: fields
       views:

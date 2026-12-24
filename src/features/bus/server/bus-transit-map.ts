@@ -1,4 +1,6 @@
 import type { AppLocale } from "@/i18n/config";
+import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
+import { withPublicDataDependencies } from "@/lib/cache/public-data-freshness";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { resolveBusDayType } from "../lib/bus-departures";
 import { buildBusMapActiveTrips } from "../lib/bus-map-active-trips";
@@ -17,12 +19,14 @@ export async function getBusMapData(input: {
   const locale = input.locale;
   const now = input.now ? shanghaiDayjs(input.now) : shanghaiDayjs();
   const todayType = resolveBusDayType(undefined, now);
-  const timetable = await getStaticBusTimetableData({
-    locale,
-    now: now.toISOString(),
-    serviceDate: now.format("YYYY-MM-DD"),
-    versionKey: input.versionKey,
-  });
+  const { value: timetable, deadline } = await withPublicDataDependencies(() =>
+    getStaticBusTimetableData({
+      locale,
+      now: now.toISOString(),
+      serviceDate: now.format("YYYY-MM-DD"),
+      versionKey: input.versionKey,
+    }),
+  );
   if (!timetable) return null;
 
   const tripCounts = buildBusRouteTripCounts(timetable.trips);
@@ -49,7 +53,7 @@ export async function getBusMapData(input: {
   });
 
   const nowMinutes = now.hour() * 60 + now.minute();
-  const activeTrips = buildBusMapActiveTrips({
+  const { activeTrips, minutesUntilChange } = buildBusMapActiveTrips({
     nowMinutes,
     todayType,
     trips: timetable.trips.map((trip) => ({
@@ -58,7 +62,16 @@ export async function getBusMapData(input: {
     })),
   });
 
+  const untilChangeMs =
+    minutesUntilChange * 60_000 - now.second() * 1000 - now.millisecond();
   return {
+    refreshAfterMs: Math.min(
+      untilChangeMs,
+      // A warm release may have only seconds left in its five-minute lifetime.
+      deadline === undefined
+        ? CACHE_POLICIES.busCalendar.freshSeconds * 1000
+        : Math.max(1000, deadline - Date.now()),
+    ),
     campuses: campusNodes,
     routes: routeEdges,
     activeTrips,

@@ -242,7 +242,7 @@ requirements:
     scope: all_collections
     input_type: PageInput
     workspace: [todos, subscriptions, homeworks, schedules, exams, notifications]
-    independent_pages: [Schedule.teachers, Schedule.teacherParticipations, Exam.examRooms]
+    independent_pages: [SectionHistoryEntry.teachers, Schedule.teachers, Schedule.teacherParticipations, Exam.examRooms]
     defaults: {page: 1, pageSize: 20}
     inputs: [page, pageSize]
     integer: true
@@ -255,7 +255,7 @@ requirements:
       boundaries.
     then:
     - Defaults are page 1/pageSize 20; page and pageSize 1-100 are accepted and 0/101 rejected.
-    - Nested schedule teachers/participations and exam rooms preserve page metadata and cap 101-item inputs
+    - Nested teaching history instructors, schedule teachers/participations and exam rooms preserve page metadata and cap 101-item inputs
       at the requested 20 or 100.
 - id: graphql.search-boundary
   category: validation
@@ -768,6 +768,7 @@ capabilities:
       items:
       - account.profile / account.clientActivity
       - catalog.courses / catalog.sections / catalog.teachers
+      - catalog.courseSections / catalog.teacherSections
       - catalog.semesters / catalog.currentSemester / catalog.busRoutes / catalog.busTimetable / catalog.busNextDeparture
       - catalog.youngEvents / catalog.youngEvent
       - community.user
