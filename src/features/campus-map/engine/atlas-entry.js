@@ -2078,7 +2078,7 @@ export function mountMap(db, history, signal, onRoomChange) {
       : "";
     const roomPicker =
       room && roomList
-        ? '<details class="room-picker"><summary>同层教室</summary>' +
+        ? `<details class="room-picker" data-room-picker="${attr(f.id + "/" + floor + "/" + room)}"><summary>同层教室</summary>` +
           roomList +
           "</details>"
         : "";
@@ -2724,7 +2724,12 @@ export function mountMap(db, history, signal, onRoomChange) {
       setContent($("#venue-pin"), venueMarker(f));
       setContent($("#venue-search"), icon("Search", 19));
     }
+    const openRoomPicker =
+      list.querySelector(".room-picker[open]")?.dataset.roomPicker;
     setContent(list, pin ? "" : compactPanel(f, r, rows, found));
+    const roomPicker = list.querySelector(".room-picker");
+    if (roomPicker && roomPicker.dataset.roomPicker === openRoomPicker)
+      roomPicker.open = true;
     if (st.tripReturn && st.tab === "places" && st.room) {
       list.insertAdjacentHTML(
         "afterbegin",
