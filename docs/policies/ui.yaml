@@ -728,7 +728,7 @@ requirements:
     when: The browser inspects the visible primary navigation, its expanded hierarchy, and its current-page link.
     then:
     - Home precedes four module groups. Schedule opens calendar, homework, todos and exams. Anonymous schedule links return through sign-in. Loading exposes no private counts.
-    - Academics contains sections, courses and teachers. Activities and News contains events and publications. Campus Tools contains the bus, rooms, links and weather.
+    - Academics contains sections, courses and teachers. Activities and News contains events and publications. Campus Tools contains the campus map, bus, links and weather.
     - Avatar-only routes are classified before generic workspace prefixes; Admin is visible only to the current authorized administrator.
     - The owning module remains identifiable in a directory, a personal selection and a detail. Historical submenu preferences cannot hide destinations.
 - id: ui.directory-navigation

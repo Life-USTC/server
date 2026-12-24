@@ -15,6 +15,7 @@ import * as Popover from "#lib/components/ui/popover/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { Spinner } from "#lib/components/ui/spinner/index.js";
 import * as Tabs from "#lib/components/ui/tabs/index.js";
+import { IsMobile } from "#lib/hooks/is-mobile.svelte.js";
 import {
   buildApplicableBusRoutes,
   getDefaultBusSelection,
@@ -213,7 +214,8 @@ const selection = $derived.by((): BusSelection => {
 const plannerDraft = $derived(draft ?? selection);
 const originCampusId = $derived(selection.startCampusId);
 let width = $state(0);
-const originOnly = $derived(width > 0 && width < 292);
+const isMobile = new IsMobile();
+const originOnly = $derived(isMobile.current || (width > 0 && width < 292));
 const destinationCampusId = $derived(originOnly ? null : selection.endCampusId);
 const knownJourney = $derived(
   Boolean(
@@ -588,6 +590,7 @@ function clearFilters() {
                 hasUnfilteredRoutes={routes.length > 0}
                 {busCopy}
                 {busNextTripHighlightKey}
+                {originOnly}
                 filterValues={tableDraft}
                 onFilterChange={updateFilters}
                 {formId}

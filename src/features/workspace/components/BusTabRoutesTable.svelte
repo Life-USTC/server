@@ -23,6 +23,7 @@ let {
   onFilterChange,
   formId,
   busCopy,
+  originOnly,
   empty,
 }: {
   busNextTripHighlightKey: string | null;
@@ -32,6 +33,7 @@ let {
   onFilterChange: (patch: Record<string, string>) => void;
   formId: string;
   busCopy: WorkspaceBusCopy;
+  originOnly: boolean;
   empty: Snippet;
 } = $props();
 
@@ -76,18 +78,22 @@ onMount(() => {
       {#if trips.length}
         <thead>
           <tr>
-            <th scope="col" class="w-[48%] @max-[18rem]/trips:w-24">{busCopy.line}</th>
+            <th scope="col" class={originOnly ? "w-[56%]" : "w-[48%] @max-[18rem]/trips:w-24"}>{busCopy.line}</th>
             {#each [trips[0].startStop.campus, trips[0].endStop.campus] as campus, i (campus.id)}
               <th scope="col" class="text-left">
-                <TableFieldFilter
-                  label={i === 0 ? busCopy.leaves : busCopy.arrives}
-                  fields={busStopFilterFields(campus.id, campus.namePrimary, busCopy)}
-                  values={filterValues}
-                  onchange={onFilterChange}
-                  labels={busCopy.tableFilters}
-                  idPrefix={`bus-stop-${campus.id}`}
-                  {formId}
-                />
+                {#if originOnly && i === 1}
+                  {busCopy.arrives}
+                {:else}
+                  <TableFieldFilter
+                    label={i === 0 ? busCopy.leaves : busCopy.arrives}
+                    fields={busStopFilterFields(campus.id, campus.namePrimary, busCopy)}
+                    values={filterValues}
+                    onchange={onFilterChange}
+                    labels={busCopy.tableFilters}
+                    idPrefix={`bus-stop-${campus.id}`}
+                    {formId}
+                  />
+                {/if}
               </th>
             {/each}
           </tr>
@@ -102,7 +108,12 @@ onMount(() => {
               )}>
                 {#if index === 0}
                   <th scope="rowgroup" rowspan={group.trips.length} class="align-top whitespace-normal break-keep wrap-anywhere py-3 text-balance">
-                    <BusRouteDescription description={trip.route.descriptionPrimary} origin={trip.startStop.campus.namePrimary} destination={trip.endStop.campus.namePrimary} />
+                    <BusRouteDescription
+                      description={trip.route.descriptionPrimary}
+                      origin={trip.startStop.campus.namePrimary}
+                      destination={trip.endStop.campus.namePrimary}
+                      showTerminal={originOnly}
+                    />
                   </th>
                 {/if}
                 <td class="text-left tabular-nums">{busStopTimeLabel(trip.startTime)}</td>

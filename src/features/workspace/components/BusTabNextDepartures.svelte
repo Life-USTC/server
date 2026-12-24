@@ -126,6 +126,8 @@ function timeLabel(time: string | null, estimated: boolean) {
 
 const nextDeparture = $derived(result?.nextDeparture);
 const service = $derived(result?.nextService ?? result?.service);
+const originOnly = $derived(destinationCampusId === null);
+const timeColumnWidth = $derived(originOnly ? "w-[22%]" : "w-[26%]");
 const trips = $derived(
   nextDeparture
     ? [
@@ -156,8 +158,8 @@ const trips = $derived(
       <thead>
         <tr>
           <th scope="col">{busCopy.line}</th>
-          <th scope="col" class="w-[26%]">{busCopy.leaves}</th>
-          <th scope="col" class="w-[26%]">{busCopy.arrives}</th>
+          <th scope="col" class={timeColumnWidth}>{busCopy.leaves}</th>
+          <th scope="col" class={timeColumnWidth}>{busCopy.arrives}</th>
         </tr>
       </thead>
       {#each groupBusDepartures(trips) as group (group.trips[0].tripId)}
@@ -167,11 +169,12 @@ const trips = $derived(
             <tr class={first ? "bg-accent/40 hover:bg-accent/60" : ""}>
               {#if index === 0}
                 <th scope="rowgroup" rowspan={group.trips.length} class="whitespace-normal break-keep wrap-anywhere py-2 text-balance">
-                  {#if destinationCampusId === null && trip.destinationCampus}
-                    <strong>→ {trip.destinationCampus.namePrimary}</strong>
-                  {:else}
-                    <BusRouteDescription description={trip.route.descriptionPrimary} origin={trip.originCampus?.namePrimary} destination={trip.destinationCampus?.namePrimary} />
-                  {/if}
+                  <BusRouteDescription
+                    description={trip.route.descriptionPrimary}
+                    origin={trip.originCampus?.namePrimary}
+                    destination={trip.destinationCampus?.namePrimary}
+                    showTerminal={originOnly}
+                  />
                 </th>
               {/if}
               <td>

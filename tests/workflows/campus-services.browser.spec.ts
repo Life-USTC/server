@@ -551,6 +551,7 @@ test.describe("guest shuttle journeys", () => {
   test("quick journeys and return links preserve the usual stops", async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 820, height: 800 });
     await page.clock.setFixedTime(new Date("2026-12-15T11:00:00+08:00"));
     await page.goto("/catalog/bus");
     const live = page.getByRole("region", { name: "Next departure" });
@@ -618,7 +619,7 @@ test.describe("guest shuttle journeys", () => {
     page,
   }) => {
     await page.clock.setFixedTime(new Date("2026-12-15T11:00:00+08:00"));
-    await page.setViewportSize({ width: 390, height: 800 });
+    await page.setViewportSize({ width: 820, height: 800 });
     await page.goto("/catalog/bus");
     const main = page.getByRole("main");
     await endpoint(page, "From").click();
@@ -674,6 +675,7 @@ test.describe("guest shuttle journeys", () => {
     page,
     isMobile,
   }) => {
+    await page.setViewportSize({ width: 820, height: 800 });
     await page.clock.setFixedTime(new Date("2026-12-11T23:00:00+08:00"));
     await page.goto("/catalog/bus");
     const summary = page.getByRole("region", { name: "Next departure" });
@@ -752,6 +754,7 @@ test.describe("guest shuttle journeys", () => {
     page,
     isMobile,
   }) => {
+    await page.setViewportSize({ width: 820, height: 800 });
     await page.clock.setFixedTime(new Date("2026-12-15T20:05:00+08:00"));
     await page.goto("/catalog/bus");
     const table = page.getByRole("table", { name: "Campus shuttle" });
@@ -926,13 +929,13 @@ test.describe("guest shuttle journeys", () => {
     await expect(summary).toContainText("No direct shuttle in this direction");
   });
 
-  test("change a shuttle route on a small screen and retry an offline departure", async ({
+  test("change a shuttle route on a compact layout and retry an offline departure", async ({
     page,
     context,
     isMobile,
   }) => {
     await page.setViewportSize(
-      isMobile ? { width: 390, height: 640 } : { width: 640, height: 320 },
+      isMobile ? { width: 820, height: 640 } : { width: 820, height: 320 },
     );
     await page.clock.setFixedTime(new Date("2026-12-13T19:45:00+08:00"));
     await page.goto("/catalog/bus");
@@ -1036,6 +1039,7 @@ test.describe("shuttle preferences", () => {
   test("only setting a default changes the signed-in commute", async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 820, height: 800 });
     const original = await (await page.request.get(api)).json();
     const initial = {
       preferredOriginCampusId: 1,

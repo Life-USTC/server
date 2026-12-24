@@ -303,7 +303,7 @@ test("daily destinations stay one sidebar click away across modules", async ({
       nav.locator('[aria-current="page"], [aria-current="location"]'),
     ).toHaveCount(1);
     await expect(nav.locator("[data-navigation-group]")).toHaveCount(5);
-    await expect(nav.locator('a[data-navigation-depth="0"]')).toHaveCount(15);
+    await expect(nav.locator('a[data-navigation-depth="0"]')).toHaveCount(14);
     await expect(nav.locator('[data-navigation-depth="1"]')).toHaveCount(0);
     await nav.locator(`a[href="${href}"]`).click();
     await expect(page).toHaveURL(href);
