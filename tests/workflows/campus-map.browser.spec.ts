@@ -58,10 +58,7 @@ test("a dated shuttle and a metro station open directly", async ({ page }) => {
   await expect(page.locator("#atlas")).toContainText("先研院");
   await expect(
     page.locator('a[href*="/catalog/bus?"]').first(),
-  ).toHaveAttribute(
-    "href",
-    /\/catalog\/bus\?from=1&to=6&view=timetable&date=2026-12-23$/,
-  );
+  ).toHaveAttribute("href", /\/catalog\/bus\?from=1&to=6&date=2026-12-23$/);
   await page.goto("/campus/map?tab=network&station=南七里&line=6号线");
   await expect(page.locator("#atlas")).toContainText("南七里");
 });

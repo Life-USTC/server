@@ -311,14 +311,22 @@ requirements:
 - id: ui.data-table-cells-4
   category: presentation
   topic: data-table-cells
-  rule: In non-catalog application data tables, every header and cell aligns left, including numeric measures, counts, status, action and temporal columns. The Young capacity/organizer-count, upload-byte and section-exam-count columns are covered independently by ui.numeric-measure-table-alignment. Every bus timetable stop column also aligns left.
-  rationale: The five catalog collection/history tables have the independent owner ui.catalog-table-column-alignment. The specified Young/upload numeric columns retain the separate ui.numeric-measure-table-alignment owner; this rule owns all other columns across the remaining twenty-three table roots.
+  rule: In non-catalog application data tables, every header and cell aligns left, including numeric measures, counts, status, action and temporal columns. The Young capacity/organizer-count, upload-byte and section-exam-count columns are covered independently by ui.numeric-measure-table-alignment.
+  rationale: The catalog collection and history tables follow ui.catalog-table-column-alignment. The specified Young, upload and section-exam columns follow ui.numeric-measure-table-alignment.
   acceptance:
-    given: Isolated database fixtures populate Young lists, uploads, section homework/calendar tables, workspace homework/exam/todo/subscription tables, homework/todo facts, source directories and all seven administrative table types; signed-in and anonymous link directories and the full bus timetable provide their actual records.
-    when: A desktop browser measures every rendered header and populated body cell, opens both task detail overlays and enables departed trips in the public bus planner.
+    given: Isolated database fixtures populate Young lists, uploads, section homework/calendar tables, workspace homework/exam/todo/subscription tables, homework/todo facts, source directories and all seven administrative table types. Signed-in and anonymous link directories provide their actual records.
+    when: A desktop browser measures every rendered header and populated body cell and opens both task detail overlays.
     then:
     - Each table retains its expected columns; text, facts, subscription/source measures and status/action/temporal columns align left in every header and row.
-    - Bus stop headers and their times align left at the origin, intermediate stops and destination.
+- id: ui.shuttle-route-timetable-alignment
+  category: presentation
+  topic: data-table-cells
+  rule: Each stop header and its times are centered in their column in the shuttle's route timetable.
+  acceptance:
+    given: The published timetable has a route with an intermediate stop.
+    when: A rider opens the route timetable from a destination or the all-lines index.
+    then:
+    - Every time aligns with its stop header. Columns follow the direction of travel at desktop and mobile widths.
 - id: ui.numeric-measure-table-alignment
   category: presentation
   topic: data-table-cells
