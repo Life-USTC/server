@@ -59,6 +59,17 @@ requirements:
     then:
     - Repeated normalized targets return 400 and leave the stored record exactly unchanged.
     - Distinct targets reach the domain service and return the ordered per-item failures.
+- id: openapi.endpoint-help
+  category: consistency
+  rule: GET /api provides public JSON help for groups and endpoint templates without executing business operations.
+  acceptance:
+    given: An agent follows the service-doc link or starts at the API root.
+    when: It follows a child help URL or supplies a documented template in the help parameter.
+    then:
+    - The root exposes named absolute URLs and URI templates for common resources. Each documented API endpoint links to its own JSON help from the Web reference.
+    - The response lists immediate children and the selected REST operations with their referenced schemas and security schemes.
+    - GraphQL and MCP provide protocol-specific discovery guidance.
+    - Unknown templates return the standard JSON 404. Help links never include request parameter values.
 - id: openapi.openapi-document-cache
   category: consistency
   rule: GET /api/openapi serves the committed contract as JSON and permits public HTTP caching for 300 seconds.

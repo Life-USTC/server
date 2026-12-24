@@ -426,6 +426,7 @@
     "filter": "Filter API endpoints",
     "filterHint": "Method or path",
     "noMatches": "No matching endpoints",
+    "endpointJson": "Endpoint JSON",
     "rawSpecLink": "Open raw OpenAPI JSON",
     "copied": "Copied to clipboard",
     "markdownCopied": "Markdown copied",
