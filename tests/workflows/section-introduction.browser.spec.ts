@@ -13,7 +13,6 @@ test("detail pages keep the save action at the right edge of the header", async 
     "/catalog/sections/9902001",
     "/catalog/courses/9901002/sections",
     "/catalog/teachers/1",
-    "/catalog/rooms/3A204",
     "/catalog/young-organizers/school%3Afixture-young-organizer-a",
   ]) {
     await page.goto(path);
@@ -94,6 +93,13 @@ test("section information prioritizes teachers and introduction on a dedicated t
   await expect(
     page.locator('#schedule a[href="/campus/map?place=east.field"]'),
   ).toContainText("东校区体育场");
+  await expect(
+    page.locator('#schedule a[href="/campus/map?room=101"]').first(),
+  ).toContainText("一教101");
+  await expect(page.locator("#exams time")).toHaveAttribute(
+    "datetime",
+    "2026-05-09",
+  );
   await expect(page.locator("[data-detail-identity]")).toContainText(
     "林璟锵、王伟",
   );
@@ -103,7 +109,7 @@ test("section information prioritizes teachers and introduction on a dedicated t
   await expect(page.locator("[data-slot=catalog-code]")).toHaveText(
     "IS3003.01",
   );
-  await expect(agenda.getByRole("table")).toHaveCount(3);
+  await expect(agenda.getByRole("table")).toHaveCount(2);
   await page.locator('[data-detail-identity] a[href$="#teachers"]').click();
   await expect(page).toHaveURL(/\?panel=info#teachers$/);
   await expect(agenda).toHaveCount(0);
@@ -435,7 +441,7 @@ test("direct and legacy links reach the matching content in the complete overvie
       page.locator("[data-local-navigation] [aria-current=page]"),
     ).toHaveAttribute("href", "/catalog/sections/9902001");
     await expect(page.locator("#timeline time").first()).toBeVisible();
-    await expect(page.locator("#arrangements table")).toHaveCount(3);
+    await expect(page.locator("#arrangements table")).toHaveCount(2);
   }
 });
 
@@ -500,7 +506,14 @@ test("a section with no comments uses the same single line as an empty introduct
     };
     const discussion = await message.evaluate(style);
     await page.goto("/catalog/sections/9902004?panel=info");
-    const intro = page.locator('aside [data-empty-variant="quiet"]');
+    const info = page.getByRole("complementary", { name: "班级信息" });
+    await expect(
+      info.getByRole(signedIn ? "button" : "link", {
+        name: signedIn ? "编辑" : "登录后编辑",
+        exact: true,
+      }),
+    ).toBeVisible();
+    const intro = info.locator('[data-empty-variant="quiet"]');
     await expect(intro).toHaveText(/^暂无班级简介/);
     expect(await intro.evaluate(style)).toEqual(discussion);
     await page.goto("/catalog/sections/9902004#comments");
@@ -639,8 +652,15 @@ test("timeline, exams, homework and schedule stay together when following sectio
     agenda.getByText("考试｜期中考试", { exact: true }),
   ).toBeVisible();
   await expect(agenda.getByText(/人数/)).toHaveCount(0);
-  await expect(exams.getByRole("table")).toBeVisible();
-  await expect(exams.locator("#exam-3 td").first()).toHaveText("期中考试");
+  await expect(exams.getByRole("table")).toHaveCount(0);
+  await expect(exams.getByRole("heading", { name: "日期待定" })).toBeVisible();
+  const exam = exams.locator('[data-agenda-view="timeline"] #exam-3');
+  await expect(exam).toContainText("期中考试");
+  await expect(exam).toContainText("闭卷");
+  await expect(exam).toContainText("一教101");
+  await expect(exam).toContainText("09:00");
+  await expect(exam).toContainText("11:00");
+  await expect(page.locator("#exam-3")).toHaveCount(1);
   await expect(
     page.locator('[data-local-navigation] a[href$="?panel=exams"]'),
   ).toHaveText(/考试\s*1/);

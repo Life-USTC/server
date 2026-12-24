@@ -3,10 +3,6 @@ import ShapesIcon from "@lucide/svelte/icons/shapes";
 import { buildSignInPageUrl } from "#lib/auth/auth-routing.js";
 import { modelIcons } from "#lib/model-icons.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
-import {
-  busViewHref,
-  readBusJourney,
-} from "@/features/bus/lib/bus-journey-url";
 import { detailNavigation } from "./detail-navigation";
 import {
   buildSettingsNavGroups,
@@ -120,16 +116,7 @@ export function buildSidebarNavigation(
     const child = children.find(
       (item) => item.href === pathname && item.href !== owner.href,
     );
-    let parent = links.find((link) => link.id === owner.id) ?? owner;
-    if (pathname === "/catalog/bus/map") {
-      parent = {
-        ...owner,
-        href: busViewHref(
-          readBusJourney(url.searchParams),
-          url.searchParams.get("view") === "timetable",
-        ),
-      };
-    }
+    const parent = links.find((link) => link.id === owner.id) ?? owner;
     breadcrumbs.push({ label: group.label, href: "" }, parent);
     if (record) breadcrumbs.push(record);
     else if (child) breadcrumbs.push(child);

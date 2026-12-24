@@ -12,7 +12,7 @@ const STATIC_ROUTES = [
   "/catalog/teachers",
   "/catalog/bus",
   "/catalog/links",
-  "/catalog/bus/map",
+  "/campus/map",
   "/catalog/weather",
   "/catalog/young-events",
   "/api/docs/tag/catalog-section",

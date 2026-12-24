@@ -1,19 +1,5 @@
-export function busJourneyHref(from: number, to: number, map = false) {
-  const path = map ? "/catalog/bus/map" : "/catalog/bus";
-  return `${path}?from=${from}&to=${to}`;
-}
-
-export function busViewHref(
-  journey: { from: number; to: number } | null,
-  timetable: boolean,
-  map = false,
-) {
-  const path = journey
-    ? busJourneyHref(journey.from, journey.to, map)
-    : map
-      ? "/catalog/bus/map"
-      : "/catalog/bus";
-  return timetable ? `${path}${journey ? "&" : "?"}view=timetable` : path;
+export function busJourneyHref(from: number, to: number) {
+  return `/catalog/bus?from=${from}&to=${to}`;
 }
 
 export function readBusJourney(params: Pick<URLSearchParams, "getAll">) {

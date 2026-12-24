@@ -32,11 +32,6 @@ function href(value: DirectoryList | null) {
     changes.type = null;
     changes.scope = null;
   }
-  if (pathname === "/catalog/rooms") {
-    const q = url.searchParams;
-    changes[value ? "search" : "room"] = q.get(value ? "room" : "search");
-    changes[value ? "room" : "search"] = null;
-  }
   if (pathname === "/catalog/links") changes.isPinned = null;
   if (pathname === "/news") {
     const q = url.searchParams;

@@ -39,7 +39,6 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
 const sectionCopy = $derived(data.copy.sectionDetail);
 const commonCopy = $derived(data.copy.common);
 const homeworkCopy = $derived(data.copy.homeworks);
-const roomMapCopy = $derived(data.copy.roomMap);
 const notAvailable = $derived(sectionCopy.notAvailable);
 const shellCopy = getShellCopy();
 const views = $derived.by(() => {
@@ -183,7 +182,7 @@ function observeComments(sectionId: number) {
   {#snippet navigation()}
     <LocalNavigation links={views} label={shellCopy().shell.detailNavigation.label} currentId={panel} />
   {/snippet}
-  {#snippet content({ descriptionData, primaryName, displaySection, yesNo, periodDetailRows, commentTargets, sectionCalendarEvents, sectionExamEvents, homeworks, personalLoading, personalReady, showPersonalStatus, showHomeworkSignIn, fmtDate, fmtDateTime, canWriteHomework, openHomeworkAuditDialog, openCreateHomeworkDialog, setSelectedHomework })}
+  {#snippet content({ descriptionData, primaryName, displaySection, yesNo, periodDetailRows, commentTargets, sectionCalendarEvents, sectionExamEvents, homeworks, personalLoading, personalReady, showPersonalStatus, showHomeworkSignIn, fmtDateTime, canWriteHomework, openHomeworkAuditDialog, openCreateHomeworkDialog, setSelectedHomework })}
     {@const facts = sectionIntroductionFacts(displaySection, data.officialProfile, primaryName, notAvailable)}
     {#snippet homeworkActions()}
       {#if showPersonalStatus}
@@ -209,18 +208,18 @@ function observeComments(sectionId: number) {
       {#if panel !== "info" && panel !== "comments"}
       <section id="arrangements" aria-label={sectionCopy.agendaTitle} class="grid min-w-0 scroll-mt-4 grid-cols-1 gap-4 [&>*+*]:border-t [&>*+*]:pt-3">
         {#snippet exams()}
-        <section id="exams" aria-labelledby="section-exams-heading" class="grid min-w-0 scroll-mt-1 gap-3">
+        <section id="exams" aria-labelledby="section-exams-heading" class="@container/calendar grid min-w-0 scroll-mt-1 gap-1">
           <h2 id="section-exams-heading" class="section-heading">{sectionCopy.upcomingExams}</h2>
-          <SectionExamSection events={sectionExamEvents} {fmtDate} heading={sectionCopy.upcomingExams} {roomMapCopy} locale={data.locale} {sectionCopy} />
+          <SectionExamSection events={sectionExamEvents} locale={data.locale} {sectionCopy} />
         </section>
         {/snippet}
         {#if panel === "exams" || (overview && sectionExamEvents.length)}
           {@render exams()}
         {/if}
         {#if overview}
-        <section id="timeline" aria-labelledby="section-timeline-heading" class="@container/calendar grid min-w-0 scroll-mt-4 grid-cols-1 gap-1">
+        <section id="timeline" aria-labelledby="section-timeline-heading" class="grid min-w-0 scroll-mt-4 grid-cols-1 gap-1">
           <h2 id="section-timeline-heading" class="section-heading">{sectionCopy.timelineHeading}</h2>
-          <SectionAgenda {personalReady} events={sectionCalendarEvents} {homeworks} semesterEnd={displaySection.semester?.endDate} locale={data.locale} {sectionCopy} {homeworkCopy} {roomMapCopy} {showPersonalStatus} selectHomework={setSelectedHomework} />
+          <SectionAgenda {personalReady} events={sectionCalendarEvents} {homeworks} semesterEnd={displaySection.semester?.endDate} locale={data.locale} {sectionCopy} {homeworkCopy} {showPersonalStatus} selectHomework={setSelectedHomework} />
         </section>
         {/if}
         {#if overview && !sectionExamEvents.length}
@@ -252,7 +251,7 @@ function observeComments(sectionId: number) {
           {#if calendarModule.failed}
             <LazyModuleStatus failed heading={sectionCopy.classSchedule} loadFailed={sectionCopy.operationFailed} retry={data.copy.comments.retry} onRetry={calendarModule.retry} />
           {/if}
-          <SectionCalendarTab teachers={displaySection.teachers} {roomMapCopy} locale={data.locale} {sectionCalendarEvents} {sectionCopy} />
+          <SectionCalendarTab teachers={displaySection.teachers} {sectionCalendarEvents} {sectionCopy} />
         </section>
         {/if}
       </section>

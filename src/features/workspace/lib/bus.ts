@@ -13,7 +13,7 @@ export function busServiceLabel(
   if (service?.status === "unpublished") return "";
   if (service?.kind === "holiday" || service?.kind === "makeup")
     return copy.service[service.kind];
-  return service?.season
+  return service?.season && service.season !== "term"
     ? `${copy.service[service.season]} · ${copy.dayType[day]}`
     : copy.dayType[day];
 }
@@ -60,12 +60,4 @@ export function nextBusTripHighlightKey(routes: BusApplicableRoute[]) {
   }
 
   return bestKey;
-}
-
-export function hasEstimatedBusTimes(routes: BusApplicableRoute[]) {
-  return routes.some((route) =>
-    route.visibleTrips.some(
-      ({ startTime, endTime }) => startTime.isEstimated || endTime.isEstimated,
-    ),
-  );
 }

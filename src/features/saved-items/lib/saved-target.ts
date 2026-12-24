@@ -1,3 +1,5 @@
+import { roomDestination } from "@/features/campus-map/room-destination";
+
 /** The id is always the public detail identifier, never a bookmark row id. */
 export const savedItemPaths = {
   section: "/catalog/sections",
@@ -6,7 +8,7 @@ export const savedItemPaths = {
   event: "/catalog/young-events",
   organizer: "/catalog/young-organizers",
   publication: "/news",
-  room: "/catalog/rooms",
+  room: "/campus/map",
 } as const;
 
 export type SavedItemType = keyof typeof savedItemPaths;
@@ -19,6 +21,7 @@ export type EventReminders = {
 export type SavedItemState = SavedTarget & { saved: boolean };
 
 export function savedTargetPath({ type, id }: SavedTarget) {
+  if (type === "room") return roomDestination(id).href;
   return `${savedItemPaths[type]}/${encodeURIComponent(id)}`;
 }
 

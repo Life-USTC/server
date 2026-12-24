@@ -136,8 +136,10 @@ requirements:
     when: A visitor opens the introduction at desktop and mobile widths.
     then:
     - The subscription action aligns to the right.
-    - With exams, the Exams link immediately follows Overview and counts all rows in the exam table, including undated exams. The table precedes the timeline. With no exams, the timeline comes first and the exam link has no badge. Following any of the four anchors leaves all four sections on the page.
+    - With exams, the Exams link immediately follows Overview and counts all scheduled exams, including undated exams. The exam schedule precedes the general timeline and uses the same dated timeline layout. Each exam retains its fragment, type, clock times, mode and locations. With no exams, the timeline comes first and the exam link has no badge. Following any of the four anchors leaves all four sections on the page.
     - Each date heads its own group. The time precedes the marker and event title on both desktop and mobile. Undated items omit the empty time column. It shows the current Sunday through Saturday, unfinished exams and outstanding assignments. A completed assignment stays visible until its deadline. Archived semesters show all exams and assignments without past classes.
+    - The timeline shows assignment titles and status without a description preview. Activating the title opens the assignment. The full homework list retains its previews.
+    - Locations in the timeline, exam schedule and class schedule link to the same campus map where a destination is known. Unresolved locations retain their original labels.
     - Exams use the same campus completion time as the workspace, including overnight, partially timed and undated exams. Classes keep their number from the full schedule.
     - The agenda keeps its order when the main navigation expands or collapses. The discussion sidebar aligns with the top of the agenda when there is room for both. Equal official and section facts are displayed once, and total and actual hours remain distinguishable.
     - At 320 pixels with 200% text, long sign-in and calendar labels wrap without widening the reading column. Homework navigation leaves its heading and actions below the topbar.
@@ -154,7 +156,7 @@ requirements:
     - The detail renders the course name.
     - The canonical URL identifies the teaching section and omits the query and fragment.
     - Direct links to individual exams, classes, teachers, additional facts and discussion keep the matching content in view as the agenda loads.
-    - Old table links reach the exams table and old homework list links reach homework. A specific destination in the fragment takes priority.
+    - Old table links reach the exam schedule and old homework list links reach homework. A specific destination in the fragment takes priority.
 - id: section.public-teacher-reference
   category: privacy
   applies_to:

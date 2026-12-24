@@ -73,7 +73,7 @@ requirements:
     route inventory is derived from the repository's pages rather than enumerated by hand.
   rationale: The frame already offers named reading/content/wide/full widths, so a page-specific maximum width
     silently changes the content column between sibling pages. Deliberate exceptions exist — centered auth
-    cards, legal prose, full-bleed marketing heroes and the transit map — but each is a decision rather than a
+    cards, legal prose, full-bleed marketing heroes and the campus map — but each is a decision rather than a
     default. Deriving the route list keeps a newly added page from escaping this requirement by omission, which
     is how earlier hand-listed inventories drifted.
 - id: ui.collection-primitive-ownership
@@ -312,9 +312,9 @@ requirements:
   category: presentation
   topic: data-table-cells
   rule: In non-catalog application data tables, every header and cell aligns left, including numeric measures, counts, status, action and temporal columns. The Young capacity/organizer-count, upload-byte and section-exam-count columns are covered independently by ui.numeric-measure-table-alignment. Every bus timetable stop column also aligns left.
-  rationale: The five catalog collection/history tables have the independent owner ui.catalog-table-column-alignment. The specified Young/upload/section-exam numeric columns retain the separate ui.numeric-measure-table-alignment owner; this rule owns all other columns across the remaining twenty-three table roots.
+  rationale: The five catalog collection/history tables have the independent owner ui.catalog-table-column-alignment. The specified Young/upload numeric columns retain the separate ui.numeric-measure-table-alignment owner; this rule owns all other columns across the remaining twenty-three table roots.
   acceptance:
-    given: Isolated database fixtures populate Young lists, uploads, section homework/exam/calendar tables, workspace homework/exam/todo/subscription tables, homework/todo facts, source directories and all seven administrative table types; signed-in and anonymous link directories and the full bus timetable provide their actual records.
+    given: Isolated database fixtures populate Young lists, uploads, section homework/calendar tables, workspace homework/exam/todo/subscription tables, homework/todo facts, source directories and all seven administrative table types; signed-in and anonymous link directories and the full bus timetable provide their actual records.
     when: A desktop browser measures every rendered header and populated body cell, opens both task detail overlays and enables departed trips in the public bus planner.
     then:
     - Each table retains its expected columns; text, facts, subscription/source measures and status/action/temporal columns align left in every header and row.
@@ -322,10 +322,10 @@ requirements:
 - id: ui.numeric-measure-table-alignment
   category: presentation
   topic: data-table-cells
-  rule: Young activity capacity, all three organizer counts, upload file sizes and section exam attendee counts use left-aligned headers and numeric values whose rendered left edges line up.
+  rule: Young activity capacity, all three organizer counts and upload file sizes use left-aligned headers and numeric values whose rendered left edges line up.
   acceptance:
-    given: Isolated activities, organizers, an upload and a section exam provide concrete capacity, zero/singular organizer counts, byte size and attendee values.
-    when: A desktop browser renders the four tables and measures the text ranges inside each numeric header and cell.
+    given: Isolated activities, organizers and an upload provide concrete capacity, zero/singular organizer counts and byte size.
+    when: A desktop browser renders the three tables and measures the text ranges inside each numeric header and cell.
     then:
     - Numeric values remain visible; both header and cell align left, and their actual rendered left text edges differ by at most one pixel.
 - id: ui.data-table-cells-5
@@ -425,10 +425,10 @@ requirements:
     - homework
     - schedule
   acceptance:
-    given: A teaching section has a timeline and tables for exams, homework and classes.
+    given: A teaching section has timelines for exams and the agenda, plus homework and class tables.
     when: The browser loads the detail at 1280 and 390 pixels and reads the agenda.
     then:
-    - When exams exist, the exam link shows their count and the exam table precedes the timeline. Otherwise the timeline comes first.
+    - When exams exist, the exam link shows their count and the exam schedule precedes the timeline. Otherwise the timeline comes first.
   applies_to:
   - detail-two-column-stream
 - id: ui.detail-two-column-stream-3
@@ -744,7 +744,7 @@ requirements:
     - Browser Back restores the directory filters, grouping and reading position for the same viewer. Breadcrumbs link to the owning directory even on direct visits. Detail pages omit a separate return row, including for search results and news links with list context.
     - Clearing filters preserves the selection and grouping. A role filter applies only to saved sections, including sections.list=saved when browsing teachers.
     - Incompatible or conflicting personal selections fail closed. Organizers use the same star as other favorites. Websites retain their pin action.
-    - Activity list and calendar links carry shared filters. News and its source directory retain the news search. Shuttle map links back to the timetable preserve the selected direction and the full timetable view.
+    - Activity list and calendar links carry shared filters. News and its source directory retain the news search. Shuttle endpoint controls show available stop thumbnails without leaving the timetable.
     - Local pages use underlined current links. List scope and grouping are separate compact groups with a selected background and accessible current state.
 - id: ui.shell-layout-3
   category: presentation

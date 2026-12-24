@@ -36,7 +36,7 @@ import { fetchSectionPersonalData } from "@/features/section-detail/lib/section-
 import { legacyDetailDestination } from "@/lib/components/shell/detail-navigation";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
-import { formatCampusDate, formatCampusDateTime } from "@/lib/time/campus-date";
+import { formatCampusDateTime } from "@/lib/time/campus-date";
 import { formatMessage } from "@/shared/lib/format-message";
 import { page } from "$app/state";
 import SectionDetailHeader from "./SectionDetailHeader.svelte";
@@ -156,10 +156,6 @@ function yesNo(value: boolean | null | undefined) {
     no: sectionCopy.no,
     yes: sectionCopy.yes,
   });
-}
-
-function fmtDate(value: string | Date | null | undefined) {
-  return formatCampusDate(value, notAvailable, data.locale);
 }
 
 function fmtDateTime(value: string | Date | null | undefined) {
@@ -374,7 +370,6 @@ const pageContent = $derived({
   sectionExamEvents: sectionCalendarEvents.filter(
     (event) => event.kind === "exam",
   ),
-  fmtDate,
   homeworks: model.homeworks,
   fmtDateTime,
   canWriteHomework: personalReady && canWriteHomework,

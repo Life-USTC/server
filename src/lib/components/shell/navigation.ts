@@ -176,12 +176,6 @@ const GROUPS: ReadonlyArray<{
         label: (nav) => nav.bus,
       },
       {
-        href: "/catalog/rooms",
-        icon: modelIcons.room,
-        id: "rooms",
-        label: (nav) => nav.rooms,
-      },
-      {
         href: "/catalog/links",
         icon: modelIcons.link,
         id: "links",
@@ -346,25 +340,6 @@ function sidebarItems(
       if (item) items.push({ ...item, icon: feature.icon });
       break;
     }
-    case "rooms": {
-      const room = pageData.map;
-      if (
-        pathname.startsWith("/catalog/rooms/") &&
-        room &&
-        typeof room === "object" &&
-        "code" in room &&
-        typeof room.code === "string"
-      )
-        items.push({ href: pathname, label: room.code, icon: modelIcons.room });
-      break;
-    }
-    case "bus":
-      items.push({
-        href: "/catalog/bus/map",
-        icon: MapIcon,
-        label: copy.nav.transitMap,
-      });
-      break;
     case "settings":
       items.push(...buildSettingsNavGroups(copy)[0].links);
       break;
@@ -610,12 +585,9 @@ export function isShellLinkActive(link: ShellLink, current: NavigationUrl) {
       activeDetailTab(link.detail.kind, current) === link.detail.tab
     );
   if (
-    [
-      "/catalog/courses",
-      "/catalog/sections",
-      "/catalog/teachers",
-      "/catalog/rooms",
-    ].includes(target.pathname)
+    ["/catalog/courses", "/catalog/sections", "/catalog/teachers"].includes(
+      target.pathname,
+    )
   ) {
     return (
       pathname === target.pathname || pathname.startsWith(`${target.pathname}/`)
@@ -637,8 +609,6 @@ export function isShellLinkActive(link: ShellLink, current: NavigationUrl) {
       pathname.startsWith("/catalog/young-organizers/")
     );
   }
-  if (target.pathname === "/catalog/bus")
-    return pathname === target.pathname || pathname.startsWith("/catalog/bus/");
   if (
     target.pathname === "/catalog/young-events/calendar" ||
     target.pathname === "/catalog/young-organizers"

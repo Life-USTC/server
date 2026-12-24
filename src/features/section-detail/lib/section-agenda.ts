@@ -91,11 +91,5 @@ export function buildSectionAgenda(input: {
     }
     return a.sort - b.sort;
   });
-  const days = new Map<string | null, AgendaItem[]>();
-  for (const item of items) {
-    const day = days.get(item.date);
-    if (day) day.push(item);
-    else days.set(item.date, [item]);
-  }
-  return { days, today };
+  return { items, today };
 }

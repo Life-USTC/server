@@ -1,15 +1,9 @@
 <script lang="ts">
-import MapIcon from "@lucide/svelte/icons/map";
 import { latestRead } from "#lib/browser/latest-read.svelte.js";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
-import { CAMPUS_MAP_LINK } from "@/features/catalog-links/lib/catalog-link-catalog-official-services";
-import {
-  catalogLinkVisitHref,
-  localizeCatalogLink,
-} from "@/features/catalog-links/lib/catalog-links";
 import BusTab from "@/features/workspace/components/BusTab.svelte";
 import { readBusPreference } from "@/features/workspace/lib/bus-preferences.svelte";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
@@ -72,11 +66,9 @@ $effect.pre(() => {
     <BusTab
       busCopy={data.copy.bus}
       bus={data.bus}
+      thumbnails={data.shuttleThumbnails}
       savedPreference={preferences.value === "session-changed" ? undefined : preferences.value}
       {viewer}
     />
   {/key}
-  <a class="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:underline" href={catalogLinkVisitHref(CAMPUS_MAP_LINK.slug)} rel="noopener noreferrer" target="_blank">
-    <MapIcon size={16} />{localizeCatalogLink(CAMPUS_MAP_LINK, data.locale).title}
-  </a>
 </CollectionPage>

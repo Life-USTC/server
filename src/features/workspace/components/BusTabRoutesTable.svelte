@@ -14,7 +14,6 @@ import {
   groupBusDepartures,
 } from "@/features/workspace/lib/bus";
 import type { WorkspaceBusCopy } from "@/features/workspace/lib/bus-tab-types";
-import BusTripNote from "./BusTripNote.svelte";
 
 let {
   busNextTripHighlightKey,
@@ -106,7 +105,7 @@ onMount(() => {
                     <BusRouteDescription description={trip.route.descriptionPrimary} origin={trip.startStop.campus.namePrimary} destination={trip.endStop.campus.namePrimary} />
                   </th>
                 {/if}
-                <td class="text-left tabular-nums">{busStopTimeLabel(trip.startTime)}<BusTripNote info={trip.trip.serviceInfo} copy={busCopy} /></td>
+                <td class="text-left tabular-nums">{busStopTimeLabel(trip.startTime)}</td>
                 <td class="text-left tabular-nums">{busStopTimeLabel(trip.endTime)}</td>
               </tr>
             {/each}

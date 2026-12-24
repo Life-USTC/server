@@ -7,45 +7,6 @@ test.use({
   launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] },
 });
 
-test("expanding the room directory keeps its controls in place", async ({
-  page,
-  isMobile,
-}) => {
-  await page.setViewportSize(
-    isMobile ? { width: 390, height: 844 } : { width: 1440, height: 880 },
-  );
-  await page.goto("/catalog/rooms");
-  const campus = page.getByRole("button", { name: "未记录校区" });
-  await expect(campus).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-  const scroller = page.locator(
-    isMobile ? "html" : "[data-shell-scroll-container]",
-  );
-  const overflow = () =>
-    scroller.evaluate((el) => el.scrollHeight - el.clientHeight);
-  await expect.poll(overflow).toBe(0);
-  const bounds = () =>
-    campus.evaluate((el) => {
-      const { x, width } = el.getBoundingClientRect();
-      return { x, width };
-    });
-  const before = await bounds();
-  await campus.click();
-  await expect.poll(overflow).toBeGreaterThan(0);
-  expect(await bounds()).toEqual(before);
-  if (!isMobile) {
-    // The desktop document should not consume another scrollbar width.
-    expect(
-      await page.evaluate(
-        () => innerWidth - document.documentElement.offsetWidth,
-      ),
-    ).toBe(0);
-  }
-  await campus.click();
-  await expect.poll(overflow).toBe(0);
-  expect(await bounds()).toEqual(before);
-});
-
 test("expanding section details preserves the reading width", async ({
   page,
   isMobile,

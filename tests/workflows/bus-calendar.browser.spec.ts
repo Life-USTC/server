@@ -48,7 +48,7 @@ test("the last day of term does not extend into an unpublished winter break", as
   await page.getByRole("tab", { name: "Full timetable" }).click();
   const timetable = page.getByRole("table", { name: "Campus shuttle" });
   await expect(
-    page.getByRole("button", { name: /2027-01-15 · In term/ }),
+    page.getByRole("button", { name: /2027-01-15 · Weekday/ }),
   ).toBeVisible();
   await expect(timetable).toContainText("07:10");
   await page.getByRole("button", { name: "Next day", exact: true }).click();
@@ -86,14 +86,6 @@ test("a journey from a stop opening tomorrow survives a link, reload and a saved
   await page.getByRole("button", { name: "Next day", exact: true }).click();
   await expect(timetable).toContainText("07:20");
   await expect(timetable).not.toContainText("09:10");
-  const map = page.getByRole("main").getByRole("link", { name: "Transit map" });
-  await expect(map).toHaveAttribute("href", "/catalog/bus/map?view=timetable");
-  await expect(
-    page.getByRole("link", { name: "Stops on map" }),
-  ).toHaveAttribute(
-    "href",
-    "/campus/map?tab=bus&panel=schedule&from=9&to=1&date=2026-12-21",
-  );
   await page.reload();
   await expect(origin).toContainText("高新南门");
   await page.goto("/catalog/bus?from=1&to=9");
@@ -114,51 +106,55 @@ test("a journey from a stop opening tomorrow survives a link, reload and a saved
   await page.getByRole("tab", { name: "Full timetable", exact: true }).click();
   await page.getByRole("button", { name: "Next day", exact: true }).click();
   await expect(timetable).toContainText("07:20");
-  await expect(map).toHaveAttribute("href", "/catalog/bus/map?view=timetable");
   await page.clock.fastForward(4 * 60_000);
-  await expect(map).toHaveAttribute(
-    "href",
-    "/catalog/bus/map?from=9&to=1&view=timetable",
-  );
   await expect(origin).toContainText("高新南门");
   await expect(timetable).toContainText("07:20");
 });
 
-test("shuttle map returns to the full timetable and selected route", async ({
+test("the shuttle picker switches between a pair and all departures from one stop", async ({
   page,
 }) => {
+  await page.clock.setFixedTime(new Date("2026-12-24T06:00:00+08:00"));
+  await page.setViewportSize({ width: 390, height: 850 });
   await page.goto("/catalog/bus?from=2&to=1");
-  await page.getByRole("tab", { name: "Full timetable" }).click();
-  await page
-    .getByRole("main")
-    .getByRole("link", { name: "Transit map" })
-    .click();
-  const back = "/catalog/bus?from=2&to=1&view=timetable";
-  await expect(page.locator("[data-breadcrumbs] a").last()).toHaveAttribute(
-    "href",
-    back,
+  const main = page.getByRole("main");
+  const from = main.getByRole("button", { name: /^From\s/ });
+  const to = main.getByRole("button", { name: /^To\s/ });
+  await expect(from.locator("img")).toHaveAttribute(
+    "src",
+    "/atlas/sites/west.webp",
   );
-  await page.getByRole("link", { name: "Back to timetable" }).click();
-  await expect(page).toHaveURL(back);
+  await expect(to.locator("img")).toHaveAttribute(
+    "src",
+    "/atlas/sites/east.webp",
+  );
   await expect(
-    page.getByRole("tab", { name: "Full timetable" }),
-  ).toHaveAttribute("aria-selected", "true");
-});
-
-test("campus map and shuttle timetable share journey and service date", async ({
-  page,
-}) => {
-  await page.clock.setFixedTime(new Date("2026-08-05T06:00:00+08:00"));
-  await page.goto("/catalog/bus?from=1&to=2&view=timetable&date=2026-08-06");
-  await expect(page.getByRole("button", { name: /2026-08-06/ })).toBeVisible();
-  const stops = page.getByRole("link", { name: "Stops on map" });
-  await expect(stops).toHaveAttribute(
-    "href",
-    "/campus/map?tab=bus&panel=schedule&from=1&to=2&date=2026-08-06",
-  );
-  await page.getByRole("tab", { name: /Upcoming/ }).click();
-  await expect(stops).toHaveAttribute(
-    "href",
-    "/campus/map?tab=bus&panel=schedule&from=1&to=2&date=2026-08-05",
-  );
+    main.getByRole("link", {
+      name: /Transit map|Stops on map|school timetable/i,
+    }),
+  ).toHaveCount(0);
+  const live = main.getByRole("region", { name: "Next departure" });
+  await expect(live.locator("time")).toHaveText("~07:05");
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(to).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Reverse" })).toHaveCount(0);
+  await expect(live.locator("time")).toHaveText("07:00");
+  await expect(live.getByRole("rowheader")).toHaveText([
+    /高新/,
+    /东区/,
+    /南区/,
+  ]);
+  await main.getByRole("tab", { name: "Full timetable" }).click();
+  const timetable = main.getByRole("table", { name: "Campus shuttle" });
+  await expect(timetable).toContainText("07:00");
+  await expect(timetable).toContainText("07:35");
+  await from.click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "东区", exact: true })
+    .click();
+  await expect(from).toContainText("东区");
+  await page.setViewportSize({ width: 390, height: 850 });
+  await expect(to).toBeVisible();
+  await expect(to).not.toContainText("东区");
 });
