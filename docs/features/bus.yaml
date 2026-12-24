@@ -306,6 +306,17 @@ requirements:
     then:
     - The same route updates inactive, active and highlighted stroke and opacity values, then returns to the correct current active style.
     - Removing the active service and refreshing restores the inactive style and removes the active dash pattern.
+- id: bus.map-refresh-scope
+  category: behavior
+  rule: Reuse an unchanged map until the next scheduled vehicle change, Shanghai midnight or the
+    public timetable freshness limit, whichever comes first. Refresh just the map data.
+  acceptance:
+    given: A rider leaves the transit map open across scheduled changes.
+    when: The tab is visible, hidden and then visible again.
+    then:
+    - Moving vehicles update each minute. Upcoming trips appear an hour before departure.
+    - Hidden tabs suspend automatic requests and resume with one refresh if overdue.
+    - Manual refresh can run before the deadline. Concurrent refreshes share the same request.
 - id: bus.map-usable-height
   category: presentation
   rule: The transit-map canvas uses the viewport below the topbar and page padding, without reserving

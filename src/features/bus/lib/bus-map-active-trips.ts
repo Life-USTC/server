@@ -22,7 +22,9 @@ export function buildBusMapActiveTrips({
   nowMinutes: number;
   todayType: "weekday" | "saturday" | "sunday";
   trips: BusMapTripRecord[];
-}): BusMapActiveTrip[] {
+}) {
+  // The next service day always needs a fresh timetable.
+  let nextChange = 24 * 60;
   const activeTrips: BusMapActiveTrip[] = [];
 
   for (const trip of trips.filter((item) => item.dayType === todayType)) {
@@ -33,10 +35,12 @@ export function buildBusMapActiveTrips({
     if (firstTime == null || lastTime == null) continue;
 
     if (nowMinutes >= firstTime && nowMinutes <= lastTime) {
+      nextChange = nowMinutes + 1;
       activeTrips.push(
         buildEnRouteBusMapTrip({ nowMinutes, parsedTimes, stopTimes, trip }),
       );
     } else if (firstTime > nowMinutes && firstTime <= nowMinutes + 60) {
+      nextChange = Math.min(nextChange, firstTime);
       activeTrips.push({
         tripId: trip.id,
         routeId: trip.routeId,
@@ -47,10 +51,13 @@ export function buildBusMapActiveTrips({
         toStopOrder: null,
         segmentProgress: null,
       });
+    } else if (firstTime > nowMinutes + 60) {
+      // The vehicle first appears one hour before departure.
+      nextChange = Math.min(nextChange, firstTime - 60);
     }
   }
 
-  return activeTrips;
+  return { activeTrips, minutesUntilChange: nextChange - nowMinutes };
 }
 
 function buildEnRouteBusMapTrip({

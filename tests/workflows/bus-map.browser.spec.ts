@@ -127,3 +127,43 @@ test("a journey and the full transit map preserve campus directions", async ({
       );
   }
 });
+
+test("the map pauses background requests and resumes with one scoped refresh", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/catalog/bus/map");
+  const refresh = page.getByRole("button", { name: "Refresh", exact: true });
+  await expect(refresh).toBeVisible();
+
+  const requests: URL[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/catalog/bus/map/__data.json") requests.push(url);
+  });
+  const setHidden = (hidden: boolean) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        value,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+
+  await setHidden(true);
+  await page.clock.fastForward(10 * 60_000);
+  expect(requests).toHaveLength(0);
+  const resumed = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/catalog/bus/map/__data.json",
+  );
+  await setHidden(false);
+  expect((await resumed).ok()).toBe(true);
+  expect(requests).toHaveLength(1);
+  // SvelteKit uses a bit per route node. Only the leaf should rerun.
+  expect(requests[0].searchParams.get("x-sveltekit-invalidated")).toMatch(
+    /^0+1$/,
+  );
+  await refresh.click();
+  await expect.poll(() => requests.length).toBe(2);
+});
