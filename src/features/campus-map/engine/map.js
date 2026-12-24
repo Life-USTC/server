@@ -1412,7 +1412,7 @@ export class Viewer {
       style = this.db.style;
     c.save();
     c.translate(v.w / 2, v.h / 2);
-    c.scale(v.zoom, -v.zoom);
+    c.scale(v.zoom, -v.zoom * Math.cos(v.tilt));
     c.translate(-v.cx, -v.cy);
     this.paths ??= new WeakMap();
     const pathOf = (key, lines, closed) => {
