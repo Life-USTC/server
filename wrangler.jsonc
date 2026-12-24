@@ -51,6 +51,7 @@
     "run_worker_first": [
       "/*",
       "!/_app/*",
+      "!/atlas/*",
       "!/images/*",
       "!/static/*",
       "!/openapi.generated.json",
