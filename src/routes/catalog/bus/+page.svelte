@@ -53,21 +53,7 @@ $effect.pre(() => {
   <title>{data.copy.workspace.nav.bus.title} - Life@USTC</title>
 </svelte:head>
 
-<CollectionPage actionsClass="w-auto self-center" width="reading" title={data.copy.workspace.nav.bus.title}>
-  {#snippet actions()}
-    <Button href="/campus/map?tab=bus&panel=schedule" variant="outline">{data.locale==="zh-cn"?"地图看校车":"Shuttles on campus map"}</Button>
-    <Button
-      icon={MapIcon}
-      class="max-[22rem]:px-3 max-[22rem]:[&_svg]:hidden"
-      href={catalogLinkVisitHref(CAMPUS_MAP_LINK.slug)}
-      rel="noopener noreferrer"
-      target="_blank"
-      variant="outline"
-    >
-      {localizeCatalogLink(CAMPUS_MAP_LINK, data.locale).title}
-    </Button>
-  {/snippet}
-
+<CollectionPage width="reading" title={data.copy.workspace.nav.bus.title}>
   {#if preferences.value === "session-changed"}
     <Alert.Root variant="destructive" class="flex flex-wrap items-center gap-x-4 gap-y-2">
       <Alert.Description>{data.copy.bus.preferences.sessionChanged}</Alert.Description>
@@ -90,4 +76,7 @@ $effect.pre(() => {
       {viewer}
     />
   {/key}
+  <a class="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:underline" href={catalogLinkVisitHref(CAMPUS_MAP_LINK.slug)} rel="noopener noreferrer" target="_blank">
+    <MapIcon size={16} />{localizeCatalogLink(CAMPUS_MAP_LINK, data.locale).title}
+  </a>
 </CollectionPage>

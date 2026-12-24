@@ -27,14 +27,19 @@ test("section information sits beside the agenda on desktop and below it on mobi
   await expect(page.getByRole("link", { name: "课程档案" })).toHaveCount(0);
   await expect(page.locator("[data-local-navigation] a")).toHaveText([
     "概览",
+    /考试\s*1/,
     "课表",
     "作业",
-    "考试",
     "评论",
-    "更多资料",
+    "班级信息",
   ]);
   await expect(page.getByRole("navigation", { name: "教学班" })).toHaveCount(0);
-  await expect(agenda.locator(":scope > :first-child")).toHaveId("timeline");
+  await expect(agenda.locator(":scope > :first-child")).toHaveId("exams");
+  await expect(
+    page.locator('#schedule a[href="/campus/map?place=east.field"]'),
+  ).toContainText("东校区体育场");
+  await expect(page.locator("[data-detail-identity]#teachers")).toBeVisible();
+  await expect(info.locator('a[href^="/catalog/teachers/"]')).toHaveCount(0);
   const summary = info.locator("dl").filter({
     has: page.getByText("校区", { exact: true }),
   });
@@ -56,8 +61,8 @@ test("section information sits beside the agenda on desktop and below it on mobi
   await expect(info.getByText("总学时", { exact: true })).toBeHidden();
   await expect(sibling).toBeHidden();
   await expect(agenda.getByRole("heading", { level: 2 })).toHaveText([
-    "时间线",
     "考试安排",
+    "时间线",
     "班级作业",
     "上课安排",
   ]);
@@ -146,6 +151,12 @@ test("a section with only homework offers a calendar link for its dated work", a
       );
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
       await page.goto(`/catalog/sections/${jwId}`);
+      await expect(
+        page.locator('[data-local-navigation] a[href$="?panel=exams"]'),
+      ).toHaveText("考试");
+      await expect(page.locator("#arrangements > :first-child")).toHaveId(
+        "timeline",
+      );
       await page.getByRole("button", { name: "添加到日历" }).click();
       const dialog = page.getByRole("dialog");
       const url = `${baseURL}/api/catalog/sections/${jwId}/calendar.ics`;
@@ -575,7 +586,10 @@ test("timeline, exams, homework and schedule stay together when following sectio
   ).toBeVisible();
   await expect(agenda.getByText(/人数/)).toHaveCount(0);
   await expect(exams.getByRole("table")).toBeVisible();
-  await expect(exams.locator("#exam-3")).toBeVisible();
+  await expect(exams.locator("#exam-3 td").first()).toHaveText("期中考试");
+  await expect(
+    page.locator('[data-local-navigation] a[href$="?panel=exams"]'),
+  ).toHaveText(/考试\s*1/);
   const order = await page
     .locator("#timeline, #exams, #homework, #schedule")
     .evaluateAll((sections) =>
@@ -585,8 +599,8 @@ test("timeline, exams, homework and schedule stay together when following sectio
       }),
     );
   expect(order.map(({ id }) => id)).toEqual([
-    "timeline",
     "exams",
+    "timeline",
     "homework",
     "schedule",
   ]);
@@ -620,12 +634,13 @@ test("section views open directly and keep the course reachable", async ({
     ["homework", "作业", "homework"],
     ["exams", "考试", "exams"],
     ["comments", "评论", "comments"],
-    ["info", "更多资料", "section-info"],
+    ["info", "班级信息", "section-info"],
   ]) {
-    await nav.getByRole("link", { name: label, exact: true }).click();
+    const name = id === "exams" ? /^\s*考试\s*1\s*$/ : label;
+    await nav.getByRole("link", { name, exact: true }).click();
     await expect(page).toHaveURL(`${root}?panel=${id}`);
     await expect(page).toHaveTitle(new RegExp(`^${label} · `));
-    await expect(nav.locator("[aria-current=page]")).toHaveText(label);
+    await expect(nav.locator("[aria-current=page]")).toHaveText(name);
     await expect(page.locator(`#${target}`)).toBeVisible();
     await expect(page.locator("#timeline")).toHaveCount(0);
   }

@@ -1234,6 +1234,7 @@
     "serviceTimeZone": "北京时间",
     "tableStatusHeader": "状态",
     "switchVersionHint": "可以切换版本或打开“显示已发车班次”查看完整时刻表。",
+    "boardingMap": "乘车点",
     "transitMap": "线路图",
     "service": {
       "term": "学期中",
@@ -1677,8 +1678,6 @@
       "current": "本{weekday}",
       "next": "下{weekday}"
     },
-    "activeTimelineNote": "本周上课安排、待考考试与作业。已完成的作业保留至截止时间。",
-    "archivedTimelineNote": "往期学期 · 全部作业和考试",
     "emptyTimeline": "暂无时间线条目",
     "noHomeworkDeadline": "未设截止时间",
     "homeworkClosed": "已截止",

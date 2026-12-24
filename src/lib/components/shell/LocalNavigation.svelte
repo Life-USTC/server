@@ -36,6 +36,9 @@ function active(link: ShellLink) {
         aria-current={selected ? "page" : undefined} href={link.href} data-detail-page={link.detail?.tab}>
         {#if link.icon}<link.icon class="hidden size-4 sm:inline" aria-hidden="true" />{/if}
         {link.label}
+        {#if link.badge != null && link.badge > 0}
+          <span class="min-w-5 rounded-full bg-foreground/10 px-1.5 text-center text-xs leading-5 font-medium tabular-nums text-foreground" aria-label={link.badgeLabel}>{link.badge}</span>
+        {/if}
       </a>
     {/each}
   </nav>

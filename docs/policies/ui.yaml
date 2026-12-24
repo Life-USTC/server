@@ -11,17 +11,17 @@ requirements:
       homework.
     when: An anonymous browser opens each detail at 1280 pixels and measures each selected page within the content frame.
     then:
-    - The teaching section shows the timeline, exams, homework and class schedule in order. Course information and discussion sit to their right when space allows.
+    - The teaching section shows exams when present, followed by the timeline, homework and class schedule. Course information and discussion sit to their right when space allows.
     - Course and teacher detail keep their introductions, descriptions and comments in the main column.
 - id: ui.layout-principles-2
   category: presentation
   topic: layout-principles
-  rule: Course and teacher detail pages place structured secondary facts in More details. Sections include these facts in their introduction.
+  rule: Course and teacher introductions include available structured facts alongside the description. Sections group secondary facts in their information area.
   acceptance:
     given: Public course, section, and teacher details have structured overview facts.
-    when: An anonymous browser selects More details in the page navigation at 1280 pixels.
+    when: An anonymous browser opens the introduction at 390 and 1280 pixels.
     then:
-    - The More details panel displays structured secondary facts, and the entity identity remains visible.
+    - Visitors can read available facts without opening another tab. Missing fields do not create placeholder rows.
 - id: ui.layout-principles-3
   category: presentation
   topic: layout-principles
@@ -420,15 +420,15 @@ requirements:
       by: css
       value: '#arrangements > section[id]'
     items:
-    - timeline
     - exams
+    - timeline
     - homework
     - schedule
   acceptance:
     given: A teaching section has a timeline and tables for exams, homework and classes.
     when: The browser loads the detail at 1280 and 390 pixels and reads the agenda.
     then:
-    - The timeline follows the view navigation in the overview. The four content sections appear in the declared order on desktop and mobile.
+    - When exams exist, the exam link shows their count and the exam table precedes the timeline. Otherwise the timeline comes first.
   applies_to:
   - detail-two-column-stream
 - id: ui.detail-two-column-stream-3

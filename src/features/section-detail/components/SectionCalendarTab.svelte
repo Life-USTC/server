@@ -2,6 +2,7 @@
 import TeacherIcon from "@lucide/svelte/icons/user-round";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import Table from "#lib/components/ui/table/table.svelte";
+import PlaceLink from "@/features/campus-map/PlaceLink.svelte";
 import RoomMapPreview from "@/features/rooms/components/RoomMapPreview.svelte";
 import type { RoomMapCopy } from "@/features/rooms/lib/room-map-types";
 import { sectionLessonRows } from "@/features/section-detail/lib/section-calendar-display";
@@ -12,16 +13,19 @@ import type { SectionCalendarEvent } from "../lib/section-detail-calendar-events
 let {
   locale,
   sectionCalendarEvents,
+  teachers,
   roomMapCopy,
   sectionCopy,
 }: {
   locale: string;
   sectionCalendarEvents: SectionCalendarEvent[];
+  teachers: { id: string | number }[];
   roomMapCopy: RoomMapCopy;
   sectionCopy: SectionDetailCopy["sectionDetail"];
 } = $props();
 
 const rows = $derived(sectionLessonRows(sectionCalendarEvents));
+const sectionTeachers = $derived(new Set(teachers.map(({ id }) => id)));
 </script>
 
 {#if rows.length}
@@ -47,11 +51,13 @@ const rows = $derived(sectionLessonRows(sectionCalendarEvents));
                 <span class="invisible col-start-1 row-start-1 hidden sm:block" aria-hidden="true">{formatMessage(sectionCopy.lectureNumber, { num: String(rows.length) })}</span>
                 <span class="col-start-1 row-start-1">{formatMessage(sectionCopy.lectureNumber, { num: String(index + 1) })}</span>
               </span>
+              {#if row.event.teachers.length && (row.event.teachers.length !== sectionTeachers.size || row.event.teachers.some(({ id }) => !sectionTeachers.has(id)))}
               <div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
                 {#each row.event.teachers as teacher (teacher.id)}
                   <a class="min-h-6 min-w-6 leading-6 text-muted-foreground" class:whitespace-nowrap={teacher.name.length <= 4} href={`/catalog/teachers/${teacher.id}`}><TeacherIcon aria-hidden="true" class="me-1 inline size-4 shrink-0 align-[-0.125em]" />{teacher.name}</a>
                 {/each}
               </div>
+              {/if}
             </div>
           </td>
           {#if row.timeSpan}
@@ -66,6 +72,8 @@ const rows = $derived(sectionLessonRows(sectionCalendarEvents));
               {#each row.event.roomCodes as room (room)}
                 <RoomMapPreview tableCell {locale} code={room} label={row.event.roomCodes.length === 1 ? row.event.location : room} copy={roomMapCopy} />
               {/each}
+            {:else if row.event.place}
+              <PlaceLink target={row.event.place} label={row.event.location} />
             {:else}
               {row.event.location}
             {/if}

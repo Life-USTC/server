@@ -94,8 +94,11 @@ function retry() {
 </script>
 
 <div class="grid min-w-0 grid-cols-1 gap-3">
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <h2 class="section-heading min-w-0 wrap-anywhere">{heading}</h2>
+  <div class={["flex flex-wrap items-center justify-between gap-3", targetType !== "section" && "order-last"]}>
+    <h2 class={targetType === "section" ? "section-heading min-w-0 wrap-anywhere" : "sr-only"}>{heading}</h2>
+    {#if targetType !== "section" && !editing && !failed && !payload.description.content && !payload.description.lastEditedAt}
+      <span class="text-sm text-muted-foreground">{copy.emptyTitle}</span>
+    {/if}
     {#if loading}
       <Skeleton class="h-9 w-24" />
     {:else if canEdit && !editing}
@@ -135,7 +138,7 @@ function retry() {
     />
   {:else if payload.description.content || payload.description.lastEditedAt}
     <DescriptionReadPanel {copy} description={payload.description} {formatDate} />
-  {:else if readFailure !== "saved"}
+  {:else if targetType === "section" && readFailure !== "saved"}
     <CollectionEmpty variant="quiet" description={`${copy.emptyTitle} · ${copy.empty}`} />
   {/if}
 </div>

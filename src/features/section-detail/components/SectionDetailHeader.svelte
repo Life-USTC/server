@@ -4,10 +4,11 @@ import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { modelIcons } from "#lib/model-icons.js";
 import {
-  type CatalogNamed,
   catalogLocalizedDisplayName,
+  catalogPrimaryName,
 } from "@/features/catalog/lib/catalog-list-display";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
+import type { SectionDetailTeacher } from "@/features/section-detail/lib/section-detail-controller-types";
 import type { SectionSubscriptionCopy } from "@/features/section-detail/server/section-detail-page-copy";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { page } from "$app/state";
@@ -31,7 +32,7 @@ type SectionHeaderSection = {
   otherCourseSectionCount: number;
   jwId: string | number;
   code: string;
-  teachers?: (CatalogNamed & { id: string | number })[];
+  teachers: SectionDetailTeacher[];
   semester?: { nameCn?: string | null } | null;
   retiredAt?: string | Date | null;
 };
@@ -79,16 +80,20 @@ const TeacherIcon = modelIcons.teacher;
   density="detail"
 >
   {#snippet belowTitle()}
-    <div data-detail-identity class="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm leading-6 text-muted-foreground">
+    <div id={section.teachers.length <= 3 ? "teachers" : undefined} data-detail-identity class="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm leading-6 text-muted-foreground">
       {#if section.semester?.nameCn}<span>{formatSemesterName(locale, section.semester.nameCn)}</span>{/if}
-      {#if (section.teachers?.length ?? 0) > 3}
+      {#if section.teachers.length > 3}
         <a class="inline-flex min-h-6 items-baseline gap-1 underline-offset-4 hover:underline" href={`/catalog/sections/${section.jwId}#teachers`}>
           <TeacherIcon aria-hidden="true" class="size-4 shrink-0 self-center" />
-          <span class="whitespace-nowrap">{`${sectionCopy.teachers} (${section.teachers?.length})`}</span>
+          <span class="whitespace-nowrap">{`${sectionCopy.teachers} (${section.teachers.length})`}</span>
         </a>
       {:else}
-        {#each section.teachers ?? [] as teacher (teacher.id)}
-          <a class="inline-flex min-h-6 min-w-6 items-baseline gap-1 text-primary-text underline underline-offset-4" href={`/catalog/teachers/${teacher.id}`}><TeacherIcon aria-hidden="true" class="size-4 shrink-0 self-center" /><span class="[overflow-wrap:anywhere]">{catalogLocalizedDisplayName(teacher, locale)}</span></a>
+        {#each section.teachers as teacher (teacher.id)}
+          {@const details = [catalogPrimaryName(teacher.teacherTitle), catalogPrimaryName(teacher.department)].filter(Boolean).join(" · ")}
+          <span class="inline-flex min-w-0 flex-wrap items-baseline gap-x-1.5 [overflow-wrap:anywhere]">
+            <a class="inline-flex min-h-6 min-w-6 items-baseline gap-1 text-primary-text underline underline-offset-4" href={`/catalog/teachers/${teacher.id}`}><TeacherIcon aria-hidden="true" class="size-4 shrink-0 self-center" /><span class="[overflow-wrap:anywhere]">{catalogLocalizedDisplayName(teacher, locale)}</span></a>
+            {#if details}<span class="text-xs">{details}</span>{/if}
+          </span>
         {/each}
       {/if}
       <a class="inline-flex min-h-6 items-baseline text-primary-text underline underline-offset-4" href={`/catalog/courses/${section.course.jwId}`}>{shellCopy().shell.detailNavigation.relatedCourse}</a>

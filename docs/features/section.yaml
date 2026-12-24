@@ -130,18 +130,18 @@ requirements:
     - The header links to the course and, where available, other offerings. The overview retains all four agenda headings. Selecting a focused view shows only its content.
 - id: section.introduction-information-order
   category: presentation
-  rule: The timeline, exams, homework and class schedule form one continuous column. A right sidebar contains official materials, section information, community introduction and discussion. On narrow screens these follow the schedule.
+  rule: The agenda prioritizes exams when available, followed by the timeline, homework and class schedule. A right sidebar contains official materials, section information, community introduction and discussion. On narrow screens these follow the schedule.
   acceptance:
     given: A section has official materials, classes, future and elapsed deadlines, and different total and actual contact hours.
     when: A visitor opens the introduction at desktop and mobile widths.
     then:
     - The subscription action aligns to the right.
-    - Visitors can scroll from the timeline through all three tables without switching views. Following any of the four anchors leaves all four sections on the page.
-    - The timeline shows the current Sunday through Saturday, unfinished exams and outstanding assignments. A completed assignment stays visible until its deadline. Archived semesters show all exams and assignments without past classes.
+    - With exams, the Exams link immediately follows Overview and counts all rows in the exam table, including undated exams. The table precedes the timeline. With no exams, the timeline comes first and the exam link has no badge. Following any of the four anchors leaves all four sections on the page.
+    - The timeline aligns date and event side by side when space permits and stacks them on narrow screens. It shows the current Sunday through Saturday, unfinished exams and outstanding assignments. A completed assignment stays visible until its deadline. Archived semesters show all exams and assignments without past classes.
     - Exams use the same campus completion time as the workspace, including overnight, partially timed and undated exams. Classes keep their number from the full schedule.
     - The agenda keeps its order when the main navigation expands or collapses. The information sidebar aligns with the top of the agenda when there is room for both. Equal official and section facts are displayed once, and total and actual hours remain distinguishable.
     - At 320 pixels with 200% text, long sign-in and calendar labels wrap without widening the reading column. Homework navigation leaves its heading and actions below the topbar.
-    - Textbooks and references follow the official introduction with an inline ISBN when available. Section Information lists teachers, administrative classes, key facts, more details and other sections in that order. Empty disclosures are omitted.
+    - Textbooks and references follow the official introduction with an inline ISBN when available. For up to three teachers, only the header lists their names and credentials. Larger groups have a header link to the full list in Section Information. Lessons show teachers only when different from the section roster. Administrative classes, key facts, more details and other sections follow in order. Empty disclosures are omitted.
     - Campus, credits, assessment, grading scheme and enrollment/capacity appear once, directly above More section information. The label and value columns align with the expanded rows. Available facts stay visible even when there are no additional details.
     - More details and other sections start collapsed. Each opens independently, including before scripts load. Account data preserves the open disclosures, focus and reading position in both the page and the desktop detail pane. Later updates respect a reader who has scrolled away. Another section opens with its own details collapsed.
 - id: section.detail-canonical-url

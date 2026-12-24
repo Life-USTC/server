@@ -51,7 +51,10 @@ async function loadCourseDetailPageData({
   url,
 }: CourseDetailPageInput) {
   const segment = url.pathname.split("/")[4];
-  const detailSection = isCatalogDetailTab(segment) ? segment : "introduction";
+  const detailSection =
+    segment !== "overview" && isCatalogDetailTab(segment)
+      ? segment
+      : "introduction";
   const tabQueryRedirect = resolveCatalogDetailTabQueryRedirect(
     request,
     "courses",
@@ -178,7 +181,10 @@ async function loadTeacherDetailPageData({
   url,
 }: TeacherDetailPageInput) {
   const segment = url.pathname.split("/")[4];
-  const detailSection = isCatalogDetailTab(segment) ? segment : "introduction";
+  const detailSection =
+    segment !== "overview" && isCatalogDetailTab(segment)
+      ? segment
+      : "introduction";
   const tabQueryRedirect = resolveCatalogDetailTabQueryRedirect(
     request,
     "teachers",

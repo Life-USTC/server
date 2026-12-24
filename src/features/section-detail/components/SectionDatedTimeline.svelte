@@ -34,19 +34,19 @@ const groups = $derived.by(() => {
 });
 </script>
 
-<div class="grid gap-4">
+<div class="grid gap-2 divide-y">
   {#each groups.dated as [date, day] (date)}
-    <div>
-      <h3 class="text-sm font-medium">
+    <div class="grid min-w-0 gap-x-4 pt-2 first:pt-0 @min-[32rem]/calendar:grid-cols-[10rem_minmax(0,1fr)]">
+      <h3 class="text-sm font-medium leading-5 @min-[32rem]/calendar:pt-2">
         <AgendaDate {date} {today} {locale} {weekLabels} />
       </h3>
-      <DayTimeline items={day} {locale} {itemContent} emptyLabel="" />
+      <DayTimeline compact items={day} {locale} {itemContent} emptyLabel="" />
     </div>
   {/each}
   {#if groups.undated.length}
-    <div>
-      <h3 class="text-sm font-medium">{undatedLabel}</h3>
-      <DayTimeline items={groups.undated} {locale} {itemContent} emptyLabel="" showMissingTime={false} />
+    <div class="grid min-w-0 gap-x-4 pt-2 first:pt-0 @min-[32rem]/calendar:grid-cols-[10rem_minmax(0,1fr)]">
+      <h3 class="text-sm font-medium leading-5 @min-[32rem]/calendar:pt-2">{undatedLabel}</h3>
+      <DayTimeline compact items={groups.undated} {locale} {itemContent} emptyLabel="" showMissingTime={false} />
     </div>
   {/if}
 </div>

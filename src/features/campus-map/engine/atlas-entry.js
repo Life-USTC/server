@@ -1215,7 +1215,6 @@ export function mountMap(db, history, signal) {
     setPlace,
     toast,
     links,
-    base,
     source,
     badge,
     note,

@@ -88,6 +88,12 @@ test("a journey from a stop opening tomorrow survives a link, reload and a saved
   await expect(timetable).not.toContainText("09:10");
   const map = page.getByRole("main").getByRole("link", { name: "Transit map" });
   await expect(map).toHaveAttribute("href", "/catalog/bus/map?view=timetable");
+  await expect(
+    page.getByRole("link", { name: "Stops on map" }),
+  ).toHaveAttribute(
+    "href",
+    "/campus/map?tab=bus&panel=schedule&from=9&to=1&date=2026-12-21",
+  );
   await page.reload();
   await expect(origin).toContainText("高新南门");
   await page.goto("/catalog/bus?from=1&to=9");
@@ -137,4 +143,22 @@ test("shuttle map returns to the full timetable and selected route", async ({
   await expect(
     page.getByRole("tab", { name: "Full timetable" }),
   ).toHaveAttribute("aria-selected", "true");
+});
+
+test("campus map and shuttle timetable share journey and service date", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-08-05T06:00:00+08:00"));
+  await page.goto("/catalog/bus?from=1&to=2&view=timetable&date=2026-08-06");
+  await expect(page.getByRole("button", { name: /2026-08-06/ })).toBeVisible();
+  const stops = page.getByRole("link", { name: "Stops on map" });
+  await expect(stops).toHaveAttribute(
+    "href",
+    "/campus/map?tab=bus&panel=schedule&from=1&to=2&date=2026-08-06",
+  );
+  await page.getByRole("tab", { name: /Upcoming/ }).click();
+  await expect(stops).toHaveAttribute(
+    "href",
+    "/campus/map?tab=bus&panel=schedule&from=1&to=2&date=2026-08-05",
+  );
 });

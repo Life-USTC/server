@@ -29,7 +29,6 @@ const tabLabel = $derived(shellCopy().shell.detailNavigation[tab]);
 <CatalogDetailHead title={`${tabLabel} · ${header.documentTitle}`} structuredDataJson={header.structuredDataJson} />
 
 <CollectionPage
-  eyebrow={header.eyebrow}
   layout="detail"
   density="detail"
   title={header.title}

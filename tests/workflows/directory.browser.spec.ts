@@ -428,3 +428,24 @@ test("a teacher search typed while scripts load replaces the previous filter", a
     main.getByRole("link", { name: /Wang Wei \(王伟\)$/ }),
   ).toHaveAttribute("href", "/catalog/teachers/2");
 });
+
+test("course and teacher introductions include facts without a separate overview tab", async ({
+  page,
+}) => {
+  for (const root of ["/catalog/courses/9901002", "/catalog/teachers/1"]) {
+    for (const path of [root, `${root}/overview`]) {
+      await page.goto(path);
+      const tabs = page.locator("[data-local-navigation] [data-detail-page]");
+      await expect(tabs).toHaveCount(3);
+      await expect(tabs.first()).toHaveAttribute("aria-current", "page");
+      await expect(tabs.first()).toHaveAttribute(
+        "data-detail-page",
+        "introduction",
+      );
+      await expect(
+        page.locator("#introduction [data-detail-identity] dd").first(),
+      ).toBeVisible();
+      await expect(page.locator("#introduction dd:empty")).toHaveCount(0);
+    }
+  }
+});

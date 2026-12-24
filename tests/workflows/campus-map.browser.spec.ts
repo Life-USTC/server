@@ -52,8 +52,16 @@ test("map uses the campus directory and keeps classroom state in history", async
   ]);
 });
 test("a dated shuttle and a metro station open directly", async ({ page }) => {
-  await page.goto("/campus/map?from=1&to=6&date=2026-12-23&time=10:51");
+  await page.goto(
+    "/campus/map?tab=bus&panel=schedule&from=1&to=6&date=2026-12-23&time=10:51",
+  );
   await expect(page.locator("#atlas")).toContainText("先研院");
+  await expect(
+    page.locator('a[href*="/catalog/bus?"]').first(),
+  ).toHaveAttribute(
+    "href",
+    /\/catalog\/bus\?from=1&to=6&view=timetable&date=2026-12-23$/,
+  );
   await page.goto("/campus/map?tab=network&station=南七里&line=6号线");
   await expect(page.locator("#atlas")).toContainText("南七里");
 });

@@ -30,6 +30,7 @@ let {
   emptyLabel,
   itemContent,
   annotation,
+  compact = false,
   showMissingTime = true,
 }: {
   items: Item[];
@@ -37,12 +38,13 @@ let {
   emptyLabel: string;
   itemContent?: Snippet<[Item]>;
   annotation?: Snippet<[Item]>;
+  compact?: boolean;
   showMissingTime?: boolean;
 } = $props();
 </script>
 
 {#if items.length}
-  <ol class="timeline" data-agenda-view="timeline">
+  <ol class="timeline" class:compact data-agenda-view="timeline">
     {#each items as item (item.key)}
       {@const [start, end] = item.meta.split(/\s*[–-]\s*/)}
       <li>
@@ -76,7 +78,12 @@ let {
 {/if}
 
 <style>
-  .row { position: relative; display: grid; grid-template-columns: 4.4rem minmax(0,1fr); gap: 1rem; padding-block: .75rem; }
+  .timeline { --row-inset: .75rem; --marker: calc(var(--row-inset) + .625rem); }
+  .timeline.compact { --row-inset: .5rem; }
+  .row { position: relative; display: grid; grid-template-columns: 4.4rem minmax(0,1fr); gap: 1rem; padding-block: var(--row-inset); }
+  .compact .row:has(.when:empty) { grid-template-columns: minmax(0,1fr); padding-inline-start: 1rem; }
+  .compact .when:empty { display: none; }
+  .compact .row:has(.when:empty)::before, .compact .row:has(.when:empty)::after { left: .2rem; }
   .when, .subject { display: flex; flex-direction: column; align-items: flex-start; }
   .when { font-size: .8125rem; line-height: 1.25rem; font-weight: 500; }
   .subject { gap: .25rem; overflow-wrap: anywhere; }
@@ -85,10 +92,10 @@ let {
   .place :global(svg) { flex: none; width: 1rem; height: .875rem; margin-top: .1875rem; }
   .row::before, .row::after { content: ""; position: absolute; left: 4.4rem; }
   .row::before { top: 0; bottom: 0; border-left: 1px solid var(--border); }
-  li:first-child .row::before { top: 1.375rem; }
-  li:last-child .row::before { bottom: auto; height: 1.375rem; }
+  li:first-child .row::before { top: var(--marker); }
+  li:last-child .row::before { bottom: auto; height: var(--marker); }
   li:only-child .row::before { display: none; }
-  .row::after { top: 1.375rem; width: .4375rem; height: .4375rem; border-radius: 50%; background: var(--event-color); transform: translate(-40%,-50%); }
+  .row::after { top: var(--marker); width: .4375rem; height: .4375rem; border-radius: 50%; background: var(--event-color); transform: translate(-40%,-50%); }
 
   @container calendar (width < 14rem) {
     .row { grid-template-columns: minmax(0, 1fr); gap: .125rem; padding-inline-start: .85rem; }

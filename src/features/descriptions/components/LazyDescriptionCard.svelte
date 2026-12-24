@@ -35,7 +35,7 @@ onMount(() => {
     <Card {...props} session={$shellViewer} retryViewer={shellViewer.retry} />
   {/key}
 {:else}
-  <h2 class="mb-3 section-heading">{props.heading}</h2>
+  <h2 class={props.targetType === "section" ? "mb-3 section-heading" : "sr-only"}>{props.heading}</h2>
   {#if props.initialData.description.renderedHtml}
     <RenderedMarkdown html={props.initialData.description.renderedHtml} />
   {/if}

@@ -2,6 +2,7 @@
 import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
 import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
 import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
+import MapPinIcon from "@lucide/svelte/icons/map-pin";
 import RouteIcon from "@lucide/svelte/icons/route";
 import StarIcon from "@lucide/svelte/icons/star";
 import { onMount, tick } from "svelte";
@@ -47,6 +48,7 @@ import {
   removeLocalStorageItem,
   setLocalStorageItem,
 } from "@/lib/browser/local-storage";
+import { parseCampusDateKey } from "@/lib/time/campus-date";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { replaceState } from "$app/navigation";
 import { page } from "$app/state";
@@ -139,7 +141,10 @@ let applied = $state.raw<BusSelection>();
 let draft = $state.raw<BusSelection>();
 const referenceTime = $derived(now ?? new Date(baseBus?.fetchedAt ?? 0));
 const today = $derived(shanghaiDayjs(referenceTime).format("YYYY-MM-DD"));
-let pickedDate = $state<string>();
+let pickedDate = $derived.by(() => {
+  const date = page.url.searchParams.get("date");
+  return date && parseCampusDateKey(date) ? date : undefined;
+});
 const serviceDate = $derived(timetableOpen ? (pickedDate ?? today) : today);
 const currentSchedule = $derived(serviceDate === today);
 const dayType = $derived(
@@ -487,6 +492,11 @@ function clearFilters() {
                   <StarIcon class={isDefault ? "fill-current text-primary-text" : ""} />
                 </Button>
               {/if}
+            {/if}
+            {#if knownJourney}
+              <Button icon={MapPinIcon} href={`/campus/map?tab=bus&panel=schedule&from=${originCampusId}&to=${destinationCampusId}&date=${serviceDate}`} variant="ghost" class="min-h-11 px-1 md:px-2">
+                {busCopy.boardingMap}
+              </Button>
             {/if}
             <Button icon={RouteIcon} href={busViewHref(canUseCurrentJourney ? { from: originCampusId, to: destinationCampusId } : null, timetableOpen, true)} class="min-h-11 min-w-11 px-1 md:min-h-11 md:px-2" variant="ghost" title={busCopy.transitMap}>
               <span>{busCopy.transitMap}</span>

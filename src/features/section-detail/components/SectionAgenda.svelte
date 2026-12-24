@@ -3,6 +3,7 @@ import { onMount } from "svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
+import PlaceLink from "@/features/campus-map/PlaceLink.svelte";
 import HomeworkPersonalStatus from "@/features/homeworks/components/HomeworkPersonalStatus.svelte";
 import {
   formatHomeworkDueRelativeTime,
@@ -60,7 +61,6 @@ onMount(() => {
 });
 </script>
 
-<p class="record-meta">{agenda.historical ? sectionCopy.archivedTimelineNote : sectionCopy.activeTimelineNote}</p>
 {#if agenda.items.length}
   <SectionDatedTimeline weekLabels={sectionCopy.timelineWeekLabels} items={agenda.items} {locale} undatedLabel={sectionCopy.dateTBD} today={agenda.today}>
     {#snippet itemContent(item)}
@@ -112,6 +112,8 @@ onMount(() => {
             {#each item.event.roomCodes as room (room)}
               <RoomMapPreview {locale} code={room} copy={roomMapCopy} showTriggerIcon={item.kind !== "class"} label={item.kind === "class" && item.event.roomCodes.length === 1 ? location || room : undefined} />
             {/each}
+          {:else if item.event.kind === "class" && item.event.place}
+            <PlaceLink target={item.event.place} label={location} />
           {:else}
             {#if location}<span>{location}</span>{/if}
           {/if}
