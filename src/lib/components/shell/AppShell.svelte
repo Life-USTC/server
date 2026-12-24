@@ -28,6 +28,7 @@ import RouteLoadingBar from "#lib/components/shell/RouteLoadingBar.svelte";
 import * as Sidebar from "#lib/components/ui/sidebar/index.js";
 import { setClientLocale } from "#lib/locale/client-locale.js";
 import { provideWebAnalytics } from "#lib/metrics/google-analytics.js";
+import { trackForegroundVisit } from "#lib/metrics/web-visit.js";
 import type {
   LayoutCopy,
   LayoutUserSummary,
@@ -133,7 +134,8 @@ let viewerLoading = $state(
 );
 let viewerUser = $state.raw(untrack(() => data.user));
 let viewerOwnerId = $derived(viewerUser?.id);
-let viewerFailed = $state(false);
+let viewerReadFailed = $state(false);
+let viewerFailed = $derived(viewerReadFailed && !viewerUser);
 const shellViewer = writable<ShellViewerState>(
   untrack(() => ({
     viewer: viewerUser,
@@ -153,6 +155,25 @@ let shellBootstrapGeneration = 0;
 let lastShellRead = 0;
 let shellMounted = false;
 let shellResolved = $state(false);
+
+// Shared HTML has no viewer. Read the shell only when the interval ends so
+// resolving the viewer or navigating between eligible pages keeps one timer.
+const visitEligible = $derived(
+  routePage.status === 200 &&
+    /^\/(?:$|(?:campus|catalog|community|news|search|workspace)(?:\/|$))/.test(
+      routePage.route.id ?? "",
+    ) &&
+    !routePage.url.searchParams.has("code") &&
+    !routePage.url.searchParams.has("state"),
+);
+$effect(() => {
+  if (!visitEligible) return;
+  return trackForegroundVisit(() => {
+    if (viewerLoading || viewerReadFailed || shellBootstrapAbortController)
+      return "unknown";
+    return viewerUser ? "authenticated" : "anonymous";
+  });
+});
 
 let footerLinks = $derived(buildFooterLinks(data.copy.footer));
 
@@ -285,7 +306,7 @@ async function resolveClientShell(
     shellResolved =
       !bootstrap.viewer || bootstrap.navigation?.userId === bootstrap.viewer.id;
     viewerLoading = false;
-    viewerFailed = false;
+    viewerReadFailed = false;
     if (
       shouldRedirectIncompleteProfileToWelcome({
         pathname: routePage.url.pathname,
@@ -303,7 +324,7 @@ async function resolveClientShell(
     if (controller.signal.aborted || generation !== shellBootstrapGeneration) {
       return;
     }
-    viewerFailed = !viewerUser;
+    viewerReadFailed = true;
     viewerLoading = false;
     if (!viewerUser) workspaceNavigation = null;
   } finally {
@@ -378,7 +399,7 @@ $effect.pre(() => {
     }
     viewerUser = data.user;
     viewerLoading = false;
-    viewerFailed = false;
+    viewerReadFailed = false;
   }
 });
 $effect.pre(() => {

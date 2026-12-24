@@ -250,10 +250,18 @@ requirements:
       dates in the selection exactly that many days later. Use only comparable, covered pairs.
       Divide matrix intersections by the active starting cohort. Leave cross-month pairs and
       missing denominators without a percentage. No continuous streak is required.
-    - Web reports only seconds from 1 to 7200, omits credentials and referrers, respects Do Not
-      Track and Global Privacy Control, and excludes authentication and authorization screens.
-      Navigation among eligible pages continues the interval. Use completed reports within the
-      selection for weighted mean, median, P90 and visit count. Show raw sample size separately.
+    - Compare anonymous, signed-in and unknown event volumes. Session and verified OAuth
+      calls count as signed in. Use the server's execution context for page requests, which
+      can be anonymous for a shared page even when the reader is signed in. Include unknown
+      events in the total for each measure. Never infer unique anonymous visitors.
+    - Web reports 1 to 7200 seconds and the displayed sign-in state when the interval ends.
+      Treat an unresolved or failed viewer and a missing state from older clients as unknown.
+      Reject other state values. Never use this client hint to authenticate, count active accounts
+      or link intervals. Omit credentials, identifiers and referrers, respect Do Not Track and
+      Global Privacy Control, and exclude authentication and authorization screens.
+    - Navigation among eligible pages and viewer resolution continue the same interval. Use
+      completed reports within the selection for weighted mean, median, P90 and visit count.
+      Show raw sample size separately and leave unobserved groups empty.
     - Weight lifecycle counts, feature calls and changed favorite quantities by sample interval.
       Count committed additions and removals of courses, sections, teachers, publications, rooms,
       directly saved events and organizers once per changed relation. Retries without a change,
