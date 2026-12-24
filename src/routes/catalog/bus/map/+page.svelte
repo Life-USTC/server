@@ -3,7 +3,7 @@ import { onMount } from "svelte";
 import BusMapContent from "@/features/bus/components/BusMapContent.svelte";
 import { REFRESH_MS } from "@/features/bus/components/bus-transit-map-layout";
 import {
-  busJourneyHref,
+  busViewHref,
   readBusJourney,
 } from "@/features/bus/lib/bus-journey-url";
 import { invalidateAll } from "$app/navigation";
@@ -42,7 +42,7 @@ onMount(() => {
 <svelte:head><title>{data.copy.metadata.busMap} - Life@USTC</title></svelte:head>
 
 <BusMapContent
-  backHref={journey ? busJourneyHref(journey.from, journey.to) : "/catalog/bus"}
+  backHref={busViewHref(journey, page.url.searchParams.get("view") === "timetable")}
   {copy}
   dayTypeLabels={data.copy.busDayType}
   network={data.data}

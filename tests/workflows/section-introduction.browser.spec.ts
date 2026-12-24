@@ -25,9 +25,14 @@ test("section information sits beside the agenda on desktop and below it on mobi
     info.getByRole("heading", { name: "班级信息", level: 2 }),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "课程档案" })).toHaveCount(0);
-  await expect(
-    page.locator("[data-local-navigation], [data-detail-page]"),
-  ).toHaveCount(0);
+  await expect(page.locator("[data-local-navigation] a")).toHaveText([
+    "概览",
+    "课表",
+    "作业",
+    "考试",
+    "评论",
+    "更多资料",
+  ]);
   await expect(page.getByRole("navigation", { name: "教学班" })).toHaveCount(0);
   await expect(agenda.locator(":scope > :first-child")).toHaveId("timeline");
   const summary = info.locator("dl").filter({
@@ -267,7 +272,9 @@ test("section facts opened before hydration stay open only for this section", as
   try {
     await page.goto("/catalog/sections/9902001", { waitUntil: "commit" });
     await expect(page.locator("#arrangements > section")).toHaveCount(4);
-    await expect(page.locator("[data-local-navigation]")).toHaveCount(0);
+    await expect(
+      page.locator("[data-local-navigation] [aria-current=page]"),
+    ).toHaveAttribute("href", "/catalog/sections/9902001");
     await expect(page.locator("#exams table")).toBeVisible();
     await expect(page.locator("#schedule table")).toBeVisible();
     await expect(more).toBeVisible();
@@ -342,7 +349,7 @@ test("other sections stay open through startup and support keyboard navigation",
   await expect(page.locator("#other-sections")).toHaveJSProperty("open", false);
 });
 
-test("direct and legacy links reach the matching content without a section index", async ({
+test("direct and legacy links reach the matching content in the complete overview", async ({
   page,
 }) => {
   const path = "/catalog/sections/9902001";
@@ -360,7 +367,9 @@ test("direct and legacy links reach the matching content without a section index
       page.locator("[data-detail-scroll-container]"),
     ).toHaveAttribute("aria-busy", "false");
     await expect(page.locator(`#${target} h2`)).toBeInViewport();
-    await expect(page.locator("[data-local-navigation]")).toHaveCount(0);
+    await expect(
+      page.locator("[data-local-navigation] [aria-current=page]"),
+    ).toHaveAttribute("href", "/catalog/sections/9902001");
     await expect(page.locator("#timeline time").first()).toBeVisible();
     await expect(page.locator("#arrangements table")).toHaveCount(3);
   }
@@ -595,4 +604,35 @@ test("timeline, exams, homework and schedule stay together when following sectio
   await expect(report).toBeVisible();
   await expect(homeworks).toBeVisible();
   await expect(schedule).toBeVisible();
+});
+
+test("section views open directly and keep the course reachable", async ({
+  page,
+}) => {
+  const root = "/catalog/sections/9902001";
+  await page.goto(root);
+  const nav = page.locator("[data-local-navigation]");
+  await expect(
+    page.getByRole("link", { name: "查看所属课程" }),
+  ).toHaveAttribute("href", /^\/catalog\/courses\/\d+$/);
+  for (const [id, label, target] of [
+    ["schedule", "课表", "schedule"],
+    ["homework", "作业", "homework"],
+    ["exams", "考试", "exams"],
+    ["comments", "评论", "comments"],
+    ["info", "更多资料", "section-info"],
+  ]) {
+    await nav.getByRole("link", { name: label, exact: true }).click();
+    await expect(page).toHaveURL(`${root}?panel=${id}`);
+    await expect(page).toHaveTitle(new RegExp(`^${label} · `));
+    await expect(nav.locator("[aria-current=page]")).toHaveText(label);
+    await expect(page.locator(`#${target}`)).toBeVisible();
+    await expect(page.locator("#timeline")).toHaveCount(0);
+  }
+  await page.reload();
+  await expect(page.locator("#section-info")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("#comments")).toBeVisible();
+  await nav.getByRole("link", { name: "概览" }).click();
+  await expect(page.locator("#arrangements > section")).toHaveCount(4);
 });

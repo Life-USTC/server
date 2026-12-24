@@ -1,5 +1,6 @@
 <script lang="ts">
 import PageHeader from "#lib/components/PageHeader.svelte";
+import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { modelIcons } from "#lib/model-icons.js";
 import {
@@ -15,6 +16,7 @@ import SectionDetailPrimaryActions from "./SectionDetailPrimaryActions.svelte";
 type SectionHeaderCopy = {
   subscriptions: SectionSubscriptionCopy;
   teachers: string;
+  otherSections: string;
   addToCalendar: string;
   historicalSectionDescription: string;
   historicalSectionLabel: string;
@@ -25,6 +27,8 @@ type SectionHeaderCopy = {
 };
 
 type SectionHeaderSection = {
+  course: { jwId: number | string };
+  otherCourseSectionCount: number;
   jwId: string | number;
   code: string;
   teachers?: (CatalogNamed & { id: string | number })[];
@@ -62,6 +66,7 @@ let {
 } = $props();
 const locale = $derived(page.data.locale === "en-us" ? "en-us" : "zh-cn");
 const hasCourseName = $derived(courseName !== section.code);
+const shellCopy = getShellCopy();
 const TeacherIcon = modelIcons.teacher;
 </script>
 
@@ -85,6 +90,10 @@ const TeacherIcon = modelIcons.teacher;
         {#each section.teachers ?? [] as teacher (teacher.id)}
           <a class="inline-flex min-h-6 min-w-6 items-baseline gap-1 text-primary-text underline underline-offset-4" href={`/catalog/teachers/${teacher.id}`}><TeacherIcon aria-hidden="true" class="size-4 shrink-0 self-center" /><span class="[overflow-wrap:anywhere]">{catalogLocalizedDisplayName(teacher, locale)}</span></a>
         {/each}
+      {/if}
+      <a class="inline-flex min-h-6 items-baseline text-primary-text underline underline-offset-4" href={`/catalog/courses/${section.course.jwId}`}>{shellCopy().shell.detailNavigation.relatedCourse}</a>
+      {#if section.otherCourseSectionCount > 0}
+        <a class="inline-flex min-h-6 items-baseline text-primary-text underline underline-offset-4" href={`/catalog/courses/${section.course.jwId}/sections`}>{sectionCopy.otherSections}</a>
       {/if}
       {#if hasCourseName}<span class="font-mono" data-slot="catalog-code">{section.code}</span>{/if}
     </div>

@@ -3,6 +3,10 @@ import ShapesIcon from "@lucide/svelte/icons/shapes";
 import { buildSignInPageUrl } from "#lib/auth/auth-routing.js";
 import { modelIcons } from "#lib/model-icons.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
+import {
+  busViewHref,
+  readBusJourney,
+} from "@/features/bus/lib/bus-journey-url";
 import { detailNavigation } from "./detail-navigation";
 import {
   buildSettingsNavGroups,
@@ -39,6 +43,16 @@ export function isCurrentScopeLink(
 
 export function flattenLinks(links: ShellLink[]): ShellLink[] {
   return links.flatMap((link) => [link, ...flattenLinks(link.items ?? [])]);
+}
+
+// Keep the shared filters on sibling views without carrying pagination,
+// detail links or a saved-only scope into a public calendar.
+function directoryView(link: ShellLink, url: URL, keys: string[]): ShellLink {
+  const params = new URLSearchParams();
+  for (const [name, value] of url.searchParams) {
+    if (keys.includes(name)) params.append(name, value);
+  }
+  return params.size ? { ...link, href: `${link.href}?${params}` } : link;
 }
 
 /**
@@ -104,17 +118,65 @@ export function buildSidebarNavigation(
     const child = children.find(
       (item) => item.href === pathname && item.href !== owner.href,
     );
-    breadcrumbs.push({ label: group.label, href: "" }, owner);
+    let parent = owner;
+    if (pathname === "/catalog/bus/map") {
+      parent = {
+        ...owner,
+        href: busViewHref(
+          readBusJourney(url.searchParams),
+          url.searchParams.get("view") === "timetable",
+        ),
+      };
+    }
+    breadcrumbs.push({ label: group.label, href: "" }, parent);
     if (record) breadcrumbs.push(record);
     else if (child) breadcrumbs.push(child);
-    if (!record && !child && owner.href === pathname) peers.push(...links);
+    if (
+      !record &&
+      ((!child && owner.href === pathname) || area === "activities")
+    )
+      peers.push(...links);
     if (owner.id === "youngEvents") {
-      local = children;
+      local = children.map((link) => {
+        if (
+          !record &&
+          link.href !== "/catalog/young-organizers" &&
+          pathname !== "/catalog/young-organizers"
+        ) {
+          if (link.href === pathname)
+            return { ...link, href: pathname + url.search };
+          return directoryView(link, url, [
+            "search",
+            "module",
+            "activityLevel",
+            "category",
+            "organizerId",
+            "organizationId",
+            "active",
+            "timeBasis",
+          ]);
+        }
+        return link;
+      });
     } else if (owner.id === "news") {
       local = [
         owner,
         ...children.filter((link) => link.href === "/news/sources"),
-      ];
+      ].map((link) =>
+        record
+          ? link
+          : directoryView(link, url, [
+              "query",
+              "search",
+              "list",
+              "source",
+              "type",
+              "organizationLevel",
+              "keyword",
+              "fold",
+            ]),
+      );
+      if (!record) breadcrumbs[1] = local[0];
     }
   }
 

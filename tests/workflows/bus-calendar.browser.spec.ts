@@ -87,7 +87,7 @@ test("a journey from a stop opening tomorrow survives a link, reload and a saved
   await expect(timetable).toContainText("07:20");
   await expect(timetable).not.toContainText("09:10");
   const map = page.getByRole("main").getByRole("link", { name: "Transit map" });
-  await expect(map).toHaveAttribute("href", "/catalog/bus/map");
+  await expect(map).toHaveAttribute("href", "/catalog/bus/map?view=timetable");
   await page.reload();
   await expect(origin).toContainText("高新南门");
   await page.goto("/catalog/bus?from=1&to=9");
@@ -108,9 +108,33 @@ test("a journey from a stop opening tomorrow survives a link, reload and a saved
   await page.getByRole("tab", { name: "Full timetable", exact: true }).click();
   await page.getByRole("button", { name: "Next day", exact: true }).click();
   await expect(timetable).toContainText("07:20");
-  await expect(map).toHaveAttribute("href", "/catalog/bus/map");
+  await expect(map).toHaveAttribute("href", "/catalog/bus/map?view=timetable");
   await page.clock.fastForward(4 * 60_000);
-  await expect(map).toHaveAttribute("href", "/catalog/bus/map?from=9&to=1");
+  await expect(map).toHaveAttribute(
+    "href",
+    "/catalog/bus/map?from=9&to=1&view=timetable",
+  );
   await expect(origin).toContainText("高新南门");
   await expect(timetable).toContainText("07:20");
+});
+
+test("shuttle map returns to the full timetable and selected route", async ({
+  page,
+}) => {
+  await page.goto("/catalog/bus?from=2&to=1");
+  await page.getByRole("tab", { name: "Full timetable" }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Transit map" })
+    .click();
+  const back = "/catalog/bus?from=2&to=1&view=timetable";
+  await expect(page.locator("[data-breadcrumbs] a").last()).toHaveAttribute(
+    "href",
+    back,
+  );
+  await page.getByRole("link", { name: "Back to timetable" }).click();
+  await expect(page).toHaveURL(back);
+  await expect(
+    page.getByRole("tab", { name: "Full timetable" }),
+  ).toHaveAttribute("aria-selected", "true");
 });

@@ -10,13 +10,13 @@ let { data }: { data: PageData } = $props();
 
 <svelte:head><title>{data.map.code} - Life@USTC</title></svelte:head>
 <CollectionPage width="content" panel={false} title={data.map.code}>
-  {#snippet actions()}{#if data.mapLink}<PlaceLink target={data.mapLink} label={data.copy.title}/>{/if}{#if data.map.status !== "unavailable"}<SaveButton type="room" id={data.map.code} name={data.map.code} />{/if}{/snippet}
+  {#snippet actions()}{#if data.mapLink}<PlaceLink target={data.mapLink} label={data.locale === "zh-cn" ? "在校园地图中查看" : "View on campus map"}/>{/if}{#if data.map.status !== "unavailable"}<SaveButton type="room" id={data.map.code} name={data.map.code} />{/if}{/snippet}
   {#snippet eyebrowContent()}
     <a
       href={`/catalog/rooms?${new URLSearchParams({ room: data.rawRoom })}`}
       class="text-muted-foreground text-sm"
     >
-      {data.copy.title}
+      {data.locale === "zh-cn" ? "返回教室查询" : "Back to room search"}
     </a>
   {/snippet}
 

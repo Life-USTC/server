@@ -55,7 +55,7 @@ $effect.pre(() => {
 
 <CollectionPage actionsClass="w-auto self-center" width="reading" title={data.copy.workspace.nav.bus.title}>
   {#snippet actions()}
-    <Button href="/campus/map?tab=bus&panel=schedule" variant="outline">{data.locale==="zh-cn"?"校车线路":"Shuttle routes"}</Button>
+    <Button href="/campus/map?tab=bus&panel=schedule" variant="outline">{data.locale==="zh-cn"?"地图看校车":"Shuttles on campus map"}</Button>
     <Button
       icon={MapIcon}
       class="max-[22rem]:px-3 max-[22rem]:[&_svg]:hidden"

@@ -1,5 +1,4 @@
 <script lang="ts">
-import BackLink from "#lib/components/BackLink.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
 import PageSectionNav from "#lib/components/PageSectionNav.svelte";
@@ -177,10 +176,6 @@ const levelIndex = $derived(filteredGroups);
   panel={false}
   title={copy.sourcesPageTitle}
 >
-  {#snippet lead()}
-        <BackLink href="/news" label={copy.backToList} />
-  {/snippet}
-
   {#if data.directory.groups.length === 0}
     <EmptyState variant="results" title={copy.sourcesEmptyTitle} description={copy.sourcesEmptyDescription} />
   {:else}
@@ -204,7 +199,7 @@ const levelIndex = $derived(filteredGroups);
           <TableControlsRow colspan={3}>
             <div class="flex w-full min-w-0 flex-wrap items-center gap-2">
               <SearchField id="publication-source-directory-query" form="source-directory-filters" label={copy.searchSources} placeholder={copy.searchSources} value={draft.query ?? ""} oninput={(event) => change({ query: event.currentTarget.value })} maxlength={200} />
-              <div class="flex flex-wrap gap-2 xl:hidden">{#each columns as _, index}{@render column(index, "mobile")}{/each}</div>
+              <div class="flex flex-wrap gap-2 xl:hidden">{#each columns as _, index (index)}{@render column(index, "mobile")}{/each}</div>
             </div>
           </TableControlsRow>
           <tr class="hidden xl:table-row">

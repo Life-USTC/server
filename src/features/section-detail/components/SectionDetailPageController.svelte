@@ -51,11 +51,13 @@ import SectionSubscribeDialog from "./SectionSubscribeDialog.svelte";
 
 let {
   content,
+  navigation,
   data,
   form,
   openCalendarDialog,
 }: {
   content: Snippet<[typeof pageContent]>;
+  navigation: Snippet;
   data: SectionDetailPageData;
   form: SectionDetailActionData;
   openCalendarDialog: () => void;
@@ -408,6 +410,7 @@ const pageContent = $derived({
           {viewer}
           inlineMobileAction={!showPersonalStatus}
         />
+        {@render navigation()}
       </div>
     </div>
 

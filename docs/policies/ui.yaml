@@ -402,7 +402,7 @@ requirements:
 - id: ui.detail-two-column-stream-1
   category: presentation
   topic: detail-two-column-stream
-  rule: Course and teacher detail tabs each have a server-rendered page under the entity URL. Their roots open Description. Teaching sections show a continuous agenda without a separate index.
+  rule: Course and teacher detail tabs each have a server-rendered page under the entity URL. Their roots open Description. Teaching sections retain a continuous overview and offer focused schedule, homework, exam, comment and information views.
   rationale: Each page can be opened directly, bookmarked and revisited through browser history.
   acceptance:
     given: Isolated course, teacher and section details have descriptions and their applicable reading sections.
@@ -428,7 +428,7 @@ requirements:
     given: A teaching section has a timeline and tables for exams, homework and classes.
     when: The browser loads the detail at 1280 and 390 pixels and reads the agenda.
     then:
-    - The timeline follows the header directly. The four content sections appear in the declared order on desktop and mobile, with no duplicate row of links.
+    - The timeline follows the view navigation in the overview. The four content sections appear in the declared order on desktop and mobile.
   applies_to:
   - detail-two-column-stream
 - id: ui.detail-two-column-stream-3
@@ -745,6 +745,8 @@ requirements:
     - Browser Back restores the directory filters, grouping and reading position for the same viewer. Breadcrumbs link to the owning directory even on direct visits. Detail pages omit a separate return row, including for search results and news links with list context.
     - Clearing filters preserves the selection and grouping. A role filter applies only to saved sections, including sections.list=saved when browsing teachers.
     - Incompatible or conflicting personal selections fail closed. Organizers use the same star as other favorites. Websites retain their pin action.
+    - Activity list and calendar links carry shared filters. News and its source directory retain the news search. Shuttle map links back to the timetable preserve the selected direction and the full timetable view.
+    - Local pages use underlined current links. List scope and grouping are separate compact groups with a selected background and accessible current state.
 - id: ui.shell-layout-3
   category: presentation
   topic: shell-layout

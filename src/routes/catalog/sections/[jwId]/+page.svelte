@@ -1,13 +1,19 @@
 <script lang="ts">
 import CalendarPlusIcon from "@lucide/svelte/icons/calendar-plus";
+import ChartIcon from "@lucide/svelte/icons/chart-no-axes-column";
 import ClipboardListIcon from "@lucide/svelte/icons/clipboard-list";
+import FileIcon from "@lucide/svelte/icons/file-text";
 import LogInIcon from "@lucide/svelte/icons/log-in";
+import MessagesIcon from "@lucide/svelte/icons/messages-square";
 import PlusIcon from "@lucide/svelte/icons/plus";
 import { onMount, tick } from "svelte";
 import LazyModuleStatus from "#lib/components/LazyModuleStatus.svelte";
 import SignInButton from "#lib/components/SignInButton.svelte";
+import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
+import LocalNavigation from "#lib/components/shell/LocalNavigation.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Spinner } from "#lib/components/ui/spinner/index.js";
+import { modelIcons } from "#lib/model-icons.js";
 import CatalogDetailHead from "@/features/catalog/components/CatalogDetailHead.svelte";
 import OfficialAcademicProfile from "@/features/catalog/components/OfficialAcademicProfile.svelte";
 import LazyDescriptionCard from "@/features/descriptions/components/LazyDescriptionCard.svelte";
@@ -36,6 +42,50 @@ const commonCopy = $derived(data.copy.common);
 const homeworkCopy = $derived(data.copy.homeworks);
 const roomMapCopy = $derived(data.copy.roomMap);
 const notAvailable = $derived(sectionCopy.notAvailable);
+const shellCopy = getShellCopy();
+const views = $derived.by(() => {
+  const root = `/catalog/sections/${data.section.jwId}`;
+  const labels = sectionCopy.tabs;
+  return [
+    { id: "all", icon: FileIcon, label: labels.all, href: root },
+    {
+      id: "schedule",
+      icon: modelIcons.calendar,
+      label: labels.schedule,
+      href: `${root}?panel=schedule`,
+    },
+    {
+      id: "homework",
+      icon: modelIcons.homework,
+      label: labels.homeworks,
+      href: `${root}?panel=homework`,
+    },
+    {
+      id: "exams",
+      icon: modelIcons.exam,
+      label: labels.exams,
+      href: `${root}?panel=exams`,
+    },
+    {
+      id: "comments",
+      icon: MessagesIcon,
+      label: labels.comments,
+      href: `${root}?panel=comments`,
+    },
+    {
+      id: "info",
+      icon: ChartIcon,
+      label: shellCopy().shell.detailNavigation.overview,
+      href: `${root}?panel=info`,
+    },
+  ];
+});
+const selected = $derived(
+  views.find((item) => item.id === page.url.searchParams.get("panel")) ??
+    views[0],
+);
+const panel = $derived(selected.id);
+const overview = $derived(panel === "all");
 
 const compactActionClass = "max-[449px]:size-11 max-[449px]:p-0";
 
@@ -133,10 +183,13 @@ function observeComments(sectionId: number) {
 }
 </script>
 
-<CatalogDetailHead title={data.socialMetadata.title} structuredDataJson={data.structuredDataJson} />
+<CatalogDetailHead title={overview ? data.socialMetadata.title : `${selected.label} · ${data.socialMetadata.title}`} structuredDataJson={data.structuredDataJson} />
 
 {#key controllerKey}
 <SectionDetailPageController {data} {form} {openCalendarDialog}>
+  {#snippet navigation()}
+    <LocalNavigation links={views} label={shellCopy().shell.detailNavigation.label} currentId={panel} />
+  {/snippet}
   {#snippet content({ descriptionData, primaryName, displaySection, yesNo, teacherName, periodDetailRows, commentTargets, sectionCalendarEvents, sectionExamEvents, homeworks, personalLoading, personalReady, showPersonalStatus, showHomeworkSignIn, fmtDate, fmtDateTime, canWriteHomework, openHomeworkAuditDialog, openCreateHomeworkDialog, setSelectedHomework })}
     {@const facts = sectionIntroductionFacts(displaySection, data.officialProfile, primaryName, notAvailable)}
     {#snippet homeworkActions()}
@@ -159,16 +212,22 @@ function observeComments(sectionId: number) {
       {/if}
     {/snippet}
     <!-- Keep absolutely positioned screen reader labels inside the scrolling column. -->
-    <section id="introduction" data-detail-tab="introduction" class="relative grid min-w-0 scroll-mt-4 grid-cols-1 items-start gap-4 @min-[60rem]/detail:grid-cols-[minmax(0,1fr)_minmax(18rem,32%)] @min-[60rem]/detail:gap-6">
+    <section id="introduction" data-detail-tab="introduction" class="relative grid min-w-0 scroll-mt-4 grid-cols-1 items-start gap-4 {overview ? '@min-[60rem]/detail:grid-cols-[minmax(0,1fr)_minmax(18rem,32%)] @min-[60rem]/detail:gap-6' : ''}">
+      {#if panel !== "info" && panel !== "comments"}
       <section id="arrangements" aria-label={sectionCopy.agendaTitle} class="grid min-w-0 scroll-mt-4 grid-cols-1 gap-4 [&>*+*]:border-t [&>*+*]:pt-4">
+        {#if overview}
         <section id="timeline" aria-labelledby="section-timeline-heading" class="@container/calendar grid min-w-0 scroll-mt-4 grid-cols-1 gap-3">
           <h2 id="section-timeline-heading" class="section-heading">{sectionCopy.timelineHeading}</h2>
           <SectionAgenda {personalReady} events={sectionCalendarEvents} {homeworks} semesterEnd={displaySection.semester?.endDate} locale={data.locale} {sectionCopy} {homeworkCopy} {roomMapCopy} {showPersonalStatus} selectHomework={setSelectedHomework} />
         </section>
+        {/if}
+        {#if overview || panel === "exams"}
         <section id="exams" aria-labelledby="section-exams-heading" class="grid min-w-0 scroll-mt-1 gap-3">
           <h2 id="section-exams-heading" class="section-heading">{sectionCopy.upcomingExams}</h2>
           <SectionExamSection events={sectionExamEvents} {fmtDate} heading={sectionCopy.upcomingExams} {roomMapCopy} locale={data.locale} {sectionCopy} />
         </section>
+        {/if}
+        {#if overview || panel === "homework"}
         <section id="homework" aria-labelledby="section-homework-heading" class="grid min-w-0 scroll-mt-1 gap-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 id="section-homework-heading" class="section-heading">{sectionCopy.homeworkHeading}</h2>
@@ -182,6 +241,8 @@ function observeComments(sectionId: number) {
             <SectionHomeworkListView {fmtDateTime} {homeworkCopy} {homeworks} locale={data.locale} {showPersonalStatus} {sectionCopy} selectHomework={setSelectedHomework} />
           {/if}
         </section>
+        {/if}
+        {#if overview || panel === "schedule"}
         <section id="schedule" aria-labelledby="section-schedule-heading" class="grid min-w-0 scroll-mt-1 gap-3">
           <div id="calendar" class="flex flex-wrap items-center justify-between gap-2">
             <h2 id="section-schedule-heading" class="section-heading">{sectionCopy.classSchedule}</h2>
@@ -194,8 +255,12 @@ function observeComments(sectionId: number) {
           {/if}
           <SectionCalendarTab {roomMapCopy} locale={data.locale} {sectionCalendarEvents} {sectionCopy} />
         </section>
+        {/if}
       </section>
-      <aside aria-label={sectionCopy.basicInfo} class="grid min-w-0 grid-cols-1 gap-4 border-t pt-4 @min-[60rem]/detail:border-s @min-[60rem]/detail:border-t-0 @min-[60rem]/detail:ps-6 @min-[60rem]/detail:pt-0 [&>*+*]:border-t [&>*+*]:pt-4">
+      {/if}
+      {#if overview || panel === "info" || panel === "comments"}
+      <aside aria-label={panel === "comments" ? sectionCopy.tabs.comments : sectionCopy.basicInfo} class="grid min-w-0 grid-cols-1 gap-4 {overview ? 'border-t pt-4 @min-[60rem]/detail:border-s @min-[60rem]/detail:border-t-0 @min-[60rem]/detail:ps-6 @min-[60rem]/detail:pt-0' : ''} [&>*+*]:border-t [&>*+*]:pt-4">
+        {#if panel !== "comments"}
         {#if data.officialProfile}
           <OfficialAcademicProfile
             profile={data.officialProfile}
@@ -236,6 +301,8 @@ function observeComments(sectionId: number) {
             />
           {/key}
         </section>
+        {/if}
+        {#if panel !== "info"}
         <section id="comments" class="grid min-w-0 scroll-mt-4 gap-3" {@attach observeComments(data.section.id)}>
           {#key `comments:section:${data.section.id}`}
             {#if CommentsPanel}
@@ -254,7 +321,9 @@ function observeComments(sectionId: number) {
             {/if}
           {/key}
         </section>
+        {/if}
       </aside>
+      {/if}
     </section>
   {/snippet}
 </SectionDetailPageController>

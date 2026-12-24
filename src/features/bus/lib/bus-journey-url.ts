@@ -3,6 +3,19 @@ export function busJourneyHref(from: number, to: number, map = false) {
   return `${path}?from=${from}&to=${to}`;
 }
 
+export function busViewHref(
+  journey: { from: number; to: number } | null,
+  timetable: boolean,
+  map = false,
+) {
+  const path = journey
+    ? busJourneyHref(journey.from, journey.to, map)
+    : map
+      ? "/catalog/bus/map"
+      : "/catalog/bus";
+  return timetable ? `${path}${journey ? "&" : "?"}view=timetable` : path;
+}
+
 export function readBusJourney(params: Pick<URLSearchParams, "getAll">) {
   const parse = (name: string) => {
     const values = params.getAll(name);

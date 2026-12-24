@@ -1546,7 +1546,7 @@
     "summaryLevelMeta": "课程培养层次",
     "summaryCategory": "类别",
     "summaryCategoryMeta": "课程目录类别",
-    "teachingSections": "授课班级",
+    "teachingSections": "开课班级",
     "teachingSectionsDescription": "按学期由近到远排列的历史班级。",
     "semesterSections": "{semester}（{count}）",
     "tabs": {
@@ -1697,7 +1697,7 @@
     "upcomingExams": "考试安排",
     "communityIntroduction": "简介",
     "communityIntroductionEmpty": "暂无班级简介",
-    "loginToContribute": "登录后补充",
+    "loginToContribute": "登录后编辑",
     "moreSectionFacts": "更多班级信息",
     "courseCode": "课程编号",
     "sectionCode": "班级编号",
@@ -1799,6 +1799,8 @@
     "sectionComments": "班级",
     "courseComments": "课程",
     "tabs": {
+      "all": "概览",
+      "schedule": "课表",
       "description": "简介",
       "exams": "考试",
       "homeworks": "作业",
@@ -2109,7 +2111,7 @@
   "descriptions": {
     "title": "简介",
     "emptyTitle": "暂无简介",
-    "empty": "欢迎补充课程或教师介绍。",
+    "empty": "欢迎补充简介。",
     "edit": "编辑",
     "editAction": "编辑简介",
     "editorPlaceholder": "写下简明的简介...",
@@ -3490,7 +3492,7 @@
     "publicationCountOther": "{count} 篇内容"
   },
   "busMap": {
-    "interactionHint": "上北下南，站间距仅作示意。悬停可高亮线路，停靠站和班次请查看时刻表。",
+    "interactionHint": "上北下南，站间距仅作示意。停靠站和班次请查看时刻表。",
     "title": "线路图",
     "subtitle": "科大校区班车线路实时概览",
     "experimental": "实验性功能",

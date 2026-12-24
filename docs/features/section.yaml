@@ -119,7 +119,7 @@ requirements:
     - Different pages and supported filters return the correct isolated records and totals.
 - id: section.mobile-detail-actions
   category: presentation
-  rule: Mobile section detail starts the timeline immediately below the identity and actions. Anonymous subscription actions sit by the title or wrap below it on the narrowest screens.
+  rule: Mobile section detail places the view navigation below the identity and actions. Anonymous subscription actions sit by the title or wrap below it on the narrowest screens.
   acceptance:
     given: An isolated Section has a long localized course name, a Teacher and populated semester, credit, capacity and period metadata.
     when: A browser opens Chinese and English detail at 320 and 390 pixel widths.
@@ -127,7 +127,7 @@ requirements:
     - The course name remains a readable heading without horizontal overflow.
     - The monospace Section code, localized semester and concise numeric metadata are directly reachable.
     - The Teacher reference displays the localized name and links to the exact Teacher.
-    - The header has no agenda index. The four headings remain visible in the content as the visitor scrolls.
+    - The header links to the course and, where available, other offerings. The overview retains all four agenda headings. Selecting a focused view shows only its content.
 - id: section.introduction-information-order
   category: presentation
   rule: The timeline, exams, homework and class schedule form one continuous column. A right sidebar contains official materials, section information, community introduction and discussion. On narrow screens these follow the schedule.

@@ -348,3 +348,22 @@ test("settings and administration keep local and daily destinations together", a
     await expect(page).toHaveURL("/workspace/todos");
   }
 });
+
+test.describe("local views", () => {
+  test.use({ locale: "zh-CN" });
+  test("directory views keep shared searches when returning to their lists", async ({
+    page,
+  }) => {
+    const nav = page.locator("[data-local-navigation]");
+    for (const [path, query, other, list] of [
+      ["/catalog/young-events", "search=read", "活动日历", "活动列表"],
+      ["/news", "query=exam", "来源目录", "新闻公告"],
+    ]) {
+      await page.goto(`${path}?${query}`);
+      await nav.getByRole("link", { name: other, exact: true }).click();
+      await expect(nav.locator("[aria-current=page]")).toHaveText(other);
+      await nav.getByRole("link", { name: list, exact: true }).click();
+      await expect(page).toHaveURL(`${path}?${query}`);
+    }
+  });
+});

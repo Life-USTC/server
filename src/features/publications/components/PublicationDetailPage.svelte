@@ -58,7 +58,7 @@ const articleInformation = $derived(
 );
 </script>
 
-<svelte:head><title>{revision.title} - {copy.title}</title></svelte:head>
+<svelte:head><title>{revision.title} · {copy.title} - Life@USTC</title></svelte:head>
 
 {#if publication.cover}
   {#key publication.cover}

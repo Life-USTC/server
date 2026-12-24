@@ -23,7 +23,7 @@ import {
 } from "@/features/bus/lib/bus-client";
 import { busJourney } from "@/features/bus/lib/bus-client-selection";
 import {
-  busJourneyHref,
+  busViewHref,
   readBusJourney,
 } from "@/features/bus/lib/bus-journey-url";
 import {
@@ -128,7 +128,9 @@ $effect(() => {
   if (viewer === null) recent = recentRoute();
 });
 
-let view = $state("upcoming");
+let view = $derived(
+  page.url.searchParams.get("view") === "timetable" ? "timetable" : "upcoming",
+);
 const timetableOpen = $derived(view === "timetable");
 let plannerControlsOpen = $state(false);
 let tableDraft = $state.raw<Record<string, string>>({});
@@ -397,6 +399,8 @@ function setJourneyUrl(from: number | null, to: number | null) {
     url.searchParams.delete("from");
     url.searchParams.delete("to");
   }
+  if (timetableOpen) url.searchParams.set("view", "timetable");
+  else url.searchParams.delete("view");
   replaceState(url, page.state);
 }
 
@@ -484,8 +488,8 @@ function clearFilters() {
                 </Button>
               {/if}
             {/if}
-            <Button icon={RouteIcon} href={canUseCurrentJourney ? busJourneyHref(originCampusId, destinationCampusId, true) : "/catalog/bus/map"} class="min-h-11 min-w-11 px-1 md:min-h-11 md:px-2" variant="ghost" title={busCopy.transitMap}>
-              <span class="max-[23rem]:sr-only">{busCopy.transitMap}</span>
+            <Button icon={RouteIcon} href={busViewHref(canUseCurrentJourney ? { from: originCampusId, to: destinationCampusId } : null, timetableOpen, true)} class="min-h-11 min-w-11 px-1 md:min-h-11 md:px-2" variant="ghost" title={busCopy.transitMap}>
+              <span>{busCopy.transitMap}</span>
             </Button>
           </div>
         </div>

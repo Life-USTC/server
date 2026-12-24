@@ -1664,7 +1664,7 @@
     "publicationCountOther": "{count} publications"
   },
   "busMap": {
-    "interactionHint": "North is up. Distances are not to scale. Hover over a route to highlight it. See the timetable for stops and departures.",
+    "interactionHint": "North is up. Distances are not to scale. See the timetable for stops and departures.",
     "title": "Transit Map",
     "subtitle": "Live shuttle bus network across USTC campuses",
     "experimental": "Experimental",
@@ -2128,7 +2128,7 @@
     "upcomingExams": "Exam schedule",
     "communityIntroduction": "Community notes",
     "communityIntroductionEmpty": "No community notes yet",
-    "loginToContribute": "Sign in to contribute",
+    "loginToContribute": "Sign in to edit",
     "moreSectionFacts": "More section information",
     "teachingRole": "Teaching role",
     "totalPeriods": "Total hours",
@@ -2239,6 +2239,8 @@
     "sectionComments": "Section",
     "courseComments": "Course",
     "tabs": {
+      "all": "Overview",
+      "schedule": "Schedule",
       "description": "Description",
       "exams": "Exams",
       "homeworks": "Homework",

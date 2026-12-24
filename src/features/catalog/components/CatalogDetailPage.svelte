@@ -1,6 +1,8 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
+import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
+import { activeDetailTab } from "#lib/components/shell/detail-navigation.js";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import { page } from "$app/state";
 import type { buildCatalogDetailHeader } from "../lib/course-detail-display";
@@ -15,13 +17,16 @@ let {
   };
   children: Snippet;
 } = $props();
+const shellCopy = getShellCopy();
+const tab = $derived(activeDetailTab(page.data.shellDetail, page.url));
+const tabLabel = $derived(shellCopy().shell.detailNavigation[tab]);
 </script>
 
 {#snippet courseCode()}
   <p class="font-mono text-sm text-muted-foreground" >{header.courseCode}</p>
 {/snippet}
 
-<CatalogDetailHead title={header.documentTitle} structuredDataJson={header.structuredDataJson} />
+<CatalogDetailHead title={`${tabLabel} · ${header.documentTitle}`} structuredDataJson={header.structuredDataJson} />
 
 <CollectionPage
   eyebrow={header.eyebrow}
