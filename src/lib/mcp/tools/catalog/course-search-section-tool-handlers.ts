@@ -1,3 +1,4 @@
+import type { SectionSummaryDto } from "@/features/catalog/lib/academic-section-list-response-schemas";
 import type { SectionListFilters } from "@/features/catalog/server/course-section-filter-types";
 import {
   findSectionDetailByJwId,
@@ -9,6 +10,7 @@ import {
   jsonToolResult,
   resolveMcpMode,
 } from "@/lib/mcp/tools/_shared/helpers";
+import type { PaginatedResponse } from "@/lib/pagination";
 
 type McpModeInput = Parameters<typeof resolveMcpMode>[0];
 
@@ -67,15 +69,37 @@ export async function searchSectionsTool({
     locale: locale ?? DEFAULT_LOCALE,
     pagination: { page, pageSize: limit },
   });
+  return sectionListToolResult(result, mode);
+}
+
+export function sectionListToolResult(
+  result: PaginatedResponse<SectionSummaryDto & { retiredAt?: string | null }>,
+  mode?: McpModeInput,
+) {
   if (mode === "full") return jsonToolResult(result, { mode });
 
-  return jsonToolResult({
-    ...result,
-    data: result.data.map((section) => ({
-      ...section,
-      course: omitLocalizedAliases(section.course),
-      campus: section.campus && omitLocalizedAliases(section.campus),
-      teachers: section.teachers.map(omitLocalizedAliases),
-    })),
-  });
+  // Keep the history-only retirement field local to these rows. The generic
+  // section projection also serves nested schedules and personal calendars.
+  const data = result.data.map((section) => ({
+    id: section.id,
+    jwId: section.jwId,
+    code: section.code,
+    campusId: section.campusId,
+    openDepartmentId: section.openDepartmentId,
+    ...(section.retiredAt !== undefined
+      ? { retiredAt: section.retiredAt }
+      : {}),
+    course: omitLocalizedAliases(section.course),
+    semester: section.semester,
+    campus: section.campus && {
+      id: section.campus.id,
+      nameCn: section.campus.nameCn,
+      nameEn: section.campus.nameEn,
+    },
+    teachers: section.teachers.map(omitLocalizedAliases),
+  }));
+  return jsonToolResult(
+    { data, pagination: result.pagination },
+    { mode: "full" },
+  );
 }
