@@ -58,7 +58,7 @@ test("a sample room opens the published map and returns focus to the chosen cont
   await page.goto("/catalog/rooms/ROOMX");
   const main = page.getByRole("main");
   const start = await page.evaluate(() => history.length);
-  await main.getByRole("link", { name: "Classroom locations" }).click();
+  await main.getByRole("link", { name: "Back to room search" }).click();
   const input = main.getByRole("searchbox", { name: "Room code" });
   await expect(input).toHaveValue("ROOMX");
   await input.clear();

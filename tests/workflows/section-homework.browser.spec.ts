@@ -263,7 +263,7 @@ test.describe("English section navigation", () => {
       });
       await page.locator("#comments").scrollIntoViewIfNeeded();
       const reading = page.locator("[data-detail-reading-stream]");
-      for (const name of ["Sign in to contribute", "Log in to comment"]) {
+      for (const name of ["Sign in to edit", "Log in to comment"]) {
         await expect(
           reading.getByRole("link", { name, exact: true }),
         ).toBeVisible();
