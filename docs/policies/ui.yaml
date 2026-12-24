@@ -5,7 +5,7 @@ requirements:
 - id: ui.layout-principles-1
   category: presentation
   topic: layout-principles
-  rule: Course and teacher introductions, descriptions and comments occupy the main reading column. Teaching sections keep the complete agenda in the main column and group course information and discussion in a sidebar.
+  rule: Course and teacher introductions, descriptions and comments occupy the main reading column. Teaching sections keep the complete agenda in the main column and put discussion beside the agenda and instructor profiles in the information tab.
   acceptance:
     given: Public course, section, and teacher details have introductions and comments; the section also has
       homework.
@@ -32,7 +32,7 @@ requirements:
     when: A browser renders each detail at 390 pixels, then resizes the same page to 1280 pixels.
     then:
     - Mobile visitors see the selected page immediately below the header without horizontal document overflow.
-    - Course level/category and teacher department/title appear within More details. A section retains its teacher links and shows the campus in Section Information above the additional details.
+    - Course level/category and teacher department/title appear in the introduction. Section Information shows the roster, descriptions and key facts before the adjacent disclosures.
     - Desktop keeps the selected page in one content frame. The section sidebar moves beside the agenda when the frame can accommodate both columns.
 - id: ui.missing-catalog-details
   category: consistency
@@ -53,7 +53,7 @@ requirements:
 - id: ui.detail-content-width
   category: presentation
   topic: layout-principles
-  rule: Course, teacher and teaching-section pages use the available content width up to the page frame maximum. Secondary facts occupy normal flow within More details or the section introduction.
+  rule: Course, teacher and teaching-section pages use the available content width up to the page frame maximum. Secondary facts occupy normal flow within the introduction or section information tab.
   acceptance:
     given: Public course, teacher and section details render with the shell sidebar expanded.
     when: Visitors open a detail page at mobile and desktop widths.
@@ -374,7 +374,7 @@ requirements:
     when: An anonymous browser selects Chinese and then English and loads each detail to read its level-one
       heading.
     then:
-    - The heading shows the display name in both locales.
+    - The heading shows only the localized display name, falling back to the other language when necessary.
 - id: ui.detail-hero-4
   category: presentation
   topic: detail-hero
@@ -392,13 +392,13 @@ requirements:
 - id: ui.detail-hero-5
   category: presentation
   topic: detail-hero
-  rule: Course codes live in the title region, in plain monospace text before the name; the localized name
+  rule: Course codes live in the title region, in monospace text below the name; the localized name
     remains the dominant h1.
   acceptance:
     given: An anonymous user opens a course detail with a public code at a 390-by-844 viewport.
     when: The browser measures the title, code, and document width, then follows the comments fragment.
     then:
-    - The code precedes the course name.
+    - The code follows the course name.
 - id: ui.detail-two-column-stream-1
   category: presentation
   topic: detail-two-column-stream
@@ -409,7 +409,7 @@ requirements:
     when: Mobile and desktop browsers open a course or teacher tab or follow a direct link into a teaching section.
     then:
     - Course and teacher details mount only the selected page. The URL path and current local link identify it.
-    - A direct link into a teaching section scrolls to its destination and keeps all four agenda sections mounted.
+    - Agenda links retain all agenda sections. Teacher and overview anchors open the information tab.
 - id: ui.detail-two-column-stream-2
   category: presentation
   topic: detail-two-column-stream
@@ -439,12 +439,11 @@ requirements:
     surface: web
     target:
       by: css
-      value: 'nav[data-shell-navigation] a[data-detail-page]'
+      value: 'nav[data-local-navigation] a[data-detail-page]'
     items:
     - introduction
     - sections
     - comments
-    - overview
   acceptance:
     given: Public course and teacher details contain introduction, teaching-section, and comments sections.
     when: The browser loads both details at 1280 and 390 pixels and reads the tab order and the selected panel.
@@ -458,7 +457,7 @@ requirements:
   rule: Catalog detail information regions contain feature-specific structured facts. Section detail includes
     teacher links, with subscription and calendar actions reachable in the desktop header and mobile fixed action bar.
     Course and teacher pages do not offer section-specific actions before a section is selected.
-  rationale: The desktop information sidebar keeps materials, teachers, related sections and discussion beside the agenda. On narrow screens the same information follows the agenda.
+  rationale: The overview prioritizes daily tasks. Section Information groups the full roster, introduction and secondary facts.
     Section primary actions stay in the header or fixed mobile bar so they remain reachable throughout the page.
   acceptance:
     given: Isolated catalog fixtures contain course classifications, teacher contact and affiliation facts, section counts and an authenticated viewer.
@@ -555,7 +554,7 @@ requirements:
     then:
     - Every view and declared field is checked; primary identity is visible, secondary metadata is readable
       and visually subordinate, and internal identifiers do not appear as ordinary identifying content.
-    - Locale-specific secondary names are either rendered in English views or explicitly absent in Chinese views.
+    - Each catalog name uses the selected language with a fallback when the translation is unavailable.
 - id: ui.model-property-priority-account-views
   category: presentation
   topic: model-property-priority
@@ -780,6 +779,7 @@ requirements:
     then:
     - Campus public page and data contain the same public destination projection for guest, ordinary and administrator viewers.
     - Home matching, empty and cleared searches still work; private and admin entries remain viewer-authorized and public utilities remain reachable.
+    - The Academics navigation opens saved sections, courses and teachers for signed-in readers. Guests open public lists and every reader can still reach the full directory.
     - Directories have stable public addresses. A home shortcut and the matching local scope link open the same URL.
 - id: ui.shell-layout-5
   category: presentation

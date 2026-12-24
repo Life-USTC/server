@@ -74,7 +74,7 @@ test("search teachers and read the matching history, introduction and comments",
   await page.goBack();
   await expect(search).toHaveValue("T2401001");
   await results
-    .getByRole("link", { name: /Lin Jingqiang \(林璟锵\)$/ })
+    .getByRole("link", { name: "Lin Jingqiang", exact: true })
     .click();
   await expect(page).toHaveURL(/\/catalog\/teachers\/1$/);
   await expect(teacher).toBeVisible();
@@ -425,7 +425,7 @@ test("a teacher search typed while scripts load replaces the previous filter", a
     (url) => url.searchParams.get("search") === "王伟",
   );
   await expect(
-    main.getByRole("link", { name: /Wang Wei \(王伟\)$/ }),
+    main.getByRole("link", { name: "Wang Wei", exact: true }),
   ).toHaveAttribute("href", "/catalog/teachers/2");
 });
 

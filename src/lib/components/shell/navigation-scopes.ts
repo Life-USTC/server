@@ -91,6 +91,8 @@ export function buildSidebarNavigation(
     if (!group.id || !Object.hasOwn(areaIcons, group.id)) continue;
     const area = group.id as Area;
     const links = group.links.map(({ items: _local, ...link }) => {
+      if (area === "courses" && viewer?.signedIn)
+        return { ...link, href: `${link.href}?list=saved` };
       if (area !== "day" || viewer?.signedIn) return link;
       return loading
         ? { ...link, disabledReason: copy.shell.loading }
@@ -118,7 +120,7 @@ export function buildSidebarNavigation(
     const child = children.find(
       (item) => item.href === pathname && item.href !== owner.href,
     );
-    let parent = owner;
+    let parent = links.find((link) => link.id === owner.id) ?? owner;
     if (pathname === "/catalog/bus/map") {
       parent = {
         ...owner,

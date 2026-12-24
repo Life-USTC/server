@@ -203,7 +203,7 @@ test("browser history restores a grouped directory without an extra return row",
   await target.click();
   await expect(page).toHaveURL("/catalog/sections/9902001");
   const directory = page.locator(
-    '[data-breadcrumbs] a[href="/catalog/sections"]',
+    '[data-breadcrumbs] a[href="/catalog/sections?list=saved"]',
   );
   await expect(directory).toBeVisible();
   const back = page.getByRole("link", { name: "返回结果", exact: true });

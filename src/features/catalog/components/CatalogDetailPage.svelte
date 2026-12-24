@@ -41,8 +41,5 @@ const tabLabel = $derived(shellCopy().shell.detailNavigation[tab]);
       <SaveButton type="teacher" id={page.params.id} name={header.title} />
     {/if}
   {/snippet}
-  {#snippet titleExtra()}
-    {#if header.secondaryTitle}{" "}<span class="text-[0.85em] font-normal text-muted-foreground" data-slot="entity-secondary-name">({header.secondaryTitle})</span>{/if}
-  {/snippet}
   {@render children()}
 </CollectionPage>

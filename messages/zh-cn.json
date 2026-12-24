@@ -1732,7 +1732,8 @@
     "no": "否",
     "noTeacher": "无教师",
     "noTeachersListed": "暂无教师。",
-    "teachersDescription": "与此班级关联的教师。",
+    "moreTeachers": "更多教师",
+    "collapseTeachers": "收起教师名单",
     "sameSemesterOtherTeachers": "同学期其他教师",
     "sameTeacherOtherSemesters": "同教师其他学期",
     "viewAllCourseSections": "查看全部班级",
@@ -3526,7 +3527,7 @@
     "primaryDestinations": {
       "home": "首页",
       "day": "日程",
-      "courses": "查课",
+      "courses": "教务",
       "activities": "活动资讯",
       "campus": "校园工具",
       "directory": "校园目录",
@@ -3555,7 +3556,7 @@
     "backToApp": "返回应用",
     "groups": {
       "day": "日程",
-      "courses": "查课",
+      "courses": "教务",
       "campus": "校园工具",
       "activities": "活动资讯",
       "account": "账户",

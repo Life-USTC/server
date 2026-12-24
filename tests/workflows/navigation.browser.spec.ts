@@ -247,10 +247,23 @@ test("saved events and classes open within their own directories", async ({
     nav.getByRole("link", { name: "Homework", exact: true }),
   ).toBeVisible();
   await expect(nav.locator('a[href*="?view=organizers"]')).toHaveCount(0);
-  await nav.locator('a[href="/catalog/sections"]').click();
-  await page
-    .locator('[data-directory-lists] a[href="/catalog/sections?list=saved"]')
-    .click();
+  for (const directory of ["courses", "teachers", "sections"]) {
+    await expect(
+      nav.locator(`a[href="/catalog/${directory}?list=saved"]`),
+    ).toBeVisible();
+  }
+  await nav.locator('a[href="/catalog/sections?list=saved"]').click();
+  if (isMobile) {
+    const academics = page
+      .locator("[data-mobile-primary-navigation]")
+      .getByRole("link", { name: "Academics" });
+    await expect(academics).toHaveAttribute(
+      "href",
+      "/catalog/sections?list=saved",
+    );
+    await expect(academics).toHaveAttribute("aria-current", "page");
+  }
+  await expect(selection).toHaveText("Saved");
   await expect(page).toHaveURL("/catalog/sections?list=saved");
   if (isMobile)
     await page.getByRole("button", { name: "Menu", exact: true }).tap();
@@ -277,7 +290,7 @@ test("daily destinations stay one sidebar click away across modules", async ({
     "/workspace/todos",
     "/workspace/exams",
     "/catalog/young-events",
-    "/catalog/sections",
+    "/catalog/sections?list=saved",
   ];
   const documents: string[] = [];
   page.on("request", (request) => {

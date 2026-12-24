@@ -18,7 +18,6 @@ import CatalogDetailHead from "@/features/catalog/components/CatalogDetailHead.s
 import OfficialAcademicProfile from "@/features/catalog/components/OfficialAcademicProfile.svelte";
 import LazyDescriptionCard from "@/features/descriptions/components/LazyDescriptionCard.svelte";
 import SectionAgenda from "@/features/section-detail/components/SectionAgenda.svelte";
-import SectionBasicInfoAdminClasses from "@/features/section-detail/components/SectionBasicInfoAdminClasses.svelte";
 import SectionBasicInfoDetails from "@/features/section-detail/components/SectionBasicInfoDetails.svelte";
 import SectionBasicInfoRelatedSections from "@/features/section-detail/components/SectionBasicInfoRelatedSections.svelte";
 import SectionCalendarTab from "@/features/section-detail/components/SectionCalendarTab.svelte";
@@ -57,6 +56,12 @@ const views = $derived.by(() => {
     { id: "all", icon: FileIcon, label: labels.all, href: root },
     ...(exams.badge ? [exams] : []),
     {
+      id: "info",
+      icon: ChartIcon,
+      label: sectionCopy.basicInfo,
+      href: `${root}?panel=info`,
+    },
+    {
       id: "schedule",
       icon: modelIcons.calendar,
       label: labels.schedule,
@@ -75,17 +80,22 @@ const views = $derived.by(() => {
       label: labels.comments,
       href: `${root}?panel=comments`,
     },
-    {
-      id: "info",
-      icon: ChartIcon,
-      label: sectionCopy.basicInfo,
-      href: `${root}?panel=info`,
-    },
   ];
 });
 const selected = $derived(
-  views.find((item) => item.id === page.url.searchParams.get("panel")) ??
-    views[0],
+  views.find(
+    (item) =>
+      item.id ===
+      (page.url.searchParams.get("panel") ??
+        ([
+          "#teachers",
+          "#overview",
+          "#other-sections",
+          "#section-info",
+        ].includes(page.url.hash)
+          ? "info"
+          : "all")),
+  ) ?? views[0],
 );
 const panel = $derived(selected.id);
 const overview = $derived(panel === "all");
@@ -193,7 +203,7 @@ function observeComments(sectionId: number) {
   {#snippet navigation()}
     <LocalNavigation links={views} label={shellCopy().shell.detailNavigation.label} currentId={panel} />
   {/snippet}
-  {#snippet content({ descriptionData, primaryName, displaySection, yesNo, teacherName, periodDetailRows, commentTargets, sectionCalendarEvents, sectionExamEvents, homeworks, personalLoading, personalReady, showPersonalStatus, showHomeworkSignIn, fmtDate, fmtDateTime, canWriteHomework, openHomeworkAuditDialog, openCreateHomeworkDialog, setSelectedHomework })}
+  {#snippet content({ descriptionData, primaryName, displaySection, yesNo, periodDetailRows, commentTargets, sectionCalendarEvents, sectionExamEvents, homeworks, personalLoading, personalReady, showPersonalStatus, showHomeworkSignIn, fmtDate, fmtDateTime, canWriteHomework, openHomeworkAuditDialog, openCreateHomeworkDialog, setSelectedHomework })}
     {@const facts = sectionIntroductionFacts(displaySection, data.officialProfile, primaryName, notAvailable)}
     {#snippet homeworkActions()}
       {#if showPersonalStatus}
@@ -217,7 +227,7 @@ function observeComments(sectionId: number) {
     <!-- Keep absolutely positioned screen reader labels inside the scrolling column. -->
     <section id="introduction" data-detail-tab="introduction" class="relative grid min-w-0 scroll-mt-4 grid-cols-1 items-start gap-4 {overview ? '@min-[60rem]/detail:grid-cols-[minmax(0,1fr)_minmax(18rem,32%)] @min-[60rem]/detail:gap-6' : ''}">
       {#if panel !== "info" && panel !== "comments"}
-      <section id="arrangements" aria-label={sectionCopy.agendaTitle} class="grid min-w-0 scroll-mt-4 grid-cols-1 gap-6 [&>*+*]:border-t [&>*+*]:pt-5">
+      <section id="arrangements" aria-label={sectionCopy.agendaTitle} class="grid min-w-0 scroll-mt-4 grid-cols-1 gap-4 [&>*+*]:border-t [&>*+*]:pt-3">
         {#snippet exams()}
         <section id="exams" aria-labelledby="section-exams-heading" class="grid min-w-0 scroll-mt-1 gap-3">
           <h2 id="section-exams-heading" class="section-heading">{sectionCopy.upcomingExams}</h2>
@@ -228,7 +238,7 @@ function observeComments(sectionId: number) {
           {@render exams()}
         {/if}
         {#if overview}
-        <section id="timeline" aria-labelledby="section-timeline-heading" class="@container/calendar grid min-w-0 scroll-mt-4 grid-cols-1 gap-3">
+        <section id="timeline" aria-labelledby="section-timeline-heading" class="@container/calendar grid min-w-0 scroll-mt-4 grid-cols-1 gap-1">
           <h2 id="section-timeline-heading" class="section-heading">{sectionCopy.timelineHeading}</h2>
           <SectionAgenda {personalReady} events={sectionCalendarEvents} {homeworks} semesterEnd={displaySection.semester?.endDate} locale={data.locale} {sectionCopy} {homeworkCopy} {roomMapCopy} {showPersonalStatus} selectHomework={setSelectedHomework} />
         </section>
@@ -268,8 +278,23 @@ function observeComments(sectionId: number) {
       </section>
       {/if}
       {#if overview || panel === "info" || panel === "comments"}
-      <aside aria-label={panel === "comments" ? sectionCopy.tabs.comments : sectionCopy.basicInfo} class="grid min-w-0 grid-cols-1 gap-6 {overview ? 'border-t pt-6 @min-[60rem]/detail:border-s @min-[60rem]/detail:border-t-0 @min-[60rem]/detail:ps-6 @min-[60rem]/detail:pt-0' : ''} [&>*+*]:border-t [&>*+*]:pt-5">
-        {#if panel !== "comments"}
+      <aside aria-label={panel === "info" ? sectionCopy.basicInfo : sectionCopy.tabs.comments} class="grid min-w-0 grid-cols-1 gap-5 {panel === 'info' ? 'max-w-3xl' : ''} {overview ? 'border-t pt-6 @min-[60rem]/detail:border-s @min-[60rem]/detail:border-t-0 @min-[60rem]/detail:ps-6 @min-[60rem]/detail:pt-0' : ''} [&>*+*]:border-t [&>*+*]:pt-4">
+        {#if panel === "info"}
+        {#if displaySection.teachers.length}
+          <SectionTeachersCard {primaryName} {sectionCopy} teachers={displaySection.teachers} />
+        {/if}
+        <section class="min-w-0">
+          {#key `description:section:${data.section.id}`}
+            <LazyDescriptionCard
+              targetType="section"
+              targetId={data.section.id}
+              initialData={descriptionData}
+              locale={data.locale}
+              copy={{ ...data.copy.descriptions, ...data.copy.editor, emptyTitle: sectionCopy.communityIntroductionEmpty, loginToEdit: sectionCopy.loginToContribute }}
+              heading={sectionCopy.communityIntroduction}
+            />
+          {/key}
+        </section>
         {#if data.officialProfile}
           <OfficialAcademicProfile
             profile={data.officialProfile}
@@ -282,31 +307,15 @@ function observeComments(sectionId: number) {
         <section
           id="section-info"
           aria-labelledby="section-info-heading"
-          class="@container/section-context grid min-w-0 gap-4 text-sm not-has-[details,dl,ul]:hidden [&_summary]:min-h-9 [&_summary]:cursor-pointer [&_summary]:py-2 [&_summary]:font-semibold [&_summary]:leading-5 [&_summary:hover]:text-primary-text pointer-coarse:[&_summary]:min-h-11"
+          class="@container/section-context grid min-w-0 gap-0 text-sm not-has-[details,dl,ul]:hidden [&_summary]:min-h-9 [&_summary]:cursor-pointer [&_summary]:py-2 [&_summary]:font-semibold [&_summary]:leading-5 [&_summary:hover]:text-primary-text pointer-coarse:[&_summary]:min-h-11"
           data-section-id={data.section.id}
           bind:this={sectionInfo}
         >
-          <h2 id="section-info-heading" class="section-heading">{sectionCopy.basicInfo}</h2>
-          {#if displaySection.teachers.length > 3}
-            <SectionTeachersCard {primaryName} {sectionCopy} {teacherName} teachers={displaySection.teachers} />
-          {/if}
-          <SectionBasicInfoAdminClasses {primaryName} section={displaySection} {sectionCopy} />
+          <h2 id="section-info-heading" class="section-heading mb-3">{sectionCopy.basicInfo}</h2>
           <SectionBasicInfoDetails locale={data.locale} {commonCopy} {facts} {primaryName} section={displaySection} {sectionCopy} {periodDetailRows} {yesNo} />
           {#if displaySection.otherCourseSections.length}
-            <SectionBasicInfoRelatedSections locale={data.locale} {primaryName} section={displaySection} {sectionCopy} />
+            <SectionBasicInfoRelatedSections locale={data.locale} section={displaySection} {sectionCopy} />
           {/if}
-        </section>
-        <section class="min-w-0">
-          {#key `description:section:${data.section.id}`}
-            <LazyDescriptionCard
-              targetType="section"
-              targetId={data.section.id}
-              initialData={descriptionData}
-              locale={data.locale}
-              copy={{ ...data.copy.descriptions, ...data.copy.editor, emptyTitle: sectionCopy.communityIntroductionEmpty, loginToEdit: sectionCopy.loginToContribute }}
-              heading={sectionCopy.communityIntroduction}
-            />
-          {/key}
         </section>
         {/if}
         {#if panel !== "info"}

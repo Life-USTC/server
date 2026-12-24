@@ -263,13 +263,20 @@ test.describe("English section navigation", () => {
       });
       await page.locator("#comments").scrollIntoViewIfNeeded();
       const reading = page.locator("[data-detail-reading-stream]");
-      for (const name of ["Sign in to edit", "Log in to comment"]) {
-        await expect(
-          reading.getByRole("link", { name, exact: true }),
-        ).toBeVisible();
-      }
+      await expect(
+        reading.getByRole("link", { name: "Log in to comment", exact: true }),
+      ).toBeVisible();
       await expect(
         reading.getByRole("button", { name: "Add to Calendar", exact: true }),
+      ).toBeVisible();
+      expect(
+        await reading.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBe(0);
+      await page
+        .locator('[data-local-navigation] a[href$="panel=info"]')
+        .click();
+      await expect(
+        reading.getByRole("link", { name: "Sign in to edit" }),
       ).toBeVisible();
       expect(
         await reading.evaluate((el) => el.scrollWidth - el.clientWidth),

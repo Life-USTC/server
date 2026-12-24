@@ -91,7 +91,6 @@ export type SectionTeacherSummary = SectionLocalizedName & {
 export type SectionTeacherCopy = {
   noTeachersListed: string;
   teachers: string;
-  teachersDescription: string;
+  moreTeachers: string;
+  collapseTeachers: string;
 };
-
-export type SectionTeacherName = (teacher: SectionTeacherSummary) => string;

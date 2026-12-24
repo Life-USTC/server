@@ -609,6 +609,18 @@ export function isShellLinkActive(link: ShellLink, current: NavigationUrl) {
             target.pathname)) &&
       activeDetailTab(link.detail.kind, current) === link.detail.tab
     );
+  if (
+    [
+      "/catalog/courses",
+      "/catalog/sections",
+      "/catalog/teachers",
+      "/catalog/rooms",
+    ].includes(target.pathname)
+  ) {
+    return (
+      pathname === target.pathname || pathname.startsWith(`${target.pathname}/`)
+    );
+  }
   if (target.searchParams.size > 0) return queryLinkMatches(target, current);
 
   if (target.pathname === "/news") {
@@ -630,18 +642,6 @@ export function isShellLinkActive(link: ShellLink, current: NavigationUrl) {
   if (
     target.pathname === "/catalog/young-events/calendar" ||
     target.pathname === "/catalog/young-organizers"
-  ) {
-    return (
-      pathname === target.pathname || pathname.startsWith(`${target.pathname}/`)
-    );
-  }
-  if (
-    [
-      "/catalog/courses",
-      "/catalog/sections",
-      "/catalog/teachers",
-      "/catalog/rooms",
-    ].includes(target.pathname)
   ) {
     return (
       pathname === target.pathname || pathname.startsWith(`${target.pathname}/`)

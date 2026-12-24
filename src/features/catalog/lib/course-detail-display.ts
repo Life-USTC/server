@@ -3,8 +3,6 @@ import {
   type CatalogNamed,
   catalogLocalizedDisplayName,
   catalogLocalizedNames,
-  catalogPrimaryName,
-  catalogSecondaryName,
 } from "./catalog-list-display";
 
 export function buildCatalogDetailHeader(
@@ -13,19 +11,11 @@ export function buildCatalogDetailHeader(
   titleTemplate: string,
   courseCode?: string,
 ) {
-  const primary = catalogPrimaryName(entity);
-  const secondary = catalogSecondaryName(entity);
   const name = catalogLocalizedDisplayName(entity, locale) || courseCode || "";
-  const english = locale === "en-us";
-  const labels = english
-    ? { course: "Course", teacher: "Teacher" }
-    : { course: "课程", teacher: "教师" };
   return {
-    title: primary || name,
+    title: name,
     documentTitle: `${formatMessage(titleTemplate, { name })} - Life@USTC`,
-    eyebrow: courseCode === undefined ? labels.teacher : labels.course,
     courseCode,
-    secondaryTitle: english && secondary !== primary ? secondary : "",
   };
 }
 

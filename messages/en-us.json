@@ -2172,7 +2172,8 @@
     "no": "No",
     "noTeacher": "No teacher",
     "noTeachersListed": "No teachers listed.",
-    "teachersDescription": "People associated with this section.",
+    "moreTeachers": "More instructors",
+    "collapseTeachers": "Collapse roster",
     "sameSemesterOtherTeachers": "Same Semester, Other Teachers",
     "sameTeacherOtherSemesters": "Same Teacher, Other Semesters",
     "viewAllCourseSections": "View All Sections",
@@ -3526,7 +3527,7 @@
     "primaryDestinations": {
       "home": "Home",
       "day": "Schedule",
-      "courses": "Study",
+      "courses": "Academics",
       "activities": "Explore",
       "campus": "Tools",
       "directory": "Campus directory",
@@ -3555,7 +3556,7 @@
     "backToApp": "Back to app",
     "groups": {
       "day": "Schedule",
-      "courses": "Study",
+      "courses": "Academics",
       "campus": "Campus tools",
       "activities": "Events & news",
       "account": "Account",

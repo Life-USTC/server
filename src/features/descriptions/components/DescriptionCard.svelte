@@ -94,13 +94,13 @@ function retry() {
 </script>
 
 <div class="grid min-w-0 grid-cols-1 gap-3">
-  <div class={["flex flex-wrap items-center justify-between gap-3", targetType !== "section" && "order-last"]}>
+  <div class={["flex flex-wrap items-center justify-between gap-3", targetType === "section" ? "min-h-11 md:min-h-8" : "order-last"]}>
     <h2 class={targetType === "section" ? "section-heading min-w-0 wrap-anywhere" : "sr-only"}>{heading}</h2>
     {#if targetType !== "section" && !editing && !failed && !payload.description.content && !payload.description.lastEditedAt}
       <span class="text-sm text-muted-foreground">{copy.emptyTitle}</span>
     {/if}
     {#if loading}
-      <Skeleton class="h-9 w-24" />
+      <Skeleton class="h-11 w-24 md:h-8" />
     {:else if canEdit && !editing}
       <Button id={actionId} variant="outline" onclick={() => { editing = true; }}>{copy.edit}</Button>
     {:else if !failed && !account}

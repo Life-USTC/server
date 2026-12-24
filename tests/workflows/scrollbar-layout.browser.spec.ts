@@ -50,11 +50,10 @@ test("expanding section details preserves the reading width", async ({
   page,
   isMobile,
 }) => {
-  // The laptop stacks the facts below the agenda, so expansion adds height.
   await page.setViewportSize(
     isMobile ? { width: 390, height: 844 } : { width: 1100, height: 720 },
   );
-  await page.goto("/catalog/sections/9902004");
+  await page.goto("/catalog/sections/9902004?panel=info");
   const more = page.getByText("更多班级信息", { exact: true });
   const reading = page.locator("[data-detail-reading-stream]");
   const detail = page.locator("[data-detail-scroll-container]");
@@ -63,10 +62,7 @@ test("expanding section details preserves the reading width", async ({
   // server-rendered control while this pane is being replaced.
   await expect(detail).toHaveAttribute("aria-busy", "false");
   await expect(more).toBeVisible();
-  await page.locator("#comments").scrollIntoViewIfNeeded();
-  await expect(
-    page.getByText("还没有评论，分享你的体验与建议。"),
-  ).toBeVisible();
+  await expect(page.getByText("暂无班级简介", { exact: false })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const overflow = () =>
     detail.evaluate((el) => el.scrollHeight - el.clientHeight);

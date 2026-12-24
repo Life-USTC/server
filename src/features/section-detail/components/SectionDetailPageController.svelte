@@ -9,12 +9,7 @@ import { updateHomeworkCompletion } from "@/features/homeworks/lib/homework-comp
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import { getSavedControls } from "@/features/saved-items/lib/saved-controls";
 import { detailPageModule } from "@/features/section-detail/lib/detail-page-module.svelte";
-import {
-  primaryName,
-  secondaryName,
-  teacherName,
-  yesNoLabel,
-} from "@/features/section-detail/lib/display";
+import { primaryName, yesNoLabel } from "@/features/section-detail/lib/display";
 import { loadSectionHomeworkDetail } from "@/features/section-detail/lib/homeworks";
 import { buildSectionDetailCalendarEvents } from "@/features/section-detail/lib/section-detail-calendar-events";
 import { createSectionDetailControllerDefaultState } from "@/features/section-detail/lib/section-detail-controller-default-state";
@@ -176,7 +171,6 @@ const notAvailable = $derived(sectionCopy.notAvailable);
 const courseName = $derived(
   primaryName(data.section.course) || data.section.code,
 );
-const courseSecondaryName = $derived(secondaryName(data.section.course));
 const sectionHomeworkLabel = $derived(
   [
     courseName,
@@ -372,7 +366,6 @@ const pageContent = $derived({
   periodDetailRows,
   commentTargets,
   primaryName,
-  teacherName,
   yesNo,
   sectionCalendarEvents,
   sectionExamEvents: sectionCalendarEvents.filter(
@@ -400,7 +393,6 @@ const pageContent = $derived({
       <div class="page-frame page-frame-content">
         <SectionDetailHeader
           {courseName}
-          {courseSecondaryName}
           formError={form?.error}
           onOpenCalendar={openCalendarDialog}
           onOpenSubscribe={openSubscribeDialog}

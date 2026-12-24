@@ -79,7 +79,8 @@ let {
 
 <style>
   .timeline { --row-inset: .75rem; --marker: calc(var(--row-inset) + .625rem); }
-  .timeline.compact { --row-inset: .5rem; }
+  .timeline.compact { --row-inset: .25rem; }
+  .compact .subject { gap: .125rem; }
   .row { position: relative; display: grid; grid-template-columns: 4.4rem minmax(0,1fr); gap: 1rem; padding-block: var(--row-inset); }
   .compact .row:has(.when:empty) { grid-template-columns: minmax(0,1fr); padding-inline-start: 1rem; }
   .compact .when:empty { display: none; }
