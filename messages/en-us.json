@@ -3521,6 +3521,7 @@
     }
   },
   "shell": {
+    "campusMap": "Campus map",
     "primaryDestinations": {
       "home": "Home",
       "day": "Schedule",
@@ -3578,6 +3579,7 @@
         "sections": "Look up section times, rooms, and teachers",
         "teachers": "Browse teachers and the courses they teach",
         "rooms": "Locate classrooms on the campus map",
+        "campusMap": "Find buildings, classrooms, AEDs and transit stops",
         "bus": "Next departures and timetables between campuses",
         "weather": "Current conditions and forecasts for each campus",
         "youngEvents": "Second Classroom events, calendar, and organizers",

@@ -274,10 +274,6 @@ export function checkSql(path: string, source: string) {
           `\`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON, TIMING OFF) \${query.sql}\`` &&
         call.arguments.length === 2 &&
         call.arguments[1]?.getText() === "query.values"
-      ) &&
-      !(
-        path === "scripts/inspect-young-organizers.ts" &&
-        arg?.getText() === 'sql.toString("utf8")'
       )
     )
       reject(node, "Use fixed driver SQL and bind values separately");

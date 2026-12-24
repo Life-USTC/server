@@ -787,6 +787,12 @@ export default {
             );
             return indexPublicationEmbeddings(prisma);
           }),
+          run(scheduledTasks.eventDestinations, async () => {
+            const { indexEventDestinations } = await import(
+              "./features/campus-map/server/event-index"
+            );
+            return indexEventDestinations(prisma);
+          }),
           run(scheduledTasks.publicationAnalysis, async () => {
             const { backfillPublicationAnalysis } = await import(
               "./features/publications/server/publication-backfill"

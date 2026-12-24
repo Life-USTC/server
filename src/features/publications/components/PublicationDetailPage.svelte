@@ -6,6 +6,7 @@ import DetailPoster from "#lib/components/DetailPoster.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Separator } from "#lib/components/ui/separator/index.js";
 import { formatShanghaiDate } from "#lib/time/shanghai-format.js";
+import PlaceLink from "@/features/campus-map/PlaceLink.svelte";
 import { publicationAttributionValue } from "@/features/publications/lib/publication-attribution";
 import {
   publicationDetailHref,
@@ -75,7 +76,8 @@ const articleInformation = $derived(
   {#snippet actions()}<SaveButton type="publication" id={publication.id} name={revision.title} />{/snippet}
   {#snippet belowTitle()}
     <div class="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-      <a class="min-w-0 hover:underline" href={`/news?source=${encodeURIComponent(publication.source.id)}`}>{publication.source.name}</a>
+      <a class="min-w-0 hover:underline" href={publication.organizerHref ?? `/news?source=${encodeURIComponent(publication.source.id)}`}>{publication.source.name}</a>
+      {#each publication.mapLinks as target (target.href)}<PlaceLink {target}/>{/each}
       {#if revision.publishedAt}<time datetime={new Date(revision.publishedAt).toISOString()}>{formatShanghaiDate(revision.publishedAt)}</time>{/if}
       {#if revision.updatedAtSource && (!revision.publishedAt || formatShanghaiDate(revision.updatedAtSource) !== formatShanghaiDate(revision.publishedAt))}
         <span>{copy.updatedAt}: {formatShanghaiDate(revision.updatedAtSource)}</span>

@@ -28,6 +28,7 @@ function createLayoutCopy(locale: AppLocale) {
       teachers: messages.common.teachers,
       rooms: messages.metadata.pages.rooms,
       calendar: messages.workspace.nav.calendar.title,
+      campusMap: messages.shell.campusMap,
       bus: messages.workspace.nav.bus.title,
       subscriptions: messages.shell.destinations.subscriptions,
       activityFavorites: messages.shell.destinations.activityFavorites,

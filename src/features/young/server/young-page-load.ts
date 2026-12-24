@@ -27,6 +27,7 @@ import {
 import type { AppPageLoadEvent } from "@/lib/shell/page-load-types";
 import { tableFilterValues } from "@/lib/table-filters";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
+import { organizerProfile } from "./organizer-profile";
 import {
   listYoungOrganizerOptions,
   listYoungWebOrganizers,
@@ -198,9 +199,10 @@ export async function loadYoungOrganizerDetailPage({
     sourceId && youngOrganizationFilter(sourceId) === organizerId
       ? Promise.resolve(organizerId)
       : organizerResult.then((organizer) => organizer?.id ?? organizerId);
-  const [organizer, categories, events] = await Promise.all([
+  const [organizer, categories, profile, events] = await Promise.all([
     organizerResult,
     listYoungEventCategories(),
+    organizerScope.then(organizerProfile),
     organizerScope.then((scope) =>
       listYoungEvents(
         {
@@ -222,6 +224,8 @@ export async function loadYoungOrganizerDetailPage({
     copy,
     locale: locals.locale,
     organizer,
+    profile,
+    publicationTitle: getMessages(locals.locale).publications.title,
     events,
     categories,
     tableFilters,

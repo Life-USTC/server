@@ -1,0 +1,7230 @@
+{
+  "w265032063": {
+    "key": "east.hospital",
+    "ref": "",
+    "name": "中国科学技术大学医院",
+    "cat": "clinic",
+    "terms": "校医院 科大医院 体检 就诊 门诊",
+    "campus": "east",
+    "tile": [205, 1076]
+  },
+  "w265575547": {
+    "key": "east.teaching-5",
+    "ref": "",
+    "name": "第五教学楼",
+    "cat": "class",
+    "terms": "五教 教学五楼 5教 五教 教五楼 智慧教室 录播 5101 AED 自动体外除颤器 急救设备",
+    "campus": "east",
+    "tile": [843, 162]
+  },
+  "w265575551": {
+    "key": "east.teaching-1",
+    "ref": "201",
+    "name": "第一教学楼",
+    "cat": "class",
+    "terms": "一教 教学一楼 1教 一教 201楼 201号楼 201楼 201# AED 自动体外除颤器 急救设备 教学一楼 D201 物理实验中心",
+    "campus": "east",
+    "refBasis": "osm",
+    "tile": [498, 405]
+  },
+  "w267624861": {
+    "key": "east.activity",
+    "ref": "",
+    "name": "东区师生活动中心",
+    "cat": "service",
+    "terms": "东活 东区学生活动中心 东区活动中心 东区学生活动中心 东活 师活 博物馆 一卡通 网络中心 AED 自动体外除颤器 急救设备 D211",
+    "campus": "east",
+    "tile": [791, 701]
+  },
+  "w267624862": {
+    "key": "w267624862",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [236, 711]
+  },
+  "w267624863": {
+    "key": "w267624863",
+    "ref": "",
+    "name": "东区学生公寓 320 号楼",
+    "cat": "home",
+    "terms": "320# 320号楼 320楼 东区320号楼 东区320楼",
+    "campus": "east",
+    "nameSource": "https://www.ustc.edu.cn/info/1366/24816.htm",
+    "tile": [421, 647]
+  },
+  "w267624864": {
+    "key": "w267624864",
+    "ref": "",
+    "name": "东区学生公寓 321 号楼",
+    "cat": "home",
+    "terms": "321# 321号楼 321楼 东区321号楼 东区321楼",
+    "campus": "east",
+    "nameSource": "https://www.ustc.edu.cn/info/1366/24816.htm",
+    "tile": [424, 694]
+  },
+  "w267624865": {
+    "key": "w267624865",
+    "ref": "",
+    "name": "东区学生公寓 322 号楼",
+    "cat": "home",
+    "terms": "322# 322号楼 322楼 东区322号楼 东区322楼",
+    "campus": "east",
+    "nameSource": "https://www.ustc.edu.cn/info/1366/24816.htm",
+    "tile": [429, 737]
+  },
+  "w267624866": {
+    "key": "w267624866",
+    "ref": "",
+    "name": "东区学生公寓 323 号楼",
+    "cat": "home",
+    "terms": "323# 323号楼 323楼 东区323号楼 东区323楼",
+    "campus": "east",
+    "nameSource": "https://www.ustc.edu.cn/info/1366/24816.htm",
+    "tile": [431, 774]
+  },
+  "w267646978": {
+    "key": "w267646978",
+    "ref": "",
+    "name": "高科技广场（北区）",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [476, 245]
+  },
+  "w267646979": {
+    "key": "w267646979",
+    "ref": "",
+    "name": "科研楼",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [990, 152]
+  },
+  "w267646980": {
+    "key": "east.water-hall",
+    "ref": "203",
+    "name": "水上报告厅",
+    "cat": "culture",
+    "terms": "水上报告厅 水报 学术讲座 203楼 203号楼 203楼 203#",
+    "campus": "east",
+    "refBasis": "osm",
+    "tile": [711, 473]
+  },
+  "w268207470": {
+    "key": "east.1958",
+    "ref": "",
+    "name": "USTC1958（东区）",
+    "cat": "food",
+    "terms": "东区1958 USTC1958 咖啡厅 咖啡馆",
+    "campus": "east",
+    "tile": [516, 464]
+  },
+  "w268836823": {
+    "key": "w268836823",
+    "ref": "",
+    "name": "高科技广场（南区）",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [220, 637]
+  },
+  "w268836824": {
+    "key": "w268836824",
+    "ref": "",
+    "name": "高科技广场（南区）",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [160, 799]
+  },
+  "w270048432": {
+    "key": "w270048432",
+    "ref": "229",
+    "name": "东区学生公寓 229 号楼",
+    "cat": "home",
+    "terms": "229号楼 229楼 229# 东校区229号楼 东区229号楼 东区229楼",
+    "campus": "east",
+    "refBasis": "osm",
+    "nameSource": "https://www.ustc.edu.cn/info/1366/24816.htm",
+    "tile": [556, 846]
+  },
+  "w270048433": {
+    "key": "w270048433",
+    "ref": "221",
+    "name": "东区学生公寓 221 号楼",
+    "cat": "home",
+    "terms": "221号楼 221楼 221# 东校区221号楼 东区221号楼 东区221楼",
+    "campus": "east",
+    "refBasis": "osm",
+    "nameSource": "https://www.ustc.edu.cn/info/1366/24816.htm",
+    "tile": [673, 832]
+  },
+  "w270048434": {
+    "key": "w270048434",
+    "ref": "216",
+    "name": "东校区216 号楼",
+    "cat": "building",
+    "terms": "216号楼 216楼 216# 未命名建筑",
+    "campus": "east",
+    "refBasis": "osm",
+    "tile": [778, 876]
+  },
+  "w270334645": {
+    "key": "east.physics-school",
+    "ref": "313",
+    "name": "东区物理学院楼",
+    "cat": "building",
+    "terms": "物理学院 物院 313 物理学院楼 313号楼 313楼 313#",
+    "campus": "east",
+    "refBasis": "plan",
+    "tile": [278, 558]
+  },
+  "w270334647": {
+    "key": "east.ceramics",
+    "ref": "",
+    "name": "东区陶瓷艺术中心",
+    "cat": "culture",
+    "terms": "陶艺中心 陶艺工坊 陶瓷艺术 陶艺 陶瓷艺术中心",
+    "campus": "east",
+    "tile": [310, 576]
+  },
+  "w270334648": {
+    "key": "east.student-service",
+    "ref": "",
+    "name": "东区学生服务中心",
+    "cat": "service",
+    "terms": "学生办事 服务大厅 学生服务中心",
+    "campus": "east",
+    "tile": [473, 882]
+  },
+  "w270334649": {
+    "key": "w270334649",
+    "ref": "",
+    "name": "国际学院（国际合作与交流部）",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [460, 810]
+  },
+  "w270537512": {
+    "key": "east.academic-admin",
+    "ref": "",
+    "name": "东区教学行政楼",
+    "cat": "service",
+    "terms": "教行楼 教学行政楼 教学行政楼 AED 自动体外除颤器 急救设备",
+    "campus": "east",
+    "tile": [766, 116]
+  },
+  "w270537513": {
+    "key": "east.management",
+    "ref": "",
+    "name": "管理科学教学科研楼",
+    "cat": "building",
+    "terms": "管理科研楼 管理学院 第四教室 AED 自动体外除颤器 急救设备",
+    "campus": "east",
+    "tile": [924, 103]
+  },
+  "w270537514": {
+    "key": "w270537514",
+    "ref": "",
+    "name": "管理学院MBA中心",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [856, 122]
+  },
+  "w270537516": {
+    "key": "w270537516",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [627, 216]
+  },
+  "w271365631": {
+    "key": "east.admin-218",
+    "ref": "218",
+    "name": "东区行政楼（218 楼）",
+    "cat": "service",
+    "terms": "行政楼218 东区218楼 东区行政楼 行政楼218楼 218号楼 218楼 218# 行政楼 AED 自动体外除颤器 急救设备",
+    "campus": "east",
+    "refBasis": "osm",
+    "tile": [665, 679]
+  },
+  "w271365634": {
+    "key": "east.history",
+    "ref": "219",
+    "name": "校史馆",
+    "cat": "culture",
+    "terms": "校史馆 219楼 东活广场 档案文博院 校史 219楼 校史馆 历史沿革 郭永怀 219号楼 219楼 219#",
+    "campus": "east",
+    "refBasis": "osm",
+    "tile": [674, 761]
+  },
+  "w271365637": {
+    "key": "w271365637",
+    "ref": "213",
+    "name": "服务楼",
+    "cat": "service",
+    "terms": "213号楼 213楼 213#",
+    "campus": "east",
+    "refBasis": "osm",
+    "tile": [789, 764]
+  },
+  "w271958257": {
+    "key": "east.teaching-2",
+    "ref": "",
+    "name": "第二教学楼",
+    "cat": "class",
+    "terms": "二教 教学二楼 2教 二教 二教主楼 二教副楼 AED 自动体外除颤器 急救设备 D205",
+    "campus": "east",
+    "tile": [780, 518]
+  },
+  "w271958258": {
+    "key": "w271958258",
+    "ref": "222",
+    "name": "东区学生公寓 222 号楼",
+    "cat": "home",
+    "terms": "222号楼 222楼 222# 原第四教学楼（东北楼） 东区222号楼 东区222楼 四教 原四教 第四教学楼 原第四教学楼 四教东北楼",
+    "campus": "east",
+    "refBasis": "osm",
+    "nameSource": "https://www.ustc.edu.cn/info/1366/24816.htm",
+    "tile": [675, 871]
+  },
+  "w271958260": {
+    "key": "w271958260",
+    "ref": "",
+    "name": "215#",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [784, 828]
+  },
+  "w271958261": {
+    "key": "w271958261",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [769, 821]
+  },
+  "w271958262": {
+    "key": "w271958262",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [817, 823]
+  },
+  "w271958263": {
+    "key": "east.archives",
+    "ref": "214",
+    "name": "档案馆",
+    "cat": "building",
+    "terms": "档案文博院 214楼 214号楼 214楼 214#",
+    "campus": "east",
+    "refBasis": "osm",
+    "tile": [782, 789]
+  },
+  "w271958264": {
+    "key": "east.bath",
+    "ref": "",
+    "name": "东区浴室",
+    "cat": "service",
+    "terms": "东区浴室 东区澡堂 浴室",
+    "campus": "east",
+    "tile": [417, 807]
+  },
+  "w271958265": {
+    "key": "w271958265",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [388, 822]
+  },
+  "w271958268": {
+    "key": "w271958268",
+    "ref": "230",
+    "name": "东区学生公寓 230 号楼",
+    "cat": "home",
+    "terms": "230号楼 230楼 230# 原第四教学楼（西北楼） 东区230号楼 东区230楼 四教 原四教 第四教学楼 原第四教学楼 四教西北楼",
+    "campus": "east",
+    "refBasis": "osm",
+    "nameSource": "https://www.ustc.edu.cn/info/1366/24816.htm",
+    "tile": [556, 886]
+  },
+  "w271958271": {
+    "key": "east.auditorium",
+    "ref": "331",
+    "name": "东区大礼堂",
+    "cat": "culture",
+    "terms": "大礼堂 东区礼堂 老礼堂 音乐会 演出 剧场 331号楼 331楼 331# 礼堂",
+    "campus": "east",
+    "refBasis": "plan",
+    "tile": [445, 974]
+  },
+  "w271959067": {
+    "key": "east.badminton",
+    "ref": "",
+    "name": "东区羽毛球馆",
+    "cat": "sport",
+    "terms": "东区羽毛球馆 东区羽球馆 羽毛球场 羽球场 羽毛球馆",
+    "campus": "east",
+    "tile": [209, 843]
+  },
+  "w271959068": {
+    "key": "w271959068",
+    "ref": "",
+    "name": "东区研究生公寓 364、365 号楼",
+    "cat": "home",
+    "terms": "研究生公寓364#365# 364号楼 365号楼 东区364号楼 东区365号楼",
+    "campus": "east",
+    "nameSource": "https://www.ustc.edu.cn/info/1366/24816.htm",
+    "tile": [176, 890]
+  },
+  "w284161540": {
+    "key": "east.old-library",
+    "ref": "207",
+    "name": "东区办公楼（老图书馆）",
+    "cat": "service",
+    "terms": "老图 老图书馆 行政服务中心 证明打印 办公楼 215会议室 321会议室 207号楼 207楼 207# 东区老图书馆 D207",
+    "campus": "east",
+    "refBasis": "plan",
+    "tile": [592, 591]
+  },
+  "w284161541": {
+    "key": "east.library",
+    "ref": "",
+    "name": "东区图书馆",
+    "cat": "library",
+    "terms": "东区馆 东校区图书馆 自习室 东图 东区新馆 东区新图书馆 新图书馆 朗读空间 英才书苑 自习室 文印 查新 AED 自动体外除颤器 急救设备",
+    "campus": "east",
+    "tile": [595, 633]
+  },
+  "w284161542": {
+    "key": "east.dining",
+    "ref": "208",
+    "name": "东区学生食堂",
+    "cat": "food",
+    "terms": "东食 东区食堂 208号楼 208楼 208# D208",
+    "campus": "east",
+    "refBasis": "osm",
+    "tile": [772, 625]
+  },
+  "w285860077": {
+    "key": "w285860077",
+    "ref": "",
+    "name": "东区门诊部",
+    "cat": "clinic",
+    "terms": "东区校医院 中国科学技术大学医院 门诊部",
+    "campus": "east",
+    "tile": [187, 1059]
+  },
+  "w285860078": {
+    "key": "w285860078",
+    "ref": "",
+    "name": "门岗",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [269, 1100]
+  },
+  "w285860079": {
+    "key": "w285860079",
+    "ref": "",
+    "name": "化学品存放仓库",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [262, 1035]
+  },
+  "w290097996": {
+    "key": "w290097996",
+    "ref": "",
+    "name": "学生公寓 366#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [152, 964]
+  },
+  "w290097997": {
+    "key": "w290097997",
+    "ref": "",
+    "name": "学生公寓 367#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [161, 998]
+  },
+  "w290097998": {
+    "key": "w290097998",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [121, 993]
+  },
+  "w290097999": {
+    "key": "w290097999",
+    "ref": "",
+    "name": "化学与材料科学学院",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [356, 1057]
+  },
+  "w290098001": {
+    "key": "east.computing",
+    "ref": "233",
+    "name": "计算小楼",
+    "cat": "building",
+    "terms": "计算小楼 东区计算小楼 233号楼 233楼 233#",
+    "campus": "east",
+    "refBasis": "plan",
+    "tile": [526, 1085]
+  },
+  "w290098995": {
+    "key": "east.lake-west",
+    "ref": "",
+    "name": "眼镜湖西湖",
+    "cat": "landmark",
+    "terms": "眼镜湖",
+    "campus": "east",
+    "tile": [510, 317]
+  },
+  "w298738840": {
+    "key": "w298738840",
+    "ref": "",
+    "name": "东活广场",
+    "cat": "other",
+    "terms": "",
+    "campus": "east",
+    "tile": [739, 719]
+  },
+  "w298741849": {
+    "key": "w298741849",
+    "ref": "",
+    "name": "1#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [740, 315]
+  },
+  "w298741850": {
+    "key": "w298741850",
+    "ref": "",
+    "name": "2#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [735, 251]
+  },
+  "w298742273": {
+    "key": "east.environment",
+    "ref": "",
+    "name": "环境与资源楼",
+    "cat": "building",
+    "terms": "环境楼 环资楼 东区环境资源楼 环境资源楼 340会议室",
+    "campus": "east",
+    "tile": [299, 982]
+  },
+  "w298766164": {
+    "key": "east.math-new",
+    "ref": "",
+    "name": "东区新数学楼",
+    "cat": "building",
+    "terms": "数学科学学院 数学学院 数院 数学楼 新数楼 老物理楼 物理楼 308 数学科学学院",
+    "campus": "east",
+    "tile": [628, 1034]
+  },
+  "w298766431": {
+    "key": "east.modern-physics",
+    "ref": "234",
+    "name": "东区近代物理楼",
+    "cat": "building",
+    "terms": "近代物理系 近物楼 近代物理楼 近物 209会议室 409会议室 234号楼 234楼 234# 近代物理系 AED 自动体外除颤器 急救设备",
+    "campus": "east",
+    "refBasis": "plan",
+    "tile": [439, 1054]
+  },
+  "w298766878": {
+    "key": "w298766878",
+    "ref": "",
+    "name": "能源保障中心",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [462, 851]
+  },
+  "w298813543": {
+    "key": "w298813543",
+    "ref": "",
+    "name": "中科大东区正门",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [311, 509]
+  },
+  "w306371639": {
+    "key": "w306371639",
+    "ref": "",
+    "name": "高科技广场（北区）",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [365, 403]
+  },
+  "w306371640": {
+    "key": "w306371640",
+    "ref": "302",
+    "name": "校车队",
+    "cat": "building",
+    "terms": "302号楼 302楼 302#",
+    "campus": "east",
+    "refBasis": "osm",
+    "tile": [411, 388]
+  },
+  "w306371641": {
+    "key": "w306371641",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [407, 417]
+  },
+  "w306371642": {
+    "key": "w306371642",
+    "ref": "",
+    "name": "校车管理中心",
+    "cat": "other",
+    "terms": "",
+    "campus": "east",
+    "tile": [435, 393]
+  },
+  "w306371643": {
+    "key": "w306371643",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [453, 422]
+  },
+  "w306371644": {
+    "key": "w306371644",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [432, 358]
+  },
+  "w306372994": {
+    "key": "east.pavilion",
+    "ref": "",
+    "name": "一鉴亭",
+    "cat": "landmark",
+    "terms": "一鉴亭 眼镜湖 湖心亭 观书有感",
+    "campus": "east",
+    "tile": [613, 279]
+  },
+  "w306496885": {
+    "key": "east.square",
+    "ref": "",
+    "name": "郭沫若广场",
+    "cat": "landmark",
+    "terms": "郭沫若广场 科大星 升旗",
+    "campus": "east",
+    "tile": [569, 505]
+  },
+  "w334120281": {
+    "key": "w334120281",
+    "ref": "16",
+    "name": "东校区16 号楼",
+    "cat": "home",
+    "terms": "16号楼 16楼 16# 未命名建筑",
+    "campus": "east",
+    "refBasis": "osm",
+    "tile": [894, 236]
+  },
+  "w334120282": {
+    "key": "w334120282",
+    "ref": "8",
+    "name": "东校区8 号楼",
+    "cat": "home",
+    "terms": "8号楼 8楼 8# 未命名建筑",
+    "campus": "east",
+    "refBasis": "osm",
+    "tile": [823, 239]
+  },
+  "w334120554": {
+    "key": "w334120554",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [768, 276]
+  },
+  "w334120555": {
+    "key": "w334120555",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [770, 293]
+  },
+  "w334120556": {
+    "key": "w334120556",
+    "ref": "9",
+    "name": "东校区9 号楼",
+    "cat": "home",
+    "terms": "9号楼 9楼 9# 未命名建筑",
+    "campus": "east",
+    "refBasis": "osm",
+    "tile": [821, 261]
+  },
+  "w334120557": {
+    "key": "w334120557",
+    "ref": "17",
+    "name": "东校区17 号楼",
+    "cat": "home",
+    "terms": "17号楼 17楼 17# 未命名建筑",
+    "campus": "east",
+    "refBasis": "osm",
+    "tile": [888, 264]
+  },
+  "w686068242": {
+    "key": "east.matter-a",
+    "ref": "",
+    "name": "物质科学教研A楼",
+    "cat": "building",
+    "terms": "物质科学教研A楼 物质科学教研楼A 物质楼A 物质A楼",
+    "campus": "east",
+    "tile": [698, 919]
+  },
+  "w686068854": {
+    "key": "east.matter-b",
+    "ref": "",
+    "name": "物质科学教研B楼",
+    "cat": "building",
+    "terms": "物质科学教研B楼 物质科学教研楼B 物质楼B 物质B楼",
+    "campus": "east",
+    "tile": [802, 901]
+  },
+  "w686069052": {
+    "key": "east.matter-c",
+    "ref": "",
+    "name": "物质科学教研C楼",
+    "cat": "building",
+    "terms": "物质科学教研C楼 物质科学教研楼C 物质楼C 物质C楼",
+    "campus": "east",
+    "tile": [815, 976]
+  },
+  "w686072850": {
+    "key": "east.chem-admin",
+    "ref": "",
+    "name": "化材学院行政楼",
+    "cat": "service",
+    "terms": "化学与材料科学学院 行政办公楼 化学与材料科学学院行政楼",
+    "campus": "east",
+    "tile": [291, 911]
+  },
+  "w1135310336": {
+    "key": "w1135310336",
+    "ref": "",
+    "name": "人文与社会科学学院",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [206, 813]
+  },
+  "w1135310337": {
+    "key": "east.scgy",
+    "ref": "204",
+    "name": "少年班学院",
+    "cat": "building",
+    "terms": "少院 少年班学院楼 少院楼 301会议室 401会议室 204号楼 204楼 204#",
+    "campus": "east",
+    "refBasis": "osm",
+    "tile": [705, 528]
+  },
+  "w1135310338": {
+    "key": "east.earth-frontier",
+    "ref": "",
+    "name": "地球和空间科学前沿研究中心",
+    "cat": "building",
+    "terms": "地空前沿 地空学院 前沿研究中心 地空楼 地球和空间科学前沿研究中心 东区地空前沿中心",
+    "campus": "east",
+    "tile": [845, 1103]
+  },
+  "w1135310341": {
+    "key": "east.science",
+    "ref": "",
+    "name": "理化大楼",
+    "cat": "building",
+    "terms": "西三报告厅 理化西三 理化楼 AED 自动体外除颤器 急救设备",
+    "campus": "east",
+    "tile": [634, 1086]
+  },
+  "w1135310342": {
+    "key": "w1135310342",
+    "ref": "",
+    "name": "可再生资源与洁净能源实验室",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [331, 823]
+  },
+  "w1135310347": {
+    "key": "east.molecule",
+    "ref": "",
+    "name": "单分子科学楼",
+    "cat": "building",
+    "terms": "东区单分子科学楼 单分子楼",
+    "campus": "east",
+    "tile": [506, 1031]
+  },
+  "w1135310348": {
+    "key": "w1135310348",
+    "ref": "",
+    "name": "化学实验楼",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [433, 1106]
+  },
+  "w1135310349": {
+    "key": "w1135310349",
+    "ref": "",
+    "name": "急诊部",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [263, 1065]
+  },
+  "w1135310350": {
+    "key": "east.old-north-gate",
+    "ref": "",
+    "name": "东区老北门旧址",
+    "cat": "landmark",
+    "terms": "东区老北门 老北门 校门遗址 老校门 中国科学技术大学老北门",
+    "campus": "east",
+    "tile": [549, 198]
+  },
+  "w1135310351": {
+    "key": "w1135310351",
+    "ref": "",
+    "name": "石榴园",
+    "cat": "landmark",
+    "terms": "",
+    "campus": "east",
+    "tile": [730, 396]
+  },
+  "w1135310352": {
+    "key": "w1135310352",
+    "ref": "",
+    "name": "47#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [872, 613]
+  },
+  "w1135310354": {
+    "key": "w1135310354",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [981, 366]
+  },
+  "w1135310355": {
+    "key": "w1135310355",
+    "ref": "",
+    "name": "35#",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [976, 384]
+  },
+  "w1135310357": {
+    "key": "w1135310357",
+    "ref": "",
+    "name": "36#",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [943, 427]
+  },
+  "w1135310358": {
+    "key": "w1135310358",
+    "ref": "",
+    "name": "37#",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [961, 442]
+  },
+  "w1135310359": {
+    "key": "w1135310359",
+    "ref": "",
+    "name": "38#",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [988, 464]
+  },
+  "w1135310360": {
+    "key": "w1135310360",
+    "ref": "",
+    "name": "39#",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [984, 482]
+  },
+  "w1135310364": {
+    "key": "w1135310364",
+    "ref": "",
+    "name": "固态量子芯片实验室",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [982, 203]
+  },
+  "w1135310365": {
+    "key": "w1135310365",
+    "ref": "",
+    "name": "23#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [966, 225]
+  },
+  "w1135310366": {
+    "key": "w1135310366",
+    "ref": "",
+    "name": "24#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [1006, 221]
+  },
+  "w1135360027": {
+    "key": "w1135360027",
+    "ref": "",
+    "name": "彼岸花",
+    "cat": "other",
+    "terms": "",
+    "campus": "east",
+    "tile": [569, 407]
+  },
+  "w1135360036": {
+    "key": "w1135360036",
+    "ref": "",
+    "name": "12#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [825, 343]
+  },
+  "w1135360037": {
+    "key": "w1135360037",
+    "ref": "",
+    "name": "19#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [898, 340]
+  },
+  "w1135360038": {
+    "key": "w1135360038",
+    "ref": "",
+    "name": "13#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [828, 366]
+  },
+  "w1135360039": {
+    "key": "w1135360039",
+    "ref": "",
+    "name": "20#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [902, 365]
+  },
+  "w1135360044": {
+    "key": "w1135360044",
+    "ref": "",
+    "name": "14#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [832, 396]
+  },
+  "w1135360045": {
+    "key": "w1135360045",
+    "ref": "",
+    "name": "21#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [914, 387]
+  },
+  "w1135360046": {
+    "key": "w1135360046",
+    "ref": "",
+    "name": "退休教职工活动中心",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [833, 434]
+  },
+  "w1135360047": {
+    "key": "w1135360047",
+    "ref": "",
+    "name": "41#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [874, 429]
+  },
+  "w1135360048": {
+    "key": "w1135360048",
+    "ref": "",
+    "name": "42#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [863, 464]
+  },
+  "w1135360049": {
+    "key": "w1135360049",
+    "ref": "",
+    "name": "43#",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [855, 488]
+  },
+  "w1135360050": {
+    "key": "w1135360050",
+    "ref": "",
+    "name": "44#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [873, 499]
+  },
+  "w1135360051": {
+    "key": "w1135360051",
+    "ref": "",
+    "name": "45#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [874, 536]
+  },
+  "w1135360053": {
+    "key": "w1135360053",
+    "ref": "",
+    "name": "裙楼",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [777, 962]
+  },
+  "w1135360055": {
+    "key": "w1135360055",
+    "ref": "",
+    "name": "27#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [969, 253]
+  },
+  "w1135360056": {
+    "key": "w1135360056",
+    "ref": "",
+    "name": "25#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [1017, 243]
+  },
+  "w1135360057": {
+    "key": "w1135360057",
+    "ref": "",
+    "name": "28#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [969, 283]
+  },
+  "w1135360058": {
+    "key": "w1135360058",
+    "ref": "",
+    "name": "26#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [1018, 277]
+  },
+  "w1135360059": {
+    "key": "w1135360059",
+    "ref": "",
+    "name": "29#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [972, 312]
+  },
+  "w1135360060": {
+    "key": "w1135360060",
+    "ref": "",
+    "name": "33#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [1021, 306]
+  },
+  "w1135360061": {
+    "key": "w1135360061",
+    "ref": "",
+    "name": "30#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [980, 343]
+  },
+  "w1135360062": {
+    "key": "w1135360062",
+    "ref": "",
+    "name": "34#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [1029, 336]
+  },
+  "w1135360065": {
+    "key": "w1135360065",
+    "ref": "",
+    "name": "67#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [875, 643]
+  },
+  "w1135360066": {
+    "key": "w1135360066",
+    "ref": "",
+    "name": "68#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [857, 679]
+  },
+  "w1135360067": {
+    "key": "w1135360067",
+    "ref": "",
+    "name": "69#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [870, 707]
+  },
+  "w1135360068": {
+    "key": "w1135360068",
+    "ref": "",
+    "name": "体育教学部",
+    "cat": "sport",
+    "terms": "",
+    "campus": "east",
+    "tile": [209, 773]
+  },
+  "w1135360069": {
+    "key": "w1135360069",
+    "ref": "",
+    "name": "48#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [936, 485]
+  },
+  "w1135360070": {
+    "key": "w1135360070",
+    "ref": "",
+    "name": "49#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [953, 513]
+  },
+  "w1135360071": {
+    "key": "w1135360071",
+    "ref": "",
+    "name": "50#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [1020, 509]
+  },
+  "w1135360072": {
+    "key": "w1135360072",
+    "ref": "",
+    "name": "53#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [970, 537]
+  },
+  "w1135360073": {
+    "key": "w1135360073",
+    "ref": "",
+    "name": "51#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [1030, 538]
+  },
+  "w1135360074": {
+    "key": "w1135360074",
+    "ref": "",
+    "name": "71#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [880, 738]
+  },
+  "w1135360075": {
+    "key": "w1135360075",
+    "ref": "",
+    "name": "72#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [881, 769]
+  },
+  "w1135360076": {
+    "key": "w1135360076",
+    "ref": "",
+    "name": "73#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [879, 801]
+  },
+  "w1135360077": {
+    "key": "w1135360077",
+    "ref": "",
+    "name": "74#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [878, 833]
+  },
+  "w1135360078": {
+    "key": "w1135360078",
+    "ref": "",
+    "name": "75#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [877, 867]
+  },
+  "w1135360079": {
+    "key": "w1135360079",
+    "ref": "",
+    "name": "77#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [933, 796]
+  },
+  "w1135360080": {
+    "key": "w1135360080",
+    "ref": "",
+    "name": "76#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [935, 770]
+  },
+  "w1135360081": {
+    "key": "w1135360081",
+    "ref": "",
+    "name": "80#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [992, 807]
+  },
+  "w1135360082": {
+    "key": "w1135360082",
+    "ref": "",
+    "name": "79#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [990, 771]
+  },
+  "w1135360083": {
+    "key": "w1135360083",
+    "ref": "",
+    "name": "78#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [992, 735]
+  },
+  "w1135360084": {
+    "key": "w1135360084",
+    "ref": "",
+    "name": "62#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [938, 735]
+  },
+  "w1135360085": {
+    "key": "w1135360085",
+    "ref": "",
+    "name": "59#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [950, 635]
+  },
+  "w1135360086": {
+    "key": "w1135360086",
+    "ref": "",
+    "name": "60#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [957, 662]
+  },
+  "w1135360087": {
+    "key": "w1135360087",
+    "ref": "",
+    "name": "61#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [950, 698]
+  },
+  "w1135360088": {
+    "key": "w1135360088",
+    "ref": "",
+    "name": "65#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [1034, 685]
+  },
+  "w1135360089": {
+    "key": "w1135360089",
+    "ref": "",
+    "name": "64#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [1031, 657]
+  },
+  "w1135360090": {
+    "key": "w1135360090",
+    "ref": "",
+    "name": "52#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [1030, 566]
+  },
+  "w1135360091": {
+    "key": "w1135360091",
+    "ref": "",
+    "name": "57#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [1020, 590]
+  },
+  "w1135360092": {
+    "key": "w1135360092",
+    "ref": "",
+    "name": "58#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [1012, 623]
+  },
+  "w1135360093": {
+    "key": "w1135360093",
+    "ref": "",
+    "name": "63#",
+    "cat": "home",
+    "terms": "",
+    "campus": "east",
+    "tile": [1040, 628]
+  },
+  "w1135725449": {
+    "key": "w1135725449",
+    "ref": "",
+    "name": "天文学系天文台",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [634, 1108]
+  },
+  "w1135842416": {
+    "key": "w1135842416",
+    "ref": "",
+    "name": "理化广场",
+    "cat": "other",
+    "terms": "",
+    "campus": "east",
+    "tile": [627, 1033]
+  },
+  "w1135842417": {
+    "key": "w1135842417",
+    "ref": "",
+    "name": "Cu放射源",
+    "cat": "building",
+    "terms": "",
+    "campus": "east",
+    "tile": [371, 573]
+  },
+  "w1502386124": {
+    "key": "east.field",
+    "ref": "",
+    "name": "东区运动场",
+    "cat": "sport",
+    "terms": "东区操场 东校区运动场 足球场 东区操场 操场 田径场 运动会",
+    "campus": "east",
+    "tile": [304, 711]
+  },
+  "r11542038": {
+    "key": "east.lake-east",
+    "ref": "",
+    "name": "眼镜湖东湖",
+    "cat": "landmark",
+    "terms": "眼镜湖",
+    "campus": "east",
+    "tile": [612, 300]
+  },
+  "r11543195": {
+    "key": "r11543195",
+    "ref": "",
+    "name": "桃花坞（刘斌湖）",
+    "cat": "landmark",
+    "terms": "",
+    "campus": "east",
+    "tile": [752, 474]
+  },
+  "r20572901": {
+    "key": "r20572901",
+    "ref": "",
+    "name": "田径跑道",
+    "cat": "sport",
+    "terms": "",
+    "campus": "east",
+    "tile": [249, 711]
+  },
+  "n2705289540": {
+    "key": "n2705289540",
+    "ref": "",
+    "name": "东区老北门",
+    "cat": "gate",
+    "terms": "",
+    "campus": "east",
+    "tile": [550, 200]
+  },
+  "n2755623225": {
+    "key": "n2755623225",
+    "ref": "",
+    "name": "东区北门",
+    "cat": "gate",
+    "terms": "中科大东区北门 国金院班车 中科大东区北门",
+    "campus": "east",
+    "tile": [688, 114]
+  },
+  "n2755623244": {
+    "key": "n2755623244",
+    "ref": "",
+    "name": "专家楼",
+    "cat": "landmark",
+    "terms": "",
+    "campus": "east",
+    "tile": [629, 220]
+  },
+  "n3026612881": {
+    "key": "n3026612881",
+    "ref": "",
+    "name": "郭沫若先生像",
+    "cat": "culture",
+    "terms": "",
+    "campus": "east",
+    "tile": [573, 464]
+  },
+  "n3112603841": {
+    "key": "n3112603841",
+    "ref": "",
+    "name": "未命名门点",
+    "cat": "gate",
+    "terms": "",
+    "campus": "east",
+    "tile": [773, 287]
+  },
+  "n3114535098": {
+    "key": "n3114535098",
+    "ref": "",
+    "name": "中科大东区东门",
+    "cat": "gate",
+    "terms": "",
+    "campus": "east",
+    "tile": [1052, 560]
+  },
+  "n3523137479": {
+    "key": "n3523137479",
+    "ref": "",
+    "name": "东区校车站",
+    "cat": "bus",
+    "terms": "校车站 班车站 东区下穿隧道北侧 东区下穿通道北侧 一教西侧",
+    "campus": "east",
+    "tile": [463, 428]
+  },
+  "n3650458487": {
+    "key": "n3650458487",
+    "ref": "",
+    "name": "中国科学技术大学出版社",
+    "cat": "service",
+    "terms": "",
+    "campus": "east",
+    "tile": [116, 983]
+  },
+  "n3694562293": {
+    "key": "n3694562293",
+    "ref": "",
+    "name": "东区东门",
+    "cat": "gate",
+    "terms": "",
+    "campus": "east",
+    "tile": [1037, 200]
+  },
+  "n3732911005": {
+    "key": "n3732911005",
+    "ref": "",
+    "name": "占断群芳",
+    "cat": "other",
+    "terms": "",
+    "campus": "east",
+    "tile": [688, 436]
+  },
+  "n5006731308": {
+    "key": "n5006731308",
+    "ref": "",
+    "name": "东区小南门",
+    "cat": "gate",
+    "terms": "",
+    "campus": "east",
+    "tile": [292, 1120]
+  },
+  "n6430302670": {
+    "key": "n6430302670",
+    "ref": "",
+    "name": "科大东区东南门",
+    "cat": "gate",
+    "terms": "",
+    "campus": "east",
+    "tile": [762, 1161]
+  },
+  "n6430325307": {
+    "key": "n6430325307",
+    "ref": "",
+    "name": "小西门",
+    "cat": "gate",
+    "terms": "",
+    "campus": "east",
+    "tile": [109, 948]
+  },
+  "n6430325308": {
+    "key": "n6430325308",
+    "ref": "",
+    "name": "东区西大门",
+    "cat": "gate",
+    "terms": "金寨路正门 东区西门 东区西大门（正门）",
+    "campus": "east",
+    "tile": [301, 511]
+  },
+  "n6430329987": {
+    "key": "east.cherry",
+    "ref": "",
+    "name": "樱花大道",
+    "cat": "landmark",
+    "terms": "樱花大道 樱花季 看花",
+    "campus": "east",
+    "tile": [540, 282]
+  },
+  "n10582890651": {
+    "key": "n10582890651",
+    "ref": "",
+    "name": "赵忠尧先生像",
+    "cat": "culture",
+    "terms": "",
+    "campus": "east",
+    "tile": [458, 1084]
+  },
+  "n10582890669": {
+    "key": "n10582890669",
+    "ref": "",
+    "name": "中科超市（东区）",
+    "cat": "service",
+    "terms": "",
+    "campus": "east",
+    "tile": [805, 763]
+  },
+  "n10582890670": {
+    "key": "n10582890670",
+    "ref": "",
+    "name": "科大眼镜",
+    "cat": "service",
+    "terms": "",
+    "campus": "east",
+    "tile": [772, 764]
+  },
+  "n10582890745": {
+    "key": "n10582890745",
+    "ref": "",
+    "name": "幼儿园门",
+    "cat": "gate",
+    "terms": "",
+    "campus": "east",
+    "tile": [1049, 458]
+  },
+  "n10582890761": {
+    "key": "n10582890761",
+    "ref": "",
+    "name": "郭永怀像",
+    "cat": "culture",
+    "terms": "",
+    "campus": "east",
+    "tile": [516, 540]
+  },
+  "n10582890762": {
+    "key": "n10582890762",
+    "ref": "",
+    "name": "华罗庚像",
+    "cat": "culture",
+    "terms": "",
+    "campus": "east",
+    "tile": [512, 506]
+  },
+  "n10582890763": {
+    "key": "n10582890763",
+    "ref": "",
+    "name": "钱临照像",
+    "cat": "culture",
+    "terms": "",
+    "campus": "east",
+    "tile": [648, 526]
+  },
+  "n10582890764": {
+    "key": "n10582890764",
+    "ref": "",
+    "name": "红专并进 理实交融",
+    "cat": "landmark",
+    "terms": "",
+    "campus": "east",
+    "tile": [641, 472]
+  },
+  "n10582890777": {
+    "key": "n10582890777",
+    "ref": "",
+    "name": "西大门内题词碑",
+    "cat": "landmark",
+    "terms": "江泽民主席题词 江泽民题词 东区西大门内广场",
+    "campus": "east",
+    "tile": [328, 508]
+  },
+  "n10583324104": {
+    "key": "n10583324104",
+    "ref": "",
+    "name": "杨振宁像",
+    "cat": "culture",
+    "terms": "",
+    "campus": "east",
+    "tile": [733, 538]
+  },
+  "n10583324234": {
+    "key": "n10583324234",
+    "ref": "",
+    "name": "桂兰洗衣店",
+    "cat": "service",
+    "terms": "",
+    "campus": "east",
+    "tile": [865, 495]
+  },
+  "n10583324252": {
+    "key": "n10583324252",
+    "ref": "",
+    "name": "建筑出入口",
+    "cat": "gate",
+    "terms": "",
+    "campus": "east",
+    "tile": [760, 919]
+  },
+  "n10583324314": {
+    "key": "n10583324314",
+    "ref": "",
+    "name": "东区近邻宝",
+    "cat": "service",
+    "terms": "",
+    "campus": "east",
+    "tile": [243, 855]
+  },
+  "n10583324387": {
+    "key": "n10583324387",
+    "ref": "",
+    "name": "慢图书学术图书",
+    "cat": "service",
+    "terms": "",
+    "campus": "east",
+    "tile": [892, 512]
+  },
+  "n10587001058": {
+    "key": "n10587001058",
+    "ref": "",
+    "name": "天文学系",
+    "cat": "other",
+    "terms": "",
+    "campus": "east",
+    "tile": [604, 1125]
+  },
+  "n10587001059": {
+    "key": "n10587001059",
+    "ref": "",
+    "name": "网络空间安全学院（东区）",
+    "cat": "other",
+    "terms": "",
+    "campus": "east",
+    "tile": [597, 1086]
+  },
+  "n10587001062": {
+    "key": "n10587001062",
+    "ref": "",
+    "name": "物理学院",
+    "cat": "other",
+    "terms": "",
+    "campus": "east",
+    "tile": [797, 990]
+  },
+  "n10587001065": {
+    "key": "n10587001065",
+    "ref": "",
+    "name": "μSTC缪子成像探测器",
+    "cat": "other",
+    "terms": "",
+    "campus": "east",
+    "tile": [713, 1014]
+  },
+  "n10587001066": {
+    "key": "n10587001066",
+    "ref": "",
+    "name": "环境科学与工程系",
+    "cat": "other",
+    "terms": "",
+    "campus": "east",
+    "tile": [512, 1101]
+  },
+  "n10587001067": {
+    "key": "n10587001067",
+    "ref": "",
+    "name": "物理学系旧标注（现址待核）",
+    "cat": "other",
+    "terms": "",
+    "campus": "east",
+    "tile": [301, 558]
+  },
+  "n10587001077": {
+    "key": "n10587001077",
+    "ref": "",
+    "name": "地球与空间科学学院",
+    "cat": "other",
+    "terms": "",
+    "campus": "east",
+    "tile": [778, 138]
+  },
+  "n10587001081": {
+    "key": "n10587001081",
+    "ref": "",
+    "name": "管理学院",
+    "cat": "other",
+    "terms": "",
+    "campus": "east",
+    "tile": [888, 130]
+  },
+  "n10587001082": {
+    "key": "n10587001082",
+    "ref": "",
+    "name": "公共事务学院",
+    "cat": "other",
+    "terms": "",
+    "campus": "east",
+    "tile": [946, 128]
+  },
+  "n10587001083": {
+    "key": "n10587001083",
+    "ref": "",
+    "name": "马克思主义学院",
+    "cat": "other",
+    "terms": "",
+    "campus": "east",
+    "tile": [208, 816]
+  },
+  "n10588133339": {
+    "key": "east.ox",
+    "ref": "",
+    "name": "孺子牛雕塑",
+    "cat": "landmark",
+    "terms": "孺子牛 牛像 校园风物",
+    "campus": "east",
+    "tile": [589, 819]
+  },
+  "n12097112011": {
+    "key": "n12097112011",
+    "ref": "",
+    "name": "未命名门点",
+    "cat": "gate",
+    "terms": "",
+    "campus": "east",
+    "tile": [168, 827]
+  },
+  "n12097112012": {
+    "key": "n12097112012",
+    "ref": "",
+    "name": "未命名门点",
+    "cat": "gate",
+    "terms": "",
+    "campus": "east",
+    "tile": [244, 821]
+  },
+  "road-w298742074": {
+    "key": "road-w298742074",
+    "ref": "",
+    "name": "东一路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "tile": [855, 305]
+  },
+  "road-w298742072": {
+    "key": "road-w298742072",
+    "ref": "",
+    "name": "东二路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "tile": [931, 288]
+  },
+  "road-w265033442": {
+    "key": "road-w265033442",
+    "ref": "",
+    "name": "东升路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "tile": [945, 574]
+  },
+  "road-w270792805": {
+    "key": "road-w270792805",
+    "ref": "",
+    "name": "中直路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "tile": [395, 523]
+  },
+  "road-w265583820": {
+    "key": "road-w265583820",
+    "ref": "",
+    "name": "勤奋路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "tile": [570, 451]
+  },
+  "road-w265032060": {
+    "key": "road-w265032060",
+    "ref": "",
+    "name": "四牌楼路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "tile": [441, 931]
+  },
+  "road-w265575543": {
+    "key": "road-w265575543",
+    "ref": "",
+    "name": "天使路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "tile": [669, 331]
+  },
+  "road-w265032054": {
+    "key": "road-w265032054",
+    "ref": "",
+    "name": "孺子牛路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "tile": [662, 673]
+  },
+  "road-w265033441": {
+    "key": "road-w265033441",
+    "ref": "",
+    "name": "志学路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "tile": [833, 687]
+  },
+  "road-w264872431": {
+    "key": "road-w264872431",
+    "ref": "",
+    "name": "瀚海路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "tile": [627, 359]
+  },
+  "road-w264872432": {
+    "key": "road-w264872432",
+    "ref": "",
+    "name": "玉泉北路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "tile": [559, 293]
+  },
+  "road-w265032057": {
+    "key": "road-w265032057",
+    "ref": "",
+    "name": "玉泉南路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "tile": [607, 822]
+  },
+  "road-w265162182": {
+    "key": "road-w265162182",
+    "ref": "",
+    "name": "理化路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "tile": [401, 1024]
+  },
+  "road-w268206609": {
+    "key": "road-w268206609",
+    "ref": "",
+    "name": "石榴园路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "tile": [787, 314]
+  },
+  "road-w265032053": {
+    "key": "road-w265032053",
+    "ref": "",
+    "name": "红专路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "tile": [580, 564]
+  },
+  "road-w265032058": {
+    "key": "road-w265032058",
+    "ref": "",
+    "name": "绿茵路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "tile": [376, 803]
+  },
+  "road-w265033439": {
+    "key": "road-w265033439",
+    "ref": "",
+    "name": "芳草路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "tile": [665, 868]
+  },
+  "road-w265032055": {
+    "key": "road-w265032055",
+    "ref": "",
+    "name": "郭沫若路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "tile": [494, 737]
+  },
+  "o868f55e2-27ac-4e83-8b94-6665a1cc2119": {
+    "key": "o868f55e2-27ac-4e83-8b94-6665a1cc2119",
+    "ref": "",
+    "name": "候选轮廓 1",
+    "cat": "guess",
+    "terms": "",
+    "campus": "east",
+    "tile": [257, 1054]
+  },
+  "o7436fc7b-b884-49cc-9e10-cd372a94c993": {
+    "key": "o7436fc7b-b884-49cc-9e10-cd372a94c993",
+    "ref": "",
+    "name": "候选轮廓 6",
+    "cat": "guess",
+    "terms": "",
+    "campus": "east",
+    "tile": [620, 1010]
+  },
+  "o863a6066-44a9-4ebc-946e-0eaeabfe1641": {
+    "key": "o863a6066-44a9-4ebc-946e-0eaeabfe1641",
+    "ref": "",
+    "name": "候选轮廓 7",
+    "cat": "guess",
+    "terms": "",
+    "campus": "east",
+    "tile": [815, 599]
+  },
+  "of8f60673-01e0-47ae-b508-b6edb3d54852": {
+    "key": "of8f60673-01e0-47ae-b508-b6edb3d54852",
+    "ref": "",
+    "name": "候选轮廓 8",
+    "cat": "guess",
+    "terms": "",
+    "campus": "east",
+    "tile": [872, 578]
+  },
+  "o85639246-86e9-4043-8806-37701dab491c": {
+    "key": "o85639246-86e9-4043-8806-37701dab491c",
+    "ref": "",
+    "name": "候选轮廓 12",
+    "cat": "guess",
+    "terms": "",
+    "campus": "east",
+    "tile": [732, 200]
+  },
+  "o3242cee3-4e4b-4150-b468-18ddfd49dc1c": {
+    "key": "o3242cee3-4e4b-4150-b468-18ddfd49dc1c",
+    "ref": "",
+    "name": "候选轮廓 16",
+    "cat": "guess",
+    "terms": "",
+    "campus": "east",
+    "tile": [1036, 414]
+  },
+  "odd815744-6b2c-45a0-a51b-97f7e5d9d25c": {
+    "key": "odd815744-6b2c-45a0-a51b-97f7e5d9d25c",
+    "ref": "",
+    "name": "候选轮廓 17",
+    "cat": "guess",
+    "terms": "",
+    "campus": "east",
+    "tile": [1029, 491]
+  },
+  "o20d09d6d-4152-4bb6-8ee6-74d0d912771a": {
+    "key": "o20d09d6d-4152-4bb6-8ee6-74d0d912771a",
+    "ref": "",
+    "name": "候选轮廓 18",
+    "cat": "guess",
+    "terms": "",
+    "campus": "east",
+    "tile": [998, 113]
+  },
+  "o7417213e-059f-4bdf-a26c-297cfb09b472": {
+    "key": "o7417213e-059f-4bdf-a26c-297cfb09b472",
+    "ref": "",
+    "name": "候选轮廓 19",
+    "cat": "guess",
+    "terms": "",
+    "campus": "east",
+    "tile": [814, 208]
+  },
+  "o4a5d439d-0408-45e9-a100-12f0ebb176bd": {
+    "key": "o4a5d439d-0408-45e9-a100-12f0ebb176bd",
+    "ref": "",
+    "name": "候选轮廓 21",
+    "cat": "guess",
+    "terms": "",
+    "campus": "east",
+    "tile": [888, 205]
+  },
+  "museum6": {
+    "key": "east.museum",
+    "ref": "",
+    "name": "中国科大博物馆",
+    "cat": "culture",
+    "terms": "东区师生活动中心六楼 博物馆 校博物馆 展厅 大漠驼韵 阿拉善民俗文物展 大爱流光 舌尖上的科举 科举饮食文化 校博物馆 科大博物馆 东活六楼 文物 展览 大漠驼韵 舌尖上的科举 大爱流光",
+    "campus": "east",
+    "tile": [791, 701]
+  },
+  "net-east": {
+    "key": "net-east",
+    "ref": "",
+    "name": "东区网络服务柜台",
+    "cat": "service",
+    "terms": "东区师生活动中心一楼北厅 网络信息中心 东区网络信息中心 网络中心 校园网 网信 网费 柜面",
+    "campus": "east",
+    "tile": [791, 701]
+  },
+  "hr-old": {
+    "key": "hr-old",
+    "ref": "",
+    "name": "人事证明自助打印机",
+    "cat": "service",
+    "terms": "东区老图书馆一楼行政服务中心 自助打印 学校在职证明 人事服务",
+    "campus": "east",
+    "tile": [592, 591]
+  },
+  "hr-east": {
+    "key": "hr-east",
+    "ref": "",
+    "name": "人事证明自助打印机",
+    "cat": "service",
+    "terms": "东区师生活动中心一楼一卡通服务中心门口 自助打印 学校在职证明 人事服务",
+    "campus": "east",
+    "tile": [791, 701]
+  },
+  "w259860346": {
+    "key": "w259860346",
+    "ref": "",
+    "name": "4#",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [490, 270]
+  },
+  "w259860347": {
+    "key": "w259860347",
+    "ref": "",
+    "name": "5#",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [514, 314]
+  },
+  "w259860348": {
+    "key": "w259860348",
+    "ref": "",
+    "name": "中科超市",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [552, 305]
+  },
+  "w259860349": {
+    "key": "w259860349",
+    "ref": "",
+    "name": "科西水果店",
+    "cat": "food",
+    "terms": "",
+    "campus": "west",
+    "tile": [562, 274]
+  },
+  "w259861094": {
+    "key": "w259861094",
+    "ref": "",
+    "name": "1#",
+    "cat": "home",
+    "terms": "",
+    "campus": "west",
+    "tile": [650, 135]
+  },
+  "w259861095": {
+    "key": "w259861095",
+    "ref": "",
+    "name": "2#",
+    "cat": "home",
+    "terms": "",
+    "campus": "west",
+    "tile": [652, 180]
+  },
+  "w259861096": {
+    "key": "w259861096",
+    "ref": "",
+    "name": "3#",
+    "cat": "home",
+    "terms": "",
+    "campus": "west",
+    "tile": [624, 239]
+  },
+  "w259861097": {
+    "key": "w259861097",
+    "ref": "",
+    "name": "6#",
+    "cat": "home",
+    "terms": "",
+    "campus": "west",
+    "tile": [695, 227]
+  },
+  "w259861098": {
+    "key": "w259861098",
+    "ref": "",
+    "name": "西区报亭",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [575, 221]
+  },
+  "w259862455": {
+    "key": "west.dining",
+    "ref": "",
+    "name": "西区食堂",
+    "cat": "food",
+    "terms": "西食 西区学生食堂 西区学生食堂楼 西区食堂楼",
+    "campus": "west",
+    "nameSource": "https://ysjt.ustc.edu.cn/2026/0514/c18033a738574/page.htm",
+    "tile": [474, 186]
+  },
+  "w259862456": {
+    "key": "west.bath",
+    "ref": "",
+    "name": "西区浴室楼",
+    "cat": "service",
+    "terms": "西区浴室 西区澡堂 西区浴室楼 西校区浴室 西区澡堂",
+    "campus": "west",
+    "tile": [557, 171]
+  },
+  "w259862457": {
+    "key": "w259862457",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [159, 289]
+  },
+  "w259864720": {
+    "key": "west.activity",
+    "ref": "",
+    "name": "西区学生活动中心",
+    "cat": "service",
+    "terms": "西活 西区礼堂 西区活动中心二楼礼堂 西区活动中心 西区师生活动中心 AED 自动体外除颤器 急救设备",
+    "campus": "west",
+    "nameSource": "https://news.ustc.edu.cn/info/1055/97173.htm",
+    "tile": [411, 379]
+  },
+  "w259864721": {
+    "key": "w259864721",
+    "ref": "",
+    "name": "特种实验室",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [459, 491]
+  },
+  "w259865848": {
+    "key": "west.mechanics-5",
+    "ref": "",
+    "name": "力五楼",
+    "cat": "building",
+    "terms": "力五 力学五楼 力五楼901 机器人俱乐部 901会议室",
+    "campus": "west",
+    "tile": [450, 571]
+  },
+  "w259865849": {
+    "key": "w259865849",
+    "ref": "",
+    "name": "激波风动流体力学实验室",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [379, 641]
+  },
+  "w259865851": {
+    "key": "w259865851",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [383, 692]
+  },
+  "w259865852": {
+    "key": "w259865852",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [472, 676]
+  },
+  "w259865853": {
+    "key": "w259865853",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [852, 148]
+  },
+  "w259865854": {
+    "key": "w259865854",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [934, 145]
+  },
+  "w259869059": {
+    "key": "w259869059",
+    "ref": "",
+    "name": "变电所",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [650, 742]
+  },
+  "w259869062": {
+    "key": "w259869062",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [638, 709]
+  },
+  "w259869064": {
+    "key": "west.electric-4",
+    "ref": "",
+    "name": "电四楼",
+    "cat": "building",
+    "terms": "电4楼 电四楼 102室 AED 自动体外除颤器 急救设备",
+    "campus": "west",
+    "tile": [634, 663]
+  },
+  "w259869888": {
+    "key": "west.field",
+    "ref": "",
+    "name": "西区运动场",
+    "cat": "sport",
+    "terms": "西区操场 西校区运动场 足球场 西区操场 操场 田径场 运动会",
+    "campus": "west",
+    "tile": [271, 400]
+  },
+  "w259869889": {
+    "key": "w259869889",
+    "ref": "",
+    "name": "开关站",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [231, 560]
+  },
+  "w259869891": {
+    "key": "w259869891",
+    "ref": "",
+    "name": "热交换站",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [182, 695]
+  },
+  "w259873139": {
+    "key": "west.library",
+    "ref": "",
+    "name": "西区图书馆",
+    "cat": "library",
+    "terms": "西区馆 西校区图书馆 研讨室 自习室 西图 西区图书馆 中文书库 西文书库 母婴室 自习室 研讨室 AED 自动体外除颤器 急救设备",
+    "campus": "west",
+    "tile": [1010, 357]
+  },
+  "w259873143": {
+    "key": "west.life-sciences",
+    "ref": "",
+    "name": "西区生命科学楼",
+    "cat": "building",
+    "terms": "生命科学学院 生科楼 生命科学大楼 生命科学楼 学术报告厅 生命科学学院 AED 自动体外除颤器 急救设备",
+    "campus": "west",
+    "tile": [1268, 366]
+  },
+  "w259873145": {
+    "key": "west.technology",
+    "ref": "",
+    "name": "科技实验楼",
+    "cat": "building",
+    "terms": "西区科技实验楼 科实楼",
+    "campus": "west",
+    "tile": [1098, 151]
+  },
+  "w259874329": {
+    "key": "w259874329",
+    "ref": "",
+    "name": "1#",
+    "cat": "home",
+    "terms": "",
+    "campus": "west",
+    "tile": [1219, 497]
+  },
+  "w259874330": {
+    "key": "w259874330",
+    "ref": "",
+    "name": "2#",
+    "cat": "home",
+    "terms": "",
+    "campus": "west",
+    "tile": [1219, 539]
+  },
+  "w259874331": {
+    "key": "w259874331",
+    "ref": "",
+    "name": "3#",
+    "cat": "home",
+    "terms": "",
+    "campus": "west",
+    "tile": [1217, 578]
+  },
+  "w259874332": {
+    "key": "w259874332",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [1293, 510]
+  },
+  "w259874333": {
+    "key": "w259874333",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [1321, 486]
+  },
+  "w259874334": {
+    "key": "w259874334",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [1309, 544]
+  },
+  "w259874335": {
+    "key": "w259874335",
+    "ref": "",
+    "name": "4#",
+    "cat": "home",
+    "terms": "",
+    "campus": "west",
+    "tile": [1212, 618]
+  },
+  "w259874336": {
+    "key": "w259874336",
+    "ref": "",
+    "name": "5#",
+    "cat": "home",
+    "terms": "",
+    "campus": "west",
+    "tile": [1203, 660]
+  },
+  "w259958053": {
+    "key": "w259958053",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [893, 146]
+  },
+  "w260047244": {
+    "key": "w260047244",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [974, 125]
+  },
+  "w260047245": {
+    "key": "w260047245",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [815, 133]
+  },
+  "w260057124": {
+    "key": "w260057124",
+    "ref": "",
+    "name": "西区学生公寓 11 号楼",
+    "cat": "home",
+    "terms": "11# 西区11号楼 11号楼 11栋",
+    "campus": "west",
+    "nameSource": "https://www.ustc.edu.cn/info/1366/26119.htm",
+    "tile": [1170, 747]
+  },
+  "w260057125": {
+    "key": "w260057125",
+    "ref": "",
+    "name": "西区学生公寓 10 号楼",
+    "cat": "home",
+    "terms": "10# 西区10号楼 10号楼 10栋",
+    "campus": "west",
+    "nameSource": "https://www.ustc.edu.cn/info/1366/26119.htm",
+    "tile": [1158, 802]
+  },
+  "w260057126": {
+    "key": "w260057126",
+    "ref": "",
+    "name": "西区学生公寓 9 号楼",
+    "cat": "home",
+    "terms": "9# 西区9号楼 9号楼 9栋 西区9栋 西区9号宿舍楼",
+    "campus": "west",
+    "nameSource": "https://bwc.ustc.edu.cn/2022/0620/c5654a560128/page.htm",
+    "tile": [1145, 858]
+  },
+  "w260057127": {
+    "key": "w260057127",
+    "ref": "",
+    "name": "西区学生公寓 8 号楼",
+    "cat": "home",
+    "terms": "8# 西区8号楼 8号楼 8栋 西区8栋 西区8号宿舍楼",
+    "campus": "west",
+    "nameSource": "https://xcb.ustc.edu.cn/info/1011/12615.htm",
+    "tile": [1100, 917]
+  },
+  "w260057128": {
+    "key": "w260057128",
+    "ref": "",
+    "name": "西区学生公寓 7 号楼",
+    "cat": "home",
+    "terms": "7# 西区7号楼 7号楼 7栋 西区7栋 西区7号宿舍楼",
+    "campus": "west",
+    "nameSource": "https://xcb.ustc.edu.cn/info/1011/12615.htm",
+    "tile": [1093, 977]
+  },
+  "w260057129": {
+    "key": "w260057129",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "home",
+    "terms": "",
+    "campus": "west",
+    "tile": [1115, 789]
+  },
+  "w260057130": {
+    "key": "w260057130",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "home",
+    "terms": "",
+    "campus": "west",
+    "tile": [1108, 845]
+  },
+  "w260057131": {
+    "key": "w260057131",
+    "ref": "",
+    "name": "裙楼",
+    "cat": "home",
+    "terms": "",
+    "campus": "west",
+    "tile": [1031, 964]
+  },
+  "w260057339": {
+    "key": "w260057339",
+    "ref": "",
+    "name": "西区专家楼",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [793, 966]
+  },
+  "w260057340": {
+    "key": "w260057340",
+    "ref": "",
+    "name": "工程实验小楼",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [883, 794]
+  },
+  "w260057341": {
+    "key": "w260057341",
+    "ref": "",
+    "name": "用户实验楼",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [650, 962]
+  },
+  "w260057928": {
+    "key": "w260057928",
+    "ref": "",
+    "name": "学术报告厅",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [480, 943]
+  },
+  "w260057929": {
+    "key": "w260057929",
+    "ref": "",
+    "name": "研究楼",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [515, 980]
+  },
+  "w260057930": {
+    "key": "w260057930",
+    "ref": "",
+    "name": "八角亭",
+    "cat": "other",
+    "terms": "",
+    "campus": "west",
+    "tile": [641, 857]
+  },
+  "w260057931": {
+    "key": "w260057931",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [707, 798]
+  },
+  "w260057933": {
+    "key": "w260057933",
+    "ref": "",
+    "name": "国家同步辐射实验室大厅",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [296, 877]
+  },
+  "w260057934": {
+    "key": "w260057934",
+    "ref": "",
+    "name": "光束线调试间",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [458, 848]
+  },
+  "w260057935": {
+    "key": "w260057935",
+    "ref": "",
+    "name": "红外激光实验大厅",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [387, 810]
+  },
+  "w260057936": {
+    "key": "w260057936",
+    "ref": "",
+    "name": "自由电子激光综合装置区",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [339, 802]
+  },
+  "w260057938": {
+    "key": "w260057938",
+    "ref": "",
+    "name": "综合调试间",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [186, 912]
+  },
+  "w260058591": {
+    "key": "west.graduate-dining",
+    "ref": "",
+    "name": "西苑餐厅 · 芳华餐厅",
+    "cat": "food",
+    "terms": "西研 研究生食堂 芳华 西苑 西区研究生食堂 西区研究生食堂楼 西研食堂 西苑芳华 芳华西苑",
+    "campus": "west",
+    "nameSource": "https://ysjt.ustc.edu.cn/2026/0514/c18033a738574/page.htm",
+    "tile": [1198, 710]
+  },
+  "w260059093": {
+    "key": "west.electric-3",
+    "ref": "",
+    "name": "电三楼",
+    "cat": "building",
+    "terms": "电3楼 电三楼 208、315–317、632会议室",
+    "campus": "west",
+    "tile": [786, 688]
+  },
+  "w260059094": {
+    "key": "west.electric-2",
+    "ref": "",
+    "name": "电二楼",
+    "cat": "building",
+    "terms": "电2楼 电二楼 102会议室 AED 自动体外除颤器 急救设备",
+    "campus": "west",
+    "tile": [888, 647]
+  },
+  "w260059095": {
+    "key": "west.electric-1",
+    "ref": "",
+    "name": "电一楼",
+    "cat": "building",
+    "terms": "电一 100会议室 AED 自动体外除颤器 急救设备",
+    "campus": "west",
+    "tile": [782, 667]
+  },
+  "w260059096": {
+    "key": "w260059096",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [832, 676]
+  },
+  "w260059097": {
+    "key": "w260059097",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [696, 698]
+  },
+  "w260067610": {
+    "key": "west.mechanics-1",
+    "ref": "",
+    "name": "力一楼",
+    "cat": "building",
+    "terms": "力学一楼 AED 自动体外除颤器 急救设备",
+    "campus": "west",
+    "tile": [915, 542]
+  },
+  "w260067611": {
+    "key": "west.mechanics-2",
+    "ref": "",
+    "name": "力二楼",
+    "cat": "building",
+    "terms": "力2楼 力二楼 215会议室 AED 自动体外除颤器 急救设备",
+    "campus": "west",
+    "tile": [1026, 577]
+  },
+  "w260067612": {
+    "key": "west.mechanics-4",
+    "ref": "",
+    "name": "力四楼",
+    "cat": "building",
+    "terms": "力4楼 力四楼 201会议室 AED 自动体外除颤器 急救设备",
+    "campus": "west",
+    "tile": [1029, 640]
+  },
+  "w260067613": {
+    "key": "w260067613",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [982, 613]
+  },
+  "w260067614": {
+    "key": "w260067614",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [980, 565]
+  },
+  "w260067615": {
+    "key": "west.mechanics-3",
+    "ref": "",
+    "name": "力三楼",
+    "cat": "building",
+    "terms": "力3楼 力三楼 301会议室",
+    "campus": "west",
+    "tile": [1099, 560]
+  },
+  "w260224953": {
+    "key": "west.teaching-3-c",
+    "ref": "",
+    "name": "第三教学楼 C 楼",
+    "cat": "class",
+    "terms": "三教 三教副 3C 三教C楼 第三教学楼 C楼 三教C 三教副楼 3C102 C102 研考 AED 自动体外除颤器 急救设备",
+    "campus": "west",
+    "tile": [555, 578]
+  },
+  "w260224955": {
+    "key": "west.teaching-3-ab",
+    "ref": "",
+    "name": "第三教学楼 A、B 楼",
+    "cat": "class",
+    "terms": "三教 三教主 3A 3B 三教A楼 三教B楼 第三教学楼A楼 第三教学楼 A楼、B楼 三教主楼 三教AB 第三教学楼 三教B区 三教A区 智慧教室 研考 AED 自动体外除颤器 急救设备",
+    "campus": "west",
+    "tile": [664, 521]
+  },
+  "w260255339": {
+    "key": "w260255339",
+    "ref": "",
+    "name": "鸣蛙听月",
+    "cat": "landmark",
+    "terms": "",
+    "campus": "west",
+    "tile": [1206, 271]
+  },
+  "w260256364": {
+    "key": "w260256364",
+    "ref": "",
+    "name": "二里河",
+    "cat": "landmark",
+    "terms": "",
+    "campus": "west",
+    "tile": [658, 827]
+  },
+  "w260256365": {
+    "key": "w260256365",
+    "ref": "",
+    "name": "芦花映雪",
+    "cat": "landmark",
+    "terms": "",
+    "campus": "west",
+    "tile": [1029, 303]
+  },
+  "w260471894": {
+    "key": "w260471894",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [1169, 521]
+  },
+  "w260481657": {
+    "key": "w260481657",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [561, 888]
+  },
+  "w260481658": {
+    "key": "w260481658",
+    "ref": "",
+    "name": "光学元件实验室",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [453, 805]
+  },
+  "w268206454": {
+    "key": "w268206454",
+    "ref": "",
+    "name": "主光源",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [372, 881]
+  },
+  "w292685769": {
+    "key": "w292685769",
+    "ref": "",
+    "name": "大型反场箍缩磁约束聚变实验装置",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [298, 639]
+  },
+  "w292685770": {
+    "key": "w292685770",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [262, 625]
+  },
+  "w292685771": {
+    "key": "w292685771",
+    "ref": "",
+    "name": "实验楼",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [254, 655]
+  },
+  "w298465481": {
+    "key": "w298465481",
+    "ref": "",
+    "name": "西活广场",
+    "cat": "other",
+    "terms": "",
+    "campus": "west",
+    "tile": [458, 385]
+  },
+  "w298467057": {
+    "key": "w298467057",
+    "ref": "",
+    "name": "运动场地",
+    "cat": "sport",
+    "terms": "",
+    "campus": "west",
+    "tile": [247, 318]
+  },
+  "w298467058": {
+    "key": "w298467058",
+    "ref": "",
+    "name": "运动场地",
+    "cat": "sport",
+    "terms": "",
+    "campus": "west",
+    "tile": [297, 319]
+  },
+  "w367584042": {
+    "key": "w367584042",
+    "ref": "",
+    "name": "跑道",
+    "cat": "sport",
+    "terms": "",
+    "campus": "west",
+    "tile": [272, 405]
+  },
+  "w413594149": {
+    "key": "w413594149",
+    "ref": "",
+    "name": "仓库",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [991, 930]
+  },
+  "w413594150": {
+    "key": "w413594150",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [962, 873]
+  },
+  "w413594151": {
+    "key": "w413594151",
+    "ref": "",
+    "name": "四合院",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [953, 849]
+  },
+  "w1135310331": {
+    "key": "west.medical-research",
+    "ref": "",
+    "name": "医学前沿科学和计算智能前沿技术研究中心",
+    "cat": "building",
+    "terms": "医学前沿科学和计算智能前沿技术研究中心 计算智能前沿技术研究中心 交叉研究平台",
+    "campus": "west",
+    "tile": [289, 192]
+  },
+  "w1135310374": {
+    "key": "w1135310374",
+    "ref": "",
+    "name": "近邻宝校园快递服务中心（西区）",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [1285, 568]
+  },
+  "w1135310376": {
+    "key": "w1135310376",
+    "ref": "",
+    "name": "相衬CT实验室",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [220, 812]
+  },
+  "w1135310378": {
+    "key": "w1135310378",
+    "ref": "",
+    "name": "软物质实验室",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [526, 869]
+  },
+  "w1135310388": {
+    "key": "w1135310388",
+    "ref": "",
+    "name": "合肥先进光源预研楼",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [906, 965]
+  },
+  "w1135360007": {
+    "key": "w1135360007",
+    "ref": "",
+    "name": "工程学院实验楼",
+    "cat": "building",
+    "terms": "",
+    "campus": "west",
+    "tile": [554, 671]
+  },
+  "w1135360042": {
+    "key": "west.lake-study",
+    "ref": "",
+    "name": "也西湖学术交流中心",
+    "cat": "culture",
+    "terms": "西区学术交流空间 也西湖长廊 也西湖咖啡 休闲长廊 读书吧 西区咖啡 学术交流空间 也西湖学术交流空间 西区学术交流中心",
+    "campus": "west",
+    "nameSource": "https://www.ustc.edu.cn/info/1366/26119.htm",
+    "tile": [826, 450]
+  },
+  "r3497574": {
+    "key": "west.lake",
+    "ref": "",
+    "name": "也西湖",
+    "cat": "landmark",
+    "terms": "也西湖 晨读 湖边",
+    "campus": "west",
+    "tile": [800, 380]
+  },
+  "n2653235824": {
+    "key": "n2653235824",
+    "ref": "",
+    "name": "西区水果店",
+    "cat": "food",
+    "terms": "",
+    "campus": "west",
+    "tile": [564, 279]
+  },
+  "n2653309055": {
+    "key": "west.xisan",
+    "ref": "",
+    "name": "西三餐厅",
+    "cat": "food",
+    "terms": "西三食堂 西三 西区西三餐厅",
+    "campus": "west",
+    "nameSource": "https://ysjt.ustc.edu.cn/2026/0514/c18033a738574/page.htm",
+    "tile": [451, 201]
+  },
+  "n2653309056": {
+    "key": "west.zhengyang",
+    "ref": "",
+    "name": "正阳楼餐厅",
+    "cat": "food",
+    "terms": "正阳楼食堂 正阳楼 西区正阳楼餐厅",
+    "campus": "west",
+    "nameSource": "https://ysjt.ustc.edu.cn/2026/0514/c18033a738574/page.htm",
+    "tile": [508, 193]
+  },
+  "n2653323524": {
+    "key": "west.clinic",
+    "ref": "",
+    "name": "西区医疗服务点",
+    "cat": "clinic",
+    "terms": "校医院（西区） 西区校医院 门诊 校医院（西区） 西区门诊部 西区校医院 医务室",
+    "campus": "west",
+    "tile": [424, 449]
+  },
+  "n2654166415": {
+    "key": "n2654166415",
+    "ref": "",
+    "name": "中科超市",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [570, 165]
+  },
+  "n2655271981": {
+    "key": "n2655271981",
+    "ref": "",
+    "name": "西区专家楼",
+    "cat": "landmark",
+    "terms": "",
+    "campus": "west",
+    "tile": [786, 985]
+  },
+  "n2655271982": {
+    "key": "west.student-dining",
+    "ref": "",
+    "name": "西区学生食堂",
+    "cat": "food",
+    "terms": "西食 西区食堂 西区学生餐厅 西学生食堂",
+    "campus": "west",
+    "nameSource": "https://ysjt.ustc.edu.cn/2026/0514/c18033a738574/page.htm",
+    "tile": [482, 205]
+  },
+  "n2655271983": {
+    "key": "n2655271983",
+    "ref": "",
+    "name": "科大糕点",
+    "cat": "food",
+    "terms": "",
+    "campus": "west",
+    "tile": [534, 202]
+  },
+  "n2655271985": {
+    "key": "west.jinjuyuan",
+    "ref": "",
+    "name": "金桔园餐厅",
+    "cat": "food",
+    "terms": "金橘园 金桔园 金橘园餐厅",
+    "campus": "west",
+    "nameSource": "https://ysjt.ustc.edu.cn/2026/0514/c18033a738574/page.htm",
+    "tile": [454, 239]
+  },
+  "n2655281933": {
+    "key": "west.fanghua",
+    "ref": "",
+    "name": "芳华餐厅",
+    "cat": "food",
+    "terms": "芳华食堂 芳华 西区芳华餐厅",
+    "campus": "west",
+    "nameSource": "https://ysjt.ustc.edu.cn/2026/0514/c18033a738574/page.htm",
+    "tile": [1170, 711]
+  },
+  "n2655281934": {
+    "key": "west.xiyuan",
+    "ref": "",
+    "name": "西苑餐厅",
+    "cat": "food",
+    "terms": "西苑食堂 西苑 西区西苑餐厅",
+    "campus": "west",
+    "nameSource": "https://ysjt.ustc.edu.cn/2026/0514/c18033a738574/page.htm",
+    "tile": [1192, 700]
+  },
+  "n2657108968": {
+    "key": "n2657108968",
+    "ref": "",
+    "name": "自助银行",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [804, 654]
+  },
+  "n2657346028": {
+    "key": "n2657346028",
+    "ref": "",
+    "name": "科技之花",
+    "cat": "culture",
+    "terms": "",
+    "campus": "west",
+    "tile": [855, 610]
+  },
+  "n2657427421": {
+    "key": "n2657427421",
+    "ref": "",
+    "name": "严济慈像",
+    "cat": "culture",
+    "terms": "",
+    "campus": "west",
+    "tile": [693, 622]
+  },
+  "n2657427422": {
+    "key": "n2657427422",
+    "ref": "",
+    "name": "钱学森像",
+    "cat": "culture",
+    "terms": "",
+    "campus": "west",
+    "tile": [733, 293]
+  },
+  "n2658999815": {
+    "key": "n2658999815",
+    "ref": "",
+    "name": "西区校车站",
+    "cat": "bus",
+    "terms": "校车站 班车站",
+    "campus": "west",
+    "tile": [849, 465]
+  },
+  "n2659824980": {
+    "key": "n2659824980",
+    "ref": "",
+    "name": "中科大西区西门",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [150, 731]
+  },
+  "n2660655040": {
+    "key": "n2660655040",
+    "ref": "",
+    "name": "3# · 建筑出入口",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [624, 246]
+  },
+  "n2661084909": {
+    "key": "n2661084909",
+    "ref": "",
+    "name": "中科超市（西区）",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [1283, 531]
+  },
+  "n2682739102": {
+    "key": "n2682739102",
+    "ref": "",
+    "name": "邮筒",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [577, 220]
+  },
+  "n2689411899": {
+    "key": "n2689411899",
+    "ref": "",
+    "name": "同步辐射实验室北门",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [736, 802]
+  },
+  "n2705292657": {
+    "key": "n2705292657",
+    "ref": "",
+    "name": "建筑出入口",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [347, 394]
+  },
+  "n2735659690": {
+    "key": "n2735659690",
+    "ref": "",
+    "name": "一心亭",
+    "cat": "other",
+    "terms": "",
+    "campus": "west",
+    "tile": [732, 369]
+  },
+  "n3313383432": {
+    "key": "n3313383432",
+    "ref": "",
+    "name": "西区北门东侧",
+    "cat": "gate",
+    "terms": "黄山路北门 西区北门 未命名门点",
+    "campus": "west",
+    "tile": [911, 149]
+  },
+  "n3313383433": {
+    "key": "n3313383433",
+    "ref": "",
+    "name": "西区北门西侧",
+    "cat": "gate",
+    "terms": "黄山路北门 西区北门 未命名门点",
+    "campus": "west",
+    "tile": [870, 150]
+  },
+  "n3313383434": {
+    "key": "n3313383434",
+    "ref": "",
+    "name": "中科大西区东门",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [1334, 475]
+  },
+  "n3642344996": {
+    "key": "n3642344996",
+    "ref": "",
+    "name": "学生服务部",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [590, 209]
+  },
+  "n3642451760": {
+    "key": "west.staff-dining",
+    "ref": "",
+    "name": "西区教工餐厅",
+    "cat": "food",
+    "terms": "教工食堂 教工餐厅 西区教工食堂",
+    "campus": "west",
+    "nameSource": "https://ysjt.ustc.edu.cn/2026/0514/c18033a738574/page.htm",
+    "tile": [1284, 539]
+  },
+  "n3642451761": {
+    "key": "n3642451761",
+    "ref": "",
+    "name": "西区澡堂",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [569, 188]
+  },
+  "n3643576549": {
+    "key": "n3643576549",
+    "ref": "",
+    "name": "中国科学技术大学同步辐射实验室西门",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [156, 1013]
+  },
+  "n3694562296": {
+    "key": "n3694562296",
+    "ref": "",
+    "name": "中国移动",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [570, 159]
+  },
+  "n3694562298": {
+    "key": "n3694562298",
+    "ref": "",
+    "name": "打印与电子用品店",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [709, 205]
+  },
+  "n3694562299": {
+    "key": "n3694562299",
+    "ref": "",
+    "name": "便利店",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [392, 299]
+  },
+  "n3699464165": {
+    "key": "n3699464165",
+    "ref": "",
+    "name": "贝时璋像",
+    "cat": "culture",
+    "terms": "",
+    "campus": "west",
+    "tile": [1179, 387]
+  },
+  "n4156799791": {
+    "key": "n4156799791",
+    "ref": "",
+    "name": "公共卫生间",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [412, 420]
+  },
+  "n4157378976": {
+    "key": "n4157378976",
+    "ref": "",
+    "name": "公共卫生间",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [620, 188]
+  },
+  "n4157378977": {
+    "key": "n4157378977",
+    "ref": "",
+    "name": "公共卫生间",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [682, 186]
+  },
+  "n4157403522": {
+    "key": "n4157403522",
+    "ref": "",
+    "name": "第三教学楼 C 楼 · 建筑出入口",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [551, 577]
+  },
+  "n4157403523": {
+    "key": "n4157403523",
+    "ref": "",
+    "name": "公共卫生间",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [677, 501]
+  },
+  "n4157430590": {
+    "key": "n4157430590",
+    "ref": "",
+    "name": "中国电信",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [696, 158]
+  },
+  "n4157430591": {
+    "key": "n4157430591",
+    "ref": "",
+    "name": "中通快递",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [1328, 479]
+  },
+  "n4157430592": {
+    "key": "n4157430592",
+    "ref": "",
+    "name": "申通快递",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [847, 139]
+  },
+  "n4157430593": {
+    "key": "n4157430593",
+    "ref": "",
+    "name": "韵达速递",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [1322, 477]
+  },
+  "n4157431289": {
+    "key": "n4157431289",
+    "ref": "",
+    "name": "圆通速递",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [1333, 455]
+  },
+  "n4157431290": {
+    "key": "n4157431290",
+    "ref": "",
+    "name": "4# · 建筑出入口",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [460, 298]
+  },
+  "n4157431489": {
+    "key": "n4157431489",
+    "ref": "",
+    "name": "2# · 建筑出入口",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [621, 208]
+  },
+  "n4157431689": {
+    "key": "n4157431689",
+    "ref": "",
+    "name": "1# · 建筑出入口",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [621, 163]
+  },
+  "n4157449218": {
+    "key": "n4157449218",
+    "ref": "",
+    "name": "第三教学楼 C 楼 · 建筑出入口",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [560, 545]
+  },
+  "n4157464014": {
+    "key": "n4157464014",
+    "ref": "",
+    "name": "公共卫生间",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [565, 577]
+  },
+  "n4157464015": {
+    "key": "n4157464015",
+    "ref": "",
+    "name": "第三教学楼 C 楼 · 建筑出入口",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [560, 553]
+  },
+  "n4157464021": {
+    "key": "n4157464021",
+    "ref": "",
+    "name": "公共卫生间",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [521, 277]
+  },
+  "n4157496009": {
+    "key": "n4157496009",
+    "ref": "",
+    "name": "公共卫生间",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [459, 279]
+  },
+  "n4157496613": {
+    "key": "n4157496613",
+    "ref": "",
+    "name": "第三教学楼 C 楼 · 建筑出入口",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [551, 610]
+  },
+  "n4157496614": {
+    "key": "n4157496614",
+    "ref": "",
+    "name": "公共卫生间",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [574, 560]
+  },
+  "n4157496616": {
+    "key": "n4157496616",
+    "ref": "",
+    "name": "第三教学楼 C 楼 · 建筑出入口",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [569, 541]
+  },
+  "n4157496802": {
+    "key": "n4157496802",
+    "ref": "",
+    "name": "第三教学楼 C 楼 · 建筑出入口",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [551, 586]
+  },
+  "n4157497197": {
+    "key": "n4157497197",
+    "ref": "",
+    "name": "第三教学楼 C 楼 · 建筑出入口",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [550, 619]
+  },
+  "n4157497200": {
+    "key": "n4157497200",
+    "ref": "",
+    "name": "公共卫生间",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [610, 520]
+  },
+  "n4157500390": {
+    "key": "n4157500390",
+    "ref": "",
+    "name": "公共卫生间",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [619, 142]
+  },
+  "n4157500391": {
+    "key": "n4157500391",
+    "ref": "",
+    "name": "公共卫生间",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [681, 141]
+  },
+  "n4551601602": {
+    "key": "n4551601602",
+    "ref": "",
+    "name": "京东物流",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [1295, 522]
+  },
+  "n4551601603": {
+    "key": "n4551601603",
+    "ref": "",
+    "name": "中科大用户协会",
+    "cat": "other",
+    "terms": "",
+    "campus": "west",
+    "tile": [986, 371]
+  },
+  "n5230473653": {
+    "key": "n5230473653",
+    "ref": "",
+    "name": "公共卫生间",
+    "cat": "service",
+    "terms": "",
+    "campus": "west",
+    "tile": [687, 253]
+  },
+  "n10582890850": {
+    "key": "n10582890850",
+    "ref": "",
+    "name": "建筑出入口",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [332, 313]
+  },
+  "n10582890851": {
+    "key": "n10582890851",
+    "ref": "",
+    "name": "建筑出入口",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [334, 489]
+  },
+  "n10583324011": {
+    "key": "n10583324011",
+    "ref": "",
+    "name": "创新创业学院",
+    "cat": "other",
+    "terms": "",
+    "campus": "west",
+    "tile": [412, 345]
+  },
+  "n10583324203": {
+    "key": "n10583324203",
+    "ref": "",
+    "name": "USTC1958（西区）",
+    "cat": "food",
+    "terms": "",
+    "campus": "west"
+  },
+  "n10583324209": {
+    "key": "n10583324209",
+    "ref": "",
+    "name": "8348咖啡馆",
+    "cat": "food",
+    "terms": "",
+    "campus": "west",
+    "tile": [651, 864]
+  },
+  "n10583324278": {
+    "key": "n10583324278",
+    "ref": "",
+    "name": "未命名门点",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [725, 915]
+  },
+  "n10587001068": {
+    "key": "n10587001068",
+    "ref": "",
+    "name": "信息科学技术学院",
+    "cat": "other",
+    "terms": "",
+    "campus": "west",
+    "tile": [845, 648]
+  },
+  "n10587001069": {
+    "key": "n10587001069",
+    "ref": "",
+    "name": "电子工程与信息科学系",
+    "cat": "other",
+    "terms": "",
+    "campus": "west",
+    "tile": [874, 661]
+  },
+  "n10587001070": {
+    "key": "n10587001070",
+    "ref": "",
+    "name": "自动化系",
+    "cat": "other",
+    "terms": "",
+    "campus": "west",
+    "tile": [766, 711]
+  },
+  "n10587001071": {
+    "key": "n10587001071",
+    "ref": "",
+    "name": "计算机科学与技术学院",
+    "cat": "other",
+    "terms": "",
+    "campus": "west",
+    "tile": [737, 711]
+  },
+  "n10587001072": {
+    "key": "n10587001072",
+    "ref": "",
+    "name": "人工智能与数据科学学院",
+    "cat": "other",
+    "terms": "",
+    "campus": "west",
+    "tile": [1262, 181]
+  },
+  "n10587001073": {
+    "key": "n10587001073",
+    "ref": "",
+    "name": "网络空间安全学院（西区）",
+    "cat": "other",
+    "terms": "",
+    "campus": "west",
+    "tile": [628, 667]
+  },
+  "n10587001076": {
+    "key": "n10587001076",
+    "ref": "",
+    "name": "微电子学院（西区）",
+    "cat": "other",
+    "terms": "",
+    "campus": "west",
+    "tile": [793, 711]
+  },
+  "n10587001080": {
+    "key": "n10587001080",
+    "ref": "",
+    "name": "基础医学院",
+    "cat": "other",
+    "terms": "",
+    "campus": "west",
+    "tile": [1243, 425]
+  },
+  "n10587001084": {
+    "key": "n10587001084",
+    "ref": "",
+    "name": "核科学技术学院",
+    "cat": "other",
+    "terms": "",
+    "campus": "west",
+    "tile": [1260, 149]
+  },
+  "n10587024725": {
+    "key": "n10587024725",
+    "ref": "",
+    "name": "工程科学学院",
+    "cat": "other",
+    "terms": "",
+    "campus": "west",
+    "tile": [985, 653]
+  },
+  "n10587024726": {
+    "key": "n10587024726",
+    "ref": "",
+    "name": "近代力学系",
+    "cat": "other",
+    "terms": "",
+    "campus": "west",
+    "tile": [930, 547]
+  },
+  "n10588133347": {
+    "key": "n10588133347",
+    "ref": "",
+    "name": "西南门",
+    "cat": "gate",
+    "terms": "",
+    "campus": "west",
+    "tile": [746, 1028]
+  },
+  "n13611028701": {
+    "key": "west.dome",
+    "ref": "",
+    "name": "西区气膜馆",
+    "cat": "sport",
+    "terms": "西区气膜馆 滑冰馆 冰场 羽毛球 滑冰场 CO2绿色冰场 冰上运动 气膜馆",
+    "campus": "west",
+    "tile": [1004, 198]
+  },
+  "road-w260493451": {
+    "key": "road-w260493451",
+    "ref": "",
+    "name": "励学路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "west",
+    "tile": [1132, 478]
+  },
+  "road-w263316204": {
+    "key": "road-w263316204",
+    "ref": "",
+    "name": "同一路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "west",
+    "tile": [741, 910]
+  },
+  "road-w260552617": {
+    "key": "road-w260552617",
+    "ref": "",
+    "name": "同三路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "west",
+    "tile": [269, 1014]
+  },
+  "road-w260552616": {
+    "key": "road-w260552616",
+    "ref": "",
+    "name": "同二路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "west",
+    "tile": [592, 929]
+  },
+  "road-w260493452": {
+    "key": "road-w260493452",
+    "ref": "",
+    "name": "寰宇东路",
+    "cat": "road",
+    "terms": "道路 交通 寰宇路",
+    "campus": "west",
+    "tile": [1146, 507]
+  },
+  "road-w260493776": {
+    "key": "road-w260493776",
+    "ref": "",
+    "name": "寰宇北路",
+    "cat": "road",
+    "terms": "道路 交通 寰宇路",
+    "campus": "west",
+    "tile": [780, 265]
+  },
+  "road-w260493454": {
+    "key": "road-w260493454",
+    "ref": "",
+    "name": "寰宇南路",
+    "cat": "road",
+    "terms": "道路 交通 寰宇路",
+    "campus": "west",
+    "tile": [607, 748]
+  },
+  "road-w260493783": {
+    "key": "road-w260493783",
+    "ref": "",
+    "name": "寰宇西路",
+    "cat": "road",
+    "terms": "道路 交通 寰宇路",
+    "campus": "west",
+    "tile": [425, 468]
+  },
+  "road-w260493455": {
+    "key": "road-w260493455",
+    "ref": "",
+    "name": "济慈路",
+    "cat": "road",
+    "terms": "道路 交通 济慧路",
+    "campus": "west",
+    "tile": [874, 498]
+  },
+  "road-w260552618": {
+    "key": "road-w260552618",
+    "ref": "",
+    "name": "环东路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "west",
+    "tile": [443, 887]
+  },
+  "road-w1135842414": {
+    "key": "road-w1135842414",
+    "ref": "",
+    "name": "环北路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "west",
+    "tile": [283, 796]
+  },
+  "road-w260555200": {
+    "key": "road-w260555200",
+    "ref": "",
+    "name": "环南路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "west",
+    "tile": [280, 959]
+  },
+  "road-w1135842415": {
+    "key": "road-w1135842415",
+    "ref": "",
+    "name": "环西路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "west",
+    "tile": [166, 889]
+  },
+  "road-w260493784": {
+    "key": "road-w260493784",
+    "ref": "",
+    "name": "理实路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "west",
+    "tile": [438, 324]
+  },
+  "road-w260493453": {
+    "key": "road-w260493453",
+    "ref": "",
+    "name": "英才路",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "west",
+    "tile": [563, 476]
+  },
+  "o92ae53e4-241f-40e9-85c5-26f0aef7ac89": {
+    "key": "o92ae53e4-241f-40e9-85c5-26f0aef7ac89",
+    "ref": "",
+    "name": "候选轮廓 2",
+    "cat": "guess",
+    "terms": "",
+    "campus": "west",
+    "tile": [188, 741]
+  },
+  "od13b897f-090b-4d0c-9765-b972d3ac3935": {
+    "key": "od13b897f-090b-4d0c-9765-b972d3ac3935",
+    "ref": "",
+    "name": "候选轮廓 6",
+    "cat": "guess",
+    "terms": "",
+    "campus": "west",
+    "tile": [260, 697]
+  },
+  "o44778028-793d-4f8c-8b9d-f467e29be14a": {
+    "key": "o44778028-793d-4f8c-8b9d-f467e29be14a",
+    "ref": "",
+    "name": "候选轮廓 7",
+    "cat": "guess",
+    "terms": "",
+    "campus": "west",
+    "tile": [288, 718]
+  },
+  "o857cc219-78c8-4e22-b370-7a6987a25041": {
+    "key": "o857cc219-78c8-4e22-b370-7a6987a25041",
+    "ref": "",
+    "name": "候选轮廓 8",
+    "cat": "guess",
+    "terms": "",
+    "campus": "west",
+    "tile": [297, 701]
+  },
+  "o23e07198-7b6d-4eec-9d7c-2f5666cca849": {
+    "key": "o23e07198-7b6d-4eec-9d7c-2f5666cca849",
+    "ref": "",
+    "name": "候选轮廓 9",
+    "cat": "guess",
+    "terms": "",
+    "campus": "west",
+    "tile": [311, 719]
+  },
+  "o37738314-ba9a-4304-81b1-58def8bdd2bb": {
+    "key": "o37738314-ba9a-4304-81b1-58def8bdd2bb",
+    "ref": "",
+    "name": "候选轮廓 10",
+    "cat": "guess",
+    "terms": "",
+    "campus": "west",
+    "tile": [302, 803]
+  },
+  "o2e1a2bf0-33b2-48e1-b8bb-b50c7f054800": {
+    "key": "o2e1a2bf0-33b2-48e1-b8bb-b50c7f054800",
+    "ref": "",
+    "name": "候选轮廓 14",
+    "cat": "guess",
+    "terms": "",
+    "campus": "west",
+    "tile": [421, 740]
+  },
+  "oc53dc99d-31da-44dc-9ac7-f8cb2362ed40": {
+    "key": "oc53dc99d-31da-44dc-9ac7-f8cb2362ed40",
+    "ref": "",
+    "name": "候选轮廓 15",
+    "cat": "guess",
+    "terms": "",
+    "campus": "west",
+    "tile": [612, 886]
+  },
+  "oa3358335-b285-40da-b8e7-2ae0fceed358": {
+    "key": "oa3358335-b285-40da-b8e7-2ae0fceed358",
+    "ref": "",
+    "name": "候选轮廓 17",
+    "cat": "guess",
+    "terms": "",
+    "campus": "west",
+    "tile": [605, 855]
+  },
+  "o3bbb2a20-2451-481b-a5b5-f6c45e2d8386": {
+    "key": "o3bbb2a20-2451-481b-a5b5-f6c45e2d8386",
+    "ref": "",
+    "name": "候选轮廓 20",
+    "cat": "guess",
+    "terms": "",
+    "campus": "west",
+    "tile": [865, 852]
+  },
+  "o2bb50c8b-1475-4aed-8ffc-14486a67a6d6": {
+    "key": "o2bb50c8b-1475-4aed-8ffc-14486a67a6d6",
+    "ref": "",
+    "name": "候选轮廓 21",
+    "cat": "guess",
+    "terms": "",
+    "campus": "west",
+    "tile": [950, 921]
+  },
+  "o26356a9b-4ebc-41ea-a1b3-2924ab4191ef": {
+    "key": "o26356a9b-4ebc-41ea-a1b3-2924ab4191ef",
+    "ref": "",
+    "name": "候选轮廓 22",
+    "cat": "guess",
+    "terms": "",
+    "campus": "west",
+    "tile": [954, 901]
+  },
+  "o951aac92-737a-4d11-8948-4ebb71a4c7ed": {
+    "key": "o951aac92-737a-4d11-8948-4ebb71a4c7ed",
+    "ref": "",
+    "name": "候选轮廓 25",
+    "cat": "guess",
+    "terms": "",
+    "campus": "west",
+    "tile": [251, 576]
+  },
+  "o0d91eeff-45fa-4691-bfbb-b0868de968cf": {
+    "key": "o0d91eeff-45fa-4691-bfbb-b0868de968cf",
+    "ref": "",
+    "name": "候选轮廓 27",
+    "cat": "guess",
+    "terms": "",
+    "campus": "west",
+    "tile": [275, 543]
+  },
+  "o97533434-533f-4678-bc28-825d1ecd6eb1": {
+    "key": "o97533434-533f-4678-bc28-825d1ecd6eb1",
+    "ref": "",
+    "name": "候选轮廓 30",
+    "cat": "guess",
+    "terms": "",
+    "campus": "west",
+    "tile": [300, 599]
+  },
+  "o02a85a0d-30ad-49db-8d7f-c027ad166a19": {
+    "key": "o02a85a0d-30ad-49db-8d7f-c027ad166a19",
+    "ref": "",
+    "name": "候选轮廓 31",
+    "cat": "guess",
+    "terms": "",
+    "campus": "west",
+    "tile": [355, 569]
+  },
+  "obc700375-90dc-450c-b453-59e3b38604bc": {
+    "key": "obc700375-90dc-450c-b453-59e3b38604bc",
+    "ref": "",
+    "name": "候选轮廓 32",
+    "cat": "guess",
+    "terms": "",
+    "campus": "west",
+    "tile": [375, 568]
+  },
+  "oa928af32-a65d-42e0-a186-af120275af08": {
+    "key": "oa928af32-a65d-42e0-a186-af120275af08",
+    "ref": "",
+    "name": "候选轮廓 33",
+    "cat": "guess",
+    "terms": "",
+    "campus": "west",
+    "tile": [374, 589]
+  },
+  "net-west": {
+    "key": "net-west",
+    "ref": "",
+    "name": "西区网络服务柜台",
+    "cat": "service",
+    "terms": "第三教学楼 B 区一楼外厅 西区网络信息中心 网络中心 校园网 网信 网费 三教 教三 柜面",
+    "campus": "west",
+    "tile": [664, 521]
+  },
+  "w270792811": {
+    "key": "w270792811",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "middle",
+    "tile": [785, 151]
+  },
+  "w284161538": {
+    "key": "middle.instrument",
+    "ref": "",
+    "name": "理化科学实验中心",
+    "cat": "building",
+    "terms": "理化实验中心 电子显微镜 理化科学实验 中区理化 AED 自动体外除颤器 急救设备",
+    "campus": "middle",
+    "tile": [274, 457]
+  },
+  "w292295194": {
+    "key": "w292295194",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "home",
+    "terms": "",
+    "campus": "middle",
+    "tile": [561, 178]
+  },
+  "w292295195": {
+    "key": "w292295195",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "home",
+    "terms": "",
+    "campus": "middle",
+    "tile": [573, 223]
+  },
+  "w292295196": {
+    "key": "w292295196",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "home",
+    "terms": "",
+    "campus": "middle",
+    "tile": [572, 262]
+  },
+  "w292295198": {
+    "key": "w292295198",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "home",
+    "terms": "",
+    "campus": "middle",
+    "tile": [571, 303]
+  },
+  "w292295199": {
+    "key": "w292295199",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "home",
+    "terms": "",
+    "campus": "middle",
+    "tile": [617, 298]
+  },
+  "w292295201": {
+    "key": "w292295201",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "middle",
+    "tile": [650, 205]
+  },
+  "w298734693": {
+    "key": "middle.medical",
+    "ref": "",
+    "name": "医学中心楼",
+    "cat": "building",
+    "terms": "中区医学中心楼 中区医学楼 医学影像中心 医学楼218 医学中心楼 218会议室 医学楼 AED 自动体外除颤器 急救设备 中区医学楼 中区医学中心楼",
+    "campus": "middle",
+    "tile": [404, 383]
+  },
+  "w298734695": {
+    "key": "middle.applied-chemistry",
+    "ref": "",
+    "name": "应用化学楼",
+    "cat": "building",
+    "terms": "中区应用化学",
+    "campus": "middle",
+    "tile": [191, 459]
+  },
+  "x298734697": {
+    "key": "x298734697",
+    "ref": "",
+    "name": "中区北门",
+    "cat": "gate",
+    "terms": " 中区北侧通道 ",
+    "campus": "middle",
+    "tile": [691, 113]
+  },
+  "x550896984": {
+    "key": "x550896984",
+    "ref": "",
+    "name": "中区西门",
+    "cat": "gate",
+    "terms": " 中区西侧通道 ",
+    "campus": "middle",
+    "tile": [142, 515]
+  },
+  "w629526095": {
+    "key": "w629526095",
+    "ref": "",
+    "name": "中区学生公寓5号楼",
+    "cat": "home",
+    "terms": " AED 自动体外除颤器 急救设备 中区5号楼 学生公寓5 中区学生公寓五号楼",
+    "campus": "middle",
+    "tile": [768, 373]
+  },
+  "w629526097": {
+    "key": "w629526097",
+    "ref": "",
+    "name": "中区学生公寓4号楼",
+    "cat": "home",
+    "terms": " AED 自动体外除颤器 急救设备 中区4号楼 学生公寓4 中区学生公寓四号楼 仲英书院",
+    "campus": "middle",
+    "tile": [623, 371]
+  },
+  "w629526100": {
+    "key": "w629526100",
+    "ref": "",
+    "name": "中区学生公寓2号楼",
+    "cat": "home",
+    "terms": " AED 自动体外除颤器 急救设备 中区2号楼 学生公寓2 中区学生公寓二号楼 仲英书院",
+    "campus": "middle",
+    "tile": [625, 448]
+  },
+  "w791098023": {
+    "key": "middle.undergraduate",
+    "ref": "",
+    "name": "能源楼（本科生院）",
+    "cat": "service",
+    "terms": "中区本科生院 本科生院办公室 107会议室 中区本科生院106 本科生院106室 本科生院106办公室 本科生院 中区本科生院 中区能源楼 能源保障站房 能源保障房",
+    "campus": "middle",
+    "tile": [788, 545]
+  },
+  "w865992827": {
+    "key": "w865992827",
+    "ref": "",
+    "name": "中区学生公寓1号楼",
+    "cat": "home",
+    "terms": " AED 自动体外除颤器 急救设备 中区1号楼 学生公寓1 中区学生公寓一号楼",
+    "campus": "middle",
+    "tile": [759, 451]
+  },
+  "w865992828": {
+    "key": "w865992828",
+    "ref": "",
+    "name": "中区学生公寓3号楼",
+    "cat": "home",
+    "terms": " AED 自动体外除颤器 急救设备 中区3号楼 学生公寓3 中区学生公寓三号楼",
+    "campus": "middle",
+    "tile": [494, 460]
+  },
+  "w865992829": {
+    "key": "w865992829",
+    "ref": "",
+    "name": "中区学生公寓6号楼",
+    "cat": "home",
+    "terms": " AED 自动体外除颤器 急救设备 中区6号楼 学生公寓6 中区学生公寓六号楼",
+    "campus": "middle",
+    "tile": [765, 316]
+  },
+  "w865992830": {
+    "key": "middle.sports",
+    "ref": "",
+    "name": "中区综合体育中心",
+    "cat": "sport",
+    "terms": "体育馆 综合体育馆 Z101 Z102 Z104 体育中心 中区体育馆 综合体育中心 羽毛球 迎新 体育课 中区综合体育馆片区 中区综合体育中心 AED 自动体外除颤器 急救设备",
+    "campus": "middle",
+    "tile": [599, 643]
+  },
+  "w1135310332": {
+    "key": "middle.student-activity",
+    "ref": "",
+    "name": "中区学生生活服务中心",
+    "cat": "service",
+    "terms": "学生生活活动中心 中区学生活动中心 中区学活 AED 自动体外除颤器 急救设备 中区学生活动中心 学生生活服务中心 桃李苑",
+    "campus": "middle",
+    "tile": [277, 553]
+  },
+  "w1135310333": {
+    "key": "middle.art",
+    "ref": "",
+    "name": "艺术教学中心",
+    "cat": "class",
+    "terms": "中区艺术教学中心 ARTS 艺术中心 ARTS 琴房 钢琴教室 美术教室 画展 舞蹈房 艺术展厅 现代艺术中心 现代艺术展厅",
+    "campus": "middle",
+    "tile": [223, 526]
+  },
+  "w1135310370": {
+    "key": "w1135310370",
+    "ref": "",
+    "name": "公寓2、4号楼连廊",
+    "cat": "home",
+    "terms": " 裙楼 学生公寓 自行车棚 停车棚 车棚",
+    "campus": "middle",
+    "tile": [655, 418]
+  },
+  "w1135310372": {
+    "key": "middle.innovation",
+    "ref": "",
+    "name": "创新实践基地",
+    "cat": "service",
+    "terms": "中校区创新实践基地 中区创新实践基地 科创基地 IPB 科学研讨室 创新教学空间 3D打印 自助打印 路演厅 教研空间 焊接实验室 加工实验室 IPB110 IPB112 IPB107 IPB102 IPB105",
+    "campus": "middle",
+    "tile": [522, 424]
+  },
+  "w1135310373": {
+    "key": "w1135310373",
+    "ref": "",
+    "name": "公寓5、6号楼连廊",
+    "cat": "home",
+    "terms": " 裙楼 学生公寓 自行车棚 停车棚 车棚",
+    "campus": "middle",
+    "tile": [737, 352]
+  },
+  "w1135842423": {
+    "key": "w1135842423",
+    "ref": "",
+    "name": "学生交流中心",
+    "cat": "service",
+    "terms": "",
+    "campus": "middle",
+    "tile": [1045, 522]
+  },
+  "n5923842436": {
+    "key": "n5923842436",
+    "ref": "",
+    "name": "未命名门点",
+    "cat": "gate",
+    "terms": "",
+    "campus": "middle",
+    "tile": [124, 514]
+  },
+  "n10582867650": {
+    "key": "middle.taoli",
+    "ref": "",
+    "name": "桃李苑餐厅",
+    "cat": "food",
+    "terms": "桃李苑 中区食堂",
+    "campus": "middle",
+    "tile": [268, 551]
+  },
+  "n10582890793": {
+    "key": "middle.counselling",
+    "ref": "",
+    "name": "心理健康中心",
+    "cat": "clinic",
+    "terms": "心理咨询 心理中心 团体辅导室",
+    "campus": "middle",
+    "tile": [730, 440]
+  },
+  "n10582890794": {
+    "key": "n10582890794",
+    "ref": "",
+    "name": "USTC1958（中区）",
+    "cat": "food",
+    "terms": "",
+    "campus": "middle"
+  },
+  "n10582890795": {
+    "key": "middle.art-archive",
+    "ref": "",
+    "name": "艺术中心旧标注（位置待核）",
+    "cat": "culture",
+    "terms": "艺术中心旧址 旧标注",
+    "campus": "middle",
+    "tile": [626, 475]
+  },
+  "n10582890796": {
+    "key": "n10582890796",
+    "ref": "",
+    "name": "创新创业展览",
+    "cat": "culture",
+    "terms": "",
+    "campus": "middle",
+    "tile": [494, 479]
+  },
+  "n10583324039": {
+    "key": "n10583324039",
+    "ref": "",
+    "name": "教材书库",
+    "cat": "library",
+    "terms": "",
+    "campus": "middle",
+    "tile": [791, 341]
+  },
+  "n10583324040": {
+    "key": "n10583324040",
+    "ref": "",
+    "name": "快递柜",
+    "cat": "service",
+    "terms": "",
+    "campus": "middle",
+    "tile": [800, 341]
+  },
+  "n10583324328": {
+    "key": "n10583324328",
+    "ref": "",
+    "name": "悦动空间",
+    "cat": "sport",
+    "terms": "",
+    "campus": "middle",
+    "tile": [738, 432]
+  },
+  "n10588133363": {
+    "key": "n10588133363",
+    "ref": "",
+    "name": "中区东门",
+    "cat": "gate",
+    "terms": "",
+    "campus": "middle",
+    "tile": [1051, 543]
+  },
+  "road-w264872428": {
+    "key": "road-w264872428",
+    "ref": "",
+    "name": "科学大道",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "middle",
+    "tile": [369, 520]
+  },
+  "obbf8615c-ce6c-4c30-986b-07f742ae5db6": {
+    "key": "obbf8615c-ce6c-4c30-986b-07f742ae5db6",
+    "ref": "",
+    "name": "候选轮廓 4",
+    "cat": "guess",
+    "terms": "",
+    "campus": "middle",
+    "tile": [801, 186]
+  },
+  "o684578f5-45ba-4782-9333-6fe7b937e624": {
+    "key": "o684578f5-45ba-4782-9333-6fe7b937e624",
+    "ref": "",
+    "name": "候选轮廓 6",
+    "cat": "guess",
+    "terms": "",
+    "campus": "middle",
+    "tile": [818, 254]
+  },
+  "obaf142b9-a26b-429e-950c-9929b69da4aa": {
+    "key": "obaf142b9-a26b-429e-950c-9929b69da4aa",
+    "ref": "",
+    "name": "候选轮廓 7",
+    "cat": "guess",
+    "terms": "",
+    "campus": "middle",
+    "tile": [735, 260]
+  },
+  "o841af44f-805a-4beb-b77d-fe41f5460fe5": {
+    "key": "o841af44f-805a-4beb-b77d-fe41f5460fe5",
+    "ref": "",
+    "name": "候选轮廓 8",
+    "cat": "guess",
+    "terms": "",
+    "campus": "middle",
+    "tile": [752, 294]
+  },
+  "o2ee4550c-9a31-4d56-92bb-3e6d84f9f4ae": {
+    "key": "o2ee4550c-9a31-4d56-92bb-3e6d84f9f4ae",
+    "ref": "",
+    "name": "候选轮廓 15",
+    "cat": "guess",
+    "terms": "",
+    "campus": "middle",
+    "tile": [738, 247]
+  },
+  "o667d76c3-5277-4404-9997-1f86a3858450": {
+    "key": "o667d76c3-5277-4404-9997-1f86a3858450",
+    "ref": "",
+    "name": "候选轮廓 17",
+    "cat": "guess",
+    "terms": "",
+    "campus": "middle",
+    "tile": [746, 218]
+  },
+  "o2badd5a3-5efc-4381-8547-26c7cd9e5478": {
+    "key": "o2badd5a3-5efc-4381-8547-26c7cd9e5478",
+    "ref": "",
+    "name": "候选轮廓 19",
+    "cat": "guess",
+    "terms": "",
+    "campus": "middle",
+    "tile": [659, 251]
+  },
+  "o1bff56ee-556a-43ab-a019-39dc4442bc35": {
+    "key": "o1bff56ee-556a-43ab-a019-39dc4442bc35",
+    "ref": "",
+    "name": "候选轮廓 21",
+    "cat": "guess",
+    "terms": "",
+    "campus": "middle",
+    "tile": [621, 282]
+  },
+  "o611022e0-2609-44dd-99d4-6ac4175c3b13": {
+    "key": "o611022e0-2609-44dd-99d4-6ac4175c3b13",
+    "ref": "",
+    "name": "候选轮廓 22",
+    "cat": "guess",
+    "terms": "",
+    "campus": "middle",
+    "tile": [640, 289]
+  },
+  "o093654be-1405-41c4-91eb-614770fe0b8b": {
+    "key": "o093654be-1405-41c4-91eb-614770fe0b8b",
+    "ref": "",
+    "name": "候选轮廓 23",
+    "cat": "guess",
+    "terms": "",
+    "campus": "middle",
+    "tile": [522, 275]
+  },
+  "o19bc3208-5d14-4084-aa2b-67f8063e2d4a": {
+    "key": "o19bc3208-5d14-4084-aa2b-67f8063e2d4a",
+    "ref": "",
+    "name": "候选轮廓 26",
+    "cat": "guess",
+    "terms": "",
+    "campus": "middle",
+    "tile": [433, 253]
+  },
+  "oae1b0833-bd52-40a1-be94-e2ab6234a597": {
+    "key": "oae1b0833-bd52-40a1-be94-e2ab6234a597",
+    "ref": "",
+    "name": "候选轮廓 27",
+    "cat": "guess",
+    "terms": "",
+    "campus": "middle",
+    "tile": [445, 285]
+  },
+  "od1354c1d-b7e0-49c6-9b56-0190c882ff55": {
+    "key": "od1354c1d-b7e0-49c6-9b56-0190c882ff55",
+    "ref": "",
+    "name": "候选轮廓 28",
+    "cat": "guess",
+    "terms": "",
+    "campus": "middle",
+    "tile": [400, 292]
+  },
+  "o88d31a2c-de7e-4d44-9576-2c696c399130": {
+    "key": "o88d31a2c-de7e-4d44-9576-2c696c399130",
+    "ref": "",
+    "name": "候选轮廓 29",
+    "cat": "guess",
+    "terms": "",
+    "campus": "middle",
+    "tile": [375, 253]
+  },
+  "o480adc25-77ed-4433-9a68-84357d72efa9": {
+    "key": "o480adc25-77ed-4433-9a68-84357d72efa9",
+    "ref": "",
+    "name": "候选轮廓 32",
+    "cat": "guess",
+    "terms": "",
+    "campus": "middle",
+    "tile": [514, 642]
+  },
+  "o46463d0b-f872-4165-b84f-5597bc20f693": {
+    "key": "o46463d0b-f872-4165-b84f-5597bc20f693",
+    "ref": "",
+    "name": "候选轮廓 33",
+    "cat": "guess",
+    "terms": "",
+    "campus": "middle",
+    "tile": [625, 626]
+  },
+  "o95aeedf6-07e9-4a68-a61a-b15412bf9836": {
+    "key": "o95aeedf6-07e9-4a68-a61a-b15412bf9836",
+    "ref": "",
+    "name": "候选轮廓 39",
+    "cat": "guess",
+    "terms": "",
+    "campus": "middle",
+    "tile": [501, 336]
+  },
+  "o92b05e00-79e9-4afc-a6ad-13928a27a1ad": {
+    "key": "o92b05e00-79e9-4afc-a6ad-13928a27a1ad",
+    "ref": "",
+    "name": "候选轮廓 40",
+    "cat": "guess",
+    "terms": "",
+    "campus": "middle",
+    "tile": [549, 333]
+  },
+  "gallery3": {
+    "key": "middle.modern-art",
+    "ref": "",
+    "name": "现代艺术中心",
+    "cat": "culture",
+    "terms": "现代艺术中心 美术展厅 圆形展厅 三楼展厅 现代艺术中心 展览 三楼展厅 椭圆形展厅 圆形展厅",
+    "campus": "middle",
+    "tile": [223, 526]
+  },
+  "w270335376": {
+    "key": "w270335376",
+    "ref": "",
+    "name": "学生公寓 21#",
+    "cat": "home",
+    "terms": "",
+    "campus": "north",
+    "tile": [273, 470]
+  },
+  "w270335377": {
+    "key": "w270335377",
+    "ref": "",
+    "name": "学生公寓 25#",
+    "cat": "home",
+    "terms": " AED 自动体外除颤器 急救设备",
+    "campus": "north",
+    "tile": [371, 459]
+  },
+  "w289676796": {
+    "key": "north.fusion",
+    "ref": "",
+    "name": "融合楼",
+    "cat": "building",
+    "terms": "融合楼 融合楼308 科技传播系 AED 自动体外除颤器 急救设备 成教院教学楼 B24",
+    "campus": "north",
+    "tile": [388, 396]
+  },
+  "w289676797": {
+    "key": "w289676797",
+    "ref": "",
+    "name": "30#",
+    "cat": "building",
+    "terms": "",
+    "campus": "north",
+    "tile": [469, 400]
+  },
+  "w359675868": {
+    "key": "w359675868",
+    "ref": "",
+    "name": "23#",
+    "cat": "building",
+    "terms": "",
+    "campus": "north",
+    "tile": [389, 362]
+  },
+  "w1135842424": {
+    "key": "w1135842424",
+    "ref": "",
+    "name": "14#",
+    "cat": "building",
+    "terms": "",
+    "campus": "north",
+    "tile": [209, 406]
+  },
+  "w1135842425": {
+    "key": "w1135842425",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "north",
+    "tile": [364, 380]
+  },
+  "w1135842426": {
+    "key": "w1135842426",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "north",
+    "tile": [398, 384]
+  },
+  "w1135842436": {
+    "key": "north.plasma",
+    "ref": "",
+    "name": "等离子体楼",
+    "cat": "building",
+    "terms": "等离子体楼 北区",
+    "campus": "north",
+    "tile": [482, 312]
+  },
+  "n3643515130": {
+    "key": "n3643515130",
+    "ref": "",
+    "name": "中国科学技术大学北区正门",
+    "cat": "gate",
+    "terms": "",
+    "campus": "north",
+    "tile": [332, 481]
+  },
+  "n3699813535": {
+    "key": "n3699813535",
+    "ref": "",
+    "name": "卡诗发型 科大店",
+    "cat": "service",
+    "terms": "",
+    "campus": "north",
+    "tile": [350, 487]
+  },
+  "n10587001074": {
+    "key": "n10587001074",
+    "ref": "",
+    "name": "继续教育学院",
+    "cat": "other",
+    "terms": "",
+    "campus": "north",
+    "tile": [421, 409]
+  },
+  "n10587001075": {
+    "key": "n10587001075",
+    "ref": "",
+    "name": "微电子学院（北区）",
+    "cat": "other",
+    "terms": "",
+    "campus": "north",
+    "tile": [410, 409]
+  },
+  "o4cb1ee9f-f8d6-4b57-b824-a58c6e154290": {
+    "key": "o4cb1ee9f-f8d6-4b57-b824-a58c6e154290",
+    "ref": "",
+    "name": "候选轮廓 1",
+    "cat": "guess",
+    "terms": "",
+    "campus": "north",
+    "tile": [421, 131]
+  },
+  "oe4224643-1422-44d9-91fa-333db4e6980e": {
+    "key": "oe4224643-1422-44d9-91fa-333db4e6980e",
+    "ref": "",
+    "name": "候选轮廓 5",
+    "cat": "guess",
+    "terms": "",
+    "campus": "north",
+    "tile": [577, 251]
+  },
+  "ofd091907-538b-48d1-bf89-87fb23d53b20": {
+    "key": "ofd091907-538b-48d1-bf89-87fb23d53b20",
+    "ref": "",
+    "name": "候选轮廓 6",
+    "cat": "guess",
+    "terms": "",
+    "campus": "north",
+    "tile": [490, 364]
+  },
+  "o00bf69ab-4f7b-449b-9462-9ecbcad6e676": {
+    "key": "o00bf69ab-4f7b-449b-9462-9ecbcad6e676",
+    "ref": "",
+    "name": "候选轮廓 7",
+    "cat": "guess",
+    "terms": "",
+    "campus": "north",
+    "tile": [389, 324]
+  },
+  "o3248d99a-3fe4-46d5-b50d-f85ffdc8b42d": {
+    "key": "o3248d99a-3fe4-46d5-b50d-f85ffdc8b42d",
+    "ref": "",
+    "name": "候选轮廓 10",
+    "cat": "guess",
+    "terms": "",
+    "campus": "north",
+    "tile": [396, 252]
+  },
+  "oc55dab57-ad60-4af5-ad96-b1f7545ff9cd": {
+    "key": "oc55dab57-ad60-4af5-ad96-b1f7545ff9cd",
+    "ref": "",
+    "name": "候选轮廓 11",
+    "cat": "guess",
+    "terms": "",
+    "campus": "north",
+    "tile": [455, 289]
+  },
+  "ob6d92ca8-81a8-4c4c-8a52-b7a64eca5e00": {
+    "key": "ob6d92ca8-81a8-4c4c-8a52-b7a64eca5e00",
+    "ref": "",
+    "name": "候选轮廓 12",
+    "cat": "guess",
+    "terms": "",
+    "campus": "north",
+    "tile": [515, 281]
+  },
+  "obe95dcc3-89a0-47ac-afe4-efaf25608282": {
+    "key": "obe95dcc3-89a0-47ac-afe4-efaf25608282",
+    "ref": "",
+    "name": "候选轮廓 13",
+    "cat": "guess",
+    "terms": "",
+    "campus": "north",
+    "tile": [533, 246]
+  },
+  "obfa37abe-6642-44f9-8a6e-cc04127b0e33": {
+    "key": "obfa37abe-6642-44f9-8a6e-cc04127b0e33",
+    "ref": "",
+    "name": "候选轮廓 15",
+    "cat": "guess",
+    "terms": "",
+    "campus": "north",
+    "tile": [452, 264]
+  },
+  "o2500cb46-1ada-45a6-83ab-32d4280d8c3e": {
+    "key": "o2500cb46-1ada-45a6-83ab-32d4280d8c3e",
+    "ref": "",
+    "name": "候选轮廓 16",
+    "cat": "guess",
+    "terms": "",
+    "campus": "north",
+    "tile": [475, 209]
+  },
+  "o709e3101-14f8-40be-a497-186691f2bf38": {
+    "key": "o709e3101-14f8-40be-a497-186691f2bf38",
+    "ref": "",
+    "name": "候选轮廓 17",
+    "cat": "guess",
+    "terms": "",
+    "campus": "north",
+    "tile": [549, 212]
+  },
+  "oa8df550b-4e08-4810-bc01-87163f473288": {
+    "key": "oa8df550b-4e08-4810-bc01-87163f473288",
+    "ref": "",
+    "name": "候选轮廓 18",
+    "cat": "guess",
+    "terms": "",
+    "campus": "north",
+    "tile": [478, 164]
+  },
+  "o07a49142-f6b0-46f4-97a4-917b543c0eee": {
+    "key": "o07a49142-f6b0-46f4-97a4-917b543c0eee",
+    "ref": "",
+    "name": "候选轮廓 19",
+    "cat": "guess",
+    "terms": "",
+    "campus": "north",
+    "tile": [395, 211]
+  },
+  "ob2e47c12-125c-49fb-8220-0abb0876a4c1": {
+    "key": "ob2e47c12-125c-49fb-8220-0abb0876a4c1",
+    "ref": "",
+    "name": "候选轮廓 20",
+    "cat": "guess",
+    "terms": "",
+    "campus": "north",
+    "tile": [325, 293]
+  },
+  "o955dc823-0f9c-43e8-912e-26514970d07c": {
+    "key": "o955dc823-0f9c-43e8-912e-26514970d07c",
+    "ref": "",
+    "name": "候选轮廓 23",
+    "cat": "guess",
+    "terms": "",
+    "campus": "north",
+    "tile": [274, 341]
+  },
+  "o0c953d38-2fe2-403b-a7f0-694eac8aa925": {
+    "key": "o0c953d38-2fe2-403b-a7f0-694eac8aa925",
+    "ref": "",
+    "name": "候选轮廓 28",
+    "cat": "guess",
+    "terms": "",
+    "campus": "north",
+    "tile": [294, 435]
+  },
+  "o605fae76-9b02-4d4c-81d2-c86af06fff0b": {
+    "key": "o605fae76-9b02-4d4c-81d2-c86af06fff0b",
+    "ref": "",
+    "name": "候选轮廓 30",
+    "cat": "guess",
+    "terms": "",
+    "campus": "north",
+    "tile": [228, 440]
+  },
+  "w267930579": {
+    "key": "w267930579",
+    "ref": "",
+    "name": "篮球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "south",
+    "tile": [918, 334]
+  },
+  "w970084162": {
+    "key": "south.library",
+    "ref": "",
+    "name": "南区图书馆",
+    "cat": "library",
+    "terms": "南校区图书馆 南区馆 未命名建筑 南图 南区图书馆 银龄耀科大 书画摄影展 AED 自动体外除颤器 急救设备",
+    "campus": "south",
+    "tile": [439, 444]
+  },
+  "x970084169": {
+    "key": "south.gate-east",
+    "ref": "",
+    "name": "南区东门",
+    "cat": "gate",
+    "terms": "徽州大道 南区校门",
+    "campus": "south",
+    "tile": [1027, 300]
+  },
+  "x970084173": {
+    "key": "south.gate-south",
+    "ref": "",
+    "name": "南区南门",
+    "cat": "gate",
+    "terms": "水阳江路 南区校门",
+    "campus": "south",
+    "tile": [510, 539]
+  },
+  "w1267648889": {
+    "key": "w1267648889",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "south",
+    "tile": [510, 377]
+  },
+  "w1267648890": {
+    "key": "w1267648890",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "south",
+    "tile": [553, 358]
+  },
+  "w1267648891": {
+    "key": "w1267648891",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "south",
+    "tile": [511, 374]
+  },
+  "w1267648892": {
+    "key": "w1267648892",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "south",
+    "tile": [570, 376]
+  },
+  "w1267648893": {
+    "key": "w1267648893",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "south",
+    "tile": [633, 388]
+  },
+  "w1267648894": {
+    "key": "w1267648894",
+    "ref": "",
+    "name": "足球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "south",
+    "tile": [782, 377]
+  },
+  "w1267648895": {
+    "key": "w1267648895",
+    "ref": "",
+    "name": "篮球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "south",
+    "tile": [885, 333]
+  },
+  "w1267648896": {
+    "key": "w1267648896",
+    "ref": "",
+    "name": "篮球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "south",
+    "tile": [856, 332]
+  },
+  "w1267648897": {
+    "key": "w1267648897",
+    "ref": "",
+    "name": "篮球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "south",
+    "tile": [806, 331]
+  },
+  "w1267648898": {
+    "key": "w1267648898",
+    "ref": "",
+    "name": "篮球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "south",
+    "tile": [776, 330]
+  },
+  "w1267648899": {
+    "key": "w1267648899",
+    "ref": "",
+    "name": "排球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "south",
+    "tile": [945, 335]
+  },
+  "w1267648905": {
+    "key": "south.lab-2",
+    "ref": "",
+    "name": "南区实验二楼",
+    "cat": "building",
+    "terms": "南区实验二楼 实验二楼 实验2楼 南区实验楼 未命名建筑 AED 自动体外除颤器 急救设备",
+    "campus": "south",
+    "tile": [424, 309]
+  },
+  "w1267648906": {
+    "key": "south.lab-1",
+    "ref": "",
+    "name": "南区实验一楼",
+    "cat": "building",
+    "terms": "南区实验一楼 实验一楼 实验1楼 南区实验楼 未命名建筑",
+    "campus": "south",
+    "tile": [486, 308]
+  },
+  "w1267648907": {
+    "key": "w1267648907",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "south",
+    "tile": [458, 333]
+  },
+  "w1267648915": {
+    "key": "w1267648915",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "south",
+    "tile": [856, 232]
+  },
+  "w1267648916": {
+    "key": "south.gym",
+    "ref": "",
+    "name": "南区体育馆",
+    "cat": "sport",
+    "terms": "南校区体育馆 未命名建筑 南区体育馆 气排球 AED 自动体外除颤器 急救设备",
+    "campus": "south",
+    "tile": [762, 521]
+  },
+  "w1501653991": {
+    "key": "south.field",
+    "ref": "",
+    "name": "南区运动场",
+    "cat": "sport",
+    "terms": "南区操场 足球场",
+    "campus": "south",
+    "tile": [926, 480]
+  },
+  "r20513215": {
+    "key": "r20513215",
+    "ref": "",
+    "name": "田径跑道",
+    "cat": "sport",
+    "terms": "",
+    "campus": "south",
+    "tile": [990, 480]
+  },
+  "o70c302dc-bfc4-492f-b395-57a15ce7b49a": {
+    "key": "o70c302dc-bfc4-492f-b395-57a15ce7b49a",
+    "ref": "",
+    "name": "候选轮廓 1",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [434, 235]
+  },
+  "o11b643c8-fa59-4e5b-9347-b51708ee256e": {
+    "key": "o11b643c8-fa59-4e5b-9347-b51708ee256e",
+    "ref": "",
+    "name": "候选轮廓 5",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [490, 231]
+  },
+  "o49ab49f6-6914-416f-9b6e-2c7280247eba": {
+    "key": "o49ab49f6-6914-416f-9b6e-2c7280247eba",
+    "ref": "",
+    "name": "候选轮廓 6",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [412, 234]
+  },
+  "o4fee0f40-ee5e-4525-965f-e5378ce9938c": {
+    "key": "o4fee0f40-ee5e-4525-965f-e5378ce9938c",
+    "ref": "",
+    "name": "候选轮廓 9",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [385, 178]
+  },
+  "o085ea3e0-5285-4bf2-b73a-f23a510ea2e1": {
+    "key": "o085ea3e0-5285-4bf2-b73a-f23a510ea2e1",
+    "ref": "",
+    "name": "候选轮廓 10",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [319, 160]
+  },
+  "o050e3d9f-e028-4132-afa8-22b04ee31b36": {
+    "key": "o050e3d9f-e028-4132-afa8-22b04ee31b36",
+    "ref": "",
+    "name": "候选轮廓 13",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [255, 172]
+  },
+  "o48b081ca-2967-4f65-8e2b-30e10907ecec": {
+    "key": "o48b081ca-2967-4f65-8e2b-30e10907ecec",
+    "ref": "",
+    "name": "候选轮廓 14",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [311, 393]
+  },
+  "o260d77ed-c16c-4f8a-8cb5-0b6363521860": {
+    "key": "o260d77ed-c16c-4f8a-8cb5-0b6363521860",
+    "ref": "",
+    "name": "候选轮廓 15",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [306, 299]
+  },
+  "o723369f3-2b92-4420-a70c-66ff0312a8e5": {
+    "key": "o723369f3-2b92-4420-a70c-66ff0312a8e5",
+    "ref": "",
+    "name": "候选轮廓 16",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [308, 249]
+  },
+  "o48ccf0b5-baeb-404b-aa71-b4f5e797ee13": {
+    "key": "o48ccf0b5-baeb-404b-aa71-b4f5e797ee13",
+    "ref": "",
+    "name": "候选轮廓 17",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [325, 203]
+  },
+  "o220f24a3-d757-4eff-890f-0d201a5b19e4": {
+    "key": "o220f24a3-d757-4eff-890f-0d201a5b19e4",
+    "ref": "",
+    "name": "候选轮廓 18",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [323, 343]
+  },
+  "o75d20251-3188-4120-9a93-22daf03ccaef": {
+    "key": "o75d20251-3188-4120-9a93-22daf03ccaef",
+    "ref": "",
+    "name": "候选轮廓 19",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [340, 456]
+  },
+  "o8233aafa-3bf6-48fc-9cab-326beada7321": {
+    "key": "o8233aafa-3bf6-48fc-9cab-326beada7321",
+    "ref": "",
+    "name": "候选轮廓 20",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [225, 428]
+  },
+  "oa54b5dde-a5ea-482c-97a9-44faad8532cf": {
+    "key": "oa54b5dde-a5ea-482c-97a9-44faad8532cf",
+    "ref": "",
+    "name": "候选轮廓 21",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [182, 408]
+  },
+  "ofead08af-72d0-4115-b810-d8ab7af9960c": {
+    "key": "ofead08af-72d0-4115-b810-d8ab7af9960c",
+    "ref": "",
+    "name": "候选轮廓 22",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [178, 438]
+  },
+  "o63bffa5b-e3b2-4127-add6-b354d3466fd6": {
+    "key": "o63bffa5b-e3b2-4127-add6-b354d3466fd6",
+    "ref": "",
+    "name": "候选轮廓 23",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [183, 454]
+  },
+  "o399d3731-13b2-48bd-85c9-4b7c91505cad": {
+    "key": "o399d3731-13b2-48bd-85c9-4b7c91505cad",
+    "ref": "",
+    "name": "候选轮廓 25",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [204, 295]
+  },
+  "o9bfc3f00-1a0a-454a-84a0-175ad95456a8": {
+    "key": "o9bfc3f00-1a0a-454a-84a0-175ad95456a8",
+    "ref": "",
+    "name": "候选轮廓 26",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [196, 339]
+  },
+  "o4464fbeb-4b57-4315-bf81-77f1206f2469": {
+    "key": "o4464fbeb-4b57-4315-bf81-77f1206f2469",
+    "ref": "",
+    "name": "候选轮廓 27",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [210, 404]
+  },
+  "oa7bfaf61-3c66-4183-851a-80d730e20ef2": {
+    "key": "oa7bfaf61-3c66-4183-851a-80d730e20ef2",
+    "ref": "",
+    "name": "候选轮廓 28",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [211, 324]
+  },
+  "o099137c0-ed2b-42ea-a984-cc7702ebe588": {
+    "key": "o099137c0-ed2b-42ea-a984-cc7702ebe588",
+    "ref": "",
+    "name": "候选轮廓 29",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [216, 244]
+  },
+  "oaf7f1262-fb70-4a51-a717-d1a15d29ae11": {
+    "key": "oaf7f1262-fb70-4a51-a717-d1a15d29ae11",
+    "ref": "",
+    "name": "候选轮廓 30",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [220, 158]
+  },
+  "o86d26a52-3713-49e4-b1c9-2bbf7310946f": {
+    "key": "o86d26a52-3713-49e4-b1c9-2bbf7310946f",
+    "ref": "",
+    "name": "候选轮廓 31",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [824, 419]
+  },
+  "o465a1d20-ff69-4f46-a355-41618afff4ca": {
+    "key": "o465a1d20-ff69-4f46-a355-41618afff4ca",
+    "ref": "",
+    "name": "候选轮廓 33",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [746, 446]
+  },
+  "o865cf40a-dbdf-443d-b295-488cbe05d577": {
+    "key": "o865cf40a-dbdf-443d-b295-488cbe05d577",
+    "ref": "",
+    "name": "候选轮廓 34",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [748, 402]
+  },
+  "o6d3d301f-23ba-4345-974a-3ce4b77ffc88": {
+    "key": "o6d3d301f-23ba-4345-974a-3ce4b77ffc88",
+    "ref": "",
+    "name": "候选轮廓 35",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [783, 189]
+  },
+  "o32eaf491-04d0-44bd-884e-2af36ed2bd51": {
+    "key": "o32eaf491-04d0-44bd-884e-2af36ed2bd51",
+    "ref": "",
+    "name": "候选轮廓 36",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [653, 160]
+  },
+  "o31cb5c2e-4944-48cd-ad50-f06bfcdf8c46": {
+    "key": "o31cb5c2e-4944-48cd-ad50-f06bfcdf8c46",
+    "ref": "",
+    "name": "候选轮廓 37",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [695, 156]
+  },
+  "o482915b3-bac7-41f7-94c1-fe83afa61e52": {
+    "key": "o482915b3-bac7-41f7-94c1-fe83afa61e52",
+    "ref": "",
+    "name": "候选轮廓 38",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [689, 176]
+  },
+  "o503f975f-e141-4361-84b7-bb2793fb0909": {
+    "key": "south.dining",
+    "ref": "",
+    "name": "南区学生食堂",
+    "cat": "food",
+    "terms": "南区食堂 南区学生食堂一楼 南区学生食堂二楼 学生活动中心 南区学生餐厅",
+    "campus": "south",
+    "tile": [609, 150]
+  },
+  "o06ee106b-ae8d-4f88-aba7-4f4d2bb2dea4": {
+    "key": "o06ee106b-ae8d-4f88-aba7-4f4d2bb2dea4",
+    "ref": "",
+    "name": "候选轮廓 40",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [543, 143]
+  },
+  "oceaba506-38bb-439d-9f6a-a30a42095b30": {
+    "key": "oceaba506-38bb-439d-9f6a-a30a42095b30",
+    "ref": "",
+    "name": "候选轮廓 41",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [541, 173]
+  },
+  "o6f1ca8b1-f5a4-41b4-8099-141f2a7964fe": {
+    "key": "o6f1ca8b1-f5a4-41b4-8099-141f2a7964fe",
+    "ref": "",
+    "name": "候选轮廓 42",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [590, 250]
+  },
+  "o059bc932-0a3d-4826-ae8f-669176c27efe": {
+    "key": "o059bc932-0a3d-4826-ae8f-669176c27efe",
+    "ref": "",
+    "name": "候选轮廓 43",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [664, 414]
+  },
+  "o39168f3f-88a2-42e0-b217-1285857c7c16": {
+    "key": "o39168f3f-88a2-42e0-b217-1285857c7c16",
+    "ref": "",
+    "name": "候选轮廓 44",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [1010, 197]
+  },
+  "o595757db-3799-4b06-8c38-8e1fa8135cd7": {
+    "key": "o595757db-3799-4b06-8c38-8e1fa8135cd7",
+    "ref": "",
+    "name": "候选轮廓 45",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [1006, 335]
+  },
+  "of45be8a4-1998-465f-9d21-1c4f0ca460ae": {
+    "key": "of45be8a4-1998-465f-9d21-1c4f0ca460ae",
+    "ref": "",
+    "name": "候选轮廓 46",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [1009, 389]
+  },
+  "od294659a-15a1-41f0-ad19-d4af6bde1503": {
+    "key": "od294659a-15a1-41f0-ad19-d4af6bde1503",
+    "ref": "",
+    "name": "候选轮廓 47",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [1019, 366]
+  },
+  "o14f310c0-43ac-4418-958f-4c800221875a": {
+    "key": "o14f310c0-43ac-4418-958f-4c800221875a",
+    "ref": "",
+    "name": "候选轮廓 48",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [1030, 386]
+  },
+  "o441eb7c7-37d2-4b92-9ac0-be02215d7969": {
+    "key": "o441eb7c7-37d2-4b92-9ac0-be02215d7969",
+    "ref": "",
+    "name": "候选轮廓 50",
+    "cat": "guess",
+    "terms": "",
+    "campus": "south",
+    "tile": [1022, 239]
+  },
+  "x1242495999": {
+    "key": "x1242495999",
+    "ref": "",
+    "name": "高新西门",
+    "cat": "gate",
+    "terms": "",
+    "campus": "high",
+    "tile": [113, 875]
+  },
+  "x1242496020": {
+    "key": "x1242496020",
+    "ref": "",
+    "name": "高新东门",
+    "cat": "gate",
+    "terms": "",
+    "campus": "high",
+    "tile": [1210, 928]
+  },
+  "x1242496034": {
+    "key": "high.gate-south",
+    "ref": "",
+    "name": "高新南门",
+    "cat": "gate",
+    "terms": "高新区南门 高新南门 复兴路南门 校门",
+    "campus": "high",
+    "tile": [684, 1199]
+  },
+  "x1242496035": {
+    "key": "high.gate-north-west",
+    "ref": "",
+    "name": "高新北门 1",
+    "cat": "gate",
+    "terms": "习友路北门 高新北门 北1门 北门1 高新北门1 北一门",
+    "campus": "high",
+    "tile": [517, 631]
+  },
+  "x1242496036": {
+    "key": "high.gate-north-east",
+    "ref": "",
+    "name": "高新北门 2",
+    "cat": "gate",
+    "terms": "习友路北门 高新北门 北2门 北门2 高新北门2 北二门",
+    "campus": "high",
+    "tile": [796, 630]
+  },
+  "w1426386891": {
+    "key": "w1426386891",
+    "ref": "",
+    "name": "羽毛球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "high",
+    "tile": [180, 927]
+  },
+  "w1426386892": {
+    "key": "w1426386892",
+    "ref": "",
+    "name": "网球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "high",
+    "tile": [181, 895]
+  },
+  "w1426386893": {
+    "key": "w1426386893",
+    "ref": "",
+    "name": "羽毛球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "high",
+    "tile": [185, 960]
+  },
+  "w1426386900": {
+    "key": "w1426386900",
+    "ref": "",
+    "name": "网球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "high",
+    "tile": [473, 1152]
+  },
+  "w1426386901": {
+    "key": "w1426386901",
+    "ref": "",
+    "name": "篮球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "high",
+    "tile": [408, 1148]
+  },
+  "w1427099331": {
+    "key": "w1427099331",
+    "ref": "",
+    "name": "永怀湖",
+    "cat": "landmark",
+    "terms": "",
+    "campus": "high",
+    "tile": [542, 909]
+  },
+  "w1435368245": {
+    "key": "w1435368245",
+    "ref": "",
+    "name": "学生公寓 5号楼",
+    "cat": "home",
+    "terms": "学生公寓 宿舍 5号楼 AED 自动体外除颤器 急救设备",
+    "campus": "high",
+    "tile": [255, 1050]
+  },
+  "w1435368246": {
+    "key": "w1435368246",
+    "ref": "",
+    "name": "学生公寓 6号楼",
+    "cat": "home",
+    "terms": "学生公寓 宿舍 6号楼 AED 自动体外除颤器 急救设备",
+    "campus": "high",
+    "tile": [206, 974]
+  },
+  "w1435368247": {
+    "key": "w1435368247",
+    "ref": "",
+    "name": "学生公寓 7号楼",
+    "cat": "home",
+    "terms": "学生公寓 宿舍 7号楼 AED 自动体外除颤器 急救设备",
+    "campus": "high",
+    "tile": [232, 875]
+  },
+  "w1435368248": {
+    "key": "w1435368248",
+    "ref": "",
+    "name": "学生公寓 8号楼",
+    "cat": "home",
+    "terms": "学生公寓 宿舍 8号楼 AED 自动体外除颤器 急救设备",
+    "campus": "high",
+    "tile": [332, 852]
+  },
+  "w1435368249": {
+    "key": "w1435368249",
+    "ref": "",
+    "name": "学生公寓 4号楼",
+    "cat": "home",
+    "terms": "学生公寓 宿舍 4号楼 AED 自动体外除颤器 急救设备",
+    "campus": "high",
+    "tile": [333, 1113]
+  },
+  "w1435368250": {
+    "key": "high.gym",
+    "ref": "",
+    "name": "高新体育馆",
+    "cat": "sport",
+    "terms": "高新校区体育馆 体育馆 高新区体育馆 永怀湖畔 音乐节 篮球馆 AED 自动体外除颤器 急救设备",
+    "campus": "high",
+    "tile": [404, 747]
+  },
+  "w1435368251": {
+    "key": "high.dorm-3",
+    "ref": "",
+    "name": "高新学生公寓 3 号楼",
+    "cat": "home",
+    "terms": "学生公寓 宿舍 3号楼 3号宿舍楼 宿舍3号楼 学生公寓 3号楼 AED 自动体外除颤器 急救设备",
+    "campus": "high",
+    "tile": [362, 947]
+  },
+  "w1435368252": {
+    "key": "w1435368252",
+    "ref": "",
+    "name": "学生公寓 2号楼",
+    "cat": "home",
+    "terms": "学生公寓 宿舍 2号楼 AED 自动体外除颤器 急救设备",
+    "campus": "high",
+    "tile": [387, 1010]
+  },
+  "w1435368253": {
+    "key": "w1435368253",
+    "ref": "",
+    "name": "学生公寓 1号楼",
+    "cat": "home",
+    "terms": "学生公寓 宿舍 1号楼 AED 自动体外除颤器 急救设备",
+    "campus": "high",
+    "tile": [435, 1069]
+  },
+  "w1435370291": {
+    "key": "high.activity",
+    "ref": "",
+    "name": "师生活动中心",
+    "cat": "class",
+    "terms": "GH 高新师生活动中心 研考临时乘车点 高新师活 高新学生活动中心 GH 107室 AED 自动体外除颤器 急救设备",
+    "campus": "high",
+    "tile": [602, 1118]
+  },
+  "w1435377493": {
+    "key": "high.discipline-3",
+    "ref": "",
+    "name": "高新 3 号学科楼",
+    "cat": "class",
+    "terms": "G3 3号学科楼 三号学科楼 3号学科楼 三号学科楼 西门大厅 G3 3 号学科楼",
+    "campus": "high",
+    "tile": [794, 1097]
+  },
+  "w1435377494": {
+    "key": "w1435377494",
+    "ref": "",
+    "name": "2 号学科楼 A 区",
+    "cat": "class",
+    "terms": "2号学科楼A区",
+    "campus": "high",
+    "tile": [994, 1138]
+  },
+  "w1435377495": {
+    "key": "high.discipline-2-b",
+    "ref": "",
+    "name": "2 号学科楼 B 区",
+    "cat": "class",
+    "terms": "G2-B 2号学科楼B 二号学科楼 2号学科楼B区 二号学科楼 2号学科楼B101 B101报告厅",
+    "campus": "high",
+    "tile": [1004, 1094]
+  },
+  "w1435377496": {
+    "key": "high.discipline-2-c",
+    "ref": "",
+    "name": "2 号学科楼 C 区",
+    "cat": "class",
+    "terms": "二号学科楼C区 2号学科楼C区 学科楼西侧入口",
+    "campus": "high",
+    "tile": [1031, 1047]
+  },
+  "w1435377497": {
+    "key": "w1435377497",
+    "ref": "",
+    "name": "2 号学科楼 D 区",
+    "cat": "class",
+    "terms": "2号学科楼D区",
+    "campus": "high",
+    "tile": [1109, 1090]
+  },
+  "w1435377498": {
+    "key": "high.intelligence-a",
+    "ref": "",
+    "name": "信智大楼 A 区",
+    "cat": "class",
+    "terms": "信智楼A 信智A907 信智大楼A区 AED 自动体外除颤器 急救设备",
+    "campus": "high",
+    "tile": [1003, 947]
+  },
+  "w1435377500": {
+    "key": "high.intelligence-b",
+    "ref": "",
+    "name": "信智大楼 B 区",
+    "cat": "class",
+    "terms": "信智楼B区 信智楼B707 信智B B707 信智大楼B区 AED 自动体外除颤器 急救设备",
+    "campus": "high",
+    "tile": [1003, 856]
+  },
+  "w1435377499": {
+    "key": "high.intelligence-c",
+    "ref": "",
+    "name": "信智大楼 C 区",
+    "cat": "class",
+    "terms": "GX-C 信智楼C 信智大楼C区 信智楼C 信智C301 AED 自动体外除颤器 急救设备",
+    "campus": "high",
+    "tile": [1048, 902]
+  },
+  "w1435377501": {
+    "key": "high.education-a",
+    "ref": "",
+    "name": "图书教育中心 A 区",
+    "cat": "class",
+    "terms": "GT-A 图书教学中心A 图教A 图书教育中心A区 AED 自动体外除颤器 急救设备",
+    "campus": "high",
+    "tile": [636, 888]
+  },
+  "w1435377502": {
+    "key": "high.education-c",
+    "ref": "",
+    "name": "图书教育中心 C 区",
+    "cat": "class",
+    "terms": "GT-C 图书教学中心C 图书教育中心C区 图教C 图书教育中心C区 AED 自动体外除颤器 急救设备",
+    "campus": "high",
+    "tile": [725, 959]
+  },
+  "w1435377503": {
+    "key": "high.education-b",
+    "ref": "",
+    "name": "图书教育中心 B 区",
+    "cat": "class",
+    "terms": "GT-B 图书教学中心B 图书教育中心B区 图教B 图书教育中心B区 AED 自动体外除颤器 急救设备",
+    "campus": "high",
+    "tile": [752, 877]
+  },
+  "w1435377504": {
+    "key": "w1435377504",
+    "ref": "",
+    "name": "教工食堂",
+    "cat": "food",
+    "terms": "",
+    "campus": "high",
+    "tile": [713, 682]
+  },
+  "w1435377505": {
+    "key": "high.dining-a",
+    "ref": "",
+    "name": "高新学生食堂 A 区",
+    "cat": "food",
+    "terms": "高新食堂 A区 高新学生食堂 学生食堂A区 AED 自动体外除颤器 急救设备",
+    "campus": "high",
+    "tile": [413, 893]
+  },
+  "w1435377506": {
+    "key": "high.dining-b",
+    "ref": "",
+    "name": "高新学生食堂 B 区",
+    "cat": "food",
+    "terms": "高新食堂 B区 高新学生食堂 学生食堂B区",
+    "campus": "high",
+    "tile": [498, 1062]
+  },
+  "w1435377507": {
+    "key": "high.discipline-1-a",
+    "ref": "",
+    "name": "1 号学科楼 A 区",
+    "cat": "class",
+    "terms": "高新校区1号学科楼A区 一号学科楼A区 1号学科楼A216 A216 A509B 教学办公室 1号学科楼A区",
+    "campus": "high",
+    "tile": [1004, 755]
+  },
+  "w1435377508": {
+    "key": "w1435377508",
+    "ref": "",
+    "name": "教工公寓",
+    "cat": "home",
+    "terms": " 人才公寓",
+    "campus": "high",
+    "tile": [726, 741]
+  },
+  "w1435377509": {
+    "key": "high.discipline-1-d",
+    "ref": "",
+    "name": "1 号学科楼 D 区",
+    "cat": "class",
+    "terms": "一号学科楼D区 1号学科楼D区 数据中心大楼 高新校区数据中心 1号学科楼D区",
+    "campus": "high",
+    "tile": [1106, 762]
+  },
+  "w1435377510": {
+    "key": "high.discipline-1-b",
+    "ref": "",
+    "name": "1 号学科楼 B 区",
+    "cat": "class",
+    "terms": "高新校区1号学科楼B区 一号学科楼B区 一号学科楼B100 1号学科楼B100 B100报告厅 B100 B207 1号学科楼B区",
+    "campus": "high",
+    "tile": [972, 678]
+  },
+  "w1435377511": {
+    "key": "high.discipline-1-c",
+    "ref": "",
+    "name": "1 号学科楼 C 区",
+    "cat": "class",
+    "terms": "一号学科楼C区 1号学科楼C区 集成电路实验中心 1号学科楼C区",
+    "campus": "high",
+    "tile": [1078, 678]
+  },
+  "w1435377512": {
+    "key": "high.admin",
+    "ref": "",
+    "name": "高新行政服务中心",
+    "cat": "service",
+    "terms": "高新行政服务 高新办事 行政服务中心 A322 会议室 行政服务中心",
+    "campus": "high",
+    "tile": [857, 727]
+  },
+  "w1501639765": {
+    "key": "high.field",
+    "ref": "",
+    "name": "高新运动场",
+    "cat": "sport",
+    "terms": "高新操场 足球场 高新操场 操场 田径场 运动会 AED 自动体外除颤器 急救设备",
+    "campus": "high",
+    "tile": [258, 772]
+  },
+  "w1501639766": {
+    "key": "w1501639766",
+    "ref": "",
+    "name": "高新运动场看台",
+    "cat": "sport",
+    "terms": "",
+    "campus": "high",
+    "tile": [179, 764]
+  },
+  "w1501639767": {
+    "key": "w1501639767",
+    "ref": "",
+    "name": "跳高区",
+    "cat": "sport",
+    "terms": "",
+    "campus": "high",
+    "tile": [238, 703]
+  },
+  "w1501639768": {
+    "key": "w1501639768",
+    "ref": "",
+    "name": "跳高区",
+    "cat": "sport",
+    "terms": "",
+    "campus": "high",
+    "tile": [278, 703]
+  },
+  "r20513111": {
+    "key": "r20513111",
+    "ref": "",
+    "name": "田径跑道",
+    "cat": "sport",
+    "terms": "",
+    "campus": "high",
+    "tile": [314, 773]
+  },
+  "n13112312737": {
+    "key": "n13112312737",
+    "ref": "",
+    "name": "樱花主题游园",
+    "cat": "landmark",
+    "terms": "",
+    "campus": "high",
+    "tile": [970, 396]
+  },
+  "libhigh": {
+    "key": "high.library",
+    "ref": "",
+    "name": "高新校区图书馆",
+    "cat": "library",
+    "terms": "高新图书馆 高新区图书馆 自习室 高新区馆 图书教育中心 高新馆 高新馆 高图 图教中心 自习室 VR语言学习中心 红专书房 瀚海文库 音乐视听空间 寰宇光影空间 银龄耀科大 书画摄影展",
+    "campus": "high",
+    "tile": [705, 917]
+  },
+  "net-high": {
+    "key": "net-high",
+    "ref": "",
+    "name": "高新网络服务柜台",
+    "cat": "service",
+    "terms": "高新师生活动中心 107 室 高新区网络信息中心 网络中心 校园网 网信 网费 107 柜面",
+    "campus": "high",
+    "tile": [602, 1118]
+  },
+  "x802404841": {
+    "key": "x802404841",
+    "ref": "",
+    "name": "太湖路西侧通道",
+    "cat": "gate",
+    "terms": "",
+    "campus": "taihu",
+    "tile": [135, 376]
+  },
+  "w879327347": {
+    "key": "w879327347",
+    "ref": "",
+    "name": "篮球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "taihu",
+    "tile": [735, 272]
+  },
+  "w879327348": {
+    "key": "w879327348",
+    "ref": "",
+    "name": "篮球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "taihu",
+    "tile": [764, 272]
+  },
+  "w879327349": {
+    "key": "w879327349",
+    "ref": "",
+    "name": "篮球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "taihu",
+    "tile": [792, 273]
+  },
+  "w879327350": {
+    "key": "w879327350",
+    "ref": "",
+    "name": "篮球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "taihu",
+    "tile": [819, 273]
+  },
+  "w879327351": {
+    "key": "w879327351",
+    "ref": "",
+    "name": "篮球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "taihu",
+    "tile": [819, 228]
+  },
+  "w879327352": {
+    "key": "w879327352",
+    "ref": "",
+    "name": "篮球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "taihu",
+    "tile": [792, 227]
+  },
+  "w879327353": {
+    "key": "w879327353",
+    "ref": "",
+    "name": "篮球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "taihu",
+    "tile": [764, 227]
+  },
+  "w879327354": {
+    "key": "w879327354",
+    "ref": "",
+    "name": "篮球场",
+    "cat": "sport",
+    "terms": "",
+    "campus": "taihu",
+    "tile": [735, 226]
+  },
+  "w1017662608": {
+    "key": "w1017662608",
+    "ref": "",
+    "name": "未命名建筑",
+    "cat": "building",
+    "terms": "",
+    "campus": "taihu",
+    "tile": [585, 285]
+  },
+  "w1501664254": {
+    "key": "taihu.field",
+    "ref": "",
+    "name": "太湖路运动场",
+    "cat": "sport",
+    "terms": "太湖路操场 足球场 太湖路田径场 太湖路运动场 操场",
+    "campus": "taihu",
+    "tile": [792, 417]
+  },
+  "w1553426843": {
+    "key": "w1553426843",
+    "ref": "",
+    "name": "化学材料D楼",
+    "cat": "building",
+    "terms": "",
+    "campus": "taihu",
+    "tile": [400, 559]
+  },
+  "w1553426844": {
+    "key": "w1553426844",
+    "ref": "",
+    "name": "化学材料C楼",
+    "cat": "building",
+    "terms": "",
+    "campus": "taihu",
+    "tile": [384, 518]
+  },
+  "w1553426845": {
+    "key": "taihu.chemistry-b",
+    "ref": "",
+    "name": "化学材料B楼",
+    "cat": "building",
+    "terms": "",
+    "campus": "taihu",
+    "tile": [462, 438]
+  },
+  "w1553426846": {
+    "key": "taihu.teaching",
+    "ref": "",
+    "name": "太湖路教学楼",
+    "cat": "class",
+    "terms": "太湖路园区校车站 太湖路教学楼东侧 教学楼 太湖路教学楼 太湖路园区校车站 B201 太湖路B201 太湖路教学楼B201 教学楼B201 教学楼B201教室",
+    "campus": "taihu",
+    "tile": [454, 394]
+  },
+  "w1553426847": {
+    "key": "taihu.dorm-1",
+    "ref": "",
+    "name": "1号宿舍楼",
+    "cat": "home",
+    "terms": "太湖路1号宿舍楼 太湖路1号楼 太湖路学生宿舍1号楼 公寓1号楼",
+    "campus": "taihu",
+    "tile": [458, 245]
+  },
+  "w1553426848": {
+    "key": "taihu.dorm-2",
+    "ref": "",
+    "name": "2号宿舍楼",
+    "cat": "home",
+    "terms": "太湖路2号宿舍楼 太湖路2号楼 太湖路学生宿舍2号楼 公寓2号楼",
+    "campus": "taihu",
+    "tile": [457, 285]
+  },
+  "w1553426849": {
+    "key": "taihu.dorm-3",
+    "ref": "",
+    "name": "3号宿舍楼",
+    "cat": "home",
+    "terms": "太湖路3号宿舍楼 太湖路3号楼 太湖路学生宿舍3号楼 公寓3号楼",
+    "campus": "taihu",
+    "tile": [462, 324]
+  },
+  "w1553426850": {
+    "key": "taihu.dorm-4",
+    "ref": "",
+    "name": "4号宿舍楼",
+    "cat": "home",
+    "terms": "太湖路4号宿舍楼 太湖路4号楼 太湖路学生宿舍4号楼 公寓4号楼",
+    "campus": "taihu",
+    "tile": [343, 269]
+  },
+  "w1553426851": {
+    "key": "w1553426851",
+    "ref": "",
+    "name": "体育训练中心",
+    "cat": "sport",
+    "terms": "",
+    "campus": "taihu",
+    "tile": [688, 420]
+  },
+  "w1553426852": {
+    "key": "taihu.dining",
+    "ref": "",
+    "name": "太湖路学生食堂",
+    "cat": "food",
+    "terms": "太湖路食堂 太湖路餐厅 食堂",
+    "campus": "taihu",
+    "tile": [263, 333]
+  },
+  "w1553426853": {
+    "key": "taihu.dorm-6",
+    "ref": "",
+    "name": "6号宿舍楼",
+    "cat": "home",
+    "terms": "太湖路6号宿舍楼 太湖路6号楼 太湖路学生宿舍6号楼 公寓6号楼",
+    "campus": "taihu",
+    "tile": [208, 396]
+  },
+  "w1553426854": {
+    "key": "taihu.dorm-5",
+    "ref": "",
+    "name": "5号宿舍楼",
+    "cat": "home",
+    "terms": "太湖路5号宿舍楼 太湖路5号楼 太湖路学生宿舍5号楼 公寓5号楼",
+    "campus": "taihu",
+    "tile": [180, 343]
+  },
+  "w1553426855": {
+    "key": "w1553426855",
+    "ref": "",
+    "name": "报告厅",
+    "cat": "building",
+    "terms": "",
+    "campus": "taihu",
+    "tile": [428, 485]
+  },
+  "w1553426856": {
+    "key": "taihu.archives",
+    "ref": "",
+    "name": "太湖路档案馆",
+    "cat": "building",
+    "terms": "档案馆",
+    "campus": "taihu",
+    "tile": [609, 399]
+  },
+  "w1553426857": {
+    "key": "taihu.chemistry-a",
+    "ref": "",
+    "name": "化学材料A楼",
+    "cat": "building",
+    "terms": "",
+    "campus": "taihu",
+    "tile": [663, 216]
+  },
+  "r20513444": {
+    "key": "r20513444",
+    "ref": "",
+    "name": "田径跑道",
+    "cat": "sport",
+    "terms": "",
+    "campus": "taihu",
+    "tile": [726, 417]
+  },
+  "high.gym-stop": {
+    "key": "high.gym-stop",
+    "name": "高新体育馆校车站",
+    "ref": "",
+    "cat": "bus",
+    "campus": "high",
+    "terms": "高新校区体育馆站 高新校区体育馆校车站 高新体育馆站 体育馆站 体育馆校车站 体育馆班车站 桥下 桥洞",
+    "tile": [403, 859]
+  },
+  "w500025608": {
+    "key": "w500025608",
+    "name": "未来中心",
+    "ref": "",
+    "terms": "",
+    "cat": "service",
+    "campus": "iat",
+    "tile": [731, 267]
+  },
+  "w500025621": {
+    "key": "w500025621",
+    "name": "人才公寓",
+    "ref": "",
+    "terms": "",
+    "cat": "home",
+    "campus": "iat",
+    "tile": [336, 644]
+  },
+  "w500025622": {
+    "key": "w500025622",
+    "name": "未命名建筑",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "iat",
+    "tile": [302, 711]
+  },
+  "w500025633": {
+    "key": "w500025633",
+    "name": "未命名建筑",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "iat",
+    "tile": [362, 190]
+  },
+  "w812805958": {
+    "key": "w812805958",
+    "name": "先研院实验楼",
+    "ref": "",
+    "terms": "",
+    "cat": "class",
+    "campus": "iat",
+    "tile": [201, 267]
+  },
+  "w916318956": {
+    "key": "w916318956",
+    "name": "篮球场",
+    "ref": "",
+    "terms": "",
+    "cat": "sport",
+    "campus": "iat",
+    "tile": [659, 679]
+  },
+  "w916318969": {
+    "key": "w916318969",
+    "name": "足球场",
+    "ref": "",
+    "terms": "",
+    "cat": "sport",
+    "campus": "iat",
+    "tile": [541, 639]
+  },
+  "w1090391822": {
+    "key": "w1090391822",
+    "name": "未命名建筑",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "iat",
+    "tile": [455, 563]
+  },
+  "w1456242725": {
+    "key": "w1456242725",
+    "name": "中国科学技术大学科技商学院",
+    "ref": "",
+    "terms": "",
+    "cat": "class",
+    "campus": "iat",
+    "tile": [1129, 645]
+  },
+  "r11170057": {
+    "key": "r11170057",
+    "name": "一号嵌入式研发楼",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "iat",
+    "tile": [1314, 370]
+  },
+  "r12435967": {
+    "key": "r12435967",
+    "name": "田径跑道",
+    "ref": "",
+    "terms": "",
+    "cat": "sport",
+    "campus": "iat",
+    "tile": [601, 640]
+  },
+  "oa342be96-75ba-4c6a-a5d4-6294c8055507": {
+    "key": "oa342be96-75ba-4c6a-a5d4-6294c8055507",
+    "name": "候选轮廓 1",
+    "ref": "",
+    "terms": "",
+    "cat": "guess",
+    "campus": "iat",
+    "tile": [352, 316]
+  },
+  "oddb8a9ba-1a25-47d3-a806-c13362bd748f": {
+    "key": "oddb8a9ba-1a25-47d3-a806-c13362bd748f",
+    "name": "未命名建筑",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "finance",
+    "tile": [275, 154]
+  },
+  "o49c7430c-1a2d-417a-91c8-499f8b6616b5": {
+    "key": "o49c7430c-1a2d-417a-91c8-499f8b6616b5",
+    "name": "未命名建筑",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "finance",
+    "tile": [781, 153]
+  },
+  "o354d3ad1-4f5a-41d8-8b66-3341322dfac8": {
+    "key": "o354d3ad1-4f5a-41d8-8b66-3341322dfac8",
+    "name": "未命名建筑",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "finance",
+    "tile": [758, 246]
+  },
+  "o91278f85-fa25-4a3b-816c-031155cec5bf": {
+    "key": "o91278f85-fa25-4a3b-816c-031155cec5bf",
+    "name": "未命名建筑",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "finance",
+    "tile": [723, 193]
+  },
+  "oe8f2c24c-a0fc-43a0-adbb-87fc4cf46127": {
+    "key": "oe8f2c24c-a0fc-43a0-adbb-87fc4cf46127",
+    "name": "未命名建筑",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "finance",
+    "tile": [741, 128]
+  },
+  "oe30643c5-8881-445f-9d38-174d0966e3a5": {
+    "key": "oe30643c5-8881-445f-9d38-174d0966e3a5",
+    "name": "未命名建筑",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "finance",
+    "tile": [732, 154]
+  },
+  "o36648863-e3f1-472c-a12d-45afdad353fe": {
+    "key": "o36648863-e3f1-472c-a12d-45afdad353fe",
+    "name": "未命名建筑",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "finance",
+    "tile": [429, 128]
+  },
+  "oc463d9f2-5d23-4a90-9e61-fdec69006730": {
+    "key": "oc463d9f2-5d23-4a90-9e61-fdec69006730",
+    "name": "未命名建筑",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "finance",
+    "tile": [419, 247]
+  },
+  "o498ead9b-6271-4dce-b395-4b025167ea24": {
+    "key": "o498ead9b-6271-4dce-b395-4b025167ea24",
+    "name": "未命名建筑",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "finance",
+    "tile": [499, 217]
+  },
+  "oe020b0bb-b1bc-4754-8273-1a814794867c": {
+    "key": "oe020b0bb-b1bc-4754-8273-1a814794867c",
+    "name": "未命名建筑",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "finance",
+    "tile": [553, 246]
+  },
+  "od8af3f4a-ddae-44ea-9f27-b8526997e90e": {
+    "key": "od8af3f4a-ddae-44ea-9f27-b8526997e90e",
+    "name": "未命名建筑",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "finance",
+    "tile": [539, 128]
+  },
+  "o85f7c6d8-295b-424a-878a-5c645ceb111b": {
+    "key": "o85f7c6d8-295b-424a-878a-5c645ceb111b",
+    "name": "未命名建筑",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "finance",
+    "tile": [701, 157]
+  },
+  "oc8ddf425-0706-4301-a84e-6ce63631ce17": {
+    "key": "oc8ddf425-0706-4301-a84e-6ce63631ce17",
+    "name": "未命名建筑",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "finance",
+    "tile": [638, 221]
+  },
+  "o20036adc-a7b1-4142-b623-5c7784365aa7": {
+    "key": "o20036adc-a7b1-4142-b623-5c7784365aa7",
+    "name": "未命名建筑",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "finance",
+    "tile": [644, 142]
+  },
+  "o265f6707-b11e-4c77-9109-4d8f678debc0": {
+    "key": "o265f6707-b11e-4c77-9109-4d8f678debc0",
+    "name": "未命名建筑",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "finance",
+    "tile": [660, 242]
+  },
+  "o5415cbd8-e165-43e8-a00c-885587827da5": {
+    "key": "o5415cbd8-e165-43e8-a00c-885587827da5",
+    "name": "未命名建筑",
+    "ref": "",
+    "terms": "",
+    "cat": "building",
+    "campus": "finance",
+    "tile": [682, 241]
+  },
+  "finance.boarding": {
+    "key": "finance.boarding",
+    "name": "国金院北门",
+    "cat": "bus",
+    "campus": "finance",
+    "terms": "国金院北门 校车站 班车站",
+    "ref": "",
+    "tile": [465, 112]
+  },
+  "iat.boarding": {
+    "key": "iat.boarding",
+    "name": "先研院乘车区",
+    "cat": "bus",
+    "campus": "iat",
+    "terms": "先研院乘车区 校车站 班车站",
+    "ref": "",
+    "tile": [781, 454]
+  },
+  "north.boarding": {
+    "key": "north.boarding",
+    "name": "北区南门对面",
+    "cat": "bus",
+    "campus": "north",
+    "terms": "北区南门对面 校车",
+    "ref": "",
+    "tile": [333, 542]
+  },
+  "south.boarding": {
+    "key": "south.boarding",
+    "name": "南区乘车区",
+    "cat": "bus",
+    "campus": "south",
+    "terms": "南区乘车区 校车站 班车站",
+    "ref": "",
+    "tile": [612, 350]
+  },
+  "n2936733143": {
+    "key": "n2936733143",
+    "name": "合肥科技馆（黄山路馆）",
+    "cat": "bus",
+    "campus": "west",
+    "terms": "公交站 公共汽车 合肥科技馆 西区",
+    "ref": "",
+    "tile": [-87, 78]
+  },
+  "n3699813190": {
+    "key": "n3699813190",
+    "name": "中国科大北区",
+    "cat": "bus",
+    "campus": "middle",
+    "terms": "公交站 公共汽车 合肥学院 中区 西区 北区",
+    "ref": "",
+    "tile": [596, 78]
+  },
+  "n3699813538": {
+    "key": "n3699813538",
+    "name": "稻香村",
+    "cat": "bus",
+    "campus": "middle",
+    "terms": "公交站 公共汽车 稻香村 中区 西区",
+    "ref": "",
+    "tile": [377, 134]
+  },
+  "n3727507020": {
+    "key": "n3727507020",
+    "name": "机研所",
+    "cat": "bus",
+    "campus": "east",
+    "terms": "公交站 公共汽车 机研所 东区 中区",
+    "ref": "",
+    "tile": [59, 860]
+  },
+  "n3761443724": {
+    "key": "n3761443724",
+    "name": "中国科大西区（合肥科技馆）",
+    "cat": "bus",
+    "campus": "west",
+    "terms": "公交站 公共汽车 合肥科技馆 西区",
+    "ref": "",
+    "tile": [332, 127]
+  },
+  "n3761443725": {
+    "key": "n3761443725",
+    "name": "稻香村",
+    "cat": "bus",
+    "campus": "west",
+    "terms": "公交站 公共汽车 稻香村 西区 中区",
+    "ref": "",
+    "tile": [1167, 58]
+  },
+  "n3761443726": {
+    "key": "n3761443726",
+    "name": "中国科大东区北",
+    "cat": "bus",
+    "campus": "east",
+    "terms": "公交站 公共汽车 中国科学技术大学 东区 北区",
+    "ref": "",
+    "tile": [773, 92]
+  },
+  "n3761443727": {
+    "key": "n3761443727",
+    "name": "省第二医院（黄山路院区）",
+    "cat": "bus",
+    "campus": "east",
+    "terms": "公交站 公共汽车 省第二医院（黄山路院区） 东区 北区",
+    "ref": "",
+    "tile": [1188, 41]
+  },
+  "n3761443728": {
+    "key": "n3761443728",
+    "name": "省第二医院（黄山路院区）",
+    "cat": "bus",
+    "campus": "east",
+    "terms": "公交站 公共汽车 省第二医院（黄山路院区） 东区",
+    "ref": "",
+    "tile": [1352, 78]
+  },
+  "n3765014177": {
+    "key": "n3765014177",
+    "name": "合肥科技馆",
+    "cat": "bus",
+    "campus": "west",
+    "terms": "公交站 公共汽车 合肥科技馆 西区",
+    "ref": "",
+    "tile": [141, 387]
+  },
+  "n3768355985": {
+    "key": "n3768355985",
+    "name": "安医附院",
+    "cat": "bus",
+    "campus": "north",
+    "terms": "公交站 公共汽车 安医附院 北区 东区",
+    "ref": "",
+    "tile": [593, 373]
+  },
+  "n3768367071": {
+    "key": "n3768367071",
+    "name": "市六院",
+    "cat": "bus",
+    "campus": "east",
+    "terms": "公交站 公共汽车 市六院 东区 北区",
+    "ref": "",
+    "tile": [1008, -132]
+  },
+  "n4895305878": {
+    "key": "n4895305878",
+    "name": "安医附院",
+    "cat": "bus",
+    "campus": "north",
+    "terms": "公交站 公共汽车 安医附院 北区 东区",
+    "ref": "",
+    "tile": [710, 100]
+  },
+  "n4895305879": {
+    "key": "n4895305879",
+    "name": "中国科大",
+    "cat": "bus",
+    "campus": "east",
+    "terms": "公交站 公共汽车 中国科学技术大学 东区 北区 中区",
+    "ref": "",
+    "tile": [454, 163]
+  },
+  "n4895305895": {
+    "key": "n4895305895",
+    "name": "南七里",
+    "cat": "bus",
+    "campus": "east",
+    "terms": "公交站 公共汽车 南七里 东区",
+    "ref": "",
+    "tile": [64, 1312]
+  },
+  "n4895305896": {
+    "key": "n4895305896",
+    "name": "科大东区",
+    "cat": "bus",
+    "campus": "east",
+    "terms": "公交站 公共汽车 中国科学技术大学 东区 中区",
+    "ref": "",
+    "tile": [235, 584]
+  },
+  "n4895368032": {
+    "key": "n4895368032",
+    "name": "卫塘",
+    "cat": "bus",
+    "campus": "south",
+    "terms": "公交站 公共汽车 卫塘 南区",
+    "ref": "",
+    "tile": [1041, 550]
+  },
+  "n4895368083": {
+    "key": "n4895368083",
+    "name": "卫塘",
+    "cat": "bus",
+    "campus": "south",
+    "terms": "公交站 公共汽车 卫塘 南区",
+    "ref": "",
+    "tile": [1080, 550]
+  },
+  "n4910111997": {
+    "key": "n4910111997",
+    "name": "高新区管委会",
+    "cat": "bus",
+    "campus": "iat",
+    "terms": "公交站 公共汽车 高新区管委会 先研院",
+    "ref": "",
+    "tile": [851, 58]
+  },
+  "n4910111998": {
+    "key": "n4910111998",
+    "name": "中科大先研院",
+    "cat": "bus",
+    "campus": "iat",
+    "terms": "公交站 公共汽车 中科大先研院 先研院",
+    "ref": "",
+    "tile": [-285, 67]
+  },
+  "n4911897245": {
+    "key": "n4911897245",
+    "name": "中科大先研院",
+    "cat": "bus",
+    "campus": "iat",
+    "terms": "公交站 公共汽车 中科大先研院 先研院 6号线 科大先研院接驳",
+    "ref": "",
+    "tile": [298, 147]
+  },
+  "n4911897246": {
+    "key": "n4911897246",
+    "name": "高新区管委会",
+    "cat": "bus",
+    "campus": "iat",
+    "terms": "公交站 公共汽车 高新区管委会 先研院",
+    "ref": "",
+    "tile": [1625, 116]
+  },
+  "n5022297423": {
+    "key": "n5022297423",
+    "name": "太湖路西",
+    "cat": "bus",
+    "campus": "west",
+    "terms": "公交站 公共汽车 太湖路西 西区",
+    "ref": "",
+    "tile": [160, 1216]
+  },
+  "n5022297610": {
+    "key": "n5022297610",
+    "name": "墩塘",
+    "cat": "bus",
+    "campus": "west",
+    "terms": "公交站 公共汽车 墩塘 西区",
+    "ref": "",
+    "tile": [36, -293]
+  },
+  "n5022297611": {
+    "key": "n5022297611",
+    "name": "合肥科技馆",
+    "cat": "bus",
+    "campus": "west",
+    "terms": "公交站 公共汽车 合肥科技馆 西区",
+    "ref": "",
+    "tile": [55, 255]
+  },
+  "n5022297612": {
+    "key": "n5022297612",
+    "name": "太湖路西",
+    "cat": "bus",
+    "campus": "west",
+    "terms": "公交站 公共汽车 太湖路西 西区",
+    "ref": "",
+    "tile": [84, 1262]
+  },
+  "n5120381973": {
+    "key": "n5120381973",
+    "name": "合家福购物广场",
+    "cat": "bus",
+    "campus": "taihu",
+    "terms": "公交站 公共汽车 合家福购物广场 太湖路",
+    "ref": "",
+    "tile": [639, 77]
+  },
+  "n5120381974": {
+    "key": "n5120381974",
+    "name": "太宁路口",
+    "cat": "bus",
+    "campus": "taihu",
+    "terms": "公交站 公共汽车 太宁路口 太湖路",
+    "ref": "",
+    "tile": [-495, 212]
+  },
+  "n5120381975": {
+    "key": "n5120381975",
+    "name": "五里冲",
+    "cat": "bus",
+    "campus": "taihu",
+    "terms": "公交站 公共汽车 五里冲 太湖路",
+    "ref": "",
+    "tile": [897, 730]
+  },
+  "n5120393468": {
+    "key": "n5120393468",
+    "name": "太宁路口",
+    "cat": "bus",
+    "campus": "taihu",
+    "terms": "公交站 公共汽车 太宁路口 太湖路",
+    "ref": "",
+    "tile": [-304, 115]
+  },
+  "n5120393469": {
+    "key": "n5120393469",
+    "name": "合家福购物广场",
+    "cat": "bus",
+    "campus": "taihu",
+    "terms": "公交站 公共汽车 合家福购物广场 太湖路",
+    "ref": "",
+    "tile": [930, -28]
+  },
+  "amap-BV11594856": {
+    "key": "amap-BV11594856",
+    "name": "中科大高新园区",
+    "cat": "bus",
+    "campus": "high",
+    "terms": "公交站 公共汽车 中科大高新园区 高新",
+    "ref": "",
+    "tile": [249, 1222]
+  },
+  "amap-BV11075675": {
+    "key": "amap-BV11075675",
+    "name": "中国声谷",
+    "cat": "bus",
+    "campus": "high",
+    "terms": "公交站 公共汽车 中国声谷 高新",
+    "ref": "",
+    "tile": [229, 608]
+  },
+  "n5022464601": {
+    "key": "n5022464601",
+    "name": "滨湖时代广场",
+    "cat": "bus",
+    "campus": "finance",
+    "terms": "公交站 公共汽车 滨湖时代广场 国金院",
+    "ref": "",
+    "tile": [30, -281]
+  },
+  "n5022466245": {
+    "key": "n5022466245",
+    "name": "滨湖时代广场",
+    "cat": "bus",
+    "campus": "finance",
+    "terms": "公交站 公共汽车 滨湖时代广场 国金院",
+    "ref": "",
+    "tile": [104, -279]
+  },
+  "north.return": {
+    "key": "north.return",
+    "name": "北区南门旁",
+    "cat": "bus",
+    "campus": "north",
+    "terms": "北区南门旁 校车",
+    "ref": "",
+    "tile": [333, 514]
+  },
+  "east.alight": {
+    "key": "east.alight",
+    "name": "华罗庚像西侧下客点",
+    "cat": "bus",
+    "campus": "east",
+    "terms": "华罗庚像西侧下客点 校车",
+    "ref": "",
+    "tile": [463, 520]
+  },
+  "west.north-inscription": {
+    "key": "west.north-inscription",
+    "ref": "",
+    "name": "西区北门题词碑",
+    "cat": "landmark",
+    "terms": "江泽民主席题词 江泽民题词 四十周年校庆 西区北门",
+    "campus": "west",
+    "tile": [890, 153]
+  },
+  "high.fuzhan": {
+    "key": "high.fuzhan",
+    "name": "复詹路口",
+    "cat": "bus",
+    "campus": "high",
+    "terms": "公交站 公共汽车 地铁接驳 复詹路口 4号线 复兴集接驳 6号线 科大先研院接驳",
+    "ref": "",
+    "tile": [776, 1223]
+  },
+  "high.shilian": {
+    "key": "high.shilian",
+    "name": "中科大高新校区",
+    "cat": "bus",
+    "campus": "high",
+    "terms": "公交站 公共汽车 地铁接驳 中科大高新校区 6号线 科大先研院接驳",
+    "ref": "",
+    "tile": [116, 1056]
+  },
+  "iat.xishi": {
+    "key": "iat.xishi",
+    "name": "习石路口",
+    "cat": "bus",
+    "campus": "iat",
+    "terms": "公交站 公共汽车 地铁接驳 习石路口 6号线 科大先研院接驳",
+    "ref": "",
+    "tile": [116, 1215]
+  },
+  "iat.quantum-east": {
+    "key": "iat.quantum-east",
+    "name": "量子科技创新院东",
+    "cat": "bus",
+    "campus": "iat",
+    "terms": "公交站 公共汽车 地铁接驳 量子科技创新院东 6号线 科大先研院接驳",
+    "ref": "",
+    "tile": [118, 329]
+  },
+  "iat.chuangxin": {
+    "key": "iat.chuangxin",
+    "name": "高新区管委会",
+    "cat": "bus",
+    "campus": "iat",
+    "terms": "公交站 公共汽车 地铁接驳 高新区管委会 6号线 科大先研院接驳",
+    "ref": "",
+    "tile": [1401, 263]
+  },
+  "iat.chuangyan": {
+    "key": "iat.chuangyan",
+    "name": "创燕路口",
+    "cat": "bus",
+    "campus": "iat",
+    "terms": "公交站 公共汽车 地铁接驳 创燕路口 6号线 科大先研院接驳",
+    "ref": "",
+    "tile": [1432, 593]
+  },
+  "high.fuxing-home": {
+    "key": "high.fuxing-home",
+    "name": "复兴家园",
+    "cat": "bus",
+    "campus": "high",
+    "terms": "公交站 公共汽车 地铁接驳 复兴家园 6号线 科大先研院接驳",
+    "ref": "",
+    "tile": [1266, 438]
+  },
+  "high.fuchuang": {
+    "key": "high.fuchuang",
+    "name": "复创路口",
+    "cat": "bus",
+    "campus": "high",
+    "terms": "公交站 公共汽车 地铁接驳 复创路口 4号线 复兴集接驳 6号线 科大先研院接驳",
+    "ref": "",
+    "tile": [1409, 1229]
+  },
+  "high.fuwen": {
+    "key": "high.fuwen",
+    "name": "复文路口",
+    "cat": "bus",
+    "campus": "high",
+    "terms": "公交站 公共汽车 地铁接驳 复文路口 4号线 复兴集接驳",
+    "ref": "",
+    "tile": [2055, 1222]
+  },
+  "high.fuxingji": {
+    "key": "high.fuxingji",
+    "name": "复兴集",
+    "cat": "bus",
+    "campus": "high",
+    "terms": "公交站 公共汽车 地铁接驳 复兴集 4号线 复兴集接驳",
+    "ref": "",
+    "tile": [2602, 1261]
+  },
+  "high.road-0": {
+    "name": "卓越北路",
+    "key": "high.road-0",
+    "cat": "road",
+    "terms": "道路 高新 卓越北路",
+    "campus": "high",
+    "ref": "",
+    "tile": [981, 662]
+  },
+  "high.road-1": {
+    "name": "卓越西路",
+    "key": "high.road-1",
+    "cat": "road",
+    "terms": "道路 高新 卓越西路",
+    "campus": "high",
+    "ref": "",
+    "tile": [167, 1078]
+  },
+  "high.road-2": {
+    "name": "卓越南路",
+    "key": "high.road-2",
+    "cat": "road",
+    "terms": "道路 高新 卓越南路",
+    "campus": "high",
+    "ref": "",
+    "tile": [415, 1189]
+  },
+  "high.road-3": {
+    "name": "卓越东路",
+    "key": "high.road-3",
+    "cat": "road",
+    "terms": "道路 高新 卓越东路",
+    "campus": "high",
+    "ref": "",
+    "tile": [1180, 750]
+  },
+  "high.road-4": {
+    "name": "永恒路",
+    "key": "high.road-4",
+    "cat": "road",
+    "terms": "道路 高新 永恒路",
+    "campus": "high",
+    "ref": "",
+    "tile": [737, 825]
+  },
+  "high.road-5": {
+    "name": "夏培肃路",
+    "key": "high.road-5",
+    "cat": "road",
+    "terms": "道路 高新 夏培肃路",
+    "campus": "high",
+    "ref": "",
+    "tile": [255, 875]
+  },
+  "high.road-6": {
+    "name": "赵九章路",
+    "key": "high.road-6",
+    "cat": "road",
+    "terms": "道路 高新 赵九章路",
+    "campus": "high",
+    "ref": "",
+    "tile": [589, 1078]
+  },
+  "high.road-7": {
+    "name": "赵忠尧路",
+    "key": "high.road-7",
+    "cat": "road",
+    "terms": "道路 高新 赵忠尧路",
+    "campus": "high",
+    "ref": "",
+    "tile": [810, 1034]
+  },
+  "high.road-8": {
+    "name": "华罗庚路",
+    "key": "high.road-8",
+    "cat": "road",
+    "terms": "道路 高新 华罗庚路",
+    "campus": "high",
+    "ref": "",
+    "tile": [607, 735]
+  },
+  "high.road-9": {
+    "name": "思佩桥",
+    "key": "high.road-9",
+    "cat": "road",
+    "terms": "道路 高新 思佩桥",
+    "campus": "high",
+    "ref": "",
+    "tile": [524, 971]
+  },
+  "east.road-w116854913": {
+    "name": "宿松路",
+    "key": "east.road-w116854913",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "ref": "",
+    "tile": [1050, 335]
+  },
+  "east.road-w320611246": {
+    "name": "青弋江路",
+    "key": "east.road-w320611246",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "ref": "",
+    "tile": [1073, 707]
+  },
+  "east.road-w414800831": {
+    "name": "凉泉路",
+    "key": "east.road-w414800831",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "ref": "",
+    "tile": [347, 1144]
+  },
+  "east.road-w511953853": {
+    "name": "朱岗路",
+    "key": "east.road-w511953853",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "ref": "",
+    "tile": [620, 1171]
+  },
+  "east.road-w513484685": {
+    "name": "太湖路",
+    "key": "east.road-w513484685",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "east",
+    "ref": "",
+    "tile": [476, 1150]
+  },
+  "west.road-w262823320": {
+    "name": "西太湖路",
+    "key": "west.road-w262823320",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "west",
+    "ref": "",
+    "tile": [145, 731]
+  },
+  "west.road-w513242313": {
+    "name": "肥西路",
+    "key": "west.road-w513242313",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "west",
+    "ref": "",
+    "tile": [1247, 843]
+  },
+  "west.road-w513484691": {
+    "name": "太湖路",
+    "key": "west.road-w513484691",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "west",
+    "ref": "",
+    "tile": [352, 1047]
+  },
+  "west.road-w526554805": {
+    "name": "合作化南路",
+    "key": "west.road-w526554805",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "west",
+    "ref": "",
+    "tile": [131, 459]
+  },
+  "middle.road-w260560039": {
+    "name": "槽郢路",
+    "key": "middle.road-w260560039",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "middle",
+    "ref": "",
+    "tile": [201, 584]
+  },
+  "middle.road-w512417250": {
+    "name": "金寨路",
+    "key": "middle.road-w512417250",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "middle",
+    "ref": "",
+    "tile": [1080, 525]
+  },
+  "middle.road-w524786965": {
+    "name": "黄山路",
+    "key": "middle.road-w524786965",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "middle",
+    "ref": "",
+    "tile": [754, 112]
+  },
+  "north.road-w512417250": {
+    "name": "金寨路",
+    "key": "north.road-w512417250",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "north",
+    "ref": "",
+    "tile": [541, 374]
+  },
+  "north.road-w513226020": {
+    "name": "黄山路",
+    "key": "north.road-w513226020",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "north",
+    "ref": "",
+    "tile": [304, 514]
+  },
+  "south.road-w267930582": {
+    "name": "平天湖西路",
+    "key": "south.road-w267930582",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "south",
+    "ref": "",
+    "tile": [889, 168]
+  },
+  "south.road-w328170793": {
+    "name": "徽州大道辅道",
+    "key": "south.road-w328170793",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "south",
+    "ref": "",
+    "tile": [1043, 285]
+  },
+  "south.road-w512283953": {
+    "name": "徽州大道",
+    "key": "south.road-w512283953",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "south",
+    "ref": "",
+    "tile": [1059, 220]
+  },
+  "south.road-w554572832": {
+    "name": "水阳江路",
+    "key": "south.road-w554572832",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "south",
+    "ref": "",
+    "tile": [668, 579]
+  },
+  "high.road-w1242498648": {
+    "name": "习友路",
+    "key": "high.road-w1242498648",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "high",
+    "ref": "",
+    "tile": [296, 586]
+  },
+  "taihu.road-w513484686": {
+    "name": "太湖路",
+    "key": "taihu.road-w513484686",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "taihu",
+    "ref": "",
+    "tile": [670, 111]
+  },
+  "taihu.road-w526571550": {
+    "name": "马鞍山路",
+    "key": "taihu.road-w526571550",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "taihu",
+    "ref": "",
+    "tile": [892, 358]
+  },
+  "taihu.road-w526571623": {
+    "name": "望江东路",
+    "key": "taihu.road-w526571623",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "taihu",
+    "ref": "",
+    "tile": [332, 614]
+  },
+  "iat.road-w321575069": {
+    "name": "燕子河路",
+    "key": "iat.road-w321575069",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "iat",
+    "ref": "",
+    "tile": [778, 769]
+  },
+  "iat.road-w512709482": {
+    "name": "望江西路",
+    "key": "iat.road-w512709482",
+    "cat": "road",
+    "terms": "道路 交通",
+    "campus": "iat",
+    "ref": "",
+    "tile": [637, 114]
+  },
+  "middle.underpass": {
+    "name": "中区地下通道",
+    "key": "middle.underpass",
+    "cat": "service",
+    "terms": "中区下穿隧道 金寨路下穿通道 东中区地下通道 下沉隧道",
+    "campus": "middle",
+    "ref": "",
+    "tile": [1046, 527]
+  },
+  "east.underpass": {
+    "name": "东区地下通道",
+    "key": "east.underpass",
+    "cat": "service",
+    "terms": "东区下穿隧道 金寨路下穿通道 东中区地下通道 下沉隧道",
+    "campus": "east",
+    "ref": "",
+    "tile": [293, 474]
+  },
+  "high.inside": {
+    "key": "high.inside",
+    "name": "高新南门校车站",
+    "cat": "bus",
+    "campus": "high",
+    "terms": "高新南门校车站 师生活动中心接驳站 高新南门接驳站 公交站 公共汽车 地铁接驳 中科大高新校区（师生活动中心） 4号线 复兴集接驳 6号线 科大先研院接驳",
+    "ref": "",
+    "legacyKeys": ["high.connector"],
+    "tile": [662, 1164]
+  },
+  "high.wenbai": {
+    "key": "high.wenbai",
+    "name": "文柏路口",
+    "cat": "bus",
+    "campus": "high",
+    "terms": "文柏路口",
+    "ref": "",
+    "tile": [1932, 1753]
+  },
+  "high.drop": {
+    "key": "high.drop",
+    "name": "高新南门下客点",
+    "cat": "bus",
+    "campus": "high",
+    "terms": "高新南门下客点",
+    "ref": "",
+    "tile": [684, 1199]
+  },
+  "shop.B0IBHAFKGQ": {
+    "id": "shop.B0IBHAFKGQ",
+    "name": "肯德基(合肥科大店)",
+    "campus": "middle",
+    "p": [269.57, -112.01],
+    "address": "金寨路鸿基商务大楼1幢1层",
+    "terms": "",
+    "key": "shop.B0IBHAFKGQ",
+    "cat": "food",
+    "ref": ""
+  },
+  "shop.B0H0LDGNP8": {
+    "id": "shop.B0H0LDGNP8",
+    "name": "汉堡王(立基大厦)",
+    "campus": "middle",
+    "p": [229.57, -153.92],
+    "address": "金寨路91号立基大厦一层",
+    "terms": "",
+    "key": "shop.B0H0LDGNP8",
+    "cat": "food",
+    "ref": ""
+  },
+  "shop.B0FFKRLSJD": {
+    "id": "shop.B0FFKRLSJD",
+    "name": "瑞幸咖啡(立基大厦店)",
+    "campus": "middle",
+    "p": [231.93, -160.57],
+    "address": "金寨路91号立基大厦底商",
+    "terms": "",
+    "key": "shop.B0FFKRLSJD",
+    "cat": "food",
+    "ref": ""
+  },
+  "shop.B0JK1ZFTC8": {
+    "id": "shop.B0JK1ZFTC8",
+    "name": "瑞幸咖啡(兴科大厦店)",
+    "campus": "middle",
+    "p": [-291.78, 204.82],
+    "address": "肥西路58号兴科大厦F1层",
+    "terms": "",
+    "key": "shop.B0JK1ZFTC8",
+    "cat": "food",
+    "ref": ""
+  },
+  "shop.B0FFGZM0D4": {
+    "id": "shop.B0FFGZM0D4",
+    "name": "费比欧披萨餐厅",
+    "campus": "east",
+    "p": [-162.17, 331.95],
+    "address": "南七街道金寨路和黄山路交口往南100米高科技广场北一座",
+    "terms": "飞碧欧 费比欧",
+    "key": "shop.B0FFGZM0D4",
+    "cat": "food",
+    "ref": ""
+  },
+  "high.skywalk": {
+    "key": "high.skywalk",
+    "campus": "high",
+    "cat": "landmark",
+    "ref": "",
+    "name": "创研天街",
+    "terms": "信智楼 信智大楼 学科楼 连廊 空中走廊 拱壳 连廊A 连廊B 连廊C 连廊D 连廊E"
+  },
+  "high.sports-deck": {
+    "key": "high.sports-deck",
+    "campus": "high",
+    "cat": "landmark",
+    "ref": "",
+    "name": "体育馆与学生食堂连廊",
+    "terms": "体育馆与食堂 A 区连廊 食堂B区 天桥 西侧平台 桥洞 屋顶花园"
+  }
+}

@@ -187,13 +187,14 @@ async function queryPublicationPage(
 }
 
 /** Latest public headlines without the full list's count and attachment reads. */
-export function listPublicationHeadlines(limit: number) {
+export function listPublicationHeadlines(limit: number, source?: string[]) {
   return observeDatabaseOperation("publications.headlines", () =>
-    queryLatestHeadlines(limit),
+    queryLatestHeadlines(limit, source),
   );
 }
 
-async function queryLatestHeadlines(limit: number) {
+async function queryLatestHeadlines(limit: number, source?: string[]) {
+  if (source?.length === 0) return [];
   const rows = await prisma.$queryRaw<
     {
       id: string;
@@ -201,7 +202,7 @@ async function queryLatestHeadlines(limit: number) {
       title: string | null;
       publishedAt: Date | null;
     }[]
-  >(latestHeadlineQuery(limit));
+  >(latestHeadlineQuery(limit, source));
   return rows.map(({ id, sourceName, title, publishedAt }) => ({
     id,
     source: { name: sourceName },
