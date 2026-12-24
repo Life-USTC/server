@@ -15,6 +15,15 @@ access:
   agent: Can call public REST capabilities and, after OAuth authorization, can call restricted REST/MCP
     capabilities only with explicit feature:action scopes such as workspace.todo:read and workspace.todo:write.
 requirements:
+- id: openapi.crawler-access
+  category: behavior
+  rule: Agents that follow robots.txt can request API paths under the usual endpoint access rules.
+  acceptance:
+    given: An agent that follows the default crawler policy.
+    when: The agent checks robots.txt before requesting an API endpoint.
+    then:
+    - The policy permits /api and its descendants, including documentation and MCP.
+    - Restricted endpoints still require their existing credentials and permissions.
 - id: openapi.session-and-bearer
   category: authorization
   rule: Ordinary user business REST capabilities explicitly declare session-cookie and resource-bound
