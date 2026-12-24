@@ -29,6 +29,7 @@ import {
   mcpToolPoint,
   type ToolExecutionOutcome,
 } from "./usage-points";
+import type { VisitAudience } from "./web-visit";
 
 type FeatureOperationAnalyticsInput = Record<
   keyof typeof FEATURE_OPERATION_LABELS,
@@ -1027,10 +1028,13 @@ export function writeFavoriteSnapshotAnalytics(
   writeAnalyticsDataPoint(favoriteSnapshotPoint(rows));
 }
 
-export function writeWebVisitAnalytics(seconds: number) {
+export function writeWebVisitAnalytics(
+  seconds: number,
+  audience: VisitAudience,
+) {
   writeAnalyticsDataPoint({
     indexes: ["web-visit"],
-    blobs: ["web_visit_v1"],
+    blobs: ["web_visit_v1", audience],
     doubles: [seconds],
   });
 }

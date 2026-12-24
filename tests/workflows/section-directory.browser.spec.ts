@@ -61,7 +61,9 @@ test("filter teaching sections by campus and open a course section", async ({
     .filter({ hasText: "Environmental Microbiology" })
     .click();
   await expect(page).toHaveURL(/\/catalog\/sections\/9902003$/);
+  await page.locator('[data-local-navigation] a[href$="panel=info"]').click();
   await expect(main.getByText("Gaoxin Campus", { exact: true })).toBeVisible();
+  await expect(main.locator("#teachers")).not.toContainText("童中华");
 });
 
 test("empty catalog results quote the exact query", async ({ page }) => {
@@ -95,7 +97,6 @@ test("catalog model icons identify the same destinations in cards and tables", a
       "book-open",
     ],
     ["/catalog/teachers?search=T2401001", "/catalog/teachers/1", "user-round"],
-    ["/catalog/rooms", "/catalog/rooms/3A204", "map-pinned"],
     [
       "/catalog/young-events",
       "/catalog/young-events/dev-scenario-young-event",

@@ -4370,6 +4370,10 @@
     "gaoxin-aug": "https://life-ustc.tiankaima.dev/news/cmtj6zn4v017cpsp7kl29xoh7",
     "taihu-nov": "https://www.ustc.edu.cn/info/1366/25967.htm"
   },
+  "nearbyMetro": {
+    "high": ["科大先研院", "复兴集"],
+    "iat": ["科大先研院", "复兴集"]
+  },
   "directionStops": {
     "1-3": [
       "北区南门旁",
@@ -6533,8 +6537,12 @@
   },
   "feeders": {
     "复兴集": {
+      "title": "复兴集站接驳专线",
+      "titleEn": "Fuxingji Metro Shuttle",
+      "transferEn": "Fuxingji Station",
       "line": "4号线",
       "hours": "07:00–19:00",
+      "source": "https://cdn.www.chelaile.net.cn/routes/hefei/fuxingjizhanjiebozhuanxian",
       "transfer": "high.fuxingji",
       "partial": true,
       "stops": [
@@ -6575,8 +6583,12 @@
       }
     },
     "科大先研院": {
+      "title": "中科大高新校区接驳专线",
+      "titleEn": "USTC Gaoxin Metro Shuttle",
+      "transferEn": "USTC Institute of Advanced Technology Station",
       "line": "6号线",
       "hours": "07:00–22:30",
+      "source": "https://api.app.anhuinews.com/appcontent/9237994.html",
       "transfer": "iat.chuangxin",
       "stops": [
         "high.inside",

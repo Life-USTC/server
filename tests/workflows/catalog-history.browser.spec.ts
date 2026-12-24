@@ -1,3 +1,7 @@
+import {
+  Client as McpClient,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
 import {
@@ -90,13 +94,21 @@ async function prepareHistory(db: Client) {
 test("course and teacher histories keep every offering in order across pages", async ({
   page,
   request,
+  baseURL,
 }) => {
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
   if (!connectionString) throw new Error("Missing isolated workflow database");
   const db = new Client({ connectionString });
   await db.connect();
+  const client = new McpClient({ name: "catalog-history", version: "1.0.0" });
   let fixture: Awaited<ReturnType<typeof prepareHistory>> | undefined;
   try {
+    const endpoint = new URL("/api/mcp", baseURL);
+    await client.connect(
+      new StreamableHTTPClientTransport(endpoint, {
+        requestInit: { headers: { origin: endpoint.origin } },
+      }),
+    );
     fixture = await prepareHistory(db);
     const {
       activeJwIds,
@@ -108,10 +120,11 @@ test("course and teacher histories keep every offering in order across pages", a
       termJwIds,
     } = fixture;
     const href = (jwId: number) => `/catalog/sections/${jwId}`;
-    for (const history of [
-      `/catalog/courses/${courseJwId}/sections`,
-      `/catalog/teachers/${teacherId}/sections`,
-    ]) {
+    for (const [domain, key, id] of [
+      ["course", "jwId", courseJwId],
+      ["teacher", "id", teacherId],
+    ] as const) {
+      const history = `/catalog/${domain}s/${id}/sections`;
       await test.step(`Browse ${history}`, async () => {
         const response = await page.goto(history);
         expect(response?.status()).toBe(200);
@@ -175,6 +188,56 @@ test("course and teacher histories keep every offering in order across pages", a
         expect(
           data.data.map((row) => [row.jwId, row.retiredAt !== null]),
         ).toEqual(jwIds.map((id) => [id, pageNumber === 2]));
+        const graph = await request.post("/api/graphql", {
+          headers: { "accept-language": "en-US" },
+          data: {
+            query: `query History($id: Int!, $page: PageInput) {
+              catalog { history: ${domain}Sections(${key}: $id, page: $page) {
+                pageInfo { page pageSize total totalPages hasNextPage }
+                items { jwId retiredAt course { namePrimary } teachers(page:{pageSize:1}) { items { id } } }
+              } }
+            }`,
+            variables: { id, page: { page: pageNumber, pageSize } },
+          },
+        });
+        await expect(graph).toBeOK();
+        expect(await graph.json()).toEqual({
+          data: {
+            catalog: {
+              history: {
+                pageInfo: { ...data.pagination, hasNextPage: pageNumber === 1 },
+                items: data.data.map((row) => ({
+                  jwId: row.jwId,
+                  retiredAt: row.retiredAt,
+                  course: { namePrimary: courseName },
+                  teachers: { items: [{ id: teacherId }] },
+                })),
+              },
+            },
+          },
+        });
+        for (const mode of ["default", "full"]) {
+          const result = await client.callTool({
+            name: `catalog_${domain}_section_list`,
+            arguments: {
+              [key]: id,
+              page: pageNumber,
+              limit: pageSize,
+              locale: "en-us",
+              mode,
+            },
+          });
+          expect(result.isError).not.toBe(true);
+          expect(result.structuredContent).toMatchObject({
+            success: true,
+            pagination: data.pagination,
+            data: data.data.map((row) => ({
+              ...(mode === "full" ? row : { jwId: row.jwId }),
+              retiredAtMs:
+                row.retiredAt === null ? null : Date.parse(row.retiredAt),
+            })),
+          });
+        }
       }
     }
 
@@ -213,7 +276,7 @@ test("course and teacher histories keep every offering in order across pages", a
           selected + 4,
         ],
       );
-      await page.goto(href(selected));
+      await page.goto(href(selected) + "?panel=info");
       const preview = page.locator("#other-sections");
       const summary = preview.locator("summary");
       await expect(summary).toHaveText("Other Sections 20/24");
@@ -255,6 +318,7 @@ test("course and teacher histories keep every offering in order across pages", a
       }
     } finally {
       await db.end();
+      await client.close();
     }
   }
 });

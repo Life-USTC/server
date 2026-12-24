@@ -1,5 +1,5 @@
+import { campusRooms } from "@/features/campus-map/server/classroom-rooms";
 import { publicPublicationWhere } from "@/features/publications/server/publication-public-read-service";
-import { getRoomMapForValidatedCode } from "@/features/rooms/server/room-map-service";
 import { setUserSectionSubscriptionByJwId } from "@/features/subscriptions/server/subscriptions";
 import {
   setYoungEventSubscription,
@@ -113,7 +113,7 @@ async function exists(
         select,
       });
     case "room":
-      return true; // validated against the map outside the transaction
+      return campusRooms.has(id);
   }
 }
 
@@ -149,10 +149,6 @@ export async function setSavedItem(
         return unavailableTarget();
       throw error;
     }
-  }
-  if (saved && type === "room") {
-    const map = await getRoomMapForValidatedCode(id);
-    if (map.status === "unavailable") return null;
   }
   const { column, numeric } = bookmarkColumns[type];
   const key = { userId, [column]: numeric ? Number(id) : id };

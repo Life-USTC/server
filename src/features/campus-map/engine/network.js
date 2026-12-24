@@ -18,17 +18,19 @@ const terminals = new Set(
   lines.flatMap((l) => [routes[l].names[0], routes[l].names.at(-1)]),
 );
 const points = (l) => routes[l].names.filter((n) => member(l, n));
-const tracks = lines.map((line) => {
-  const segments = routes[line].paths || [
-    points(line).map((name) => stations[name].p),
-  ];
-  const path = new Path2D();
-  for (const nodes of segments)
-    nodes.forEach(
-      ([x, y], i) => void (i ? path.lineTo(x, y) : path.moveTo(x, y)),
-    );
-  return { line, path, rect: bounds(segments.flat()) };
-});
+let tracks;
+const createTracks = () =>
+  lines.map((line) => {
+    const segments = routes[line].paths || [
+      points(line).map((name) => stations[name].p),
+    ];
+    const path = new Path2D();
+    for (const nodes of segments)
+      nodes.forEach(
+        ([x, y], i) => void (i ? path.lineTo(x, y) : path.moveTo(x, y)),
+      );
+    return { line, path, rect: bounds(segments.flat()) };
+  });
 function chipColor(hex) {
   const rgb = hex
     .slice(1)
@@ -259,10 +261,12 @@ export function networkPanel(st, places) {
     "</p>"
   );
 }
-const airport = new Path2D("M0 6V-5Q0-8 0-5M-6 1L0-2L6 1M-2 6L0 5L2 6");
-const railway = new Path2D(
-  "M-4 2V-4Q-4-6 -2-6H2Q4-6 4-4V2Q4 4 2 4H-2Q-4 4 -4 2ZM-4-1H4M-2 4L-4 6M2 4L4 6M-2 1H-1.9M2 1H1.9",
-);
+const hubPaths = {
+  plane: "M0 6V-5Q0-8 0-5M-6 1L0-2L6 1M-2 6L0 5L2 6",
+  train:
+    "M-4 2V-4Q-4-6 -2-6H2Q4-6 4-4V2Q4 4 2 4H-2Q-4 4 -4 2ZM-4-1H4M-2 4L-4 6M2 4L4 6M-2 1H-1.9M2 1H1.9",
+};
+const hubIcons = {};
 export class TransitLayer {
   constructor(frame, choose, chooseStop) {
     this.chooseStop = chooseStop;
@@ -488,6 +492,7 @@ export class TransitLayer {
       c.restore();
       return;
     }
+    tracks ??= createTracks();
     for (const {
       line,
       path,
@@ -716,7 +721,9 @@ export class TransitLayer {
         c.lineCap = "round";
         c.lineJoin = "round";
         c.fillStyle = "#fff";
-        c.stroke(s.hub === "plane" ? airport : railway);
+        const hub = s.hub === "plane" ? "plane" : "train";
+        hubIcons[hub] ??= new Path2D(hubPaths[hub]);
+        c.stroke(hubIcons[hub]);
         c.restore();
       }
     for (const item of this.entrances) {

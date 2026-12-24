@@ -24,18 +24,18 @@ function points(ring: number[][]) {
 }
 </script>
 <script lang="ts">
+import PlaceThumbnail from "./PlaceThumbnail.svelte";
 import MapPin from "@lucide/svelte/icons/map-pin";
 import type { destination } from "./server/locations";
-let {target,label,card=false}:{target:NonNullable<ReturnType<typeof destination>>;label?:string;card?:boolean}=$props();
+type Place = NonNullable<ReturnType<typeof destination>>;
+type Target = Pick<Place, "href" | "name" | "room"> & Partial<Pick<Place, "id" | "site" | "tile">>;
+let {target,label,card=false}:{target:Target;label?:string;card?:boolean}=$props();
 let plan=$state<ReturnType<typeof preview>>();
-function prepare(){if(target.room)plan=preview(target.id,target.room)}
+function prepare(){if(target.id && target.room)plan=preview(target.id,target.room)}
 </script>
 {#snippet thumbnail()}
  {#if target.site && target.tile}
- <span class="tile" class:compact={card}>
- <img alt="" src={`/atlas/sites/${target.site}.webp`} loading="lazy" style:left={`calc(50% - ${target.tile[0]}px)`} style:top={`calc(50% - ${target.tile[1]}px)`}/>
- <MapPin size={18} fill="white" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-full"/>
- </span>
+ <PlaceThumbnail site={target.site} tile={target.tile} class={card ? "h-20 w-32" : "h-28"} />
  {/if}
 {/snippet}
 <a class="place-link inline-flex items-center gap-1 text-primary-text hover:underline" href={target.href} onfocus={prepare} onpointerenter={prepare}>
@@ -62,8 +62,5 @@ function prepare(){if(target.room)plan=preview(target.id,target.room)}
 <style>
 .place-link{position:relative}
 .preview{display:none;position:absolute;bottom:100%;left:0;z-index:10;width:min(14rem,55vw);border-radius:.6rem;padding:.4rem;background:var(--card);box-shadow:0 2px 15px #0002}
-.tile{display:block;position:relative;overflow:hidden;height:7rem;border-radius:.4rem;background:#e8f1e6}
-.tile.compact{height:5rem;width:8rem}
-.tile img{position:absolute;max-width:none}
 .place-link:is(:hover,:focus-visible) .preview{display:block}
 </style>

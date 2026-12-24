@@ -8,6 +8,10 @@ import {
 
 const TOOL_OPERATIONS: Readonly<Record<string, FeatureOperation>> = {
   catalog_course_search: { feature: "catalog.course", operation: "search" },
+  catalog_course_section_list: {
+    feature: "catalog.section",
+    operation: "list",
+  },
   catalog_course_get: { feature: "catalog.course", operation: "get" },
   catalog_section_search: { feature: "catalog.section", operation: "search" },
   catalog_section_match_preview: {
@@ -16,6 +20,10 @@ const TOOL_OPERATIONS: Readonly<Record<string, FeatureOperation>> = {
   },
   catalog_section_get: { feature: "catalog.section", operation: "get" },
   catalog_teacher_search: { feature: "catalog.teacher", operation: "search" },
+  catalog_teacher_section_list: {
+    feature: "catalog.section",
+    operation: "list",
+  },
   catalog_teacher_get: { feature: "catalog.teacher", operation: "get" },
   workspace_overview_get: { feature: "workspace.overview", operation: "get" },
   workspace_snapshot_get: { feature: "workspace.overview", operation: "get" },

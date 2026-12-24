@@ -1,8 +1,12 @@
 import type { CloudflareRateLimiter } from "@/lib/adapters/cloudflare-runtime";
 import { writeWebVisitAnalytics } from "./analytics-engine";
-import { MAX_VISIT_SECONDS, VISIT_SECONDS_HEADER } from "./web-visit";
+import {
+  MAX_VISIT_SECONDS,
+  VISIT_AUDIENCE_HEADER,
+  VISIT_SECONDS_HEADER,
+} from "./web-visit";
 
-/** Handle anonymous duration reports before any session or activity lookup. */
+/** The client hint is only for aggregate visits. Never resolve a session here. */
 export async function handleWebVisit(
   request: Request,
   limiter: CloudflareRateLimiter,
@@ -25,8 +29,12 @@ export async function handleWebVisit(
     return response(403);
 
   const seconds = headers.get(VISIT_SECONDS_HEADER) ?? "";
+  const audience = headers.get(VISIT_AUDIENCE_HEADER) ?? "unknown";
   if (
     url.search ||
+    (audience !== "anonymous" &&
+      audience !== "authenticated" &&
+      audience !== "unknown") ||
     // Workers can expose an empty POST as a zero-length ReadableStream.
     (request.body && headers.get("content-length") !== "0") ||
     !/^[1-9]\d{0,3}$/u.test(seconds) ||
@@ -40,6 +48,6 @@ export async function handleWebVisit(
   } catch {
     return response(503);
   }
-  writeWebVisitAnalytics(Number(seconds));
+  writeWebVisitAnalytics(Number(seconds), audience);
   return response(204);
 }

@@ -6,7 +6,7 @@ import { calendarGrid } from "./calendarGrid.js";
 import { classroomLessons, classroomSchedules } from "./classroom.js";
 import { setContent } from "./content.js";
 import { catalogue, inScope } from "./discover.js";
-import { feederLinks, feederRoute } from "./feeders.js";
+import { feederLinks, feederRoute, feederTitle } from "./feeders.js";
 import { floorControls } from "./floorControls.js";
 import { mapLevel, planLevel, profileLevel } from "./levels.js";
 import { Viewer } from "./map.js";
@@ -81,7 +81,7 @@ import {
 import policy from "./venue-data.js";
 import { applyVenues, roomChoices, venueKind } from "./venue-model.js";
 
-export function mountMap(db, history, signal) {
+export function mountMap(db, history, signal, onRoomChange) {
   db.directory = structuredClone(mapDirectory);
   const listen = (node, name, handler) =>
     node.addEventListener(name, handler, { signal });
@@ -1215,7 +1215,6 @@ export function mountMap(db, history, signal) {
     setPlace,
     toast,
     links,
-    base,
     source,
     badge,
     note,
@@ -2030,8 +2029,14 @@ export function mountMap(db, history, signal) {
         current: st.floor,
         codes: [],
       };
-    const title = room || f.name,
-      sub = room ? shortName[f.campus] + " · " + f.name : shortName[f.campus];
+    const title = room || f.name;
+    const sub = [
+      shortName[f.campus],
+      room && f.name,
+      st.floor && st.floor + "F",
+    ]
+      .filter(Boolean)
+      .join(" · ");
     const alert = classroomNotice(f, floor);
     const warning = alert
       ? btn(
@@ -2067,23 +2072,29 @@ export function mountMap(db, history, signal) {
         ),
       )
       .join("");
-    const header = slimHead(
-      title,
-      room && floors.length ? "" : sub,
-      "GraduationCap",
-      "release",
-    );
+    const header = slimHead(title, sub, "GraduationCap", "release");
+    const roomList = codes.length
+      ? `<div class="mini-rooms" role="group" aria-label="${attr(floor + "F 教室")}">${options}</div>`
+      : "";
+    const roomPicker =
+      room && roomList
+        ? '<details class="room-picker"><summary>同层教室</summary>' +
+          roomList +
+          "</details>"
+        : "";
     return (
       '<div class="class-card">' +
       header +
       aedInfo(f) +
       warning +
-      (levels ? '<div class="floor-select">' + levels + "</div>" : "") +
-      (room ? "" : '<div class="mini-rooms">' + options + "</div>") +
+      (levels
+        ? '<nav class="floor-select" aria-label="切换楼层">' + levels + "</nav>"
+        : "") +
+      (room ? "" : roomList) +
       eventAction(f) +
       recordsAction() +
       (room
-        ? agenda(f)
+        ? agenda(f) + roomPicker
         : btn("place-details", "", "课程与动态", "class-more")) +
       "</div>"
     );
@@ -2106,13 +2117,16 @@ export function mountMap(db, history, signal) {
       "",
       icon("CalendarDays", 14) + niceDate(st.date) + " " + weekText(st.date),
       "inline-action",
+      "选择课程日期",
     );
     return (
-      '<div class="room-agenda">' +
+      '<section class="room-agenda" aria-label="课程表">' +
+      '<div class="agenda-lead"><strong>课程表</strong>' +
       head +
+      "</div>" +
       `<div class="lesson-items" data-building="${attr(f.id)}" data-date="${attr(st.date)}" data-room="${attr(st.room)}">` +
       lessonItems(f.id, st.date, st.room) +
-      "</div></div>"
+      "</div></section>"
     );
   }
   function venueInfo(f) {
@@ -2297,7 +2311,7 @@ export function mountMap(db, history, signal) {
   function compactPanel(f, r, rows, found) {
     if (st.tab === "feeder")
       return (
-        slimHead(st.feeder + "接驳线", "", "BusFront", "leave-feeder") +
+        slimHead(feederTitle(st.feeder), "", "BusFront", "leave-feeder") +
         feederRoute(st.feeder, st.boarding, facets)
       );
     if (st.tab === "network") return networkPanel(st, facets);
@@ -2368,18 +2382,13 @@ export function mountMap(db, history, signal) {
         "retry-lessons",
         "more-records",
         "retry-timetable",
-        "enlarged-floor",
         "floor",
         "level",
         "layer",
         "close",
         "time",
-        "zoom-plan",
-        "plan-reset",
         "topic",
         "swap",
-        "map-data",
-        "model",
       ].includes(a)
     )
       closeModal();
@@ -2516,13 +2525,7 @@ export function mountMap(db, history, signal) {
     setContent(panel, icon(b ? "ChevronDown" : "ChevronUp", 16));
   }
 
-  const { updateCutaway, exportFloor } = floorControls({
-    st,
-    R,
-    view,
-    signal,
-    current,
-  });
+  const { updateCutaway } = floorControls({ st, R });
   const loader = recordLoader(
     signal,
     records.accept,
@@ -2552,6 +2555,7 @@ export function mountMap(db, history, signal) {
       st.selected || st.tab === "bus" || st.story ? "yes" : "no";
     atlas.dataset.stop = r && st.stopIdx != null ? "yes" : "no";
     atlas.dataset.room = st.room || "";
+    onRoomChange(st.tab === "places" && !st.query ? st.room : "");
 
     let found =
       st.query && st.tab === "places" ? searchResults(st.query) : null;
@@ -2623,7 +2627,7 @@ export function mountMap(db, history, signal) {
     $("#ranges").replaceChildren();
 
     const lens =
-      st.tab === "bus"
+      st.tab === "bus" || st.tab === "feeder"
         ? "bus"
         : st.filter === "class" || (showClassCard(current()) && !st.story)
           ? "class"
@@ -2849,6 +2853,11 @@ export function mountMap(db, history, signal) {
   }
   function selectTab(key) {
     if (key === "bus") {
+      if (st.tab === "feeder") {
+        openTransit(st.from, st.to);
+        scheduleModal();
+        return;
+      }
       if (st.tab === "bus") {
         scheduleModal();
         return;
@@ -2897,53 +2906,6 @@ export function mountMap(db, history, signal) {
     }
     browse();
   }
-  function saveFile(content, name, type) {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([content], { type }));
-    a.download = name;
-    $("#atlas").append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1200);
-  }
-  async function downloadModel(k) {
-    if (lite || !areaOrder.includes(k)) return;
-    try {
-      saveFile(await bytes(k), k + ".glb", "model/gltf-binary");
-    } catch {
-      if (!signal.aborted) toast("模型下载失败");
-    }
-  }
-  function downloadMap() {
-    const packet = {
-      date: snapshot,
-      description:
-        "USTC campus research prototype, not a navigation dataset. Relative heights only.",
-      coordinateSystem:
-        "campuses: WGS84 [lon,lat] center, local azimuthal equidistant metres [east,north]. district: (lon-117.21)*94648, (lat-31.79)*110883.",
-      attribution: [
-        "© OpenStreetMap contributors (2026-12-19 via Geofabrik), https://www.openstreetmap.org/copyright",
-        "Overture Maps Foundation 2026-12-16.0 additional candidate polygons, Qian Shi et al. (2023), DOI 10.5281/zenodo.8174931, CC BY 4.0. Reprojected and filtered.",
-        "Selected heights estimated with Wanben Wu, CNBH-10 m (2020, published 2023), DOI 10.5281/zenodo.7827315, CC BY 4.0. Median aggregated and rounded values. https://creativecommons.org/licenses/by/4.0/",
-      ],
-      geometryLicence:
-        "ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/",
-      sourceIndex: S,
-      campuses: C,
-      district: db.district,
-      nearby: db.nearby,
-      profiles: db.profiles,
-      stories: db.news,
-      contained: db.contained,
-      mealServices,
-      rooms: R,
-    };
-    saveFile(
-      JSON.stringify(packet),
-      "campus-map-" + snapshot + ".json",
-      "application/json",
-    );
-  }
   function browseMeals() {
     st.story = "";
     st.spread = "";
@@ -2964,9 +2926,6 @@ export function mountMap(db, history, signal) {
       $("#atlas").classList.remove("folded");
     if (extraAction(a, v, el)) return;
     switch (a) {
-      case "export-floor":
-        exportFloor();
-        break;
       case "floor-close":
         pick(st.selected, "", "keep");
         break;
@@ -2984,7 +2943,7 @@ export function mountMap(db, history, signal) {
         break;
       }
       case "feeder":
-        openFeeder(v, st.selected || st.boarding);
+        openFeeder(v, el.dataset.boarding || st.selected || st.boarding);
         break;
       case "aed":
         showAED();
@@ -3223,12 +3182,6 @@ export function mountMap(db, history, signal) {
       case "about":
         about();
         break;
-      case "map-data":
-        downloadMap();
-        break;
-      case "model":
-        downloadModel(v);
-        break;
       case "time":
         timeMenu(el);
         break;
@@ -3439,6 +3392,14 @@ export function mountMap(db, history, signal) {
     if (el.id === "news-campus") {
       openFeed(st.newsFilter, el.value);
     } else if (el.id === "from" || el.id === "to") {
+      if (Object.hasOwn(schedule.feeders, el.value)) {
+        closeModal();
+        openFeeder(
+          el.value,
+          el.id === "from" ? schedule.feeders[el.value].transfer : "",
+        );
+        return;
+      }
       st[el.id] = Number(el.value);
       openTransit(st.from, st.to);
       refreshScheduleModal();

@@ -1,3 +1,4 @@
+import type { destination } from "@/features/campus-map/server/locations";
 import type { OfficialAcademicProfile } from "@/features/catalog/lib/official-academic-profile";
 import type { DescriptionPayload } from "@/features/descriptions/lib/description-payload-types";
 import type { getSectionDetailPageCopy } from "@/features/section-detail/server/section-detail-page-copy";
@@ -33,6 +34,7 @@ export type SectionDetailScheduleRoom = SectionDetailNamed & {
 };
 
 export type SectionDetailSchedule = {
+  place?: ReturnType<typeof destination>;
   customPlace?: string | null;
   date?: string | Date | null;
   endTime?: number | null;

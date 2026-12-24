@@ -71,7 +71,7 @@ test("signed exams keep section and semester context when filtering and followin
   await expect(undated).toHaveCount(1);
   await expect(undated).toContainText("Date TBD");
   await expect(undated.getByText("一教101", { exact: true })).toBeVisible();
-  await expect(undated.locator('a[href^="/catalog/rooms/"]')).toHaveCount(0);
+  await expect(undated.locator('a[href^="/campus/map?room="]')).toHaveCount(0);
   await expect(undated).not.toContainText("Upcoming");
   const tableButton = view.getByRole("button", { name: "Table" });
   await tableButton.press("Enter");
@@ -81,7 +81,9 @@ test("signed exams keep section and semester context when filtering and followin
   const unknownRow = table.getByRole("row").filter({ hasText: unknownDate });
   await expect(unknownRow).toContainText("Date TBD");
   await expect(unknownRow.getByText("一教101", { exact: true })).toBeVisible();
-  await expect(unknownRow.locator('a[href^="/catalog/rooms/"]')).toHaveCount(0);
+  await expect(unknownRow.locator('a[href^="/campus/map?room="]')).toHaveCount(
+    0,
+  );
   await expect(unknownRow).not.toContainText("Upcoming");
   const cardsButton = view.getByRole("button", { name: "Cards" });
   await cardsButton.press("Space");
@@ -225,33 +227,24 @@ test("signed exams keep section and semester context when filtering and followin
         new RegExp(`/catalog/sections/${jwId}#exams$`),
       );
       const sectionExams = page.locator("#exams");
-      const examTable = sectionExams.getByRole("table", {
-        name: "Exam schedule",
-        exact: true,
-      });
-      await expect(examTable.getByRole("columnheader")).toHaveText([
-        "Exam Type",
-        "Date",
-        "Time",
-        "Location",
-        "Mode",
-      ]);
       await expect(
-        examTable.getByRole("cell", { name: date, exact: true }),
+        sectionExams.locator(`time[datetime="${date}"]`),
       ).toBeVisible();
+      const timeline = sectionExams
+        .locator('[data-agenda-view="timeline"]')
+        .first();
+      await expect(timeline.getByRole("listitem").first()).toBeVisible();
       if (mobile) {
         await expect
           .poll(() =>
-            examTable.evaluate(
-              (table) =>
-                table.getBoundingClientRect().width <=
-                (table.parentElement?.getBoundingClientRect().width ?? 0) + 1,
+            timeline.evaluate(
+              (list) => list.scrollWidth <= list.clientWidth + 1,
             ),
           )
           .toBe(true);
       }
       await expect(
-        examTable.getByRole("button", { name: writeAction }),
+        sectionExams.getByRole("button", { name: writeAction }),
       ).toHaveCount(0);
     }
   });

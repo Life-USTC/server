@@ -52,12 +52,18 @@
   .class-card .status-warning {
     margin-bottom: 7px;
   }
-  .class-card .plan-label {
-    font-size: 12px;
-    min-height: 32px;
+  .class-card .room-picker {
+    margin-top: 4px;
   }
-  .class-card .open-plan {
-    gap: 0;
+  .class-card .room-picker summary {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    cursor: pointer;
+    color: var(--primary-text);
+    font-size: 13px;
+    font-weight: 550;
+    list-style: none;
   }
   .class-more {
     width: 100%;
@@ -346,32 +352,6 @@
     .class-card .floor-select {
       margin-bottom: 6px;
     }
-    :scope:not(.expanded) .class-foot {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      align-items: center;
-      gap: 9px;
-      margin-top: 9px;
-    }
-    :scope:not(.expanded) .class-card .plan-thumb {
-      display: none;
-    }
-    :scope:not(.expanded) .class-card .open-plan {
-      padding: 0;
-      background: #f5f8f8;
-    }
-    :scope:not(.expanded) .class-card .plan-label {
-      padding: 6px;
-      display: flex;
-      width: 100%;
-      font-size: 13px;
-      justify-content: center;
-      min-height: 34px;
-    }
-    :scope:not(.expanded) .class-card .slim-plan,
-    :scope:not(.expanded) .class-card .class-more {
-      margin-top: 0;
-    }
     #modal:has(.venue-body) .modal-head h2 {
       font-size: 17px;
     }
@@ -487,9 +467,6 @@
       padding-block: 5px;
       min-height: 29px;
     }
-    :scope:not(.expanded) .class-card .class-foot {
-      margin-top: 7px;
-    }
   }
   @media (max-width: 800px) and (max-height: 650px) {
     :scope:not(.expanded) .class-card .mini-rooms {
@@ -504,9 +481,6 @@
       flex: 0 0 auto;
       min-width: 52px;
       padding-inline: 7px;
-    }
-    :scope:not(.expanded) .class-card .class-foot {
-      margin-top: 6px;
     }
   }
   .agenda-lead {
@@ -1075,18 +1049,13 @@
     color: white;
     border-color: #006f73;
   }
-  :scope:has(#floor-view) .class-card :is(.floor-select, .plan-thumb) {
+  :scope:has(#floor-view:not(.restore-roof)) .class-card .floor-select {
     display: none;
   }
-  :scope:has(#floor-view) .class-card .open-plan {
-    height: 36px;
-    min-height: 36px;
-    padding: 0;
-    justify-content: center;
-  }
-  :scope:has(#floor-view) .class-card .plan-label {
-    position: static;
-    justify-content: center;
+  :scope:has(#floor-view:not(.restore-roof))
+    #mapview
+    :is(.floatbar, #search-dock) {
+    z-index: 20;
   }
   #floor-view.map-floors {
     inset: 50% 12px auto auto;
@@ -1111,8 +1080,7 @@
     display: none;
   }
   #floor-view.map-floors header {
-    flex-direction: column-reverse;
-    margin-bottom: 7px;
+    margin-bottom: 5px;
   }
   #room-layer {
     position: absolute;
@@ -1331,6 +1299,18 @@
     overflow: auto;
     max-height: min(37vh, 320px);
     padding: 0 4px 6px;
+  }
+  .class-card .room-agenda {
+    border-top: 1px solid #e7ebec;
+    padding-top: 2px;
+  }
+  .room-agenda .agenda-lead {
+    margin: 3px 0;
+  }
+  .room-agenda .lesson-items > p {
+    margin: 5px 0;
+    color: #5e696e;
+    font-size: 13px;
   }
   .room-agenda .lesson-entry {
     padding: 9px 0;

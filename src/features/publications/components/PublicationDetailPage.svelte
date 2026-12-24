@@ -58,7 +58,7 @@ const articleInformation = $derived(
 );
 </script>
 
-<svelte:head><title>{revision.title} - {copy.title}</title></svelte:head>
+<svelte:head><title>{revision.title} · {copy.title} - Life@USTC</title></svelte:head>
 
 {#if publication.cover}
   {#key publication.cover}
@@ -68,7 +68,7 @@ const articleInformation = $derived(
 <div class="detail-frame-gutter pb-4" class:page-top-inset={!publication.cover}>
 <CollectionPage
   eyebrow={publication.publicationType === "news" ? copy.news : copy.notice}
-  headerClass="min-w-0"
+  inlineActions
   title={revision.title}
   titleClass="[overflow-wrap:anywhere]"
   width="reading"

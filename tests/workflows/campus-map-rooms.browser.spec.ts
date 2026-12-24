@@ -31,6 +31,37 @@ test("adjacent room polygons select and highlight their own classroom", async ({
     );
     await expect(page).toHaveURL(new RegExp(`[?&]room=${code}(?:&|$)`));
   }
+  const card = page.locator("#content .class-card");
+  await expect(card.locator(".slim-title p")).toContainText("1F");
+  await expect(
+    page.getByRole("button", { name: "保存楼层定位图" }),
+  ).toHaveCount(0);
+  await card.getByText("同层教室", { exact: true }).click();
+  const rooms = card.getByRole("group", { name: "1F 教室" });
+  await expect(rooms.getByRole("button", { name: "3A104" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await rooms.getByRole("button", { name: "3A102" }).click();
+  await expect(activeFloor.locator(".current")).toHaveAttribute(
+    "data-v",
+    "3A102",
+  );
+  await page.goBack();
+  await expect(activeFloor.locator(".current")).toHaveAttribute(
+    "data-v",
+    "3A104",
+  );
+  await page.getByRole("button", { name: "返回建筑" }).click();
+  await expect(
+    card.getByRole("navigation", { name: "切换楼层" }),
+  ).toBeVisible();
+  const firstFloor = card.getByRole("group", { name: "1F 教室" });
+  await firstFloor.getByRole("button", { name: "3A103" }).click();
+  await expect(activeFloor.locator(".current")).toHaveAttribute(
+    "data-v",
+    "3A103",
+  );
   expect(requests).toEqual(["w260224955"]);
 });
 

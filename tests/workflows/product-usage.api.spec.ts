@@ -22,7 +22,7 @@ test("the analytics document disallows edge script injection", async ({
   expect(await head.text()).toBe("");
 });
 
-test("foreground reports accept only a bounded duration without credentials or context", async ({
+test("foreground reports accept a bounded duration and optional sign-in state without credentials", async ({
   request,
 }) => {
   const endpoint = "/_internal/visit";
@@ -30,6 +30,18 @@ test("foreground reports accept only a bounded duration without credentials or c
   const accepted = await request.post(endpoint, { headers });
   expect(accepted.status()).toBe(204);
   expect(accepted.headers()["cache-control"]).toContain("no-store");
+  for (const audience of ["anonymous", "authenticated", "unknown"]) {
+    const response = await request.post(endpoint, {
+      headers: { ...headers, "x-life-visit-audience": audience },
+    });
+    expect(response.status()).toBe(204);
+  }
+  for (const audience of ["", "account-123", "anonymous,authenticated"]) {
+    const response = await request.post(endpoint, {
+      headers: { ...headers, "x-life-visit-audience": audience },
+    });
+    expect(response.status()).toBe(400);
+  }
   expect((await request.get(endpoint)).status()).toBe(405);
   for (const seconds of ["", "-1", "0", "3.5", "7201", "1e3"]) {
     expect(

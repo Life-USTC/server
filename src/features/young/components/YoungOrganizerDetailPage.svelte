@@ -45,7 +45,7 @@ const youngCopy = $derived(copy.youngEvents);
 </script>
 
 {#snippet header()}
-    <PageHeader title={organizer.name} eyebrow={youngCopy.organizer} actionsClass="justify-start sm:justify-end">
+    <PageHeader title={organizer.name} eyebrow={youngCopy.organizer} inlineActions>
       {#snippet actions()}
         <SaveButton type="organizer" id={organizer.id} name={organizer.name} />
       {/snippet}

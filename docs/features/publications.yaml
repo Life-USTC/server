@@ -810,8 +810,17 @@ requirements:
     - Changed content returns409; only one batch, run, and revision exist.
 - id: publications.batch-size
   category: validation
-  rule: A publication ingestion request body is at most 8 MiB. An oversized body returns 413 while streaming
-    and the batch is refused whole without ingestion writes.
+  expectation:
+    kind: json_body_limit
+    surface: rest
+    operation: publication_ingestion_batch
+    max_bytes: 8388608
+    oversize_status: 413
+    measure:
+    - streamed
+    before:
+    - ingestion_writes
+    reject_whole_batch: true
   rationale: The body-byte budget bounds memory independently of the per-batch item count; clients split
     oversized batches.
   acceptance:
@@ -1014,13 +1023,11 @@ requirements:
   applies_to:
   - publication-ingestion
   expectation:
-    kind: collection_input
+    kind: input_constraints
     surface: rest
     operation: POST /api/ingestion/publications/batches
-    input: items
-    min_items: 1
-    max_items: 100
-    unique_items: false
+    inputs:
+      items: {type: array, min_items: 1, max_items: 100, unique_items: false}
   acceptance:
     given: An ingestion batch otherwise satisfies its source and item schema.
     when: The declared request schema parses empty, 100-item and 101-item batches.
