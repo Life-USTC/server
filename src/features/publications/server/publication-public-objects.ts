@@ -242,12 +242,14 @@ export async function getPublicPublicationObjectResponse(
   if (!object) return null;
   let etag = object.etag ? normalizeEtag(object.etag) : "";
   let body = object.body;
+  let downloadRecord = record;
   if (input.kind === "media" && isContentAddressedImageReference(object)) {
     const image = await readPublicationMediaImageReference(bucket, object, {
       ...record,
       sha256: input.sha256,
     });
     if (!image) return null;
+    downloadRecord = { ...record, contentType: image.contentType };
     etag = normalizeEtag(image.etag);
     body = new Response(image.bytes).body ?? undefined;
   } else if (!hasPublicationStorageMetadata(object, record)) {
@@ -264,7 +266,7 @@ export async function getPublicPublicationObjectResponse(
 
   return publicationStorageDownload(
     input,
-    record,
+    downloadRecord,
     body,
     headers,
     record.size,
