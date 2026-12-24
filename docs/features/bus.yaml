@@ -135,7 +135,7 @@ requirements:
     given: A rider is browsing an origin, destination or route on a wide or narrow screen.
     when: The rider opens the date control, browses the calendar, dismisses it or chooses a day.
     then:
-    - Month and year controls, weekday labels, date cells and selection styling match the date picker used for todos and homework.
+    - The shared calendar used for todos, homework and shuttle journeys shows the numeric year before the numeric month. Weeks start on Sunday and day cells show only the day number.
     - A month grid, month and year controls and a Today action appear over the board. Opening and closing the calendar leave the board in place.
     - Escape dismisses the calendar and restores focus to the date control. Choosing a day closes the calendar and updates the service date.
     - Adjacent day actions work from the board header. The selected date is shared by the departure picker, destination list, journeys and route timetables.

@@ -20,6 +20,18 @@ test("the shuttle calendar matches the todo date picker", async ({ page }) => {
     await expect(grid).toBeVisible();
     const weekdays = grid.getByRole("columnheader");
     await expect(weekdays).toHaveCount(7);
+    await expect(weekdays.first()).toHaveAccessibleName("Sunday");
+    const selectedDay = grid.getByRole("gridcell", {
+      name: "Sunday, December 13, 2026",
+      selected: true,
+    });
+    await expect(selectedDay).toHaveText("13");
+    const controls = calendar.getByRole("combobox", { name: /^(Year|Month)$/ });
+    await expect(controls).toHaveCount(2);
+    await expect(controls.nth(0)).toHaveAccessibleName("Year");
+    await expect(controls.nth(1)).toHaveAccessibleName("Month");
+    await expect(controls.nth(0).locator("option:checked")).toHaveText("2026");
+    await expect(controls.nth(1).locator("option:checked")).toHaveText("12");
     const styles = (element: Locator) =>
       element.evaluate((node) => {
         const style = getComputedStyle(node);
@@ -36,10 +48,12 @@ test("the shuttle calendar matches the todo date picker", async ({ page }) => {
       });
     const select = async (name: string) => {
       const control = calendar.getByRole("combobox", { name, exact: true });
+      const options = await control.locator("option").allTextContents();
+      for (const option of options) expect(option).toMatch(/^\d+$/);
       return {
         style: await styles(control),
         value: await control.inputValue(),
-        options: await control.locator("option").allTextContents(),
+        options,
       };
     };
     return {
@@ -52,12 +66,7 @@ test("the shuttle calendar matches the todo date picker", async ({ page }) => {
           selected: false,
         }),
       ),
-      selectedDay: await styles(
-        grid.getByRole("gridcell", {
-          name: "Sunday, December 13, 2026",
-          selected: true,
-        }),
-      ),
+      selectedDay: await styles(selectedDay),
     };
   }
 
