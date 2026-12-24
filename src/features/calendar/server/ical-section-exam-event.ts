@@ -7,15 +7,14 @@ import { examTiming } from "@/features/calendar/lib/exam-time";
 import { ICAL_SITE_URL } from "@/features/calendar/server/ical-event-constants";
 import {
   buildLocationField,
+  classroomMapLinks,
   type GeoData,
-  type RoomMaps,
   toCategories,
 } from "@/features/calendar/server/ical-event-utils";
 import {
   examTypeLabel,
   getIcalLabels,
 } from "@/features/calendar/server/ical-labels";
-import { lookupRoomMap } from "@/features/rooms/server/room-map-service";
 import type { AppLocale } from "@/i18n/config";
 import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
@@ -26,7 +25,6 @@ export function createExamEvent(
   section: CalendarSection,
   calendar: ICalCalendar,
   geoData: GeoData,
-  roomMaps: RoomMaps,
   locale: AppLocale,
 ) {
   const timing = examTiming(exam.examDate, exam);
@@ -42,14 +40,6 @@ export function createExamEvent(
   const location = rooms || L.examLocationTbd;
   const typeLabel = examTypeLabel(exam.examType, locale);
 
-  const maps = exam.examRooms.flatMap(({ room }) => {
-    const map = lookupRoomMap(room, roomMaps);
-    return map?.imageUrl ? [map] : [];
-  });
-  const imageUrls = [
-    ...new Set(maps.flatMap((map) => (map.imageUrl ? [map.imageUrl] : []))),
-  ];
-
   const description = [
     `${section.course.nameCn} (${section.code})`,
     `${L.examTypePrefix}${typeLabel}`,
@@ -57,7 +47,10 @@ export function createExamEvent(
     exam.examMode && `${L.examModePrefix}${exam.examMode}`,
     exam.examTakeCount && `${L.examTakeCountPrefix}${exam.examTakeCount}`,
     rooms && `${L.examRoomPrefix}${rooms}`,
-    ...maps.map((map) => `${L.roomMapPrefix}${map.code}: ${map.imageUrl}`),
+    ...classroomMapLinks(
+      exam.examRooms.map(({ room }) => room),
+      L.roomMapPrefix,
+    ),
   ]
     .filter(Boolean)
     .join("\n");
@@ -83,6 +76,5 @@ export function createExamEvent(
       section.code,
       section.course.code,
     ]),
-    attachments: imageUrls,
   });
 }

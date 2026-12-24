@@ -113,6 +113,14 @@
     top: -6px;
     transform: translate(-50%, -50%);
   }
+  .map-place.compact-stop {
+    padding: 0;
+    border-radius: 50%;
+    z-index: 1;
+  }
+  .map-place.compact-stop::before {
+    display: none;
+  }
   .map-place.light {
     background: #ffffffc7;
     box-shadow: 0 1px 3px #17382c0f;

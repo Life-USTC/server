@@ -1,6 +1,7 @@
 <script lang="ts">
 import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
 import TableIcon from "@lucide/svelte/icons/table";
+import type { Snippet } from "svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import type {
   BusCampusSummary,
@@ -17,6 +18,7 @@ interface Props {
   service: WorkspaceBusData["service"];
   busCopy: WorkspaceBusCopy;
   thumbnails: ShuttleThumbnails;
+  additionalOrigins?: Snippet;
   onOrigin: (id: number) => void;
   onDirectory: () => void;
 }
@@ -27,6 +29,7 @@ let {
   service,
   busCopy,
   thumbnails,
+  additionalOrigins,
   onOrigin,
   onDirectory,
 }: Props = $props();
@@ -60,6 +63,7 @@ function pointFor(origin: number) {
         </span>
       </Button>
     {/each}
+    {@render additionalOrigins?.()}
   </div>
   <Button variant="ghost" class="min-h-11 w-full min-w-0 whitespace-normal text-primary-text" data-bus-all-routes onclick={onDirectory}>
     <TableIcon />{busCopy.board.allRoutes}<ChevronRightIcon />

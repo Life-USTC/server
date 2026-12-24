@@ -27,6 +27,9 @@ requirements:
     - The map breadcrumb returns to the campus directory regardless of the referring record.
     - AED toggling keeps the selected area. Shuttle journeys use the published calendar for the selected date.
     - Only public class sessions are shown. No viewer timetable, signup or contact information is returned.
+    - Hide drop-off-only markers outside route views. Keep opposite bus platforms independently selectable when mapped.
+    - Both Gaoxin and the Institute of Advanced Technology show 科大先研院 and 复兴集 in their nearby metro views.
+    - Tunnel entrances show a descending ramp and a recessed opening in the 3D view.
 - id: room-map.record-destinations
   category: behavior
   expectation:
@@ -94,13 +97,14 @@ requirements:
     - The response contains only room map fields and no personal schedule data.
 - id: room-map.calendar
   category: behavior
-  rule: Calendar course and exam events prefer highlighted public room image URLs over available overview
-    images.
+  rule: Calendar course and exam descriptions open valid room codes in the campus map.
   acceptance:
-    given: A room has both a verified highlight and a broader overview image.
-    when: A course and an exam event are serialized.
+    given: Course and exam events name valid classroom codes, duplicated rooms or free-text venues.
+    when: The events are serialized in Chinese or English.
     then:
-    - Both event attachments select the verified highlight.
+    - Each distinct normalized classroom code is labeled and linked to the campus map.
+    - The campus map uses an unresolved code as a search.
+    - Free-text locations remain readable. No floor image is attached.
 - id: room-map.web
   category: presentation
   rule: Classroom links open the campus map with the normalized code in the room parameter.
@@ -132,32 +136,6 @@ requirements:
     then:
     - An exact code leads prefix and substring matches. Each campus classroom appears once with its building and floor. Static image availability cannot create or suppress a result or allow a bookmark.
     - Each result opens the campus map by code. View all opens campus map search with the original query.
-- id: room-map.exam-map-attachments
-  category: behavior
-  rule: Each mapped exam room contributes its public image URL to the event attachments, deduplicated
-    by URL.
-  acceptance:
-    given: An exam names multiple mapped rooms, duplicates and an unknown room.
-    when: The exam is serialized to iCalendar.
-    then:
-    - Every distinct mapped room URL appears once in ATTACH.
-    - Unknown rooms do not add guessed attachments.
-- id: room-map.calendar-map-descriptions
-  category: behavior
-  rule: Calendar descriptions label each map link with its room so multiple room images remain distinguishable.
-  acceptance:
-    given: Course and exam events have available room maps.
-    when: Chinese and English event descriptions are serialized.
-    then:
-    - Every map URL is labeled with its room code.
-- id: room-map.unmapped-calendar-events
-  category: behavior
-  rule: Missing room maps never suppress an otherwise valid calendar event.
-  acceptance:
-    given: A valid course/exam has an unknown or free-text room.
-    when: Calendar events are generated.
-    then:
-    - The events remain present without guessed map attachments.
 capabilities:
   room-map:
     title: Room map lookup

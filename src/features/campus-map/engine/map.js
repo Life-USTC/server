@@ -131,6 +131,7 @@ export class Viewer {
     this.gl = $("#scene");
     this.labels = $("#labels");
     this.world = campusesInFrame(db.campuses, services.groups);
+    this.roofBounds = new WeakMap();
     for (const id of Object.keys(db.rooms)) {
       const f = this.world.byId.get(id);
       if (f) {
@@ -149,14 +150,17 @@ export class Viewer {
     for (const site of this.world.sites) {
       if (services.groups.core.includes(site.id)) continue;
       const key = "rail-" + site.id;
-      const near = stations
-        .map(([name, { p }]) => ({
-          name,
-          p,
-          d: this.nearestCampus(...p, 1, [site]).distance,
-        }))
-        .sort((a, b) => a.d - b.d)
-        .slice(0, 2);
+      const nearby = services.nearbyMetro[site.id];
+      const near = nearby
+        ? nearby.map((name) => ({ name, p: network.stations[name].p }))
+        : stations
+            .map(([name, { p }]) => ({
+              name,
+              p,
+              d: this.nearestCampus(...p, 1, [site]).distance,
+            }))
+            .sort((a, b) => a.d - b.d)
+            .slice(0, 2);
       this.groups[key] = [site.id];
       this.nearRail[key] = near.map((r) => r.name);
       this.world.extents[key] = bounds([
@@ -1643,6 +1647,7 @@ export class Viewer {
       this.f?.id,
       this.room,
       this.filter,
+      !!this.ride,
       ...this.transitMarks.entries(),
       ...this.alertIds,
       ...Object.values(layers),
@@ -1653,6 +1658,10 @@ export class Viewer {
       this.candidates = this.world.features
         .filter((f) => {
           if (f.hidden || (f.anonymous && f.kind === "area")) return false;
+          // Route overlays draw their own stops. The local stop view also
+          // needs its selected alighting marker.
+          if (f.dropOnly && !(this.ride && !this.route && f.id === this.f?.id))
+            return false;
           if (f.id === this.f?.id) return true;
           if (!layers.labels || (this.route && this.transitMarks.has(f.id)))
             return false;
@@ -1735,8 +1744,14 @@ export class Viewer {
             y > h + 120 * zoom
           )
             continue;
-          for (const [ring] of f.poly)
-            roofs.push(bounds(ring.map((p) => this.proj(p, f.h))));
+          for (const [ring] of f.poly) {
+            if (!this.roofBounds.has(ring))
+              this.roofBounds.set(ring, bounds(ring));
+            const [left, bottom, right, top] = this.roofBounds.get(ring);
+            const [l, t] = this.proj([left, top], f.h);
+            const [r, b] = this.proj([right, bottom], f.h);
+            roofs.push([l, Math.min(t, b), r, Math.max(t, b)]);
+          }
         }
     const contentH = h < 360;
     const block = [
@@ -1955,7 +1970,7 @@ export class Viewer {
         if (x < dx + 4 || x > w - dx - 4) continue;
       }
       const XX = x - wid / 2;
-      const xx = rooftop ? XX : clamp(XX, 5, w - 5 - wid);
+      let xx = rooftop ? XX : clamp(XX, 5, w - 5 - wid);
       if (!chosen && Math.abs(xx - XX) > wid * 0.28) continue;
       let yy = y - height - (chosen ? 21 : 6);
       let below = false,
@@ -2000,7 +2015,17 @@ export class Viewer {
             !block.some(clash))
         );
       });
-      if (anchor == null) continue;
+      const compactStop = anchor == null && f.publicStop && !chosen;
+      if (anchor == null) {
+        if (!compactStop) continue;
+        wid = height = 14;
+        xx = x - wid / 2;
+        yy = y - height / 2;
+        rect = [xx, yy, xx + wid, yy + height];
+        if (block.some(clash)) continue;
+        below = false;
+        lift = 0;
+      }
       if (chosen && !rooftop && yy < 5) yy = 6;
       if (chosen && !rooftop && yy + height > h - 18) yy = y - height - 17;
       let button = this.buttons.get(f.id);
@@ -2037,6 +2062,7 @@ export class Viewer {
               ? " named"
               : " light") +
         (below ? " below" : "") +
+        (compactStop ? " compact-stop" : "") +
         (f.kind === "passage" ? " possible" : "");
       if (button.className !== className) button.className = className;
       const html =
@@ -2045,11 +2071,9 @@ export class Viewer {
           : chosen
             ? icon("MapPin", 16)
             : detailed
-              ? icon(catIcon(markerCat), 14)
+              ? icon(catIcon(markerCat), compactStop ? 11 : 14)
               : "") +
-        "<span>" +
-        esc(label) +
-        "</span>" +
+        (compactStop ? "" : "<span>" + esc(label) + "</span>") +
         (!rooftop && this.alertIds.has(f.id)
           ? '<i class="map-news" aria-hidden="true"></i>'
           : "");

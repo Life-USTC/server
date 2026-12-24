@@ -2,6 +2,7 @@
 import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
 import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
 import StarIcon from "@lucide/svelte/icons/star";
+import TrainFrontIcon from "@lucide/svelte/icons/train-front";
 import { tick } from "svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
@@ -11,6 +12,7 @@ import { busJourney } from "@/features/bus/lib/bus-client-selection";
 import { readBusJourney } from "@/features/bus/lib/bus-journey-url";
 import type { BusUserPreferenceSummary } from "@/features/bus/lib/bus-types";
 import PlaceThumbnail from "@/features/campus-map/PlaceThumbnail.svelte";
+import type { FeederRoute } from "@/features/campus-map/server/feeder-routes";
 import type { ShuttleThumbnails } from "@/features/campus-map/server/shuttle-thumbnails";
 import {
   getLocalStorageItem,
@@ -32,6 +34,7 @@ import {
 import { createBusPreferenceSave } from "../lib/bus-preferences.svelte";
 import type { WorkspaceBusCopy, WorkspaceBusData } from "../lib/bus-tab-types";
 import BusCampusPicker from "./BusCampusPicker.svelte";
+import BusFeederRoute from "./BusFeederRoute.svelte";
 import BusJourneyDetails from "./BusJourneyDetails.svelte";
 import BusRouteLink from "./BusRouteLink.svelte";
 import BusRouteTimetable from "./BusRouteTimetable.svelte";
@@ -39,6 +42,7 @@ import BusRouteTimetable from "./BusRouteTimetable.svelte";
 interface Props {
   schedule: WorkspaceBusData | null | undefined;
   initialSchedule: WorkspaceBusData | null;
+  feederRoutes: FeederRoute[];
   serviceDate: string;
   today: string;
   now: Date;
@@ -53,6 +57,7 @@ interface Props {
 let {
   schedule,
   initialSchedule,
+  feederRoutes,
   serviceDate,
   today,
   now,
@@ -105,6 +110,10 @@ const pair = $derived(readBusJourney(params));
 const directory = $derived(params.get("view") === "routes");
 const picker = $derived(params.get("view") === "origins");
 const routeId = $derived(idParam(params.get("route")));
+const selectedFeeder = $derived(
+  feederRoutes.find(({ id }) => id === params.get("route")),
+);
+const boarding = $derived(params.get("boarding"));
 const selectedTrip = $derived(idParam(params.get("trip")));
 const data = $derived(schedule ?? initialSchedule);
 function knownJourney(from?: number | null, to?: number | null) {
@@ -136,6 +145,11 @@ const selection = $derived.by(() => {
 });
 const originId = $derived(selection?.startCampusId ?? null);
 const destinationId = $derived(selection?.endCampusId ?? null);
+const originFeeders = $derived(
+  feederRoutes.filter(
+    ({ origins }) => originId !== null && origins.includes(originId),
+  ),
+);
 const origin = $derived(
   data?.campuses.find(({ id }) => id === originId) ??
     initialSchedule?.campuses.find(({ id }) => id === originId),
@@ -246,7 +260,14 @@ const originPoints = $derived([
 let board = $state<HTMLDivElement>();
 let previousView: string | undefined;
 const viewKey = $derived(
-  [directory, picker, routeId, originId, destinationId].join(":"),
+  [
+    directory,
+    picker,
+    routeId,
+    selectedFeeder?.id,
+    originId,
+    destinationId,
+  ].join(":"),
 );
 $effect(() => {
   const view = viewKey;
@@ -256,7 +277,7 @@ $effect(() => {
   if (!isUpdate || !root) return;
   void tick().then(() => {
     const target = root.querySelector<HTMLElement>(
-      routeId
+      routeId || selectedFeeder
         ? '[data-bus-focus="route"]'
         : directory
           ? '[data-bus-focus="directory"]'
@@ -275,13 +296,14 @@ type Target = {
   from?: number | null;
   to?: number | null;
   view?: "origins" | "routes";
-  route?: number;
+  route?: number | string;
+  boarding?: string;
   trip?: number;
 };
 
 function open(target: Target) {
   const url = new URL((page.shallow?.url ?? page.url).href);
-  for (const key of ["from", "to", "view", "route", "trip"]) {
+  for (const key of ["from", "to", "view", "route", "trip", "boarding"]) {
     url.searchParams.delete(key);
   }
   for (const [key, value] of Object.entries(target)) {
@@ -298,6 +320,16 @@ function openRoute(id: number, trip?: number, to = destinationId) {
     directory
       ? { view: "routes", route: id, trip }
       : { from: originId, to, route: id, trip },
+  );
+}
+
+function openFeeder(route: FeederRoute, boarding?: string) {
+  open(
+    directory
+      ? { view: "routes", route: route.id, boarding }
+      : boarding === route.transfer
+        ? { view: "origins", route: route.id, boarding }
+        : { from: originId, to: destinationId, route: route.id, boarding },
   );
 }
 
@@ -344,6 +376,15 @@ function saveJourney(from: number, to: number) {
   {/key}
 {/snippet}
 
+{#snippet feederLink(route: FeederRoute)}
+  <Button variant="ghost" size="block" class="h-auto min-h-11 min-w-0 justify-between gap-2 rounded-lg bg-muted/60 px-3 py-2 text-left font-normal whitespace-normal hover:bg-primary/10"
+    data-bus-route={route.id} onclick={() => openFeeder(route)}>
+    <span class="wrap-anywhere">{translated ? route.titleEn : route.title}</span>
+    <span class="shrink-0 text-xs text-muted-foreground">{route.hours}</span>
+    <ChevronRightIcon class="shrink-0 text-primary-text" />
+  </Button>
+{/snippet}
+
 <div bind:this={board} class="@container/bus grid min-w-0 gap-3">
   {#if storageFailed}<p role="status" class="text-sm text-destructive-text">{busCopy.storageFailed}</p>{/if}
   {#if preference.status === "saving"}
@@ -359,18 +400,10 @@ function saveJourney(from: number, to: number) {
       {/if}
     </Alert.Root>
   {/if}
-  {#if schedule === undefined}
-    <div aria-label={busCopy.workspaceTitle} aria-busy="true"><Skeleton class="h-32 w-full" /></div>
-  {:else if schedule === null}
-    <EmptyState title={busCopy.loadFailed}>
-      <Button variant="outline" onclick={onRetry}>{busCopy.retry}</Button>
-    </EmptyState>
-  {:else if schedule.service?.status === "suspended"}
-    <EmptyState title={busCopy.service.suspended} />
-  {:else if schedule.service?.status === "unpublished"}
-    <EmptyState title={busCopy.noTimetable} description={busCopy.service.unpublished} />
-  {:else if activeRoutes.length === 0}
-    <EmptyState title={busCopy.noTimetable} />
+  {#if selectedFeeder}
+    <BusFeederRoute route={selectedFeeder} {boarding} {translated}
+      backLabel={directory ? busCopy.board.allRoutesBack : picker ? busCopy.board.chooseOrigin : origin ? formatMessage(busCopy.board.backToOrigin, { origin: origin.namePrimary }) : busCopy.board.chooseOrigin}
+      onBack={() => open(directory ? { view: "routes" } : picker ? { view: "origins" } : { from: originId, to: destinationId })} />
   {:else if directory}
     {#if timetable}
       {#each [timetable] as item (item.route.id)}
@@ -386,9 +419,24 @@ function saveJourney(from: number, to: number) {
           {#each activeRoutes as route (route.id)}
             <BusRouteLink {route} onRoute={() => openRoute(route.id)} />
           {/each}
+          {#each feederRoutes as route (route.id)}
+            {@render feederLink(route)}
+          {/each}
         </div>
       </section>
     {/if}
+  {:else if schedule === undefined}
+    <div aria-label={busCopy.workspaceTitle} aria-busy="true"><Skeleton class="h-32 w-full" /></div>
+  {:else if schedule === null}
+    <EmptyState title={busCopy.loadFailed}>
+      <Button variant="outline" onclick={onRetry}>{busCopy.retry}</Button>
+      <Button variant="ghost" onclick={() => open({ view: "routes" })}>{busCopy.board.allRoutes}</Button>
+    </EmptyState>
+  {:else if schedule.service?.status === "suspended" || schedule.service?.status === "unpublished" || activeRoutes.length === 0}
+    <EmptyState title={schedule.service?.status === "suspended" ? busCopy.service.suspended : busCopy.noTimetable}
+      description={schedule.service?.status === "unpublished" ? busCopy.service.unpublished : undefined}>
+      <Button variant="ghost" onclick={() => open({ view: "routes" })}>{busCopy.board.allRoutes}</Button>
+    </EmptyState>
   {:else if origin}
     <div class="min-w-0 @min-[736px]/bus:grid @min-[736px]/bus:grid-cols-[minmax(15rem,39%)_minmax(0,1fr)] @min-[736px]/bus:gap-6">
       <section class="min-w-0 {destinationId || timetable ? 'hidden @min-[736px]/bus:block' : ''}" aria-label={busCopy.board.reachable}>
@@ -432,8 +480,30 @@ function saveJourney(from: number, to: number) {
               </li>
             {/each}
           </ul>
-        {:else}
+        {:else if !originFeeders.length}
           <p class="py-5 text-sm text-muted-foreground">{busCopy.noTimetable}</p>
+        {/if}
+        {#if originFeeders.length}
+          <ul class="mt-2">
+            {#each originFeeders as route (route.id)}
+              <li>
+                <Button variant="ghost" size="block" data-bus-destination={route.id}
+                  class="{destinationRow} min-h-14 w-full rounded-none border-b px-2 py-2.5 text-left whitespace-normal"
+                  onclick={() => openFeeder(route)}>
+                  <span class="min-w-0 wrap-anywhere">
+                    <strong class="text-sm font-semibold">{translated ? route.transferEn : route.id + "地铁站"}</strong>
+                    <small class="mt-0.5 block text-xs font-normal text-muted-foreground">
+                      {formatMessage(busCopy.board.boarding, {
+                        stop: translated ? "Gaoxin South Gate" : route.stops[0].name,
+                      })}
+                    </small>
+                  </span>
+                  <span class="col-span-2 text-xs font-normal text-muted-foreground">{route.hours}</span>
+                  <ChevronRightIcon class="text-muted-foreground" />
+                </Button>
+              </li>
+            {/each}
+          </ul>
         {/if}
       </section>
       <div class="min-w-0 {destinationId || timetable ? '' : 'hidden @min-[736px]/bus:block'} @min-[736px]/bus:border-s @min-[736px]/bus:ps-6">
@@ -463,6 +533,23 @@ function saveJourney(from: number, to: number) {
     </div>
   {:else}
     <BusCampusPicker {origins} routes={activeRoutes} service={schedule.service} {busCopy} {thumbnails}
-      onOrigin={(from) => open({ from })} onDirectory={() => open({ view: "routes" })} />
+      onOrigin={(from) => open({ from })} onDirectory={() => open({ view: "routes" })}>
+      {#snippet additionalOrigins()}
+        {#each feederRoutes as route (route.id)}
+          <Button variant="ghost" size="block" class="h-auto min-w-0 flex-col items-stretch gap-0 overflow-hidden rounded-xl border p-0 text-left hover:border-primary"
+            data-bus-origin={route.id} onclick={() => openFeeder(route, route.transfer)}>
+            <span class="grid h-[66px] place-items-center bg-muted @min-[736px]/bus:h-[86px]">
+              <span class="inline-flex items-center gap-1.5 rounded-full border bg-background px-2.5 py-1.5 text-xs font-semibold text-primary-text">
+                <TrainFrontIcon aria-hidden="true" size={16} />
+                {translated ? "Line " + route.line.replace("号线", "") : route.line}
+              </span>
+            </span>
+            <span class="flex min-h-11 justify-between gap-2 px-2.5 py-2.5 text-base font-semibold whitespace-normal @min-[736px]/bus:px-3.5">
+              {translated ? route.transferEn : route.id + "地铁站"}<ChevronRightIcon class="shrink-0 self-center text-muted-foreground" size={15} />
+            </span>
+          </Button>
+        {/each}
+      {/snippet}
+    </BusCampusPicker>
   {/if}
 </div>

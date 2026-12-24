@@ -25,14 +25,27 @@ test("classroom codes link to maps and named venues retain the building", async 
     "/api/catalog/sections/9902001/calendar.ics",
   );
   await expect(feed).toBeOK();
-  const events = (await feed.text()).split("BEGIN:VEVENT");
-  for (const location of [lab, "一教101"]) {
-    const event = events.find((block) =>
-      block.includes(`LOCATION:${location}\r\n`),
-    );
-    expect(event).toBeDefined();
-    expect(event).not.toContain("ATTACH");
-  }
+  const events = (await feed.text())
+    .replace(/\r\n[ \t]/g, "")
+    .split("BEGIN:VEVENT");
+  expect(
+    events.some((event) =>
+      event.includes(
+        "校园地图 · 101: https://life-ustc.tiankaima.dev/campus/map?room=101",
+      ),
+    ),
+  ).toBe(true);
+  expect(events.join("")).not.toContain("ATTACH");
+  const labEvent = events.find((block) =>
+    block.includes(`LOCATION:${lab}\r\n`),
+  );
+  const examEvent = events.find((block) =>
+    block.includes("UID:https://life-ustc.tiankaima.dev/exam/"),
+  );
+  expect(labEvent).toBeDefined();
+  expect(examEvent).toContain("LOCATION:一教101\r\n");
+  expect(labEvent).not.toContain("/campus/map?room=");
+  expect(examEvent).not.toContain("/campus/map?room=");
 });
 
 test("campus map bookmarks follow the selected classroom", async ({

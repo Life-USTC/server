@@ -1,3 +1,4 @@
+import { feederOptions } from "./feeders.js";
 import { platformEstimate } from "./platform.js";
 import {
   boardingReferences,
@@ -38,15 +39,20 @@ export function shuttlePanel({
   hint,
 }) {
   function selectStops(id, target) {
-    const options = stopOptions
+    const options = [
+      ...stopOptions.map((k) => [k, stopName(k)]),
+      ...(target === "from" || campusForStop[st.from] === "high"
+        ? feederOptions.map((name) => [name, name + "地铁站"])
+        : []),
+    ]
       .map(
-        (k) =>
+        ([key, name]) =>
           '<option value="' +
-          k +
+          esc(key) +
           '"' +
-          (id === k ? " selected" : "") +
+          (id === key ? " selected" : "") +
           ">" +
-          esc(stopName(k)) +
+          esc(name) +
           "</option>",
       )
       .join("");

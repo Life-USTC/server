@@ -2,13 +2,12 @@ import { type ICalCalendar, ICalEventBusyStatus } from "ical-generator";
 import { ICAL_SITE_URL } from "@/features/calendar/server/ical-event-constants";
 import {
   buildLocationField,
+  classroomMapLinks,
   eventTimeRange,
   type GeoData,
-  type RoomMaps,
   toCategories,
 } from "@/features/calendar/server/ical-event-utils";
 import { getIcalLabels } from "@/features/calendar/server/ical-labels";
-import { lookupRoomMap } from "@/features/rooms/server/room-map-service";
 import type { AppLocale } from "@/i18n/config";
 import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
 import type { CalendarSection } from "./ical-event-types";
@@ -18,7 +17,6 @@ export function createScheduleEvent(
   section: CalendarSection,
   calendar: ICalCalendar,
   geoData: GeoData,
-  roomMaps: RoomMaps,
   locale: AppLocale,
 ) {
   if (!schedule.date) return;
@@ -45,12 +43,12 @@ export function createScheduleEvent(
           .join(", ")
       : "";
 
-  const roomMap = lookupRoomMap(schedule.room?.code, roomMaps);
-  const imageUrl = roomMap?.imageUrl;
-
   const description = [
     section.course.nameCn,
-    imageUrl && `${L.roomMapPrefix}${roomMap?.code}: ${imageUrl}`,
+    ...classroomMapLinks(
+      [schedule.customPlace || schedule.room?.code],
+      L.roomMapPrefix,
+    ),
     teacherNames && `${L.teacherPrefix}${teacherNames}`,
     schedule.experiment && `${L.experimentPrefix}${schedule.experiment}`,
   ]
@@ -73,6 +71,5 @@ export function createScheduleEvent(
       section.code,
       section.course.code,
     ]),
-    attachments: imageUrl ? [imageUrl] : undefined,
   });
 }
