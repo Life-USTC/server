@@ -27,6 +27,7 @@ requirements:
     - A delegated client needs workspace.subscription for a section and workspace.young-subscription for an event or organizer. Mixed searches omit inaccessible types before counting and paging. Explicit requests for those types are rejected.
     - Saving a class adds its schedule, exams, homework and applicable notifications. Saving an event includes it on calendars when timed and enables signup, deadline and start reminders by default. Removing either ends the corresponding subscription.
     - Existing memberships, direct event subscriptions and organizer follows appear automatically. A saved class or event without a subscription gains one. Existing roles and explicit reminder choices survive migration and repeated saves.
+    - Room bookmarks use canonical campus map codes, including classrooms with schedules only. A static floor image alone cannot validate a bookmark.
     - Saving an organizer enables updates. Each of its events has a separate star. Saving courses, teachers, publications or rooms adds no class or event. Website pins retain their own order.
 - id: saved-items.directory
   category: consistency
@@ -70,7 +71,7 @@ capabilities:
       - /catalog/teachers
       - /catalog/young-events
       - /catalog/young-organizers
-      - /catalog/rooms
+      - /campus/map
       - /news
       - /search
     rest:

@@ -81,7 +81,7 @@ import {
 import policy from "./venue-data.js";
 import { applyVenues, roomChoices, venueKind } from "./venue-model.js";
 
-export function mountMap(db, history, signal) {
+export function mountMap(db, history, signal, onRoomChange) {
   db.directory = structuredClone(mapDirectory);
   const listen = (node, name, handler) =>
     node.addEventListener(name, handler, { signal });
@@ -1215,7 +1215,6 @@ export function mountMap(db, history, signal) {
     setPlace,
     toast,
     links,
-    base,
     source,
     badge,
     note,
@@ -2552,6 +2551,7 @@ export function mountMap(db, history, signal) {
       st.selected || st.tab === "bus" || st.story ? "yes" : "no";
     atlas.dataset.stop = r && st.stopIdx != null ? "yes" : "no";
     atlas.dataset.room = st.room || "";
+    onRoomChange(st.tab === "places" && !st.query ? st.room : "");
 
     let found =
       st.query && st.tab === "places" ? searchResults(st.query) : null;

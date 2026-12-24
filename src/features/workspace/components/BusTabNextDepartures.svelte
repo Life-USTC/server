@@ -12,14 +12,20 @@ import {
   busServiceLabel,
   groupBusDepartures,
 } from "@/features/workspace/lib/bus";
-import type { WorkspaceBusCopy } from "@/features/workspace/lib/bus-tab-types";
+import {
+  readCalendar,
+  readOriginDepartures,
+} from "@/features/workspace/lib/bus-origin-departures";
+import type {
+  WorkspaceBusCopy,
+  WorkspaceBusData,
+} from "@/features/workspace/lib/bus-tab-types";
+import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { nextShanghaiMidnightMs } from "@/lib/time/shanghai-format";
-
-import BusServiceSources from "./BusServiceSources.svelte";
-import BusTripNote from "./BusTripNote.svelte";
 
 let {
   suspended,
+  todayBus,
   busCopy,
   originCampusId,
   destinationCampusId,
@@ -27,12 +33,16 @@ let {
 }: {
   busCopy: WorkspaceBusCopy;
   originCampusId: number;
-  destinationCampusId: number;
+  destinationCampusId: number | null;
+  todayBus: WorkspaceBusData | null | undefined;
   hasRoutes: boolean;
   suspended: boolean;
 } = $props();
 
-type NextDeparturesResponse = BusNextDeparturesResult & {
+type NextDeparturesResponse = Pick<
+  BusNextDeparturesResult,
+  "service" | "nextService" | "departures"
+> & {
   nextDeparture: BusNextDeparture | null;
 };
 
@@ -44,6 +54,7 @@ const journey = $derived({ originCampusId, destinationCampusId, attempt });
 
 $effect(() => {
   const { originCampusId: origin, destinationCampusId: destination } = journey;
+  let timetable = destination === null ? todayBus : undefined;
   const controller = new AbortController();
   const { signal } = controller;
   let timer: ReturnType<typeof setTimeout>;
@@ -59,19 +70,34 @@ $effect(() => {
     ) {
       result = undefined;
     }
-    const params = new URLSearchParams({
-      originCampusId: String(origin),
-      destinationCampusId: String(destination),
-      atTime: atTime.toISOString(),
-      limit: "3",
-    });
     let next: NextDeparturesResponse | null;
     try {
-      const response = await fetch(`/api/catalog/bus/calendar/next?${params}`, {
-        signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
-      });
-      if (!response.ok) throw new Error("Shuttle lookup failed");
-      next = await response.json();
+      if (destination === null) {
+        const serviceDate = shanghaiDayjs(atTime).format("YYYY-MM-DD");
+        // The parent owns the initial read after midnight. Retry only a failed read.
+        if (
+          timetable === undefined ||
+          (timetable?.service && timetable.service.date !== serviceDate)
+        )
+          return;
+        timetable ??= await readCalendar({ serviceDate }, signal);
+        next = await readOriginDepartures(timetable, origin, atTime, signal);
+      } else {
+        const params = new URLSearchParams({
+          originCampusId: String(origin),
+          destinationCampusId: String(destination),
+          atTime: atTime.toISOString(),
+          limit: "3",
+        });
+        const response = await fetch(
+          `/api/catalog/bus/calendar/next?${params}`,
+          {
+            signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+          },
+        );
+        if (!response.ok) throw new Error("Shuttle lookup failed");
+        next = await response.json();
+      }
     } catch {
       next = null;
     }
@@ -98,12 +124,10 @@ function timeLabel(time: string | null, estimated: boolean) {
   return time == null ? "—" : estimated ? `~${time}` : time;
 }
 
-function hasEstimate(trip: BusNextDeparture) {
-  return trip.departureEstimated || trip.arrivalEstimated;
-}
-
 const nextDeparture = $derived(result?.nextDeparture);
 const service = $derived(result?.nextService ?? result?.service);
+const originOnly = $derived(destinationCampusId === null);
+const timeColumnWidth = $derived(originOnly ? "w-[22%]" : "w-[26%]");
 const trips = $derived(
   nextDeparture
     ? [
@@ -129,14 +153,13 @@ const trips = $derived(
       <CalendarDaysIcon class="size-4" aria-hidden="true" />
       <span class="tabular-nums">{nextDeparture.serviceDate}</span>
       <span>{busServiceLabel(busCopy, service, nextDeparture.dayType)}</span>
-      <span class="ml-auto text-xs">{busCopy.serviceTimeZone}</span>
     </div>
     <Table containerLabel={busCopy.upcomingView} class="min-w-[14rem] table-fixed text-left tabular-nums @max-[20rem]/trips:[--table-cell-inset:0.375rem]">
       <thead>
         <tr>
           <th scope="col">{busCopy.line}</th>
-          <th scope="col" class="w-[26%]">{busCopy.leaves}</th>
-          <th scope="col" class="w-[26%]">{busCopy.arrives}</th>
+          <th scope="col" class={timeColumnWidth}>{busCopy.leaves}</th>
+          <th scope="col" class={timeColumnWidth}>{busCopy.arrives}</th>
         </tr>
       </thead>
       {#each groupBusDepartures(trips) as group (group.trips[0].tripId)}
@@ -146,7 +169,12 @@ const trips = $derived(
             <tr class={first ? "bg-accent/40 hover:bg-accent/60" : ""}>
               {#if index === 0}
                 <th scope="rowgroup" rowspan={group.trips.length} class="whitespace-normal break-keep wrap-anywhere py-2 text-balance">
-                  <BusRouteDescription description={trip.route.descriptionPrimary} origin={trip.originCampus?.namePrimary} destination={trip.destinationCampus?.namePrimary} />
+                  <BusRouteDescription
+                    description={trip.route.descriptionPrimary}
+                    origin={trip.originCampus?.namePrimary}
+                    destination={trip.destinationCampus?.namePrimary}
+                    showTerminal={originOnly}
+                  />
                 </th>
               {/if}
               <td>
@@ -157,7 +185,6 @@ const trips = $derived(
                 {:else}
                   {timeLabel(trip.departureTime, trip.departureEstimated)}
                 {/if}
-                <BusTripNote info={trip.serviceInfo} copy={busCopy} />
               </td>
               <td class:font-medium={first}>
                 {timeLabel(trip.arrivalTime, trip.arrivalEstimated)}
@@ -167,12 +194,6 @@ const trips = $derived(
         </tbody>
       {/each}
     </Table>
-    {#if service}
-      <BusServiceSources {service} routeIds={trips.map(trip => trip.routeId)} copy={busCopy} />
-    {/if}
-    {#if trips.some(hasEstimate)}
-      <p class="text-muted-foreground text-xs">{busCopy.planner.estimatedHint}</p>
-    {/if}
   {:else if pending}
     <Skeleton class="h-10 w-40" />
   {:else if result === null}

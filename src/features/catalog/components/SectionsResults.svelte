@@ -8,9 +8,9 @@ import TruncatedCode from "#lib/components/TruncatedCode.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import * as Item from "#lib/components/ui/item/index.js";
 import {
-  catalogLocalizedNames,
   catalogPrimaryName as primaryName,
   sectionCreditLabel,
+  sectionTeacherPreview,
 } from "@/features/catalog/lib/catalog-list-display";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
@@ -79,7 +79,7 @@ const shellCopy = getShellCopy();
       <Item.Content class="min-w-0">
         <Item.Title class="block line-clamp-none"><ModelIcon model="section" />{primaryName(section.course) || section.code}</Item.Title>
         {#if section.teachers.length}
-          <Item.Description class="line-clamp-none">{catalogLocalizedNames(section.teachers, locale)}</Item.Description>
+          <Item.Description class="line-clamp-none">{sectionTeacherPreview(section.teachers, locale)}</Item.Description>
         {/if}
         <RecordMetadata code={section.code} values={[semesterName(section), primaryName(section.campus)]} />
         <RecordMetadata values={[sectionCreditLabel(section.credits, sectionLabels), `${sectionLabels.capacity}: ${capacity(section)}`]} />
@@ -120,7 +120,7 @@ const shellCopy = getShellCopy();
       </CatalogTableLink>
     </td>
     <td><TruncatedCode text={section.code} /></td>
-    <td><TruncatedText text={catalogLocalizedNames(section.teachers, locale) || "-"} /></td>
+    <td><TruncatedText text={sectionTeacherPreview(section.teachers, locale) || "-"} /></td>
     <td class="tabular-nums">{section.credits ?? "-"}</td>
     <td class="tabular-nums">{capacity(section)}</td>
     <td>{primaryName(section.campus) || "-"}</td>

@@ -41,6 +41,16 @@ export function flattenLinks(links: ShellLink[]): ShellLink[] {
   return links.flatMap((link) => [link, ...flattenLinks(link.items ?? [])]);
 }
 
+// Keep the shared filters on sibling views without carrying pagination,
+// detail links or a saved-only scope into a public calendar.
+function directoryView(link: ShellLink, url: URL, keys: string[]): ShellLink {
+  const params = new URLSearchParams();
+  for (const [name, value] of url.searchParams) {
+    if (keys.includes(name)) params.append(name, value);
+  }
+  return params.size ? { ...link, href: `${link.href}?${params}` } : link;
+}
+
 /**
  * The phone destination is the first module in each group. Group titles
  * need no redirecting URL. Only a module owns its records and local views.
@@ -77,6 +87,8 @@ export function buildSidebarNavigation(
     if (!group.id || !Object.hasOwn(areaIcons, group.id)) continue;
     const area = group.id as Area;
     const links = group.links.map(({ items: _local, ...link }) => {
+      if (area === "courses" && viewer?.signedIn)
+        return { ...link, href: `${link.href}?list=saved` };
       if (area !== "day" || viewer?.signedIn) return link;
       return loading
         ? { ...link, disabledReason: copy.shell.loading }
@@ -104,17 +116,56 @@ export function buildSidebarNavigation(
     const child = children.find(
       (item) => item.href === pathname && item.href !== owner.href,
     );
-    breadcrumbs.push({ label: group.label, href: "" }, owner);
+    const parent = links.find((link) => link.id === owner.id) ?? owner;
+    breadcrumbs.push({ label: group.label, href: "" }, parent);
     if (record) breadcrumbs.push(record);
     else if (child) breadcrumbs.push(child);
-    if (!record && !child && owner.href === pathname) peers.push(...links);
+    if (
+      !record &&
+      ((!child && owner.href === pathname) || area === "activities")
+    )
+      peers.push(...links);
     if (owner.id === "youngEvents") {
-      local = children;
+      local = children.map((link) => {
+        if (
+          !record &&
+          link.href !== "/catalog/young-organizers" &&
+          pathname !== "/catalog/young-organizers"
+        ) {
+          if (link.href === pathname)
+            return { ...link, href: pathname + url.search };
+          return directoryView(link, url, [
+            "search",
+            "module",
+            "activityLevel",
+            "category",
+            "organizerId",
+            "organizationId",
+            "active",
+            "timeBasis",
+          ]);
+        }
+        return link;
+      });
     } else if (owner.id === "news") {
       local = [
         owner,
         ...children.filter((link) => link.href === "/news/sources"),
-      ];
+      ].map((link) =>
+        record
+          ? link
+          : directoryView(link, url, [
+              "query",
+              "search",
+              "list",
+              "source",
+              "type",
+              "organizationLevel",
+              "keyword",
+              "fold",
+            ]),
+      );
+      if (!record) breadcrumbs[1] = local[0];
     }
   }
 

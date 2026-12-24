@@ -2,7 +2,6 @@
 import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
 import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
 import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
-import RouteIcon from "@lucide/svelte/icons/route";
 import StarIcon from "@lucide/svelte/icons/star";
 import { onMount, tick } from "svelte";
 import { latestRead } from "#lib/browser/latest-read.svelte.js";
@@ -16,24 +15,22 @@ import * as Popover from "#lib/components/ui/popover/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { Spinner } from "#lib/components/ui/spinner/index.js";
 import * as Tabs from "#lib/components/ui/tabs/index.js";
+import { IsMobile } from "#lib/hooks/is-mobile.svelte.js";
 import {
   buildApplicableBusRoutes,
   getDefaultBusSelection,
   resolveClientBusDayType,
 } from "@/features/bus/lib/bus-client";
 import { busJourney } from "@/features/bus/lib/bus-client-selection";
-import {
-  busJourneyHref,
-  readBusJourney,
-} from "@/features/bus/lib/bus-journey-url";
+import { readBusJourney } from "@/features/bus/lib/bus-journey-url";
 import {
   busStopFilterFields,
   filterBusTableRoutes,
 } from "@/features/bus/lib/bus-table-filters";
 import type { BusUserPreferenceSummary } from "@/features/bus/lib/bus-types";
+import type { ShuttleThumbnails } from "@/features/campus-map/server/shuttle-thumbnails";
 import {
   busServiceLabel,
-  hasEstimatedBusTimes,
   nextBusTripHighlightKey,
 } from "@/features/workspace/lib/bus";
 import { createBusPreferenceSave } from "@/features/workspace/lib/bus-preferences.svelte";
@@ -47,15 +44,15 @@ import {
   removeLocalStorageItem,
   setLocalStorageItem,
 } from "@/lib/browser/local-storage";
+import { parseCampusDateKey } from "@/lib/time/campus-date";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { replaceState } from "$app/navigation";
 import { page } from "$app/state";
+import { readCalendar } from "../lib/bus-origin-departures";
 import BusCampusPicker from "./BusCampusPicker.svelte";
-import BusServiceSources from "./BusServiceSources.svelte";
 import BusTabNextDepartures from "./BusTabNextDepartures.svelte";
 import BusTabSettings from "./BusTabSettings.svelte";
 import BusTabTimetable from "./BusTabTimetable.svelte";
-import BusTabTimetableNotice from "./BusTabTimetableNotice.svelte";
 
 const RECENT_BUS_ROUTE_KEY = "life-ustc:recent-bus-route:v1";
 const formId = "bus-table-filters";
@@ -64,11 +61,13 @@ const scrollClearance =
 
 let {
   bus,
+  thumbnails,
   busCopy,
   savedPreference,
   viewer,
 }: {
   bus: WorkspaceBusData | null;
+  thumbnails: ShuttleThumbnails;
   busCopy: WorkspaceBusCopy;
   savedPreference: BusUserPreferenceSummary | null | undefined;
   viewer: string | null | undefined;
@@ -128,7 +127,9 @@ $effect(() => {
   if (viewer === null) recent = recentRoute();
 });
 
-let view = $state("upcoming");
+let view = $derived(
+  page.url.searchParams.get("view") === "timetable" ? "timetable" : "upcoming",
+);
 const timetableOpen = $derived(view === "timetable");
 let plannerControlsOpen = $state(false);
 let tableDraft = $state.raw<Record<string, string>>({});
@@ -137,7 +138,10 @@ let applied = $state.raw<BusSelection>();
 let draft = $state.raw<BusSelection>();
 const referenceTime = $derived(now ?? new Date(baseBus?.fetchedAt ?? 0));
 const today = $derived(shanghaiDayjs(referenceTime).format("YYYY-MM-DD"));
-let pickedDate = $state<string>();
+let pickedDate = $derived.by(() => {
+  const date = page.url.searchParams.get("date");
+  return date && parseCampusDateKey(date) ? date : undefined;
+});
 const serviceDate = $derived(timetableOpen ? (pickedDate ?? today) : today);
 const currentSchedule = $derived(serviceDate === today);
 const dayType = $derived(
@@ -146,21 +150,6 @@ const dayType = $derived(
 // Date changes can replace a single line or add a special trip without a
 // version change. Never display the previous date while the read is in flight.
 let versionAttempt = $state(0);
-async function readCalendar(
-  { serviceDate }: { serviceDate: string },
-  signal: AbortSignal,
-) {
-  const query = new URLSearchParams({ serviceDate });
-  const response = await fetch(`/api/catalog/bus/calendar?${query}`, {
-    credentials: "omit",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
-  });
-  if (!response.ok) throw new Error("Could not load the dated timetable");
-  return (await response.json()) as WorkspaceBusData;
-}
-
-// A preview can stay open over midnight. Keep the live map and new defaults
-// anchored to today's operating routes even while viewing a different date.
 const initialDate = $derived(baseBus?.service?.date);
 const live = latestRead(
   () =>
@@ -224,15 +213,19 @@ const selection = $derived.by((): BusSelection => {
 });
 const plannerDraft = $derived(draft ?? selection);
 const originCampusId = $derived(selection.startCampusId);
-const destinationCampusId = $derived(selection.endCampusId);
+let width = $state(0);
+const isMobile = new IsMobile();
+const originOnly = $derived(isMobile.current || (width > 0 && width < 292));
+const destinationCampusId = $derived(originOnly ? null : selection.endCampusId);
 const knownJourney = $derived(
   Boolean(
-    baseBus &&
+    !originOnly &&
+      baseBus &&
       busJourney(baseBus, originCampusId, destinationCampusId, "release"),
   ),
 );
 const canUseCurrentJourney = $derived.by(() => {
-  if (!todayBus) return false;
+  if (!todayBus || originOnly) return false;
   const active = new Set(todayBus.trips.map((trip) => trip.routeId));
   return Boolean(
     busJourney(
@@ -276,9 +269,6 @@ const busApplicableRoutes = $derived(
 );
 const busNextTripHighlightKey = $derived(
   nextBusTripHighlightKey(busApplicableRoutes),
-);
-const busShowsEstimatedHint = $derived(
-  hasEstimatedBusTimes(busApplicableRoutes),
 );
 const routeOptions = $derived(
   loadedBus?.routes.map((route) => ({
@@ -397,6 +387,8 @@ function setJourneyUrl(from: number | null, to: number | null) {
     url.searchParams.delete("from");
     url.searchParams.delete("to");
   }
+  if (timetableOpen) url.searchParams.set("view", "timetable");
+  else url.searchParams.delete("view");
   replaceState(url, page.state);
 }
 
@@ -459,13 +451,13 @@ function clearFilters() {
 }
 </script>
 
-<div class="grid min-w-0 gap-3">
+<div bind:clientWidth={width} class="grid min-w-0 gap-3">
   {#if loadedBus}
-    {#if originCampusId === null || destinationCampusId === null}
+    {#if originCampusId === null || selection.endCampusId === null}
       <EmptyState title={busCopy.empty} />
     {:else}
       {#key viewer}
-        <BusCampusPicker bus={loadedBus} fallbackCampuses={baseBus?.campuses} copy={busCopy} origin={originCampusId} destination={destinationCampusId} {viewer} choose={previewJourney} {canReverse} {usual} />
+        <BusCampusPicker bus={loadedBus} fallbackCampuses={baseBus?.campuses} copy={busCopy} origin={originCampusId} destination={selection.endCampusId} {originOnly} {thumbnails} {viewer} choose={previewJourney} {canReverse} {usual} />
       {/key}
       <Tabs.Root bind:value={view} class="min-w-0 gap-4">
         <div class="flex flex-wrap items-center justify-between gap-x-1 gap-y-1">
@@ -484,9 +476,6 @@ function clearFilters() {
                 </Button>
               {/if}
             {/if}
-            <Button icon={RouteIcon} href={canUseCurrentJourney ? busJourneyHref(originCampusId, destinationCampusId, true) : "/catalog/bus/map"} class="min-h-11 min-w-11 px-1 md:min-h-11 md:px-2" variant="ghost" title={busCopy.transitMap}>
-              <span class="max-[23rem]:sr-only">{busCopy.transitMap}</span>
-            </Button>
           </div>
         </div>
         {#if storageFailed}<p role="status" class="text-sm text-destructive-text">{busCopy.storageFailed}</p>{/if}
@@ -507,7 +496,7 @@ function clearFilters() {
           </Alert.Root>
         {/if}
         <Tabs.Content value="upcoming" class="min-w-0">
-          <BusTabNextDepartures {busCopy} {originCampusId} {destinationCampusId} hasRoutes={knownJourney || routes.length > 0} {suspended} />
+          {#if width}<BusTabNextDepartures {todayBus} {busCopy} {originCampusId} {destinationCampusId} hasRoutes={originOnly || knownJourney || routes.length > 0} {suspended} />{/if}
         </Tabs.Content>
         <Tabs.Content value="timetable" class="min-w-0">
           <div class="grid min-w-0 gap-3">
@@ -601,20 +590,15 @@ function clearFilters() {
                 hasUnfilteredRoutes={routes.length > 0}
                 {busCopy}
                 {busNextTripHighlightKey}
+                {originOnly}
                 filterValues={tableDraft}
                 onFilterChange={updateFilters}
                 {formId}
               />
             {/if}
-            {#if schedule?.service}
-              <BusServiceSources service={schedule.service} routeIds={appliedRouteIds} copy={busCopy} />
-            {/if}
           </div>
         </Tabs.Content>
       </Tabs.Root>
-    {/if}
-    {#if schedule}
-      <BusTabTimetableNotice bus={schedule} {busCopy} busShowsEstimatedHint={timetableOpen && busShowsEstimatedHint} />
     {/if}
   {:else if loadedBus === null}
     <EmptyState title={busCopy.loadFailed}>

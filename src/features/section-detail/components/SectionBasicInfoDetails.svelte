@@ -55,6 +55,13 @@ const summary = $derived(
 );
 const details = $derived(
   availableFacts([
+    [
+      sectionCopy.adminClasses,
+      section.adminClasses
+        .map(primaryName)
+        .filter(Boolean)
+        .join(locale === "en-us" ? ", " : "、"),
+    ],
     [sectionCopy.department, primaryName(section.openDepartment)],
     [sectionCopy.teachLanguage, primaryName(section.teachLanguage)],
     [

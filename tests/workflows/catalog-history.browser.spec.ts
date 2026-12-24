@@ -276,7 +276,7 @@ test("course and teacher histories keep every offering in order across pages", a
           selected + 4,
         ],
       );
-      await page.goto(href(selected));
+      await page.goto(href(selected) + "?panel=info");
       const preview = page.locator("#other-sections");
       const summary = preview.locator("summary");
       await expect(summary).toHaveText("Other Sections 20/24");

@@ -87,7 +87,7 @@ requirements:
       the original question and leave private workspace searches unchanged.
 - id: search.directory-results
   category: behavior
-  rule: The page, dialog and REST search use the same public activity, organizer and marked room
+  rule: The page, dialog and REST search use the same public activity, organizer and campus room
     directories in both scopes. Each public group has its own limit and a link to the matching
     directory with the applied search terms. Academic and link questions use their resolved subject.
     News links keep the original question. Preserve the separate action to open the full search page.
@@ -96,7 +96,7 @@ requirements:
   - rest
   acceptance:
     given: An activity has a published organizing unit, venue and signup window. A school
-      organization and a legacy organizer have the same name. Several marked rooms share a building.
+      organization and a legacy organizer have the same name. Several campus rooms share a building.
     when: A visitor searches by name, venue, organization, building or room code and opens a result
       or its group's View all link.
     then:
@@ -104,7 +104,7 @@ requirements:
       times when known and distinguish ongoing events from open or closed registration. An unknown
       time and an unconfirmed signup window never imply that registration is open.
     - Organizers use young-event.web-organization-directory identities and active-first ordering.
-      Each event, organization and marked room opens its canonical detail. Room matches follow
+      Events and organizations open their canonical details. Campus rooms open the campus map. Room matches follow
       room-map.directory-search.
     - The query survives directory navigation, including spaces, punctuation and fullwidth codes.
       The same record is reachable there. A link to a campus service can coexist with its activities.

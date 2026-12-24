@@ -5,23 +5,23 @@ requirements:
 - id: ui.layout-principles-1
   category: presentation
   topic: layout-principles
-  rule: Course and teacher introductions, descriptions and comments occupy the main reading column. Teaching sections keep the complete agenda in the main column and group course information and discussion in a sidebar.
+  rule: Course and teacher introductions, descriptions and comments occupy the main reading column. Teaching sections keep the complete agenda in the main column and put discussion beside the agenda and instructor profiles in the information tab.
   acceptance:
     given: Public course, section, and teacher details have introductions and comments; the section also has
       homework.
     when: An anonymous browser opens each detail at 1280 pixels and measures each selected page within the content frame.
     then:
-    - The teaching section shows the timeline, exams, homework and class schedule in order. Course information and discussion sit to their right when space allows.
+    - The teaching section shows exams when present, followed by the timeline, homework and class schedule. Course information and discussion sit to their right when space allows.
     - Course and teacher detail keep their introductions, descriptions and comments in the main column.
 - id: ui.layout-principles-2
   category: presentation
   topic: layout-principles
-  rule: Course and teacher detail pages place structured secondary facts in More details. Sections include these facts in their introduction.
+  rule: Course and teacher introductions include available structured facts alongside the description. Sections group secondary facts in their information area.
   acceptance:
     given: Public course, section, and teacher details have structured overview facts.
-    when: An anonymous browser selects More details in the page navigation at 1280 pixels.
+    when: An anonymous browser opens the introduction at 390 and 1280 pixels.
     then:
-    - The More details panel displays structured secondary facts, and the entity identity remains visible.
+    - Visitors can read available facts without opening another tab. Missing fields do not create placeholder rows.
 - id: ui.layout-principles-3
   category: presentation
   topic: layout-principles
@@ -32,7 +32,7 @@ requirements:
     when: A browser renders each detail at 390 pixels, then resizes the same page to 1280 pixels.
     then:
     - Mobile visitors see the selected page immediately below the header without horizontal document overflow.
-    - Course level/category and teacher department/title appear within More details. A section retains its teacher links and shows the campus in Section Information above the additional details.
+    - Course level/category and teacher department/title appear in the introduction. Section Information shows the roster, descriptions and key facts before the adjacent disclosures.
     - Desktop keeps the selected page in one content frame. The section sidebar moves beside the agenda when the frame can accommodate both columns.
 - id: ui.missing-catalog-details
   category: consistency
@@ -53,7 +53,7 @@ requirements:
 - id: ui.detail-content-width
   category: presentation
   topic: layout-principles
-  rule: Course, teacher and teaching-section pages use the available content width up to the page frame maximum. Secondary facts occupy normal flow within More details or the section introduction.
+  rule: Course, teacher and teaching-section pages use the available content width up to the page frame maximum. Secondary facts occupy normal flow within the introduction or section information tab.
   acceptance:
     given: Public course, teacher and section details render with the shell sidebar expanded.
     when: Visitors open a detail page at mobile and desktop widths.
@@ -73,7 +73,7 @@ requirements:
     route inventory is derived from the repository's pages rather than enumerated by hand.
   rationale: The frame already offers named reading/content/wide/full widths, so a page-specific maximum width
     silently changes the content column between sibling pages. Deliberate exceptions exist — centered auth
-    cards, legal prose, full-bleed marketing heroes and the transit map — but each is a decision rather than a
+    cards, legal prose, full-bleed marketing heroes and the campus map — but each is a decision rather than a
     default. Deriving the route list keeps a newly added page from escaping this requirement by omission, which
     is how earlier hand-listed inventories drifted.
 - id: ui.collection-primitive-ownership
@@ -312,9 +312,9 @@ requirements:
   category: presentation
   topic: data-table-cells
   rule: In non-catalog application data tables, every header and cell aligns left, including numeric measures, counts, status, action and temporal columns. The Young capacity/organizer-count, upload-byte and section-exam-count columns are covered independently by ui.numeric-measure-table-alignment. Every bus timetable stop column also aligns left.
-  rationale: The five catalog collection/history tables have the independent owner ui.catalog-table-column-alignment. The specified Young/upload/section-exam numeric columns retain the separate ui.numeric-measure-table-alignment owner; this rule owns all other columns across the remaining twenty-three table roots.
+  rationale: The five catalog collection/history tables have the independent owner ui.catalog-table-column-alignment. The specified Young/upload numeric columns retain the separate ui.numeric-measure-table-alignment owner; this rule owns all other columns across the remaining twenty-three table roots.
   acceptance:
-    given: Isolated database fixtures populate Young lists, uploads, section homework/exam/calendar tables, workspace homework/exam/todo/subscription tables, homework/todo facts, source directories and all seven administrative table types; signed-in and anonymous link directories and the full bus timetable provide their actual records.
+    given: Isolated database fixtures populate Young lists, uploads, section homework/calendar tables, workspace homework/exam/todo/subscription tables, homework/todo facts, source directories and all seven administrative table types; signed-in and anonymous link directories and the full bus timetable provide their actual records.
     when: A desktop browser measures every rendered header and populated body cell, opens both task detail overlays and enables departed trips in the public bus planner.
     then:
     - Each table retains its expected columns; text, facts, subscription/source measures and status/action/temporal columns align left in every header and row.
@@ -322,10 +322,10 @@ requirements:
 - id: ui.numeric-measure-table-alignment
   category: presentation
   topic: data-table-cells
-  rule: Young activity capacity, all three organizer counts, upload file sizes and section exam attendee counts use left-aligned headers and numeric values whose rendered left edges line up.
+  rule: Young activity capacity, all three organizer counts and upload file sizes use left-aligned headers and numeric values whose rendered left edges line up.
   acceptance:
-    given: Isolated activities, organizers, an upload and a section exam provide concrete capacity, zero/singular organizer counts, byte size and attendee values.
-    when: A desktop browser renders the four tables and measures the text ranges inside each numeric header and cell.
+    given: Isolated activities, organizers and an upload provide concrete capacity, zero/singular organizer counts and byte size.
+    when: A desktop browser renders the three tables and measures the text ranges inside each numeric header and cell.
     then:
     - Numeric values remain visible; both header and cell align left, and their actual rendered left text edges differ by at most one pixel.
 - id: ui.data-table-cells-5
@@ -374,7 +374,7 @@ requirements:
     when: An anonymous browser selects Chinese and then English and loads each detail to read its level-one
       heading.
     then:
-    - The heading shows the display name in both locales.
+    - The heading shows only the localized display name, falling back to the other language when necessary.
 - id: ui.detail-hero-4
   category: presentation
   topic: detail-hero
@@ -392,24 +392,24 @@ requirements:
 - id: ui.detail-hero-5
   category: presentation
   topic: detail-hero
-  rule: Course codes live in the title region, in plain monospace text before the name; the localized name
+  rule: Course codes live in the title region, in monospace text below the name; the localized name
     remains the dominant h1.
   acceptance:
     given: An anonymous user opens a course detail with a public code at a 390-by-844 viewport.
     when: The browser measures the title, code, and document width, then follows the comments fragment.
     then:
-    - The code precedes the course name.
+    - The code follows the course name.
 - id: ui.detail-two-column-stream-1
   category: presentation
   topic: detail-two-column-stream
-  rule: Course and teacher detail tabs each have a server-rendered page under the entity URL. Their roots open Description. Teaching sections show a continuous agenda without a separate index.
+  rule: Course and teacher detail tabs each have a server-rendered page under the entity URL. Their roots open Description. Teaching sections retain a continuous overview and offer focused schedule, homework, exam, comment and information views.
   rationale: Each page can be opened directly, bookmarked and revisited through browser history.
   acceptance:
     given: Isolated course, teacher and section details have descriptions and their applicable reading sections.
     when: Mobile and desktop browsers open a course or teacher tab or follow a direct link into a teaching section.
     then:
     - Course and teacher details mount only the selected page. The URL path and current local link identify it.
-    - A direct link into a teaching section scrolls to its destination and keeps all four agenda sections mounted.
+    - Agenda links retain all agenda sections. Teacher and overview anchors open the information tab.
 - id: ui.detail-two-column-stream-2
   category: presentation
   topic: detail-two-column-stream
@@ -420,15 +420,15 @@ requirements:
       by: css
       value: '#arrangements > section[id]'
     items:
-    - timeline
     - exams
+    - timeline
     - homework
     - schedule
   acceptance:
-    given: A teaching section has a timeline and tables for exams, homework and classes.
+    given: A teaching section has timelines for exams and the agenda, plus homework and class tables.
     when: The browser loads the detail at 1280 and 390 pixels and reads the agenda.
     then:
-    - The timeline follows the header directly. The four content sections appear in the declared order on desktop and mobile, with no duplicate row of links.
+    - When exams exist, the exam link shows their count and the exam schedule precedes the timeline. Otherwise the timeline comes first.
   applies_to:
   - detail-two-column-stream
 - id: ui.detail-two-column-stream-3
@@ -439,12 +439,11 @@ requirements:
     surface: web
     target:
       by: css
-      value: 'nav[data-shell-navigation] a[data-detail-page]'
+      value: 'nav[data-local-navigation] a[data-detail-page]'
     items:
     - introduction
     - sections
     - comments
-    - overview
   acceptance:
     given: Public course and teacher details contain introduction, teaching-section, and comments sections.
     when: The browser loads both details at 1280 and 390 pixels and reads the tab order and the selected panel.
@@ -458,7 +457,7 @@ requirements:
   rule: Catalog detail information regions contain feature-specific structured facts. Section detail includes
     teacher links, with subscription and calendar actions reachable in the desktop header and mobile fixed action bar.
     Course and teacher pages do not offer section-specific actions before a section is selected.
-  rationale: The desktop information sidebar keeps materials, teachers, related sections and discussion beside the agenda. On narrow screens the same information follows the agenda.
+  rationale: The overview prioritizes daily tasks. Section Information groups the full roster, introduction and secondary facts.
     Section primary actions stay in the header or fixed mobile bar so they remain reachable throughout the page.
   acceptance:
     given: Isolated catalog fixtures contain course classifications, teacher contact and affiliation facts, section counts and an authenticated viewer.
@@ -555,7 +554,7 @@ requirements:
     then:
     - Every view and declared field is checked; primary identity is visible, secondary metadata is readable
       and visually subordinate, and internal identifiers do not appear as ordinary identifying content.
-    - Locale-specific secondary names are either rendered in English views or explicitly absent in Chinese views.
+    - Each catalog name uses the selected language with a fallback when the translation is unavailable.
 - id: ui.model-property-priority-account-views
   category: presentation
   topic: model-property-priority
@@ -729,7 +728,7 @@ requirements:
     when: The browser inspects the visible primary navigation, its expanded hierarchy, and its current-page link.
     then:
     - Home precedes four module groups. Schedule opens calendar, homework, todos and exams. Anonymous schedule links return through sign-in. Loading exposes no private counts.
-    - Academics contains sections, courses and teachers. Activities and News contains events and publications. Campus Tools contains the bus, rooms, links and weather.
+    - Academics contains sections, courses and teachers. Activities and News contains events and publications. Campus Tools contains the campus map, bus, links and weather.
     - Avatar-only routes are classified before generic workspace prefixes; Admin is visible only to the current authorized administrator.
     - The owning module remains identifiable in a directory, a personal selection and a detail. Historical submenu preferences cannot hide destinations.
 - id: ui.directory-navigation
@@ -745,6 +744,8 @@ requirements:
     - Browser Back restores the directory filters, grouping and reading position for the same viewer. Breadcrumbs link to the owning directory even on direct visits. Detail pages omit a separate return row, including for search results and news links with list context.
     - Clearing filters preserves the selection and grouping. A role filter applies only to saved sections, including sections.list=saved when browsing teachers.
     - Incompatible or conflicting personal selections fail closed. Organizers use the same star as other favorites. Websites retain their pin action.
+    - Activity list and calendar links carry shared filters. News and its source directory retain the news search. Shuttle endpoint controls show available stop thumbnails without leaving the timetable.
+    - Local pages use underlined current links. List scope and grouping are separate compact groups with a selected background and accessible current state.
 - id: ui.shell-layout-3
   category: presentation
   topic: shell-layout
@@ -778,6 +779,7 @@ requirements:
     then:
     - Campus public page and data contain the same public destination projection for guest, ordinary and administrator viewers.
     - Home matching, empty and cleared searches still work; private and admin entries remain viewer-authorized and public utilities remain reachable.
+    - The Academics navigation opens saved sections, courses and teachers for signed-in readers. Guests open public lists and every reader can still reach the full directory.
     - Directories have stable public addresses. A home shortcut and the matching local scope link open the same URL.
 - id: ui.shell-layout-5
   category: presentation

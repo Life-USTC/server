@@ -12,6 +12,7 @@ let {
   hasUnfilteredRoutes,
   busCopy,
   busNextTripHighlightKey,
+  originOnly,
 }: {
   filterValues: Record<string, string>;
   onFilterChange: (patch: Record<string, string>) => void;
@@ -20,6 +21,7 @@ let {
   hasUnfilteredRoutes: boolean;
   busCopy: WorkspaceBusCopy;
   busNextTripHighlightKey: string | null;
+  originOnly: boolean;
 } = $props();
 
 const visibleRoutes = $derived(
@@ -37,6 +39,7 @@ const visibleRoutes = $derived(
   {onFilterChange}
   {formId}
   {busCopy}
+  {originOnly}
 >
   {#snippet empty()}
     {#if busApplicableRoutes.length}

@@ -27,6 +27,7 @@ export function buildSectionDetailCalendarEvents({
     sortValue: schedule.startTime ?? Number.MAX_SAFE_INTEGER,
     title: sectionCopy.classEventTitle,
     time: `${formatTime(schedule.startTime, notAvailable)}–${formatTime(schedule.endTime, notAvailable)}`,
+    place: schedule.place,
     location:
       schedule.customPlace ||
       primaryName(schedule.room) ||

@@ -1,15 +1,9 @@
 <script lang="ts">
-import MapIcon from "@lucide/svelte/icons/map";
 import { latestRead } from "#lib/browser/latest-read.svelte.js";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
-import { CAMPUS_MAP_LINK } from "@/features/catalog-links/lib/catalog-link-catalog-official-services";
-import {
-  catalogLinkVisitHref,
-  localizeCatalogLink,
-} from "@/features/catalog-links/lib/catalog-links";
 import BusTab from "@/features/workspace/components/BusTab.svelte";
 import { readBusPreference } from "@/features/workspace/lib/bus-preferences.svelte";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
@@ -53,21 +47,7 @@ $effect.pre(() => {
   <title>{data.copy.workspace.nav.bus.title} - Life@USTC</title>
 </svelte:head>
 
-<CollectionPage actionsClass="w-auto self-center" width="reading" title={data.copy.workspace.nav.bus.title}>
-  {#snippet actions()}
-    <Button href="/campus/map?tab=bus&panel=schedule" variant="outline">{data.locale==="zh-cn"?"校车线路":"Shuttle routes"}</Button>
-    <Button
-      icon={MapIcon}
-      class="max-[22rem]:px-3 max-[22rem]:[&_svg]:hidden"
-      href={catalogLinkVisitHref(CAMPUS_MAP_LINK.slug)}
-      rel="noopener noreferrer"
-      target="_blank"
-      variant="outline"
-    >
-      {localizeCatalogLink(CAMPUS_MAP_LINK, data.locale).title}
-    </Button>
-  {/snippet}
-
+<CollectionPage width="reading" title={data.copy.workspace.nav.bus.title}>
   {#if preferences.value === "session-changed"}
     <Alert.Root variant="destructive" class="flex flex-wrap items-center gap-x-4 gap-y-2">
       <Alert.Description>{data.copy.bus.preferences.sessionChanged}</Alert.Description>
@@ -86,6 +66,7 @@ $effect.pre(() => {
     <BusTab
       busCopy={data.copy.bus}
       bus={data.bus}
+      thumbnails={data.shuttleThumbnails}
       savedPreference={preferences.value === "session-changed" ? undefined : preferences.value}
       {viewer}
     />

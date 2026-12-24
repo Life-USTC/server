@@ -247,10 +247,23 @@ test("saved events and classes open within their own directories", async ({
     nav.getByRole("link", { name: "Homework", exact: true }),
   ).toBeVisible();
   await expect(nav.locator('a[href*="?view=organizers"]')).toHaveCount(0);
-  await nav.locator('a[href="/catalog/sections"]').click();
-  await page
-    .locator('[data-directory-lists] a[href="/catalog/sections?list=saved"]')
-    .click();
+  for (const directory of ["courses", "teachers", "sections"]) {
+    await expect(
+      nav.locator(`a[href="/catalog/${directory}?list=saved"]`),
+    ).toBeVisible();
+  }
+  await nav.locator('a[href="/catalog/sections?list=saved"]').click();
+  if (isMobile) {
+    const academics = page
+      .locator("[data-mobile-primary-navigation]")
+      .getByRole("link", { name: "Academics" });
+    await expect(academics).toHaveAttribute(
+      "href",
+      "/catalog/sections?list=saved",
+    );
+    await expect(academics).toHaveAttribute("aria-current", "page");
+  }
+  await expect(selection).toHaveText("Saved");
   await expect(page).toHaveURL("/catalog/sections?list=saved");
   if (isMobile)
     await page.getByRole("button", { name: "Menu", exact: true }).tap();
@@ -277,7 +290,7 @@ test("daily destinations stay one sidebar click away across modules", async ({
     "/workspace/todos",
     "/workspace/exams",
     "/catalog/young-events",
-    "/catalog/sections",
+    "/catalog/sections?list=saved",
   ];
   const documents: string[] = [];
   page.on("request", (request) => {
@@ -290,7 +303,7 @@ test("daily destinations stay one sidebar click away across modules", async ({
       nav.locator('[aria-current="page"], [aria-current="location"]'),
     ).toHaveCount(1);
     await expect(nav.locator("[data-navigation-group]")).toHaveCount(5);
-    await expect(nav.locator('a[data-navigation-depth="0"]')).toHaveCount(15);
+    await expect(nav.locator('a[data-navigation-depth="0"]')).toHaveCount(14);
     await expect(nav.locator('[data-navigation-depth="1"]')).toHaveCount(0);
     await nav.locator(`a[href="${href}"]`).click();
     await expect(page).toHaveURL(href);
@@ -347,4 +360,23 @@ test("settings and administration keep local and daily destinations together", a
     await nav.locator('a[href="/workspace/todos"]').click();
     await expect(page).toHaveURL("/workspace/todos");
   }
+});
+
+test.describe("local views", () => {
+  test.use({ locale: "zh-CN" });
+  test("directory views keep shared searches when returning to their lists", async ({
+    page,
+  }) => {
+    const nav = page.locator("[data-local-navigation]");
+    for (const [path, query, other, list] of [
+      ["/catalog/young-events", "search=read", "活动日历", "活动列表"],
+      ["/news", "query=exam", "来源目录", "新闻公告"],
+    ]) {
+      await page.goto(`${path}?${query}`);
+      await nav.getByRole("link", { name: other, exact: true }).click();
+      await expect(nav.locator("[aria-current=page]")).toHaveText(other);
+      await nav.getByRole("link", { name: list, exact: true }).click();
+      await expect(page).toHaveURL(`${path}?${query}`);
+    }
+  });
 });

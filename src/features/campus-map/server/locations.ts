@@ -7,6 +7,8 @@ import {
   venueOverride,
 } from "../engine/directory-model.js";
 import { clean, roomAddress, roomChoice } from "../engine/room-code.js";
+import { roomDestination } from "../room-destination";
+import { campusRooms } from "./classroom-rooms";
 
 type Place = {
   tile?: number[];
@@ -44,7 +46,9 @@ const aliases = new Map<string, Set<string>>();
 // Very short aliases are useful only next to an explicit floor or room.
 const roomPrefixes = new Map<string, Set<string>>();
 const canonical = new Map<string, Set<string>>();
-const rooms = new Map<string, { code: string; id: string }>();
+const rooms = new Map(
+  [...campusRooms.values()].map((room) => [clean(room.code), room]),
+);
 
 const campuses: Record<string, string[]> = search.campuses;
 const campusPrefixes = Object.entries(campuses)
@@ -112,10 +116,6 @@ for (const building of search.buildings) {
         alias(prefix + name, id);
     if (name.includes("、")) alias(roomAddress(name), id, canonical);
   }
-  for (const code of building.codes) rooms.set(clean(code), { code, id });
-}
-for (const { code, fid } of venue.courseRooms) {
-  rooms.set(clean(code), { code, id: fid });
 }
 const names = [
   ...new Set([...aliases.keys(), ...canonical.keys(), ...roomPrefixes.keys()]),
@@ -184,9 +184,7 @@ function classroom(value: string) {
   if (!item || !target) return null;
   return {
     ...target,
-    room: item.code,
-    name: item.code,
-    href: `/campus/map?room=${encodeURIComponent(item.code)}`,
+    ...roomDestination(item.code),
   };
 }
 

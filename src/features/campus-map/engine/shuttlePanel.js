@@ -26,7 +26,6 @@ export function shuttlePanel({
   setPlace,
   toast,
   links,
-  base,
   source,
   badge,
   note,
@@ -213,10 +212,15 @@ export function shuttlePanel({
   function tripSource(t) {
     const src = schedule.sources[t.table];
     const sourceUrl = schedule.sourceLinks[t.table] || t.meta.url;
-    const q = new URLSearchParams({ from: String(st.from), to: String(st.to) });
+    const q = new URLSearchParams({
+      from: String(st.from),
+      to: String(st.to),
+      view: "timetable",
+      date: st.date,
+    });
     return links([
       url(sourceUrl, "当期时刻表", "source"),
-      url(base + "/catalog/bus?" + q, "平台校车页 · 仅带起终点", "source"),
+      url(`/catalog/bus?${q}`, "完整时刻表", "source"),
       schedule.adjustments[src]
         ? source(schedule.adjustments[src], "调整通知")
         : "",
