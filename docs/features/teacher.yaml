@@ -109,6 +109,7 @@ requirements:
     - Incremental reads use sectionsPage on the sections page without changing the current URL.
     - A direct page-two reload returns 3 rows with no-store.
     - Canonical URLs omit pagination and retired details remain reachable.
+    - Only the sections tab sends offering rows in Web HTML or navigation data. Other tabs reuse the first public core without serializing its history.
 - id: teacher.chronological-history
   category: consistency
   expectation:

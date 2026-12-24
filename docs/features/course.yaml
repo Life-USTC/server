@@ -96,6 +96,7 @@ requirements:
     - All 23 offerings are reachable without duplicates.
     - All 23 offerings remain visible after loading, no range summary is rendered, and the sections page canonical URL is preserved.
     - The page-2 reload is no-store and retains the retired offerings.
+    - Only the sections tab sends offering rows in Web HTML or navigation data. Other tabs reuse the first public core without serializing its history.
 - id: course.chronological-history
   category: consistency
   expectation:
