@@ -117,9 +117,8 @@ requirements:
     - Reading the history leaves the arranged offerings unchanged.
 - id: course.history-page-validation
   category: validation
-  rule: Supplied values must be positive decimal integers without leading zeros, signs, fractions, exponent
-    notation or whitespace. Invalid values and offsets outside the safe integer range return 400 before
-    catalog reads.
+  requirement_refs: [course.history-page-default]
+  rule: Reject leading zeros, signs, fractions, exponents, whitespace and unsafe offsets before catalog reads.
   acceptance:
     given: A course detail request explicitly supplies an invalid sectionsPage, including exponent notation
       or a page above the safe offset bound.
@@ -167,8 +166,13 @@ requirements:
     - The full relation count is 23 and ordering ends in unique jwId.
 - id: course.history-page-default
   category: validation
-  rule: Omitting sectionsPage opens the first course-history page; an explicitly invalid value never silently
-    falls back to page 1.
+  expectation:
+    kind: input_constraints
+    surface: web
+    operation: course_history
+    inputs:
+      sectionsPage: {type: integer, format: positive_decimal, minimum: 1, maximum: 450359962737050, default: 1}
+    invalid_status: 400
   acceptance:
     given: History page input is omitted or is a supported positive decimal integer.
     when: The real detail loader parses the history page.

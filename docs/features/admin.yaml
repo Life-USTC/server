@@ -159,8 +159,15 @@ requirements:
       revoked or the administrator was suspended, the decision and its audit do not commit.
 - id: admin.admin-mutation-not-found
   category: validation
-  rule: PATCH /api/admin/comments/[id], POST /api/admin/suspensions, and PATCH /api/admin/users/[id] return
-    404 when the target record is not found.
+  expectation:
+    kind: error_response
+    surface: rest
+    operations:
+    - PATCH /api/admin/comments/[id]
+    - POST /api/admin/suspensions
+    - PATCH /api/admin/users/[id]
+    condition: target_missing
+    status: 404
   acceptance:
     given: A case-owned authenticated administrator and nonexistent target identifiers in an isolated database.
     when: Invoke the real Node PATCH user/comment and POST suspension handlers for a missing target.

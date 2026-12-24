@@ -20,5 +20,27 @@ executable tests demonstrate observed behavior.
   [OpenAPI](../public/openapi.generated.json), and the
   [GraphQL SDL](graphql/schema.graphql), instead of duplicating their schemas.
 
+## Typed inputs
+
+Use one `input_constraints` expectation for the inputs governed by the same
+operation. Put the operation on each input when it differs. For a shared
+contract across protocols, map each surface to its operation under `operations`.
+
+```yaml
+expectation:
+  kind: input_constraints
+  operations:
+    rest: GET /api/workspace/schedules
+    mcp: workspace_schedule_list
+  inputs:
+    weekday: {type: integer, minimum: 1, maximum: 7, required: false}
+    limit: {type: integer, minimum: 1, maximum: 300, default: 150}
+```
+
+Bounds are inclusive. A default applies only to omitted input. Omit a field
+when the requirement leaves it unspecified. Use `min_length` and `max_length`
+for strings, `min_items` and `max_items` for arrays, and `values` for enums.
+Keep the accepted and rejected boundary cases in the owning feature.
+
 Interface snapshot generation and compatibility checks:
 [Contributing](../CONTRIBUTING.md).

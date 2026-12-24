@@ -72,7 +72,13 @@ requirements:
     - Unknown templates return the standard JSON 404. Help links never include request parameter values.
 - id: openapi.openapi-document-cache
   category: consistency
-  rule: GET /api/openapi serves the committed contract as JSON and permits public HTTP caching for 300 seconds.
+  expectation:
+    kind: cache_policy
+    scope:
+    - GET /api/openapi
+    representation: committed_json
+    visibility: public
+    max_age_seconds: 300
   acceptance:
     given: The static asset binding supplies the committed OpenAPI JSON.
     when: The actual OpenAPI route handles a GET request.
@@ -251,14 +257,11 @@ requirements:
   applies_to:
   - business-rest-routes
   expectation:
-    kind: string_input
+    kind: input_constraints
     surface: service
     operation: catalogSearchSchema
-    input: search
-    min_length: 2
-    max_length: 200
-    trim: true
-    length_unit: utf16_code_units
+    inputs:
+      search: {type: string, min_length: 2, max_length: 200, trim: true, length_unit: utf16_code_units}
   rationale: The three catalog REST query schemas share this bounded search input. The technical length bound follows JavaScript string length after trimming, including supplementary Unicode characters.
   acceptance:
     given: Course, section and teacher query schemas receive omitted, boundary, overlong, whitespace and supplementary-Unicode search strings.

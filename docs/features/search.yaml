@@ -34,8 +34,13 @@ requirements:
     - No old result or searching state is restored; ordinary default search behavior is preserved.
 - id: search.rest-query-bound
   category: validation
-  rule: REST global search accepts trimmed query strings of at most 200 characters, matching catalog list
-    search bounds.
+  expectation:
+    kind: input_constraints
+    surface: rest
+    operation: global_search
+    inputs:
+      query: {type: string, trim: true, max_length: 200}
+    invalid_status: 400
   acceptance:
     given: The production search route is reachable without credentials.
     when: Anonymous GET requests submit 200-character and 201-character queries.

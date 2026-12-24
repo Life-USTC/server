@@ -130,7 +130,12 @@ requirements:
     - The public section code below the title links to its course. The overview retains all four agenda headings. Section Information is available from its own tab and legacy anchors.
 - id: section.introduction-information-order
   category: presentation
-  rule: The agenda prioritizes exams when available, followed by the timeline, homework and class schedule. The information tab contains teachers, introductions and section facts.
+  requirement_refs: [ui.detail-two-column-stream-2]
+  expectation:
+    kind: ordered_items
+    surface: web
+    target: section_information_tab
+    items: [teachers, introductions, section_facts]
   acceptance:
     given: A section has official materials, classes, future and elapsed deadlines, and different total and actual contact hours.
     when: A visitor opens the introduction at desktop and mobile widths.
@@ -394,11 +399,12 @@ requirements:
 - id: section.catalog-id-list-bound
   category: validation
   expectation:
-    kind: collection_input
+    kind: input_constraints
     surface: all
     operation: section_list
-    inputs: [ids, jwIds]
-    max_items: 100
+    inputs:
+      ids: {type: array, max_items: 100}
+      jwIds: {type: array, max_items: 100}
   rationale: One ceiling for all transports keeps the generated IN list bounded; left unbounded, the MCP
     tool accepted roughly 8,000 identifiers inside its 64 KiB body.
 - id: section.exam-empty-scope
