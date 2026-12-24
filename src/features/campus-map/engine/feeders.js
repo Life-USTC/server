@@ -1,7 +1,22 @@
 import schedule from "./services.js";
-import { btn, esc, icon, labelOf } from "./ui.js";
+import { btn, esc, labelOf, url } from "./ui.js";
 
 const routes = Object.entries(schedule.feeders);
+export const feederOptions = routes.map(([name]) => name);
+export const feederTitle = (name) => schedule.feeders[name].title;
+
+function routeChoice(name, id) {
+  const route = schedule.feeders[name];
+  const subtitle = id === route.stops[0] ? route.hours : "本站时刻未公布";
+  return btn(
+    "feeder",
+    name,
+    "<b>" + esc(route.title) + "</b><span>" + esc(subtitle) + "</span>",
+    "board-choice",
+    "",
+    'data-boarding="' + esc(id) + '"',
+  );
+}
 export function feederLinks(id, places) {
   const returning = routes.find(([, r]) => r.drop === id);
   if (returning)
@@ -11,25 +26,13 @@ export function feederLinks(id, places) {
       "</p>" +
       btn("place", returning[1].stops[0], "查看校内上车点", "inline-action")
     );
-  return routes
-    .filter(([, r]) => r.stops.includes(id))
-    .map(([name, r]) => {
-      const back = r.stops.indexOf(id) >= r.stops.indexOf(r.transfer);
-      const dest = back ? labelOf(places.get(r.drop)) : name + "地铁站";
-      const hours =
-        id === r.stops[0] ? "<small>本站发车 " + esc(r.hours) + "</small>" : "";
-      return btn(
-        "feeder",
-        name,
-        "<b>" +
-          esc(name + "接驳线") +
-          "</b>" +
-          icon("ChevronRight", 14) +
-          (hours || "<small>往 " + esc(dest) + "</small>"),
-        "feeder-link",
-      );
-    })
+  const choices = routes
+    .filter(([, route]) => route.stops.includes(id))
+    .map(([name]) => routeChoice(name, id))
     .join("");
+  return choices
+    ? '<div class="inside-list destinations">' + choices + "</div>"
+    : "";
 }
 export function feederRoute(name, id, places) {
   const r = schedule.feeders[name];
@@ -61,35 +64,30 @@ export function feederRoute(name, id, places) {
 
   parts.push(row(end, labelOf(places.get(end)), "下车"));
   return (
-    '<div class="feeder-switch">' +
-    routes
-      .map(([key, line]) =>
-        btn(
-          "feeder",
-          key,
-          line.line + " · " + key,
-          "",
-          "切换至" + key,
-          'aria-pressed="' + (key === name) + '"',
-        ),
-      )
-      .join("") +
-    "</div>" +
+    '<div class="ride-summary"><b>始发站首末班</b><span>' +
+    esc(r.hours) +
+    "</span></div>" +
+    '<p class="description">中途各站及其余班次的时刻未公布。</p>' +
     (r.partial ? "<small>虚线为推定返程走向</small>" : "") +
     '<div class="inside-list feeder-stops">' +
     parts.join("") +
+    '</div><div class="ride-buttons">' +
+    url(r.source, "运营时间来源", "inline-action") +
+    url(
+      "/catalog/bus?" +
+        new URLSearchParams({ view: "routes", route: name, boarding: id }),
+      "校车查询",
+      "inline-action",
+    ) +
     "</div>"
   );
 }
 export function feederPanel(name) {
   const route = schedule.feeders[name];
   return route
-    ? btn(
-        "place",
-        route.transfer,
-        "返校接驳" + icon("ChevronRight", 14),
-        "feeder-link",
-      )
+    ? '<div class="inside-list destinations">' +
+        routeChoice(name, route.transfer) +
+        "</div>"
     : "";
 }
 export const feederHubs = new Set([

@@ -40,7 +40,7 @@ export function stopLocations(data, trip) {
       i,
       k,
       p,
-      label: info[4] || schedule.stops[sid],
+      label: f?.dropOnly ? info[0] : info[4] || schedule.stops[sid],
       time: trip.times[i],
       estimated: i === trip.route.length - 1 && trip.meta.estimated,
       ref: f?.boardingArea ? undefined : f?.id,

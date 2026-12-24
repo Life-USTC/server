@@ -31,6 +31,15 @@ requirements:
       Dates without a published window remain unpublished, including gaps and dates after the last term.
     - No administrator page or action imports, activates or deletes timetables. Public reads leave
       the archive unchanged. Saving a preference accepts only stop IDs in the published release.
+- id: bus.metro-feeders
+  category: presentation
+  rule: Include published metro feeder loops alongside intercampus shuttles in the departure picker and route directory.
+  acceptance:
+    given: A feeder has published terminal hours and an ordered stop list without individual trip times.
+    when: A rider opens the route from campus or a metro transfer.
+    then:
+    - Identify the boarding stop and display the first and last departures with their actual terminal.
+    - Keep the ordered stops and map links available. Never infer intermediate arrival times or departures.
 - id: bus.journey-links
   category: presentation
   rule: The public shuttle board supports /catalog/bus?from=<origin ID>&to=<destination ID> with an optional Shanghai service date. An explicit valid selection takes priority over the usual journey.

@@ -1,10 +1,21 @@
 <script lang="ts">
 import { onMount } from "svelte";
+import { mountMap } from "@/features/campus-map/engine/atlas-entry.js";
 import { pushState, replaceState } from "$app/navigation";
 import { page } from "$app/state";
 import "@/features/campus-map/engine/map.css";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import type { PageData } from "./$types";
+
+const preloadFiles = ["campuses", "district", "nearby"];
+const files = [
+  ...preloadFiles,
+  "rooms",
+  "style",
+  "sources",
+  "profiles",
+  "contained",
+];
 
 let { data }: { data: PageData } = $props();
 let failed = $state(false);
@@ -15,29 +26,16 @@ onMount(() => {
   const { signal } = controller;
   let destroy: (() => void) | undefined;
   async function start() {
-    const files = [
-      "campuses",
-      "rooms",
-      "style",
-      "sources",
-      "district",
-      "nearby",
-      "profiles",
-      "contained",
-    ];
     const lite = page.url.searchParams.get("mode") === "2d";
-    const [engine, entries] = await Promise.all([
-      import("@/features/campus-map/engine/atlas-entry.js"),
-      Promise.all(
-        files.map(async (key) => {
-          const res = await fetch(`/atlas/${key}.json`, { signal });
-          if (!res.ok) throw new Error(key);
-          return [key, await res.json()];
-        }),
-      ),
-    ]);
+    const entries = await Promise.all(
+      files.map(async (key) => {
+        const res = await fetch(`/atlas/${key}.json`, { signal });
+        if (!res.ok) throw new Error(key);
+        return [key, await res.json()];
+      }),
+    );
     if (signal.aborted) return;
-    destroy = engine.mountMap(
+    destroy = mountMap(
       {
         ...Object.fromEntries(entries),
         lite,
@@ -73,7 +71,12 @@ onMount(() => {
   };
 });
 </script>
-<svelte:head><title>{data.copy.nav.campusMap} · Life@USTC</title></svelte:head>
+<svelte:head>
+  <title>{data.copy.nav.campusMap} · Life@USTC</title>
+  {#each preloadFiles as file (file)}
+    <link rel="preload" href={`/atlas/${file}.json`} as="fetch" crossorigin="anonymous" />
+  {/each}
+</svelte:head>
 <div class="atlas-frame">
  {#if failed}
  <p role="alert">地图加载失败，<a href={page.url.href} data-sveltekit-reload>重新加载</a></p>

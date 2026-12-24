@@ -124,6 +124,7 @@ $effect.pre(() => {
       {busCopy}
       {schedule}
       initialSchedule={data.bus}
+      feederRoutes={data.feederRoutes}
       {serviceDate}
       {today}
       {now}
