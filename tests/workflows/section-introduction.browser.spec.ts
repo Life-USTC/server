@@ -4,7 +4,7 @@ import { Client } from "pg";
 
 test.use({ locale: "zh-CN" });
 
-test("section codes match course codes and deadlines follow the marker", async ({
+test("section codes match course codes and deadlines precede the marker", async ({
   page,
 }) => {
   await page.goto("/catalog/sections/9902001");
@@ -21,15 +21,14 @@ test("section codes match course codes and deadlines follow the marker", async (
     const time = when.getBoundingClientRect();
     const title = button.getBoundingClientRect();
     const date = heading.getBoundingClientRect();
+    const marker = bounds.x + parseFloat(getComputedStyle(row, "::after").left);
     return {
       grouped: date.bottom <= bounds.top,
-      markerFirst:
-        bounds.x + parseFloat(getComputedStyle(row, "::after").left) < time.x,
-      timeFirst:
-        time.right <= title.left && Math.abs(time.top - title.top) < 10,
+      markerBetween: time.right <= marker && marker < title.left,
+      aligned: Math.abs(time.top - title.top) < 10,
     };
   });
-  expect(layout).toEqual({ grouped: true, markerFirst: true, timeFirst: true });
+  expect(layout).toEqual({ grouped: true, markerBetween: true, aligned: true });
   await code.click();
   await expect(page.locator("p.font-mono").first()).toHaveCSS("color", color);
 });

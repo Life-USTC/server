@@ -10,7 +10,7 @@ import { formatShanghaiTime } from "@/lib/time/shanghai-format";
 import type { SectionCalendarEvent } from "./section-detail-calendar-events";
 import type { SectionHomework } from "./section-detail-controller-types";
 
-type AgendaItem = DayTimelineItem & {
+export type AgendaItem = DayTimelineItem & {
   date: string | null;
   sort: number;
 } & (
@@ -91,5 +91,11 @@ export function buildSectionAgenda(input: {
     }
     return a.sort - b.sort;
   });
-  return { historical, items, today };
+  const days = new Map<string | null, AgendaItem[]>();
+  for (const item of items) {
+    const day = days.get(item.date);
+    if (day) day.push(item);
+    else days.set(item.date, [item]);
+  }
+  return { days, today };
 }

@@ -49,54 +49,34 @@ const views = $derived.by(() => {
     id: "exams",
     icon: modelIcons.exam,
     label: labels.exams,
-    href: `${root}?panel=exams`,
     badge: data.section.examCount,
   };
-  return [
-    { id: "all", icon: FileIcon, label: labels.all, href: root },
+  const panels = [
+    { id: "all", icon: FileIcon, label: labels.all },
     ...(exams.badge ? [exams] : []),
-    {
-      id: "info",
-      icon: ChartIcon,
-      label: sectionCopy.basicInfo,
-      href: `${root}?panel=info`,
-    },
-    {
-      id: "schedule",
-      icon: modelIcons.calendar,
-      label: labels.schedule,
-      href: `${root}?panel=schedule`,
-    },
-    {
-      id: "homework",
-      icon: modelIcons.homework,
-      label: labels.homeworks,
-      href: `${root}?panel=homework`,
-    },
+    { id: "info", icon: ChartIcon, label: sectionCopy.basicInfo },
+    { id: "schedule", icon: modelIcons.calendar, label: labels.schedule },
+    { id: "homework", icon: modelIcons.homework, label: labels.homeworks },
     ...(exams.badge ? [] : [exams]),
-    {
-      id: "comments",
-      icon: MessagesIcon,
-      label: labels.comments,
-      href: `${root}?panel=comments`,
-    },
+    { id: "comments", icon: MessagesIcon, label: labels.comments },
   ];
+  return panels.map((item) => ({
+    ...item,
+    href: item.id === "all" ? root : `${root}?panel=${item.id}`,
+  }));
 });
-const selected = $derived(
-  views.find(
-    (item) =>
-      item.id ===
-      (page.url.searchParams.get("panel") ??
-        ([
-          "#teachers",
-          "#overview",
-          "#other-sections",
-          "#section-info",
-        ].includes(page.url.hash)
-          ? "info"
-          : "all")),
-  ) ?? views[0],
-);
+const selected = $derived.by(() => {
+  const infoAnchors = [
+    "#teachers",
+    "#overview",
+    "#other-sections",
+    "#section-info",
+  ];
+  const requested =
+    page.url.searchParams.get("panel") ??
+    (infoAnchors.includes(page.url.hash) ? "info" : "all");
+  return views.find((item) => item.id === requested) ?? views[0];
+});
 const panel = $derived(selected.id);
 const overview = $derived(panel === "all");
 
