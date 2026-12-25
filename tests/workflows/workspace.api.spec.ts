@@ -152,8 +152,7 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
         /<main\b[^>]*>([\s\S]*?)<\/main>/,
       )?.[1];
       expect(markup).toContain("Organizing unit");
-      expect(markup).toContain("Sponsor");
-      expect(markup).toContain("Host organizations");
+      expect(markup).toContain("Sponsor · Host organizations");
       expect(markup).toContain("Name unconfirmed (fixture-young-organizer-z)");
       const organizationLinks = Array.from(
         (markup ?? "").matchAll(
@@ -165,7 +164,6 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
         "fixture-young-unit",
         "fixture-young-organizer-a",
         "fixture-young-sponsor",
-        "fixture-young-organizer-a",
         "fixture-young-organizer-z",
       ]);
 
