@@ -9,7 +9,6 @@ import {
 import { selectNextBusDeparture } from "../lib/bus-next-departures";
 import { searchBusRoutesFromData } from "../lib/bus-route-search";
 import type {
-  BusCampusSummary,
   BusNextDeparture,
   BusNextDeparturesResult,
   BusResolvedDayType,
@@ -172,38 +171,35 @@ function resolveHubCampus(timetable: BusTimetableData) {
   );
 }
 
-/**
- * Departure board for a visitor with no campus preference: the busiest campus
- * and the soonest trip from it to each place it connects to. One timetable read
- * serves both halves.
- */
-export async function getNextDeparturesFromHubCampus(input: {
+/** One timetable snapshot serves every selected origin and its destinations. */
+export async function getHomeDepartures(input: {
   locale: AppLocale;
-  atTime?: string;
-  limit?: number;
-}): Promise<{
-  originCampus: BusCampusSummary;
-  departures: BusNextDeparture[];
-} | null> {
-  const now = input.atTime ? shanghaiDayjs(input.atTime) : shanghaiDayjs();
+  atTime: string;
+  limit: number;
+  origins: number[];
+}) {
   const data = await getStaticBusTimetableData({
     locale: input.locale,
-    serviceDate: now.format("YYYY-MM-DD"),
-    now: now.toISOString(),
+    serviceDate: shanghaiDayjs(input.atTime).format("YYYY-MM-DD"),
+    now: input.atTime,
   });
   if (!data) return null;
-
   const timetable: BusTimetableData = { ...data, preferences: null };
-  const originCampus = resolveHubCampus(timetable);
-  if (!originCampus) return null;
-
-  return {
+  const selected = input.origins.flatMap(
+    (id) => timetable.campuses.find((c) => c.id === id) ?? [],
+  );
+  if (!selected.length) {
+    const hub = resolveHubCampus(timetable);
+    if (!hub) return null;
+    selected.push(hub);
+  }
+  return selected.map((originCampus) => ({
+    originCampus,
     departures: nextDeparturesFromCampus(
       timetable,
       originCampus.id,
-      now.toISOString(),
-      input.limit ?? 3,
+      input.atTime,
+      input.limit,
     ),
-    originCampus,
-  };
+  }));
 }

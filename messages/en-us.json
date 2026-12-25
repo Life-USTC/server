@@ -1179,6 +1179,8 @@
     "leaves": "Departs",
     "arrives": "Arrives",
     "returnJourney": "Return trip",
+    "saveOrigin": "Save to Home on this device",
+    "removeOrigin": "Saved to Home · Remove campus",
     "saveJourney": "Set as default",
     "defaultJourney": "Default journey",
     "storageFailed": "Could not save these changes on this device.",
