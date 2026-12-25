@@ -135,3 +135,31 @@ discovery for anonymous and signed-in requests. Both runs use the local
 preview. The unfinished upload takes about five seconds and checks the
 Worker's read deadline. It does not establish whether an already-started
 mutation can be rolled back.
+
+## PostgreSQL query plans
+
+Run `bun --no-env-file scripts/check-query-plans.ts` with the restricted
+application `DATABASE_URL` to measure a test snapshot. Compare the same
+data before and after changes. The read-only check reports execution time
+and rejects missing limits, oversized pages and temporary writes.
+
+CI measures the same workload regardless of which Playwright case runs
+first. It clones the seeded shard before that case, adds 64 publications
+to the copy, then drops it. To reproduce with the local URLs above, run
+the following in Bash after seeding and before starting the preview.
+
+```bash
+(
+  set -e
+  plans=life_ustc_test_plans
+  createdb --maintenance-db="$FUNCTION_OWNER_DATABASE_URL" --template=life_ustc_test "$plans"
+  trap 'dropdb --maintenance-db="$FUNCTION_OWNER_DATABASE_URL" "$plans"' EXIT
+  psql "${FUNCTION_OWNER_DATABASE_URL%/*}/$plans" -Xq -v ON_ERROR_STOP=1 -f scripts/seed-query-plans.sql
+  DATABASE_URL="${DATABASE_URL%/*}/$plans" SQL_MAX_BLOCKS=512 \
+    bun --no-env-file scripts/check-query-plans.ts --full-pages
+)
+```
+
+Both publication queries must fill their pages within 512 shared block
+accesses each. The embedding query must return exactly the worker batch
+size. The semester read retains its tighter 128-block ceiling.

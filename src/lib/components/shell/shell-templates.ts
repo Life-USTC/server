@@ -1,5 +1,6 @@
 /** Route-owned presentation capabilities. Authentication and data access stay in loaders. */
 export type ShellTemplate =
+  | "campus-map"
   | "standard"
   | "academic-detail"
   | "poster-detail"
@@ -13,6 +14,7 @@ type Presentation = {
   edgeToEdge: boolean;
 };
 const templates: Record<ShellTemplate, Presentation> = {
+  "campus-map": { focused: false, detailScroll: true, edgeToEdge: true },
   standard: {
     focused: false,
     detailScroll: false,

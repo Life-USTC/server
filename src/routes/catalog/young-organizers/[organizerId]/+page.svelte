@@ -27,6 +27,8 @@ const events = $derived({ ...data.events, data: feed.items });
 
 {#if data.organizer}
   <YoungOrganizerDetailPage
+    profile={data.profile}
+    publicationTitle={data.publicationTitle}
     categories={data.categories}
     tableFilters={data.tableFilters}
     copy={data.copy}

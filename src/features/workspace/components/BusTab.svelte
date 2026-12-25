@@ -1,629 +1,555 @@
 <script lang="ts">
-import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
-import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
+import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
 import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
-import RouteIcon from "@lucide/svelte/icons/route";
 import StarIcon from "@lucide/svelte/icons/star";
-import { onMount, tick } from "svelte";
-import { latestRead } from "#lib/browser/latest-read.svelte.js";
+import TrainFrontIcon from "@lucide/svelte/icons/train-front";
+import { tick } from "svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
-import TableColumnHeader from "#lib/components/TableColumnHeader.svelte";
-import TableFieldFilter from "#lib/components/TableFieldFilter.svelte";
-import TableFilterFields from "#lib/components/TableFilterFields.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
-import * as Popover from "#lib/components/ui/popover/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
-import { Spinner } from "#lib/components/ui/spinner/index.js";
-import * as Tabs from "#lib/components/ui/tabs/index.js";
-import {
-  buildApplicableBusRoutes,
-  getDefaultBusSelection,
-  resolveClientBusDayType,
-} from "@/features/bus/lib/bus-client";
 import { busJourney } from "@/features/bus/lib/bus-client-selection";
-import {
-  busJourneyHref,
-  readBusJourney,
-} from "@/features/bus/lib/bus-journey-url";
-import {
-  busStopFilterFields,
-  filterBusTableRoutes,
-} from "@/features/bus/lib/bus-table-filters";
+import { readBusJourney } from "@/features/bus/lib/bus-journey-url";
 import type { BusUserPreferenceSummary } from "@/features/bus/lib/bus-types";
-import {
-  busServiceLabel,
-  hasEstimatedBusTimes,
-  nextBusTripHighlightKey,
-} from "@/features/workspace/lib/bus";
-import { createBusPreferenceSave } from "@/features/workspace/lib/bus-preferences.svelte";
-import type {
-  BusSelection,
-  WorkspaceBusCopy,
-  WorkspaceBusData,
-} from "@/features/workspace/lib/bus-tab-types";
+import PlaceThumbnail from "@/features/campus-map/PlaceThumbnail.svelte";
+import type { FeederRoute } from "@/features/campus-map/server/feeder-routes";
+import type { ShuttleThumbnails } from "@/features/campus-map/server/shuttle-thumbnails";
 import {
   getLocalStorageItem,
   removeLocalStorageItem,
   setLocalStorageItem,
 } from "@/lib/browser/local-storage";
-import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
-import { replaceState } from "$app/navigation";
+import { formatMessage } from "@/shared/lib/format-message";
+import { goto } from "$app/navigation";
 import { page } from "$app/state";
+import {
+  busBoardingName,
+  busBoardingPoint,
+  busRoutePath,
+  busStopTimeLabel,
+  busTrips,
+  compareBusTrips,
+  findBusDeparture,
+} from "../lib/bus";
+import { createBusPreferenceSave } from "../lib/bus-preferences.svelte";
+import type { WorkspaceBusCopy, WorkspaceBusData } from "../lib/bus-tab-types";
 import BusCampusPicker from "./BusCampusPicker.svelte";
-import BusServiceSources from "./BusServiceSources.svelte";
-import BusTabNextDepartures from "./BusTabNextDepartures.svelte";
-import BusTabSettings from "./BusTabSettings.svelte";
-import BusTabTimetable from "./BusTabTimetable.svelte";
-import BusTabTimetableNotice from "./BusTabTimetableNotice.svelte";
+import BusFeederRoute from "./BusFeederRoute.svelte";
+import BusJourneyDetails from "./BusJourneyDetails.svelte";
+import BusRouteLink from "./BusRouteLink.svelte";
+import BusRouteTimetable from "./BusRouteTimetable.svelte";
 
-const RECENT_BUS_ROUTE_KEY = "life-ustc:recent-bus-route:v1";
-const formId = "bus-table-filters";
-const scrollClearance =
-  "scroll-mb-[calc(4.25rem+env(safe-area-inset-bottom))] max-[20rem]:scroll-mb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:scroll-mb-3";
-
-let {
-  bus,
-  busCopy,
-  savedPreference,
-  viewer,
-}: {
-  bus: WorkspaceBusData | null;
+interface Props {
+  schedule: WorkspaceBusData | null | undefined;
+  initialSchedule: WorkspaceBusData | null;
+  feederRoutes: FeederRoute[];
+  serviceDate: string;
+  today: string;
+  now: Date;
+  translated: boolean;
+  thumbnails: ShuttleThumbnails;
   busCopy: WorkspaceBusCopy;
   savedPreference: BusUserPreferenceSummary | null | undefined;
   viewer: string | null | undefined;
-} = $props();
+  onRetry: () => void;
+}
 
-let loadAttempt = $state(0);
-const fallback = latestRead(
-  () => (bus ? null : { loadAttempt }),
-  async (_, signal) => {
-    const response = await fetch(
-      `/api/catalog/bus/calendar?serviceDate=${shanghaiDayjs().format("YYYY-MM-DD")}`,
-      {
-        credentials: "same-origin",
-        signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
-      },
-    );
-    if (!response.ok) throw new Error("Could not load the timetable");
-    return (await response.json()) as WorkspaceBusData;
-  },
-);
-const baseBus = $derived(bus ?? fallback.value);
-let now = $state.raw<Date>();
+let {
+  schedule,
+  initialSchedule,
+  feederRoutes,
+  serviceDate,
+  today,
+  now,
+  translated,
+  thumbnails,
+  busCopy,
+  savedPreference,
+  viewer,
+  onRetry,
+}: Props = $props();
+
+const destinationRow =
+  "grid h-auto grid-cols-[minmax(0,1fr)_3.25rem_3.5rem_.875rem] items-center gap-1.5 tabular-nums [&>span:not(:first-child)]:text-end @max-[15rem]/bus:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_.875rem] @max-[15rem]/bus:[&>:first-child]:col-span-3 @max-[15rem]/bus:[&>span:not(:first-child)]:text-start @min-[736px]/bus:grid-cols-[minmax(0,1fr)_3.625rem_4rem_.875rem] @min-[736px]/bus:gap-2";
+const recentKey = "life-ustc:recent-bus-route:v1";
 let recent = $state.raw<BusUserPreferenceSummary>();
 let storageFailed = $state(false);
-const busPlannerReady = $derived(Boolean(now));
+const preference = createBusPreferenceSave(
+  () => (savedPreference && viewer ? viewer : undefined),
+  () => busCopy.preferences.saved,
+);
+const preferred = $derived(preference.saved ?? savedPreference ?? recent);
+const canSave = $derived(viewer === null || Boolean(viewer && savedPreference));
 
-function recentRoute(): BusUserPreferenceSummary | undefined {
+$effect(() => {
+  if (viewer !== null) return;
   try {
-    const stored = JSON.parse(
-      getLocalStorageItem(RECENT_BUS_ROUTE_KEY) ?? "null",
-    );
+    const value = JSON.parse(getLocalStorageItem(recentKey) ?? "null");
     if (
-      Number.isInteger(stored?.startCampusId) &&
-      Number.isInteger(stored?.endCampusId)
+      Number.isSafeInteger(value?.startCampusId) &&
+      Number.isSafeInteger(value?.endCampusId)
     ) {
-      return {
-        preferredOriginCampusId: stored.startCampusId,
-        preferredDestinationCampusId: stored.endCampusId,
+      recent = {
+        preferredOriginCampusId: value.startCampusId,
+        preferredDestinationCampusId: value.endCampusId,
         showDepartedTrips: false,
       };
     }
   } catch {
-    removeLocalStorageItem(RECENT_BUS_ROUTE_KEY);
+    removeLocalStorageItem(recentKey);
   }
-}
-
-onMount(() => {
-  now = new Date();
-
-  const timer = window.setInterval(() => {
-    now = new Date();
-  }, 60_000);
-  return () => window.clearInterval(timer);
 });
 
-$effect(() => {
-  if (viewer === null) recent = recentRoute();
-});
-
-let view = $state("upcoming");
-const timetableOpen = $derived(view === "timetable");
-let plannerControlsOpen = $state(false);
-let tableDraft = $state.raw<Record<string, string>>({});
-let tableFilters = $state.raw<Record<string, string>>({});
-let applied = $state.raw<BusSelection>();
-let draft = $state.raw<BusSelection>();
-const referenceTime = $derived(now ?? new Date(baseBus?.fetchedAt ?? 0));
-const today = $derived(shanghaiDayjs(referenceTime).format("YYYY-MM-DD"));
-let pickedDate = $state<string>();
-const serviceDate = $derived(timetableOpen ? (pickedDate ?? today) : today);
-const currentSchedule = $derived(serviceDate === today);
-const dayType = $derived(
-  resolveClientBusDayType(shanghaiDayjs(serviceDate).toDate()),
+const params = $derived((page.shallow?.url ?? page.url).searchParams);
+function idParam(value: string | null) {
+  if (!value || !/^[1-9]\d*$/.test(value)) return null;
+  const id = Number(value);
+  return Number.isSafeInteger(id) ? id : null;
+}
+const pair = $derived(readBusJourney(params));
+const directory = $derived(params.get("view") === "routes");
+const picker = $derived(params.get("view") === "origins");
+const routeId = $derived(idParam(params.get("route")));
+const selectedFeeder = $derived(
+  feederRoutes.find(({ id }) => id === params.get("route")),
 );
-// Date changes can replace a single line or add a special trip without a
-// version change. Never display the previous date while the read is in flight.
-let versionAttempt = $state(0);
-async function readCalendar(
-  { serviceDate }: { serviceDate: string },
-  signal: AbortSignal,
-) {
-  const query = new URLSearchParams({ serviceDate });
-  const response = await fetch(`/api/catalog/bus/calendar?${query}`, {
-    credentials: "omit",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
-  });
-  if (!response.ok) throw new Error("Could not load the dated timetable");
-  return (await response.json()) as WorkspaceBusData;
+const boarding = $derived(params.get("boarding"));
+const selectedTrip = $derived(idParam(params.get("trip")));
+const data = $derived(schedule ?? initialSchedule);
+function knownJourney(from?: number | null, to?: number | null) {
+  return (
+    (data && busJourney(data, from, to, "release")) ||
+    (initialSchedule && busJourney(initialSchedule, from, to, "release"))
+  );
 }
 
-// A preview can stay open over midnight. Keep the live map and new defaults
-// anchored to today's operating routes even while viewing a different date.
-const initialDate = $derived(baseBus?.service?.date);
-const live = latestRead(
-  () =>
-    baseBus && initialDate !== today
-      ? { serviceDate: today, versionAttempt }
-      : null,
-  readCalendar,
-);
-const todayBus = $derived(initialDate === today ? baseBus : live.value);
-const dated = latestRead(
-  () =>
-    baseBus && !currentSchedule && initialDate !== serviceDate
-      ? { serviceDate, versionAttempt }
-      : null,
-  readCalendar,
-);
-const schedule = $derived(
-  currentSchedule
-    ? todayBus
-    : initialDate === serviceDate
-      ? baseBus
-      : dated.value,
-);
-const unavailable = $derived(schedule?.service?.status === "unpublished");
-const scheduleLabel = $derived(
-  schedule ? busServiceLabel(busCopy, schedule.service, dayType) : "",
-);
-const timetableTitle = $derived(
-  scheduleLabel ? `${serviceDate} · ${scheduleLabel}` : serviceDate,
-);
-const loadedBus = $derived(schedule ?? baseBus);
-function selectDate(date: string) {
-  plannerControlsOpen = false;
-  if (date !== serviceDate) {
-    // Route identifiers and stops can change between two dates in one release.
-    tableDraft = {};
-    tableFilters = {};
-  }
-  pickedDate = date === today ? undefined : date;
-}
-function shiftDate(days: number) {
-  selectDate(shanghaiDayjs(serviceDate).add(days, "day").format("YYYY-MM-DD"));
-}
-
-const params = $derived(readBusJourney(page.url.searchParams));
-const linked = $derived(
-  baseBus && params
-    ? busJourney(baseBus, params.from, params.to, "release")
-    : null,
-);
-const selection = $derived.by((): BusSelection => {
-  if (applied) return applied;
-  const preference = savedPreference ?? recent;
-  return {
-    ...(linked ??
-      (baseBus
-        ? getDefaultBusSelection(baseBus, preference ?? null)
-        : { startCampusId: null, endCampusId: null })),
-    showDepartedTrips: preference?.showDepartedTrips ?? false,
-  };
-});
-const plannerDraft = $derived(draft ?? selection);
-const originCampusId = $derived(selection.startCampusId);
-const destinationCampusId = $derived(selection.endCampusId);
-const knownJourney = $derived(
-  Boolean(
-    baseBus &&
-      busJourney(baseBus, originCampusId, destinationCampusId, "release"),
+const linked = $derived(pair && knownJourney(pair.from, pair.to));
+const usual = $derived(
+  knownJourney(
+    preferred?.preferredOriginCampusId,
+    preferred?.preferredDestinationCampusId,
   ),
 );
-const canUseCurrentJourney = $derived.by(() => {
-  if (!todayBus) return false;
-  const active = new Set(todayBus.trips.map((trip) => trip.routeId));
-  return Boolean(
-    busJourney(
-      {
-        campuses: todayBus.campuses,
-        routes: todayBus.routes.filter((route) => active.has(route.id)),
-      },
-      originCampusId,
-      destinationCampusId,
-    ),
+const pickedOrigin = $derived(idParam(params.get("from")));
+const validOrigin = $derived(
+  data?.campuses.some(({ id }) => id === pickedOrigin) ||
+    initialSchedule?.campuses.some(({ id }) => id === pickedOrigin),
+);
+const selection = $derived.by(() => {
+  if (directory || picker) return null;
+  if (linked) return linked;
+  if (usual && params.has("to")) return usual;
+  return validOrigin
+    ? { startCampusId: pickedOrigin, endCampusId: null }
+    : usual;
+});
+const originId = $derived(selection?.startCampusId ?? null);
+const destinationId = $derived(selection?.endCampusId ?? null);
+const originFeeders = $derived(
+  feederRoutes.filter(
+    ({ origins }) => originId !== null && origins.includes(originId),
+  ),
+);
+const origin = $derived(
+  data?.campuses.find(({ id }) => id === originId) ??
+    initialSchedule?.campuses.find(({ id }) => id === originId),
+);
+const destination = $derived(
+  data?.campuses.find(({ id }) => id === destinationId) ??
+    initialSchedule?.campuses.find(({ id }) => id === destinationId),
+);
+const live = $derived(serviceDate === today);
+const activeRoutes = $derived.by(() => {
+  const ids = new Set(schedule?.trips.map(({ routeId }) => routeId));
+  return (
+    schedule?.routes.filter(
+      ({ id, stops }) => ids.has(id) && stops.length > 1,
+    ) ?? []
   );
 });
-const routes = $derived(
-  schedule
-    ? buildApplicableBusRoutes({
-        data: schedule,
-        dayType,
-        originCampusId,
-        destinationCampusId,
-        showDepartedTrips: selection.showDepartedTrips,
-        now: currentSchedule ? referenceTime : null,
-      })
+const origins = $derived.by(() => {
+  const ids = new Set(
+    activeRoutes.flatMap(({ stops }) =>
+      stops.slice(0, -1).map(({ campus }) => campus.id),
+    ),
+  );
+  return schedule?.campuses.filter(({ id }) => ids.has(id)) ?? [];
+});
+const originRoutes = $derived(
+  activeRoutes.filter(({ stops }) =>
+    stops.slice(0, -1).some(({ campus }) => campus.id === originId),
+  ),
+);
+const destinations = $derived.by(() => {
+  if (!origin || !schedule) return [];
+  const ids = new Set(
+    originRoutes.flatMap(({ stops }) =>
+      stops
+        .slice(stops.findIndex(({ campus }) => campus.id === origin.id) + 1)
+        .map(({ campus }) => campus.id),
+    ),
+  );
+  return schedule.campuses
+    .filter(({ id }) => ids.has(id))
+    .map((campus) => {
+      const routes = busTrips(
+        schedule,
+        originRoutes,
+        origin.id,
+        campus.id,
+        live ? now : null,
+      );
+      const trips = routes
+        .flatMap(({ allTrips }) => allTrips)
+        .sort(compareBusTrips);
+      return { campus, routes, trips, next: findBusDeparture(trips, live) };
+    })
+    .sort((a, b) => compareBusTrips(a.next, b.next));
+});
+const current = $derived(
+  destinations.find(({ campus }) => campus.id === destinationId),
+);
+const desktopDefault = $derived(
+  destinationId === null ? destinations[0] : undefined,
+);
+const journeyPanels = $derived.by(() => {
+  const item = current ?? desktopDefault;
+  return origin && item ? [{ ...item, start: origin }] : [];
+});
+const fullRoute = $derived(activeRoutes.find(({ id }) => id === routeId));
+const timetable = $derived.by(() => {
+  if (!schedule || !fullRoute) return undefined;
+  const boarding =
+    fullRoute.stops.slice(0, -1).find(({ campus }) => campus.id === originId) ??
+    fullRoute.stops[0];
+  return busTrips(
+    schedule,
+    [fullRoute],
+    boarding.campus.id,
+    null,
+    live ? now : null,
+  )[0];
+});
+const originTrips = $derived(
+  schedule && origin
+    ? busTrips(
+        schedule,
+        originRoutes,
+        origin.id,
+        null,
+        live ? now : null,
+      ).flatMap(({ allTrips }) => allTrips)
     : [],
 );
-const appliedRouteIds = $derived(routes.map((r) => r.route.id));
-const suspended = $derived(
-  schedule?.service?.status === "suspended" ||
-    (appliedRouteIds.length > 0 &&
-      appliedRouteIds.every((id) =>
-        schedule?.service?.tables.some(
-          (table) => table.pattern === "off" && table.routeIds.includes(id),
-        ),
-      )),
+const originPreview = $derived(
+  originTrips[0] && origin
+    ? busBoardingPoint(
+        thumbnails,
+        originTrips[0].route,
+        origin.id,
+        originTrips[0].trip.serviceInfo?.sourceUrl,
+      )
+    : null,
 );
-const busApplicableRoutes = $derived(
-  filterBusTableRoutes(
-    routes,
-    tableFilters,
-    currentSchedule ? "upcomingTrips" : "allTrips",
+const originPoints = $derived([
+  ...new Set(
+    originTrips.map((trip) => busBoardingName(thumbnails, trip, translated)),
   ),
-);
-const busNextTripHighlightKey = $derived(
-  nextBusTripHighlightKey(busApplicableRoutes),
-);
-const busShowsEstimatedHint = $derived(
-  hasEstimatedBusTimes(busApplicableRoutes),
-);
-const routeOptions = $derived(
-  loadedBus?.routes.map((route) => ({
-    value: String(route.id),
-    label: route.descriptionPrimary,
-  })) ?? [],
-);
-const stopFields = $derived(
-  loadedBus?.campuses.flatMap((campus) =>
-    busStopFilterFields(campus.id, campus.namePrimary, busCopy),
-  ) ?? [],
-);
+]);
 
-const preferences = createBusPreferenceSave(
-  () => (savedPreference && viewer ? viewer : undefined),
-  () => busCopy.preferences.saved,
+let board = $state<HTMLDivElement>();
+let previousView: string | undefined;
+const viewKey = $derived(
+  [
+    directory,
+    picker,
+    routeId,
+    selectedFeeder?.id,
+    originId,
+    destinationId,
+  ].join(":"),
 );
-
-const preferred = $derived(preferences.saved ?? savedPreference ?? recent);
-const usual = $derived(
-  loadedBus &&
-    busJourney(
-      loadedBus,
-      preferred?.preferredOriginCampusId,
-      preferred?.preferredDestinationCampusId,
-    ),
-);
-const canReverse = $derived(
-  Boolean(
-    schedule && busJourney(schedule, destinationCampusId, originCampusId),
-  ),
-);
-const canSave = $derived(viewer === null || Boolean(viewer && savedPreference));
-
-function beginEdit() {
-  // A delayed preferences read must not replace a journey the user has started editing.
-  applied ??= selection;
-}
-
-function updateFilters(patch: Record<string, string>) {
-  beginEdit();
-  tableDraft = { ...tableDraft, ...patch };
-}
-
-function updatePlanner(next: BusSelection) {
-  beginEdit();
-  draft = next;
-}
-
-let applyButton = $state<HTMLButtonElement | null>(null);
-let defaultButton = $state<HTMLButtonElement | null>(null);
-function retrySave() {
-  (applyButton ?? defaultButton)?.focus({ preventScroll: true });
-  void preferences.retry();
-}
-
-function showSaveError(element: HTMLElement) {
-  const active = document.activeElement;
-  if (active !== applyButton && active !== defaultButton) return;
-  element.focus({ preventScroll: true });
-  // The separate departure request can finish after the save fails and
-  // push Retry below the navigation. Respect focus moving elsewhere.
-  const observer = new ResizeObserver(() => {
-    if (element.matches(":focus-within"))
-      element.scrollIntoView({ block: "nearest" });
+$effect(() => {
+  const view = viewKey;
+  const root = board;
+  const isUpdate = previousView !== undefined && previousView !== view;
+  previousView = view;
+  if (!isUpdate || !root) return;
+  void tick().then(() => {
+    const target = root.querySelector<HTMLElement>(
+      routeId || selectedFeeder
+        ? '[data-bus-focus="route"]'
+        : directory
+          ? '[data-bus-focus="directory"]'
+          : !originId || picker
+            ? "[data-bus-origin]"
+            : destinationId
+              ? '[data-bus-focus="journey"]'
+              : "[data-bus-origin-switch]",
+    );
+    target?.focus({ preventScroll: true });
+    if (target) target.scrollIntoView({ block: "nearest" });
   });
-  observer.observe(element);
+});
 
-  return () => observer.disconnect();
-}
+type Target = {
+  from?: number | null;
+  to?: number | null;
+  view?: "origins" | "routes";
+  route?: number | string;
+  boarding?: string;
+  trip?: number;
+};
 
-function revealPlannerControl(event: FocusEvent) {
-  const control = event.target;
-  if (!(control instanceof HTMLElement) || !control.matches(":focus-visible"))
-    return;
-
-  revealControl(control);
-}
-
-function revealControl(control: HTMLElement) {
-  const nav = document.querySelector("[data-mobile-primary-navigation]");
-  const header = document.querySelector("[data-shell-topbar]");
-  // Closing the picker can briefly shift the sticky header offscreen.
-  const top = (header?.getBoundingClientRect().height ?? 0) + 4;
-  const bottom = (nav?.getBoundingClientRect().top || window.innerHeight) - 4;
-  const bounds = control.getBoundingClientRect();
-  if (bounds.top < top || bounds.bottom > bottom) {
-    window.scrollBy(0, (bounds.top + bounds.bottom - top - bottom) / 2);
+function open(target: Target) {
+  const url = new URL((page.shallow?.url ?? page.url).href);
+  for (const key of ["from", "to", "view", "route", "trip", "boarding"]) {
+    url.searchParams.delete(key);
+  }
+  for (const [key, value] of Object.entries(target)) {
+    if (value != null) url.searchParams.set(key, String(value));
+  }
+  storageFailed = false;
+  if (url.href !== (page.shallow?.url ?? page.url).href) {
+    void goto(url, { shallow: true, state: page.state, reset: false });
   }
 }
 
-function revealPlanner(panel: HTMLElement) {
-  const form = panel.closest("form");
-  form?.scrollIntoView({ block: "nearest" });
-  return () => {
-    // On a short screen, Escape may return focus above the viewport.
-    void tick().then(() => {
-      const active = document.activeElement;
-      if (active instanceof HTMLElement && form?.contains(active))
-        revealControl(active);
+function openRoute(id: number, trip?: number, to = destinationId) {
+  open(
+    directory
+      ? { view: "routes", route: id, trip }
+      : { from: originId, to, route: id, trip },
+  );
+}
+
+function openFeeder(route: FeederRoute, boarding?: string) {
+  open(
+    directory
+      ? { view: "routes", route: route.id, boarding }
+      : boarding === route.transfer
+        ? { view: "origins", route: route.id, boarding }
+        : { from: originId, to: destinationId, route: route.id, boarding },
+  );
+}
+
+function saveJourney(from: number, to: number) {
+  if (savedPreference && viewer) {
+    preference.save({
+      preferredOriginCampusId: from,
+      preferredDestinationCampusId: to,
+      showDepartedTrips:
+        preference.pending?.showDepartedTrips ??
+        preferred?.showDepartedTrips ??
+        false,
     });
-  };
-}
-
-function setJourneyUrl(from: number | null, to: number | null) {
-  const url = new URL(location.href);
-  if (
-    baseBus &&
-    from !== null &&
-    to !== null &&
-    busJourney(baseBus, from, to, "release")
-  ) {
-    url.searchParams.set("from", String(from));
-    url.searchParams.set("to", String(to));
-  } else {
-    url.searchParams.delete("from");
-    url.searchParams.delete("to");
+  } else if (viewer === null) {
+    const value = JSON.stringify({ startCampusId: from, endCampusId: to });
+    setLocalStorageItem(recentKey, value);
+    storageFailed = getLocalStorageItem(recentKey) !== value;
+    if (!storageFailed) {
+      recent = {
+        preferredOriginCampusId: from,
+        preferredDestinationCampusId: to,
+        showDepartedTrips: false,
+      };
+    }
   }
-  replaceState(url, page.state);
-}
-
-// Looking up a different direction must not save a preference or submit draft filters.
-function previewJourney(startCampusId: number, endCampusId: number) {
-  applied = { ...selection, startCampusId, endCampusId };
-  // Filters for the previous direction could hide the return trip.
-  draft = undefined;
-  tableDraft = {};
-  tableFilters = {};
-  plannerControlsOpen = false;
-  setJourneyUrl(startCampusId, endCampusId);
-}
-
-function applyFilters(event: SubmitEvent) {
-  event.preventDefault();
-  if (!busPlannerReady) return;
-  const next = plannerDraft;
-  const departedChanged =
-    next.showDepartedTrips !== selection.showDepartedTrips;
-  applied = next;
-  draft = undefined;
-  tableFilters = tableDraft;
-  plannerControlsOpen = false;
-  if (departedChanged && savedPreference) {
-    preferences.save({
-      ...(preferences.pending ?? preferences.saved ?? savedPreference),
-      showDepartedTrips: next.showDepartedTrips,
-    });
-  }
-}
-
-function saveJourney() {
-  if (!canUseCurrentJourney) return;
-  const { startCampusId, endCampusId, showDepartedTrips } = selection;
-  if (savedPreference) {
-    preferences.save({
-      preferredOriginCampusId: startCampusId,
-      preferredDestinationCampusId: endCampusId,
-      showDepartedTrips,
-    });
-  } else if (viewer === null && startCampusId != null && endCampusId != null) {
-    const value = JSON.stringify({ startCampusId, endCampusId });
-    setLocalStorageItem(RECENT_BUS_ROUTE_KEY, value);
-    storageFailed = getLocalStorageItem(RECENT_BUS_ROUTE_KEY) !== value;
-    if (storageFailed) return;
-    recent = {
-      preferredOriginCampusId: startCampusId,
-      preferredDestinationCampusId: endCampusId,
-      showDepartedTrips: false,
-    };
-  }
-}
-
-function clearFilters() {
-  beginEdit();
-  plannerControlsOpen = false;
-  tableDraft = {};
-  draft = undefined;
 }
 </script>
 
-<div class="grid min-w-0 gap-3">
-  {#if loadedBus}
-    {#if originCampusId === null || destinationCampusId === null}
-      <EmptyState title={busCopy.empty} />
+{#snippet saveButton(from: number, to: number)}
+  {#if canSave}
+    {@const saved = preferred?.preferredOriginCampusId === from && preferred?.preferredDestinationCampusId === to}
+    {@const label = saved ? busCopy.defaultJourney : busCopy.saveJourney}
+    <Button variant="ghost" size="icon" class="size-11 shrink-0" data-bus-save aria-label={label}
+      title={label} aria-pressed={saved} disabled={saved || preference.status === "session-changed"} onclick={() => saveJourney(from, to)}>
+      <StarIcon class={saved ? "fill-current text-primary-text" : ""} />
+    </Button>
+  {/if}
+{/snippet}
+
+{#snippet routePanel(item: NonNullable<typeof timetable>, label: string, onBack: () => void)}
+  {#key `${serviceDate}:${item.route.id}:${selectedTrip}`}
+    <BusRouteTimetable {item} {selectedTrip} {live} includeDeparted={preferred?.showDepartedTrips ?? false}
+      backLabel={label} {busCopy} {thumbnails} {translated} {onBack} />
+  {/key}
+{/snippet}
+
+{#snippet feederLink(route: FeederRoute)}
+  <Button variant="ghost" size="block" class="h-auto min-h-11 min-w-0 justify-between gap-2 rounded-lg bg-muted/60 px-3 py-2 text-left font-normal whitespace-normal hover:bg-primary/10"
+    data-bus-route={route.id} onclick={() => openFeeder(route)}>
+    <span class="wrap-anywhere">{translated ? route.titleEn : route.title}</span>
+    <span class="shrink-0 text-xs text-muted-foreground">{route.hours}</span>
+    <ChevronRightIcon class="shrink-0 text-primary-text" />
+  </Button>
+{/snippet}
+
+<div bind:this={board} class="@container/bus grid min-w-0 gap-3">
+  {#if storageFailed}<p role="status" class="text-sm text-destructive-text">{busCopy.storageFailed}</p>{/if}
+  {#if preference.status === "saving"}
+    <p role="status" class="text-sm text-muted-foreground">{busCopy.preferences.saving}</p>
+  {:else if preference.status === "failed" || preference.status === "session-changed"}
+    <Alert.Root variant="destructive" class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      {#if preference.status === "session-changed"}
+        <Alert.Description>{busCopy.preferences.sessionChanged}</Alert.Description>
+        <Button variant="outline" onclick={() => window.location.reload()}>{busCopy.retry}</Button>
+      {:else}
+        <Alert.Description>{busCopy.preferences.saveFailed}</Alert.Description>
+        <Button variant="outline" onclick={() => void preference.retry()}>{busCopy.preferences.retry}</Button>
+      {/if}
+    </Alert.Root>
+  {/if}
+  {#if selectedFeeder}
+    <BusFeederRoute route={selectedFeeder} {boarding} {translated}
+      backLabel={directory ? busCopy.board.allRoutesBack : picker ? busCopy.board.chooseOrigin : origin ? formatMessage(busCopy.board.backToOrigin, { origin: origin.namePrimary }) : busCopy.board.chooseOrigin}
+      onBack={() => open(directory ? { view: "routes" } : picker ? { view: "origins" } : { from: originId, to: destinationId })} />
+  {:else if directory}
+    {#if timetable}
+      {#each [timetable] as item (item.route.id)}
+        {@render routePanel(item, busCopy.board.allRoutesBack, () => open({ view: "routes" }))}
+      {/each}
     {:else}
-      {#key viewer}
-        <BusCampusPicker bus={loadedBus} fallbackCampuses={baseBus?.campuses} copy={busCopy} origin={originCampusId} destination={destinationCampusId} {viewer} choose={previewJourney} {canReverse} {usual} />
-      {/key}
-      <Tabs.Root bind:value={view} class="min-w-0 gap-4">
-        <div class="flex flex-wrap items-center justify-between gap-x-1 gap-y-1">
-          <Tabs.List aria-label={busCopy.workspaceTitle} class="max-w-full group-data-horizontal/tabs:h-auto">
-            <Tabs.Trigger value="upcoming" class="min-h-11 flex-auto whitespace-normal px-1.5 max-[19rem]:px-0.5 sm:px-4">{busCopy.upcomingView}</Tabs.Trigger>
-            <Tabs.Trigger value="timetable" class="min-h-11 flex-auto whitespace-normal px-1.5 max-[19rem]:px-0.5 sm:px-4">{busCopy.fullTimetable}</Tabs.Trigger>
-          </Tabs.List>
-          <div class="ml-auto flex flex-wrap items-center sm:gap-x-1">
-            {#if canSave}
-              {@const isDefault = usual && usual.startCampusId === originCampusId && usual.endCampusId === destinationCampusId}
-              {#if routes.length && canUseCurrentJourney}
-                {@const starLabel = isDefault ? busCopy.defaultJourney : busCopy.saveJourney}
-                <Button class="size-11" size="icon" variant="ghost" bind:ref={defaultButton}
-                  disabled={Boolean(isDefault)} aria-label={starLabel} title={starLabel} onclick={saveJourney}>
-                  <StarIcon class={isDefault ? "fill-current text-primary-text" : ""} />
-                </Button>
-              {/if}
-            {/if}
-            <Button icon={RouteIcon} href={canUseCurrentJourney ? busJourneyHref(originCampusId, destinationCampusId, true) : "/catalog/bus/map"} class="min-h-11 min-w-11 px-1 md:min-h-11 md:px-2" variant="ghost" title={busCopy.transitMap}>
-              <span class="max-[23rem]:sr-only">{busCopy.transitMap}</span>
-            </Button>
-          </div>
+      <section aria-labelledby="bus-directory-title" data-bus-route-directory>
+        <div class="flex flex-wrap items-center justify-between gap-x-2">
+          <h2 id="bus-directory-title" tabindex="-1" data-bus-focus="directory" class="text-base font-semibold">{busCopy.board.allRoutes}</h2>
+          <Button variant="ghost" class="min-h-11 min-w-0 max-w-full px-2 whitespace-normal text-primary-text" onclick={() => open({ view: "origins" })}>{busCopy.board.chooseOrigin}</Button>
         </div>
-        {#if storageFailed}<p role="status" class="text-sm text-destructive-text">{busCopy.storageFailed}</p>{/if}
-        {#if preferences.status === "saving"}
-          <span class="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-            <Spinner class="size-4" />{busCopy.preferences.saving}
-          </span>
-        {/if}
-        {#if preferences.status === "failed" || preferences.status === "session-changed"}
-          <Alert.Root variant="destructive" tabindex={-1} class="flex flex-wrap items-center gap-x-4 gap-y-2 {scrollClearance}" {@attach showSaveError}>
-            {#if preferences.status === "session-changed"}
-              <Alert.Description>{busCopy.preferences.sessionChanged}</Alert.Description>
-              <Button class="min-h-11" variant="outline" onclick={() => window.location.reload()}>{busCopy.retry}</Button>
-            {:else}
-              <Alert.Description>{busCopy.preferences.saveFailed}</Alert.Description>
-              <Button class="min-h-11" variant="outline" onclick={retrySave}>{busCopy.preferences.retry}</Button>
-            {/if}
-          </Alert.Root>
-        {/if}
-        <Tabs.Content value="upcoming" class="min-w-0">
-          <BusTabNextDepartures {busCopy} {originCampusId} {destinationCampusId} hasRoutes={knownJourney || routes.length > 0} {suspended} />
-        </Tabs.Content>
-        <Tabs.Content value="timetable" class="min-w-0">
-          <div class="grid min-w-0 gap-3">
-            <form class="@container/planner grid min-w-0 scroll-mt-16 gap-2 {scrollClearance}" id={formId} onsubmit={applyFilters} data-slot="collection-header">
-              <Popover.Root
-                bind:open={plannerControlsOpen}
-                onOpenChange={(_, { reason, event, cancel }) => {
-                  // Keep the toolbar still until the Apply or Clear click has landed.
-                  if (reason !== "outside-press" && reason !== "focus-out") return;
-                  const target = event?.target;
-                  if (target instanceof Element && target.closest("[data-planner-actions]")) cancel();
-                }}
-              >
-                <div class="flex min-w-0 flex-wrap items-center gap-1 @min-[20rem]/planner:flex-nowrap">
-                  <div class="flex min-w-0 max-w-full items-center">
-                    <Button variant="ghost" size="icon" class="size-11" icon={ChevronLeftIcon} aria-label={busCopy.previousDay} onclick={() => shiftDate(-1)} />
-                    <Popover.Trigger>
-                      {#snippet render({ props })}
-                        <Button {...props} variant="outline" icon={CalendarDaysIcon} title={busCopy.travelDate}
-                          class="min-h-11 min-w-0 shrink whitespace-normal px-2 text-sm tabular-nums max-md:text-sm md:min-h-11 @max-[24rem]/planner:[&_svg]:hidden @max-[16rem]/planner:px-0.5">
-                          <span class="min-w-0 wrap-anywhere text-balance">{timetableTitle}</span>
-                        </Button>
-                      {/snippet}
-                    </Popover.Trigger>
-                    <Button variant="ghost" size="icon" class="size-11" icon={ChevronRightIcon} aria-label={busCopy.nextDay} onclick={() => shiftDate(1)} />
-                  </div>
-                  {#if !currentSchedule}
-                    <Button class="min-h-11 px-2 text-sm max-md:text-sm md:min-h-11" variant="ghost" onclick={() => selectDate(today)}>{busCopy.todayAction}</Button>
-                  {/if}
-                </div>
-                <Popover.Content inline role="dialog" aria-label={timetableTitle} class="z-auto w-full max-w-[22rem] min-w-0 bg-background p-2 shadow-none">
-                  <div class="@container/journey" onfocusin={revealPlannerControl} {@attach revealPlanner}>
-                    <BusTabSettings
-                      {busCopy}
-                      {busPlannerReady}
-                      date={serviceDate} {today} onDate={selectDate}
-                      selection={plannerDraft}
-                      onchange={updatePlanner}
-                    />
-                  </div>
-                </Popover.Content>
-                {#if schedule && !unavailable && !suspended}
-                  <div class="compact-toolbar top-[calc(3.75rem+1px)] z-10 flex @min-[15rem]/planner:[@media(min-height:28rem)]:sticky min-w-0 flex-wrap items-center gap-x-3 gap-y-1 bg-background sm:gap-x-6">
-                    <div class="flex min-w-0 flex-wrap items-center gap-x-4 @max-[18rem]/planner:[&_svg]:hidden">
-                      <TableFieldFilter
-                        label={busCopy.planner.routes}
-                        fields={[{ name: "routeId", label: busCopy.planner.routes, options: routeOptions }]}
-                        values={tableDraft}
-                        onchange={updateFilters}
-                        labels={busCopy.tableFilters}
-                        idPrefix="bus-routes"
-                        {formId}
-                      />
-                      <TableColumnHeader
-                        label={busCopy.route.stops}
-                        active={Object.entries(tableDraft).some(([key, value]) => /^(stop|time)\d+$/.test(key) && Boolean(value))}
-                      >
-                        <TableFilterFields
-                          fields={stopFields}
-                          values={tableDraft}
-                          onchange={updateFilters}
-                          labels={busCopy.tableFilters}
-                          idPrefix="bus-stops"
-                          {formId}
-                        />
-                      </TableColumnHeader>
-                    </div>
-                    <div data-planner-actions class="flex flex-wrap items-center gap-2 max-[35rem]:w-full">
-                      <Button class="min-h-11 whitespace-normal md:min-h-11 max-[35rem]:flex-1 @max-[15rem]/planner:px-1" bind:ref={applyButton} type="submit" disabled={!busPlannerReady}>{busCopy.applyFilters}</Button>
-                      <Button class="min-h-11 md:min-h-11 @max-[15rem]/planner:px-2" variant="outline" onclick={clearFilters}>{busCopy.clear}</Button>
-                    </div>
-                  </div>
-                {/if}
-              </Popover.Root>
-            </form>
-            {#if unavailable}
-              <EmptyState title={busCopy.noTimetable} description={busCopy.service.unpublished} />
-            {:else if suspended}
-              <EmptyState title={busCopy.service.suspended} />
-            {:else if schedule === undefined}
-              <Skeleton class="h-32 w-full" />
-            {:else if !schedule}
-              <EmptyState title={busCopy.loadFailed}>
-                <Button variant="outline" onclick={() => versionAttempt++}>{busCopy.retry}</Button>
-              </EmptyState>
-            {:else if !routes.length && knownJourney}
-              <EmptyState title={busCopy.planner.emptySchedule} />
-            {:else}
-              <BusTabTimetable
-                {busApplicableRoutes}
-                hasUnfilteredRoutes={routes.length > 0}
-                {busCopy}
-                {busNextTripHighlightKey}
-                filterValues={tableDraft}
-                onFilterChange={updateFilters}
-                {formId}
-              />
-            {/if}
-            {#if schedule?.service}
-              <BusServiceSources service={schedule.service} routeIds={appliedRouteIds} copy={busCopy} />
-            {/if}
-          </div>
-        </Tabs.Content>
-      </Tabs.Root>
+        <div class="mt-2 grid gap-2 @min-[736px]/bus:grid-cols-2">
+          {#each activeRoutes as route (route.id)}
+            <BusRouteLink {route} onRoute={() => openRoute(route.id)} />
+          {/each}
+          {#each feederRoutes as route (route.id)}
+            {@render feederLink(route)}
+          {/each}
+        </div>
+      </section>
     {/if}
-    {#if schedule}
-      <BusTabTimetableNotice bus={schedule} {busCopy} busShowsEstimatedHint={timetableOpen && busShowsEstimatedHint} />
-    {/if}
-  {:else if loadedBus === null}
+  {:else if schedule === undefined}
+    <div aria-label={busCopy.workspaceTitle} aria-busy="true"><Skeleton class="h-32 w-full" /></div>
+  {:else if schedule === null}
     <EmptyState title={busCopy.loadFailed}>
-      <Button variant="outline" onclick={() => loadAttempt++}>{busCopy.retry}</Button>
+      <Button variant="outline" onclick={onRetry}>{busCopy.retry}</Button>
+      <Button variant="ghost" onclick={() => open({ view: "routes" })}>{busCopy.board.allRoutes}</Button>
     </EmptyState>
-  {:else}
-    <div class="grid gap-3" aria-label={busCopy.workspaceTitle} aria-busy="true">
-      <Skeleton class="h-12 w-full" />
-      <Skeleton class="h-48 w-full" />
+  {:else if schedule.service?.status === "suspended" || schedule.service?.status === "unpublished" || activeRoutes.length === 0}
+    <EmptyState title={schedule.service?.status === "suspended" ? busCopy.service.suspended : busCopy.noTimetable}
+      description={schedule.service?.status === "unpublished" ? busCopy.service.unpublished : undefined}>
+      <Button variant="ghost" onclick={() => open({ view: "routes" })}>{busCopy.board.allRoutes}</Button>
+    </EmptyState>
+  {:else if origin}
+    <div class="min-w-0 @min-[736px]/bus:grid @min-[736px]/bus:grid-cols-[minmax(15rem,39%)_minmax(0,1fr)] @min-[736px]/bus:gap-6">
+      <section class="min-w-0 {destinationId || timetable ? 'hidden @min-[736px]/bus:block' : ''}" aria-label={busCopy.board.reachable}>
+        <Button variant="ghost" size="block" data-bus-origin-switch class="h-auto w-full justify-start gap-2.5 rounded-xl border p-1.5 text-left whitespace-normal"
+          onclick={() => open({ view: "origins" })}>
+          {#if originPreview}
+            <PlaceThumbnail site={originPreview.site} tile={originPreview.tile} class="h-[54px] w-[96px] shrink-0" zoom={0.43} />
+          {/if}
+          <span class="grid min-w-0 flex-1 py-1 wrap-anywhere">
+            <span class="text-xs font-normal text-muted-foreground">{busCopy.board.origin}</span>
+            <strong class="text-lg font-semibold">{origin.namePrimary}</strong>
+            {#if originPoints.length === 1 && originPoints[0] !== origin.namePrimary}
+              <span class="text-xs font-normal text-muted-foreground">{originPoints[0]}</span>
+            {/if}
+          </span>
+          <ChevronDownIcon class="me-1 shrink-0 text-muted-foreground" />
+        </Button>
+        {#if destinations.length}
+          <div class="{destinationRow} px-2 pb-1.5 pt-4 text-xs wrap-anywhere text-muted-foreground">
+            <span>{busCopy.board.reachable}</span><span>{live ? busCopy.board.nextTrip : busCopy.board.firstTrip}</span><span>{busCopy.arrives}</span>
+          </div>
+          <ul>
+            {#each destinations as { campus, next } (campus.id)}
+              {@const selected = !timetable && (current ?? desktopDefault)?.campus.id === campus.id}
+              <li>
+                <Button variant="ghost" size="block" aria-current={selected ? "true" : undefined} data-bus-destination={campus.id}
+                  class="{destinationRow} min-h-14 w-full rounded-none border-b px-2 py-2.5 text-left whitespace-normal @min-[736px]/bus:aria-current:rounded-lg @min-[736px]/bus:aria-current:border-transparent @min-[736px]/bus:aria-current:bg-primary/10 @min-[736px]/bus:aria-current:text-primary-text"
+                  onclick={() => open({ from: origin.id, to: campus.id })}>
+                  <span class="min-w-0 wrap-anywhere">
+                    <strong class="text-sm font-semibold">{campus.namePrimary}</strong>
+                    {#if next}<small class="mt-0.5 block text-xs font-normal text-muted-foreground">{busRoutePath(next.route)}</small>{/if}
+                  </span>
+                  {#if next}
+                    <span class="font-medium">{busStopTimeLabel(next.startTime)}</span>
+                    <span class="font-medium">{busStopTimeLabel(next.endTime)}</span>
+                  {:else}
+                    <span class="col-span-2 text-xs font-normal text-muted-foreground">{live ? busCopy.board.noMoreTrips : "—"}</span>
+                  {/if}
+                  <ChevronRightIcon class="text-muted-foreground" />
+                </Button>
+              </li>
+            {/each}
+          </ul>
+        {:else if !originFeeders.length}
+          <p class="py-5 text-sm text-muted-foreground">{busCopy.noTimetable}</p>
+        {/if}
+        {#if originFeeders.length}
+          <ul class="mt-2">
+            {#each originFeeders as route (route.id)}
+              <li>
+                <Button variant="ghost" size="block" data-bus-destination={route.id}
+                  class="{destinationRow} min-h-14 w-full rounded-none border-b px-2 py-2.5 text-left whitespace-normal"
+                  onclick={() => openFeeder(route)}>
+                  <span class="min-w-0 wrap-anywhere">
+                    <strong class="text-sm font-semibold">{translated ? route.transferEn : route.id + "地铁站"}</strong>
+                    <small class="mt-0.5 block text-xs font-normal text-muted-foreground">
+                      {formatMessage(busCopy.board.boarding, {
+                        stop: translated ? "Gaoxin South Gate" : route.stops[0].name,
+                      })}
+                    </small>
+                  </span>
+                  <span class="col-span-2 text-xs font-normal text-muted-foreground">{route.hours}</span>
+                  <ChevronRightIcon class="text-muted-foreground" />
+                </Button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </section>
+      <div class="min-w-0 {destinationId || timetable ? '' : 'hidden @min-[736px]/bus:block'} @min-[736px]/bus:border-s @min-[736px]/bus:ps-6">
+        {#if timetable}
+          {#each [timetable] as item (item.route.id)}
+            {@render routePanel(item,
+              destination ? formatMessage(busCopy.board.backToJourney, { origin: origin.namePrimary, destination: destination.namePrimary }) : formatMessage(busCopy.board.backToOrigin, { origin: origin.namePrimary }),
+              () => open({ from: originId, to: destinationId }),
+            )}
+          {/each}
+        {:else if journeyPanels.length}
+          {#each journeyPanels as item (`${serviceDate}:${item.start.id}:${item.campus.id}`)}
+            <BusJourneyDetails origin={item.start} destination={item.campus} routes={item.routes} trips={item.trips}
+              nextTrip={item.next} {live} includeDeparted={preferred?.showDepartedTrips ?? false}
+              {busCopy} {thumbnails} {translated}
+              onBack={() => open({ from: item.start.id })} onRoute={(id, trip) => openRoute(id, trip, item.campus.id)}>
+              {#snippet save()}{@render saveButton(item.start.id, item.campus.id)}{/snippet}
+            </BusJourneyDetails>
+          {/each}
+        {:else if destination}
+          <BusJourneyDetails {origin} {destination} routes={[]} trips={[]} {live} includeDeparted={false} {busCopy}
+            {thumbnails} {translated} onBack={() => open({ from: originId })} onRoute={openRoute} />
+        {:else}
+          <p class="py-5 text-sm text-muted-foreground">{busCopy.board.chooseDestination}</p>
+        {/if}
+      </div>
     </div>
+  {:else}
+    <BusCampusPicker {origins} routes={activeRoutes} service={schedule.service} {busCopy} {thumbnails}
+      onOrigin={(from) => open({ from })} onDirectory={() => open({ view: "routes" })}>
+      {#snippet additionalOrigins()}
+        {#each feederRoutes as route (route.id)}
+          <Button variant="ghost" size="block" class="h-auto min-w-0 flex-col items-stretch gap-0 overflow-hidden rounded-xl border p-0 text-left hover:border-primary"
+            data-bus-origin={route.id} onclick={() => openFeeder(route, route.transfer)}>
+            <span class="grid h-[66px] place-items-center bg-muted @min-[736px]/bus:h-[86px]">
+              <span class="inline-flex items-center gap-1.5 rounded-full border bg-background px-2.5 py-1.5 text-xs font-semibold text-primary-text">
+                <TrainFrontIcon aria-hidden="true" size={16} />
+                {translated ? "Line " + route.line.replace("号线", "") : route.line}
+              </span>
+            </span>
+            <span class="flex min-h-11 justify-between gap-2 px-2.5 py-2.5 text-base font-semibold whitespace-normal @min-[736px]/bus:px-3.5">
+              {translated ? route.transferEn : route.id + "地铁站"}<ChevronRightIcon class="shrink-0 self-center text-muted-foreground" size={15} />
+            </span>
+          </Button>
+        {/each}
+      {/snippet}
+    </BusCampusPicker>
   {/if}
 </div>

@@ -13,7 +13,3 @@ export function consumeStagedUstcOidcIdentityClaims(
   pendingUstcOidcIdentityClaims.delete(upstreamUid);
   return claims;
 }
-
-export function clearStagedUstcOidcIdentityClaims() {
-  pendingUstcOidcIdentityClaims.clear();
-}

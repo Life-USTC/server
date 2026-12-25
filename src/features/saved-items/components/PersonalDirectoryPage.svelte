@@ -21,6 +21,9 @@ let { selection }: { selection: PersonalDirectory } = $props();
 const viewer = getShellViewer();
 const shell = getShellCopy();
 const labels = $derived(shell().shell.directory);
+const publicationType = $derived(
+  selection.layout === "records" ? selection.publicationType : undefined,
+);
 const readable = $derived(
   !browser ||
     ($viewer.status === "ready" && $viewer.viewer?.id === selection.owner),
@@ -28,15 +31,30 @@ const readable = $derived(
 const title = $derived(
   selection.global
     ? shell().nav.saved
-    : selection.layout === "organizers"
-      ? shell().nav.youngOrganizers
-      : selection.type
-        ? labels.types[selection.type]
-        : shell().nav.youngEvents,
+    : publicationType
+      ? shell().nav[publicationType === "news" ? "news" : "notices"]
+      : selection.layout === "organizers"
+        ? shell().nav.youngOrganizers
+        : selection.type
+          ? labels.types[selection.type]
+          : shell().nav.youngEvents,
 );
 const names = $derived(new Intl.ListFormat(page.data.locale));
 const paging = $derived(selection.pagination);
 const placeholder = $derived(labels.scopedSearch);
+const browseHref = $derived(
+  selection.global
+    ? selection.type
+      ? savedItemPaths[selection.type]
+      : "/campus"
+    : publicationType
+      ? directoryHref(page.url, {
+          type: publicationType,
+          list: null,
+          search: null,
+        })
+      : page.url.pathname,
+);
 </script>
 
 <svelte:head><title>{title} · Life@USTC</title></svelte:head>
@@ -46,6 +64,9 @@ const placeholder = $derived(labels.scopedSearch);
     {#snippet toolbar()}
       <form method="GET" action={page.url.pathname} class="flex min-w-0 flex-wrap items-center gap-2" role="search" aria-label={placeholder}>
         <input type="hidden" name="list" value="saved" />
+        {#if publicationType}
+          <input type="hidden" name="type" value={publicationType} />
+        {/if}
         {#if selection.layout === "events" && selection.includeOrganizers}
           <input type="hidden" name="include" value="organizers" />
         {/if}
@@ -80,7 +101,7 @@ const placeholder = $derived(labels.scopedSearch);
     {#if !selection.data.length}
       <EmptyState variant="results" title={selection.search ? labels.noMatches : selection.layout === "records" ? labels.empty : selection.layout === "events" ? selection.copy.emptyEvents : selection.copy.emptyOrganizers}>
         {#if selection.layout === "records" && !selection.search}<p class="mb-3 text-muted-foreground">{labels.emptyHint}</p>{/if}
-        <Button variant="outline" class="h-auto max-w-full whitespace-normal [overflow-wrap:anywhere]" href={selection.global ? selection.type ? savedItemPaths[selection.type] : "/campus" : page.url.pathname}>{labels.browse}</Button>
+        <Button variant="outline" class="h-auto max-w-full whitespace-normal [overflow-wrap:anywhere]" href={browseHref}>{labels.browse}</Button>
       </EmptyState>
     {:else}
       <ul class="@container/personal min-w-0 divide-y border-y [overflow-wrap:anywhere]" data-personal-results="saved">

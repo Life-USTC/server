@@ -50,17 +50,6 @@ export type CommentNode = {
   canModerate: boolean;
 };
 
-export type CommentViewer = {
-  userId: string | null;
-  name: string | null;
-  image: string | null;
-  isAdmin: boolean;
-  isAuthenticated: boolean;
-  isSuspended: boolean;
-  suspensionReason: string | null;
-  suspensionExpiresAt: string | null;
-};
-
 export type CommentTarget = {
   type:
     | "section"

@@ -218,16 +218,3 @@ export const getPrisma = (locale: string): ExtendedPrismaClient => {
   extendedClientCache.set(locale, extended);
   return extended;
 };
-
-export function withLocalizedUserDbContext<T>(
-  locale: string,
-  userId: string,
-  action: (
-    tx: import("@/generated/prisma/client").Prisma.TransactionClient,
-  ) => Promise<T>,
-) {
-  const localizedPrisma = getPrisma(locale) as unknown as Parameters<
-    typeof runWithUserRlsContext<T>
-  >[0];
-  return runWithUserRlsContext(localizedPrisma, userId, action, locale);
-}

@@ -6,6 +6,7 @@ import {
   listPublicationPreviews,
 } from "@/features/publications/server/publication-public-read-service";
 import { listPublicationSourceOptions } from "@/features/publications/server/publication-source-directory-service";
+import { publicationOrganizerHrefs } from "@/features/young/server/organizer-profile";
 import type { AppLocale } from "@/i18n/config";
 import { publicationsQuerySchema } from "@/lib/api/schemas/request-schemas";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
@@ -57,13 +58,22 @@ export async function loadPublicationListPage(url: URL, locale: AppLocale) {
     target.searchParams.set("page", String(redirectPage));
     redirect(307, `${target.pathname}${target.search}`);
   }
-  const copy = getPublicationPageCopy(locale);
+  const copy = getPublicationPageCopy(locale, filters.type);
 
+  const organizers = await publicationOrganizerHrefs([
+    ...new Set(publications.data.map((item) => item.source.id)),
+  ]);
   const hasPublications =
     publications.data.length > 0 || (await hasPublicPublications());
   return {
     hasPublications,
-    publications,
+    publications: {
+      ...publications,
+      data: publications.data.map((item) => ({
+        ...item,
+        organizerHref: organizers.get(item.source.id),
+      })),
+    },
     filters,
     sourceOptions,
     copy,

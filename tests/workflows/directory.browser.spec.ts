@@ -74,7 +74,7 @@ test("search teachers and read the matching history, introduction and comments",
   await page.goBack();
   await expect(search).toHaveValue("T2401001");
   await results
-    .getByRole("link", { name: /Lin Jingqiang \(林璟锵\)$/ })
+    .getByRole("link", { name: "Lin Jingqiang", exact: true })
     .click();
   await expect(page).toHaveURL(/\/catalog\/teachers\/1$/);
   await expect(teacher).toBeVisible();
@@ -425,6 +425,27 @@ test("a teacher search typed while scripts load replaces the previous filter", a
     (url) => url.searchParams.get("search") === "王伟",
   );
   await expect(
-    main.getByRole("link", { name: /Wang Wei \(王伟\)$/ }),
+    main.getByRole("link", { name: "Wang Wei", exact: true }),
   ).toHaveAttribute("href", "/catalog/teachers/2");
+});
+
+test("course and teacher introductions include facts without a separate overview tab", async ({
+  page,
+}) => {
+  for (const root of ["/catalog/courses/9901002", "/catalog/teachers/1"]) {
+    for (const path of [root, `${root}/overview`]) {
+      await page.goto(path);
+      const tabs = page.locator("[data-local-navigation] [data-detail-page]");
+      await expect(tabs).toHaveCount(3);
+      await expect(tabs.first()).toHaveAttribute("aria-current", "page");
+      await expect(tabs.first()).toHaveAttribute(
+        "data-detail-page",
+        "introduction",
+      );
+      await expect(
+        page.locator("#introduction [data-detail-identity] dd").first(),
+      ).toBeVisible();
+      await expect(page.locator("#introduction dd:empty")).toHaveCount(0);
+    }
+  }
 });

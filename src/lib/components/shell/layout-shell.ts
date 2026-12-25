@@ -21,14 +21,6 @@ type FooterCopy = {
   terms: string;
 };
 
-function matchesPathRoot(pathname: string, root: string) {
-  return pathname === root || pathname.startsWith(`${root}/`);
-}
-
-export function isOnboardingPath(pathname: string) {
-  return matchesPathRoot(pathname, "/account/welcome");
-}
-
 export function isSignInPath(pathname: string) {
   return (
     pathname === "/account/sign-in" || pathname.startsWith("/account/sign-in/")

@@ -38,7 +38,7 @@
 
 ## 路由和兼容
 
-- 范围、筛选和分组改变时从第一页开始。保留适用的条件，清除筛选保留范围与分组。班级身份只适用于 `list=saved` 或 `sections.list=saved`。公开新闻目录沿用 `query`，教室地图沿用 `room`，切换到已收藏时映射为 `search`。
+- 范围、筛选和分组改变时从第一页开始。保留适用的条件，清除筛选保留范围与分组。班级身份只适用于 `list=saved` 或 `sections.list=saved`。公开新闻目录沿用 `query`，切换到已收藏时映射为 `search`。
 - 旧班级链接 `list=joined`、`sections.list=joined` 和主办方链接 `list=following` 转到对应的 `saved` 范围。`list=tracked` 保留原来包含主办方活动的范围。`/workspace/subscriptions` 和其 `/sections` 入口转向收藏的班级。`/workspace/subscriptions/activities` 转向包含主办方活动的列表，`view=organizers` 或 `manage=organizers` 转向收藏的主办方，使用原主办方页码。旧公开 `/catalog/young-events/organizers` 路径和详情转向 `/catalog/young-organizers`。原来的 API 路径和关系继续有效。
 - `list` 和 `sections.list` 在读取共享缓存前就标记为私人选择。拒绝重复和不适用的范围，未登录回到原地址。服务端按当前用户读取，同一浏览器换号后重新取状态。只有普通公开事实能进入共享缓存。用户在旧标签页发出的收藏请求必须匹配当前账户。
 - 统一查询含义和目标标识。REST 以 `GET /api/workspace/saved-items` 分页检索，在 `/{type}/{id}` 读写单条关系。跨类型列出主办方时，发送 `Accept: application/vnd.life-ustc.favorites+json`。直接指定 `organizer` 也会启用新版响应。默认 JSON 保留原有六类。GraphQL、MCP 与 CLI 使用相同标识。用响应中的 `path` 打开详情。失去详情的主办方链接到自己的收藏记录。委托客户端访问班级或活动、主办方时，除收藏权限外还需对应的订阅权限。混合列表在统计和分页前按权限筛选。Bot 分享固定目录入口，原生客户端保留无法本地表达的查询和锚点，交给可信网页处理。参见[收藏契约](../features/saved-items.yaml)和[接口层级](../policies/interface-hierarchy.yaml)。

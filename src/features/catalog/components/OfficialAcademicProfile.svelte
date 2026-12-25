@@ -59,7 +59,10 @@ const visibleFacts = $derived(
   factKeys.filter((key) => profile[key] !== null && !hiddenFacts.includes(key)),
 );
 const description = $derived(
-  profile.description[lang] ?? profile.description[lang === "zh" ? "en" : "zh"],
+  [
+    profile.description[lang],
+    profile.description[lang === "zh" ? "en" : "zh"],
+  ].find((value) => value?.trim() && !/^(none|null)$/i.test(value.trim())),
 );
 const paragraphs = $derived(
   profile.syllabus[lang].length
