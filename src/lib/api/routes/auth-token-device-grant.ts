@@ -12,8 +12,7 @@ import { deviceCodeError } from "./auth-token-device-errors";
 import { deviceGrantTokenResponse } from "./auth-token-device-response";
 
 type TokenRequestResourcesResult =
-  | { resources: string[] }
-  | { response: Response };
+  { resources: string[] } | { response: Response };
 
 function parseTokenRequestResources(
   params: URLSearchParams,

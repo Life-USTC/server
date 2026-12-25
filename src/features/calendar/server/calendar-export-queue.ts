@@ -15,8 +15,7 @@ export type CalendarExportRebuildSectionMessage = {
 };
 
 export type CalendarExportRebuildMessage =
-  | CalendarExportRebuildUserMessage
-  | CalendarExportRebuildSectionMessage;
+  CalendarExportRebuildUserMessage | CalendarExportRebuildSectionMessage;
 
 export function parseCalendarExportRebuildMessage(
   value: unknown,

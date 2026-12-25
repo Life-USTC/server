@@ -6,11 +6,7 @@ export const passkeyAuthClient = createAuthClient({
 });
 
 export type PasskeyClientErrorKind =
-  | "cancelled"
-  | "duplicate"
-  | "generic"
-  | "last-method"
-  | "stale-session";
+  "cancelled" | "duplicate" | "generic" | "last-method" | "stale-session";
 
 function errorCode(error: unknown): string | null {
   if (!error || typeof error !== "object" || !("code" in error)) {

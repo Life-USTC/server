@@ -38,10 +38,7 @@ export async function loadSectionHomeworkAuditLogs(
 }
 
 type WriteFailure =
-  | "unauthorized"
-  | "account-changed"
-  | "rejected"
-  | "unconfirmed";
+  "unauthorized" | "account-changed" | "rejected" | "unconfirmed";
 
 function failure(response: Response): WriteFailure {
   if (response.redirected) return "unconfirmed";

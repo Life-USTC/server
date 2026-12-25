@@ -26,10 +26,7 @@ export function accountReachPoint(
 }
 
 export type ToolExecutionOutcome =
-  | "success"
-  | "tool_error"
-  | "handler_error"
-  | "invalid_output";
+  "success" | "tool_error" | "handler_error" | "invalid_output";
 
 export function mcpToolPoint(
   name: string,

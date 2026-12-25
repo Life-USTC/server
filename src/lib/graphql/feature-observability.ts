@@ -21,8 +21,7 @@ type GraphqlResolver = (
 ) => unknown;
 
 type OperationSelector =
-  | ExperienceOperation
-  | ((args: unknown) => ExperienceOperation);
+  ExperienceOperation | ((args: unknown) => ExperienceOperation);
 
 export type GraphqlFeatureResolverMapping = {
   feature: ExperienceFeature;

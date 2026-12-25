@@ -1,11 +1,5 @@
 export type NumericFilterOperator =
-  | "eq"
-  | "ne"
-  | "gt"
-  | "gte"
-  | "lt"
-  | "lte"
-  | "between";
+  "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "between";
 
 export type TableFilterField = {
   name: string;

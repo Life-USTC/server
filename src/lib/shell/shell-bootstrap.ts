@@ -125,13 +125,7 @@ export function parseShellBootstrapPayload(
 }
 
 export type ClientShellNavigationType =
-  | "enter"
-  | "form"
-  | "goto"
-  | "leave"
-  | "link"
-  | "mount"
-  | "popstate";
+  "enter" | "form" | "goto" | "leave" | "link" | "mount" | "popstate";
 
 /**
  * Link and history moves reuse a shell that already resolved, including the

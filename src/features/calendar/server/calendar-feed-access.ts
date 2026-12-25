@@ -6,10 +6,7 @@ import { getUserCalendarAccessRecord } from "@/features/calendar/server/calendar
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 
 export type UserCalendarAccessDenial =
-  | "forbidden"
-  | "not_found"
-  | "token_revoked"
-  | "unauthenticated";
+  "forbidden" | "not_found" | "token_revoked" | "unauthenticated";
 
 export type UserCalendarAccessDecision =
   | { ok: true; userId: string }

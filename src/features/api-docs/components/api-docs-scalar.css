@@ -234,11 +234,11 @@
     }
 
     :is(
-        .operation-request,
-        .operation-description,
-        .examples,
-        .operation-details
-      ) {
+      .operation-request,
+      .operation-description,
+      .examples,
+      .operation-details
+    ) {
       grid-area: auto / 1 / auto / -1;
       min-width: 0;
     }

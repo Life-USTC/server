@@ -13,10 +13,7 @@ import type { ViewerInfo } from "./comment-serialization";
 import { buildCommentNodes } from "./comment-serialization";
 
 export type CommentMutationError =
-  | "forbidden"
-  | "locked"
-  | "not_found"
-  | "suspended";
+  "forbidden" | "locked" | "not_found" | "suspended";
 
 export type CommentMutationFailure = {
   ok: false;

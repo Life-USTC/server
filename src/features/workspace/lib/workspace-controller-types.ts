@@ -209,9 +209,7 @@ export type WorkspacePageData = WorkspaceRecord &
   };
 
 export type WorkspaceActionData =
-  | (WorkspaceRecord & { error?: string })
-  | null
-  | undefined;
+  (WorkspaceRecord & { error?: string }) | null | undefined;
 
 export type HomeViewerData = Pick<
   SignedWorkspaceData,

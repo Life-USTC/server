@@ -16,11 +16,7 @@ import {
 import type { HomeworkUpdate } from "./prepare-homework-update";
 
 type HomeworkMutationError =
-  | "deleted"
-  | "forbidden"
-  | "no_changes"
-  | "not_found"
-  | HomeworkWriteAuthError;
+  "deleted" | "forbidden" | "no_changes" | "not_found" | HomeworkWriteAuthError;
 
 export async function updateHomework(input: {
   homeworkId: string;

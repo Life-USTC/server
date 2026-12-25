@@ -304,12 +304,7 @@ export type WorkspaceOverviewStage = "agenda" | "todo_summary";
 export type WorkspaceRouteName = "homeworks" | "subscriptions_current";
 
 export type WorkspaceHomeworksRouteStage =
-  | "audit"
-  | "auth"
-  | "item_state"
-  | "read"
-  | "section_ids"
-  | "viewer";
+  "audit" | "auth" | "item_state" | "read" | "section_ids" | "viewer";
 
 export type WorkspaceSubscriptionsCurrentRouteStage = "auth" | "read";
 
@@ -322,10 +317,7 @@ export type CommentsStage =
   | "target.payload";
 
 export type WorkspaceStage =
-  | "recent_session"
-  | "user_context"
-  | "nav_stats"
-  | "tab";
+  "recent_session" | "user_context" | "nav_stats" | "tab";
 
 export type DbStageContext = "none" | "rls";
 export type WorkspaceDbStageContext = DbStageContext | "mixed";

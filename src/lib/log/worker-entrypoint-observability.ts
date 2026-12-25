@@ -61,10 +61,7 @@ const SAFE_CACHE_OUTCOMES = new Set<EdgeCacheOutcome>([
 
 export type WorkerQueue = "audit" | "calendar" | "dead-letter" | "unknown";
 export type WorkerQueueCompletionOutcome =
-  | "error"
-  | "partial"
-  | "retry"
-  | "success";
+  "error" | "partial" | "retry" | "success";
 
 export function resolveWorkerQueue(queue: string): WorkerQueue {
   if (queue === "life-ustc-audit-log-write") return "audit";
@@ -126,10 +123,7 @@ export function resolveEdgeCacheOutcome(response: Response): EdgeCacheOutcome {
 }
 
 type EdgeObservationFailurePhase =
-  | "analytics"
-  | "request-id"
-  | "sampling"
-  | "finish-log";
+  "analytics" | "request-id" | "sampling" | "finish-log";
 
 function logEdgeObservationFailure(
   input: {

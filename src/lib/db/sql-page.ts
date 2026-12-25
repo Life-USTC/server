@@ -6,9 +6,7 @@ import {
 
 type Page = Pick<ReturnType<typeof normalizePagination>, "pageSize" | "skip">;
 export type RowRange =
-  | (Page & { aggregates?: Prisma.Sql })
-  | { limit: number }
-  | "all";
+  (Page & { aggregates?: Prisma.Sql }) | { limit: number } | "all";
 
 /**
  * A short page proves the total unless it is empty after an offset.

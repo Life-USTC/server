@@ -9,8 +9,7 @@ import { cachedCatalogListRead } from "./catalog-list-cache";
 import { SECTION_HISTORY_ORDER } from "./section-history-order";
 
 export type SectionHistoryScope =
-  | { kind: "course"; jwId: number }
-  | { kind: "teacher"; id: number };
+  { kind: "course"; jwId: number } | { kind: "teacher"; id: number };
 
 export async function listSectionHistory(input: {
   scope: SectionHistoryScope;
