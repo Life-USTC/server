@@ -58,6 +58,15 @@ async function submit(event: SubmitEvent) {
   draft.submit(event);
   open = false;
 }
+const visibleFilters = $derived(
+  activeFilters.filter(
+    (filter) =>
+      clearHref !== "/catalog/sections" ||
+      !page.url.searchParams.has("search") ||
+      page.url.searchParams.get("search") !== draft.values.search ||
+      new URL(filter.href, page.url.href).searchParams.has("search"),
+  ),
+);
 function remove(event: MouseEvent, href: string) {
   const next = new URL(href, page.url.origin);
   const removed = [...page.url.searchParams.keys()].filter(
@@ -97,7 +106,7 @@ afterNavigate(({ type, to }) => {
       {/each}
       <FilterSubmit label={commonLabels.applyFilters} shortLabel={commonLabels.applyShort} />
     </form>
-    <FilterDialog title={filterTitle} bind:open count={activeFilters.length}>
+    <FilterDialog title={filterTitle} bind:open count={visibleFilters.length}>
       {@render children()}
       {#if submitted && range?.invalid}
         <p role="alert" class="mt-3 text-sm text-destructive">{range.invalid.label} · {range.hint}</p>
@@ -108,7 +117,9 @@ afterNavigate(({ type, to }) => {
       {/snippet}
     </FilterDialog>
   </div>
-  {#if activeFilters.length}
-    <ActiveFilters onremove={remove} items={activeFilters} ariaLabel={filterTitle} {clearHref} clearLabel={commonLabels.clear} />
+  {#if activeFilters.length && !visibleFilters.length}
+    <a href={clearHref} class="justify-self-start text-sm text-primary-text hover:underline">{commonLabels.clear}</a>
+  {:else if visibleFilters.length}
+    <ActiveFilters onremove={remove} items={visibleFilters} ariaLabel={filterTitle} {clearHref} clearLabel={commonLabels.clear} />
   {/if}
 </div>

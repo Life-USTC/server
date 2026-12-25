@@ -14,6 +14,7 @@ import {
   publicationReturnHref,
 } from "@/features/publications/lib/publication-page-navigation";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
+import AddSourceTodo from "@/features/todos/AddSourceTodo.svelte";
 import { formatBytes } from "@/shared/lib/format-bytes";
 import { page } from "$app/state";
 import type { PageServerData } from "../../../routes/news/[id]/$types";
@@ -28,6 +29,7 @@ let {
   copy: PublicationPageCopy;
 } = $props();
 const publication = $derived(data.publication);
+let body = $state<HTMLElement>();
 const revision = $derived(publication.revision);
 const summary = $derived.by(() => {
   if (publication.wechatMetadata) return revision.summary.trim();
@@ -99,9 +101,10 @@ const articleInformation = $derived(
   {/snippet}
 
     <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
+      <div class="empty:hidden"><AddSourceTodo label={copy.addTodo} title={revision.title} {body} /></div>
       {#if !publication.cover || publication.wechatMetadata || publication.renderedBodyHtml.trim()}
         {#key publication}
-          <PublicationBody html={publication.renderedBodyHtml} inlineImageUrls={publication.inlineImageUrls} emptyLabel={publication.wechatMetadata && revision.sourcePageUrl ? copy.wechatMetadata : copy.noBody} {copy} />
+          <div bind:this={body}><PublicationBody html={publication.renderedBodyHtml} inlineImageUrls={publication.inlineImageUrls} emptyLabel={publication.wechatMetadata && revision.sourcePageUrl ? copy.wechatMetadata : copy.noBody} {copy} /></div>
         {/key}
       {/if}
     {#if revision.sourcePageUrl}

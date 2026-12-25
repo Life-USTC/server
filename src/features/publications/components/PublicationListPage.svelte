@@ -236,6 +236,7 @@ function removeFilter(event: MouseEvent, href: string) {
   {#snippet actions()}
     <Button
       href={subscriptionHref}
+      title={suggestedKeyword ? (isNoticeTopic(suggestedKeyword) ? copy.topicScope : copy.phraseScope) : undefined}
       class="max-w-full text-balance whitespace-normal [overflow-wrap:anywhere] max-md:px-[min(1.25rem,20px)]"
       variant="outline"
       data-sveltekit-preload-data={false}
@@ -253,7 +254,7 @@ function removeFilter(event: MouseEvent, href: string) {
         {#if draft.values.fold === "1"}<input type="hidden" name="fold" value="1" />{/if}
         <FilterToolbar filterTitle={copy.advancedFilters} activeCount={advancedCount} bind:open={filtersOpen} disabled={!ready} advancedBeforeActions>
           {#snippet primary()}
-            <div class="flex min-w-0 flex-1 max-md:basis-[max(8rem,100%-7rem)] md:min-w-52">
+            <div class="flex min-w-0 flex-1 max-md:min-w-[7rem] md:min-w-52">
               <SearchField
                 id="publication-query"
                 name="query"
@@ -285,7 +286,7 @@ function removeFilter(event: MouseEvent, href: string) {
       </form>
       {#if dirty}<p class="text-sm text-muted-foreground" role="status">{copy.pendingFilters}</p>{/if}
       <ActiveFilters
-        items={activeFilters.map((filter) => ({
+        items={activeFilters.filter(filter => filter.name !== "query" || dirty).map((filter) => ({
           ...filter, removeLabel: copy.removeFilter.replace("{filter}", () => filter.label),
         }))}
         ariaLabel={copy.activeFilters}
@@ -308,7 +309,7 @@ function removeFilter(event: MouseEvent, href: string) {
               href={historyHref} data-sveltekit-preload-data={false}>
               {copy.previewKeyword.replace("{keyword}", () => keyword)}
             </a>
-            <span>{isNoticeTopic(keyword) ? copy.topicScope : copy.phraseScope}</span>
+
           </p>
         {/if}
       {/if}

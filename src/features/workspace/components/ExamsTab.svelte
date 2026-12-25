@@ -21,6 +21,7 @@ import type {
   WorkspaceSubscribedSection,
 } from "@/features/workspace/lib/workspace-controller-types";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
+import { savedSectionsPath } from "@/lib/navigation/directory";
 import { tableFilterValues } from "@/lib/table-filters";
 import {
   withoutWorkspaceFilter,
@@ -156,10 +157,10 @@ const exams = $derived(
   {#if !hasWorkspaceSubscriptions(signedData)}
     <WorkspaceNoSubscriptionsState
       title={workspaceCopy.nav.exams.noSubscriptionsTitle}
-      description={workspaceCopy.nav.exams.noSubscriptionsDescription}
+      description={copy.setup.help}
       actions={[
-        { href: "/catalog/sections", label: subscriptionsCopy.browseSections },
-        { href: "/catalog/courses", label: subscriptionsCopy.browseCourses, variant: "outline" },
+        { href: savedSectionsPath+"#bulk-exams", label: copy.setup.bulk },
+        { href: "/catalog/sections", label: copy.setup.sections, variant: "outline" },
       ]}
     />
   {:else}

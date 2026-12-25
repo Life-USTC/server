@@ -9,7 +9,9 @@ import {
   endOfShanghaiDay,
   startOfShanghaiDay,
 } from "@/lib/time/shanghai-format";
+import { youngCategories } from "../lib/young-event-category";
 import { matchYoungModule, youngModules } from "../lib/young-module";
+import { youngWeekRange } from "../lib/young-week";
 import type {
   YoungEventListInput,
   YoungEventTimeBasis,
@@ -210,12 +212,46 @@ export function readYoungSearch<T>(
   );
 }
 
-export function buildYoungEventListQuery(input: YoungEventListInput) {
+export function buildYoungEventListQuery(
+  input: YoungEventListInput,
+  now = new Date(),
+) {
   const filters = normalizeYoungEventFilters(input);
   const eventWhere = input.tableFilters
     ? buildYoungTableWhere(input.tableFilters)
     : buildEventWhere(filters);
-  const constraints = [eventWhere];
+  const constraints: Prisma.YoungEventWhereInput[] = [eventWhere];
+  const order = input.tableFilters?.order;
+  if (order) {
+    // Only concrete sessions have a place in a chronological result.
+    constraints.push({
+      OR: [
+        { seriesParentYoungId: { not: null } },
+        { categoryCode: "0" },
+        {
+          AND: [
+            {
+              OR: [
+                { categoryCode: null },
+                { categoryCode: { notIn: ["0", "1"] } },
+              ],
+            },
+            {
+              OR: [
+                { category: null },
+                { category: { not: youngCategories.series } },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    if (order === "week") constraints.push({ startAt: youngWeekRange(now) });
+    // Exact moving cutoffs are applied in the status scan. Keep cache keys stable.
+    else if (order === "soon")
+      constraints.push({ startAt: { gte: startOfShanghaiDay(now) } });
+    else constraints.push({ applyEndAt: { gt: startOfShanghaiDay(now) } });
+  }
   const query = input.tableFilters?.search?.trim() || filters.search;
   const search = query ? youngEventSearch(query) : undefined;
   if (filters.organizationId)
@@ -249,8 +285,12 @@ export function buildYoungEventListQuery(input: YoungEventListInput) {
   const unknownWhere: Prisma.YoungEventWhereInput = {
     AND: search ? [baseWhere, unknown, search.matches] : [baseWhere, unknown],
   };
-  const dateOrderBy: Prisma.YoungEventOrderByWithRelationInput[] =
-    dateRange.hasRange
+  const dateOrderBy: Prisma.YoungEventOrderByWithRelationInput[] = order
+    ? [
+        order === "closing" ? { applyEndAt: "asc" } : { startAt: "asc" },
+        { youngId: "asc" },
+      ]
+    : dateRange.hasRange
       ? [
           {
             [dateRange.timeBasis === "registration"
@@ -271,7 +311,7 @@ export function buildYoungEventListQuery(input: YoungEventListInput) {
     dateOrderBy,
     searching: Boolean(search?.preferred),
     preferred:
-      !dateRange.hasRange && search?.preferred
+      !order && !dateRange.hasRange && search?.preferred
         ? { AND: [scoped, search.preferred] }
         : undefined,
     hasRange: dateRange.hasRange,

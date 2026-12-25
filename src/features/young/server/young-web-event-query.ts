@@ -122,6 +122,7 @@ export async function withYoungStatusFacts<T extends YoungStatusRow>(
 }
 
 export type YoungStatusFilter = {
+  order?: string;
   locale: AppLocale;
   copy: YoungListPageCopy["youngEvents"];
   text: string;
@@ -179,7 +180,11 @@ export async function readYoungStatusPage(
     ? [preferred, { AND: [where, { NOT: preferred }] }]
     : [where];
   const now = Date.now();
-  const candidates = statusCandidates(db, status, matcher, now);
+  const candidates: Prisma.YoungEventWhereInput = status.text
+    ? statusCandidates(db, status, matcher, now)
+    : {};
+  if (status.order === "soon") candidates.startAt = { gt: new Date(now) };
+  if (status.order === "closing") candidates.applyEndAt = { gt: new Date(now) };
   const ids: string[] = [];
   let deadline = Infinity;
   for (const group of groups) {
@@ -196,8 +201,9 @@ export async function readYoungStatusPage(
       for (const event of await withYoungStatusFacts(db, rows)) {
         // A skipped or currently excluded row can also enter the next page.
         deadline = Math.min(deadline, nextYoungEventChange(event, now));
-        if (!matcher.matches(youngEventStatus(event, now, copy).label))
-          continue;
+        const badge = youngEventStatus(event, now, copy);
+        if (status.order === "closing" && !badge.canRegister) continue;
+        if (text && !matcher.matches(badge.label)) continue;
         if (skip > 0) {
           skip--;
           continue;

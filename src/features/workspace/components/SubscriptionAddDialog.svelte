@@ -37,7 +37,7 @@ let {
   subscriptions: SubscriptionsData;
   locale: string;
   copy: WorkspaceSubscriptionsCopy;
-  onClose: () => void;
+  onClose: (saved?: boolean) => void;
 } = $props();
 
 const id = $props.id();
@@ -104,7 +104,7 @@ async function saved(save: SubscriptionSave) {
     subscribed = new Set([...subscribed, ...save.matchedSectionIds]);
     draft.showResult(save);
   } else {
-    onClose();
+    onClose(true);
   }
 }
 </script>
@@ -197,7 +197,7 @@ async function saved(save: SubscriptionSave) {
       {#if draft.error}
         <Field.Error class="shrink-0 px-5 pb-3">{draft.error}</Field.Error>
       {/if}
-      <Dialog.Actions class="mx-0 mb-0 shrink-0" cancelLabel={bulk.cancel} onCancel={onClose} cancelDisabled={saving}>
+      <Dialog.Actions class="mx-0 mb-0 shrink-0" cancelLabel={bulk.cancel} onCancel={() => onClose()} cancelDisabled={saving}>
         {#if reviewing || resultCount}
           <Button
             type="button"

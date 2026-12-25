@@ -15,6 +15,7 @@ interface Props {
 
 let { event, now, copy }: Props = $props();
 const timeline = $derived(youngEventTimeline(event, copy));
+const nextStep = $derived(timeline.steps.find((step) => step.at > now));
 const currentTime = $derived(new Date(now));
 const position = $derived(youngNowPosition(timeline, now));
 </script>
@@ -43,7 +44,7 @@ const position = $derived(youngNowPosition(timeline, now));
         </time>
         <ol class="grid text-center">
           {#each timeline.steps as step (step.at)}
-            <li class="min-w-0" data-past={step.at <= now}>
+            <li class={["min-w-0", step === nextStep && "rounded bg-accent text-primary-text"]} data-past={step.at <= now}>
               <div class="font-medium text-balance wrap-anywhere">
                 {#each step.labels as label (label)}
                   <span class="block">{label}</span>

@@ -16,6 +16,14 @@ access:
   agent: Can read the complete personal date-range calendar through REST, GraphQL and MCP with workspace.calendar:read.
     REST/GraphQL use pagination.
 requirements:
+- id: calendar.setup
+  category: behavior
+  rule: Only a signed-in reader with no saved section receives setup help on calendar, homework and exam surfaces.
+  acceptance:
+    given: A fresh personal calendar has finished loading and may contain standalone todos.
+    when: The reader follows the bulk save link and confirms their selected sections.
+    then:
+    - Keep existing personal items visible, distinguish saving from official enrollment and return to the originating workspace tab after a full save.
 - id: calendar.activity-owner-transition
   category: privacy
   rule: Academic and activity-only calendars bind private page data, activity requests and rendered state to the shell owner. Account changes reload private page data, clear previous-owner records, fetch new-owner activities even for the same date range and locale, and ignore previous-owner responses that settle later.

@@ -21,6 +21,7 @@ import type {
   WorkspaceHomeworkItem,
 } from "@/features/workspace/lib/workspace-controller-types";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
+import { savedSectionsPath } from "@/lib/navigation/directory";
 import { referenceDate as workspaceReferenceDate } from "../lib/overview-dates";
 import {
   filterHomeworkTable,
@@ -147,10 +148,10 @@ async function toggleHomeworkCompletion(homework: WorkspaceHomeworkItem) {
   {#if !signedData.homeworks || !hasWorkspaceSubscriptions(signedData)}
     <WorkspaceNoSubscriptionsState
       title={homeworkCopy.noSubscriptions}
-      description={homeworkCopy.noSubscriptionsDescription}
+      description={copy.setup.help}
       actions={[
-        { href: "/catalog/sections", label: commonCopy.sections },
-        { href: "/catalog/courses", label: commonCopy.courses, variant: "outline" },
+        { href: savedSectionsPath+"#bulk-homeworks", label: copy.setup.bulk },
+        { href: "/catalog/sections", label: copy.setup.sections, variant: "outline" },
       ]}
     />
   {:else}
