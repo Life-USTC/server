@@ -96,8 +96,6 @@ export const youngEventsQuerySchema = z.object({
   pageSize: paginationPageSizeParam(youngEventPageSizeSchema),
 });
 
-export type YoungEventsQuery = z.output<typeof youngEventsQuerySchema>;
-
 const youngOrganizationReferenceSchema = z.strictObject({
   sourceId: z.string(),
   name: z.string().nullable(),

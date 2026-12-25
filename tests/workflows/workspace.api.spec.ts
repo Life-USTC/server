@@ -175,8 +175,11 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
       await expect(detail).toBeOK();
       const structuredPath = `/api/catalog/young-events/by-id/${event.youngId}`;
       expect(detail.headers().deprecation).toBe("@1796745600");
-      expect(detail.headers().link).toBe(
+      expect(detail.headers().link).toContain(
         `<${structuredPath}>; rel="successor-version"`,
+      );
+      expect(detail.headers().link).toContain(
+        '</api?help=%2Fapi%2Fcatalog%2Fyoung-events%2F%7ByoungId%7D>; rel="service-doc"',
       );
       const activity = await detail.json();
       const facts = {
@@ -204,7 +207,12 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
       const structuredDetail = await anonymous.get(structuredPath);
       await expect(structuredDetail).toBeOK();
       expect(structuredDetail.headers().deprecation).toBeUndefined();
-      expect(structuredDetail.headers().link).toBeUndefined();
+      expect(structuredDetail.headers().link).not.toContain(
+        "successor-version",
+      );
+      expect(structuredDetail.headers().link).toContain(
+        '</api?help=%2Fapi%2Fcatalog%2Fyoung-events%2Fby-id%2F%7ByoungId%7D>; rel="service-doc"',
+      );
       const { rawJson, ...publicDetail } = activity;
       expect(await structuredDetail.json()).toEqual(publicDetail);
 

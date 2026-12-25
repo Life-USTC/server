@@ -288,9 +288,3 @@ export const courseDetailInclude = {
   },
   _count: { select: { sections: true } },
 } satisfies Prisma.CourseInclude;
-
-/** @deprecated Use teacherPublicListSelect with select instead of include. */
-export const teacherListInclude = teacherPublicListSelect;
-
-/** @deprecated Use teacherPublicDetailSelect with select instead of include. */
-export const teacherDetailInclude = teacherPublicDetailSelect;

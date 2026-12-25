@@ -30,10 +30,6 @@ function bindInstanceValue<T extends object>(
   return typeof value === "function" ? value.bind(target) : value;
 }
 
-export function getBetterAuthInstance() {
-  return getAuthInstance();
-}
-
 export const authApi = new Proxy({} as BetterAuthInstance["api"], {
   get(_target, property) {
     return bindInstanceValue(getAuthInstance().api, property);

@@ -1,0 +1,155 @@
+@scope (#atlas) {
+  /* A small map-anchored summary for places without room plans. */
+  #panel[hidden],
+  #venue-search[hidden],
+  #venue-pin[hidden],
+  :scope[data-card="place"] #ranges,
+  :scope[data-card="room"] #ranges {
+    display: none !important;
+  }
+  #venue-search,
+  #venue-pin {
+    position: absolute;
+    z-index: 26;
+    background: #fff;
+    pointer-events: auto;
+    border: 1px solid #dfe5e6;
+    box-shadow:
+      0 2px 5px #2c3a4412,
+      0 7px 24px #182e3530;
+    color: #21292c;
+  }
+  #venue-search {
+    left: 16px;
+    top: 16px;
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    border-radius: 13px;
+  }
+  #venue-search:hover {
+    color: var(--primary-text);
+    background: #f4fbfb;
+  }
+  #venue-pin {
+    left: 0;
+    top: 0;
+    width: max-content;
+    min-width: 208px;
+    max-width: min(310px, calc(100% - 72px));
+    padding: 10px 11px 9px 15px;
+    border-radius: 15px;
+    cursor: default;
+    line-height: 1.45;
+    font-size: 13px;
+  }
+  #venue-pin.stop-pin {
+    min-width: 0;
+  }
+  #venue-pin:before,
+  #venue-pin:after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    left: var(--tip-x);
+    transform: translateX(-50%) rotate(45deg);
+  }
+  #venue-pin:before {
+    width: 14px;
+    height: 14px;
+    bottom: -7px;
+    background: white;
+    border-bottom-right-radius: 3px;
+  }
+  #venue-pin:after {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #ed8139;
+    border: 2.5px solid white;
+    bottom: -29px;
+    box-shadow:
+      0 0 0 5px #f48f4160,
+      0 1px 7px #30200c4d;
+  }
+  #venue-pin.below:before {
+    top: -7px;
+    border-top-left-radius: 3px;
+  }
+  #venue-pin.below:after {
+    top: -29px;
+  }
+  .pin-info,
+  .pin-row,
+  .pin-hours,
+  .pin-open,
+  .pin-close {
+    display: flex;
+    align-items: center;
+  }
+  .pin-info,
+  .pin-row {
+    gap: 12px;
+    justify-content: space-between;
+  }
+  .pin-info b {
+    line-height: 1.45;
+    font-size: 16px;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+  .pin-close {
+    border-radius: 50%;
+    margin-top: -2px;
+    margin-right: -2px;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    color: #646d73;
+    flex: none;
+  }
+  .pin-close svg {
+    height: 16px;
+    width: 16px;
+  }
+  .pin-open {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    color: var(--primary-text);
+    border-radius: 7px;
+    gap: 2px;
+    padding: 5px 0 5px 6px;
+    margin: 0;
+    min-height: 29px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .pin-open:hover,
+  .pin-close:hover {
+    background: #f0f6f6;
+    color: #00646f;
+  }
+  .pin-hours {
+    gap: 6px;
+    color: #5d686e;
+    font-size: 12.5px;
+    flex-wrap: wrap;
+    row-gap: 1px;
+  }
+  .pin-hours svg {
+    flex: none;
+  }
+  .pin-hours strong {
+    font-weight: 550;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #212d30;
+    font-variant-numeric: tabular-nums;
+  }
+  .pin-hours span,
+  .pin-hours strong {
+    overflow-wrap: anywhere;
+  }
+}

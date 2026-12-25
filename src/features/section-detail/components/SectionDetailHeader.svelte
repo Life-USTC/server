@@ -1,12 +1,10 @@
 <script lang="ts">
 import PageHeader from "#lib/components/PageHeader.svelte";
+import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
 import * as Alert from "#lib/components/ui/alert/index.js";
-import { modelIcons } from "#lib/model-icons.js";
-import {
-  type CatalogNamed,
-  catalogLocalizedDisplayName,
-} from "@/features/catalog/lib/catalog-list-display";
+import { sectionTeacherPreview } from "@/features/catalog/lib/catalog-list-display";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
+import type { SectionDetailTeacher } from "@/features/section-detail/lib/section-detail-controller-types";
 import type { SectionSubscriptionCopy } from "@/features/section-detail/server/section-detail-page-copy";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { page } from "$app/state";
@@ -25,9 +23,10 @@ type SectionHeaderCopy = {
 };
 
 type SectionHeaderSection = {
+  course: { jwId: number | string };
   jwId: string | number;
   code: string;
-  teachers?: (CatalogNamed & { id: string | number })[];
+  teachers: SectionDetailTeacher[];
   semester?: { nameCn?: string | null } | null;
   retiredAt?: string | Date | null;
 };
@@ -39,9 +38,8 @@ type SectionHeaderViewer = {
 
 let {
   courseName,
-  courseSecondaryName,
   formError,
-  inlineMobileAction,
+  mobileActionBar,
   onOpenCalendar,
   onOpenSubscribe,
   onFavoriteChange,
@@ -50,9 +48,8 @@ let {
   viewer,
 }: {
   courseName: string;
-  courseSecondaryName: string;
   formError: string | null | undefined;
-  inlineMobileAction: boolean;
+  mobileActionBar: boolean;
   onOpenCalendar: () => void;
   onOpenSubscribe: () => void;
   onFavoriteChange: (saved: boolean) => void;
@@ -62,44 +59,44 @@ let {
 } = $props();
 const locale = $derived(page.data.locale === "en-us" ? "en-us" : "zh-cn");
 const hasCourseName = $derived(courseName !== section.code);
-const TeacherIcon = modelIcons.teacher;
+const shellCopy = getShellCopy();
 </script>
 
 <PageHeader
   title={courseName}
   titleClass={hasCourseName ? "[overflow-wrap:anywhere]" : "font-mono [overflow-wrap:anywhere]"}
-  description={courseSecondaryName}
-  actionsClass={inlineMobileAction ? "ms-auto w-full justify-end self-start min-[24rem]:w-auto sm:self-center" : "hidden self-center md:flex"}
-  class="gap-1 [&>div:empty]:hidden [&_h1+p]:text-sm"
+  inlineActions
+  class="gap-1 [&>div:empty]:hidden"
   density="detail"
 >
   {#snippet belowTitle()}
-    <div data-detail-identity class="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm leading-6 text-muted-foreground">
-      {#if section.semester?.nameCn}<span>{formatSemesterName(locale, section.semester.nameCn)}</span>{/if}
-      {#if (section.teachers?.length ?? 0) > 3}
-        <a class="inline-flex min-h-6 items-baseline gap-1 underline-offset-4 hover:underline" href={`/catalog/sections/${section.jwId}#teachers`}>
-          <TeacherIcon aria-hidden="true" class="size-4 shrink-0 self-center" />
-          <span class="whitespace-nowrap">{`${sectionCopy.teachers} (${section.teachers?.length})`}</span>
-        </a>
-      {:else}
-        {#each section.teachers ?? [] as teacher (teacher.id)}
-          <a class="inline-flex min-h-6 min-w-6 items-baseline gap-1 text-primary-text underline underline-offset-4" href={`/catalog/teachers/${teacher.id}`}><TeacherIcon aria-hidden="true" class="size-4 shrink-0 self-center" /><span class="[overflow-wrap:anywhere]">{catalogLocalizedDisplayName(teacher, locale)}</span></a>
-        {/each}
+    <div data-detail-identity class="mt-1 flex flex-wrap items-center gap-x-3 text-sm leading-6 text-muted-foreground">
+      {#if hasCourseName}
+        <a class="font-mono tabular-nums hover:text-primary-text hover:underline focus-visible:underline" title={shellCopy().shell.detailNavigation.relatedCourse} aria-label={shellCopy().shell.detailNavigation.relatedCourse + " " + section.code} data-slot="catalog-code" href={`/catalog/courses/${section.course.jwId}`}>{section.code}</a>
       {/if}
-      {#if hasCourseName}<span class="font-mono" data-slot="catalog-code">{section.code}</span>{/if}
+      {#if section.semester?.nameCn}<span>{formatSemesterName(locale, section.semester.nameCn)}</span>{/if}
+      {#if section.teachers.length}
+        <a title={sectionCopy.teachers} class="min-w-0 text-primary-text hover:underline [overflow-wrap:anywhere]" href={`/catalog/sections/${section.jwId}?panel=info#teachers`}>
+          {sectionTeacherPreview(section.teachers, locale)}
+        </a>
+      {/if}
     </div>
   {/snippet}
   {#snippet actions()}
+    {#if section.retiredAt != null || viewer.isSubscribed}
+      <div class={mobileActionBar ? "hidden md:flex" : "flex"}>
+        <SectionDetailPrimaryActions
+          {onOpenCalendar}
+          {onOpenSubscribe}
+          retired={section.retiredAt != null}
+          {sectionCopy}
+          {viewer}
+        />
+      </div>
+    {/if}
     {#if section.retiredAt == null || viewer.isSubscribed}
       <SaveButton type="section" id={section.jwId} name={courseName} onchange={onFavoriteChange} />
     {/if}
-    <SectionDetailPrimaryActions
-      onOpenCalendar={onOpenCalendar}
-      onOpenSubscribe={onOpenSubscribe}
-      retired={section.retiredAt != null}
-      {sectionCopy}
-      {viewer}
-    />
   {/snippet}
   {#snippet after()}
     {#if section.retiredAt != null || formError}

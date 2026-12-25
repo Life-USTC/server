@@ -93,6 +93,7 @@ import {
   analyticsDocument,
 } from "./lib/metrics/analytics-document";
 import { observeHttpFeature } from "./lib/metrics/feature-http-operation";
+import { MAP_ACTION_PATH } from "./lib/metrics/map-action";
 import { scheduledTasks } from "./lib/metrics/scheduled-tasks";
 import { VISIT_PATH } from "./lib/metrics/web-visit";
 import { handleWebVisit } from "./lib/metrics/web-visit-handler";
@@ -404,9 +405,9 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
       ANALYTICS_DOCUMENT_PATH,
     );
   }
-  if (pathname === VISIT_PATH) {
+  if (pathname === VISIT_PATH || pathname === MAP_ACTION_PATH) {
     const response = await handleWebVisit(request, env.USER_WRITE_RATE_LIMITER);
-    return finish(response, "dynamic", VISIT_PATH);
+    return finish(response, "dynamic", pathname);
   }
 
   // The Workers entrypoint cache can only be purged from inside `PublicSsr`,
@@ -786,6 +787,12 @@ export default {
               "./features/publications/server/publication-embeddings"
             );
             return indexPublicationEmbeddings(prisma);
+          }),
+          run(scheduledTasks.eventDestinations, async () => {
+            const { indexEventDestinations } = await import(
+              "./features/campus-map/server/event-index"
+            );
+            return indexEventDestinations(prisma);
           }),
           run(scheduledTasks.publicationAnalysis, async () => {
             const { backfillPublicationAnalysis } = await import(

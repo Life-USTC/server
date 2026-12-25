@@ -18,6 +18,7 @@ import {
   observedPagePath,
   PAGE_DATA_SUFFIX,
 } from "./page-request-attribution";
+import { productHttpOperation } from "./product-http-operation";
 
 const CATALOG = {
   courses: "catalog.course",
@@ -32,6 +33,8 @@ export function resolveHttpFeatureOperation(
 ): FeatureOperation | null {
   const path = observedPagePath(url.pathname);
   const read = method === "GET";
+  const additional = productHttpOperation(path, method, url.searchParams);
+  if (additional) return additional;
   if (read && path === "/api/search")
     return { feature: "catalog.search", operation: "search" };
   if (method === "POST" && path === "/api/catalog/sections/match-codes")

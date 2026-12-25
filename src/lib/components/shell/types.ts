@@ -35,28 +35,6 @@ export type ShellNavGroup = {
   links: ShellLink[];
 };
 
-export type ShellCopy = {
-  language: {
-    chinese: string;
-    english: string;
-    selector: string;
-  };
-  menu: {
-    home: string;
-    me: string;
-    personalPage: string;
-    settings: string;
-    signIn: string;
-    signOut: string;
-  };
-  shell: {
-    footerNavigation: string;
-    menu: string;
-    primaryNavigation: string;
-    profileMenu: string;
-  };
-};
-
 export type ShellUser = {
   image?: string | null;
   name?: string | null;

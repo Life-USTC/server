@@ -6,15 +6,9 @@ import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Separator } from "#lib/components/ui/separator/index.js";
 import { updateHomeworkCompletion } from "@/features/homeworks/lib/homework-completion-client";
-import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import { getSavedControls } from "@/features/saved-items/lib/saved-controls";
 import { detailPageModule } from "@/features/section-detail/lib/detail-page-module.svelte";
-import {
-  primaryName,
-  secondaryName,
-  teacherName,
-  yesNoLabel,
-} from "@/features/section-detail/lib/display";
+import { primaryName, yesNoLabel } from "@/features/section-detail/lib/display";
 import { loadSectionHomeworkDetail } from "@/features/section-detail/lib/homeworks";
 import { buildSectionDetailCalendarEvents } from "@/features/section-detail/lib/section-detail-calendar-events";
 import { createSectionDetailControllerDefaultState } from "@/features/section-detail/lib/section-detail-controller-default-state";
@@ -42,7 +36,7 @@ import { fetchSectionPersonalData } from "@/features/section-detail/lib/section-
 import { legacyDetailDestination } from "@/lib/components/shell/detail-navigation";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
-import { formatCampusDate, formatCampusDateTime } from "@/lib/time/campus-date";
+import { formatCampusDateTime } from "@/lib/time/campus-date";
 import { formatMessage } from "@/shared/lib/format-message";
 import { page } from "$app/state";
 import SectionDetailHeader from "./SectionDetailHeader.svelte";
@@ -51,11 +45,13 @@ import SectionSubscribeDialog from "./SectionSubscribeDialog.svelte";
 
 let {
   content,
+  navigation,
   data,
   form,
   openCalendarDialog,
 }: {
   content: Snippet<[typeof pageContent]>;
+  navigation: Snippet;
   data: SectionDetailPageData;
   form: SectionDetailActionData;
   openCalendarDialog: () => void;
@@ -89,6 +85,10 @@ const viewer = $derived({
 });
 const personalReady = $derived(!personalLoading && !personalFailed);
 const showPersonalStatus = $derived(personalReady && viewer.signedIn === true);
+
+const mobileActionBar = $derived(
+  showPersonalStatus && (viewer.isSubscribed || data.section.retiredAt != null),
+);
 
 async function finishPersonalLoad() {
   const info = document.getElementById("section-info");
@@ -158,10 +158,6 @@ function yesNo(value: boolean | null | undefined) {
   });
 }
 
-function fmtDate(value: string | Date | null | undefined) {
-  return formatCampusDate(value, notAvailable, data.locale);
-}
-
 function fmtDateTime(value: string | Date | null | undefined) {
   return formatCampusDateTime(value, notAvailable, data.locale);
 }
@@ -174,7 +170,6 @@ const notAvailable = $derived(sectionCopy.notAvailable);
 const courseName = $derived(
   primaryName(data.section.course) || data.section.code,
 );
-const courseSecondaryName = $derived(secondaryName(data.section.course));
 const sectionHomeworkLabel = $derived(
   [
     courseName,
@@ -370,13 +365,11 @@ const pageContent = $derived({
   periodDetailRows,
   commentTargets,
   primaryName,
-  teacherName,
   yesNo,
   sectionCalendarEvents,
   sectionExamEvents: sectionCalendarEvents.filter(
     (event) => event.kind === "exam",
   ),
-  fmtDate,
   homeworks: model.homeworks,
   fmtDateTime,
   canWriteHomework: personalReady && canWriteHomework,
@@ -394,11 +387,10 @@ const pageContent = $derived({
 
 <section class="flex min-h-full flex-col lg:h-full lg:min-h-0">
   <div class="grid flex-1 grid-rows-[auto_minmax(0,1fr)_auto] bg-card lg:h-full lg:min-h-0 lg:grid-rows-[auto_minmax(0,1fr)]">
-    <div class="page-top-inset detail-frame-gutter border-b bg-card">
+    <div class="page-top-inset detail-frame-gutter min-w-0 border-b bg-card">
       <div class="page-frame page-frame-content">
         <SectionDetailHeader
           {courseName}
-          {courseSecondaryName}
           formError={form?.error}
           onOpenCalendar={openCalendarDialog}
           onOpenSubscribe={openSubscribeDialog}
@@ -406,8 +398,9 @@ const pageContent = $derived({
           section={data.section}
           {sectionCopy}
           {viewer}
-          inlineMobileAction={!showPersonalStatus}
+          {mobileActionBar}
         />
+        {@render navigation()}
       </div>
     </div>
 
@@ -439,13 +432,10 @@ const pageContent = $derived({
       </div>
     </div>
 
-    {#if showPersonalStatus}
+    {#if mobileActionBar}
     <div class="sticky bottom-0 z-10 bg-background md:hidden">
       <Separator />
       <div class="detail-frame-gutter flex items-center justify-end gap-2 py-3">
-        {#if data.section.retiredAt == null || viewer.isSubscribed}
-          <SaveButton type="section" id={data.section.jwId} name={courseName} onchange={favoriteChanged} />
-        {/if}
         <SectionDetailPrimaryActions
           onOpenCalendar={openCalendarDialog}
           onOpenSubscribe={openSubscribeDialog}

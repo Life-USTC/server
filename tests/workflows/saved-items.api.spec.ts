@@ -498,6 +498,17 @@ test("a retracted article immediately leaves bookmark results and can still be r
     const [{ publicationId }] = (await ingested.json()).results;
     const target = `${listing}/publication/${publicationId}`;
     await expect(await request.put(target)).toBeOK();
+    const publicationCount = async () =>
+      (
+        await db.query(
+          "SELECT items, owners, targets FROM public.favorite_object_usage() WHERE kind='publication'",
+        )
+      ).rows[0];
+    expect(await publicationCount()).toEqual({
+      items: "1",
+      owners: "1",
+      targets: "1",
+    });
     const directoryState = async () => {
       const response = await request.post("/_internal/saved-items/states", {
         data: [{ type: "publication", id: publicationId }],
@@ -554,7 +565,18 @@ test("a retracted article immediately leaves bookmark results and can still be r
     expect((await (await request.get(target)).json()).saved).toBe(false);
     expect(await directoryState()).toEqual([{ ...article, saved: false }]);
     expect((await request.put(target)).status()).toBe(404);
+    // Visibility changes do not remove the stored relationship.
+    expect(await publicationCount()).toEqual({
+      items: "1",
+      owners: "1",
+      targets: "1",
+    });
     await expect(await request.delete(target)).toBeOK();
+    expect(await publicationCount()).toEqual({
+      items: "0",
+      owners: "0",
+      targets: "0",
+    });
   } finally {
     await db.query(
       'DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN (SELECT id FROM "Publication" WHERE "sourceId"=$1)',
@@ -820,38 +842,36 @@ test("delegated bookmark access follows the resource and saved-item grant across
   }
 });
 
-test("room bookmarks use the same normalized code and availability as classroom maps", async ({
+test("room bookmarks normalize classroom codes and link to the campus map", async ({
   request,
 }) => {
   await expect(await request.post("/api/auth/sign-in/email", login)).toBeOK();
-  const lookup = await request.get("/api/catalog/rooms/3A204/map");
-  await expect(lookup).toBeOK();
-  const map = await lookup.json();
   const path = `${listing}/room/3a204`;
+  const scheduled = `${listing}/room/MS308`;
   try {
+    await expect(await request.put(scheduled)).toBeOK();
     const saved = await request.put(path);
-    if (map.status === "unavailable") {
-      expect(saved.status()).toBe(404);
-      expect((await (await request.get(path)).json()).saved).toBe(false);
-    } else {
-      await expect(saved).toBeOK();
-      expect(await saved.json()).toEqual({
-        type: "room",
-        id: "3A204",
-        saved: true,
-      });
-      expect(
-        await (await request.get(`${listing}/room/3A204`)).json(),
-      ).toMatchObject({ saved: true });
-      const matches = await request.get(listing, {
-        params: { type: "room", search: "3a2" },
-      });
-      expect((await matches.json()).data).toMatchObject([
-        { id: "3A204", path: "/catalog/rooms/3A204" },
-      ]);
-    }
+    await expect(saved).toBeOK();
+    expect(await saved.json()).toEqual({
+      type: "room",
+      id: "3A204",
+      saved: true,
+    });
+    expect(
+      await (await request.get(`${listing}/room/3A204`)).json(),
+    ).toMatchObject({ saved: true });
+    const matches = await request.get(listing, {
+      params: { type: "room", search: "3a204" },
+    });
+    expect((await matches.json()).data).toMatchObject([
+      { id: "3A204", path: "/campus/map?room=3A204" },
+    ]);
+    expect((await request.put(`${listing}/room/MISSING99999`)).status()).toBe(
+      404,
+    );
   } finally {
     await request.delete(path);
+    await request.delete(scheduled);
   }
 });
 

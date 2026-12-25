@@ -268,8 +268,12 @@ export function checkSql(path: string, source: string) {
         owner === "bindings.index"
       ) &&
       !(
-        path === "scripts/inspect-young-organizers.ts" &&
-        arg?.getText() === 'sql.toString("utf8")'
+        path === "scripts/check-query-plans.ts" &&
+        owner === "db" &&
+        arg?.getText() ===
+          `\`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON, TIMING OFF) \${query.sql}\`` &&
+        call.arguments.length === 2 &&
+        call.arguments[1]?.getText() === "query.values"
       )
     )
       reject(node, "Use fixed driver SQL and bind values separately");

@@ -1,4 +1,4 @@
-const HTTP_METHODS = [
+export const HTTP_METHODS = [
   "get",
   "post",
   "put",
@@ -119,6 +119,10 @@ function slugifyDocsSegment(value: string) {
     .replace(/^-|-$/g, "");
 }
 
+export function apiOperationHref(tag: string, method: string, path: string) {
+  return `${DOCS_BASE_PATH}/tag/${slugifyDocsSegment(tag)}/${method.toUpperCase()}${encodeApiPath(path)}`;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -162,7 +166,7 @@ export function indexApiDocs(document: OpenApiDocument): ApiDocsIndex {
       if (!tag) continue;
       const summary = operation.summary ?? operation.operationId ?? path;
       tag.operations.push({
-        href: `${tag.href}/${method.toUpperCase()}${encodeApiPath(path)}`,
+        href: apiOperationHref(tag.name, method, path),
         method,
         path,
         retired: operation["x-retired"] === true,
@@ -259,7 +263,7 @@ function filterOpenApiDocument(
 
 // Scalar processes every schema it receives, even with the models list hidden.
 // Only narrow references we can resolve in the generated OpenAPI 3.0 document.
-function referencedComponents(
+export function referencedComponents(
   { components, openapi }: OpenApiDocument,
   paths: OpenApiDocument["paths"],
 ) {

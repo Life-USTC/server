@@ -7,11 +7,6 @@ type SignInSearchParams = {
   [key: string]: string | undefined;
 };
 
-type AuthRedirectOptions = {
-  redirectTo?: string;
-  callbackUrl?: string;
-};
-
 const AUTH_CALLBACK_ORIGIN = "https://life-ustc.local";
 
 function hasUnsafeCallbackCharacter(value: string) {
@@ -47,17 +42,6 @@ export function sanitizeAuthCallbackUrl(value: unknown, fallbackUrl = "/") {
   );
 }
 
-export function resolveAuthRedirectTarget(
-  options: AuthRedirectOptions,
-  fallbackUrl = "/",
-): string {
-  return (
-    parseAppRelativeCallbackUrl(options.redirectTo) ??
-    parseAppRelativeCallbackUrl(options.callbackUrl) ??
-    sanitizeAuthCallbackUrl(fallbackUrl)
-  );
-}
-
 export function buildSignInPageUrl(callbackUrl: string) {
   return `/account/sign-in?callbackUrl=${encodeURIComponent(sanitizeAuthCallbackUrl(callbackUrl))}`;
 }
@@ -79,13 +63,6 @@ export function buildCurrentPathCallbackUrl(
 ) {
   const queryString = searchParams?.toString();
   return queryString ? `${pathname}?${queryString}` : pathname;
-}
-
-export function buildSignInRedirectUrl(
-  options: AuthRedirectOptions = {},
-  fallbackUrl = "/",
-) {
-  return buildSignInPageUrl(resolveAuthRedirectTarget(options, fallbackUrl));
 }
 
 export function resolveSignInCallbackUrl(params: SignInSearchParams): string {
@@ -117,6 +94,7 @@ function isOAuthCallbackContinuation(url: URL): boolean {
 
 function isNonPageRequestPath(pathname: string): boolean {
   return (
+    pathname === "/api" ||
     pathname.startsWith("/api/") ||
     pathname.startsWith("/media/") ||
     pathname.startsWith("/.well-known/") ||

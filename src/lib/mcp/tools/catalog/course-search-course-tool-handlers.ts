@@ -51,8 +51,8 @@ export async function getCourseByJwIdTool({
             sectionCount: course._count.sections,
             hint:
               (locale ?? DEFAULT_LOCALE) === "zh-cn"
-                ? "用 catalog_section_search 传 courseJwId，可按 semesterId 分页查看教学班。"
-                : "Use catalog_section_search with courseJwId and optional semesterId to page through sections.",
+                ? "用 catalog_course_section_list 传 jwId 查看全部历史班级，或用 catalog_section_search 按学期筛选有效班级。"
+                : "Use catalog_course_section_list with jwId for complete history or catalog_section_search with courseJwId and semesterId for active sections.",
           }
         : {
             error: "not_found",

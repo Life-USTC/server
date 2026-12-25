@@ -21,18 +21,22 @@ test("read an article during image failure and retry only its visible failed ima
   const id = randomUUID();
   const host = "publication-image-recovery.example";
   const [cover, unavailable, missing, healthy, hidden, placeholder, plan] = [
-    "cover",
-    "layout",
-    "route",
-    "entrance",
-    "hidden",
-    "placeholder",
-    "campus-plan",
-  ].map((name) => {
-    const origin = `https://${host}/${id}/${name}.png`;
+    "封面.png",
+    "layout.png",
+    "route.png",
+    "东门.png?view=photo&lang=zh",
+    "隐图.png",
+    "placeholder.png",
+    "campus-plan.png",
+  ].map((file) => {
+    const origin = `https://${host}/${id}/${file}`;
     const hash = sha256(origin);
     return { origin, hash, path: `/api/publications/images/${hash}` };
   });
+  const encodedDirectory = encodeURI(cover.origin).replace(
+    `/${id}/`,
+    `/${id}%2F`,
+  );
   const title = `Campus walk ${id}`;
   const markdown = Buffer.from(
     [
@@ -44,6 +48,7 @@ test("read an article during image failure and retry only its visible failed ima
       `[Full-size ![Hidden illustration](${hidden.path})](${hidden.origin})`,
       `[![Placeholder](${placeholder.path})](${placeholder.origin})`,
       `[![Wider view](${cover.path})](${cover.origin}?size=large)`,
+      `[![Encoded directory](${cover.path})](${encodedDirectory})`,
       "[More campus news](/news)",
       [
         "| | |",
@@ -150,8 +155,9 @@ test("read an article during image failure and retry only its visible failed ima
   const { renderedBodyHtml: html } = await detail.json();
   expect(html).toContain(`href="${healthy.path}"`);
   expect(html).toContain(`href="${placeholder.path}"`);
-  expect(html).toContain(`href="${hidden.origin}"`);
-  expect(html).toContain(`href="${cover.origin}?size=large"`);
+  expect(html).toContain(`href="${encodeURI(hidden.origin)}"`);
+  expect(html).toContain(`href="${encodeURI(cover.origin)}?size=large"`);
+  expect(html).toContain(`href="${encodedDirectory}"`);
 
   const labels = isMobile
     ? {
@@ -286,21 +292,31 @@ test("read an article during image failure and retry only its visible failed ima
       page.getByRole("link", { name: "East entrance", exact: true }),
     ).toHaveAttribute("href", healthy.path);
     await expect(
+      page.getByRole("link", { name: "Wider view", exact: true }),
+    ).toHaveAttribute("href", `${encodeURI(cover.origin)}?size=large`);
+    await expect(
+      page.getByRole("link", { name: "Encoded directory", exact: true }),
+    ).toHaveAttribute("href", encodedDirectory);
+    await expect(
       page.getByRole("link", { name: "Placeholder", exact: true }),
     ).toHaveAttribute("href", placeholder.origin);
     const gallery = page.getByRole("table").filter({ hasText: "Hall plan" });
-    const zoom = gallery.getByRole("link", {
-      name: `${labels.open} · Hall plan`,
+    const zoom = gallery.locator("a.publication-zoom").filter({
+      has: page.locator(`img[src^="${plan.path}"]`),
     });
-    await expect(zoom).toHaveAttribute("href", plan.path);
+    await expect(zoom).toHaveAttribute(
+      "aria-label",
+      `${labels.open} · Hall plan`,
+    );
+    await expect(zoom).not.toHaveAttribute("href", /.+/);
     await expect(zoom).toHaveAttribute("target", "_blank");
     await expect(gallery.locator("a a")).toHaveCount(0);
     await expect(
       gallery.getByRole("link", { name: "West gate", exact: true }),
-    ).toHaveAttribute("href", `${cover.origin}?size=large`);
+    ).toHaveAttribute("href", `${encodeURI(cover.origin)}?size=large`);
     await expect(
       gallery.getByRole("link", { name: new RegExp(labels.open) }),
-    ).toHaveCount(4);
+    ).toHaveCount(3);
     await expect(gallery).toHaveCSS("table-layout", "fixed");
     const routes = page.getByRole("table").filter({ hasText: "Route" });
     await expect(routes).toHaveCSS("table-layout", "auto");
@@ -323,6 +339,7 @@ test("read an article during image failure and retry only its visible failed ima
     retryResponse.resolve();
     await expect(failed).toBeVisible();
     await expect(retry).toBeEnabled();
+    await expect(zoom).not.toHaveAttribute("href", /.+/);
     await retry.press("Enter");
     expectedAttempts.plan = 3;
     await expect.poll(() => attempts).toEqual(expectedAttempts);
@@ -350,6 +367,12 @@ test("read an article during image failure and retry only its visible failed ima
     const articleLink = page.getByRole("link", { name: "Library route" });
     await expect(articleLink).toBeFocused();
     await expect(zoom.locator("img")).toHaveJSProperty("naturalWidth", 1);
+    await expect(zoom).toHaveAttribute("href", plan.path);
+    await expect(zoom).toHaveRole("link");
+    await expect(zoom).toHaveAccessibleName(`${labels.open} · Hall plan`);
+    await expect(
+      gallery.getByRole("link", { name: new RegExp(labels.open) }),
+    ).toHaveCount(4);
     await zoom.focus();
     await page
       .context()

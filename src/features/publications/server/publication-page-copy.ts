@@ -7,9 +7,16 @@ const messages = {
   "zh-cn": zhCnMessages,
 } as const;
 
-export function getPublicationPageCopy(locale: AppLocale) {
+export function getPublicationPageCopy(
+  locale: AppLocale,
+  type?: "news" | "notice",
+) {
+  const { publications, shell } = messages[locale];
   return {
-    ...messages[locale].publications,
+    ...publications,
+    pageTitle: type
+      ? shell.destinations[type === "notice" ? "notices" : "news"]
+      : publications.pageTitle,
     applyShort: messages[locale].common.applyShort,
     retry: messages[locale].comments.retry,
     endlessScroll: messages[locale].common.endlessScroll,

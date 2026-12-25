@@ -105,7 +105,6 @@ async function main() {
   if (check) return;
 
   await Bun.$`bun run build`;
-  // Wrangler still runs wait-for-worker-release.ts immediately before upload.
   const message = `server@${head} inputs=${inputs}`;
   await Bun.$`node node_modules/wrangler/bin/wrangler.js deploy --message ${message}`;
 }

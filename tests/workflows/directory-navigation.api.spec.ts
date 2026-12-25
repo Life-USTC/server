@@ -7,10 +7,27 @@ const login = {
 const bookmarks = "/api/workspace/saved-items";
 const states = "/_internal/saved-items/states";
 
-test("old membership, activity and organizer addresses retain their role and parameters", async ({
+test("legacy navigation preserves filters for guests and signed-in readers", async ({
   request,
 }) => {
+  const entry = await request.get("/usage?from=footer", { maxRedirects: 0 });
+  const alternate = await request.head("/usage/?from=footer", {
+    maxRedirects: 0,
+  });
+  for (const response of [entry, alternate]) {
+    expect(response.status()).toBe(308);
+    expect(response.headers().location).toBe("/usage/mobile?from=footer");
+  }
+
   for (const [source, target] of [
+    ...["/", "/workspace"].flatMap((root) => [
+      [`${root}?tab=bus&from=1&to=6`, "/catalog/bus?from=1&to=6"],
+      [
+        `${root}?tab=notifications&unread=true`,
+        "/workspace/notifications?unread=true",
+      ],
+      [`${root}?tab=links`, "/catalog/links"],
+    ]),
     [
       "/workspace/subscriptions?calendarLink=1",
       "/catalog/sections?list=saved&calendarLink=1",
@@ -44,12 +61,22 @@ test("old membership, activity and organizer addresses retain their role and par
     expect(response.status(), source).toBe(308);
     expect(response.headers().location, source).toBe(target);
   }
-});
 
-test("old inbox views open the matching collection without losing the page", async ({
-  request,
-}) => {
+  const guestInbox = await request.get("/workspace/notifications", {
+    maxRedirects: 0,
+  });
+  expect(guestInbox.status()).toBe(303);
+  expect(guestInbox.headers().location).toContain("/account/sign-in");
   await expect(await request.post(signIn, login)).toBeOK();
+  const oldBookmark = await request.get(
+    "/workspace/subscriptions/activities?view=notifications&unread=true&page=2",
+    { maxRedirects: 0 },
+  );
+  expect(oldBookmark.status()).toBe(308);
+  expect(oldBookmark.headers().location).toBe(
+    "/workspace/notifications?unread=true&page=2",
+  );
+
   for (const [view, path] of [
     ["recurring", "/workspace/reminders"],
     ["keywords", "/workspace/notice-keywords"],
@@ -98,7 +125,7 @@ test("private directories require sign-in, skip shared caches and reject ambiguo
     "/catalog/young-events?list=saved&include=organizers",
     "/catalog/young-events?list=saved",
     "/catalog/young-organizers?list=saved",
-    "/catalog/rooms?list=saved",
+    "/search?list=saved&type=room",
     "/catalog/links?list=pinned",
     "/news?list=saved",
     "/search?list=saved&q=IS3003&type=section",

@@ -1,20 +1,18 @@
 <script lang="ts">
+import { sectionTeacherPreview } from "@/features/catalog/lib/catalog-list-display";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import type {
   SectionBasicInfo,
   SectionBasicInfoCopy,
-  SectionPrimaryName,
   SectionRelatedSummary,
 } from "./section-basic-info-types";
 
 let {
   locale,
-  primaryName,
   section,
   sectionCopy,
 }: {
   locale: string;
-  primaryName: SectionPrimaryName;
   section: SectionBasicInfo;
   sectionCopy: SectionBasicInfoCopy;
 } = $props();
@@ -49,7 +47,7 @@ const semesters = $derived.by(() => {
         <h3 class="font-medium text-muted-foreground">{semester}</h3>
         <ul class="grid min-w-0">
           {#each offerings as related (related.jwId)}
-            {@const teachers = (related.teachers ?? []).map(primaryName).filter(Boolean).join(locale === "en-us" ? ", " : "、")}
+            {@const teachers = sectionTeacherPreview(related.teachers ?? [], locale)}
             <li class="min-w-0">
               <a
                 class="group -ms-2 flex min-h-8 scroll-my-4 flex-wrap content-center items-baseline gap-x-3 rounded-md px-2 py-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"

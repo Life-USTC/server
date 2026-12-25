@@ -12,6 +12,5 @@ export const load: PageServerLoad = ({ locals }) => {
   const copy = messages[locals.locale];
   return {
     copy: copy.usagePages.bot,
-    metadataTitle: copy.metadata.pages.prestoBot,
   };
 };
