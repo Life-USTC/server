@@ -9,11 +9,13 @@ import type {
 import type { PublicationIngestionServicePrincipal } from "@/lib/auth/service-principal";
 import { prisma } from "@/lib/db/prisma";
 import { getCloudflareR2PublicationsBucket } from "@/lib/ports/runtime";
+import { isContentAddressedImageReference } from "./publication-image-target";
 import {
   publicationObjectKey,
   publicationPrincipalKey,
   publicationTextHash,
 } from "./publication-ingestion-keys";
+import { readPublicationMediaImageReference } from "./publication-media-image-reference";
 import {
   PublicationChunkError,
   parsePublicationChunk,
@@ -69,6 +71,14 @@ async function verifyR2Object(input: {
   const bucket = requirePublicationBucket();
   const object = await bucket.head(input.r2Key);
   if (!object) return { ok: false as const, reason: "object is missing" };
+  if (input.kind === "media" && isContentAddressedImageReference(object)) {
+    return (await readPublicationMediaImageReference(bucket, object, input))
+      ? { ok: true as const }
+      : {
+          ok: false as const,
+          reason: "media image reference does not match manifest",
+        };
+  }
   if (object.size !== input.size) {
     return {
       ok: false as const,

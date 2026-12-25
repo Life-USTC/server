@@ -218,7 +218,8 @@ test.describe("welcome profile", () => {
     const path = `/account/welcome?callbackUrl=${callback}`;
     await page.goto(`${path}&oauthRefreshed=1`);
     const notices = page.getByRole("region", { name: "Notifications" });
-    const message = "Latest upstream details received.";
+    const message =
+      "Your details are up to date. Review your photo to continue.";
     await expect(notices).toContainText(message);
     await expect(page.getByRole("main")).not.toContainText(message);
     await expect(page).toHaveURL(path);

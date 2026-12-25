@@ -4,11 +4,7 @@ import {
   sectionBaseSchema,
   semesterSchema,
 } from "./academic-response-schema-core";
-import { viewerContextSchema } from "./misc-response-schema-core";
-import {
-  createPaginatedSchema,
-  dateTimeSchema,
-} from "./response-schema-primitives";
+import { dateTimeSchema } from "./response-schema-primitives";
 import { homeworkAuditActionSchema } from "./shared-enum-schemas";
 
 export const homeworkUserSummarySchema = z.strictObject({
@@ -63,14 +59,6 @@ export const homeworkItemSchema = z.strictObject({
   commentCount: z.number().int().nonnegative(),
 });
 
-export const homeworkSummarySchema = homeworkItemSchema.omit({
-  section: true,
-  description: true,
-  createdBy: true,
-  updatedBy: true,
-  deletedBy: true,
-});
-
 const homeworkAuditLogSchema = z.strictObject({
   id: z.string(),
   action: homeworkAuditActionSchema,
@@ -83,15 +71,6 @@ const homeworkAuditLogSchema = z.strictObject({
 });
 
 export const homeworkAuditListResponseSchema = z.strictObject({
-  auditLogs: z.array(homeworkAuditLogSchema),
-});
-
-export const homeworksListResponseSchema = createPaginatedSchema(
-  homeworkSummarySchema,
-).extend({ meta: z.strictObject({ viewer: viewerContextSchema }) });
-
-export const homeworkDetailResponseSchema = z.strictObject({
-  homework: homeworkItemSchema,
   auditLogs: z.array(homeworkAuditLogSchema),
 });
 
@@ -109,28 +88,3 @@ export const homeworkCompletionResponseSchema = z.strictObject({
   completed: z.boolean(),
   completedAt: dateTimeSchema.nullable(),
 });
-
-export const homeworkCompletionBatchResponseSchema = z.strictObject({
-  results: z.array(
-    z.discriminatedUnion("success", [
-      z.strictObject({
-        success: z.literal(true),
-        homeworkId: z.string(),
-        completed: z.boolean(),
-        completedAt: dateTimeSchema.nullable(),
-      }),
-      z.strictObject({
-        success: z.literal(false),
-        homeworkId: z.string(),
-        completed: z.boolean(),
-        error: z.strictObject({
-          code: z.enum(["not_found", "deleted"]),
-          message: z.string(),
-        }),
-      }),
-    ]),
-  ),
-});
-
-export const subscribedHomeworksResponseSchema =
-  createPaginatedSchema(homeworkItemSchema);

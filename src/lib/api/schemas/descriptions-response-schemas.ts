@@ -1,5 +1,4 @@
 import * as z from "zod";
-import { viewerContextSchema } from "./misc-response-schema-core";
 import { dateTimeSchema } from "./response-schema-primitives";
 
 const descriptionBaseSchema = z.object({
@@ -57,14 +56,3 @@ export const descriptionDetailSchema = descriptionBaseSchema
       })
       .nullable(),
   });
-
-export const descriptionsResponseSchema = z.object({
-  description: descriptionDetailSchema,
-  history: z.array(descriptionHistoryEntrySchema),
-  viewer: viewerContextSchema,
-});
-
-export const descriptionUpsertResponseSchema = z.object({
-  id: z.string(),
-  updated: z.boolean(),
-});

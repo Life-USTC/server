@@ -14,10 +14,57 @@ access:
   admin: Read room maps
   agent: Read room maps
 requirements:
+- id: room-map.campus
+  category: presentation
+  rule: The campus directory owns the public campus map. Known building and classroom links open in context, including when reached from organizers, events or publications.
+  surfaces:
+  - web
+  acceptance:
+    given: A mapped room, its building and a published transit calendar.
+    when: A visitor opens a room, changes floor, returns, then inspects transport or nearby AED locations.
+    then:
+    - Floor changes retain the street and building context. Back restores the previous room.
+    - The map breadcrumb returns to the campus directory regardless of the referring record.
+    - AED toggling keeps the selected area. Shuttle journeys use the published calendar for the selected date.
+    - Count explicit map interactions by action only. Exclude background loads, query text, destinations and credentials. Honor DNT and GPC.
+    - Only public class sessions are shown. No viewer timetable, signup or contact information is returned.
+    - Hide drop-off-only markers outside route views. Keep opposite bus platforms independently selectable when mapped.
+    - Both Gaoxin and the Institute of Advanced Technology show 科大先研院 and 复兴集 in their nearby metro views.
+    - Tunnel entrances show a descending ramp and a recessed opening in the 3D view.
+- id: room-map.record-destinations
+  category: behavior
+  expectation:
+    kind: map_destinations
+    publications:
+      types: [news, notice]
+      sources: [title, summary, body_text]
+      missing_body_text: verified_markdown_text
+    events:
+      sources: [location, places]
+    resolve: [place, classroom]
+    duplicate_destinations: collapse
+    ambiguous_room: omit_room_link
+    preserve_detail_pages: true
+  acceptance:
+    given: A new notice names ３Ａ１０３ and a new activity repeats 3A103 in two venue fields.
+    when: A visitor opens each detail page and follows its classroom link.
+    then:
+    - Both records link once to the same room on the campus map.
+    - An incompatible campus qualifier never links to that room.
 - id: room-map.normalization
   category: consistency
-  rule: Trim room input, then accept at most 64 characters before NFKC normalization and uppercasing.
-    Normalized codes contain ASCII letters/digits with single separating hyphens.
+  expectation:
+    kind: input_constraints
+    surface: service
+    operation: normalize_room_code
+    inputs:
+      room:
+        type: string
+        trim: true
+        max_length: 64
+        length_check: after_trim_before_normalization
+        normalize: [NFKC, uppercase]
+        pattern: '^[A-Z0-9]+(-[A-Z0-9]+)*$'
   acceptance:
     given: Room codes contain lowercase/fullwidth characters, valid hyphens, invalid separators or boundary
       lengths.
@@ -51,21 +98,23 @@ requirements:
     - The response contains only room map fields and no personal schedule data.
 - id: room-map.calendar
   category: behavior
-  rule: Calendar course and exam events prefer highlighted public room image URLs over available overview
-    images.
+  rule: Calendar course and exam descriptions open valid room codes in the campus map.
   acceptance:
-    given: A room has both a verified highlight and a broader overview image.
-    when: A course and an exam event are serialized.
+    given: Course and exam events name valid classroom codes, duplicated rooms or free-text venues.
+    when: The events are serialized in Chinese or English.
     then:
-    - Both event attachments select the verified highlight.
+    - Each distinct normalized classroom code is labeled and linked to the campus map.
+    - The campus map uses an unresolved code as a search.
+    - Free-text locations remain readable. No floor image is attached.
 - id: room-map.web
   category: presentation
-  rule: Valid room codes link to their dedicated room page and support a lazily loaded preview on pointer hover and keyboard focus.
+  rule: Classroom links open the campus map with the normalized code in the room parameter.
   acceptance:
-    given: A public section calendar contains a room label and no preview request has run.
-    when: The viewer hovers the label and then focuses it by keyboard.
+    given: A visitor sees a room in a class schedule, exam, saved items or search.
+    when: The visitor follows the room link.
     then:
-    - The map is loaded lazily and shown on both interactions.
+    - The campus map selects a known room or uses the code as a search when the room cannot be resolved.
+    - Signed-in visitors can save and remove the selected classroom, including classrooms without a separate static image. Changing rooms updates the save action.
 - id: room-map.venue-labels
   category: presentation
   rule: Link only locations with a valid room code. Keep other venue names readable.
@@ -76,109 +125,25 @@ requirements:
     - Map actions use the supplied room code, independent of the display label.
     - A venue outside the room-code format is plain text. Its name wraps and retains the building when a localized label contains only the trailing room numbers.
     - Valid codes remain links even when the map is unavailable or the same exam also lists a named venue.
-- id: room-map.empty-samples
-  category: presentation
-  rule: The classroom map browse empty state offers sample room chips that start a lookup without requiring
-    the viewer to invent a code.
-  acceptance:
-    given: The rooms page opens with no room query selected.
-    when: The viewer activates a sample room chip.
-    then:
-    - The empty guidance remains visible until a sample is chosen.
-    - Choosing a sample loads that room’s map preview.
 - id: room-map.directory-search
   category: behavior
-  rule: The public room directory and global search share the marked room list. Search by normalized
-    room code, room name or building. Use catalog names only for identities linked to marked rooms.
-    The search parameter filters the list. A nonempty room parameter keeps the shared inline lookup.
+  rule: Global search and bookmarks share the campus map inventory of traced rooms and additional scheduled classrooms. Match normalized codes, catalog names and buildings.
   surfaces:
   - web
   - rest
   acceptance:
-    given: A building has several marked rooms, a room has a localized catalog name and a broader
-      floor rule covers other codes.
-    when: A visitor enters a fullwidth or partial code, a name or a building and room number,
-      then reloads the filtered directory and clears the search.
+    given: A building has several mapped rooms, a scheduled classroom has no traced floor and a static image rule covers other codes.
+    when: A visitor enters a fullwidth or partial code, a name or a building and room number.
     then:
-    - An exact code leads prefix and substring matches. Each marked room appears once and links to
-      its own map with the building and floor shown. Floor rules alone cannot create a result.
-    - The filtered directory preserves the query on reload, omits samples and unrelated rooms and
-      offers a clear action even when nothing matches. Clearing restores browsing and samples.
-- id: room-map.url-navigation
-  category: behavior
-  rule: The selected room has a dedicated /catalog/rooms/[code] URL. Existing directory query links retain their inline lookup. Search and room links
-    preserve reload, share and browser history. The directory progressively expands
-    campus, building and floor, opening the selected marked room's path. A campus
-    is shown only from an unambiguous public catalog association; missing or conflicting
-    associations remain explicitly unclassified. Overview maps do not claim an exact room highlight.
-  surfaces:
-  - web
-  acceptance:
-    given: A controlled map manifest contains two marked rooms in one catalog campus
-      and a building with no catalog campus association.
-    when: A visitor chooses a sample, reloads, selects another room, navigates Back/Forward,
-      and submits a lowercase room code on desktop and mobile.
-    then:
-    - URL and detail heading identify the chosen room, including after reload and history navigation.
-    - The initial HTML for a shared directory query includes the map or availability message. Invalid codes have separate guidance.
-    - An edit made while scripts load survives startup and can be submitted. History navigation restores the submitted room code.
-    - Legacy directory queries expand the selected campus, building and floor; an initial directory keeps room lists collapsed.
-    - A building without an authoritative campus remains available under an unknown-campus label.
-- id: room-map.exam-map-attachments
-  category: behavior
-  rule: Each mapped exam room contributes its public image URL to the event attachments, deduplicated
-    by URL.
-  acceptance:
-    given: An exam names multiple mapped rooms, duplicates and an unknown room.
-    when: The exam is serialized to iCalendar.
-    then:
-    - Every distinct mapped room URL appears once in ATTACH.
-    - Unknown rooms do not add guessed attachments.
-- id: room-map.calendar-map-descriptions
-  category: behavior
-  rule: Calendar descriptions label each map link with its room so multiple room images remain distinguishable.
-  acceptance:
-    given: Course and exam events have available room maps.
-    when: Chinese and English event descriptions are serialized.
-    then:
-    - Every map URL is labeled with its room code.
-- id: room-map.unmapped-calendar-events
-  category: behavior
-  rule: Missing room maps never suppress an otherwise valid calendar event.
-  acceptance:
-    given: A valid course/exam has an unknown or free-text room.
-    when: Calendar events are generated.
-    then:
-    - The events remain present without guessed map attachments.
-- id: room-map.expanded-map-view
-  category: presentation
-  rule: Clicking or tapping a room map opens its expanded image with full-size viewing available.
-  acceptance:
-    given: A room map is displayed on desktop and mobile.
-    when: The viewer opens and zooms the map.
-    then:
-    - An expanded image fits the viewport before zooming, including in landscape and with enlarged text.
-    - The viewer can pan, zoom, reset to the whole floor and open the full-size image.
-    - The preview and expanded view show progress while the image is loading. A failed download keeps the room identity and image links available. Retry requests the same image without leaving the room page.
-    - Zoom controls become available once the image loads. Retrying a failed download leaves keyboard focus on the map, and closing the dialog returns focus to its opener.
-- id: room-map.keyboard-map-access
-  category: presentation
-  rule: Room preview and expanded-view actions are operable by keyboard.
-  acceptance:
-    given: A public section calendar contains a room link and the room has a map.
-    when: The viewer focuses the link, follows it with Enter, opens the map and closes it with Escape.
-    then:
-    - Focusing the room link previews the map. Enter on the link opens the dedicated room page.
-    - On that page the floor image and the open button both support keyboard expansion.
-    - Closing the dialog returns focus to the control that opened it. For a dismissed preview this is the room link.
+    - An exact code leads prefix and substring matches. Each campus classroom appears once with its building and floor. Static image availability cannot create or suppress a result or allow a bookmark.
+    - Each result opens the campus map by code. View all opens campus map search with the original query.
 capabilities:
   room-map:
     title: Room map lookup
     auth: anon
     web:
       pages:
-      - /catalog/rooms
-      - /catalog/rooms/[code]
+      - /campus/map
       - /catalog/sections/[jwId]
     rest:
       routes:

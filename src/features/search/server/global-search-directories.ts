@@ -1,4 +1,4 @@
-import { roomHref } from "@/features/rooms/lib/room-code";
+import { roomDestination } from "@/features/campus-map/room-destination";
 import { roomMatchDescription } from "@/features/rooms/lib/room-map-types";
 import { getRoomMapDirectory } from "@/features/rooms/server/room-map-directory";
 import { youngDateRange } from "@/features/young/lib/young-event-display";
@@ -70,7 +70,7 @@ export async function searchRooms(
   locale: AppLocale,
   limit: number,
 ): Promise<GlobalSearchResultGroup> {
-  const { matches } = await getRoomMapDirectory(locale, "", search);
+  const matches = await getRoomMapDirectory(locale, search);
   const copy = getMessages(locale).roomMap;
   return {
     type: "rooms",
@@ -78,7 +78,7 @@ export async function searchRooms(
       id: `room:${room.code}`,
       title: room.code,
       description: roomMatchDescription(room, copy.floorName),
-      href: roomHref(room.code),
+      href: roomDestination(room.code).href,
     })),
   };
 }

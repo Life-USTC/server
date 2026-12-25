@@ -2,9 +2,9 @@ import { publicSearchTerms } from "@/features/search/lib/public-search";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { pendingPublicationEmbeddings } from "@/generated/prisma/sql/pendingPublicationEmbeddings";
 import { getPublicationVectorBindings } from "@/lib/ports/runtime";
+import { PUBLICATION_EMBEDDING_BATCH_SIZE } from "../lib/publication-ingestion-limits";
 
 type Bindings = NonNullable<ReturnType<typeof getPublicationVectorBindings>>;
-const batchSize = 32;
 
 async function embed({ ai }: Bindings, text: string[]) {
   const { data } = await ai.run("@cf/baai/bge-m3", { text });
@@ -24,9 +24,7 @@ export async function indexPublicationEmbeddings(db: PrismaClient) {
   const end = Date.now() + 90_000;
   let processed = 0;
   for (let batch = 0; batch < 64 && Date.now() < end; batch++) {
-    const rows = await db.$queryRawTyped(
-      pendingPublicationEmbeddings(batchSize),
-    );
+    const rows = await db.$queryRawTyped(pendingPublicationEmbeddings());
     if (!rows.length) break;
     const vectors = await embed(
       bindings,
@@ -49,7 +47,7 @@ export async function indexPublicationEmbeddings(db: PrismaClient) {
       data: { embeddingVersion: 1 },
     });
     processed += saved.count;
-    if (rows.length < batchSize) break;
+    if (rows.length < PUBLICATION_EMBEDDING_BATCH_SIZE) break;
   }
   return { processed };
 }

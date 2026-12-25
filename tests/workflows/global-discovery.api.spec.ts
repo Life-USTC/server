@@ -187,37 +187,26 @@ test("live activities distinguish registration windows, public school names and 
   }
 });
 
-test("room results require a marked classroom and support normalized codes and building names", async ({
+test("room results require a campus classroom and support normalized codes and building names", async ({
   request,
 }) => {
-  const reference = await request.get("/api/catalog/rooms/3A204/map");
-  await expect(reference).toBeOK();
-  const room = await reference.json();
   const exact = await request.get("/api/search", {
     params: { q: "３ａ２０４", limit: 1, locale: "en-us" },
   });
   await expect(exact).toBeOK();
   const { groups } = await exact.json();
-  if (room.status !== "highlighted") {
-    expect(groups).not.toContainEqual(
-      expect.objectContaining({ type: "rooms" }),
-    );
-    return;
-  }
   expect(groups[0]).toMatchObject({
     type: "rooms",
     items: [
       {
         id: "room:3A204",
         title: "3A204",
-        href: "/catalog/rooms/3A204",
-        description: expect.stringContaining(
-          `${room.building} · Floor ${room.floor}`,
-        ),
+        href: "/campus/map?room=3A204",
+        description: expect.stringContaining("第三教学楼 A、B 楼 · Floor 2"),
       },
     ],
   });
-  const q = `${room.building} 204`;
+  const q = "三教主 204";
   const byName = await request.get("/api/search", {
     params: { q, locale: "zh-cn" },
   });
@@ -226,11 +215,27 @@ test("room results require a marked classroom and support normalized codes and b
     (group: { type: string }) => group.type === "rooms",
   );
   expect(rooms.items).toContainEqual(
-    expect.objectContaining({ href: "/catalog/rooms/3A204" }),
+    expect.objectContaining({ href: "/campus/map?room=3A204" }),
   );
-  expect(
-    new URL(rooms.viewAllHref, byName.url()).searchParams.get("search"),
-  ).toBe(q);
+  expect(new URL(rooms.viewAllHref, byName.url()).searchParams.get("q")).toBe(
+    q,
+  );
+  const scheduled = await request.get("/api/search", {
+    params: { q: "数院308", locale: "en-us" },
+  });
+  await expect(scheduled).toBeOK();
+  expect((await scheduled.json()).groups).toContainEqual(
+    expect.objectContaining({
+      type: "rooms",
+      items: [
+        expect.objectContaining({
+          title: "MS308",
+          description: expect.stringContaining("东区新数学楼 · Floor 3"),
+          href: "/campus/map?room=MS308",
+        }),
+      ],
+    }),
+  );
   const unknown = await request.get("/api/search", {
     params: { q: "3A204999999" },
   });
@@ -240,12 +245,9 @@ test("room results require a marked classroom and support normalized codes and b
   );
 });
 
-test("room names in either language can locate a marked room but cannot create a map", async ({
+test("room names in either language can locate a campus room but cannot create a map", async ({
   request,
 }) => {
-  const reference = await request.get("/api/catalog/rooms/3A204/map");
-  await expect(reference).toBeOK();
-  const { status } = await reference.json();
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
   if (!connectionString) throw new Error("Missing isolated workflow database");
   const db = new Client({ connectionString });
@@ -271,15 +273,13 @@ test("room names in either language can locate a marked room but cannot create a
       const rooms = (await result.json()).groups.find(
         (group: { type: string }) => group.type === "rooms",
       );
-      if (status === "highlighted") {
-        expect(rooms.items).toEqual([
-          expect.objectContaining({
-            title: "3A204",
-            description: expect.stringContaining(localized),
-            href: "/catalog/rooms/3A204",
-          }),
-        ]);
-      } else expect(rooms).toBeUndefined();
+      expect(rooms.items).toEqual([
+        expect.objectContaining({
+          title: "3A204",
+          description: expect.stringContaining(localized),
+          href: "/campus/map?room=3A204",
+        }),
+      ]);
     }
   } finally {
     await db

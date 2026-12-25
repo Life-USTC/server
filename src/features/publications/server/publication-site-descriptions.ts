@@ -37,6 +37,12 @@ export const siteDescriptions: ReadonlyMap<string, readonly string[]> = new Map(
     ["unit-nelslip-ustc-edu-cn", ["智能语音，中国科学技术大学"]],
     ["unit-pmpi-ustc-edu-cn", ["精密机械与精密仪器系"]],
     ["unit-safetyse-ustc-edu-cn", ["学校中国科学技术大学描述"]],
+    [
+      "unit-som-ustc-edu-cn",
+      [
+        "中国科大管理学院创建于1995年，学院致力于培养具有创新思维、全球视野、社会责任的管理领袖和管理精英，为社会发展和经济建设做出贡献。2015获得AACSB认证---系全球首家按照AACSB最新标准获得认证和国内首家EDP（高层管理者培训与发展项目）获得认证的单位。",
+      ],
+    ],
     ["unit-sppm-ustc-edu-cn", ["中国科学技术大学公共管理学院中文站"]],
     ["unit-sse-ustc-edu-cn", ["中国科学技术大学"]],
     ["unit-sz-ustc-edu-cn", ["中国科学技术大学,苏州高等研究院,"]],

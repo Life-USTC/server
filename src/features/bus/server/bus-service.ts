@@ -16,4 +16,3 @@ export {
   getBusTimetableData,
   getBusTimetableSnapshot,
 } from "./bus-timetable-data";
-export { getBusMapData } from "./bus-transit-map";

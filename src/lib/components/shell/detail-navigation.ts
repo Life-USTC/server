@@ -1,4 +1,3 @@
-import ChartNoAxesColumnIcon from "@lucide/svelte/icons/chart-no-axes-column";
 import FileTextIcon from "@lucide/svelte/icons/file-text";
 import MessagesSquareIcon from "@lucide/svelte/icons/messages-square";
 import { modelIcons } from "#lib/model-icons.js";
@@ -10,7 +9,7 @@ import type { ShellLink } from "./types";
 
 function detailTabIds(kind: unknown) {
   return kind === "course" || kind === "teacher"
-    ? catalogDetailTabs
+    ? catalogDetailTabs.filter((tab) => tab !== "overview")
     : ([] as const);
 }
 
@@ -36,7 +35,10 @@ export function legacyDetailDestination(
       },
 ) {
   const root = url.pathname.split("/").slice(0, 4).join("/");
-  const fragment = url.hash.slice(1);
+  const fragment =
+    url.hash === "#overview" && kind !== "section"
+      ? "introduction"
+      : url.hash.slice(1);
   if (kind === "section") {
     const segment = url.pathname.split("/")[4];
     if (!isSectionDetailTab(segment)) return null;
@@ -90,7 +92,6 @@ export function detailNavigation(
             introduction: FileTextIcon,
             sections: modelIcons.section,
             comments: MessagesSquareIcon,
-            overview: ChartNoAxesColumnIcon,
           }[tab],
           label: labels[tab],
           detail: { tab, kind },

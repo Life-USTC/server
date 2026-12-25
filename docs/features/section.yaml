@@ -119,29 +119,36 @@ requirements:
     - Different pages and supported filters return the correct isolated records and totals.
 - id: section.mobile-detail-actions
   category: presentation
-  rule: Mobile section detail starts the timeline immediately below the identity and actions. Anonymous subscription actions sit by the title or wrap below it on the narrowest screens.
+  rule: Mobile section detail places the view navigation below the identity and actions. The save action stays at the right of the header for guests and signed-in readers, wrapping below the title on the narrowest screens.
   acceptance:
     given: An isolated Section has a long localized course name, a Teacher and populated semester, credit, capacity and period metadata.
     when: A browser opens Chinese and English detail at 320 and 390 pixel widths.
     then:
     - The course name remains a readable heading without horizontal overflow.
     - The monospace Section code, localized semester and concise numeric metadata are directly reachable.
-    - The Teacher reference displays the localized name and links to the exact Teacher.
-    - The header has no agenda index. The four headings remain visible in the content as the visitor scrolls.
+    - The header shows at most two localized teacher names and a remaining count. The link opens the teacher roster in Section Information.
+    - The public section code below the title links to its course. The overview retains all four agenda headings. Section Information is available from its own tab and legacy anchors.
 - id: section.introduction-information-order
   category: presentation
-  rule: The timeline, exams, homework and class schedule form one continuous column. A right sidebar contains official materials, section information, community introduction and discussion. On narrow screens these follow the schedule.
+  requirement_refs: [ui.detail-two-column-stream-2]
+  expectation:
+    kind: ordered_items
+    surface: web
+    target: section_information_tab
+    items: [teachers, introductions, section_facts]
   acceptance:
     given: A section has official materials, classes, future and elapsed deadlines, and different total and actual contact hours.
     when: A visitor opens the introduction at desktop and mobile widths.
     then:
     - The subscription action aligns to the right.
-    - Visitors can scroll from the timeline through all three tables without switching views. Following any of the four anchors leaves all four sections on the page.
-    - The timeline shows the current Sunday through Saturday, unfinished exams and outstanding assignments. A completed assignment stays visible until its deadline. Archived semesters show all exams and assignments without past classes.
+    - With exams, the Exams link immediately follows Overview and counts all scheduled exams, including undated exams. The exam schedule precedes the general timeline and uses the same dated timeline layout. Each exam retains its fragment, type, clock times, mode and locations. With no exams, the timeline comes first and the exam link has no badge. Following any of the four anchors leaves all four sections on the page.
+    - Each date heads its own group. The time precedes the marker and event title on both desktop and mobile. Undated items omit the empty time column. It shows the current Sunday through Saturday, unfinished exams and outstanding assignments. A completed assignment stays visible until its deadline. Archived semesters show all exams and assignments without past classes.
+    - The timeline shows assignment titles and status without a description preview. Activating the title opens the assignment. The full homework list retains its previews.
+    - Locations in the timeline, exam schedule and class schedule link to the same campus map where a destination is known. Unresolved locations retain their original labels.
     - Exams use the same campus completion time as the workspace, including overnight, partially timed and undated exams. Classes keep their number from the full schedule.
-    - The agenda keeps its order when the main navigation expands or collapses. The information sidebar aligns with the top of the agenda when there is room for both. Equal official and section facts are displayed once, and total and actual hours remain distinguishable.
+    - The agenda keeps its order when the main navigation expands or collapses. The discussion sidebar aligns with the top of the agenda when there is room for both. Equal official and section facts are displayed once, and total and actual hours remain distinguishable.
     - At 320 pixels with 200% text, long sign-in and calendar labels wrap without widening the reading column. Homework navigation leaves its heading and actions below the topbar.
-    - Textbooks and references follow the official introduction with an inline ISBN when available. Section Information lists teachers, administrative classes, key facts, more details and other sections in that order. Empty disclosures are omitted.
+    - The information tab begins with two columns of teachers. After four teachers the remainder expands in place. Introductions and official materials precede the facts. Lessons only show instructors who differ from the roster. Administrative classes appear under More section information. The two adjacent disclosures have no extra gap.
     - Campus, credits, assessment, grading scheme and enrollment/capacity appear once, directly above More section information. The label and value columns align with the expanded rows. Available facts stay visible even when there are no additional details.
     - More details and other sections start collapsed. Each opens independently, including before scripts load. Account data preserves the open disclosures, focus and reading position in both the page and the desktop detail pane. Later updates respect a reader who has scrolled away. Another section opens with its own details collapsed.
 - id: section.detail-canonical-url
@@ -154,7 +161,7 @@ requirements:
     - The detail renders the course name.
     - The canonical URL identifies the teaching section and omits the query and fragment.
     - Direct links to individual exams, classes, teachers, additional facts and discussion keep the matching content in view as the agenda loads.
-    - Old table links reach the exams table and old homework list links reach homework. A specific destination in the fragment takes priority.
+    - Old table links reach the exam schedule and old homework list links reach homework. A specific destination in the fragment takes priority.
 - id: section.public-teacher-reference
   category: privacy
   applies_to:
@@ -278,13 +285,12 @@ requirements:
     - Only successful personal-state resolution enables the subscription confirmation.
 - id: section.mobile-sticky-actions
   category: presentation
-  rule: The mobile subscription dialog contains section and personal calendar choices and remains reachable in a bottom action bar above the signed-in
-    shell navigation.
+  rule: Mobile section details keep the role editor or archived calendar action above the signed-in navigation when applicable.
   acceptance:
     given: A signed-in user opens an unsubscribed Section at mobile widths.
     when: The user scrolls the detail to its end, opens the calendar dialog and subscribes then unsubscribes at 320 and 390 pixel widths.
     then:
-    - The bottom action bar stays in the viewport above the signed-in shell navigation.
+    - Saving and removing a section use the same header button. The bottom bar appears only for role or calendar actions.
     - Both actions remain enabled and receive pointer hits without an overlay or navigation obscuring them.
     - The subscription dialog names the course separately from the heading. The heading reflects
       whether the user already subscribes. At 200% text, the actions remain reachable by scrolling
@@ -392,7 +398,13 @@ requirements:
     - Private teacher contact values never appear.
 - id: section.catalog-id-list-bound
   category: validation
-  rule: The Section list ids and jwIds filters accept at most 100 identifiers on every transport.
+  expectation:
+    kind: input_constraints
+    surface: all
+    operation: section_list
+    inputs:
+      ids: {type: array, max_items: 100}
+      jwIds: {type: array, max_items: 100}
   rationale: One ceiling for all transports keeps the generated IN list bounded; left unbounded, the MCP
     tool accepted roughly 8,000 identifiers inside its 64 KiB body.
 - id: section.exam-empty-scope
@@ -421,8 +433,6 @@ capabilities:
       routes:
       - path: /api/catalog/sections
         notes:
-        - REST page accepts 1-100, pageSize accepts 1-100, and search accepts 2-200 characters. Out-of-range
-          values are rejected instead of clamped.
         - Retired Sections are excluded.
     graphql:
       queries:
@@ -431,15 +441,12 @@ capabilities:
         rest_equivalent: GET /api/catalog/sections
         mcp_equivalent: catalog_section_search
         notes:
-        - PageInput defaults to page=1 and pageSize=20; page and pageSize must remain within 1-100, and
-          search within 2-200 characters.
         - Retired Sections are excluded.
     mcp:
       tools:
       - name: catalog_section_search
         rest_equivalent: GET /api/catalog/sections
         notes:
-        - MCP limit accepts 1-100 and rejects out-of-range values instead of clamping.
         - Default results return the available Chinese and English names of courses, campuses, and
           teachers once. Full mode also includes locale-resolved namePrimary and nameSecondary.
         - Retired Sections are excluded.
@@ -478,6 +485,11 @@ capabilities:
       - credits, stdCount, limitCount and teacherCount with an optional Op and an inclusive Max for between
       - sort by campus, capacity, code, course, credits, semester or teacher with asc or desc order
     requirement_refs:
+    - openapi.public-catalog-pagination-bounds
+    - graphql.pagination
+    - mcp.catalog-pagination
+    - openapi.public-catalog-search-boundaries
+    - graphql.search-boundary
     - subscription.subscription-language
   section-detail:
     title: Section Detail

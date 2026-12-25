@@ -743,6 +743,9 @@ test("adding a section to the schedule offers role management and shows the save
       if (isMobile) {
         await notificationAction.tap();
       } else {
+        await page
+          .locator('[data-local-navigation] a[href$="?panel=info"]')
+          .click();
         const info = page.getByRole("region", { name: "Section Information" });
         await info
           .locator("summary")

@@ -40,7 +40,7 @@ const item =
         <a
           href={link.href} onclickcapture={keepCurrentModule}
           aria-current={activeArea === link.id
-            ? pathname === link.href ? "page" : "location"
+            ? pathname === link.href.split("?")[0] ? "page" : "location"
             : undefined}
           class="{item} aria-[current=page]:bg-primary-text/10 aria-[current=page]:font-semibold aria-[current=page]:text-primary-text aria-[current=location]:bg-primary-text/10 aria-[current=location]:font-semibold aria-[current=location]:text-primary-text"
         >

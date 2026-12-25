@@ -16,9 +16,3 @@ export type WorkspaceBusData = Pick<
 >;
 
 export type WorkspaceBusCopy = ReturnType<typeof getPublicBusPageCopy>["bus"];
-
-export type BusSelection = {
-  startCampusId: number | null;
-  endCampusId: number | null;
-  showDepartedTrips: boolean;
-};

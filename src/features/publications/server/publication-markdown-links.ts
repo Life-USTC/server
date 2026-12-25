@@ -7,6 +7,10 @@ const mailtoWithStop = new RegExp(
   String.raw`^mailto:([a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@${asciiDomainLabel}(?:\.${asciiDomainLabel})+)(?:。|%e3%80%82)$`,
   "i",
 );
+const parenthesizedWwwHost = new RegExp(
+  String.raw`^(www\.(?:${asciiDomainLabel}\.)+[a-z]{2,63})）(?=$|[\p{Script=Han}。，；：、！？“”])`,
+  "iu",
+);
 
 // GFM can consume a closing parenthesis and the following sentence as part
 // of an unmarked URL. A Chinese filename or query may itself use punctuation.
@@ -96,7 +100,34 @@ export const remarkPublicationLinks: Plugin<[], Root> = () => (tree, file) => {
       !parent ||
       index === undefined ||
       link.children.length !== 1 ||
-      label?.type !== "text" ||
+      label?.type !== "text"
+    )
+      return;
+
+    const end = link.position?.end.offset;
+    const previous = parent.children[index - 1];
+    if (/^www\./i.test(label.value) && link.url === `http://${label.value}`) {
+      // GFM also creates these links in a text-node transform without source
+      // positions. An explicit Markdown link has its full syntax in the span.
+      if (
+        previous?.type !== "text" ||
+        !previous.value.endsWith("（") ||
+        (link.position && source.slice(start, end) !== label.value)
+      )
+        return;
+      const host = parenthesizedWwwHost.exec(label.value)?.[1];
+      if (!host || host.length > 253) return;
+      const parsed = URL.parse(link.url);
+      if (parsed?.username || parsed?.password) return;
+      parent.children.splice(index + 1, 0, {
+        type: "text",
+        value: label.value.slice(host.length),
+      });
+      link.url = `http://${host}`;
+      label.value = host;
+      return;
+    }
+    if (
       label.value !== link.url ||
       !/^https?:\/\//i.test(link.url) ||
       (/\\(?!_)/.test(link.url) && !escapedBangPath.test(link.url))
@@ -105,7 +136,6 @@ export const remarkPublicationLinks: Plugin<[], Root> = () => (tree, file) => {
 
     // Only a bare autolink occupies the exact source span of its URL.
     // Explicit links, including angle brackets, carry their own destinations.
-    const end = link.position?.end.offset;
     if (
       start === undefined ||
       end === undefined ||
@@ -119,7 +149,6 @@ export const remarkPublicationLinks: Plugin<[], Root> = () => (tree, file) => {
     const prefix = destination(text);
     // A closing bold marker can be swallowed with the punctuation. Require
     // matching, unescaped markers immediately on both sides of the address.
-    const previous = parent.children[index - 1];
     const stars = prefix.match(/(?<!\*)\*{2}(?:\*{2})?$/)?.[0];
     const bold =
       stars &&

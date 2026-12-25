@@ -353,12 +353,10 @@ capabilities:
           is not required.
       - name: workspace_schedule_list
         notes:
-        - Omitting semesterId reads all subscribed semesters; pass a semesterId to recover one current
-          or past term.
+        - Omit semesterId for all subscribed terms or specify one current or past term.
       - name: workspace_exam_list
         notes:
-        - Omitting semesterId reads all subscribed semesters; pass a semesterId to recover one current
-          or past term.
+        - Omit semesterId for all subscribed terms or specify one current or past term.
     presentation:
       kind: fields
       views:

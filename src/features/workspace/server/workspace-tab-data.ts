@@ -20,6 +20,7 @@ export {
 } from "@/features/subscriptions/server/subscription-read-model";
 
 export type WorkspaceBusTabData = {
+  tables?: BusTimetableSnapshot["tables"];
   data: BusTimetableSnapshot["data"] | null;
 };
 
