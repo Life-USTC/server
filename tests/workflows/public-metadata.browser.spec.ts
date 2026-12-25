@@ -21,6 +21,10 @@ for (const locale of ["zh-cn", "en-us"]) {
       ],
       ["/catalog/courses", locale === "zh-cn" ? "课程查询" : "course catalog"],
       ["/usage/mcp", "MCP"],
+      [
+        "/catalog/young-events",
+        locale === "zh-cn" ? "第二课堂活动" : "second classroom activities",
+      ],
     ]) {
       await page.goto(path, { waitUntil: "domcontentloaded" });
       const title = await page.title();
@@ -49,6 +53,6 @@ for (const locale of ["zh-cn", "en-us"]) {
         });
       }
     }
-    expect(descriptions.size).toBe(3);
+    expect(descriptions.size).toBe(4);
   });
 }
