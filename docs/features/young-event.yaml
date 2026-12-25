@@ -16,6 +16,14 @@ access:
   admin: Can browse second-classroom (第二课堂) signup events from young.ustc.edu.cn.
   agent: Can read second-classroom (第二课堂) signup events from young.ustc.edu.cn.
 requirements:
+- id: young-event.time-priority
+  category: behavior
+  rule: Activity detail places reliable time, venue, signup and credit facts before the full timeline. Combine roles only by school identity. The default list order remains available.
+  acceptance:
+    given: A series has multiple concrete sessions and a registration deadline may be missing or past.
+    when: Readers select the Shanghai week, upcoming starts or closing signup.
+    then:
+    - The server orders sessions before pagination with stable ID ties. Only open sessions with a known future deadline appear in closing order. Mobile grouping uses that deadline.
 - id: young-event.organizer-profile
   category: presentation
   rule: School profiles group activities, current public headlines and explicitly maintained locations. A one-off event venue never establishes a permanent location. Legacy identities and follows remain unchanged.

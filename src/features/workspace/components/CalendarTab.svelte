@@ -10,6 +10,7 @@ import { personalTimelineByDay } from "@/features/workspace/lib/personal-calenda
 import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-types";
 import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
+import { savedSectionsPath } from "@/lib/navigation/directory";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import {
   campusMonthGridKeys,
@@ -113,6 +114,15 @@ const days = $derived(
       {today}
       {selectDay}
     />
+    {#if signedData.subscribedSectionCount === 0 && personal.status === "ready"}
+      <div class="grid gap-1 text-sm">
+        <p class="text-muted-foreground">{copy.setup.help}</p>
+        <div class="flex flex-wrap gap-3">
+          <a class="py-2 font-medium text-primary-text hover:underline" href={savedSectionsPath+"#bulk-calendar"}>{copy.setup.bulk}</a>
+          <a class="py-2 text-primary-text hover:underline" href="/catalog/sections">{copy.setup.sections}</a>
+        </div>
+      </div>
+    {/if}
     {#if personal.status === "failed"}
       <Alert.Message variant="destructive">
         <div class="flex flex-wrap items-center justify-between gap-2">

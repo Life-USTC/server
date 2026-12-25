@@ -23,12 +23,16 @@ import { todoPriorityOptions, todoPriorityOrder } from "../lib/todos/display";
 import { parseTodoForm } from "../lib/todos/form";
 
 let {
+  source,
+  duplicate,
   viewerId,
   commentsCopy,
   onClose,
   todo,
   todosCopy,
 }: {
+  source?: App.PageState["todoSource"];
+  duplicate?: boolean;
   viewerId: string;
   commentsCopy: WorkspaceTabCopy<"todos">["comments"];
   onClose: () => void;
@@ -40,10 +44,16 @@ const ownerId = untrack(() => viewerId);
 const fields = ["title", "content", "priority", "dueAt"] as const;
 // Match browser newline handling and the minute precision shown by the picker.
 const original = untrack(() => ({
-  title: (todo?.title ?? "").replace(/[\r\n]/g, ""),
-  content: (todo?.content ?? "").replace(/\r\n?/g, "\n"),
+  title: (todo?.title ?? source?.title ?? "").replace(/[\r\n]/g, ""),
+  content: (todo?.content ?? (source ? "<" + source.href + ">" : "")).replace(
+    /\r\n?/g,
+    "\n",
+  ),
   priority: todo?.priority ?? DEFAULT_TODO_PRIORITY,
-  dueAt: toShanghaiDateTimeLocalValue(todo?.dueAt),
+  dueAt:
+    source?.times.length === 1
+      ? source.times[0]
+      : toShanghaiDateTimeLocalValue(todo?.dueAt),
 }));
 const draft = $state({ ...original });
 const unchanged = $derived(
@@ -86,6 +96,18 @@ const saving = $derived(feedback.saving);
   error={feedback.error}
   submission={{ action: todo ? "?/updateTodo" : "?/createTodo", submit }}
 >
+  {#if source}
+    <p class="text-sm text-muted-foreground">{todosCopy.verifySource}</p>
+    {#if duplicate}<p class="text-sm font-semibold" role="alert">{todosCopy.duplicateSource}</p>{/if}
+    {#if source.times.length>1}
+      <fieldset disabled={saving} class="flex min-w-0 flex-wrap gap-2 text-sm">
+        <legend>{todosCopy.sourceTimes}</legend>
+        {#each source.times as time (time)}
+          <button type="button" class="rounded border p-2" aria-pressed={draft.dueAt===time} onclick={()=>{draft.dueAt=time}}>{time.replace("T"," ")}</button>
+        {/each}
+      </fieldset>
+    {/if}
+  {/if}
   <input name="expectedUserId" type="hidden" value={ownerId} />
   {#if todo}<input name="id" type="hidden" value={todo.id} />{/if}
   <Field.Field data-disabled={saving ? "true" : undefined} for={titleId} label={todosCopy.titleLabel}>

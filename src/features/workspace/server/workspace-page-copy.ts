@@ -72,6 +72,11 @@ export function workspaceTabLabels(
       return {
         tab,
         copy: {
+          setup: {
+            bulk: subscriptions.setupBulk,
+            help: subscriptions.setupHelp,
+            sections: subscriptions.browseSections,
+          },
           common,
           homeworks: labels.homeworks,
           myHomeworks: labels.myHomeworks,
@@ -100,6 +105,11 @@ export function workspaceTabLabels(
       return {
         tab,
         copy: {
+          setup: {
+            bulk: subscriptions.setupBulk,
+            help: subscriptions.setupHelp,
+            sections: subscriptions.browseSections,
+          },
           common,
           workspace: {
             nav: { exams: workspace.nav.exams },
@@ -136,6 +146,11 @@ export function workspaceTabLabels(
       return {
         tab,
         copy: {
+          setup: {
+            bulk: subscriptions.setupBulk,
+            help: subscriptions.setupHelp,
+            sections: subscriptions.browseSections,
+          },
           ...timeline,
           common: { ...timeline.common, userNotFound: common.userNotFound },
           sectionDetail: {

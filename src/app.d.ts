@@ -3,6 +3,9 @@ import type { AppSession } from "@/lib/auth/session";
 
 declare global {
   namespace App {
+    interface PageState {
+      todoSource?: import("@/features/todos/lib/source").TodoSource;
+    }
     interface Error {
       catalogSearch?: {
         label: string;

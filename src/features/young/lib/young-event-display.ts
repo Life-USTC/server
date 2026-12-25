@@ -66,11 +66,14 @@ export function youngListDayLabel(
 
 export function groupYoungEventsByStartDate<
   T extends { startAt: string | null },
->(events: readonly T[]) {
+>(
+  events: readonly T[],
+  date: (event: T) => string | null = (event) => event.startAt,
+) {
   // Keep the query's priority and stable ties as additional pages arrive.
   const groups = new Map<string, T[]>();
   for (const event of events) {
-    const key = youngDateTime(event.startAt)?.split(" ")[0] ?? "";
+    const key = youngDateTime(date(event))?.split(" ")[0] ?? "";
     const group = groups.get(key);
     if (group) group.push(event);
     else groups.set(key, [event]);

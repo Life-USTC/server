@@ -242,3 +242,78 @@ test("news omits archived site labels without hiding an article or changing the 
     await db.end();
   }
 });
+
+test("an article can open an editable todo without saving on cancel", async ({
+  page,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const id = randomUUID();
+  await db.connect();
+  try {
+    await db.query(
+      'INSERT INTO "PublicationSource" (id,name,"updatedAt") VALUES ($1,$1,now())',
+      [id],
+    );
+    await db.query(
+      `INSERT INTO "Publication" (id,"sourceId","canonicalUrl",title,"publicationType","updatedAt") VALUES ($1,$1,$2,$1,'notice',now())`,
+      [id, "https://example.org/" + id],
+    );
+    await db.query(
+      `INSERT INTO "PublicationRevision" (id,"publicationId",title,"revisionHash","observedAt","publicationType") VALUES ($1,$1,$1,repeat('a',64),now(),'notice')`,
+      [id],
+    );
+    await db.query(
+      'UPDATE "Publication" SET "currentRevisionId"=id WHERE id=$1',
+      [id],
+    );
+    await expect(
+      await page.request.post("/api/auth/sign-in/email", {
+        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+      }),
+    ).toBeOK();
+    await expect(
+      await page.request.post("/api/account/preferences", {
+        data: { locale: "en-us" },
+      }),
+    ).toBeOK();
+    await page.goto("/news/" + id);
+    await page.getByRole("button", { name: "Add to todos" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(id);
+    await expect(dialog.locator('[name="content"]')).toHaveValue(
+      new RegExp("/news/" + id),
+    );
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("button", { name: id })).toHaveCount(0);
+    await page.goto("/news/" + id);
+    await page.getByRole("button", { name: "Add to todos" }).click();
+    await dialog
+      .getByRole("button", { name: "Create Todo", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", { name: id, exact: true }),
+    ).toBeVisible();
+    const existing = (
+      await (await page.request.get("/api/workspace/todos")).json()
+    ).todos.find((item: { title: string }) => item.title === id);
+    try {
+      await page.goto("/news/" + id);
+      await page.getByRole("button", { name: "Add to todos" }).click();
+      await expect(
+        dialog.getByRole("alert").filter({ hasText: "already exists" }),
+      ).toBeVisible();
+    } finally {
+      await expect(
+        await page.request.delete("/api/workspace/todos/" + existing.id),
+      ).toBeOK();
+    }
+  } finally {
+    await db.query('DELETE FROM "Publication" WHERE id=$1', [id]);
+    await db.query('DELETE FROM "PublicationSource" WHERE id=$1', [id]);
+    await db.end();
+  }
+});

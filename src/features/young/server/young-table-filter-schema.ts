@@ -79,6 +79,7 @@ const eventShape = {
     .optional(),
   ...comparisons(youngEventNumberFields, number),
   ...comparisons(youngEventDateFields, date),
+  order: z.enum(["week", "soon", "closing"]).optional(),
   timeBasis: z
     .enum([
       "",

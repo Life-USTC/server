@@ -1,10 +1,10 @@
 <script lang="ts">
 import { toast } from "@ui-sdk/svelte/toast";
-import { tick } from "svelte";
+import { onMount, tick } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
-import { goto } from "$app/navigation";
+import { goto, replaceState } from "$app/navigation";
 import { page } from "$app/state";
 import { referenceDate } from "../lib/overview-dates";
 import { deleteTodoById, updateTodoCompletion } from "../lib/todos/api";
@@ -33,6 +33,15 @@ let {
 } = $props();
 
 const commonCopy = $derived(signedData.copy.common);
+let source = $state<App.PageState["todoSource"]>();
+onMount(() => {
+  const { todoSource, ...state } = page.state;
+  if (!todoSource) return;
+  replaceState(page.url.href, state);
+  if (todoSource.owner !== signedData.navStats.user.id) return;
+  source = todoSource;
+  showCreateTodo = true;
+});
 const todosCopy = $derived(signedData.copy.todos);
 let todoItems = $derived(signedData.todos ?? []);
 let editingTodo = $state<TodoItem | null>(null);
@@ -170,12 +179,15 @@ async function deleteFromDetail(todo: TodoItem) {
 
   {#if showCreateTodo || editingTodo}
     <TodoFormDialog
+      {source}
+      duplicate={todoItems.some((item) => source && item.content?.includes(`<${source.href}>`))}
       viewerId={signedData.navStats.user.id}
       commentsCopy={signedData.copy.comments}
       {todosCopy}
       todo={editingTodo}
       onClose={() => {
         const edited = editingTodo;
+        source = undefined;
         showCreateTodo = false;
         editingTodo = null;
         if (edited) void focusList(edited.id);

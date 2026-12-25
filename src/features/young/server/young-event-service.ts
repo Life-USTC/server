@@ -657,9 +657,16 @@ export async function listYoungEvents(
   const { where, unknownWhere, dateOrderBy, hasRange, preferred, searching } =
     query;
   const webList = mode === "window" && input.tableFilters != null;
+  const order = input.tableFilters?.order;
   const status =
-    webList && input.tableFilters?.status && input.tableStatusLabels
-      ? { ...input.tableStatusLabels, text: input.tableFilters.status.trim() }
+    webList &&
+    (input.tableFilters?.status || order === "closing" || order === "soon") &&
+    input.tableStatusLabels
+      ? {
+          ...input.tableStatusLabels,
+          order,
+          text: input.tableFilters?.status?.trim() ?? "",
+        }
       : undefined;
 
   const [result, source] = await Promise.all([
@@ -672,7 +679,7 @@ export async function listYoungEvents(
             ? "summary-window-v5"
             : "summary-v4",
         webList,
-        status: status ? [status.locale, status.text] : undefined,
+        status: status ? [status.locale, status.text, status.order] : undefined,
         preferred,
         where,
         unknownWhere,

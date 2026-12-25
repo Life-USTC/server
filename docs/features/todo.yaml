@@ -10,6 +10,14 @@ policy_refs:
 - rendering-and-cache
 - cases.mcp-assistant-workflows
 requirements:
+- id: todo.source-drafts
+  category: behavior
+  rule: Only an explicit submission creates a personal todo from a publication or activity. Preserve the source link in an editable draft and warn on a matching saved source.
+  acceptance:
+    given: The reader opens an activity with separate signup and event times or an article with incomplete or multiple dates.
+    when: The reader chooses a reminder and inspects the draft.
+    then:
+    - Keep the two activity intentions separate. Never invent a time from a partial date or silently choose between multiple candidates. Cancelling writes nothing and no action registers the reader.
 - id: todo.date-time-input
   category: behavior
   rule: Todo deadline controls accept a calendar date and visible hour/minute input without requiring ISO text editing. Changing the date preserves the selected time. The calendar and auxiliary controls follow the application locale, while submitted values retain Shanghai civil date/time semantics.
