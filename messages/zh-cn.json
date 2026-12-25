@@ -470,6 +470,11 @@
     "downloadBadgeAlt": "在 App Store 下载 Life@USTC",
     "appIconAlt": "Life@USTC 应用图标",
     "publicWorkspace": {
+      "botNotice": {
+        "title": "试试 QQ 机器人 Presto",
+        "guide": "查看用法",
+        "dismiss": "关闭 QQ 机器人提示"
+      },
       "layout": {
         "label": "首页布局",
         "day": "日程优先",

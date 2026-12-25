@@ -470,6 +470,11 @@
     "downloadBadgeAlt": "Download Life@USTC on the App Store",
     "appIconAlt": "Life@USTC app icon",
     "publicWorkspace": {
+      "botNotice": {
+        "title": "Try Presto, our QQ bot",
+        "guide": "View guide",
+        "dismiss": "Dismiss QQ bot notice"
+      },
       "layout": {
         "label": "Homepage layout",
         "day": "My day",

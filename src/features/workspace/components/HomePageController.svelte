@@ -1,9 +1,11 @@
 <script lang="ts">
+import BotIcon from "@lucide/svelte/icons/bot";
 import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
 import LayoutGrid from "@lucide/svelte/icons/layout-grid";
 import LinkIcon from "@lucide/svelte/icons/link";
 import SearchIcon from "@lucide/svelte/icons/search";
 import StarIcon from "@lucide/svelte/icons/star";
+import XIcon from "@lucide/svelte/icons/x";
 import type { Snippet } from "svelte";
 import { onMount } from "svelte";
 import { latestRead } from "#lib/browser/latest-read.svelte.js";
@@ -111,6 +113,14 @@ const activityList = homeCard(
 const notices = $derived(noticeList.items);
 const activities = $derived(activityList.items);
 
+const botNoticeKey = "life-ustc-home-bot-dismissed";
+let showBotNotice = $state(false);
+
+function dismissBotNotice() {
+  showBotNotice = false;
+  setLocalStorageItem(botNoticeKey, "1");
+}
+
 const preferenceKey = "life-ustc-home-layout";
 let custom = $state.raw<HomeTile[] | null>(null);
 let editing = $state(false);
@@ -125,6 +135,7 @@ const panelNames = $derived({
 });
 
 onMount(() => {
+  showBotNotice = getLocalStorageItem(botNoticeKey) !== "1";
   custom = readHomeLayout(getLocalStorageItem(preferenceKey));
 });
 
@@ -191,6 +202,18 @@ function applyLayout(next: HomeTile[] | null) {
       </Button>
     </div>
   </header>
+
+  {#if showBotNotice}
+    <div class="flex min-w-0 items-center rounded-lg bg-accent text-accent-foreground">
+      <a class="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-2 text-sm wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring" href="/usage/bot">
+        <BotIcon class="size-5 shrink-0 text-primary-text" aria-hidden="true" />
+        <span>{pub.botNotice.title} <span class="font-medium text-primary-text underline underline-offset-4">{pub.botNotice.guide}</span></span>
+      </a>
+      <Button variant="ghost" class="size-11 shrink-0" aria-label={pub.botNotice.dismiss} onclick={dismissBotNotice}>
+        <XIcon class="size-4" aria-hidden="true" />
+      </Button>
+    </div>
+  {/if}
 
   {#if ownerId}
     <nav aria-label={shellCopy().shell.directory.shortcuts} class="grid grid-cols-3 gap-2 sm:gap-4" data-home-shortcuts>
