@@ -530,30 +530,30 @@ test("only one concurrent upload can reserve the owner's last two bytes", async 
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
   if (!connectionString) throw new Error("Missing isolated workflow database");
   const db = new PgClient({ connectionString });
+  const root = "/api/workspace/uploads";
+  const filename = `last-two-${crypto.randomUUID()}.txt`;
+  const info = await request.get(root);
+  await expect(info).toBeOK();
+  const { meta } = await info.json();
   const other = await playwright.request.newContext({
     baseURL,
     extraHTTPHeaders: { origin: baseURL ?? "" },
   });
   await db.connect();
-  const root = "/api/workspace/uploads";
   try {
-    const info = await request.get(root);
-    await expect(info).toBeOK();
-    const { meta } = await info.json();
     const remaining = meta.quotaBytes - meta.usedBytes - 2;
-    const filename = "last-two.txt";
     const input = { data: { filename, contentType: "text/plain", size: 2 } };
     await db.query(
       `
       INSERT INTO "Upload"(id,key,filename,size,"userId","updatedAt")
-      SELECT gen_random_uuid(), 'uploads/'||u.id||'/part-'||n, 'part-'||n,
+      SELECT gen_random_uuid(), 'uploads/'||u.id||'/'||$3::text||'-'||n, $3,
         least($2::bigint,$1::bigint-n)::integer, u.id, now()
       FROM "User" u, generate_series(0::bigint,$1::bigint-1,$2::bigint) n
       WHERE u.email='dev-user@debug.local'`,
-      [remaining, meta.maxFileSizeBytes],
+      [remaining, meta.maxFileSizeBytes, filename],
     );
     await db.query('BEGIN; LOCK TABLE "UploadPending" IN SHARE MODE');
-    const pending = Promise.all([
+    const pending = Promise.allSettled([
       request.post(root, input),
       request.post(root, input),
     ]);
@@ -573,8 +573,13 @@ test("only one concurrent upload can reserve the owner's last two bytes", async 
         .toBe(2);
     } finally {
       await db.query("COMMIT");
+      // Both requests must settle before cleanup even if the lock assertion fails.
+      await pending;
     }
-    const results = await pending;
+    const results = (await pending).map((result) => {
+      if (result.status === "rejected") throw result.reason;
+      return result.value;
+    });
     const winner = results.find((r) => r.ok());
     const denied = results.find((r) => r.status() === 400);
     expect(results.map((r) => r.status()).sort()).toEqual([200, 400]);
@@ -611,9 +616,19 @@ test("only one concurrent upload can reserve the owner's last two bytes", async 
       meta.quotaBytes,
     );
   } finally {
-    await db.end();
-    await other.dispose();
+    try {
+      await db.query('DELETE FROM "UploadPending" WHERE filename = $1', [
+        filename,
+      ]);
+      await db.query('DELETE FROM "Upload" WHERE filename = $1', [filename]);
+    } finally {
+      await db.end();
+      await other.dispose();
+    }
   }
+  const after = await request.get(root);
+  await expect(after).toBeOK();
+  expect((await after.json()).meta.usedBytes).toBe(meta.usedBytes);
 });
 
 test("an upload deleted during comment creation or editing leaves no partial comment", async ({

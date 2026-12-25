@@ -32,11 +32,6 @@ function href(value: DirectoryList | null) {
     changes.type = null;
     changes.scope = null;
   }
-  if (pathname === "/catalog/rooms") {
-    const q = url.searchParams;
-    changes[value ? "search" : "room"] = q.get(value ? "room" : "search");
-    changes[value ? "room" : "search"] = null;
-  }
   if (pathname === "/catalog/links") changes.isPinned = null;
   if (pathname === "/news") {
     const q = url.searchParams;
@@ -48,9 +43,9 @@ function href(value: DirectoryList | null) {
 </script>
 
 {#if choices.length}
-  <nav aria-label={labels.lists} data-directory-lists class="flex min-w-0 flex-wrap items-center gap-1 border-b text-sm sm:gap-4">
+  <nav aria-label={labels.lists} data-directory-lists class="inline-flex w-fit max-w-full flex-wrap items-center gap-0.5 rounded-lg border bg-muted/50 p-0.5 text-sm">
     {#each [null,...choices] as choice (choice ?? "all")}
-      <a class="flex min-h-11 items-center border-b-2 border-transparent px-2 font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-primary-text aria-[current=page]:font-semibold aria-[current=page]:text-primary-text sm:px-1"
+      <a class="flex min-h-9 items-center rounded-md border border-transparent px-3 font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:border-border aria-[current=page]:bg-card aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:shadow-sm pointer-coarse:min-h-11"
         href={href(choice)} data-sveltekit-preload-data={choice ? "off" : undefined}
         aria-current={list === choice ? "page" : undefined}
       >{labels[choice ?? "all"]}</a>

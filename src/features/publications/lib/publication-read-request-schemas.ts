@@ -156,12 +156,3 @@ export const publicationImagePathParamsSchema = z.strictObject({
 });
 
 export type PublicationsQuery = z.output<typeof publicationsQuerySchema>;
-export type PublicationIdPathParams = z.output<
-  typeof publicationIdPathParamsSchema
->;
-export type PublicationObjectPathParams = z.output<
-  typeof publicationObjectPathParamsSchema
->;
-export type PublicationImagePathParams = z.output<
-  typeof publicationImagePathParamsSchema
->;

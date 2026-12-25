@@ -23,9 +23,12 @@ export function resolveApplicableRouteStops(input: {
   const startStop = input.route.stops.find(
     (stop) => stop.campus.id === input.originCampusId,
   );
-  const endStop = input.route.stops.find(
-    (stop) => stop.campus.id === input.destinationCampusId,
-  );
+  const endStop =
+    input.destinationCampusId === null
+      ? input.route.stops.at(-1)
+      : input.route.stops.find(
+          (stop) => stop.campus.id === input.destinationCampusId,
+        );
 
   if (!startStop || !endStop || startStop.stopOrder >= endStop.stopOrder) {
     return null;

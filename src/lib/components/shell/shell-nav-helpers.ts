@@ -14,6 +14,7 @@ type DetailPageData = {
   course?: Named | null;
   publication?: {
     id?: string | null;
+    publicationType?: "news" | "notice";
     source?: { id: string; name: string };
     revision?: { title?: string | null } | null;
   } | null;
@@ -72,6 +73,10 @@ export function currentCatalogDetailItem(
     collection === "/catalog/courses" ? pageData.course : pageData.teacher,
   );
   return label ? { href, label } : null;
+}
+
+export function currentPublicationType(pageData: DetailPageData) {
+  return pageData.publication?.publicationType;
 }
 
 export function currentNewsItem(

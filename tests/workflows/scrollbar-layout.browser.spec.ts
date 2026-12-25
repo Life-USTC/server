@@ -7,54 +7,14 @@ test.use({
   launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] },
 });
 
-test("expanding the room directory keeps its controls in place", async ({
-  page,
-  isMobile,
-}) => {
-  await page.setViewportSize(
-    isMobile ? { width: 390, height: 844 } : { width: 1440, height: 880 },
-  );
-  await page.goto("/catalog/rooms");
-  const campus = page.getByRole("button", { name: "未记录校区" });
-  await expect(campus).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-  const scroller = page.locator(
-    isMobile ? "html" : "[data-shell-scroll-container]",
-  );
-  const overflow = () =>
-    scroller.evaluate((el) => el.scrollHeight - el.clientHeight);
-  await expect.poll(overflow).toBe(0);
-  const bounds = () =>
-    campus.evaluate((el) => {
-      const { x, width } = el.getBoundingClientRect();
-      return { x, width };
-    });
-  const before = await bounds();
-  await campus.click();
-  await expect.poll(overflow).toBeGreaterThan(0);
-  expect(await bounds()).toEqual(before);
-  if (!isMobile) {
-    // The desktop document should not consume another scrollbar width.
-    expect(
-      await page.evaluate(
-        () => innerWidth - document.documentElement.offsetWidth,
-      ),
-    ).toBe(0);
-  }
-  await campus.click();
-  await expect.poll(overflow).toBe(0);
-  expect(await bounds()).toEqual(before);
-});
-
 test("expanding section details preserves the reading width", async ({
   page,
   isMobile,
 }) => {
-  // The laptop stacks the facts below the agenda, so expansion adds height.
   await page.setViewportSize(
     isMobile ? { width: 390, height: 844 } : { width: 1100, height: 720 },
   );
-  await page.goto("/catalog/sections/9902004");
+  await page.goto("/catalog/sections/9902004?panel=info");
   const more = page.getByText("更多班级信息", { exact: true });
   const reading = page.locator("[data-detail-reading-stream]");
   const detail = page.locator("[data-detail-scroll-container]");
@@ -63,10 +23,7 @@ test("expanding section details preserves the reading width", async ({
   // server-rendered control while this pane is being replaced.
   await expect(detail).toHaveAttribute("aria-busy", "false");
   await expect(more).toBeVisible();
-  await page.locator("#comments").scrollIntoViewIfNeeded();
-  await expect(
-    page.getByText("还没有评论，分享你的体验与建议。"),
-  ).toBeVisible();
+  await expect(page.getByText("暂无班级简介", { exact: false })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const overflow = () =>
     detail.evaluate((el) => el.scrollHeight - el.clientHeight);

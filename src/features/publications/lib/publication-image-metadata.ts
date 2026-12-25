@@ -8,6 +8,23 @@ import type {
   PublicPublicationImage,
 } from "../server/publication-public-read-service";
 
+function decodeImagePath(href: string) {
+  // Markdown percent-encodes non-ASCII path characters before rendering links.
+  // Keep ASCII escapes, the authority, query and fragment byte for byte.
+  return href.replace(
+    /^(https?:\/\/[^/?#]+)(\/[^?#]*)/i,
+    (_, authority: string, path: string) =>
+      authority +
+      path.replace(/(?:%[89a-f][0-9a-f])+/gi, (encoded) => {
+        try {
+          return decodeURIComponent(encoded);
+        } catch {
+          return encoded;
+        }
+      }),
+  );
+}
+
 /** Apply revision-specific labels and photo links after the shared sanitizer. */
 export function annotatePublicationImages(
   tree: Root,
@@ -15,6 +32,7 @@ export function annotatePublicationImages(
   imageIdForUrl: (url: string) => string,
 ) {
   const byUrl = new Map(images.map((image) => [image.url, image]));
+  const registeredIds = new Set(images.map((image) => image.id));
   visit(tree, "element", (node: Element, index, parent) => {
     if (node.tagName === "img") {
       const metadata = byUrl.get(String(node.properties.src ?? ""));
@@ -26,10 +44,18 @@ export function annotatePublicationImages(
         parent.tagName === "a" &&
         parent.children.length === 1 &&
         typeof parent.properties.href === "string" &&
-        /^https?:\/\//i.test(parent.properties.href) &&
-        imageIdForUrl(parent.properties.href) === metadata.id
+        /^https?:\/\//i.test(parent.properties.href)
       ) {
-        parent.properties.href = metadata.url;
+        const href = parent.properties.href;
+        const exactId = imageIdForUrl(href);
+        if (exactId === metadata.id) {
+          parent.properties.href = metadata.url;
+        } else if (!registeredIds.has(exactId)) {
+          const decoded = decodeImagePath(href);
+          if (decoded !== href && imageIdForUrl(decoded) === metadata.id) {
+            parent.properties.href = metadata.url;
+          }
+        }
       }
       if (metadata.altText) node.properties.alt = metadata.altText;
       if (metadata.title) node.properties.title = metadata.title;

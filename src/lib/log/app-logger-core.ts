@@ -325,11 +325,58 @@ export function safeJsonStringify(value: unknown, fallback: string) {
   }
 }
 
+// Prefer a specific driver failure over the Prisma wrapper. A cancellation
+// can be user-initiated and a write conflict alone cannot prove a deadlock.
+function databaseFailure({
+  code,
+  prismaCode,
+  transaction,
+}: SafeDatabaseErrorDetails) {
+  switch (code) {
+    case "40P01":
+      return "deadlock";
+    case "40001":
+      return "serialization_failure";
+    case "55P03":
+      return "lock_unavailable";
+    case "57014":
+      return "query_canceled";
+    case "42501":
+      return "permission_denied";
+    case "53100":
+      return "disk_full";
+    case "53200":
+      return "out_of_memory";
+    case "53300":
+      return "too_many_connections";
+  }
+  if (code?.startsWith("08")) return "connection";
+  if (code?.startsWith("23")) return "constraint";
+  if (transaction?.reason === "startup_timeout")
+    return "transaction_start_timeout";
+  if (transaction?.reason === "execution_timeout")
+    return "transaction_execution_timeout";
+  switch (prismaCode) {
+    case "P1001":
+    case "P1002":
+    case "P1017":
+      return "connection";
+    case "P2024":
+      return "pool_timeout";
+    case "P2034":
+      return "write_conflict_or_deadlock";
+    case "P2002":
+    case "P2003":
+      return "constraint";
+  }
+}
+
 export function serializeError(error: unknown) {
   if (error === undefined || error === null) return undefined;
 
   if (isProductionEnvironment()) {
     const details = getSafeDatabaseErrorDetails(error);
+    const failure = databaseFailure(details);
     const name = (() => {
       try {
         return getSafeErrorName(error);
@@ -339,6 +386,7 @@ export function serializeError(error: unknown) {
     })();
     return {
       name,
+      ...(failure ? { databaseFailure: failure } : {}),
       ...(details.code ? { code: details.code } : {}),
       ...(details.prismaCode ? { prismaCode: details.prismaCode } : {}),
       ...(details.allocation ? { allocation: details.allocation } : {}),

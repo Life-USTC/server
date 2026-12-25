@@ -27,6 +27,37 @@ for (const mode of ["legacy", "auto"] as const) {
       await test.step("load the full tool directory within its size budget", async () => {
         const listing = await client.listTools();
         expect(listing.nextCursor).toBeUndefined();
+        const { mcpToolPoint } = await import("@/lib/metrics/usage-points");
+        for (const { name } of listing.tools) {
+          const point = mcpToolPoint(name, "success", 14);
+          expect(point).toEqual({
+            indexes: [`tool:${name}`],
+            blobs: [
+              "mcp_tool_v1",
+              name,
+              expect.stringMatching(
+                /^(public_read|authorized_read|write|graphql)$/,
+              ),
+              "success",
+            ],
+            doubles: [14],
+          });
+        }
+        for (const [name, access] of [
+          ["catalog_course_get", "public_read"],
+          ["workspace_snapshot_get", "authorized_read"],
+          ["workspace_subscription_add", "write"],
+          ["graphql_operation_run", "graphql"],
+        ])
+          expect(mcpToolPoint(name, "tool_error", 0)?.blobs).toEqual([
+            "mcp_tool_v1",
+            name,
+            access,
+            "tool_error",
+          ]);
+        expect(
+          mcpToolPoint("catalog_unknown", "handler_error", 1),
+        ).toBeUndefined();
         expect(listing.tools.map((tool) => tool.name)).toContain(
           "workspace_snapshot_get",
         );
@@ -50,6 +81,19 @@ for (const mode of ["legacy", "auto"] as const) {
           properties: {
             atTimeMs: { type: "integer", description: "Unix milliseconds." },
             timeHint: { type: "string" },
+          },
+        });
+        const runner = listing.tools.find(
+          (tool) => tool.name === "graphql_operation_run",
+        );
+        expect(runner?.inputSchema).toMatchObject({
+          properties: {
+            operationId: {
+              enum: expect.arrayContaining([
+                "catalog.course.section.list.v1",
+                "catalog.teacher.section.list.v1",
+              ]),
+            },
           },
         });
         expect(Buffer.byteLength(JSON.stringify(listing))).toBeLessThan(
@@ -211,6 +255,56 @@ for (const mode of ["legacy", "auto"] as const) {
           sectionCount: 1,
           hint: expect.stringContaining("catalog_section_search"),
         });
+      });
+      await test.step("reject invalid history pages and distinguish missing parents", async () => {
+        for (const [domain, key] of [
+          ["course", "jwId"],
+          ["teacher", "id"],
+        ] as const) {
+          const name = `catalog_${domain}_section_list`;
+          const id = 2_147_483_647;
+          const missing = await client.callTool({
+            name,
+            arguments: { [key]: id },
+          });
+          expect(missing).toMatchObject({
+            isError: true,
+            structuredContent: {
+              success: false,
+              error: "not_found",
+              found: false,
+            },
+          });
+          for (const input of [{ page: 0 }, { limit: 101 }, { [key]: 0 }]) {
+            expect(
+              (
+                await client.callTool({
+                  name,
+                  arguments: { [key]: id, ...input },
+                })
+              ).isError,
+            ).toBe(true);
+          }
+          const query = `query History($id:Int!,$page:PageInput) { catalog { history: ${domain}Sections(${key}: $id,page:$page){pageInfo{total}} } }`;
+          const absent = await request.post("/api/graphql", {
+            data: { query, variables: { id } },
+          });
+          expect(await absent.json()).toEqual({
+            data: { catalog: { history: null } },
+          });
+          for (const variables of [
+            { id, page: { page: 0 } },
+            { id, page: { pageSize: 101 } },
+            { id: 0 },
+          ]) {
+            const invalid = await request.post("/api/graphql", {
+              data: { query, variables },
+            });
+            expect(await invalid.json()).toMatchObject({
+              errors: [{ extensions: { code: "BAD_USER_INPUT" } }],
+            });
+          }
+        }
       });
       await test.step("distinguish a missing record from an empty search", async () => {
         for (const [domain, idKey] of [

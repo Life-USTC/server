@@ -17,11 +17,16 @@ test("read merged article tables and download named files from the body or attac
   const campus = `reading.ustc.edu.cn/${run}/plan.pdf`;
   const archive = `${origin}${digest(run)}.rar`;
   const archiveName = "案例参考.rar";
+  const archiveAlias = `${origin}archive-mirror.rar`;
+  const genericRar = `[Attachment.rar](${archive} "Attachment.rar")`;
+  const zipUrl = `${origin}archive.zip`;
+  const zipName = "毕业论文答辩材料.zip";
   const legacyFormLabel = "/userfiles/files/报名表.doc";
   const notes = `${origin}week_03.pdf`;
   const signup = `${origin}open_day?term=fall_26`;
   const rar = Buffer.from(`Rar!\x1a\x07\x00${run}`);
   const icon = `https://${host}/_ueditor/themes/default/images/icon_pdf.gif`;
+  const zipIcon = `https://${host}/_ueditor/themes/default/images/icon_zip.gif`;
   const photo = `${origin}icon_pdf.gif`;
   const image = (url: string) => `![](/api/publications/images/${digest(url)})`;
   const unregisteredIcon = image(
@@ -74,6 +79,12 @@ test("read merged article tables and download named files from the body or attac
   const feesWithMath = "另有申请费$15，学费$90";
   const escapedPrices = "申请费$120，学费$20";
   const priceLink = `${origin}costs?q=$20#details`;
+  const wwwHost = "www.recruitment.example";
+  const wwwNotice = `考试网（${wwwHost}）进行网上报名，按提示提交材料。`;
+  const uppercaseWww = "WWW.REGISTRATION.EXAMPLE";
+  const authoredWwwLabel = "www.editor.example）原始标题";
+  const wwwPath = "www.files.example/通知（上）附件";
+  const wwwQuery = "www.forms.example/?name=报名）继续";
   const markdown = [
     "| | |",
     "|---|---|",
@@ -199,6 +210,18 @@ test("read merged article tables and download named files from the body or attac
     "",
     `（${signup.replaceAll("_", "\\_")}），报名后请保存回执。`,
     "",
+    wwwNotice,
+    "",
+    `报名网址（${uppercaseWww}）登记。`,
+    "",
+    `显式地址（[${authoredWwwLabel}](http://${authoredWwwLabel})）`,
+    "",
+    `文件地址（${wwwPath}`,
+    "",
+    `查询地址（${wwwQuery}`,
+    "",
+    `网址代码：\`（${wwwHost}）输入\``,
+    "",
     `[指定地址](${origin}a%5C_b，说明) · \`${origin}x\\_y。\``,
     "",
     `${origin}课程（上）.pdf`,
@@ -244,6 +267,28 @@ test("read merged article tables and download named files from the body or attac
     `[/userfiles/files/${archiveName}](${archive}) · [阅读案例说明](${archive})`,
     "",
     `[附录.rar](${origin}appendix.rar)`,
+    "",
+    `附件：${genericRar}`,
+    "",
+    `附件下载：**${image(zipIcon)}**[**附件.zip**](${zipUrl})`,
+    "",
+    `附件下载：**${image(zipIcon)}**[**申请材料.zip**](${zipUrl})`,
+    "",
+    `附件1：${genericRar}`,
+    "",
+    `请阅读${genericRar}中的说明。`,
+    "",
+    `附件：[Attachment 2.rar](${archive} "Attachment 2.rar")`,
+    "",
+    `附件：[Attachment.rar](${archiveAlias} "Attachment.rar")`,
+    "",
+    `附件：[Attachment.rar](${origin}appendix.rar "Attachment.rar")`,
+    "",
+    `附件：[Attachment.rar](${origin}unarchived.rar "Attachment.rar")`,
+    "",
+    "| 项目 | 原始文件 |",
+    "| --- | --- |",
+    `| 归档说明 | 附件：${genericRar} |`,
     "",
     "**研究项目：高分子****物理****材料。**",
     "",
@@ -425,6 +470,12 @@ test("read merged article tables and download named files from the body or attac
     <script>alert(1)</script>`;
   const pdf = Buffer.from(`%PDF-1.7\n${run}`);
   const otherPdf = Buffer.from(`%PDF-1.7\nother-${run}`);
+  const zip = Buffer.concat([
+    Buffer.from("PK\x05\x06"),
+    Buffer.alloc(16),
+    Buffer.from([run.length, 0]),
+    Buffer.from(run),
+  ]);
   // Some archived DOCX packages have both a .doc filename and a Word 97 MIME label.
   const header = Buffer.alloc(30);
   const entry = "word/document.xml";
@@ -476,6 +527,13 @@ test("read merged article tables and download named files from the body or attac
       sourceUrl: `${origin}appendix.rar`,
       bytes: Buffer.from(`%PDF-1.7\nappendix-${run}`),
     },
+    {
+      kind: "asset",
+      contentType: "application/zip",
+      filename: zipName,
+      sourceUrl: zipUrl,
+      bytes: zip,
+    },
   ];
   const headers = {
     "X-Publication-Ingestion-Secret": "local-publication-workflow",
@@ -503,12 +561,17 @@ test("read merged article tables and download named files from the body or attac
           publicationType: "notice",
           title: "研究生培养方案",
           summary: `附件：${name}报名...`,
-          imageSources: { [digest(icon)]: icon, [digest(photo)]: photo },
+          imageSources: {
+            [digest(icon)]: icon,
+            [digest(photo)]: photo,
+            [digest(zipIcon)]: zipIcon,
+          },
           rawMetadata: {
             attachmentAliases: {
               [`${origin}mirror.pdf`]: digest(pdf),
               [notes]: digest(pdf),
               [`${origin}admissions`]: digest("not in this revision"),
+              [archiveAlias]: digest(rar),
             },
           },
           revisionHash: digest(run),
@@ -572,6 +635,13 @@ test("read merged article tables and download named files from the body or attac
   await expect(detailResponse).toBeOK();
   const detail = await detailResponse.json();
   expect(detail.revision.bodyMarkdown).toBe(markdown);
+  const zipPath = `/api/publications/objects/asset/${digest(zip)}?publication=${publicationId}`;
+  expect(detail.renderedBodyHtml).toContain(
+    `<p>附件：<a href="${rarPath}" title="Attachment.rar" download="${archiveName}">${archiveName}</a></p>`,
+  );
+  expect(detail.renderedBodyHtml).toContain(
+    `<a href="${zipPath}" download="${zipName}"><strong>${zipName}</strong></a>`,
+  );
   for (const price of prices) {
     expect(detail.renderedBodyHtml).toContain(`<p>${price}</p>`);
   }
@@ -593,6 +663,9 @@ test("read merged article tables and download named files from the body or attac
   const path = `/api/publications/objects/asset/${digest(pdf)}?publication=${publicationId}`;
   expect(detail.renderedBodyHtml).toContain(`href="${path}"`);
   expect(detail.renderedBodyHtml).toContain(`href="${signup}"`);
+  expect(detail.renderedBodyHtml).toContain(
+    `考试网（<a href="http://${wwwHost}" rel="noreferrer" target="_blank">${wwwHost}</a>）进行网上报名`,
+  );
   expect(detail.renderedBodyHtml).toContain(
     `），提交《学费缓缴申请表》<img src="/api/publications/images/${digest(icon)}"`,
   );
@@ -731,6 +804,22 @@ test("read merged article tables and download named files from the body or attac
   const signupLine = article.locator("p").filter({ hasText: "请保存回执" });
   await expect(signupLine).toHaveText(`（${signup}），报名后请保存回执。`);
   await expect(signupLine.getByRole("link")).toHaveText(signup);
+  const wwwLine = article.locator("p").filter({ hasText: wwwNotice });
+  await expect(wwwLine).toHaveText(wwwNotice);
+  await expect(
+    wwwLine.getByRole("link", { name: wwwHost, exact: true }),
+  ).toHaveAttribute("href", `http://${wwwHost}`);
+  await expect(
+    article.getByRole("link", { name: uppercaseWww, exact: true }),
+  ).toHaveAttribute("href", `http://${uppercaseWww}`);
+  for (const url of [authoredWwwLabel, wwwPath, wwwQuery]) {
+    await expect(
+      article.getByRole("link", { name: url, exact: true }),
+    ).toHaveAttribute("href", encodeURI(`http://${url}`));
+  }
+  await expect(
+    article.locator("p").filter({ hasText: "网址代码：" }).locator("code"),
+  ).toHaveText(`（${wwwHost}）输入`);
   await expect(article.getByRole("link", { name: "指定地址" })).toHaveAttribute(
     "href",
     `${origin}a%5C_b${encodeURIComponent("，说明")}`,
@@ -1132,7 +1221,7 @@ test("read merged article tables and download named files from the body or attac
     path,
   );
   const list = page.getByRole("region", { name: /附件|Attachments/i });
-  await expect(list.getByRole("link")).toHaveCount(5);
+  await expect(list.getByRole("link")).toHaveCount(6);
   await expect(list).not.toContainText(digest(form));
   await expect(list).not.toContainText("application/");
   await expect(list.getByRole("link").first()).toContainText(name);
@@ -1178,12 +1267,47 @@ test("read merged article tables and download named files from the body or attac
     "download",
     "附录.pdf",
   );
-  await expect(article.locator(`a[href="${rarPath}"]`)).toHaveText([
-    archiveName,
-    "阅读案例说明",
-  ]);
+  const originalRarLinks = article.locator(`a[href="${rarPath}"]`);
+  await expect(originalRarLinks.nth(0)).toHaveText(archiveName);
+  await expect(originalRarLinks.nth(1)).toHaveText("阅读案例说明");
+  const genericArchiveLink = article
+    .locator(`a[title="Attachment.rar"]`)
+    .filter({ hasText: archiveName });
+  await expect(genericArchiveLink).toHaveAttribute("href", rarPath);
+  await expect(genericArchiveLink).toHaveAttribute("download", archiveName);
+  await expect(
+    article.getByRole("link", { name: "Attachment.rar", exact: true }),
+  ).toHaveCount(6);
+  await expect(
+    article.getByRole("link", { name: "Attachment 2.rar", exact: true }),
+  ).toHaveCount(1);
+  const zipLink = article.getByRole("link", { name: zipName, exact: true });
+  await expect(zipLink.locator("strong")).toHaveText(zipName);
+  await expect(
+    article.locator(`p:has(a[href="${zipPath}"]) > strong > img`),
+  ).toHaveCount(2);
+  await expect(
+    article.getByRole("link", { name: "申请材料.zip", exact: true }),
+  ).toHaveAttribute("href", zipPath);
+  for (const link of [zipLink, list.getByRole("link", { name: zipName })]) {
+    await expect(link).toHaveAttribute("href", zipPath);
+    await expect(link).toHaveAttribute("download", zipName);
+  }
+  const zipResponse = await request.get(zipPath);
+  await expect(zipResponse).toBeOK();
+  expect(
+    decodeURIComponent(
+      zipResponse
+        .headers()
+        ["content-disposition"].split("filename*=UTF-8''")[1],
+    ),
+  ).toBe(zipName);
+  expect(await zipResponse.body()).toEqual(zip);
+  const zipPending = page.waitForEvent("download");
+  await zipLink.click();
+  expect((await zipPending).suggestedFilename()).toBe(zipName);
   for (const section of [article, list]) {
-    const link = section.getByRole("link", { name: archiveName });
+    const link = section.getByRole("link", { name: archiveName }).first();
     await expect(link).toHaveAttribute("href", rarPath);
     await expect(link).toHaveAttribute("download", archiveName);
     const pending = page.waitForEvent("download");
@@ -2222,6 +2346,58 @@ test("name legacy downloads from file metadata and article labels even with remo
       expected: `${expected}.pdf`,
     }),
   );
+  const reportTitle = "示例校友会2019年校友工作年报（分享版）";
+  const annualReports = [
+    {
+      source: "xiaoyoulianhehui2019nianxiaoyougongzuonianbao",
+      label: reportTitle,
+      expected: reportTitle,
+    },
+    {
+      source: "jiaoyuxuehui2018nianhuodonggongzuonianbao",
+      label: "教育学会2019年活动工作年报（公开版）",
+    },
+    {
+      source: "zixunzhongxin2019nianfuwugongzuonianbao",
+      label: "咨询中心2019年服务工作年报（公开版）",
+      title: "咨询中心2019年服务工作年报（修订版）",
+    },
+    {
+      source: "jiaoyujijinhui2019nianjianzenggongzuonianbao",
+      label: "教育基金会2019年捐赠工作年报（分享版）",
+      alternateLabel: "教育基金会2019年捐赠工作年报（完整版）",
+    },
+    {
+      source: "AlumniAnnualReport2019",
+      label: "校友联谊会2019年公共活动年报",
+    },
+    {
+      source: "fuwujijin2019nianzhiyuangongzuonianbao",
+      label: "服务基金2019年志愿工作年报（分享版）",
+      authoredName: "Reviewed Volunteer Report",
+    },
+  ].map(
+    ({
+      source,
+      label,
+      title = label,
+      alternateLabel,
+      authoredName,
+      expected = authoredName ?? source,
+    }) => {
+      const bytes = Buffer.from(`%PDF-1.7\n${id}-annual-${source}`);
+      return {
+        label,
+        title,
+        alternateLabel,
+        expected: `${expected}.pdf`,
+        sourceUrl: `${origin}/${source}.pdf`,
+        filename: `${authoredName ?? digest(bytes)}.pdf`,
+        bytes,
+      };
+    },
+  );
+  const mp4Header = "\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41";
   const recordings = [
     ["视频", "", "mp4"],
     ["视频", "", "mp4"],
@@ -2234,7 +2410,7 @@ test("name legacy downloads from file metadata and article labels even with remo
     const audio = extension === "mp3";
     const header = audio
       ? "ID3\x03\x00\x00\x00\x00\x00\x00\xff\xfb\x90\x64"
-      : "\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41";
+      : mp4Header;
     const bytes = Buffer.from(`${header}${id}-${index}`, "latin1");
     const position = files.length + legacy.length + index + 1;
     return {
@@ -2245,6 +2421,51 @@ test("name legacy downloads from file metadata and article labels even with remo
       filename: filename || `${digest(bytes)}.${extension}`,
       sourceUrl: `${origin}/${digest(bytes)}.${extension}?e=.${extension}`,
       expected: `${name || `报名通知 - ${position}`}.${extension}`,
+    };
+  });
+  const timestamp = "视频: 微信视频2025-07-15_175141_443.mp4";
+  const datedDescription = "视频: 微信视频2025-07-15_175141_443 课程回顾.mp4";
+  const verifiedVideoLabels = [
+    {
+      path: "timestamp.mp4",
+      caption: timestamp,
+      expected: "报名通知.mp4",
+      label: "报名通知.mp4",
+    },
+    {
+      path: "described.mp4",
+      caption: datedDescription,
+      expected: "视频 微信视频2025-07-15_175141_443 课程回顾.mp4",
+    },
+    {
+      path: "authored.mp4",
+      caption: timestamp,
+      filename: "课程录影原件.mp4",
+      expected: "课程录影原件.mp4",
+    },
+    {
+      path: "instructions.pdf",
+      caption: "考生双机位复试操作说明（2021年硕士招生）.pdf",
+      expected: "考生双机位复试操作说明（2021年硕士招生）.mp4",
+      label: "考生双机位复试操作说明（2021年硕士招生）.mp4",
+    },
+    {
+      path: "other.pdf",
+      caption: "其他材料.pdf",
+      title: "实际示范录像.mp4",
+      expected: "实际示范录像.mp4",
+    },
+  ].map(({ path, caption, filename, title, expected, label = caption }) => {
+    const bytes = Buffer.from(`${mp4Header}${id}-${path}`, "latin1");
+    return {
+      caption: caption.replaceAll("_", "\\_"),
+      label,
+      title,
+      sourceUrl: `${origin}/${path}`,
+      contentType: path.endsWith(".pdf") ? "application/pdf" : "video/mp4",
+      filename: filename ?? `${digest(bytes)}.mp4`,
+      expected,
+      bytes,
     };
   });
   const wrappedFiles = ["named", "unnamed"].map((key) => {
@@ -2287,6 +2508,18 @@ test("name legacy downloads from file metadata and article labels even with remo
       ({ label, sourceUrl, linkTitle }) =>
         `[${label}](${sourceUrl}${linkTitle ? ` "${linkTitle}"` : ""})`,
     ),
+    ...verifiedVideoLabels.map(
+      ({ caption, sourceUrl, title }) =>
+        `[${caption}](${sourceUrl}${title ? ` "${title}"` : ""})`,
+    ),
+    `[视频](${verifiedVideoLabels[0].sourceUrl})`,
+    `[未归档视频.pdf](${origin}/unarchived-recording.pdf)`,
+    ...annualReports.flatMap(({ label, title, sourceUrl, alternateLabel }) => [
+      `[${label}](${sourceUrl} "${title}")`,
+      ...(alternateLabel
+        ? [`[${alternateLabel}](${sourceUrl} "${alternateLabel}")`]
+        : []),
+    ]),
     wrappersMarkdown,
   ].join("\n\n");
   const data = [
@@ -2303,9 +2536,18 @@ test("name legacy downloads from file metadata and article labels even with remo
       sourceUrl,
       bytes,
     })),
-    ...recordings.map(({ contentType, filename, sourceUrl, bytes }) => ({
+    ...[...recordings, ...verifiedVideoLabels].map(
+      ({ contentType, filename, sourceUrl, bytes }) => ({
+        kind: "asset",
+        contentType,
+        filename,
+        sourceUrl,
+        bytes,
+      }),
+    ),
+    ...annualReports.map(({ filename, sourceUrl, bytes }) => ({
       kind: "asset",
-      contentType,
+      contentType: "application/pdf",
       filename,
       sourceUrl,
       bytes,
@@ -2382,6 +2624,16 @@ test("name legacy downloads from file metadata and article labels even with remo
       direct.headers()["content-disposition"].split("filename*=UTF-8''")[1],
     ),
   ).toBe(`${codedTitle}.pdf`);
+  const annualUrl = `/api/publications/objects/asset/${digest(annualReports[0].bytes)}?publication=${publicationId}`;
+  const directAnnual = await request.get(annualUrl);
+  await expect(directAnnual).toBeOK();
+  expect(
+    decodeURIComponent(
+      directAnnual
+        .headers()
+        ["content-disposition"].split("filename*=UTF-8''")[1],
+    ),
+  ).toBe(`${reportTitle}.pdf`);
 
   const requests: string[] = [];
   await page.route(`https://${host}/**`, (route) => {
@@ -2478,7 +2730,12 @@ test("name legacy downloads from file metadata and article labels even with remo
   const { revision } = await detail.json();
   expect(revision.bodyMarkdown).toBe(markdown);
   const attachments = revision.objects;
-  for (const { label, expected, bytes } of [...legacy, ...recordings]) {
+  for (const { label, expected, bytes } of [
+    ...legacy,
+    ...recordings,
+    ...verifiedVideoLabels,
+    ...annualReports,
+  ]) {
     const url = `/api/publications/objects/asset/${digest(bytes)}?publication=${publicationId}`;
     const link = article.locator(`a[href="${url}"]`).first();
     await expect(link).toHaveText(label);
@@ -2498,6 +2755,41 @@ test("name legacy downloads from file metadata and article labels even with remo
     ).toBe(expected);
     expect(await download.body()).toEqual(bytes);
   }
+  const timestampPath = `/api/publications/objects/asset/${digest(verifiedVideoLabels[0].bytes)}?publication=${publicationId}`;
+  await expect(article.locator(`a[href="${timestampPath}"]`)).toHaveText([
+    "报名通知.mp4",
+    "视频",
+  ]);
+  const missingRecording = article.getByRole("link", {
+    name: "未归档视频.pdf",
+    exact: true,
+  });
+  await expect(missingRecording).toHaveAttribute(
+    "href",
+    `${origin}/unarchived-recording.pdf`,
+  );
+  await expect(missingRecording).not.toHaveAttribute("download");
+  for (const { bytes, expected } of [
+    verifiedVideoLabels[0],
+    verifiedVideoLabels[3],
+  ]) {
+    const path = `/api/publications/objects/asset/${digest(bytes)}?publication=${publicationId}`;
+    const link = article
+      .locator(`a[href="${path}"][download="${expected}"]`)
+      .first();
+    const pending = page.waitForEvent("download");
+    await link.click();
+    const saved = await pending;
+    expect(saved.suggestedFilename()).toBe(expected);
+    expect(await saved.failure()).toBeNull();
+  }
+  const report = article.locator(`a[href="${annualUrl}"]`);
+  await expect(report).toHaveAttribute("title", reportTitle);
+  const pending = page.waitForEvent("download");
+  await report.click();
+  const saved = await pending;
+  expect(saved.suggestedFilename()).toBe(`${reportTitle}.pdf`);
+  expect(await saved.failure()).toBeNull();
 });
 
 test("keep whole article titles for unnamed downloads across the reader and saved file", async ({
@@ -2648,7 +2940,331 @@ test("keep whole article titles for unnamed downloads across the reader and save
   }
 });
 
-test("name an unlabeled table image link during failure and retry", async ({
+test("show a cover-only publication without an empty-body message", async ({
+  page,
+  request,
+}) => {
+  const run = randomUUID();
+  const host = "article-photos.example";
+  const origin = `https://${host}/${run}`;
+  const photographs = ["statue", "plaque"].map((name) => {
+    const url = `${origin}/${name}.png`;
+    const hash = digest(url);
+    return { url, hash, path: `/api/publications/images/${hash}` };
+  });
+  const titles = ["校园塑像", "校园图集", "无正文记录"];
+  const documents = [1, 2].map((count) => {
+    const markdown = photographs
+      .slice(0, count)
+      .map(({ path }) => `![](${path})`)
+      .join("\n\n");
+    return { markdown, sha256: digest(markdown) };
+  });
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNY5KIAAAKSAQdM4segAAAAAElFTkSuQmCC",
+    "base64",
+  );
+  const headers = {
+    "X-Publication-Ingestion-Secret": "local-publication-workflow",
+  };
+  const observedAt = "2026-12-01";
+  const batch = await request.post("/api/ingestion/publications/batches", {
+    headers,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: run,
+      batchId: run,
+      observedAt,
+      sources: [{ id: run, name: "校园图片", allowedHosts: [host] }],
+      items: titles.map((title, index) => {
+        const document = documents[index];
+        return {
+          sourceId: run,
+          canonicalUrl: `${origin}/${index}`,
+          sourcePageUrl: `${origin}/${index}`,
+          title,
+          publicationType: "news",
+          observedAt,
+          revisionHash: digest(`${run}/${index}`),
+          imageSources: Object.fromEntries(
+            photographs
+              .slice(0, index === 1 ? 2 : 1)
+              .map(({ hash, url }) => [hash, url]),
+          ),
+          objects: document
+            ? [
+                {
+                  kind: "body_markdown",
+                  contentType: "text/markdown",
+                  sha256: document.sha256,
+                  size: Buffer.byteLength(document.markdown),
+                },
+              ]
+            : [],
+        };
+      }),
+    },
+  });
+  await expect(batch).toBeOK();
+  const { results } = await batch.json();
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers,
+    data: {
+      batchId: run,
+      objects: documents.map(({ sha256 }) => ({
+        kind: "body_markdown",
+        sha256,
+      })),
+    },
+  });
+  await expect(plan).toBeOK();
+  for (const entry of (await plan.json()).objects) {
+    await expect(
+      await request.put(entry.uploadUrl, {
+        headers: { ...headers, ...entry.requiredHeaders },
+        data: documents.find(({ sha256 }) => sha256 === entry.sha256)?.markdown,
+      }),
+    ).toBeOK();
+  }
+  for (const { hash } of photographs) {
+    await expect(
+      await request.put(`/api/ingestion/publications/images/${hash}`, {
+        headers: {
+          ...headers,
+          "Content-Type": "image/png",
+          "Content-Length": String(png.length),
+          "X-Content-SHA256": digest(png),
+        },
+        data: png,
+      }),
+    ).toBeOK();
+  }
+
+  const emptyBody = page.getByText(
+    /^(暂无正文。|No body text is available\.)$/,
+  );
+  const images = page.locator('img[src^="/api/publications/images/"]');
+  for (const [index, title] of titles.entries()) {
+    const { publicationId } = results[index];
+    const detail = await request.get(`/api/publications/${publicationId}`);
+    await expect(detail).toBeOK();
+    const document = documents[index];
+    const { renderedBodyHtml, revision } = await detail.json();
+    expect(revision.bodyMarkdown).toBe(document?.markdown ?? null);
+    expect((renderedBodyHtml.match(/<img\b/g) ?? []).length).toBe(
+      document ? index + 1 : 0,
+    );
+
+    await page.goto(`/news/${publicationId}`);
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    if (document) {
+      await expect(emptyBody).toBeHidden();
+      await expect(images).toHaveCount(index + 1);
+      const cover = page.locator(`a[href="${photographs[0].path}"]`);
+      await expect(cover.getByRole("img", { name: title })).toHaveJSProperty(
+        "naturalWidth",
+        1,
+      );
+      await expect(page.locator(".publication-body img")).toHaveCount(index);
+      if (index === 1) {
+        await expect(page.locator(".publication-body img")).toHaveAttribute(
+          "src",
+          photographs[1].path,
+        );
+      }
+    } else {
+      await expect(emptyBody).toBeVisible();
+      await expect(images).toHaveCount(0);
+    }
+  }
+});
+
+test("keep the group label visible and fit short columns in archived six-column rosters", async ({
+  page,
+  request,
+}) => {
+  const run = randomUUID();
+  const host = "alumni-roster.example";
+  const origin = `https://${host}/${run}`;
+  const link = `${origin}/profile`;
+  const headings = [
+    "分会",
+    "姓名",
+    "类别",
+    "培养项目及班级",
+    "校友会职责",
+    "工作单位及职务",
+  ];
+  const articleTables = ["甲组", "乙组", "丙组", "丁组", "戊组"].map(
+    (name, variant) => {
+      const values = Array.from({ length: 8 }, (_, index) => [
+        "测试甲",
+        variant === 3 ? `10000${index}` : "甲",
+        "研究生校友发展培训项目",
+        "区域活动协调与服务",
+        "校友交流与项目发展服务工作小组",
+      ]);
+      const groupLabels = values.map((_, index) => {
+        if (index === 0) return name;
+        if (variant === 4 && index === 7) return "另一组";
+        return null;
+      });
+      const archiveRows = values.map((row, index) => {
+        const label = groupLabels[index];
+        const span = index === 0 ? ` rowspan="${variant === 4 ? 7 : 8}"` : "";
+        const group = label ? `<td${span}>${label}</td>` : "";
+        return `<tr>${group}${row
+          .map((value, col) => {
+            if (variant === 1 && index === 0 && col === 4)
+              return `<td><a href="${link}">${value}</a></td>`;
+            if (variant === 2 && index === 0 && col === 4)
+              return "<td>归档中的不同说明</td>";
+            return `<td>${value}</td>`;
+          })
+          .join("")}</tr>`;
+      });
+      const markdownRows = values.map((row, index) => {
+        const label = groupLabels[index];
+        const cells = label ? [label, ...row] : [...row];
+        if (variant === 1 && index === 0) cells[5] = `[${cells[5]}](${link})`;
+        return `| ${cells.join(" | ")} |`;
+      });
+      return {
+        html: `<table><thead><tr>${headings.map((label) => `<th>${label}</th>`).join("")}</tr></thead><tbody>${archiveRows.join("")}</tbody></table>`,
+        markdown: [
+          `| ${headings.join(" | ")} |`,
+          `| ${headings.map(() => "---").join(" | ")} |`,
+          ...markdownRows,
+        ].join("\n"),
+      };
+    },
+  );
+  const files = [
+    {
+      kind: "body_markdown",
+      contentType: "text/markdown",
+      bytes: Buffer.from(
+        articleTables.map(({ markdown }) => markdown).join("\n\n"),
+      ),
+    },
+    {
+      kind: "body_html",
+      contentType: "text/html",
+      bytes: Buffer.from(articleTables.map(({ html }) => html).join("\n")),
+    },
+  ].map((file) => ({
+    ...file,
+    size: file.bytes.length,
+    sha256: digest(file.bytes),
+  }));
+  const headers = {
+    "X-Publication-Ingestion-Secret": "local-publication-workflow",
+  };
+  const observedAt = "2026-12-01";
+  const batch = await request.post("/api/ingestion/publications/batches", {
+    headers,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: run,
+      batchId: run,
+      observedAt,
+      sources: [{ id: run, name: "校友活动", allowedHosts: [host] }],
+      items: [
+        {
+          sourceId: run,
+          canonicalUrl: origin,
+          title: "校友分会理事工作记录",
+          publicationType: "news",
+          observedAt,
+          revisionHash: digest(run),
+          objects: files.map(({ bytes: _, ...object }) => object),
+        },
+      ],
+    },
+  });
+  await expect(batch).toBeOK();
+  const [{ publicationId }] = (await batch.json()).results;
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers,
+    data: {
+      batchId: run,
+      objects: files.map(({ kind, sha256 }) => ({ kind, sha256 })),
+    },
+  });
+  await expect(plan).toBeOK();
+  for (const entry of (await plan.json()).objects) {
+    await expect(
+      await request.put(entry.uploadUrl, {
+        headers: { ...headers, ...entry.requiredHeaders },
+        data: files.find(({ sha256 }) => sha256 === entry.sha256)?.bytes,
+      }),
+    ).toBeOK();
+  }
+
+  await page.goto(`/news/${publicationId}`);
+  const tables = page.locator(".publication-body .publication-table");
+  await expect(tables).toHaveCount(5);
+  const roster = tables.first();
+  await expect(roster).toHaveClass(/publication-table-grouped-roster/);
+  await expect(roster.getByRole("columnheader")).toHaveText(headings);
+  await expect(roster.getByRole("row")).toHaveCount(9);
+  const group = roster.getByRole("cell", { name: "甲组", exact: true });
+  await expect(group).toHaveAttribute("rowspan", "8");
+  await expect(group).toHaveCSS("vertical-align", "top");
+  await expect(roster.locator("[data-publication-short-column]")).toHaveCount(
+    18,
+  );
+  await expect(
+    roster.locator("thead th[data-publication-short-column]"),
+  ).toHaveText(["姓名", "类别"]);
+  for (const [index, name] of ["乙组", "丙组", "丁组", "戊组"].entries()) {
+    const control = tables.nth(index + 1);
+    await expect(
+      control.getByRole("cell", { name, exact: true }),
+    ).toBeVisible();
+    await expect(control).not.toHaveClass(/publication-table-grouped-roster/);
+  }
+  await expect(
+    tables.nth(1).getByRole("cell", { name: "乙组", exact: true }),
+  ).toHaveAttribute("rowspan", "8");
+  await expect(tables.nth(1).getByRole("link")).toHaveAttribute("href", link);
+  await expect(
+    tables.nth(3).getByText("100000", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    tables.nth(4).getByRole("cell", { name: "戊组", exact: true }),
+  ).toHaveAttribute("rowspan", "7");
+
+  const measure = () =>
+    roster.evaluate((container) => {
+      const cells = Array.from(container.querySelectorAll("thead th"));
+      return {
+        narrow: cells[1].getBoundingClientRect().width,
+        wide: cells[5].getBoundingClientRect().width,
+        width: container.clientWidth,
+        scroll: container.scrollWidth,
+      };
+    });
+  const layout = await measure();
+  if ((page.viewportSize()?.width ?? 1280) < 768) {
+    expect(layout.narrow).toBeLessThan(0.6 * layout.wide);
+    expect(layout.scroll).toBeGreaterThan(layout.width);
+    await expect(roster).toHaveAttribute("tabindex", "0");
+    await roster.focus();
+    await expect(roster).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect
+      .poll(() => roster.evaluate((element) => element.scrollLeft))
+      .toBeGreaterThan(0);
+  } else {
+    expect(layout.scroll).toBe(layout.width);
+    expect(layout.narrow).toBeGreaterThan(120);
+  }
+});
+
+test("keep useful image links and suspend only failed self-links until retry succeeds", async ({
   page,
   request,
 }) => {
@@ -2675,6 +3291,12 @@ test("name an unlabeled table image link during failure and retry", async ({
     `| A6 | 新区阅览室 [${image(photo)}](${remoteDownload}) | 在馆 |`,
     "",
     `[${image(photo)}](${origin}/outside)`,
+    "",
+    `[${image(mapIcon)}](${mapIcon})`,
+    "",
+    `[${image(mapIcon, "阅览室照片")} 查看原图](${mapIcon})`,
+    "",
+    `[${image(photo, "完整馆舍照片")}](${photo})`,
   ].join("\n");
   const bytes = Buffer.from(markdown);
   const object = {
@@ -2789,11 +3411,29 @@ test("name an unlabeled table image link during failure and retry", async ({
   ).toHaveAttribute("href", `${origin}/north`);
   const retry = page.getByRole("button", { name: /重试图片|Retry images/i });
   await expect(retry).toBeVisible();
+  const failedImage = article.locator(`img[alt=""][src^="${proxy(mapIcon)}"]`);
+  const failedLink = failedImage.locator("..");
+  await expect(failedImage).toHaveCount(1);
+  await expect(failedLink).not.toHaveAttribute("href", /.+/);
+  await failedLink.evaluate((element: HTMLElement) => element.focus());
+  await expect(failedLink).not.toBeFocused();
+  await expect(article.getByRole("link", { name: /查看原图/ })).toHaveAttribute(
+    "href",
+    mapIcon,
+  );
+  await expect(
+    article.getByRole("link", { name: "完整馆舍照片", exact: true }),
+  ).toHaveAttribute("href", proxy(photo));
   await retry.click();
   await expect(map).toHaveAttribute("src", `${proxy(mapIcon)}?retry=1`);
   await expect(map).toHaveJSProperty("naturalWidth", 1);
   await expect(link).toHaveAccessibleName("馆藏地");
   await expect(link).toHaveAttribute("href", target);
+  await expect(failedImage).toHaveJSProperty("naturalWidth", 1);
+  await expect(failedLink).toHaveAttribute("href", proxy(mapIcon));
+  await expect(failedLink).toHaveAttribute("target", "_blank");
+  await failedLink.focus();
+  await expect(failedLink).toBeFocused();
   await expect(retry).toBeHidden();
 });
 
@@ -2957,7 +3597,7 @@ test("omit a duplicated article lead after a verified standalone media download"
   }
 });
 
-test("label a standalone unarchived source file for its own article", async ({
+test("label standalone source files and matching archived PDFs", async ({
   page,
   request,
 }) => {
@@ -2967,7 +3607,10 @@ test("label a standalone unarchived source file for its own article", async ({
   const legacyOrigin = `http://${host}/${run}`;
   const legacySource = `${legacyOrigin}/legacy/article`;
   const legacyFile = `${legacyOrigin}/issue.pdf`;
-  const pdf = `${origin}/issue.pdf`;
+  const pdf = `${origin}/${digest(run)}.pdf`;
+  const pdfAlias = `${origin}/alias.pdf`;
+  const pdfName = "《校友刊》总第78期.pdf";
+  const titleName = "《校友刊》总第79期";
   const video = `${origin}/talk.MP4?player=embedded&quality=high`;
   const audio = `${origin}/clip.mp3`;
   const foreign = `https://elsewhere.example/${run}/issue.pdf`;
@@ -2990,9 +3633,58 @@ test("label a standalone unarchived source file for its own article", async ({
     {
       markdown: pdfMarkdown,
       href: pdf,
-      title: "存档期刊",
+      title: "校友刊存档消息",
+      label: pdfName,
+      archived: true,
+      browser: true,
+    },
+    {
+      markdown: pdfMarkdown,
+      href: pdf,
+      title: titleName,
+      label: `${titleName}.pdf`,
+      filename: `${titleName}.pdf`,
+      archived: true,
+      digestFilename: true,
+      browser: true,
+    },
+    {
+      markdown: pdfMarkdown,
+      href: pdf,
+      title: "附件",
+      label: "附件",
+      filename: "Attachment.pdf",
+      archived: true,
+      digestFilename: true,
+    },
+    {
+      markdown: `阅读指南：${pdfMarkdown}`,
+      href: pdf,
+      title: "存档阅读指南",
       label: "附件",
       archived: true,
+    },
+    {
+      markdown: `[**附件**](${pdf})`,
+      href: pdf,
+      title: "强调的标签",
+      label: "<strong>附件</strong>",
+      archived: true,
+    },
+    {
+      markdown: `[附件](${pdf} "原版扫描件")`,
+      href: pdf,
+      title: "带说明的存档附件",
+      label: "附件",
+      archived: true,
+    },
+    {
+      markdown: `[附件](${pdfAlias})`,
+      href: pdfAlias,
+      title: "通过别名匹配的存档附件",
+      label: "附件",
+      archived: true,
+      alias: true,
     },
     {
       markdown: `[视频](${video})`,
@@ -3079,7 +3771,7 @@ test("label a standalone unarchived source file for its own article", async ({
   const asset = {
     kind: "asset",
     contentType: "application/pdf",
-    filename: "存档期刊.pdf",
+    filename: pdfName,
     sourceUrl: pdf,
     bytes,
     size: bytes.length,
@@ -3101,7 +3793,16 @@ test("label a standalone unarchived source file for its own article", async ({
       sources: [{ id: run, name: "校友站", allowedHosts: [host] }],
       items: cases.map(
         (
-          { markdown, title, archived, alias, sourcePageUrl, legacyCanonical },
+          {
+            markdown,
+            href,
+            title,
+            archived,
+            alias,
+            sourcePageUrl,
+            legacyCanonical,
+            digestFilename,
+          },
           index,
         ) => ({
           sourceId: run,
@@ -3113,7 +3814,7 @@ test("label a standalone unarchived source file for its own article", async ({
           revisionHash: digest(`${run}/${index}`),
           imageSources: {},
           rawMetadata: alias
-            ? { attachmentAliases: { [pdf]: asset.sha256 } }
+            ? { attachmentAliases: { [href]: asset.sha256 } }
             : undefined,
           objects: files
             .filter(
@@ -3121,7 +3822,11 @@ test("label a standalone unarchived source file for its own article", async ({
                 sha256 === digest(markdown) ||
                 (archived && sha256 === asset.sha256),
             )
-            .map(({ bytes, ...object }) => object),
+            .map(({ bytes, ...object }) =>
+              digestFilename && object.kind === "asset"
+                ? { ...object, filename: `${object.sha256}.pdf` }
+                : object,
+            ),
         }),
       ),
     },
@@ -3148,7 +3853,15 @@ test("label a standalone unarchived source file for its own article", async ({
 
   for (const [
     index,
-    { archived, browser, href, label, markdown, sourcePageUrl },
+    {
+      archived,
+      browser,
+      href,
+      label,
+      markdown,
+      sourcePageUrl,
+      filename = pdfName,
+    },
   ] of cases.entries()) {
     const { publicationId } = results[index];
     const response = await request.get(`/api/publications/${publicationId}`);
@@ -3164,17 +3877,42 @@ test("label a standalone unarchived source file for its own article", async ({
       `href="${destination.replaceAll("&", "&#x26;")}"`,
     );
     if (archived) {
-      expect(detail.renderedBodyHtml).toContain(`download="${asset.filename}"`);
-      continue;
-    }
-    expect(detail.renderedBodyHtml).not.toContain(" download=");
+      expect(detail.renderedBodyHtml).toContain(`download="${filename}"`);
+      expect(detail.revision.objects).toContainEqual(
+        expect.objectContaining({ url: destination, filename }),
+      );
+    } else expect(detail.renderedBodyHtml).not.toContain(" download=");
     if (!browser) continue;
     await page.goto(`/news/${publicationId}`);
     const link = page
       .locator(".publication-body")
       .getByRole("link", { name: label, exact: true });
     await expect(link).toBeVisible();
-    await expect(link).toHaveAttribute("href", href);
+    await expect(link).toHaveAttribute("href", destination);
+    if (archived) {
+      await expect(link).toHaveAttribute("download", filename);
+      const listed = page.locator(
+        `section li a[href="${destination}"][download]`,
+      );
+      await expect(listed).toContainText(filename);
+      await expect(listed).toHaveAttribute("download", filename);
+      const download = await request.get(destination);
+      await expect(download).toBeOK();
+      expect(
+        decodeURIComponent(
+          download
+            .headers()
+            ["content-disposition"].split("filename*=UTF-8''")[1],
+        ),
+      ).toBe(filename);
+      expect(await download.body()).toEqual(bytes);
+      const pending = page.waitForEvent("download");
+      await link.click();
+      const saved = await pending;
+      expect(saved.suggestedFilename()).toBe(filename);
+      expect(await saved.failure()).toBeNull();
+      continue;
+    }
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAttribute("rel", "noreferrer");
     await expect(link).not.toHaveAttribute("download", /.*/);
@@ -3299,4 +4037,136 @@ test("skip only the archived NSRL recommendations before the article", async ({
   await expect(
     articleBody.getByRole("link", { name: "采购通知" }),
   ).toHaveAttribute("href", `${site}/purchasing`);
+});
+
+test("wrap legacy publication alignment without editing the text or links", async ({
+  page,
+  request,
+}) => {
+  const run = randomUUID();
+  const blanks = "\u3000".repeat(12);
+  const gap = `${blanks}\u00a0${blanks}`;
+  const href = "https://example.com/schedule?day=1#morning";
+  const paragraph = `08:30　开幕${gap}会议室 [会议资料](${href}) \`A${gap}B\` $x^2$`;
+  const indentation = "\u3000".repeat(96);
+  const blockquote = `> 会议日程\n> ${indentation} (第一场)`;
+  const markdown = [
+    paragraph,
+    blockquote,
+    "会议　地点",
+    `纯尾部空白${gap}`,
+    `[附件${gap}原题](https://example.com/reference.pdf)`,
+    `第一行${gap}旧韵\n第二行　旧韵\n第三行　旧韵`,
+    `:::center\n署名${gap}日期\n:::`,
+    `| 名称 | 会场 |\n|---|---|\n| 讲座${gap}安排 | A |`,
+    `\`\`\`\nA${gap}B\n\`\`\``,
+  ].join("\n\n");
+
+  const headers = {
+    "X-Publication-Ingestion-Secret": "local-publication-workflow",
+  };
+  const observedAt = "2026-12-20T10:00:00Z";
+  const sha256 = digest(markdown);
+  const batch = await request.post("/api/ingestion/publications/batches", {
+    headers,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: run,
+      batchId: run,
+      observedAt,
+      sources: [{ id: run, name: "Legacy schedules" }],
+      items: [
+        {
+          sourceId: run,
+          canonicalUrl: `https://example.com/notices/${run}`,
+          publicationType: "notice",
+          title: "会议日程",
+          observedAt,
+          revisionHash: digest(run),
+          objects: [
+            {
+              kind: "body_markdown",
+              contentType: "text/markdown",
+              size: Buffer.byteLength(markdown),
+              sha256,
+            },
+          ],
+        },
+      ],
+    },
+  });
+  await expect(batch).toBeOK();
+  const {
+    results: [{ publicationId }],
+  } = await batch.json();
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers,
+    data: { batchId: run, objects: [{ kind: "body_markdown", sha256 }] },
+  });
+  await expect(plan).toBeOK();
+  const {
+    objects: [object],
+  } = await plan.json();
+  if (object.status !== "already_present")
+    await expect(
+      await request.put(object.uploadUrl, {
+        headers: { ...headers, ...object.requiredHeaders },
+        data: markdown,
+      }),
+    ).toBeOK();
+
+  const response = await request.get(`/api/publications/${publicationId}`);
+  await expect(response).toBeOK();
+  const detail = await response.json();
+  expect(detail.revision.bodyMarkdown).toBe(markdown);
+  expect(detail.renderedBodyHtml).not.toContain("<wbr");
+  expect(detail.renderedBodyHtml).toContain(`<code>A${gap}B</code>`);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/news/${publicationId}`);
+  const article = page.locator(".publication-body");
+  const wrapped = article.locator("p.publication-alignment-wrap");
+  await expect(wrapped).toHaveCount(2);
+  const agenda = wrapped.first();
+  const attachment = agenda.getByRole("link", {
+    name: "会议资料",
+    exact: true,
+  });
+  await expect(attachment).toHaveAttribute("href", href);
+  await expect(attachment).toHaveCSS("line-break", "auto");
+  await expect(agenda.locator("code")).toHaveCSS("line-break", "auto");
+  await expect(agenda.locator(".katex")).toHaveCSS("line-break", "auto");
+  await expect(agenda).toHaveCSS("line-break", "anywhere");
+  // The untouched link/code/table examples above can be wider than the
+  // viewport. Measure the prose-only block and read its DOM and selection.
+  const quote = wrapped.last();
+  const layout = await quote.evaluate((el) => {
+    const selection = getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    const active = {
+      width: el.clientWidth,
+      scrollWidth: el.scrollWidth,
+      height: el.clientHeight,
+      text: el.textContent,
+      selection: selection?.toString(),
+    };
+    el.classList.remove("publication-alignment-wrap");
+    const previous = {
+      width: el.scrollWidth,
+      height: el.clientHeight,
+      selection: selection?.toString(),
+    };
+    el.classList.add("publication-alignment-wrap");
+    selection?.removeAllRanges();
+    return { active, previous };
+  });
+  expect(layout.active.text).toBe(`会议日程\n${indentation} (第一场)`);
+  expect(layout.active.selection).toBe(layout.previous.selection);
+  expect(layout.active.scrollWidth).toBe(layout.active.width);
+  expect(layout.previous.width).toBeGreaterThan(layout.active.width);
+  expect(layout.active.height).toBeLessThanOrEqual(layout.previous.height + 32);
 });

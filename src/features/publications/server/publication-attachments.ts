@@ -1,4 +1,4 @@
-import type { Element, Root } from "hast";
+import type { Element, Root, Text } from "hast";
 import { visit } from "unist-util-visit";
 import { publicationExtension } from "./publication-download";
 import type {
@@ -103,6 +103,14 @@ function readableStem(value: unknown) {
   return stem && Array.from(stem).slice(0, 60).join("").trimEnd();
 }
 
+function descriptiveStem(stem: string | undefined): stem is string {
+  return (
+    stem !== undefined &&
+    !uploadPlaceholder.test(stem) &&
+    !pinyinInitials.test(stem)
+  );
+}
+
 const downloadTitleBytes = 180;
 const filenameEncoder = new TextEncoder();
 
@@ -133,18 +141,11 @@ const sourceFileTypes = new Map([
   ["音频", "MP3"],
 ]);
 
-export function labelStandaloneSourceFile(
+function standaloneSourceFile(
   publication: PublicationWithAttachments,
   tree: Root,
 ) {
-  const { attachmentAliases, canonicalUrl, revision } = publication;
-  if (
-    attachmentAliases &&
-    typeof attachmentAliases === "object" &&
-    Object.keys(attachmentAliases).length
-  )
-    return false;
-
+  const { canonicalUrl, revision } = publication;
   const [paragraph] = tree.children;
   if (
     tree.children.length !== 1 ||
@@ -152,7 +153,7 @@ export function labelStandaloneSourceFile(
     paragraph.tagName !== "p" ||
     paragraph.children.length !== 1
   )
-    return false;
+    return;
   const [link] = paragraph.children;
   if (
     link?.type !== "element" ||
@@ -161,11 +162,11 @@ export function labelStandaloneSourceFile(
     typeof link.properties.href !== "string" ||
     link.properties.download !== undefined
   )
-    return false;
+    return;
   const [label] = link.children;
-  if (label?.type !== "text") return false;
+  if (label?.type !== "text") return;
   const type = sourceFileTypes.get(label.value);
-  if (!type) return false;
+  if (!type) return;
 
   const target = URL.parse(link.properties.href);
   const source = URL.parse(revision.sourcePageUrl ?? canonicalUrl);
@@ -177,7 +178,7 @@ export function labelStandaloneSourceFile(
     target.port ||
     !target.pathname.toLowerCase().endsWith(`.${type.toLowerCase()}`)
   )
-    return false;
+    return;
   if (target.origin !== source?.origin) {
     // Historical source pages can predate their canonical HTTPS URL.
     const canonical = URL.parse(canonicalUrl);
@@ -192,12 +193,27 @@ export function labelStandaloneSourceFile(
       canonical.username ||
       canonical.password
     )
-      return false;
+      return;
   }
+  return { link, label, type };
+}
 
+export function labelStandaloneSourceFile(
+  publication: PublicationWithAttachments,
+  tree: Root,
+) {
+  const { attachmentAliases, revision } = publication;
+  if (
+    attachmentAliases &&
+    typeof attachmentAliases === "object" &&
+    Object.keys(attachmentAliases).length
+  )
+    return false;
+  const file = standaloneSourceFile(publication, tree);
+  if (!file) return false;
   const title = publicationTitleStem(revision.title);
   if (!title || sourceFileTypes.has(title)) return false;
-  label.value = `${title}（原站 ${type}）`;
+  file.label.value = `${title}（原站 ${file.type}）`;
   return true;
 }
 
@@ -268,12 +284,119 @@ function sourceLabel(
   return readableStem(caption) ? caption : original;
 }
 
+type ArchiveLabel = { text: Text; extension: ".rar" | ".zip" };
+
+function standaloneArchiveLabel(
+  paragraph: Element,
+  anchor: Element,
+): ArchiveLabel | undefined {
+  const [prefix, icon, link] = paragraph.children;
+  const [label] = anchor.children;
+  if (prefix?.type !== "text" || anchor.children.length !== 1) return;
+  if (
+    paragraph.children.length === 2 &&
+    prefix.value === "附件：" &&
+    icon === anchor &&
+    label?.type === "text" &&
+    label.value === "Attachment.rar" &&
+    anchor.properties.title === label.value
+  )
+    return { text: label, extension: ".rar" };
+  if (
+    paragraph.children.length !== 3 ||
+    prefix.value !== "附件下载：" ||
+    link !== anchor ||
+    anchor.properties.title !== undefined ||
+    icon?.type !== "element" ||
+    icon.tagName !== "strong" ||
+    icon.children.length !== 1 ||
+    label?.type !== "element" ||
+    label.tagName !== "strong" ||
+    label.children.length !== 1
+  )
+    return;
+  const [image] = icon.children;
+  const [text] = label.children;
+  if (
+    image?.type === "element" &&
+    image.tagName === "img" &&
+    image.properties.alt === "" &&
+    typeof image.properties.src === "string" &&
+    /^\/api\/publications\/images\/[a-f0-9]{64}$/.test(image.properties.src) &&
+    text?.type === "text" &&
+    text.value === "附件.zip"
+  )
+    return { text, extension: ".zip" };
+}
+
 type AttachmentLink = {
   anchor: Element;
   label: string;
   caption: string | undefined;
   placeholderOrder: number | undefined;
+  standalonePdf: boolean;
+  archiveLabel?: ArchiveLabel;
 };
+
+const wechatVideoTimestamp =
+  /^视频[:：] (微信视频20\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])_(?:[01]\d|2[0-3])[0-5]\d[0-5]\d_\d{3})\.mp4$/;
+
+function wechatVideoPlaceholder(anchors: AttachmentLink[], stem: string) {
+  const caption = anchors.find(({ label }) => label !== "视频")?.label;
+  const generated = caption && wechatVideoTimestamp.exec(caption)?.[1];
+  if (
+    !generated ||
+    (stem !== generated && stem !== `视频 ${generated}`) ||
+    !anchors.every(({ anchor }) => {
+      const [text] = anchor.children;
+      return (
+        anchor.children.length === 1 &&
+        anchor.properties.title === undefined &&
+        text?.type === "text" &&
+        (text.value === caption || text.value === "视频")
+      );
+    })
+  )
+    return;
+  return caption;
+}
+
+const romanizedAnnualReport = /^[a-z]+((?:19|20)\d{2})nian[a-z]+nianbao\.pdf$/i;
+const annualReportTitle =
+  /^\p{Script=Han}{2,}((?:19|20)\d{2})年\p{Script=Han}{2,}年报(?:（\p{Script=Han}{1,10}版）)?$/u;
+
+function annualReportCaption(
+  asset: PublicPublicationObject,
+  original: string | undefined,
+  anchors: AttachmentLink[],
+) {
+  const label = anchors[0]?.label;
+  if (
+    asset.contentType !== "application/pdf" ||
+    (asset.filename && asset.filename !== `${asset.sha256}.pdf`) ||
+    !original ||
+    !label ||
+    label.length > 60
+  )
+    return;
+
+  const year = romanizedAnnualReport.exec(original)?.[1];
+  const caption = label.normalize("NFC");
+  if (
+    !year ||
+    annualReportTitle.exec(caption)?.[1] !== year ||
+    !anchors.every(({ anchor, label }) => {
+      const { title } = anchor.properties;
+      return (
+        typeof title === "string" &&
+        title.trim().normalize("NFC") === caption &&
+        label.normalize("NFC") === caption
+      );
+    })
+  )
+    return;
+  return readableStem(caption);
+}
 
 export function publicationAttachments(
   publication: PublicationWithAttachments,
@@ -283,6 +406,13 @@ export function publicationAttachments(
     publication;
   const base = revision.sourcePageUrl ?? canonicalUrl;
   const assets = objects.filter((object) => object.kind === "asset");
+  const standalone = assets.length
+    ? standaloneSourceFile(publication, tree)
+    : undefined;
+  const standalonePdfLink =
+    standalone?.type === "PDF" && standalone.link.properties.title === undefined
+      ? standalone.link
+      : undefined;
   const byUrl = new Map<string, PublicPublicationObject | null>();
   const captionOwners = new Map<string, string | null>();
   function reserveCaption(name: string | undefined, sha256: string) {
@@ -347,11 +477,28 @@ export function publicationAttachments(
       const caption = documentCaption(label);
       reserveCaption(caption, asset.sha256);
       reserveCaption(readableStem(node.properties.title), asset.sha256);
+      const archiveLabel =
+        parent?.type === "element" && parent.tagName === "p"
+          ? standaloneArchiveLabel(parent, node)
+          : undefined;
       group.push({
         anchor: node,
         label,
         caption,
         placeholderOrder: generatedLabel ? placeholderCount++ : undefined,
+        standalonePdf:
+          node === standalonePdfLink &&
+          asset.contentType === "application/pdf" &&
+          asset.sourceUrl !== null &&
+          key === documentUrl(asset.sourceUrl, base),
+        archiveLabel:
+          archiveLabel &&
+          parent?.type === "element" &&
+          tree.children.includes(parent) &&
+          asset.sourceUrl &&
+          key === documentUrl(asset.sourceUrl, base)
+            ? archiveLabel
+            : undefined,
       });
       links.set(asset.sha256, group);
     });
@@ -396,6 +543,7 @@ export function publicationAttachments(
         ? caption
         : undefined;
     const uploadedName = sourceName(asset.sourceUrl);
+    const reportCaption = annualReportCaption(asset, uploadedName, anchors);
     const codedSourceStem = codedUploadName(uploadedName);
     const filenameStem = asset.filename?.replace(suffix, "").toLowerCase();
     const filenameIsCodedSource =
@@ -409,16 +557,27 @@ export function publicationAttachments(
           typeof name === "string" && name.length <= 2048 && suffix.test(name),
       ),
       asset.altText,
+      reportCaption &&
+      captionOwners.get(reportCaption.toLowerCase()) === asset.sha256
+        ? reportCaption
+        : undefined,
       sourceLabel(uploadedName, labels, documentTitle),
       ...names,
     ]
       .map(readableStem)
       .find(Boolean);
-    const hasReadableName =
-      name !== undefined &&
-      !uploadPlaceholder.test(name) &&
-      !pinyinInitials.test(name);
+    const generatedVideoLabel =
+      asset.contentType === "video/mp4" &&
+      extension === ".mp4" &&
+      descriptiveStem(title) &&
+      !sourceFileTypes.has(title) &&
+      name &&
+      name !== title
+        ? wechatVideoPlaceholder(anchors, name)
+        : undefined;
+    const hasReadableName = descriptiveStem(name);
     const label =
+      (generatedVideoLabel ? title : undefined) ??
       name ??
       `${title ?? "Attachment"}${assets.length > 1 ? ` - ${index + 1}` : ""}`;
     let stem = label;
@@ -427,7 +586,27 @@ export function publicationAttachments(
     usedStems.add(stem.toLowerCase());
     const filename = stem + (extension || ".bin");
     const url = `${asset.url}?publication=${encodeURIComponent(id)}`;
-    return { asset, anchors, stem, filename, url, hasReadableName, extension };
+    const standaloneTitle = name ?? title;
+    const standalonePdfLabel =
+      anchors[0]?.standalonePdf &&
+      extension === ".pdf" &&
+      descriptiveStem(standaloneTitle) &&
+      !sourceFileTypes.has(standaloneTitle) &&
+      !/^(?:attachment|file|pdf)$/i.test(standaloneTitle) &&
+      !codedUploadName(`${standaloneTitle}.pdf`)
+        ? filename
+        : undefined;
+    return {
+      asset,
+      anchors,
+      stem,
+      filename,
+      url,
+      hasReadableName,
+      extension,
+      standalonePdfLabel,
+      generatedVideoLabel,
+    };
   });
 }
 
@@ -461,18 +640,43 @@ export function linkPublicationAttachments(
     filename,
     url,
     hasReadableName,
+    stem,
+    extension,
+    standalonePdfLabel,
+    generatedVideoLabel,
   } of attachments) {
     const placeholderLabel = hasReadableName
       ? filename
       : unnamedLabels.get(asset.sha256);
-    for (const { anchor, placeholderOrder } of anchors)
+    for (const { anchor, placeholderOrder, archiveLabel } of anchors) {
+      if (
+        archiveLabel?.extension === extension &&
+        hasReadableName &&
+        !/^(?:attachment|file|archive|rar|zip)(?:[\s_-]+\d+|\s+\(\d+\))?$/i.test(
+          stem,
+        ) &&
+        !codedUploadName(filename)
+      )
+        archiveLabel.text.value = filename;
+      const [text] = anchor.children;
+      if (
+        extension === ".mp4" &&
+        anchor.children.length === 1 &&
+        text?.type === "text" &&
+        (text.value === generatedVideoLabel ||
+          (asset.contentType === "application/pdf" &&
+            /\.pdf$/i.test(text.value) &&
+            text.value.slice(0, -4) === stem))
+      )
+        text.value = filename;
       linkPublicationAttachment(
         anchor,
         filename,
         url,
-        placeholderOrder === undefined ? undefined : placeholderLabel,
+        placeholderOrder === undefined ? standalonePdfLabel : placeholderLabel,
         hasReadableName,
       );
+    }
   }
 }
 

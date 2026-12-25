@@ -21,7 +21,6 @@ export type WorkspaceCopy = AppPageCopy["workspace"];
 export type WorkspaceSectionCopy = AppPageCopy["sectionDetail"];
 export type WorkspaceSubscriptionsCopy = AppPageCopy["subscriptions"];
 export type WorkspaceHomeworksCopy = AppPageCopy["homeworks"];
-export type WorkspaceMyHomeworksCopy = AppPageCopy["myHomeworks"];
 export type WorkspaceTodosCopy = AppPageCopy["todos"];
 
 export type WorkspaceHomeworkItem = WorkspaceRecord & {
@@ -89,11 +88,6 @@ export type WorkspaceOverviewExamItem = WorkspaceRecord & {
   id: number | string;
   rooms?: Array<{ room: string; count: number }> | string | null;
   startTime?: number | null;
-};
-
-export type WorkspaceOverviewUpcomingExamItem = WorkspaceRecord & {
-  courseName: string;
-  date: string;
 };
 
 export type CatalogLinkItem = WorkspaceRecord &

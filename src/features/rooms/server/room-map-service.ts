@@ -1,8 +1,4 @@
 import { roomCodeFromLocation } from "@/features/rooms/lib/room-code";
-import type {
-  RoomMapBuilding,
-  RoomMapFloor,
-} from "@/features/rooms/lib/room-map-types";
 import { logAppEvent } from "@/lib/log/app-logger";
 import {
   fetchLifeUstcStaticJson,
@@ -16,7 +12,6 @@ import type { BuildingImgRule } from "@/shared/lib/location/static-location-type
 import {
   type RoomMap,
   type RoomMapManifest,
-  roomCodeSchema,
   roomMapManifestSchema,
 } from "./room-map-schema";
 
@@ -26,8 +21,13 @@ export interface RoomMapAssets {
 }
 let cached: { manifest: RoomMapManifest; expires: number } | undefined;
 
+function freshRoomMapManifest(): RoomMapManifest | undefined {
+  return cached && cached.expires > Date.now() ? cached.manifest : undefined;
+}
+
 async function loadRoomMapManifest(): Promise<RoomMapManifest> {
-  if (cached && cached.expires > Date.now()) return cached.manifest;
+  const manifest = freshRoomMapManifest();
+  if (manifest) return manifest;
   const raw = await fetchLifeUstcStaticJson<unknown>("room_maps.json", null);
   const parsed = roomMapManifestSchema.safeParse(raw);
   if (!parsed.success) {
@@ -76,6 +76,14 @@ function roomsByCode(manifest: RoomMapManifest) {
   return index;
 }
 
+async function loadRoomMapLookupAssets(code: string): Promise<RoomMapAssets> {
+  const manifest = freshRoomMapManifest();
+  // The marked image is already known. Keep both reads parallel when it isn't.
+  if (manifest && roomsByCode(manifest).has(code))
+    return { manifest, rules: [] };
+  return loadRoomMapAssets();
+}
+
 function lookupCanonicalRoomMap(code: string, assets: RoomMapAssets): RoomMap {
   const room = roomsByCode(assets.manifest).get(code);
   if (room)
@@ -98,62 +106,10 @@ function lookupCanonicalRoomMap(code: string, assets: RoomMapAssets): RoomMap {
   };
 }
 
-const compareFloors = (left: RoomMapFloor, right: RoomMapFloor) =>
-  Number(left.floor) - Number(right.floor) ||
-  left.floor.localeCompare(right.floor);
-
-/** Resolve the result and floor directory from the same manifest. */
-export async function loadRoomMapDirectory(rawRoom: string) {
-  const room = roomCodeSchema.safeParse(rawRoom);
-  const assets = room.success
-    ? await loadRoomMapAssets()
-    : { manifest: await loadRoomMapManifest(), rules: [] };
-
-  return {
-    buildings: listRoomMapBuildings(assets.manifest),
-    initialMap: room.success ? lookupCanonicalRoomMap(room.data, assets) : null,
-  };
-}
-
-function listRoomMapBuildings(manifest: RoomMapManifest): RoomMapBuilding[] {
-  const buildings = new Map<string, Map<string, string[]>>();
-  for (const room of roomsByCode(manifest).values()) {
-    const floors = buildings.get(room.building) ?? new Map<string, string[]>();
-    buildings.set(room.building, floors);
-    const codes = floors.get(room.floor);
-    if (codes) codes.push(room.code);
-    else floors.set(room.floor, [room.code]);
-  }
-
-  return [...buildings]
-    .map(([building, floors]) => ({
-      building,
-      floors: [...floors]
-        .map(([floor, codes]) => ({
-          floor,
-          codes: codes.sort((left, right) => left.localeCompare(right)),
-        }))
-        .sort(compareFloors),
-      roomCount: [...floors.values()].reduce(
-        (total, codes) => total + codes.length,
-        0,
-      ),
-    }))
-    .sort(
-      (left, right) =>
-        right.roomCount - left.roomCount ||
-        left.building.localeCompare(right.building),
-    );
-}
-
-export async function getRoomMap(input: string): Promise<RoomMap> {
-  return getRoomMapForValidatedCode(roomCodeSchema.parse(input));
-}
-
 /** Only for adapter output already validated by roomCodeSchema.
  * Its normalized result may legitimately be longer than the raw-input limit. */
 export async function getRoomMapForValidatedCode(
   code: string,
 ): Promise<RoomMap> {
-  return lookupCanonicalRoomMap(code, await loadRoomMapAssets());
+  return lookupCanonicalRoomMap(code, await loadRoomMapLookupAssets(code));
 }

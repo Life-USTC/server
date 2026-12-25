@@ -27,6 +27,27 @@ bun run dev            # http://127.0.0.1:3000
 bun run check          # formatting, lint and type checks
 ```
 
+## JSON API help
+
+The root returns named URLs and URI templates such as `course_url` and
+`courses_url`. The Web reference links to **Endpoint JSON** for each API path.
+Start at [GET /api](https://life-ustc.tiankaima.dev/api) or follow the
+`rel="service-doc"` link on an API response. Follow `children[].help` to
+browse a group or inspect a route. Use the documented template for help,
+keeping real IDs and credentials out of the query.
+
+```sh
+curl -sS https://life-ustc.tiankaima.dev/api
+curl -sSG https://life-ustc.tiankaima.dev/api --data-urlencode 'help=/api/catalog/courses/{jwId}'
+curl -sSG https://life-ustc.tiankaima.dev/api --data-urlencode 'help=/api/workspace/todos'
+```
+
+Each lookup returns the available operations, their parameters, security
+requirements, request bodies, responses and referenced components from
+[OpenAPI](public/openapi.generated.json). Looking up a write operation
+does not execute it. The GraphQL and MCP entries describe how to discover
+their schemas and tools.
+
 ## Development and validation
 
 `bun install --frozen-lockfile` runs `prepare` to generate framework types and

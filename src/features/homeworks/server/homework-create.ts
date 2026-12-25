@@ -6,10 +6,7 @@ import {
   type HomeworkAuditContext,
   homeworkAuditAttribution,
 } from "./homework-audit";
-import {
-  type HomeworkWriteAuthError,
-  requireActiveHomeworkWriter,
-} from "./homework-write-auth";
+import { requireActiveHomeworkWriter } from "./homework-write-auth";
 
 export type CreateHomeworkInput = {
   description?: string | null;
@@ -123,8 +120,3 @@ export async function createHomeworkForSection(
 
   return { ok: true as const, homework };
 }
-
-export type CreateHomeworkError =
-  | HomeworkWriteAuthError
-  | "mismatch"
-  | "not_found";

@@ -2,7 +2,7 @@ name: Open release PR
 
 on:
   schedule:
-    - cron: "17 8 * * 2" # Tuesday 16:17 in Asia/Shanghai
+    - cron: "17 1 * * 2" # Tuesday 09:17 in Asia/Shanghai
   workflow_dispatch:
 
 concurrency:

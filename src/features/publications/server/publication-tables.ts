@@ -716,9 +716,67 @@ function markOutlineColumns(grid: Element[][]) {
   return true;
 }
 
+function markGroupedRoster(table: Element, grid: Element[][]) {
+  const [heading, first, ...rest] = grid;
+  const sections = elements(table);
+  const [head, body] = sections;
+  if (
+    sections.length !== 2 ||
+    head?.tagName !== "thead" ||
+    body?.tagName !== "tbody" ||
+    elements(head, "tr").length !== 1 ||
+    heading.length !== 6 ||
+    !heading.every((cell) => cell.tagName === "th" && cellText(cell).trim()) ||
+    !first ||
+    first.length !== 6 ||
+    rest.length < 7 ||
+    elements(body, "tr").length !== rest.length + 1
+  )
+    return false;
+  const [group, ...firstValues] = first;
+  if (
+    !cellText(group).trim() ||
+    Number(group.properties.rowSpan) !== rest.length + 1 ||
+    rest.some((row) => row.length !== 5) ||
+    grid.some((row, index) =>
+      row.some(
+        (cell) =>
+          (index > 0 && cell.tagName !== "td") ||
+          cell.properties.colSpan ||
+          (cell !== group && cell.properties.rowSpan),
+      ),
+    )
+  )
+    return false;
+
+  const shortColumns = firstValues
+    .map((cell, index) => [
+      heading[index + 1],
+      cell,
+      ...rest.map((row) => row[index]),
+    ])
+    .filter((column) =>
+      column.every((cell) => {
+        const value = cellText(cell).trim();
+        return (
+          value &&
+          estimatedTextWidth(value) <= 30 &&
+          !/\p{Nd}{5}/u.test(value) &&
+          cell.children.every((child) => plainText(child))
+        );
+      }),
+    );
+  if (shortColumns.length < 2 || shortColumns.length === firstValues.length)
+    return false;
+  for (const column of shortColumns) {
+    for (const cell of column) cell.properties.dataPublicationShortColumn = "";
+  }
+  return true;
+}
+
 function mergedTableLayout(table: Element, grid: Element[][], width: number) {
   if (
-    (width !== 4 && width < 8) ||
+    (width !== 4 && width !== 6 && width < 8) ||
     elements(table, "colgroup").length ||
     !grid.every((row) =>
       row.every(
@@ -732,6 +790,8 @@ function mergedTableLayout(table: Element, grid: Element[][], width: number) {
     return;
   if (width === 4 && markOutlineColumns(grid))
     return "publication-table-outline";
+  if (width === 6 && markGroupedRoster(table, grid))
+    return "publication-table-grouped-roster";
   if (width >= 8 && compactMergedForm(grid))
     return "publication-table-merged-form";
 }

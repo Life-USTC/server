@@ -152,10 +152,16 @@ requirements:
     - All declared KaTeX faces load without font CSP errors, including Size3.
 - id: comment.visibility-modes
   category: authorization
-  rule: Public active comments are readable anonymously; logged_in_only comments require an authenticated
-    viewer. A softbanned comment is readable by its author in ordinary surfaces or by an administrator
-    in a governance context. Ordinary reads do not expose administrator visibility overrides. Hidden ancestors
-    may appear only as privacy-inert structural placeholders.
+  expectation:
+    kind: access_policy
+    operation: read_comment
+    ordinary:
+      active_public: anyone
+      active_logged_in_only: authenticated
+      softbanned: author
+      admin_override: false
+    governance_admin: all_moderation_states
+    hidden_ancestors: inert_placeholders_only
   acceptance:
     given: Public, login-only and differently owned softbanned roots coexist; the shared loader receives
       ordinary viewers and an explicit governance administrator viewer.
@@ -309,8 +315,12 @@ requirements:
     - The hidden root exposes its first visible descendant date and remains structural during continuation.
 - id: comment.thread-preview-bound
   category: behavior
-  rule: An initial root list includes at most 10 ranked visible descendants per root and a repliesNextCursor
-    when more remain. Ancestry needed to connect these descendants is additional structural context.
+  expectation:
+    kind: thread_page
+    operation: root_preview
+    max_ranked_visible_descendants_per_root: 10
+    count_structural_ancestors: false
+    cursor_when_more: repliesNextCursor
   acceptance:
     given: A public root has more than ten ordered direct replies.
     when: The production read model queries the restricted application database.
@@ -319,9 +329,14 @@ requirements:
     - The eleventh reply is absent.
 - id: comment.thread-continuation-bound
   category: behavior
-  rule: Reply continuation returns at most 20 ranked visible descendants after its cursor, even when a
-    larger page is requested. Pages preserve createdAt/id order without duplicates and return a null next
-    cursor at exhaustion.
+  expectation:
+    kind: thread_page
+    operation: continue_replies
+    after_cursor: exclusive
+    max_ranked_visible_descendants: 20
+    order_by: [createdAt, id]
+    allow_duplicates: false
+    cursor_at_end: null
   acceptance:
     given: A public root has 45 ordered replies.
     when: The read model continues after the ten-reply preview while an excessive page size is requested.
@@ -340,9 +355,12 @@ requirements:
     - Ten visible descendants consume the preview budget and the remainder continues once.
 - id: comment.thread-focused-ancestry
   category: behavior
-  rule: A focused thread includes the requested visible reply even outside the initial preview, and hydrates
-    at most 20 ancestor levels beyond it. Additional omitted ancestors are represented structurally so
-    the branch remains connected to one root.
+  expectation:
+    kind: thread_page
+    operation: focus_reply
+    include_visible_target_outside_preview: true
+    max_hydrated_ancestor_levels: 20
+    omitted_ancestors: structural_path_to_single_root
   acceptance:
     given: A focused reply lies 32 levels below a public root.
     when: The production read model queries the restricted application database.
@@ -351,8 +369,15 @@ requirements:
     - The ancestor outside the 20-level hydration budget is a placeholder and the branch remains connected.
 - id: comment.reply-cursor-validation
   category: validation
-  rule: Reply continuations reject malformed cursors and cursors scoped to a different root; neither may
-    be used to read a different thread.
+  expectation:
+    kind: error_response
+    surface: service
+    operation: continue_replies
+    condition:
+    - malformed_cursor
+    - different_root
+    code: invalid_cursor
+    return_thread: false
   acceptance:
     given: Two roots exist and a valid cursor is scoped to the other root.
     when: The read model receives malformed and cross-thread cursors.
@@ -408,8 +433,13 @@ requirements:
     - Young events require youngId; targetId is rejected even alongside a valid youngId.
 - id: comment.target-not-found
   category: behavior
-  rule: Comment target reads return not_found when the attached target entity does not exist; REST maps
-    this result to 404.
+  expectation:
+    kind: error_response
+    surface: rest
+    operation: read_comment_target
+    condition: target_missing
+    code: not_found
+    status: 404
   acceptance:
     given: Each supported comment target type names a nonexistent entity.
     when: The real REST list handler resolves the public reference.
@@ -417,8 +447,12 @@ requirements:
     - Every response returns 404 and no comment collection.
 - id: comment.rest-pagination-parameters
   category: validation
-  rule: Ordinary and moderation REST comment lists accept page and pageSize; the retired limit alias is
-    not accepted.
+  expectation:
+    kind: pagination_parameters
+    surface: rest
+    scope: [ordinary_comments, moderation_comments]
+    inputs: [page, pageSize]
+    reject: [limit]
   acceptance:
     given: Multiple real comments are available to ordinary and governance REST readers.
     when: Read pages one and two with pageSize=1, then submit the retired limit parameter.
@@ -427,8 +461,12 @@ requirements:
     - Both numeric and malformed limit values are rejected with 400.
 - id: comment.visibility-input
   category: validation
-  rule: Comment create and update inputs accept only public or logged_in_only visibility. The independent
-    isAnonymous flag controls identity hiding.
+  expectation:
+    kind: input_constraints
+    surface: service
+    operation: create_or_update_comment
+    inputs:
+      visibility: {type: enum, values: [public, logged_in_only], independent_of: isAnonymous}
   acceptance:
     given: An authenticated actor creates and updates comments under both audience modes and both anonymity
       values.
@@ -438,8 +476,15 @@ requirements:
     - Invalid values return 400 without changing persisted content or privacy flags.
 - id: comment.public-id-validation
   category: validation
-  rule: Provided sectionJwId and courseJwId inputs must be positive integers; malformed values return
-    400 even if targetId is supplied.
+  expectation:
+    kind: input_constraints
+    surface: rest
+    operation: read_or_create_comment
+    inputs:
+      sectionJwId: {type: integer, minimum: 1, required: false}
+      courseJwId: {type: integer, minimum: 1, required: false}
+    invalid_status: 400
+    validate_even_with: targetId
   acceptance:
     given: A valid course or section targetId is accompanied by an invalid public JW identifier.
     when: Send zero, negative, fractional, empty, nonnumeric and unsafe-integer JW identifiers to the
@@ -468,7 +513,12 @@ requirements:
     - All original upload records, object bytes and content metadata remain exactly unchanged throughout these attachment operations.
 - id: comment.batch-delete-limit
   category: validation
-  rule: Batch comment deletion accepts at most 50 unique comment IDs.
+  expectation:
+    kind: input_constraints
+    surface: rest
+    operation: batch_delete
+    inputs:
+      comment_ids: {type: array, min_items: 1, max_items: 50, unique_items: true}
   acceptance:
     given: Fifty-one owned active comments exist.
     when: Submit empty, oversized and normalized-duplicate batches, then fifty unique IDs to the real
@@ -503,8 +553,15 @@ requirements:
     - A suspension that commits first blocks all targets and leaves the audit log unchanged.
 - id: comment.focused-read-errors
   category: authorization
-  rule: A missing or row-security-hidden focused comment returns 404. A database-visible comment excluded
-    from the viewer-safe thread returns 403.
+  expectation:
+    kind: error_response
+    surface: rest
+    operation: focused_comment
+    status_by_condition:
+      missing: 404
+      hidden_by_row_security: 404
+      visible_row_outside_safe_thread: 403
+    return_thread: false
   acceptance:
     given: Focused IDs include a missing comment, another author's hidden row, an anonymous login-only
       row and an owner-visible deleted leaf.
@@ -526,8 +583,12 @@ requirements:
     - Malformed and cross-root cursors return 400 without a thread.
 - id: comment.mcp-pagination-parameters
   category: behavior
-  rule: The community_comment_list MCP tool accepts page and limit and returns the shared bounded root
-    previews and continuation cursors.
+  expectation:
+    kind: pagination_parameters
+    surface: mcp
+    operation: community_comment_list
+    inputs: [page, limit]
+    results: [bounded_root_previews, continuation_cursors]
   acceptance:
     given: A target has multiple roots and a root with thirteen replies.
     when: Call the installed MCP list tool with page/limit and continue its preview cursor.

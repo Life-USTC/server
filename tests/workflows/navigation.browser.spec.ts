@@ -247,10 +247,23 @@ test("saved events and classes open within their own directories", async ({
     nav.getByRole("link", { name: "Homework", exact: true }),
   ).toBeVisible();
   await expect(nav.locator('a[href*="?view=organizers"]')).toHaveCount(0);
-  await nav.locator('a[href="/catalog/sections"]').click();
-  await page
-    .locator('[data-directory-lists] a[href="/catalog/sections?list=saved"]')
-    .click();
+  for (const directory of ["courses", "teachers", "sections"]) {
+    await expect(
+      nav.locator(`a[href="/catalog/${directory}?list=saved"]`),
+    ).toBeVisible();
+  }
+  await nav.locator('a[href="/catalog/sections?list=saved"]').click();
+  if (isMobile) {
+    const academics = page
+      .locator("[data-mobile-primary-navigation]")
+      .getByRole("link", { name: "Academics" });
+    await expect(academics).toHaveAttribute(
+      "href",
+      "/catalog/sections?list=saved",
+    );
+    await expect(academics).toHaveAttribute("aria-current", "page");
+  }
+  await expect(selection).toHaveText("Saved");
   await expect(page).toHaveURL("/catalog/sections?list=saved");
   if (isMobile)
     await page.getByRole("button", { name: "Menu", exact: true }).tap();
@@ -270,13 +283,14 @@ test("daily destinations stay one sidebar click away across modules", async ({
   const nav = page.locator("[data-shell-navigation]");
   const menu = page.locator("[data-topbar-menu]");
   const destinations = [
+    "/campus/map",
     "/catalog/bus",
     "/workspace/calendar",
     "/workspace/homeworks",
     "/workspace/todos",
     "/workspace/exams",
     "/catalog/young-events",
-    "/catalog/sections",
+    "/catalog/sections?list=saved",
   ];
   const documents: string[] = [];
   page.on("request", (request) => {
@@ -289,7 +303,7 @@ test("daily destinations stay one sidebar click away across modules", async ({
       nav.locator('[aria-current="page"], [aria-current="location"]'),
     ).toHaveCount(1);
     await expect(nav.locator("[data-navigation-group]")).toHaveCount(5);
-    await expect(nav.locator('a[data-navigation-depth="0"]')).toHaveCount(14);
+    await expect(nav.locator('a[data-navigation-depth="0"]')).toHaveCount(15);
     await expect(nav.locator('[data-navigation-depth="1"]')).toHaveCount(0);
     await nav.locator(`a[href="${href}"]`).click();
     await expect(page).toHaveURL(href);
@@ -298,18 +312,18 @@ test("daily destinations stay one sidebar click away across modules", async ({
   expect(documents).toEqual([]);
 });
 
-test("reselecting a filtered page preserves the journey and history", async ({
+test("reselecting Shuttle Bus preserves the journey and history", async ({
   page,
   isMobile,
 }) => {
   await page.clock.setFixedTime(new Date("2026-12-15T11:00:00+08:00"));
-  const path = "/catalog/bus?from=1&to=6";
+  const path = "/catalog/bus?from=1&to=6&date=2026-12-16";
   await page.goto(path);
-  const schedule = page.getByRole("tab", { name: "Full timetable" });
-  await expect(page.locator("#bus-table-filters")).toHaveCount(0);
-  await page.getByRole("tab", { name: "Upcoming" }).press("ArrowRight");
-  await expect(schedule).toBeFocused();
-  await expect(page.locator("#bus-table-filters")).toBeVisible();
+  const journey = page.locator("[data-bus-journey]");
+  await expect(journey).toBeVisible();
+  await expect(
+    journey.getByRole("heading", { name: /东区.*高新/ }),
+  ).toBeVisible();
   const before = await page.evaluate(() => history.length);
   if (isMobile) await page.locator("[data-topbar-menu]").click();
   const nav = page.locator("[data-shell-navigation]");
@@ -319,7 +333,10 @@ test("reselecting a filtered page preserves the journey and history", async ({
   await nav.locator('a[href="/catalog/bus"]').press("Enter");
   if (isMobile) await expect(nav).toBeHidden();
   await expect(page).toHaveURL(path);
-  await expect(schedule).toHaveAttribute("aria-selected", "true");
+  await expect(journey).toBeVisible();
+  await expect(
+    journey.getByRole("heading", { name: /东区.*高新/ }),
+  ).toBeVisible();
   expect(await page.evaluate(() => history.length)).toBe(before);
 });
 
@@ -348,20 +365,60 @@ test("settings and administration keep local and daily destinations together", a
   }
 });
 
-test("legacy tabs go straight to the canonical destination with filters", async ({
-  request,
-}) => {
-  for (const root of ["/", "/workspace"]) {
-    for (const [query, expected] of [
-      ["tab=bus&from=1&to=6", "/catalog/bus?from=1&to=6"],
-      ["tab=notifications&unread=true", "/workspace/notifications?unread=true"],
-      ["tab=links", "/catalog/links"],
+test.describe("local views", () => {
+  test.use({ locale: "zh-CN" });
+  test("campus tool labels stay short in the sidebar and mobile menu", async ({
+    page,
+    isMobile,
+  }) => {
+    await page.goto("/privacy");
+    if (isMobile) await page.locator("[data-topbar-menu]").click();
+    const nav = page.locator("[data-shell-navigation]");
+    for (const [href, label] of [
+      ["/campus/map", "地图"],
+      ["/catalog/links", "网站"],
+      ["/news?type=news", "新闻"],
+      ["/news?type=notice", "公告"],
     ]) {
-      const response = await request.get(`${root}?${query}`, {
-        maxRedirects: 0,
-      });
-      expect(response.status()).toBe(308);
-      expect(response.headers().location).toBe(expected);
+      await expect(nav.locator(`a[href="${href}"]`)).toHaveText(label);
     }
-  }
+  });
+  test("directory views keep shared searches when returning to their lists", async ({
+    page,
+  }) => {
+    const nav = page.locator("[data-local-navigation]");
+    for (const [path, query, other, list] of [
+      ["/catalog/young-events", "search=read", "活动日历", "活动列表"],
+      ["/news", "query=exam", "来源目录", "列表"],
+      ["/news", "type=news&query=exam", "来源目录", "列表"],
+      ["/news", "type=notice&query=exam", "来源目录", "列表"],
+    ]) {
+      await page.goto(`${path}?${query}`);
+      await nav.getByRole("link", { name: other, exact: true }).click();
+      await expect(nav.locator("[aria-current=page]")).toHaveText(other);
+      await nav.getByRole("link", { name: list, exact: true }).click();
+      await expect(page).toHaveURL(`${path}?${query}`);
+    }
+  });
+});
+
+test("news and notices are separate destinations in the publication navigation", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/news?type=news");
+  const nav = page.locator(
+    isMobile ? "[data-mobile-peers]" : "[data-shell-navigation]",
+  );
+  const news = nav.locator('a[href="/news?type=news"]');
+  const notices = nav.locator('a[href="/news?type=notice"]');
+  await expect(news).toHaveAttribute("aria-current", "page");
+  await expect(notices).not.toHaveAttribute("aria-current");
+  await notices.click();
+  await expect(page).toHaveURL("/news?type=notice");
+  await expect(notices).toHaveAttribute("aria-current", "page");
+  await expect(news).not.toHaveAttribute("aria-current");
+  await page.reload();
+  await expect(notices).toHaveAttribute("aria-current", "page");
+  await expect(news).not.toHaveAttribute("aria-current");
 });

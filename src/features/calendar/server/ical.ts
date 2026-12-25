@@ -8,7 +8,7 @@ import {
   createHomeworkEvent,
   createTodoEvent,
   ICAL_SITE_URL,
-  loadLocationAssets,
+  loadGeoData,
 } from "@/features/calendar/server/ical-event-builders";
 import type { AppLocale } from "@/i18n/config";
 import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
@@ -70,8 +70,8 @@ async function addSectionEvents(
     )
   )
     return;
-  const [geoData, roomMaps] = await loadLocationAssets();
-  appendSectionEvents(calendar, sections, geoData, roomMaps, locale);
+  const geoData = await loadGeoData();
+  appendSectionEvents(calendar, sections, geoData, locale);
 }
 
 async function addPublicSectionEvents(

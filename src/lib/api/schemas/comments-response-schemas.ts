@@ -31,11 +31,6 @@ export const commentRepliesResponseSchema = z.object({
   viewer: viewerContextSchema,
 });
 
-export const commentUpdateResponseSchema = z.object({
-  success: z.boolean(),
-  comment: commentNodeSchema,
-});
-
 export const commentBatchDeleteResponseSchema = z.object({
   results: z.array(
     z.discriminatedUnion("success", [

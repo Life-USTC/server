@@ -4,8 +4,8 @@ import RecordMetadata from "#lib/components/RecordMetadata.svelte";
 import * as Item from "#lib/components/ui/item/index.js";
 import {
   type CatalogNamed,
-  catalogLocalizedNames,
   sectionSummary,
+  sectionTeacherPreview,
 } from "@/features/catalog/lib/catalog-list-display";
 
 let {
@@ -33,7 +33,7 @@ const summary = $derived(sectionSummary({ course, semester, code }, locale));
   </Item.Title>
   {#if teachers.length}
     <span class="text-sm text-muted-foreground group-hover/item:text-foreground wrap-anywhere">
-      {catalogLocalizedNames(teachers.slice(0, 3), locale)}{#if teachers.length > 3} <span class="whitespace-nowrap">+{teachers.length - 3}</span>{/if}
+      {sectionTeacherPreview(teachers, locale)}
     </span>
   {/if}
   <RecordMetadata code={summary === code ? undefined : code} values={[credits]} />

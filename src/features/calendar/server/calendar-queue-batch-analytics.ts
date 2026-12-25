@@ -8,26 +8,6 @@ export type CalendarQueueBatchOutcome =
   | "retry"
   | "success";
 
-/**
- * The numeric field order is part of the Analytics Engine contract. Keep this
- * list in sync with the doubles array in writeCalendarQueueBatchAnalytics.
- */
-export const CALENDAR_QUEUE_BATCH_ANALYTICS_DOUBLE_FIELDS = [
-  "durationMs",
-  "inputMessageCount",
-  "userMessageCount",
-  "sectionMessageCount",
-  "uniqueUserRebuildCount",
-  "noSubscriberMessageCount",
-  "noOpMessageCount",
-  "processedUserCount",
-  "ackedMessageCount",
-  "retriedMessageCount",
-  "invalidMessageCount",
-  "maxAgeMs",
-  "maxAttempts",
-] as const;
-
 export type CalendarQueueBatchAnalyticsInput = {
   ackedMessageCount: number;
   durationMs: number;

@@ -100,52 +100,23 @@ test("the search page opens the event and school organizer independently", async
   ).toBeVisible();
 });
 
-test("a partial room code continues to the mapped room list and a normalized code opens the map", async ({
+test("a partial room code opens campus map search and a normalized code opens the map", async ({
   page,
 }) => {
-  const reference = await page.request.get("/api/catalog/rooms/3A204/map");
-  await expect(reference).toBeOK();
-  const room = await reference.json();
   await page.goto("/search?q=3A20");
   const main = page.getByRole("main");
   const rooms = main.getByRole("group", { name: "Rooms" });
-  if (room.status !== "highlighted") {
-    await expect(main.getByRole("combobox")).toHaveAttribute(
-      "aria-busy",
-      "false",
-    );
-    await expect(rooms.getByRole("option", { name: /^3A204/ })).toHaveCount(0);
-    return;
-  }
   await expect(rooms.getByRole("option", { name: /^3A204/ })).toContainText(
-    room.building,
+    "第三教学楼 A、B 楼",
   );
   await rooms.getByRole("link", { name: "View all Rooms" }).click();
-  await expect(page).toHaveURL("/catalog/rooms?search=3A20");
-  const field = main.getByRole("searchbox", { name: "Room code or name" });
-  await expect(field).toHaveValue("3A20");
-  const link = main.getByRole("link", { name: /^3A204/ });
-  await expect(link).toHaveAttribute("href", "/catalog/rooms/3A204");
-  await expect(
-    main.getByRole("link", { name: "5201", exact: true }),
-  ).toHaveCount(0);
-  await field.fill(`${room.building} 204`);
-  await field.press("Enter");
-  await expect(page).toHaveURL(
-    (url) => url.searchParams.get("search") === `${room.building} 204`,
-  );
-  await page.reload();
-  await expect(link).toBeVisible();
-  await field.fill("Missing building 78999999");
-  await field.press("Enter");
-  await expect(main.getByText("No mapped rooms found")).toBeVisible();
-  await main.getByRole("link", { name: "Clear search" }).click();
-  await expect(page).toHaveURL("/catalog/rooms");
-  await expect(
-    main.getByRole("link", { name: "5201", exact: true }),
-  ).toBeVisible();
+  await expect(page).toHaveURL("/campus/map?q=3A20");
   await page.goto("/search?q=３ａ２０４");
   await rooms.getByRole("option", { name: /^3A204/ }).click();
-  await expect(page).toHaveURL("/catalog/rooms/3A204");
-  await expect(main.getByRole("heading", { name: "3A204" })).toBeVisible();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === "/campus/map" &&
+      url.searchParams.get("room") === "3A204",
+  );
+  await expect(page.locator("#mapview")).toBeVisible();
 });

@@ -30,29 +30,32 @@ let {
   emptyLabel,
   itemContent,
   annotation,
+  compact = false,
   showMissingTime = true,
 }: {
   items: Item[];
   locale: string;
-  emptyLabel: string;
+  emptyLabel?: string;
   itemContent?: Snippet<[Item]>;
   annotation?: Snippet<[Item]>;
+  compact?: boolean;
   showMissingTime?: boolean;
 } = $props();
 </script>
 
 {#if items.length}
-  <ol class="timeline" data-agenda-view="timeline">
+  <ol class="timeline" class:compact data-agenda-view="timeline">
     {#each items as item (item.key)}
       {@const [start, end] = item.meta.split(/\s*[–-]\s*/)}
+      {@const timed = Boolean(start) || showMissingTime}
       <li>
-        <svelte:element this={item.href ? "a" : "div"} id={item.id} class="row" href={item.href} style:--event-color={calendarColor(item.done ? "neutral" : item.tone)}>
-          <span class="when tabular-nums" aria-label={item.meta || undefined}>
-            {#if start || showMissingTime}
+        <svelte:element this={item.href ? "a" : "div"} id={item.id} class="row" class:untimed={!timed} href={item.href} style:--event-color={calendarColor(item.done ? "neutral" : item.tone)}>
+          {#if timed}
+            <span class="when tabular-nums" aria-label={item.meta || undefined}>
               <span>{start || (locale === "en-us" ? "Time TBD" : "时间待定")}</span>
-            {/if}
-            {#if end}<span class="record-meta">{end}</span>{/if}
-          </span>
+              {#if end}<span class="record-meta">{end}</span>{/if}
+            </span>
+          {/if}
           <div class="subject">
             {#if itemContent}
               {@render itemContent(item)}
@@ -76,19 +79,23 @@ let {
 {/if}
 
 <style>
-  .row { position: relative; display: grid; grid-template-columns: 4.4rem minmax(0,1fr); gap: 1rem; padding-block: .75rem; }
+  .timeline { --row-inset: .75rem; --marker: calc(var(--row-inset) + .625rem); --time-width: 4.4rem; }
+  .timeline.compact { --row-inset: .25rem; --time-width: 3.5rem; }
+  .compact .subject { gap: .125rem; }
+  .row { position: relative; display: grid; grid-template-columns: var(--time-width) minmax(0,1fr); gap: 1rem; padding-block: var(--row-inset); }
+  .untimed { --time-width: .25rem; grid-template-columns: minmax(0,1fr); padding-inline-start: 1rem; }
   .when, .subject { display: flex; flex-direction: column; align-items: flex-start; }
   .when { font-size: .8125rem; line-height: 1.25rem; font-weight: 500; }
   .subject { gap: .25rem; overflow-wrap: anywhere; }
   a.row:hover .record-title { text-decoration: underline; }
   .place { display: flex; gap: .25rem; }
   .place :global(svg) { flex: none; width: 1rem; height: .875rem; margin-top: .1875rem; }
-  .row::before, .row::after { content: ""; position: absolute; left: 4.4rem; }
+  .row::before, .row::after { content: ""; position: absolute; left: var(--time-width); }
   .row::before { top: 0; bottom: 0; border-left: 1px solid var(--border); }
-  li:first-child .row::before { top: 1.375rem; }
-  li:last-child .row::before { bottom: auto; height: 1.375rem; }
+  li:first-child .row::before { top: var(--marker); }
+  li:last-child .row::before { bottom: auto; height: var(--marker); }
   li:only-child .row::before { display: none; }
-  .row::after { top: 1.375rem; width: .4375rem; height: .4375rem; border-radius: 50%; background: var(--event-color); transform: translate(-40%,-50%); }
+  .row::after { top: var(--marker); width: .4375rem; height: .4375rem; border-radius: 50%; background: var(--event-color); transform: translate(-40%,-50%); }
 
   @container calendar (width < 14rem) {
     .row { grid-template-columns: minmax(0, 1fr); gap: .125rem; padding-inline-start: .85rem; }
