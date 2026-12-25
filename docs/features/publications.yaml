@@ -22,6 +22,14 @@ access:
     reads are anonymous REST/Web capabilities; ingestion remains a REST-only crawler exception and is
     not a Web, GraphQL, or MCP capability.
 requirements:
+- id: publications.applied-search
+  category: behavior
+  rule: News and teaching section searches avoid repeating an unchanged query as a chip while retaining clear actions and independent filters.
+  acceptance:
+    given: A reader has an applied phrase and an optional subscription keyword.
+    when: They edit the search field before submitting the form.
+    then:
+    - Distinguish the applied phrase from the draft and the keyword. Keep notice history reachable.
 - id: publications.navigation
   category: presentation
   rule: News and notices have separate navigation entries on desktop and mobile.

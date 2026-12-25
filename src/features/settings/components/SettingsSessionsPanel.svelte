@@ -28,8 +28,7 @@ type Session = NonNullable<
   Awaited<ReturnType<typeof authClient.listSessions>>["data"]
 >[number];
 type RevokeAction =
-  | { kind: "single"; session: Session }
-  | { kind: "others" | "all" };
+  { kind: "single"; session: Session } | { kind: "others" | "all" };
 
 export let copy: SettingsCopy;
 export let locale: AppLocale;

@@ -15,9 +15,7 @@ for (const locale of ["zh-cn", "en-us"]) {
     for (const [path, term] of [
       [
         "/",
-        locale === "zh-cn"
-          ? "中国科学技术大学"
-          : "University of Science and Technology of China",
+        locale === "zh-cn" ? "课表与校园服务" : "schedules and campus services",
       ],
       ["/catalog/courses", locale === "zh-cn" ? "课程查询" : "course catalog"],
       ["/usage/mcp", "MCP"],
@@ -30,6 +28,13 @@ for (const locale of ["zh-cn", "en-us"]) {
       const title = await page.title();
       expect(title).toContain(term);
       expect(title).toContain("Life@USTC");
+      expect(title).not.toMatch(
+        /中国科学技术大学|University of Science and Technology of China/i,
+      );
+      await expect(page.locator('meta[name="twitter:title"]')).toHaveAttribute(
+        "content",
+        title,
+      );
       await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
         "content",
         title,
@@ -43,6 +48,9 @@ for (const locale of ["zh-cn", "en-us"]) {
         page.locator('meta[name="twitter:description"]'),
       ).toHaveAttribute("content", description ?? "");
       if (path === "/") {
+        expect(description).toContain(
+          locale === "zh-cn" ? "非官方" : "unofficial",
+        );
         const json = await page
           .locator('head script[type="application/ld+json"]')
           .textContent();

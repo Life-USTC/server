@@ -2,11 +2,11 @@
   "metadata": {
     "title": "Life@USTC - Course and Schedule Management",
     "titleTemplate": "%s - Life@USTC",
-    "description": "USTC course and schedule management system",
+    "description": "Life@USTC is an unofficial course and schedule planner.",
     "publicPages": {
       "/": {
-        "title": "University of Science and Technology of China schedules and campus services - Life@USTC",
-        "description": "Browse USTC courses, instructors, shuttle times, notices and activities. Sign in to manage your timetable, assignments and exams."
+        "title": "Life@USTC - schedules and campus services",
+        "description": "Life@USTC is an unofficial campus information service. Browse USTC courses, instructors, shuttle times, notices and activities. Sign in to manage your timetable, assignments and exams."
       },
       "/catalog/courses": {
         "title": "USTC course catalog - Life@USTC",
@@ -210,6 +210,9 @@
     "viewAllResults": "View all search results",
     "examplesLabel": "Try these",
     "browsePublications": "Filter and follow on the news page",
+    "calendar": "My schedule",
+    "homework": "My homework",
+    "roomsMap": "Classroom map and schedules",
     "shuttleTimetable": "View shuttle times",
     "clearSearch": "Clear search",
     "examples": {
@@ -289,6 +292,8 @@
     "subscribedSections": "Saved sections",
     "semesterGroup": "Semester: {name}",
     "removing": "Removing...",
+    "setupBulk": "Save sections in bulk",
+    "setupHelp": "Save sections to see classes, homework and exams together. Enroll through the university system.",
     "browseSections": "Sections",
     "browseCourses": "Browse Courses",
     "subscriptionTitle": "Section #{id}",
@@ -470,6 +475,11 @@
     "downloadBadgeAlt": "Download Life@USTC on the App Store",
     "appIconAlt": "Life@USTC app icon",
     "publicWorkspace": {
+      "botNotice": {
+        "title": "Try Presto, our QQ bot",
+        "guide": "View guide",
+        "dismiss": "Dismiss QQ bot notice"
+      },
       "layout": {
         "label": "Homepage layout",
         "day": "My day",
@@ -482,8 +492,8 @@
         "half": "Half row",
         "up": "Move up",
         "down": "Move down",
-        "help": "Reorder cards here. Width only affects the desktop layout.",
-        "choose": "Choose a preset to change card order and desktop widths.",
+        "help": "Drag card titles or use the arrows to reorder. Width only affects desktop.",
+        "choose": "Drag card titles to reorder, or use the up and down buttons.",
         "columns": "Default layout",
         "week": "Next 7 days",
         "shortcuts": "Quick links",
@@ -1168,6 +1178,9 @@
     },
     "leaves": "Departs",
     "arrives": "Arrives",
+    "returnJourney": "Return trip",
+    "saveOrigin": "Save to Home on this device",
+    "removeOrigin": "Saved to Home · Remove campus",
     "saveJourney": "Set as default",
     "defaultJourney": "Default journey",
     "storageFailed": "Could not save these changes on this device.",
@@ -1443,6 +1456,12 @@
     "moreFilters": "More filters",
     "activeFilters": "Applied filters",
     "removeFilter": "Remove {value} filter",
+    "thisWeek": "This week",
+    "soonest": "Starting soon",
+    "closingSoon": "Signup closing soon",
+    "defaultOrder": "Default order",
+    "todoSignup": "Remind me to sign up",
+    "todoAttend": "Remind me to attend",
     "signupDeadline": "Signup deadline",
     "activitySummary": "Activity at a glance",
     "moreDetails": "More activity details",
@@ -1466,6 +1485,7 @@
   "publications": {
     "follow": "Follow keywords",
     "previewKeyword": "Past notices for “{keyword}”",
+    "addTodo": "Add to todos",
     "topicScope": "Alerts use this topic only.",
     "phraseScope": "Alerts also look for this phrase at the start of a notice.",
     "keyword": "Keyword · {keyword}",
@@ -2940,6 +2960,9 @@
     "deleteConfirmDescription": "Delete “{title}”? This action cannot be undone.",
     "cancel": "Cancel",
     "saving": "Saving...",
+    "duplicateSource": "A todo from this source already exists. Check before adding another.",
+    "verifySource": "Check the source and time before saving. This will not sign you up or submit any materials.",
+    "sourceTimes": "Times in the source",
     "createAction": "Create Todo",
     "saveChanges": "Save Changes",
     "createSuccess": "Todo created",

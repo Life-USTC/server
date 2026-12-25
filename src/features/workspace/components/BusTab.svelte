@@ -11,6 +11,7 @@ import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { busJourney } from "@/features/bus/lib/bus-client-selection";
 import { readBusJourney } from "@/features/bus/lib/bus-journey-url";
 import type { BusUserPreferenceSummary } from "@/features/bus/lib/bus-types";
+import { savedOrigins, saveOrigins } from "@/features/bus/lib/saved-origins";
 import PlaceThumbnail from "@/features/campus-map/PlaceThumbnail.svelte";
 import type { FeederRoute } from "@/features/campus-map/server/feeder-routes";
 import type { ShuttleThumbnails } from "@/features/campus-map/server/shuttle-thumbnails";
@@ -71,6 +72,16 @@ let {
 
 const destinationRow =
   "grid h-auto grid-cols-[minmax(0,1fr)_3.25rem_3.5rem_.875rem] items-center gap-1.5 tabular-nums [&>span:not(:first-child)]:text-end @max-[15rem]/bus:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_.875rem] @max-[15rem]/bus:[&>:first-child]:col-span-3 @max-[15rem]/bus:[&>span:not(:first-child)]:text-start @min-[736px]/bus:grid-cols-[minmax(0,1fr)_3.625rem_4rem_.875rem] @min-[736px]/bus:gap-2";
+let favoriteOrigins = $derived(savedOrigins(viewer));
+function toggleOrigin(id: number) {
+  if (viewer === undefined) return;
+  const next = favoriteOrigins.includes(id)
+    ? favoriteOrigins.filter((value) => value !== id)
+    : [...favoriteOrigins, id];
+  storageFailed = !saveOrigins(viewer, next);
+  if (!storageFailed) favoriteOrigins = next;
+}
+
 const recentKey = "life-ustc:recent-bus-route:v1";
 let recent = $state.raw<BusUserPreferenceSummary>();
 let storageFailed = $state(false);
@@ -454,6 +465,15 @@ function saveJourney(from: number, to: number) {
           </span>
           <ChevronDownIcon class="me-1 shrink-0 text-muted-foreground" />
         </Button>
+        {#if viewer !== undefined}
+          {@const pinned = favoriteOrigins.includes(origin.id)}
+          <Button variant="ghost" size="sm" data-bus-campus-save={origin.id}
+            class="mt-1 min-h-11 max-w-full whitespace-normal text-primary-text"
+            aria-pressed={pinned} onclick={() => toggleOrigin(origin.id)}>
+            <StarIcon class={pinned ? "fill-current" : ""} />
+            {pinned ? busCopy.removeOrigin : busCopy.saveOrigin}
+          </Button>
+        {/if}
         {#if destinations.length}
           <div class="{destinationRow} px-2 pb-1.5 pt-4 text-xs wrap-anywhere text-muted-foreground">
             <span>{busCopy.board.reachable}</span><span>{live ? busCopy.board.nextTrip : busCopy.board.firstTrip}</span><span>{busCopy.arrives}</span>
@@ -520,7 +540,14 @@ function saveJourney(from: number, to: number) {
               nextTrip={item.next} {live} includeDeparted={preferred?.showDepartedTrips ?? false}
               {busCopy} {thumbnails} {translated}
               onBack={() => open({ from: item.start.id })} onRoute={(id, trip) => openRoute(id, trip, item.campus.id)}>
-              {#snippet save()}{@render saveButton(item.start.id, item.campus.id)}{/snippet}
+              {#snippet save()}
+                <div class="flex min-w-0 flex-wrap items-center">
+                  {#if knownJourney(item.campus.id, item.start.id)}
+                    <Button variant="ghost" class="min-h-11 h-auto max-w-full whitespace-normal wrap-anywhere px-2 text-primary-text" onclick={() => open({ from: item.campus.id, to: item.start.id })}>{busCopy.returnJourney}</Button>
+                  {/if}
+                  {@render saveButton(item.start.id, item.campus.id)}
+                </div>
+              {/snippet}
             </BusJourneyDetails>
           {/each}
         {:else if destination}

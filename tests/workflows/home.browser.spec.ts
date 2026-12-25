@@ -82,7 +82,6 @@ test("today and the next seven days share one schedule across layout changes", a
             "/catalog/courses",
             "/catalog/teachers",
             "/catalog/links",
-            "/catalog/bus",
             "/usage/mobile",
           ]);
           return await landing
@@ -95,9 +94,9 @@ test("today and the next seven days share one schedule across layout changes", a
         }
       });
     expect(order).toEqual([
+      "bus",
       "schedule",
       "shortcuts",
-      "bus",
       "news",
       "activities",
       "weather",
@@ -128,7 +127,7 @@ test("today and the next seven days share one schedule across layout changes", a
         .evaluateAll((cards) =>
           cards.map((card) => card.getAttribute("data-home-panel")),
         ),
-    ).toEqual(order);
+    ).toEqual(["schedule", "bus", "shortcuts", ...order.slice(3)]);
     await expect(task).toHaveCount(0);
     await today.press("ArrowRight");
     await expect(week).toBeFocused();
@@ -307,4 +306,65 @@ test("a past deadline keeps its date until completion and a later week stays out
     for (const id of ids)
       await expect(await page.request.delete(`${path}/${id}`)).toBeOK();
   }
+});
+
+test("drag any card from the default layout, cancel and restore", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("region", { name: "My schedule" }),
+  ).toHaveAttribute("aria-busy", "false");
+  const edit = page.getByRole("button", { name: "Edit layout" });
+  await edit.click();
+  const rows = page.locator("[data-layout-row]");
+  await expect(rows.locator("[data-drag-handle]")).toHaveCount(6);
+  const handle = rows.first().locator("[data-drag-handle]");
+  const target = rows.nth(1).locator("[data-drag-handle]");
+  await handle.scrollIntoViewIfNeeded();
+  await handle.hover();
+  await page.mouse.down();
+  await target.hover();
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(rows.first()).toHaveAttribute("data-layout-row", "schedule");
+  if (isMobile) {
+    const session = await page.context().newCDPSession(page);
+    for (const [type, locator] of [
+      ["touchStart", handle],
+      ["touchMove", target],
+    ] as const) {
+      const box = await locator.boundingBox();
+      if (!box) throw new Error("Missing drag handle");
+      await session.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: [{ x: box.x + 12, y: box.y + 20 }],
+      });
+    }
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await session.detach();
+  } else {
+    await handle.dragTo(target);
+  }
+  await expect(rows.first()).toHaveAttribute("data-layout-row", "bus");
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.reload();
+  await expect(
+    page.getByRole("region", { name: "My schedule" }),
+  ).toHaveAttribute("aria-busy", "false");
+  await expect(page.locator("[data-home-panel]").first()).toHaveAttribute(
+    "data-home-panel",
+    "bus",
+  );
+  await edit.click();
+  await page.getByRole("button", { name: "Default layout" }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(page.locator("[data-home-panel]").first()).toHaveAttribute(
+    "data-home-panel",
+    "schedule",
+  );
 });

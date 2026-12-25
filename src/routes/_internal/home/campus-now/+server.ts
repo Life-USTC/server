@@ -1,3 +1,4 @@
+import { parseOrigins } from "@/features/bus/lib/saved-origins";
 import {
   type HomeCampusNow,
   loadHomeCampusNow,
@@ -42,6 +43,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
         copy: getAnonymousHomePageCopy(locale),
         locale,
         requestId: locals.requestId,
+        origins: parseOrigins(url.searchParams.get("origins")),
         section:
           url.searchParams.get("section") === "bus"
             ? "bus"

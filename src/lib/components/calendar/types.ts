@@ -1,10 +1,5 @@
 export type CalendarTone =
-  | "primary"
-  | "warning"
-  | "success"
-  | "info"
-  | "error"
-  | "neutral";
+  "primary" | "warning" | "success" | "info" | "error" | "neutral";
 
 export type CalendarGridEvent = {
   badge?: string;

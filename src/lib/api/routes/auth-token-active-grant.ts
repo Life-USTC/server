@@ -12,8 +12,7 @@ import { writeOAuthEventAnalytics } from "@/lib/metrics/analytics-engine";
 import { OAUTH_REFRESH_TOKEN_GRANT_TYPE } from "@/lib/oauth/constants";
 
 type RefreshGrantValidation =
-  | { grant: ActiveOAuthRefreshGrant | null }
-  | { response: Response };
+  { grant: ActiveOAuthRefreshGrant | null } | { response: Response };
 
 function oauthGrantError(
   error: "invalid_grant" | "server_error",

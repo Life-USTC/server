@@ -19,6 +19,9 @@ access:
   agent: Can read section information and manage personal section-related state through OAuth-authorized
     REST / MCP endpoints.
 requirements:
+- id: section.campus-journey
+  category: presentation
+  rule: The overview keeps full exam facts and stable fragments in the exam schedule. Mixed timeline rows link back to that schedule without repeating mode and rooms.
 - id: section.web-module-recovery
   category: presentation
   rule: Schedule renders exams and classes together. The introduction, homework and discussion modules load independently. Each

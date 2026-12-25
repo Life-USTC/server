@@ -9,8 +9,7 @@ export const USER_MUTATION_RATE_LIMIT_PERIOD_SECONDS = 60;
 export type UserMutationRateLimitTier = "batch" | "write";
 
 export type UserMutationRateLimitResult =
-  | { allowed: true }
-  | { allowed: false; reason: "limited" | "unavailable" };
+  { allowed: true } | { allowed: false; reason: "limited" | "unavailable" };
 
 function rateLimitKey(input: { action: string; host: string; userId: string }) {
   return JSON.stringify([

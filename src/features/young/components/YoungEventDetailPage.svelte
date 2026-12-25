@@ -21,6 +21,7 @@ import {
 } from "@/features/catalog-links/lib/catalog-links";
 import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-links";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
+import AddSourceTodo from "@/features/todos/AddSourceTodo.svelte";
 import type {
   YoungSourceFreshness,
   YoungWebEventDetail,
@@ -118,6 +119,26 @@ const capacityLabel = $derived(
 );
 const organizers = $derived(event.organizers ?? []);
 const sponsors = $derived(event.sponsors ?? []);
+const units = $derived.by(() => {
+  const byId = new Map<
+    string,
+    { sourceId: string; name: string | null; roles: string[] }
+  >();
+  function add(unit: { sourceId: string; name: string | null }, role: string) {
+    const row = byId.get(unit.sourceId) ?? { ...unit, roles: [] as string[] };
+    row.name ??= unit.name;
+    if (!row.roles.includes(role)) row.roles.push(role);
+    byId.set(unit.sourceId, row);
+  }
+  if (event.departmentId)
+    add(
+      { sourceId: event.departmentId, name: event.department },
+      youngCopy.organizingUnits,
+    );
+  for (const unit of sponsors) add(unit, youngCopy.sponsor);
+  for (const unit of organizers) add(unit, youngCopy.deliveryUnits);
+  return [...byId.values()];
+});
 const legacyOrganizer = $derived(youngLegacyOrganizerLabel(event));
 const signupHref = "https://young.ustc.edu.cn";
 const showTicketing = $derived(
@@ -162,30 +183,12 @@ const showTicketing = $derived(
           <Badge variant="outline">{badge}</Badge>
         {/each}
       </div>
-      <YoungEventTimeline {event} now={now()} copy={youngCopy} />
       <dl class="grid empty:hidden grid-cols-[fit-content(36%)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm leading-5 [&>dt]:text-muted-foreground [&>dd]:[overflow-wrap:anywhere] [&>dd]:tabular-nums" >
-        {#if event.department || event.departmentId}
-          <dt>{youngCopy.organizingUnits}</dt>
-          <dd>
-            {#if event.departmentId}
-              {@render organizationLinks([{ sourceId: event.departmentId, name: event.department }])}
-            {:else}{event.department}{/if}
-          </dd>
+        {#if event.startAt}
+          <dt>{youngCopy.eventTime}</dt><dd>{youngDateRange(event.startAt,event.endAt,youngCopy)}</dd>
         {/if}
-        {#if sponsors.length}
-          <dt>{youngCopy.sponsor}</dt>
-          <dd>{@render organizationLinks(sponsors)}</dd>
-        {/if}
-        {#if organizers.length}
-          <dt>{youngCopy.deliveryUnits}</dt>
-          <dd>{@render organizationLinks(organizers)}</dd>
-        {:else if legacyOrganizer && legacyOrganizer !== event.department}
-          <dt>{youngCopy.deliveryUnits}</dt>
-          <dd>
-            {#if event.organizerId}
-              <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={`/catalog/young-organizers/${encodeURIComponent(event.organizerId)}`}><ModelIcon model="organizer" />{legacyOrganizer}</a>
-            {:else}{legacyOrganizer}{/if}
-          </dd>
+        {#if !perSession && event.requiresSignup !== false && event.applyEndAt}
+          <dt>{youngCopy.signupDeadline}</dt><dd>{youngDateTime(event.applyEndAt)}</dd>
         {/if}
         {#if locations.length}
           <dt>{youngCopy.location}</dt>
@@ -207,6 +210,8 @@ const showTicketing = $derived(
               </div>
             {/each}
           </dd>
+        {:else if event.description && !perSession && !event.isOnline}
+          <dt>{youngCopy.location}</dt><dd><a class="text-primary-text underline" href="#event-description">{youngCopy.sectionDescription} ↓</a></dd>
         {/if}
         {#if !perSession && event.requiresSignup === false}
           <dt>{youngCopy.signupRequirement}</dt><dd>{youngCopy.signupNotRequired}</dd>
@@ -233,6 +238,14 @@ const showTicketing = $derived(
         >
           {status.canRegister ? youngCopy.signupCta : youngCopy.viewOfficial}
         </Button>
+        {#if !series && !event.sourceMissing}
+          {#if status.canRegister && event.applyEndAt && Date.parse(event.applyEndAt)>now()}
+            <span id="signup"><AddSourceTodo label={youngCopy.todoSignup} title={youngCopy.todoSignup+" · "+event.name} at={event.applyEndAt} anchor="#signup" /></span>
+          {/if}
+          {#if event.startAt && Date.parse(event.startAt)>now()}
+            <span id="attend"><AddSourceTodo label={youngCopy.todoAttend} title={youngCopy.todoAttend+" · "+event.name} at={event.startAt} anchor="#attend" /></span>
+          {/if}
+        {/if}
         {#if showTicketing}
           <Button
             href={catalogLinkVisitHref(UNION_TICKETING_LINK.slug)}
@@ -245,6 +258,23 @@ const showTicketing = $derived(
         {/if}
       </div>
       <YoungReminderSettings id={event.youngId} copy={youngCopy.workspace} />
+      <YoungEventTimeline {event} now={now()} copy={youngCopy} />
+      <dl class="grid empty:hidden grid-cols-[fit-content(40%)_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm wrap-anywhere [&>dt]:text-muted-foreground">
+        {#if event.department && !event.departmentId}
+          <dt>{youngCopy.organizingUnits}</dt><dd>{event.department}</dd>
+        {/if}
+        {#each units as unit (unit.sourceId)}
+          <dt>{unit.roles.join(" · ")}</dt><dd>{@render organizationLinks([unit])}</dd>
+        {/each}
+        {#if !organizers.length && legacyOrganizer && legacyOrganizer !== event.department}
+          <dt>{youngCopy.deliveryUnits}</dt>
+          <dd>
+            {#if event.organizerId}
+              <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={`/catalog/young-organizers/${encodeURIComponent(event.organizerId)}`}><ModelIcon model="organizer" />{legacyOrganizer}</a>
+            {:else}{legacyOrganizer}{/if}
+          </dd>
+        {/if}
+      </dl>
 
     </div>
   </div>
@@ -297,7 +327,7 @@ const showTicketing = $derived(
     {#if event.description}
       <Panel>
         {#snippet header()}
-          <h2 class="section-heading">
+          <h2 id="event-description" tabindex="-1" class="section-heading scroll-mt-20">
             {youngCopy.sectionDescription}
           </h2>
         {/snippet}

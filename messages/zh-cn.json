@@ -2,11 +2,11 @@
   "metadata": {
     "title": "Life@USTC - 课程与日程管理",
     "titleTemplate": "%s - Life@USTC",
-    "description": "中国科学技术大学课程与日程管理系统",
+    "description": "Life@USTC 是非官方的课程与日程管理工具。",
     "publicPages": {
       "/": {
-        "title": "中国科学技术大学课表与校园服务 - Life@USTC",
-        "description": "在 Life@USTC 查询中国科大的课程、任课教师和校车时刻表，浏览校园通知与第二课堂活动。登录后可管理个人课表、作业和考试。"
+        "title": "Life@USTC - 课表与校园服务",
+        "description": "Life@USTC 提供非官方校园信息服务。查询中国科大的课程、任课教师和校车时刻表，浏览校园通知与第二课堂活动。登录后可管理个人课表、作业和考试。"
       },
       "/catalog/courses": {
         "title": "中国科大课程查询 - Life@USTC",
@@ -210,6 +210,9 @@
     "viewAllResults": "查看全部搜索结果",
     "examplesLabel": "试试这些",
     "browsePublications": "在新闻页筛选和订阅",
+    "calendar": "我的课表",
+    "homework": "我的作业",
+    "roomsMap": "教室地图与课表",
     "shuttleTimetable": "查看校车时刻表",
     "clearSearch": "清空搜索",
     "examples": {
@@ -289,6 +292,8 @@
     "subscribedSections": "收藏的班级",
     "semesterGroup": "学期：{name}",
     "removing": "移除中...",
+    "setupBulk": "批量收藏班级",
+    "setupHelp": "收藏班级后，课程、作业和考试会汇总到日程。正式选课请前往教务系统。",
     "browseSections": "班级",
     "browseCourses": "浏览课程",
     "subscriptionTitle": "班级 #{id}",
@@ -470,6 +475,11 @@
     "downloadBadgeAlt": "在 App Store 下载 Life@USTC",
     "appIconAlt": "Life@USTC 应用图标",
     "publicWorkspace": {
+      "botNotice": {
+        "title": "试试 QQ 机器人 Presto",
+        "guide": "查看用法",
+        "dismiss": "关闭 QQ 机器人提示"
+      },
       "layout": {
         "label": "首页布局",
         "day": "日程优先",
@@ -482,8 +492,8 @@
         "half": "并排",
         "up": "上移",
         "down": "下移",
-        "help": "调整卡片顺序。宽度设置仅在桌面端生效。",
-        "choose": "选择其他布局后，可调整卡片顺序和桌面端宽度。",
+        "help": "拖动卡片标题或使用上下箭头排序。宽度设置仅在桌面端生效。",
+        "choose": "拖动卡片标题调整顺序，也可使用上下箭头。",
         "columns": "默认布局",
         "week": "未来七天",
         "shortcuts": "常用功能",
@@ -1168,6 +1178,9 @@
     },
     "leaves": "发车",
     "arrives": "到达",
+    "returnJourney": "查返程",
+    "saveOrigin": "收藏到本机首页",
+    "removeOrigin": "已收藏此校区 · 取消收藏",
     "saveJourney": "设为默认",
     "defaultJourney": "默认路线",
     "storageFailed": "本次更改未能保存在设备上。",
@@ -2538,6 +2551,9 @@
     "deleteConfirmDescription": "确定删除“{title}”吗？此操作无法撤销。",
     "cancel": "取消",
     "saving": "保存中...",
+    "duplicateSource": "已存在来自同一来源的待办，请核对后再创建。",
+    "verifySource": "核对原文和时间后再保存。待办不会代办报名或提交材料。",
+    "sourceTimes": "原文中的时间",
     "createAction": "创建待办",
     "saveChanges": "保存修改",
     "createSuccess": "待办已创建",
@@ -3270,6 +3286,12 @@
     "moreFilters": "更多筛选",
     "activeFilters": "已选条件",
     "removeFilter": "移除{value}筛选",
+    "thisWeek": "本周",
+    "soonest": "最近开始",
+    "closingSoon": "即将截止报名",
+    "defaultOrder": "默认排序",
+    "todoSignup": "提醒报名",
+    "todoAttend": "提醒参加",
     "signupDeadline": "报名截止",
     "activitySummary": "活动概览",
     "moreDetails": "更多活动资料",
@@ -3293,6 +3315,7 @@
   "publications": {
     "follow": "订阅关键词",
     "previewKeyword": "查看「{keyword}」的往期通知",
+    "addTodo": "加入待办",
     "topicScope": "订阅只按这个主题匹配。",
     "phraseScope": "订阅时也会在正文开头查找这个短语。",
     "keyword": "关键词 · {keyword}",

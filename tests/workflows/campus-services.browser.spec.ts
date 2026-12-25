@@ -960,3 +960,74 @@ test.describe("shuttle preferences", () => {
     await expect(alert).toHaveCount(0);
   });
 });
+
+test("Home shows saved departure campuses independently of the default journey", async ({
+  page,
+}) => {
+  const routeKey = "life-ustc:recent-bus-route:v1";
+  await page.goto("/catalog/bus?from=2");
+  await page.evaluate(
+    (key) =>
+      localStorage.setItem(
+        key,
+        JSON.stringify({ startCampusId: 1, endCampusId: 2 }),
+      ),
+    routeKey,
+  );
+  const toggle = page.locator("[data-bus-campus-save]");
+  for (const id of [2, 1]) {
+    await page.goto(`/catalog/bus?from=${id}`);
+    await expect(toggle).toHaveAttribute("data-bus-campus-save", String(id));
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  }
+  const reads: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/_internal/home/campus-now?section=bus"))
+      reads.push(request.url());
+  });
+  await page.goto("/");
+  const origins = page.locator("[data-home-origin]");
+  await expect(origins).toHaveCount(2);
+  expect(reads).toHaveLength(1);
+  await expect(origins.first()).toHaveAttribute("data-home-origin", "2");
+  await expect(origins.last()).toHaveAttribute("data-home-origin", "1");
+  for (const id of [2, 1]) {
+    const origin = page.locator(`[data-home-origin="${id}"]`);
+    await origin.locator(`a[href="/catalog/bus?from=${id}"]`).click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await page.goto("/");
+  }
+  await expect(origins).toHaveCount(1);
+  await expect(origins.first()).toHaveAttribute("data-home-origin", "1");
+  await expect
+    .poll(() => page.evaluate((key) => localStorage.getItem(key), routeKey))
+    .toBe(JSON.stringify({ startCampusId: 1, endCampusId: 2 }));
+});
+
+test("saved departure campuses stay with the current browser profile and viewer", async ({
+  page,
+}) => {
+  const toggle = page.locator("[data-bus-campus-save]");
+  await page.goto("/catalog/bus?from=2");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
+    }),
+  ).toBeOK();
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await page.goto("/catalog/bus?from=6");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/");
+  const origins = page.locator("[data-home-origin]");
+  await expect(origins).toHaveAttribute("data-home-origin", "6");
+  await page.context().clearCookies();
+  await page.reload();
+  await expect(origins).toHaveAttribute("data-home-origin", "2");
+});

@@ -19,10 +19,7 @@ import { GRAPHQL_LIMITS } from "./constants";
 import { graphqlSchema } from "./schema";
 
 export type GraphqlOperationType =
-  | "mutation"
-  | "query"
-  | "subscription"
-  | "unknown";
+  "mutation" | "query" | "subscription" | "unknown";
 
 export type GraphqlOperationAnalysis = {
   estimatedCost: number;

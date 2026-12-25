@@ -1,9 +1,10 @@
 <script lang="ts">
+import BotIcon from "@lucide/svelte/icons/bot";
 import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
 import LayoutGrid from "@lucide/svelte/icons/layout-grid";
 import LinkIcon from "@lucide/svelte/icons/link";
-import SearchIcon from "@lucide/svelte/icons/search";
 import StarIcon from "@lucide/svelte/icons/star";
+import XIcon from "@lucide/svelte/icons/x";
 import type { Snippet } from "svelte";
 import { onMount } from "svelte";
 import { latestRead } from "#lib/browser/latest-read.svelte.js";
@@ -15,6 +16,7 @@ import * as Item from "#lib/components/ui/item/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { type ModelIconName, modelIcons } from "#lib/model-icons.js";
 import { getShellViewer } from "#lib/shell/shell-viewer.js";
+import { savedOrigins } from "@/features/bus/lib/saved-origins";
 import HomeCampusNow from "@/features/workspace/components/HomeCampusNow.svelte";
 import { HOME_COMPACT_ITEM_COUNT } from "@/features/workspace/lib/anonymous-home-layout";
 import { homeCard } from "@/features/workspace/lib/home-card.svelte";
@@ -96,7 +98,13 @@ const pub = $derived(home.publicWorkspace);
 const currentLocale = () => locale;
 const boards = {
   weather: homeCard("weather", currentLocale),
-  bus: homeCard("bus", currentLocale),
+  bus: homeCard("bus", currentLocale, undefined, () =>
+    $shellViewer.status === "loading"
+      ? null
+      : savedOrigins(
+          $shellViewer.status === "ready" ? (ownerId ?? null) : undefined,
+        ).join(","),
+  ),
 };
 const noticeList = homeCard(
   "notices",
@@ -110,6 +118,14 @@ const activityList = homeCard(
 );
 const notices = $derived(noticeList.items);
 const activities = $derived(activityList.items);
+
+const botNoticeKey = "life-ustc-home-bot-dismissed";
+let showBotNotice = $state(false);
+
+function dismissBotNotice() {
+  showBotNotice = false;
+  setLocalStorageItem(botNoticeKey, "1");
+}
 
 const preferenceKey = "life-ustc-home-layout";
 let custom = $state.raw<HomeTile[] | null>(null);
@@ -125,6 +141,7 @@ const panelNames = $derived({
 });
 
 onMount(() => {
+  showBotNotice = getLocalStorageItem(botNoticeKey) !== "1";
   custom = readHomeLayout(getLocalStorageItem(preferenceKey));
 });
 
@@ -169,11 +186,8 @@ function applyLayout(next: HomeTile[] | null) {
   <header class="flex min-w-0 flex-wrap items-center justify-between gap-2">
     <h1 class="page-heading text-pretty">{pub.title}</h1>
     <div class="flex flex-wrap items-center gap-2">
-      <Button icon={SearchIcon} href="/catalog/sections" variant="outline" size="sm" class="min-h-11 md:min-h-8">
-        {pub.cards.sections.title}
-      </Button>
       <Button
-        variant={editing ? "secondary" : "outline"}
+        variant={editing ? "secondary" : "ghost"}
         size="sm"
         class="min-h-11 min-w-11 md:min-h-8"
         aria-expanded={editing}
@@ -192,6 +206,18 @@ function applyLayout(next: HomeTile[] | null) {
     </div>
   </header>
 
+  {#if showBotNotice}
+    <div class="flex min-w-0 items-center rounded-lg bg-accent text-accent-foreground">
+      <a class="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-2 text-sm wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring" href="/usage/bot">
+        <BotIcon class="size-5 shrink-0 text-primary-text" aria-hidden="true" />
+        <span>{pub.botNotice.title} <span class="font-medium text-primary-text underline underline-offset-4">{pub.botNotice.guide}</span></span>
+      </a>
+      <Button variant="ghost" class="size-11 shrink-0" aria-label={pub.botNotice.dismiss} onclick={dismissBotNotice}>
+        <XIcon class="size-4" aria-hidden="true" />
+      </Button>
+    </div>
+  {/if}
+
   {#if ownerId}
     <nav aria-label={shellCopy().shell.directory.shortcuts} class="grid grid-cols-3 gap-2 sm:gap-4" data-home-shortcuts>
       {#each personalLinks as link (link.href)}
@@ -201,9 +227,6 @@ function applyLayout(next: HomeTile[] | null) {
         </a>
       {/each}
     </nav>
-  {/if}
-  {#if editing}
-    <HomeLayoutEditor {custom} {panelNames} labels={pub.layout} {applyLayout} />
   {/if}
   {#snippet pending(panel: "schedule" | "shortcuts")}
     <HomeSection title={panelNames[panel]} icon={panel === "schedule" ? CalendarClockIcon : LinkIcon} busy>
@@ -308,12 +331,19 @@ function applyLayout(next: HomeTile[] | null) {
       {/if}
     </div>
   {/snippet}
-  {#if !custom}
+  {#if editing}
+    <HomeLayoutEditor {custom} {panelNames} labels={pub.layout} {applyLayout} {boardCard} signedIn={!!viewer} />
+  {:else if !custom}
     <div class="grid min-w-0 items-start gap-4 lg:grid-cols-2">
       <div class="grid min-w-0 gap-4">
-        {@render boardCard("schedule")}
+        {#if viewer}
+          {@render boardCard("schedule")}
+          {@render boardCard("bus")}
+        {:else}
+          {@render boardCard("bus")}
+          {@render boardCard("schedule")}
+        {/if}
         {@render boardCard("shortcuts")}
-        {@render boardCard("bus")}
       </div>
       <div class="grid min-w-0 gap-4">
         {@render boardCard("news")}

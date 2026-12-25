@@ -15,7 +15,7 @@ let {
   sectionCopy,
 }: {
   exams: ExamDisplayRow[];
-  roomLinks: Snippet<[ExamDisplayRow["rooms"]]>;
+  roomLinks: Snippet<[ExamDisplayRow["rooms"], ExamDisplayRow["date"]]>;
   empty: Snippet;
   sectionCopy: WorkspaceTabCopy<"exams">["sectionDetail"];
 } = $props();
@@ -50,7 +50,7 @@ let {
           </div>
           <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
             <span class="sr-only">{sectionCopy.room}</span>
-            {@render roomLinks(exam.rooms)}
+            {@render roomLinks(exam.rooms, exam.date)}
             {#if exam.mode}<span class="text-muted-foreground">{exam.mode}</span>{/if}
             {#if exam.status}<span class="ml-auto text-xs text-muted-foreground">{exam.status}</span>{/if}
           </div>

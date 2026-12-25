@@ -13,9 +13,7 @@ export const CATALOG_TEXT_FILTER_MAX_LENGTH = 128;
 export const SECTION_SCHEDULE_MAX_LIMIT = 200;
 
 export type CatalogListPath =
-  | "/catalog/courses"
-  | "/catalog/sections"
-  | "/catalog/teachers";
+  "/catalog/courses" | "/catalog/sections" | "/catalog/teachers";
 
 const COURSE_ID_KEYS = [
   "categoryId",

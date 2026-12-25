@@ -26,8 +26,8 @@ a separate Wrangler inspector port to each preview, so both can start at once.
 Two runs in one worktree can still overwrite each other’s build, local bindings
 and Playwright traces.
 
-[CI](../.github/workflows/ci.yml) groups native Playwright shards while the
-static job builds the shared preview. It counts the cases in each project and
+[CI](../.github/workflows/ci.yml) groups native Playwright shards and builds the
+shared preview in one job, in parallel with static checks. It counts the cases in each project and
 file. Each shard uses that test-list entry so Playwright only loads the file
 it needs. For example, list the second desktop case in the directory workflow
 using the same arguments as the job log.
@@ -44,8 +44,9 @@ two waves of eight jobs.
 
 Every job installs Chromium once and shares its dependencies, PostgreSQL
 service and preview across its shards. After restoring the preview, the job
-regenerates SvelteKit's TypeScript configuration for its checkout. If the
-preview download fails, the job builds it locally. Playwright and Wrangler
+regenerates SvelteKit's TypeScript configuration for its checkout. The matrix waits for
+a successful preview upload. A missing archive fails the affected job
+without triggering a second build. Playwright and Wrangler
 start fresh for every case. They reuse compiled Node modules from the runner’s
 temporary directory for that job only.
 

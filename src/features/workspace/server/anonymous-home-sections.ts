@@ -1,5 +1,5 @@
 import { busJourneyHref } from "@/features/bus/lib/bus-journey-url";
-import { getNextDeparturesFromHubCampus } from "@/features/bus/server/bus-service";
+import { getHomeDepartures } from "@/features/bus/server/bus-service";
 import { listPublicationHeadlines } from "@/features/publications/server/publication-public-read-service";
 import { nextWeatherHours } from "@/features/weather/server/forecast-window";
 import { readWeatherCache } from "@/features/weather/server/weather-cache";
@@ -93,6 +93,7 @@ export type HomeBusDeparture = {
 };
 
 export type HomeBusBoard = {
+  originId: number;
   departures: HomeBusDeparture[];
   emptyNote: string;
   originNote: string;
@@ -120,7 +121,7 @@ export type AnonymousHomeInformation = {
 
 /** Clock-driven half of the home page, read by the client on every visit. */
 export type HomeCampusNow = {
-  bus: HomeBusBoard | null;
+  bus: (HomeBusBoard & { additional: HomeBusBoard[] }) | null;
   weather: HomeWeatherTile[] | null;
 };
 
@@ -238,65 +239,71 @@ async function readWeather(
 async function readBus(
   locale: AppLocale,
   copy: ReturnType<typeof getAnonymousHomePageCopy>,
-): Promise<HomeBusBoard | null> {
+  origins: number[],
+): Promise<HomeCampusNow["bus"]> {
   const atTime = shanghaiDayjs().toISOString();
-  const board = await getNextDeparturesFromHubCampus({
+  const boards = await getHomeDepartures({
+    origins,
     atTime,
     limit: BUS_DEPARTURE_LIMIT,
     locale,
   });
-  if (!board) return null;
+  if (!boards) return null;
 
   const campusNow = copy.homepage.information.campusNow;
-  const originCampus = board.originCampus.namePrimary;
-  return {
-    departures: board.departures.flatMap((departure) => {
-      const destination = departure.destinationCampus?.namePrimary;
-      if (
-        !departure.destinationCampus ||
-        !destination ||
-        !departure.departureTime
-      )
-        return [];
-      const minutes = departure.minutesUntilDeparture;
-      const hours = minutes == null ? 0 : Math.floor(minutes / 60);
-      const remainder = minutes == null ? 0 : minutes % 60;
-      return [
-        {
-          href: busJourneyHref(
-            board.originCampus.id,
-            departure.destinationCampus.id,
-          ),
-          departureTime: departure.departureTime,
-          destination,
-          // One trip can be the soonest departure for several campuses it
-          // calls at, so the trip id alone is not unique across the board.
-          key: `${departure.tripId}-${departure.destinationCampus?.id}`,
-          relativeLabel:
-            minutes == null
-              ? ""
-              : minutes <= 0
-                ? campusNow.busDepartingNow
-                : hours > 0
-                  ? formatMessage(
-                      remainder
-                        ? campusNow.busHoursMinutes
-                        : campusNow.busHours,
-                      { hours, minutes: remainder },
-                    )
-                  : formatMessage(campusNow.busMinutes, { minutes }),
-        },
-      ];
-    }),
-    emptyNote: formatMessage(campusNow.busEmpty, { campus: originCampus }),
-    originNote: formatMessage(campusNow.busServiceDay, {
-      date: formatCampusDateTime(atTime, "", locale, {
-        dateStyle: "short",
-        timeStyle: undefined,
+  const [first, ...additional] = boards.map((board) => {
+    const originCampus = board.originCampus.namePrimary;
+    return {
+      originId: board.originCampus.id,
+      departures: board.departures.flatMap((departure) => {
+        const destination = departure.destinationCampus?.namePrimary;
+        if (
+          !departure.destinationCampus ||
+          !destination ||
+          !departure.departureTime
+        )
+          return [];
+        const minutes = departure.minutesUntilDeparture;
+        const hours = minutes == null ? 0 : Math.floor(minutes / 60);
+        const remainder = minutes == null ? 0 : minutes % 60;
+        return [
+          {
+            href: busJourneyHref(
+              board.originCampus.id,
+              departure.destinationCampus.id,
+            ),
+            departureTime: departure.departureTime,
+            destination,
+            // One trip can be the soonest departure for several campuses it
+            // calls at, so the trip id alone is not unique across the board.
+            key: `${departure.tripId}-${departure.destinationCampus?.id}`,
+            relativeLabel:
+              minutes == null
+                ? ""
+                : minutes <= 0
+                  ? campusNow.busDepartingNow
+                  : hours > 0
+                    ? formatMessage(
+                        remainder
+                          ? campusNow.busHoursMinutes
+                          : campusNow.busHours,
+                        { hours, minutes: remainder },
+                      )
+                    : formatMessage(campusNow.busMinutes, { minutes }),
+          },
+        ];
       }),
-      campus: originCampus,
-    }),
-  };
+      emptyNote: formatMessage(campusNow.busEmpty, { campus: originCampus }),
+      originNote: formatMessage(campusNow.busServiceDay, {
+        date: formatCampusDateTime(atTime, "", locale, {
+          dateStyle: "short",
+          timeStyle: undefined,
+        }),
+        campus: originCampus,
+      }),
+    };
+  });
+  return { ...first, additional };
 }
 
 async function readNotices(locale: AppLocale): Promise<HomeListItem[]> {
@@ -349,6 +356,7 @@ export async function loadHomeCampusNow(input: {
   locale: AppLocale;
   requestId: string | undefined;
   section?: "bus" | "weather";
+  origins?: number[];
 }): Promise<HomeCampusNow> {
   const { copy, locale, requestId } = input;
   const [weather, bus] = await Promise.all([
@@ -357,7 +365,9 @@ export async function loadHomeCampusNow(input: {
       : readSection("weather", requestId, () => readWeather(locale, copy)),
     input.section === "weather"
       ? null
-      : readSection("bus", requestId, () => readBus(locale, copy)),
+      : readSection("bus", requestId, () =>
+          readBus(locale, copy, input.origins ?? []),
+        ),
   ]);
 
   return { bus, weather };

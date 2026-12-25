@@ -16,8 +16,12 @@ import {
   examDisplayRow,
 } from "@/features/workspace/lib/exam-display";
 import { flattenExamRows } from "@/features/workspace/lib/exam-rows";
-import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-types";
+import type {
+  SignedWorkspaceData,
+  WorkspaceSubscribedSection,
+} from "@/features/workspace/lib/workspace-controller-types";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
+import { savedSectionsPath } from "@/lib/navigation/directory";
 import { tableFilterValues } from "@/lib/table-filters";
 import {
   withoutWorkspaceFilter,
@@ -47,7 +51,7 @@ const {
 } = $derived(copy);
 const examRows = $derived(
   signedData.subscriptions
-    ? flattenExamRows(
+    ? flattenExamRows<WorkspaceSubscribedSection>(
         signedData.subscriptions,
         signedData.referenceNow,
         workspaceCopy.notAvailable,
@@ -111,13 +115,13 @@ const exams = $derived(
 );
 </script>
 
-{#snippet roomLinks(value: ExamDisplayRow["rooms"])}
+{#snippet roomLinks(value: ExamDisplayRow["rooms"], date: ExamDisplayRow["date"])}
   {#if value}
     <span class="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 align-middle">
       {#each splitRoomLabels(value) as room (room)}
         {@const code = roomCodeFromLocation(room)}
         {#if code}
-          <PlaceLink target={roomDestination(code)} label={room} />
+          <PlaceLink target={roomDestination(code, date)} label={room} />
         {:else}
           <span>{room}</span>
         {/if}
@@ -153,10 +157,10 @@ const exams = $derived(
   {#if !hasWorkspaceSubscriptions(signedData)}
     <WorkspaceNoSubscriptionsState
       title={workspaceCopy.nav.exams.noSubscriptionsTitle}
-      description={workspaceCopy.nav.exams.noSubscriptionsDescription}
+      description={copy.setup.help}
       actions={[
-        { href: "/catalog/sections", label: subscriptionsCopy.browseSections },
-        { href: "/catalog/courses", label: subscriptionsCopy.browseCourses, variant: "outline" },
+        { href: savedSectionsPath+"#bulk-exams", label: copy.setup.bulk },
+        { href: "/catalog/sections", label: copy.setup.sections, variant: "outline" },
       ]}
     />
   {:else}

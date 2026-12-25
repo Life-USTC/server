@@ -20,6 +20,15 @@ access:
   agent: Can read overview results with the same semantics as the authenticated workspace; REST and MCP
     should return consistent overview information.
 requirements:
+- id: overview.bot-notice
+  category: presentation
+  rule: The homepage introduces the QQ bot with a short localized link to /usage/bot and a separate dismiss button.
+  acceptance:
+    given: A visitor opens the homepage with browser storage available.
+    when: They follow the link, return home and dismiss the notice.
+    then:
+    - The link opens the public Bot guide without requiring sign-in.
+    - The notice stays hidden on subsequent visits in that browser.
 - id: overview.legacy-tab-links
   category: behavior
   rule: Home and workspace tab bookmarks resolve to the same canonical module routes and preserve unrelated query parameters.
@@ -68,7 +77,7 @@ requirements:
     kind: home_layout
     presets: [day, campus_updates, campus_services]
     default_columns:
-      left: [schedule, shortcuts, shuttle_departures]
+      left: [shuttle_departures, schedule, shortcuts]
       right: [notices, activities, weather]
     desktop_widths: [half, full]
     half_width_placement: shorter_column
@@ -77,20 +86,20 @@ requirements:
     reorderable: true
     keyboard_order: card_order
     persistence: browser
-    preserve_positions_during_sign_in: true
+    preserve_positions_during_sign_in: false
     guest_sign_in_links: [sections, courses, teachers]
-    guest_shortcuts: [websites, bus_times, mobile_app]
-    heading_search: sections
+    guest_shortcuts: [websites, mobile_app]
     sidebar: complete_directory
   acceptance:
     given: An anonymous visitor opens the homepage at desktop and mobile widths.
     when: The visitor reads the campus information, the campus services and the sidebar directory, switches layouts and reloads.
     then:
-    - The home content ends after the cards, and the search still opens the teaching-section catalog.
+    - Guests see departures first and one teaching-section directory entry. Signed-in visitors see their schedule before departures.
     - The chosen preset controls panel order and survives reload. Guests and signed-in visitors can restore the default columns.
     - Sign-in retains keyboard focus on public notices. A failed personal download leaves the public cards and website directory available. Retry only reloads the private panels.
     - At 320 CSS pixels with 200% text, headings, links, campus information and layout controls
       stay inside their own cards and controls for guests and signed-in visitors.
+    - Edit mode supports dragging any of the six card headers from the default layout or a preset. Dropping outside a card or cancelling leaves the order unchanged.
     - Moving a card keeps keyboard focus on its move control, switching direction at either end.
     - Resolving the viewer and rearranging panels preserve each public board read for the current visit.
     - Pin controls are separate from website links. A failed pin keeps its previous state and the open schedule tab.

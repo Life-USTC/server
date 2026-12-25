@@ -33,6 +33,7 @@ import { createYoungEventClock } from "../lib/young-event-clock.svelte";
 import {
   groupYoungEventsByStartDate,
   youngDateRange,
+  youngDateTime,
   youngEventCapacity,
   youngLegacyOrganizerLabel,
   youngListDayLabel,
@@ -120,19 +121,42 @@ const youngCopy = $derived(copy.youngEvents);
 // The server filters before pagination. Drop a row if its phase changes
 // while the user is still looking at this page.
 const data = $derived.by(() => {
-  if (!tableFilters.status) return items;
+  const rows =
+    tableFilters.order === "closing"
+      ? items.filter(
+          (event) => youngEventStatus(event, now(), youngCopy).canRegister,
+        )
+      : tableFilters.order === "soon"
+        ? items.filter(
+            (event) => event.startAt && Date.parse(event.startAt) > now(),
+          )
+        : items;
+  if (!tableFilters.status) return rows;
   const filter = youngStatusMatcher(tableFilters.status, youngCopy);
-  return items.filter((event) =>
+  return rows.filter((event) =>
     filter.matches(youngEventStatus(event, now(), youngCopy).label),
   );
 });
+function orderHref(order: string) {
+  const params = new URLSearchParams(appPage.url.search);
+  params.delete("page");
+  if (order) params.set("order", order);
+  else params.delete("order");
+  if (order === "closing") params.delete("status");
+  return appPage.url.pathname + (params.size ? "?" + params : "");
+}
 const commonLabels = $derived(copy.common);
 
 const descriptionParts = $derived(
   youngCopy.description.split(youngCopy.platformName),
 );
 const locale = $derived(appPage.data.locale === "en-us" ? "en-us" : "zh-cn");
-const groups = $derived(groupYoungEventsByStartDate(data));
+const closing = $derived(tableFilters.order === "closing");
+const groups = $derived(
+  groupYoungEventsByStartDate(data, (event) =>
+    closing ? event.applyEndAt : event.startAt,
+  ),
+);
 function eventTime(event: YoungWebEventSummary) {
   return (
     youngDateRange(event.startAt, event.endAt, youngCopy) ??
@@ -226,7 +250,7 @@ const shell = getShellCopy();
             </a>
             {@render metaBadges(event)}
           </td>
-          <td class="text-balance tabular-nums">{eventTime(event)}</td>
+          <td class="text-balance tabular-nums">{eventTime(event)}{#if closing}<div class="text-sm text-primary-text">{youngCopy.signupDeadline} · {youngDateTime(event.applyEndAt)}</div>{/if}</td>
           <td class="min-w-32 text-balance wrap-anywhere">{event.location ?? ""}</td>
           <td class="tabular-nums">
             {youngEventCapacity(event, youngCopy.unknownValue) ?? ""}
@@ -247,6 +271,11 @@ const shell = getShellCopy();
     {@render description()}
   {/snippet}
   {#snippet toolbar()}
+    <div class="flex flex-wrap items-center gap-x-3 text-sm">
+      {#each [["",youngCopy.defaultOrder],["week",youngCopy.thisWeek],["soon",youngCopy.soonest],["closing",youngCopy.closingSoon]] as [order,label] (order)}
+        <a href={orderHref(order)} aria-current={(tableFilters.order??"")===order?"page":undefined} class="py-2 text-primary-text hover:underline aria-[current=page]:font-semibold aria-[current=page]:underline">{label}</a>
+      {/each}
+    </div>
     <BrowseFilters
       formId="young-event-filters"
       {clearHref}
@@ -278,7 +307,7 @@ const shell = getShellCopy();
         {#each groups as group (group.key)}
           <section class="grid min-w-0 gap-1">
             <h2 class="text-sm font-medium text-muted-foreground">
-              {youngListDayLabel(group.key, locale, youngCopy.unknownDates)}
+              {#if closing}{youngCopy.signupDeadline} · {/if}{youngListDayLabel(group.key, locale, youngCopy.unknownDates)}
             </h2>
             <Item.Group rows role="list">
               {#each group.events as event (event.youngId)}
@@ -293,7 +322,7 @@ const shell = getShellCopy();
                           {@render statusBadge(event)}
                         </div>
                         <p class="record-meta wrap-anywhere">
-                          <span class="tabular-nums">{youngListTimeLabel(event.startAt, event.isActive, youngCopy)}</span>
+                          <span class="tabular-nums">{#if closing}{youngListTimeLabel(event.applyEndAt,event.isActive,youngCopy)} · {youngCopy.eventTime} {eventTime(event)}{:else}{youngListTimeLabel(event.startAt, event.isActive, youngCopy)}{/if}</span>
                           {#if event.location} · {event.location}{/if}
                         </p>
                         {@render metaBadges(event)}
