@@ -98,6 +98,7 @@
   },
   "overrides": {
     "@hono/node-server": "1.19.15",
+    "@scalar/use-toasts": "0.11.3",
     "better-call": "1.4.5",
     "body-parser": "2.3.0",
     "fast-uri": "3.1.5",
@@ -1920,15 +1921,7 @@
 
     "@prisma/streams-local/env-paths": ["env-paths@3.0.0", "", {}, "sha512-dtJUTepzMW3Lm/NPxRf3wP4642UWhjL2sQxc+ym2YMj1m/H2zDNQOlezafzkHwn6sMstjHTwG6iQQsctDW/b1A=="],
 
-    "@scalar/agent-chat/@scalar/use-toasts": ["@scalar/use-toasts@0.11.0", "", { "dependencies": { "@scalar/helpers": "0.21.2", "vue": "^3.5.46", "vue-sonner": "^2.0.9" } }, "sha512-WWyyI62r6E+1nozbsa/9HRXCzagkTEp8TnIByLYOlXNTzyuZ7vu6J9RsvxhwXFumNi4ToMaWlb5saDsrATTKYg=="],
-
-    "@scalar/api-client/@scalar/use-toasts": ["@scalar/use-toasts@0.11.0", "", { "dependencies": { "@scalar/helpers": "0.21.2", "vue": "^3.5.46", "vue-sonner": "^2.0.9" } }, "sha512-WWyyI62r6E+1nozbsa/9HRXCzagkTEp8TnIByLYOlXNTzyuZ7vu6J9RsvxhwXFumNi4ToMaWlb5saDsrATTKYg=="],
-
     "@scalar/api-client/set-cookie-parser": ["set-cookie-parser@4.0.0", "", {}, "sha512-B7qK2v4dYyZCwpvJceZHlx6b40AFv6LvNq8btHNERdMrBArAOiwnD5s9gGrKctQiSNpp/D8v8OJpaEBtoSjLMA=="],
-
-    "@scalar/api-reference/@scalar/use-toasts": ["@scalar/use-toasts@0.11.0", "", { "dependencies": { "@scalar/helpers": "0.21.2", "vue": "^3.5.46", "vue-sonner": "^2.0.9" } }, "sha512-WWyyI62r6E+1nozbsa/9HRXCzagkTEp8TnIByLYOlXNTzyuZ7vu6J9RsvxhwXFumNi4ToMaWlb5saDsrATTKYg=="],
-
-    "@scalar/blocks/@scalar/use-toasts": ["@scalar/use-toasts@0.11.0", "", { "dependencies": { "@scalar/helpers": "0.21.2", "vue": "^3.5.46", "vue-sonner": "^2.0.9" } }, "sha512-WWyyI62r6E+1nozbsa/9HRXCzagkTEp8TnIByLYOlXNTzyuZ7vu6J9RsvxhwXFumNi4ToMaWlb5saDsrATTKYg=="],
 
     "@scalar/highlight/@types/hast": ["@types/hast@3.0.5", "", { "dependencies": { "@types/unist": "*" } }, "sha512-rp/ezSWaD1m44dPKICGhiskI13nVr7qTloFwDa/IYkhhf5nzwP+zIQcIJh3WIFSBOy/H1PzB40jPjMDksN4F+g=="],
 
@@ -1937,8 +1930,6 @@
     "@scalar/markdown/@types/hast": ["@types/hast@3.0.5", "", { "dependencies": { "@types/unist": "*" } }, "sha512-rp/ezSWaD1m44dPKICGhiskI13nVr7qTloFwDa/IYkhhf5nzwP+zIQcIJh3WIFSBOy/H1PzB40jPjMDksN4F+g=="],
 
     "@scalar/markdown/hast-util-to-text": ["hast-util-to-text@4.0.5", "", { "dependencies": { "@types/hast": "^3.0.0" } }, "sha512-zQdBtSMatDIbQeO3FuKwl6O+FAol/HtTa8lT4HYd1+w+t+yYqcySxpj9k7+VBNnXBuHiD/ctVUJgyEgIZB2a9Q=="],
-
-    "@scalar/use-hooks/@scalar/use-toasts": ["@scalar/use-toasts@0.11.0", "", { "dependencies": { "@scalar/helpers": "0.21.2", "vue": "^3.5.46", "vue-sonner": "^2.0.9" } }, "sha512-WWyyI62r6E+1nozbsa/9HRXCzagkTEp8TnIByLYOlXNTzyuZ7vu6J9RsvxhwXFumNi4ToMaWlb5saDsrATTKYg=="],
 
     "@scalar/use-hooks/tailwind-merge": ["tailwind-merge@3.7.1", "", {}, "sha512-v7y4BV4FUlO8exj/4M5UXKeoowDiuugVUg3tkMNIyOUCOHy5xp8+5aWQeXCtZ2491sUV1YPsVeM9EveZ6/xuZQ=="],
 
@@ -2125,16 +2116,6 @@
     "@graphql-yoga/plugin-disable-introspection/@whatwg-node/promise-helpers/tslib": ["tslib@2.8.1", "", {}, "sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w=="],
 
     "@img/sharp-wasm32/@emnapi/runtime/tslib": ["tslib@2.8.1", "", {}, "sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w=="],
-
-    "@scalar/agent-chat/@scalar/use-toasts/vue-sonner": ["vue-sonner@2.0.9", "", { "peerDependencies": { "@nuxt/kit": "^4.0.3", "@nuxt/schema": "^4.0.3", "nuxt": "^4.0.3" }, "optionalPeers": ["@nuxt/kit", "@nuxt/schema", "nuxt"] }, "sha512-i6BokNlNDL93fpzNxN/LZSn6D6MzlO+i3qXt6iVZne3x1k7R46d5HlFB4P8tYydhgqOrRbIZEsnRd3kG7qGXyw=="],
-
-    "@scalar/api-client/@scalar/use-toasts/vue-sonner": ["vue-sonner@2.0.9", "", { "peerDependencies": { "@nuxt/kit": "^4.0.3", "@nuxt/schema": "^4.0.3", "nuxt": "^4.0.3" }, "optionalPeers": ["@nuxt/kit", "@nuxt/schema", "nuxt"] }, "sha512-i6BokNlNDL93fpzNxN/LZSn6D6MzlO+i3qXt6iVZne3x1k7R46d5HlFB4P8tYydhgqOrRbIZEsnRd3kG7qGXyw=="],
-
-    "@scalar/api-reference/@scalar/use-toasts/vue-sonner": ["vue-sonner@2.0.9", "", { "peerDependencies": { "@nuxt/kit": "^4.0.3", "@nuxt/schema": "^4.0.3", "nuxt": "^4.0.3" }, "optionalPeers": ["@nuxt/kit", "@nuxt/schema", "nuxt"] }, "sha512-i6BokNlNDL93fpzNxN/LZSn6D6MzlO+i3qXt6iVZne3x1k7R46d5HlFB4P8tYydhgqOrRbIZEsnRd3kG7qGXyw=="],
-
-    "@scalar/blocks/@scalar/use-toasts/vue-sonner": ["vue-sonner@2.0.9", "", { "peerDependencies": { "@nuxt/kit": "^4.0.3", "@nuxt/schema": "^4.0.3", "nuxt": "^4.0.3" }, "optionalPeers": ["@nuxt/kit", "@nuxt/schema", "nuxt"] }, "sha512-i6BokNlNDL93fpzNxN/LZSn6D6MzlO+i3qXt6iVZne3x1k7R46d5HlFB4P8tYydhgqOrRbIZEsnRd3kG7qGXyw=="],
-
-    "@scalar/use-hooks/@scalar/use-toasts/vue-sonner": ["vue-sonner@2.0.9", "", { "peerDependencies": { "@nuxt/kit": "^4.0.3", "@nuxt/schema": "^4.0.3", "nuxt": "^4.0.3" }, "optionalPeers": ["@nuxt/kit", "@nuxt/schema", "nuxt"] }, "sha512-i6BokNlNDL93fpzNxN/LZSn6D6MzlO+i3qXt6iVZne3x1k7R46d5HlFB4P8tYydhgqOrRbIZEsnRd3kG7qGXyw=="],
 
     "@vue/compiler-sfc/magic-string/@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.5.5", "", {}, "sha512-cYQ9310grqxueWbl+WuIUIaiUaDcj7WOq5fVhEljNVgRfOUhY9fy2zTvfoqWsnebh8Sl70VScFbICvJnLKB0Og=="],
 
