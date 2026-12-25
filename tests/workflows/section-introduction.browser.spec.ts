@@ -37,7 +37,6 @@ test("section codes match course codes and deadlines precede the marker", async 
 }) => {
   await page.goto("/catalog/sections/9902001");
   const code = page.locator("[data-slot=catalog-code]");
-  const color = await code.evaluate((el) => getComputedStyle(el).color);
   const first = page.locator("#timeline li > div").first();
   await expect(first.locator("button")).toBeVisible();
   const layout = await first.evaluate((row) => {
@@ -57,6 +56,13 @@ test("section codes match course codes and deadlines precede the marker", async 
     };
   });
   expect(layout).toEqual({ grouped: true, markerBetween: true, aligned: true });
+  let color = "";
+  await expect
+    .poll(async () => {
+      color = await code.evaluate((el) => getComputedStyle(el).color);
+      return color;
+    })
+    .not.toBe("");
   await code.click();
   await expect(page.locator("p.font-mono").first()).toHaveCSS("color", color);
 });
