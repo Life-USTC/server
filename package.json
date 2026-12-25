@@ -21,7 +21,7 @@
     "immutable": "5.1.8",
     "ip-address": "10.7.7",
     "nanoid": "5.1.16",
-    "playwright-core": "1.66.0",
+    "playwright-core": "1.66.1",
     "postcss": "8.5.30"
   },
   "scripts": {
@@ -100,7 +100,7 @@
     "@cloudflare/config": "^1.1.1",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
-    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/client": "2.6.0",
     "@playwright/test": "^1.66.1",
     "@sveltejs/adapter-cloudflare": "^10.0.1",
     "@sveltejs/kit": "^3.5.3",
@@ -112,7 +112,7 @@
     "pg": "8.23.1",
     "sql-formatter": "15.10.1",
     "svelte": "^5.60.2",
-    "svelte-check": "^4.7.8",
+    "svelte-check": "^4.8.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "vite": "8.3.7",
