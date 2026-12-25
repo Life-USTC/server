@@ -5,7 +5,6 @@ export const directoryLists = {
   "/catalog/teachers": ["saved"],
   "/catalog/young-events": ["saved"],
   "/catalog/young-organizers": ["saved"],
-  "/catalog/rooms": ["saved"],
   "/catalog/links": ["pinned"],
   "/news": ["saved"],
   "/search": ["saved"],

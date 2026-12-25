@@ -15,6 +15,15 @@ access:
   agent: Can call public REST capabilities and, after OAuth authorization, can call restricted REST/MCP
     capabilities only with explicit feature:action scopes such as workspace.todo:read and workspace.todo:write.
 requirements:
+- id: openapi.crawler-access
+  category: behavior
+  rule: Agents that follow robots.txt can request API paths under the usual endpoint access rules.
+  acceptance:
+    given: An agent that follows the default crawler policy.
+    when: The agent checks robots.txt before requesting an API endpoint.
+    then:
+    - The policy permits /api and its descendants, including documentation and MCP.
+    - Restricted endpoints still require their existing credentials and permissions.
 - id: openapi.session-and-bearer
   category: authorization
   rule: Ordinary user business REST capabilities explicitly declare session-cookie and resource-bound
@@ -50,9 +59,26 @@ requirements:
     then:
     - Repeated normalized targets return 400 and leave the stored record exactly unchanged.
     - Distinct targets reach the domain service and return the ordered per-item failures.
+- id: openapi.endpoint-help
+  category: consistency
+  rule: GET /api provides public JSON help for groups and endpoint templates without executing business operations.
+  acceptance:
+    given: An agent follows the service-doc link or starts at the API root.
+    when: It follows a child help URL or supplies a documented template in the help parameter.
+    then:
+    - The root exposes named absolute URLs and URI templates for common resources. Each documented API endpoint links to its own JSON help from the Web reference.
+    - The response lists immediate children and the selected REST operations with their referenced schemas and security schemes.
+    - GraphQL and MCP provide protocol-specific discovery guidance.
+    - Unknown templates return the standard JSON 404. Help links never include request parameter values.
 - id: openapi.openapi-document-cache
   category: consistency
-  rule: GET /api/openapi serves the committed contract as JSON and permits public HTTP caching for 300 seconds.
+  expectation:
+    kind: cache_policy
+    scope:
+    - GET /api/openapi
+    representation: committed_json
+    visibility: public
+    max_age_seconds: 300
   acceptance:
     given: The static asset binding supplies the committed OpenAPI JSON.
     when: The actual OpenAPI route handles a GET request.
@@ -231,14 +257,11 @@ requirements:
   applies_to:
   - business-rest-routes
   expectation:
-    kind: string_input
+    kind: input_constraints
     surface: service
     operation: catalogSearchSchema
-    input: search
-    min_length: 2
-    max_length: 200
-    trim: true
-    length_unit: utf16_code_units
+    inputs:
+      search: {type: string, min_length: 2, max_length: 200, trim: true, length_unit: utf16_code_units}
   rationale: The three catalog REST query schemas share this bounded search input. The technical length bound follows JavaScript string length after trimming, including supplementary Unicode characters.
   acceptance:
     given: Course, section and teacher query schemas receive omitted, boundary, overlong, whitespace and supplementary-Unicode search strings.

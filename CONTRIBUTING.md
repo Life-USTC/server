@@ -58,14 +58,14 @@ If the release PR is late or you need an earlier release, run **Open release PR*
 on `dev` from Actions or use `gh workflow run release-pr.yml --ref dev` in
 the Server repository. Both paths use the same duplicate check.
 
-1. If GitHub prompts for approval on a bot-created PR, a maintainer selects
+1. If GitHub prompts for approval on a bot-created PR, select
    **Approve workflows to run**. Verify **CI**, **OpenAPI compatibility**,
    **GraphQL compatibility** and [**Release source**](.github/workflows/release-source.yml).
    Review any deliberate contract changes again against production.
 2. Review the complete diff and database migrations. New merges into `dev`
    update the open batch. Recheck the latest revision before publishing.
    Fix issues through ordinary PRs to `dev`.
-3. A maintainer selects **Create a merge commit**. Keep `dev` and its history
+3. Select **Create a merge commit**. Keep `dev` and its history
    so the next comparison starts after the released changes. Do not squash,
    rebase, reset or delete the release branch.
 4. Verify the `main` push checks, [database deployment](.github/workflows/db-migrate-deploy.yml)
@@ -98,28 +98,11 @@ deployment metadata, split traffic and rerunning the deployed commit all
 select a full build. After changing build-time settings outside Git, use the
 full build and deploy commands if the current commit was previously skipped.
 
-The Wrangler build step in Cloudflare Workers Builds waits for successful CI on
-the exact `main` push. It also checks the database migration workflow, requiring
-an exact-head migration run for changes covered by its path filter. A failed
-check, incomplete checks after 12 minutes, or a superseded commit stops the
-upload. Use the Workers Builds check on the GitHub commit to find the associated
-Worker version. Retry that build after rerunning a failed GitHub check.
-
-The first check runs immediately. While the exact CI run is pending, the gate
-checks once a minute to conserve GitHub API quota. It checks every 30 seconds
-during run discovery and migration checks. With less than 90 seconds left,
-the next wait is capped at 30 seconds to leave time for the final reads.
-
-The gate retries a transient GitHub read at most twice within the same
-12-minute deadline. It honors GitHub's retry delay and exhausted rate-limit
-window. A 403 or 429 without timing information waits at least a minute
-before retrying, following [GitHub's recommendations](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#handle-rate-limit-errors-appropriately).
-An HTTP 403 alone does not identify the cause. A persistent error stops the
-upload.
-
-The gate reads public GitHub Actions results. An optional
-`RELEASE_GITHUB_TOKEN` build secret with Actions and Contents read access can
-raise the API limit for shared runners.
+Workers Builds, GitHub checks and database migrations run independently.
+Schema changes must be compatible with either deployment order. The previous
+Worker must work with the migrated schema, and the new Worker must work with
+the previous schema. Use the Workers Builds check on the GitHub commit to find
+the associated Worker version.
 
 ### Production diagnostics
 

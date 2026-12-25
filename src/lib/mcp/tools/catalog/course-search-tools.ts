@@ -47,7 +47,7 @@ export function registerCourseSearchTools(server: McpServer) {
     "catalog_course_get",
     {
       description:
-        "Get a course by JW ID with a teaching-section count. Full mode adds up to 20 recent sections. Use catalog_section_search for a term or a specific page.",
+        "Get a course by JW ID with a teaching-section count. Full mode adds up to 20 recent sections. Use catalog_course_section_list for complete history or catalog_section_search for active offerings in a term.",
       inputSchema: {
         jwId: z.number().int().positive(),
         locale: mcpLocaleInputSchema,

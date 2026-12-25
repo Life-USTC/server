@@ -11,10 +11,8 @@ import EndlessScroll from "#lib/components/EndlessScroll.svelte";
 import FilterActions from "#lib/components/FilterActions.svelte";
 import FilterToolbar from "#lib/components/FilterToolbar.svelte";
 import SearchField from "#lib/components/SearchField.svelte";
-import { toolbarControlClass } from "#lib/components/toolbar-control.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
-import * as ToggleGroup from "#lib/components/ui/toggle-group/index.js";
 import { formatShanghaiDate } from "#lib/time/shanghai-format.js";
 import {
   publicationFilterIds,
@@ -131,14 +129,11 @@ const dirty = $derived(
 function change(patch: Record<string, string>) {
   draft.update(patch);
 }
-function changeType(value: string) {
-  if (value === "all" || value === "news" || value === "notice")
-    change({ type: value === "all" ? "" : value });
-}
 function reset() {
-  draft.update(publicationFilterValues({}));
+  const scope = { type: data.filters.type };
+  draft.update(publicationFilterValues(scope));
   filtersOpen = false;
-  void goto("/news", { reset: false });
+  void goto(publicationListHref(scope), { reset: false });
 }
 function apply(event: SubmitEvent) {
   // Preserve the native portal submitter until SvelteKit constructs FormData.
@@ -148,7 +143,7 @@ const returnHref = $derived(
   publicationListHref(data.filters, data.publications.pagination.page),
 );
 type PublicationActiveFilter = ActiveFilter & {
-  name: "type" | "keyword" | "query" | "source" | "organizationLevel" | "fold";
+  name: "keyword" | "query" | "source" | "organizationLevel" | "fold";
   value?: string;
   targetAppliedPatch?: Record<string, string>;
 };
@@ -162,15 +157,6 @@ const activeFilters = $derived<PublicationActiveFilter[]>([
             () => data.filters.keyword ?? "",
           ),
           href: publicationListHref({ ...data.filters, keyword: undefined }),
-        },
-      ]
-    : []),
-  ...(data.filters.type
-    ? [
-        {
-          name: "type" as const,
-          label: data.filters.type === "news" ? copy.news : copy.notice,
-          href: publicationListHref({ ...data.filters, type: undefined }),
         },
       ]
     : []),
@@ -279,18 +265,6 @@ function removeFilter(event: MouseEvent, href: string) {
                 disabled={!ready}
               />
             </div>
-            <ToggleGroup.Root
-              required
-              variant="outline"
-              disabled={!ready}
-              bind:value={() => draft.values.type || "all", changeType}
-              aria-label={copy.publicationType}
-              class="max-md:order-1 max-md:min-w-0 max-md:basis-40 max-md:grow max-md:[&>button]:flex-auto max-sm:[&>button]:min-w-[44px]! max-sm:[&>button]:px-[min(0.375rem,6px)]"
-            >
-              <ToggleGroup.Item value="all" class={toolbarControlClass}>{copy.all}</ToggleGroup.Item>
-              <ToggleGroup.Item value="news" class={toolbarControlClass}>{copy.news}</ToggleGroup.Item>
-              <ToggleGroup.Item value="notice" class={toolbarControlClass}>{copy.notice}</ToggleGroup.Item>
-            </ToggleGroup.Root>
           {/snippet}
           {#snippet advanced()}
             {#await import("./PublicationAdvancedFilters.svelte")}
@@ -353,8 +327,8 @@ function removeFilter(event: MouseEvent, href: string) {
               <a class="hover:underline" href={publicationDetailHref(item.id, returnHref)}>{item.revision.title}</a>
             </h2>
             <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 record-meta">
-              <PublicationTypeBadge type={item.publicationType} {copy} />
-              <a class="min-w-0 hover:underline [overflow-wrap:anywhere]" href={item.organizerHref ?? publicationListHref({ source: [item.source.id] })}>{item.source.name}</a>
+              {#if !data.filters.type}<PublicationTypeBadge type={item.publicationType} {copy} />{/if}
+              <a class="min-w-0 hover:underline [overflow-wrap:anywhere]" href={item.organizerHref ?? publicationListHref({ type: data.filters.type, source: [item.source.id] })}>{item.source.name}</a>
               <span>{copy.organizationLevelLabels[item.source.organizationLevel]}</span>
               {#if item.revision.publishedAt}<span>{formatShanghaiDate(item.revision.publishedAt)}</span>{/if}
               {#if item.revision.updatedAtSource && (!item.revision.publishedAt || formatShanghaiDate(item.revision.updatedAtSource) !== formatShanghaiDate(item.revision.publishedAt))}

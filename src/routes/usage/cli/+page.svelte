@@ -23,8 +23,6 @@ const clipboard = createCopyFeedback();
 const install = "go install github.com/Life-USTC/CLI/cmd/life-ustc@latest";
 </script>
 
-<svelte:head><title>{data.metadataTitle} - Life@USTC</title></svelte:head>
-
 {#snippet command(value: string, label: string, subject: string)}
   <div class="grid min-w-0 gap-2">
     <GuideCopyBlock

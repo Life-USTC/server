@@ -1,4 +1,5 @@
 import { publicPublicationWhereSql } from "@/features/publications/server/publication-public-read-service";
+import type { PublicationReadFilters } from "@/features/publications/server/publication-public-types";
 import {
   organizerFavoritesSql,
   organizerHasDetailSql,
@@ -8,6 +9,10 @@ import { countedPageSql, type RowRange } from "@/lib/db/sql-page";
 import { containsSql, escapeLikePattern } from "@/lib/db/sql-table-filter";
 import type { SavedItemType, SavedTarget } from "../lib/saved-target";
 import { type SavedItemQuery, savedItemType } from "./schema";
+
+export type SavedPageQuery = SavedItemQuery & {
+  publicationType?: PublicationReadFilters["type"];
+};
 
 // These records have no schedule or follow of their own.
 export const bookmarkColumns = {
@@ -224,7 +229,7 @@ const orderBy = Prisma.sql`p."savedAt" DESC, p.type, p.id`;
 
 export function savedPageSql(
   userId: string,
-  input: SavedItemQuery,
+  input: SavedPageQuery,
   locale: string,
   types: readonly SavedItemType[],
   page: RowRange,
@@ -247,7 +252,9 @@ export function savedPageSql(
       ? Prisma.sql`AND (${matches(literal)})`
       : Prisma.empty;
     const visibility =
-      type === "publication" ? publicPublicationWhereSql() : Prisma.sql`true`;
+      type === "publication"
+        ? publicPublicationWhereSql({ type: input.publicationType })
+        : Prisma.sql`true`;
     const source = Prisma.sql`SELECT b.id::text AS id, ${keys} AS "numericId", b."savedAt", ${organizer}
       FROM (${savedSource(userId, type)}) b`;
     return Prisma.sql`SELECT ${type}::text AS type, b.* FROM (${source}) b

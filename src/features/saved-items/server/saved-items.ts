@@ -1,5 +1,5 @@
+import { campusRooms } from "@/features/campus-map/server/classroom-rooms";
 import { publicPublicationWhere } from "@/features/publications/server/publication-public-read-service";
-import { getRoomMapForValidatedCode } from "@/features/rooms/server/room-map-service";
 import { setUserSectionSubscriptionByJwId } from "@/features/subscriptions/server/subscriptions";
 import {
   setYoungEventSubscription,
@@ -27,10 +27,11 @@ import {
   type BookmarkType,
   bookmarkColumns,
   directoryStatesSql,
+  type SavedPageQuery,
   savedKeysSql,
   savedPageSql,
 } from "./saved-item-query";
-import { type SavedItemQuery, savedItemType } from "./schema";
+import { savedItemType } from "./schema";
 
 export function savedItemRequirement(
   type: SavedItemType,
@@ -113,7 +114,7 @@ async function exists(
         select,
       });
     case "room":
-      return true; // validated against the map outside the transaction
+      return campusRooms.has(id);
   }
 }
 
@@ -149,10 +150,6 @@ export async function setSavedItem(
         return unavailableTarget();
       throw error;
     }
-  }
-  if (saved && type === "room") {
-    const map = await getRoomMapForValidatedCode(id);
-    if (map.status === "unavailable") return null;
   }
   const { column, numeric } = bookmarkColumns[type];
   const key = { userId, [column]: numeric ? Number(id) : id };
@@ -194,7 +191,7 @@ type SavedRow = {
 
 export function listSavedItems(
   userId: string,
-  input: SavedItemQuery,
+  input: SavedPageQuery,
   locale: string,
   allowed: readonly SavedItemType[],
 ) {

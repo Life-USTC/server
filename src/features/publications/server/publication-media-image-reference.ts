@@ -2,6 +2,7 @@ import type {
   CloudflareR2Bucket,
   CloudflareR2Object,
 } from "@/lib/adapters/cloudflare-runtime";
+import { normalizeRasterContentType } from "@/lib/storage/raster-content-type";
 import {
   matchesContentAddressedImageReferenceBody,
   parseContentAddressedImageReference,
@@ -15,11 +16,17 @@ export async function readPublicationMediaImageReference(
   input: { r2Key: string; sha256: string; size: number; contentType: string },
 ) {
   const target = parseContentAddressedImageReference(marker);
+  // An old claim can carry the upstream header. Bind that claim explicitly
+  // and still verify the actual type and bytes against the managed target.
+  const original = marker.customMetadata?.["original-content-type"];
   if (
     target?.kind !== "image" ||
     target.digest !== input.sha256 ||
     target.size !== input.size ||
-    target.contentType !== input.contentType
+    (original !== undefined &&
+      (original !== input.contentType ||
+        normalizeRasterContentType(original) !== original)) ||
+    (original === undefined && target.contentType !== input.contentType)
   ) {
     await marker.body?.cancel();
     return null;
@@ -37,5 +44,5 @@ export async function readPublicationMediaImageReference(
   const object = await readContentAddressedImageTarget(target, read);
   if (!object) return null;
   const bytes = await readContentAddressedImageBytes(target, object);
-  return bytes && { bytes, etag: target.etag };
+  return bytes && { bytes, etag: target.etag, contentType: target.contentType };
 }

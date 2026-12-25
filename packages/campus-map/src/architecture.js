@@ -3,6 +3,7 @@ import {
   BufferGeometry,
   Color,
   CylinderGeometry,
+  DoubleSide,
   Float32BufferAttribute,
   Group,
   InstancedMesh,
@@ -55,6 +56,234 @@ function canopy() {
   g.computeVertexNormals();
   return g;
 }
+const rampMaterial = new MeshStandardMaterial({
+  vertexColors: true,
+  roughness: 0.92,
+  side: DoubleSide,
+});
+
+function tunnelRamp(path, width, owner) {
+  const positions = [],
+    colors = [];
+  const segmentNormals = path.slice(1).map(([x, y], i) => {
+    const dx = x - path[i][0],
+      dy = y - path[i][1],
+      length = Math.hypot(dx, dy);
+    return [-dy / length, dx / length, length];
+  });
+  let distance = 0;
+  // The two edges share the same cross-section at each corner.
+  const stations = path.map(([x, y], i) => {
+    const before = segmentNormals[Math.max(0, i - 1)],
+      after = segmentNormals[Math.min(i, segmentNormals.length - 1)];
+    if (i) distance += before[2];
+    const miterScale = 1 + before[0] * after[0] + before[1] * after[1];
+    return {
+      x,
+      y,
+      nx: (before[0] + after[0]) / miterScale,
+      ny: (before[1] + after[1]) / miterScale,
+      distance,
+    };
+  });
+  const portal = stations.at(-1),
+    length = portal.distance;
+  const point = ({ x, y, nx, ny }, offset, z) => [
+    x + nx * offset,
+    z,
+    -y - ny * offset,
+  ];
+  const interpolate = (a, b, t) =>
+    Object.fromEntries(
+      Object.keys(a).map((k) => [k, a[k] + (b[k] - a[k]) * t]),
+    );
+  const sections = stations.slice(1).flatMap((b, i) => {
+    const a = stations[i],
+      steps = Math.ceil((b.distance - a.distance) / 2);
+    return Array.from({ length: steps }, (_, j) =>
+      interpolate(a, b, j / steps),
+    );
+  });
+  sections.push(portal);
+  function quad(a, b, c, d, light, dark = light) {
+    positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+    for (const color of [light, light, dark, light, dark, dark])
+      colors.push(color.r, color.g, color.b);
+  }
+  const half = width / 2,
+    curb = 1.05,
+    wall = 0.48,
+    floor = (s) => 0.38 + 0.8 * (1 - s.distance / length),
+    top = (s) => 1.56 + 2.63 * (s.distance / length) ** 1.7;
+  const lit = new Color(0x92958d),
+    shade = new Color(0x353b39),
+    paving = new Color(0xc7c3b4),
+    stoneFace = new Color(0xd6d0c0),
+    cap = new Color(0xeae4d4),
+    rail = new Color(0x365b60),
+    marker = new Color(0xd5c38b);
+  const tone = (s) => lit.clone().lerp(shade, (s.distance / length) ** 2);
+  function strip(a, b, l, r, za, zb, start, end = start) {
+    quad(
+      point(a, l, za),
+      point(a, r, za),
+      point(b, r, zb),
+      point(b, l, zb),
+      start,
+      end,
+    );
+  }
+  function sideFace(a, b, offset, lowA, highA, lowB, highB, color) {
+    quad(
+      point(a, offset, lowA),
+      point(a, offset, highA),
+      point(b, offset, highB),
+      point(b, offset, lowB),
+      color,
+    );
+  }
+  for (let i = 1; i < sections.length; i++) {
+    const a = sections[i - 1],
+      b = sections[i],
+      fa = floor(a),
+      fb = floor(b),
+      ha = top(a),
+      hb = top(b);
+    strip(a, b, -half, half, fa, fb, tone(a), tone(b));
+    for (const sign of [-1, 1]) {
+      const outer = sign * half,
+        inner = sign * (half - wall);
+      const curbEdge = sign * (half - curb);
+      strip(a, b, curbEdge, inner, fa + 0.065, fb + 0.065, paving);
+      strip(
+        a,
+        b,
+        curbEdge - sign * 0.45,
+        curbEdge - sign * 0.62,
+        fa + 0.019,
+        fb + 0.019,
+        marker,
+      );
+      sideFace(a, b, inner, fa, ha, fb, hb, stoneFace);
+      sideFace(a, b, outer, 0.29, ha, 0.29, hb, stoneFace);
+      strip(a, b, outer, inner, ha, hb, cap);
+      const railEdge = outer - sign * 0.15;
+      strip(a, b, railEdge, railEdge - sign * 0.09, ha + 0.15, hb + 0.15, rail);
+      sideFace(
+        a,
+        b,
+        railEdge,
+        ha + 0.055,
+        ha + 0.15,
+        hb + 0.055,
+        hb + 0.15,
+        rail,
+      );
+      sideFace(
+        a,
+        b,
+        railEdge - sign * 0.09,
+        ha + 0.055,
+        ha + 0.15,
+        hb + 0.055,
+        hb + 0.15,
+        rail,
+      );
+    }
+  }
+  const portalPoint = (offset) => ({
+    ...portal,
+    x: portal.x + portal.ny * offset,
+    y: portal.y - portal.nx * offset,
+  });
+  const front = portalPoint(2.5),
+    back = portalPoint(3.3),
+    soffit = top(portal),
+    opening = half - wall,
+    lining = new Color(0x575953),
+    black = new Color(0x22282a);
+  strip(
+    portal,
+    back,
+    -opening,
+    opening,
+    floor(portal),
+    floor(portal),
+    shade,
+    black,
+  );
+  strip(front, back, -half, half, soffit + 0.46, soffit + 0.46, cap);
+  strip(front, back, -opening, opening, soffit, soffit, lining, black);
+  quad(
+    point(front, -half, soffit),
+    point(front, half, soffit),
+    point(front, half, soffit + 0.46),
+    point(front, -half, soffit + 0.46),
+    stoneFace,
+  );
+  quad(
+    point(back, -opening, floor(portal)),
+    point(back, opening, floor(portal)),
+    point(back, opening, soffit),
+    point(back, -opening, soffit),
+    black,
+  );
+  const lamp = new Color(0xffe9bb);
+  for (const sign of [-1, 1]) {
+    const jamb = sign * opening,
+      edge = sign * half;
+    sideFace(
+      portal,
+      back,
+      jamb,
+      floor(portal),
+      soffit,
+      floor(portal),
+      soffit,
+      lining,
+    );
+    sideFace(
+      portal,
+      back,
+      edge,
+      0.29,
+      soffit + 0.46,
+      0.29,
+      soffit + 0.46,
+      stoneFace,
+    );
+    quad(
+      point(portal, jamb, floor(portal)),
+      point(portal, edge, 0.29),
+      point(portal, edge, soffit),
+      point(portal, jamb, soffit),
+      stoneFace,
+    );
+    for (const at of [0.45, 1.65])
+      sideFace(
+        portalPoint(at),
+        portalPoint(at + 0.72),
+        jamb - sign * 0.028,
+        soffit - 0.82,
+        soffit - 0.65,
+        soffit - 0.82,
+        soffit - 0.65,
+        lamp,
+      );
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  const mesh = new InstancedMesh(geometry, rampMaterial, 1);
+  mesh.setMatrixAt(0, new Matrix4());
+  mesh.userData.owners = [owner];
+  mesh.castShadow = true;
+  // Vertex colors shade the narrow trench without self-shadow from its walls.
+  mesh.receiveShadow = false;
+  return mesh;
+}
+
 export function structures(site) {
   const group = new Group(),
     detail = new Group(),
@@ -219,53 +448,16 @@ export function structures(site) {
     }
     if (f.ramp) {
       const [ax, ay, bx, by, width] = f.ramp;
-      const path = f.rampLine || [
-        [ax, ay],
-        [bx, by],
-      ];
-      let length = 0;
-      const segments = path.slice(1).map(([x, y], i) => {
-        const [a, b] = path[i],
-          start = length;
-        length += Math.hypot(x - a, y - b);
-        return { start, end: length, a, b, angle: Math.atan2(y - b, x - a) };
-      });
-      const strip = (u, v, z, l, w, h, tint) => {
-        const { a, b, start, angle } =
-          segments.find((seg) => seg.end >= u) || segments.at(-1);
-        part(
-          a + (u - start) * Math.cos(angle) - v * Math.sin(angle),
-          b + (u - start) * Math.sin(angle) + v * Math.cos(angle),
-          z,
-          l + 0.18,
-          w,
-          h,
-          tint,
-          angle,
-        );
-      };
-      for (let i = 0; i < 18; i++) {
-        const t = (i + 0.5) / 18,
-          u = length * t,
-          step = length / 18 + 0.03;
-        strip(u, 0, 0.32, step, width, 0.09, 0x888888 - i * 0x050505);
-        for (const sign of [-1, 1]) {
-          strip(
-            u,
-            sign * (width / 2 - 1),
-            0.42,
-            step,
-            2,
-            0.12,
-            0xb7b6b1 - i * 0x040404,
-          );
-          strip(u, (sign * width) / 2, 0.33, step, 0.6, 0.45 + 3.2 * t, stone);
-          strip(u, (sign * width) / 2, 0.78 + 3.2 * t, step, 0.18, 0.26, frame);
-        }
-      }
-      strip(length, 0, 0.35, 0.65, width, 3.5, 0x263039);
-      strip(length, 0, 3.85, 2, width + 1, 1, concrete);
-      strip(length - 1.02, 0, 3.97, 0.12, width * 0.65, 0.65, frame);
+      group.add(
+        tunnelRamp(
+          f.rampLine || [
+            [ax, ay],
+            [bx, by],
+          ],
+          width,
+          owner,
+        ),
+      );
     }
     if (f.oculus) {
       const [u, v, r] = f.oculus;

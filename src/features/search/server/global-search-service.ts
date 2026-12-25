@@ -196,10 +196,10 @@ function directoryHref(
     case "links":
       return `/catalog/${type}?${new URLSearchParams({ search: subject })}`;
     case "rooms":
+      return `/campus/map?${new URLSearchParams({ q: query })}`;
     case "youngEvents":
     case "youngOrganizers": {
       const paths = {
-        rooms: "rooms",
         youngEvents: "young-events",
         youngOrganizers: "young-organizers",
       };

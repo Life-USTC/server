@@ -1,7 +1,6 @@
 import { loadPersonalDirectory } from "@/features/saved-items/server/directory-page";
 import { loadYoungEventsPage } from "@/features/young/server/young-page-load";
 import { directoryViewer } from "@/lib/navigation/directory-viewer.server";
-import { updateSocialMetadata } from "@/lib/social-metadata";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async (event) => {
@@ -16,21 +15,14 @@ export const load: PageServerLoad = async (event) => {
         "event",
       ),
     };
-  const [data, layoutData] = await Promise.all([
-    loadYoungEventsPage({
-      locals: event.locals,
-      request: event.request,
-      url: event.url,
-    }),
-    event.parent(),
-  ]);
+  const data = await loadYoungEventsPage({
+    locals: event.locals,
+    request: event.request,
+    url: event.url,
+  });
 
   return {
     selection: null,
     ...data,
-    socialMetadata: updateSocialMetadata(layoutData.socialMetadata, {
-      description: data.copy.youngEvents.description,
-      title: `${data.copy.youngEvents.title} - Life@USTC`,
-    }),
   };
 };

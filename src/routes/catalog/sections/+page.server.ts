@@ -3,15 +3,9 @@ import { getSectionListPage } from "@/features/catalog/server/public-page-list-d
 import { loadSignedWorkspacePage } from "@/features/workspace/server/workspace-page-load";
 import { directoryHref } from "@/lib/navigation/directory";
 import { directoryViewer } from "@/lib/navigation/directory-viewer.server";
-import { updateSocialMetadata } from "@/lib/social-metadata";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({
-  locals,
-  parent,
-  url,
-  request,
-}) => {
+export const load: PageServerLoad = async ({ locals, url, request }) => {
   const directoryOwner = directoryViewer({ locals, url });
   const joined =
     directoryOwner && url.searchParams.get("list") === "saved"
@@ -23,15 +17,12 @@ export const load: PageServerLoad = async ({
           userId: directoryOwner,
         })
       : null;
-  const [data, layoutData] = await Promise.all([
-    getSectionListPage(
-      url,
-      locals.locale,
-      directoryOwner,
-      joined && "subscriptions" in joined ? joined.subscriptions : null,
-    ),
-    parent(),
-  ]);
+  const data = await getSectionListPage(
+    url,
+    locals.locale,
+    directoryOwner,
+    joined && "subscriptions" in joined ? joined.subscriptions : null,
+  );
 
   if (
     (data.grouped || directoryOwner) &&
@@ -42,9 +33,5 @@ export const load: PageServerLoad = async ({
     ...data,
     joined,
     directoryOwner,
-    socialMetadata: updateSocialMetadata(layoutData.socialMetadata, {
-      description: data.labels.sections.subtitle,
-      title: `${data.labels.common.sections} - Life@USTC`,
-    }),
   };
 };

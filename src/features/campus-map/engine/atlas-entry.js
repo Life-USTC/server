@@ -1,12 +1,13 @@
 import { tileFrame } from "@life-ustc/campus-map";
 import { unzlibSync } from "fflate";
+import { reportMapAction } from "../../../lib/metrics/map-action";
 import mapDirectory from "../data/directory.json";
 import { buildingFloors } from "../floors";
 import { calendarGrid } from "./calendarGrid.js";
 import { classroomLessons, classroomSchedules } from "./classroom.js";
 import { setContent } from "./content.js";
 import { catalogue, inScope } from "./discover.js";
-import { feederLinks, feederRoute } from "./feeders.js";
+import { feederLinks, feederRoute, feederTitle } from "./feeders.js";
 import { floorControls } from "./floorControls.js";
 import { mapLevel, planLevel, profileLevel } from "./levels.js";
 import { Viewer } from "./map.js";
@@ -19,6 +20,7 @@ import {
   TransitLayer,
   validNetwork,
 } from "./network.js";
+import { matchPlaces, priority } from "./place-search.js";
 import {
   applyDirectory,
   cleanDate,
@@ -28,7 +30,8 @@ import {
 } from "./places.js";
 import { platformEstimate } from "./platform.js";
 import { bindPreview } from "./preview.js";
-import { roomChoice, roomKey } from "./room-code.js";
+import { recordLoader, recordStore } from "./records.js";
+import { roomAddress, roomChoice, roomKey } from "./room-code.js";
 import {
   availability,
   boardingReferences,
@@ -79,15 +82,14 @@ import {
 import policy from "./venue-data.js";
 import { applyVenues, roomChoices, venueKind } from "./venue-model.js";
 
-export function mountMap(db, records, history, signal) {
+export function mountMap(db, history, signal, onRoomChange) {
   db.directory = structuredClone(mapDirectory);
-  const { relations } = records;
   const listen = (node, name, handler) =>
     node.addEventListener(name, handler, { signal });
   const { lite } = db;
   const pendingFloors = new Set();
   const { campuses: C, rooms: R, transit: B, sources: S } = db;
-  applyVenues(db, records.reading);
+  applyVenues(db);
   const base = location.origin;
 
   const bytes = lite
@@ -98,6 +100,7 @@ export function mountMap(db, records, history, signal) {
         return unzlibSync(new Uint8Array(await res.arrayBuffer()));
       };
   const { aliases, related: articleIndex, news } = applyDirectory(db);
+  const records = recordStore(db, news, articleIndex);
 
   const all = areaOrder.flatMap((k) =>
     C[k].features
@@ -324,7 +327,11 @@ export function mountMap(db, records, history, signal) {
         history.replaceState({ ...history.state, mapView: returnView }, "");
       } catch {}
     }
+    const changed = fid !== st.selected || room !== st.room;
     if (!setPlace(fid, room)) return;
+    if (!syncing && changed && action !== "keep")
+      reportMapAction(st.room ? "room" : "place");
+    else if (!syncing && changed && st.room) reportMapAction("room");
 
     $("#atlas").classList.remove("folded");
     normalSheet();
@@ -430,7 +437,10 @@ export function mountMap(db, records, history, signal) {
     (name) => routeAction("station", name),
     (id) => pick(id),
   );
-  view.onRide = (ride) => openTransit(ride.from, ride.to, ride.key);
+  view.onRide = (ride) => {
+    reportMapAction("route");
+    openTransit(ride.from, ride.to, ride.key);
+  };
   bindPreview(
     view,
     (id) => {
@@ -524,30 +534,6 @@ export function mountMap(db, records, history, signal) {
     view,
     feed,
   });
-  const priorities = policy.priority;
-  function priority(f) {
-    if (f.archived) return 0;
-    const i = priorities.indexOf(f.id);
-    if (i >= 0) return 1000 - i;
-    if (f.limit) return 3;
-    if (f.kind === "door") return 5;
-    if (f.kind === "passage") return 120;
-    if (f.kind === "candidate") return 1;
-    if (f.kind === "counter") return 172;
-    if (f.anonymous && !f.match) return 2;
-    if (f.cat === "gate") return f.name.includes("未命名") ? 10 : 180;
-    return f.cat === "class"
-      ? 200
-      : f.cat === "library"
-        ? 190
-        : f.cat === "food"
-          ? 160
-          : f.cat === "home"
-            ? 28
-            : f.cat === "building"
-              ? 30
-              : 94;
-  }
   function describePlace(f) {
     if (f.publicStop) return "公交站";
     if (f.restaurants) return f.restaurants.length + " 个餐厅";
@@ -738,12 +724,7 @@ export function mountMap(db, records, history, signal) {
         rel: { pins: [], org: [], events: [] },
       };
     }
-    q = q
-      .replace(/^G(\d+)R([A-Z]\d+)/i, "G$1$2")
-      .replace(
-        /([一二三四五六七八九])号学科楼/g,
-        (_, n) => "一二三四五六七八九".indexOf(n) + 1 + "号学科楼",
-      );
+    q = roomAddress(q);
     const term = clean(q),
       rel = relationSearch(q);
     const { key, options, ambiguous, prefixes, site, siteName } = roomChoice(
@@ -763,42 +744,13 @@ export function mountMap(db, records, history, signal) {
             a.code.localeCompare(b.code, "zh-CN", { numeric: true }),
           )
       : [];
-    const scoped = areaOrder
-      .flatMap((k) =>
-        [campusFull[k], shortName[k]].map((name) => [k, clean(name)]),
-      )
-      .sort((a, b) => b[1].length - a[1].length)
-      .find(([, name]) => term.startsWith(name) && term.length > name.length);
-    const exactAliases = new Set();
-    const candidates = all
-      .filter((f) => {
-        if (site && f.key === site) return true;
-        if (scoped && f.campus !== scoped[0]) return false;
-        if (f.kind === "candidate" && !st.layers.candidates) return false;
-        const names = [f.name, ...(f.alias || "").split(/\s+/), labelOf(f)].map(
-          clean,
-        );
-        const words = [...names, clean(catName(f.cat))];
-        const prefix = [campusFull[f.campus], shortName[f.campus]]
-          .map(clean)
-          .find((s) => term.startsWith(s));
-        const stem = prefix ? term.slice(prefix.length) : term;
-        if (names.includes(term) || (prefix && names.includes(stem)))
-          exactAliases.add(f.id);
-        return words.some((s) => s.includes(stem));
-      })
-      .sort(
-        (a, b) =>
-          Number(clean(b.name) === term) - Number(clean(a.name) === term) ||
-          Number(!!a.restaurants) - Number(!!b.restaurants) ||
-          priority(b) - priority(a),
-      );
-    const named = candidates.filter((f) => clean(f.name) === term);
-    const exactPlaces = named.length
-      ? named
-      : candidates.filter((f) => exactAliases.has(f.id) && !f.restaurants);
-    const places =
-      exactPlaces.length && !site && !matches.length ? exactPlaces : candidates;
+    const { places, exactPlaces } = matchPlaces(
+      all,
+      term,
+      site,
+      matches.length > 0,
+      st.layers.candidates,
+    );
     const stations = Object.keys(stops).filter((id) =>
       clean(stops[id] + " " + stopName(id) + "校车站 班车站").includes(term),
     );
@@ -869,6 +821,8 @@ export function mountMap(db, records, history, signal) {
     )
       pins = rel.pins;
     return {
+      tagged: places === exactPlaces ? places.map((f) => f.id) : [],
+      term,
       rel,
       exact,
       matches,
@@ -938,7 +892,6 @@ export function mountMap(db, records, history, signal) {
     const count =
       rel.org.length +
       rel.events.length +
-      rel.sources.length +
       matches.length +
       places.length +
       stations.length +
@@ -1270,7 +1223,6 @@ export function mountMap(db, records, history, signal) {
     setPlace,
     toast,
     links,
-    base,
     source,
     badge,
     note,
@@ -1533,13 +1485,6 @@ export function mountMap(db, records, history, signal) {
   }
   // Keep the first view about the current selection. Long lists and original
   // floor plans stay interactive in the same map, behind one deliberate action.
-  const {
-    announcements: letters,
-    organizations: orgs,
-    channels,
-    articles: postings,
-    events: activities,
-  } = relations;
   const chipAction = (a, v, ic, t, primary = false) =>
     btn(
       a,
@@ -1587,19 +1532,12 @@ export function mountMap(db, records, history, signal) {
     icon(flag ? "TriangleAlert" : "Info", 14) +
     esc(text) +
     "</p>";
-  const storedPosting = (a) =>
-    postings[a.id]?.revision === a.revision ? postings[a.id] : null;
-
   function letterModal(id) {
-    if (letters[id]?.pid) {
-      location.assign("/news/" + letters[id].pid);
-      return;
-    }
     const target = S[id]?.[2] || S[id]?.[1];
     if (target) location.assign(target);
   }
 
-  const allEvents = (entries = Object.entries(activities)) =>
+  const allEvents = (entries = Object.entries(records.activities)) =>
     entries
       .filter(([, e]) => (e.knownFrom || e.date) <= st.date)
       .sort(([, a], [, b]) => {
@@ -1625,27 +1563,24 @@ export function mountMap(db, records, history, signal) {
       }
     return [...rows]
       .map(([id, roles]) =>
-        quickRow("org", id, "University", orgs[id].name, [...roles].join("、")),
+        quickRow(
+          "org",
+          id,
+          "University",
+          records.orgs[id].name,
+          [...roles].join("、"),
+        ),
       )
       .join("");
   }
   const orgSpaces = (f) =>
-    Object.entries(orgs).flatMap(([id, o]) =>
+    Object.entries(records.orgs).flatMap(([id, o]) =>
       (o.spaces || [])
         .filter(([fid]) => fid === f.id)
         .map(([, room, level]) => ({ id, o, room, level })),
     );
-  const hostRole = (rel, id) =>
-    rel.hosts?.includes(id)
-      ? "主办"
-      : rel.runners?.includes(id)
-        ? "承办"
-        : rel.units?.includes(id)
-          ? "组织方"
-          : "相关机构";
-
   const eventLabel = (e) => (e.online ? "线上活动" : e.label || e.room || "");
-  const eventRow = ([id, e], org, at = "") =>
+  const eventRow = ([id, e]) =>
     quickRow(
       "event",
       id,
@@ -1654,31 +1589,20 @@ export function mountMap(db, records, history, signal) {
       [
         e.date > st.date ? "即将举行" : null,
         e.date,
-        org && hostRole(e, org),
+
         eventLabel(e),
       ]
         .filter(Boolean)
         .join(" · "),
     );
-  const articleRow = (a, org) =>
+  const articleRow = (a) =>
     quickRow(
       "story-all",
       a.id,
       "NotebookText",
       a.title,
-      (org ? hostRole(storedPosting(a), org) + " · " : "") +
-        a.published +
-        " · " +
-        a.source,
+      a.published + " · " + a.source,
     );
-  const officeRefs = (f) =>
-    Object.entries(orgs).filter(([id, o]) => o.mapRefs?.includes(f.id));
-  const orgAt = (f) =>
-    officeRefs(f)
-      .map(([id, o]) =>
-        quickRow("org", id, "University", o.name, "", "机构与动态"),
-      )
-      .join("");
   function placedSpaces(f) {
     return orgSpaces(f)
       .map(({ id, o, room }) =>
@@ -1696,11 +1620,10 @@ export function mountMap(db, records, history, signal) {
   function relationSearch(q) {
     const term = clean(q);
     const match = (terms) => terms.some((v) => clean(v).includes(term));
-    const org = Object.entries(orgs).filter(([, o]) =>
+    const org = Object.entries(records.orgs).filter(([, o]) =>
       match([o.name, ...o.also]),
     );
     const events = allEvents().filter(([, e]) => match([e.title]));
-    const sources = Object.entries(channels).filter(([, c]) => match([c.name]));
     const indexed = org.find(
       ([, o]) => o.spaces && match([o.name, ...o.also]) && term.length >= 3,
     );
@@ -1710,25 +1633,13 @@ export function mountMap(db, records, history, signal) {
       label: shortName[facets.get(fid).campus] + " · " + room,
       full: facets.get(fid).name + " " + room,
     }));
-    return { org, events, sources, pins };
+    return { org, events, pins };
   }
   function relationResults(r, last = false) {
     if (last)
-      return (
-        (r.events.length
-          ? section("相关活动", r.events.map((e) => eventRow(e)).join(""))
-          : "") +
-        (r.sources.length
-          ? section(
-              "发布来源",
-              r.sources
-                .map(([key, c]) =>
-                  quickRow("publisher", key, "Globe2", c.name, c.type),
-                )
-                .join(""),
-            )
-          : "")
-      );
+      return r.events.length
+        ? section("相关活动", r.events.map(eventRow).join(""))
+        : "";
     return r.org.length
       ? section(
           "机构",
@@ -1747,14 +1658,12 @@ export function mountMap(db, records, history, signal) {
       : "";
   }
   function openRelation(type, id, initial = false) {
-    const obj = { org: orgs, event: activities, publisher: channels }[type];
-    if (!Object.hasOwn(obj, id)) return false;
     const path =
-      type === "event"
+      type === "event" && Object.hasOwn(records.activities, id)
         ? "/catalog/young-events/" + encodeURIComponent(id)
-        : type === "publisher"
-          ? "/news?source=" + encodeURIComponent(id)
-          : orgs[id].page;
+        : type === "org" && Object.hasOwn(records.orgs, id)
+          ? records.orgs[id].page
+          : null;
     if (!path) return false;
     if (initial) location.replace(path);
     else location.assign(path);
@@ -2128,8 +2037,14 @@ export function mountMap(db, records, history, signal) {
         current: st.floor,
         codes: [],
       };
-    const title = room || f.name,
-      sub = room ? shortName[f.campus] + " · " + f.name : shortName[f.campus];
+    const title = room || f.name;
+    const sub = [
+      shortName[f.campus],
+      room && f.name,
+      st.floor && st.floor + "F",
+    ]
+      .filter(Boolean)
+      .join(" · ");
     const alert = classroomNotice(f, floor);
     const warning = alert
       ? btn(
@@ -2165,22 +2080,29 @@ export function mountMap(db, records, history, signal) {
         ),
       )
       .join("");
-    const header = slimHead(
-      title,
-      room && floors.length ? "" : sub,
-      "GraduationCap",
-      "release",
-    );
+    const header = slimHead(title, sub, "GraduationCap", "release");
+    const roomList = codes.length
+      ? `<div class="mini-rooms" role="group" aria-label="${attr(floor + "F 教室")}">${options}</div>`
+      : "";
+    const roomPicker =
+      room && roomList
+        ? `<details class="room-picker" data-room-picker="${attr(f.id + "/" + floor + "/" + room)}"><summary>同层教室</summary>` +
+          roomList +
+          "</details>"
+        : "";
     return (
       '<div class="class-card">' +
       header +
       aedInfo(f) +
       warning +
-      (levels ? '<div class="floor-select">' + levels + "</div>" : "") +
-      (room ? "" : '<div class="mini-rooms">' + options + "</div>") +
+      (levels
+        ? '<nav class="floor-select" aria-label="切换楼层">' + levels + "</nav>"
+        : "") +
+      (room ? "" : roomList) +
       eventAction(f) +
+      recordsAction() +
       (room
-        ? agenda(f)
+        ? agenda(f) + roomPicker
         : btn("place-details", "", "课程与动态", "class-more")) +
       "</div>"
     );
@@ -2203,13 +2125,16 @@ export function mountMap(db, records, history, signal) {
       "",
       icon("CalendarDays", 14) + niceDate(st.date) + " " + weekText(st.date),
       "inline-action",
+      "选择课程日期",
     );
     return (
-      '<div class="room-agenda">' +
+      '<section class="room-agenda" aria-label="课程表">' +
+      '<div class="agenda-lead"><strong>课程表</strong>' +
       head +
+      "</div>" +
       `<div class="lesson-items" data-building="${attr(f.id)}" data-date="${attr(st.date)}" data-room="${attr(st.room)}">` +
       lessonItems(f.id, st.date, st.room) +
-      "</div></div>"
+      "</div></section>"
     );
   }
   function venueInfo(f) {
@@ -2255,7 +2180,7 @@ export function mountMap(db, records, history, signal) {
       : all.filter(
           (a) => a.parent === f.id && !a.hidden && !/卫生间|厕所/.test(a.name),
         );
-    const related = room ? "" : placedSpaces(f) + orgAt(f);
+    const related = room ? "" : placedSpaces(f);
     if (related) choices.push(["org", "相关机构", () => related]);
     if (lessons.has(f.id)) choices.push(["courses", "课程", () => agenda(f)]);
     if (events.length)
@@ -2386,6 +2311,7 @@ export function mountMap(db, records, history, signal) {
         '">' +
         tabs +
         active[2]() +
+        recordsAction() +
         "</div>",
     );
   }
@@ -2393,12 +2319,12 @@ export function mountMap(db, records, history, signal) {
   function compactPanel(f, r, rows, found) {
     if (st.tab === "feeder")
       return (
-        slimHead(st.feeder + "接驳线", "", "BusFront", "leave-feeder") +
+        slimHead(feederTitle(st.feeder), "", "BusFront", "leave-feeder") +
         feederRoute(st.feeder, st.boarding, facets)
       );
     if (st.tab === "network") return networkPanel(st, facets);
     if (st.tab === "bus") return stopPlan(r, rows);
-    if (st.query) return results(st.query, found);
+    if (st.query) return results(st.query, found) + recordsAction();
     if (showClassCard(f)) return classCard(f);
     if (st.filter === "class") return buildingList();
     if (st.filter !== "all") {
@@ -2462,23 +2388,22 @@ export function mountMap(db, records, history, signal) {
       ![
         "venue-tab",
         "retry-lessons",
+        "more-records",
         "retry-timetable",
-        "enlarged-floor",
         "floor",
         "level",
         "layer",
         "close",
         "time",
-        "zoom-plan",
-        "plan-reset",
         "topic",
         "swap",
-        "map-data",
-        "model",
       ].includes(a)
     )
       closeModal();
     switch (a) {
+      case "more-records":
+        loader.more();
+        break;
       case "local-stop":
         jumpStop(+v);
         break;
@@ -2516,6 +2441,7 @@ export function mountMap(db, records, history, signal) {
         openVenue("courses");
         break;
       case "all-lessons":
+        reportMapAction("schedule");
         pick(st.selected, "", "keep");
         openVenue("courses");
         break;
@@ -2608,13 +2534,23 @@ export function mountMap(db, records, history, signal) {
     setContent(panel, icon(b ? "ChevronDown" : "ChevronUp", 16));
   }
 
-  const { updateCutaway, exportFloor } = floorControls({
-    st,
-    R,
-    view,
+  const { updateCutaway } = floorControls({ st, R });
+  const loader = recordLoader(
     signal,
-    current,
-  });
+    records.accept,
+    () => {
+      render("keep", true, false);
+      const section = document.querySelector("#modal[open] .venue-body")
+        ?.dataset.section;
+      if (section) openVenue(section);
+    },
+    records.clear,
+  );
+  function recordsAction() {
+    return loader.action
+      ? btn("more-records", "", loader.action, "inline-action")
+      : "";
+  }
   function render(action = "keep", keepScroll = false, writeAddress = true) {
     if (!st.selected || st.tab !== "places") returnView = null;
     st.mode = st.preferred;
@@ -2628,9 +2564,24 @@ export function mountMap(db, records, history, signal) {
       st.selected || st.tab === "bus" || st.story ? "yes" : "no";
     atlas.dataset.stop = r && st.stopIdx != null ? "yes" : "no";
     atlas.dataset.room = st.room || "";
+    onRoomChange(st.tab === "places" && !st.query ? st.room : "");
 
-    const found =
+    let found =
       st.query && st.tab === "places" ? searchResults(st.query) : null;
+    const selected = current();
+    const targets = st.query
+      ? (found?.tagged ?? [])
+      : selected
+        ? [selected.id]
+        : [];
+    const children = targets.length
+      ? all.filter((f) => targets.includes(f.parent)).map((f) => f.id)
+      : [];
+    if (
+      loader.select(found?.term ?? st.query, [...targets, ...children]) &&
+      found
+    )
+      found = searchResults(st.query);
     const searchingAED = found?.pins[0]?.aed;
     const searchPins = !searchingAED && found?.pins.length ? found.pins : null;
     const pinAreas = new Set(
@@ -2685,7 +2636,7 @@ export function mountMap(db, records, history, signal) {
     $("#ranges").replaceChildren();
 
     const lens =
-      st.tab === "bus"
+      st.tab === "bus" || st.tab === "feeder"
         ? "bus"
         : st.filter === "class" || (showClassCard(current()) && !st.story)
           ? "class"
@@ -2782,7 +2733,12 @@ export function mountMap(db, records, history, signal) {
       setContent($("#venue-pin"), venueMarker(f));
       setContent($("#venue-search"), icon("Search", 19));
     }
+    const openRoomPicker =
+      list.querySelector(".room-picker[open]")?.dataset.roomPicker;
     setContent(list, pin ? "" : compactPanel(f, r, rows, found));
+    const roomPicker = list.querySelector(".room-picker");
+    if (roomPicker && roomPicker.dataset.roomPicker === openRoomPicker)
+      roomPicker.open = true;
     if (st.tripReturn && st.tab === "places" && st.room) {
       list.insertAdjacentHTML(
         "afterbegin",
@@ -2911,6 +2867,11 @@ export function mountMap(db, records, history, signal) {
   }
   function selectTab(key) {
     if (key === "bus") {
+      if (st.tab === "feeder") {
+        openTransit(st.from, st.to);
+        scheduleModal();
+        return;
+      }
       if (st.tab === "bus") {
         scheduleModal();
         return;
@@ -2959,53 +2920,6 @@ export function mountMap(db, records, history, signal) {
     }
     browse();
   }
-  function saveFile(content, name, type) {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([content], { type }));
-    a.download = name;
-    $("#atlas").append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1200);
-  }
-  async function downloadModel(k) {
-    if (lite || !areaOrder.includes(k)) return;
-    try {
-      saveFile(await bytes(k), k + ".glb", "model/gltf-binary");
-    } catch {
-      if (!signal.aborted) toast("模型下载失败");
-    }
-  }
-  function downloadMap() {
-    const packet = {
-      date: snapshot,
-      description:
-        "USTC campus research prototype, not a navigation dataset. Relative heights only.",
-      coordinateSystem:
-        "campuses: WGS84 [lon,lat] center, local azimuthal equidistant metres [east,north]. district: (lon-117.21)*94648, (lat-31.79)*110883.",
-      attribution: [
-        "© OpenStreetMap contributors (2026-12-19 via Geofabrik), https://www.openstreetmap.org/copyright",
-        "Overture Maps Foundation 2026-12-16.0 additional candidate polygons, Qian Shi et al. (2023), DOI 10.5281/zenodo.8174931, CC BY 4.0. Reprojected and filtered.",
-        "Selected heights estimated with Wanben Wu, CNBH-10 m (2020, published 2023), DOI 10.5281/zenodo.7827315, CC BY 4.0. Median aggregated and rounded values. https://creativecommons.org/licenses/by/4.0/",
-      ],
-      geometryLicence:
-        "ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/",
-      sourceIndex: S,
-      campuses: C,
-      district: db.district,
-      nearby: db.nearby,
-      profiles: db.profiles,
-      stories: db.news,
-      contained: db.contained,
-      mealServices,
-      rooms: R,
-    };
-    saveFile(
-      JSON.stringify(packet),
-      "campus-map-" + snapshot + ".json",
-      "application/json",
-    );
-  }
   function browseMeals() {
     st.story = "";
     st.spread = "";
@@ -3026,9 +2940,6 @@ export function mountMap(db, records, history, signal) {
       $("#atlas").classList.remove("folded");
     if (extraAction(a, v, el)) return;
     switch (a) {
-      case "export-floor":
-        exportFloor();
-        break;
       case "floor-close":
         pick(st.selected, "", "keep");
         break;
@@ -3046,7 +2957,7 @@ export function mountMap(db, records, history, signal) {
         break;
       }
       case "feeder":
-        openFeeder(v, st.selected || st.boarding);
+        openFeeder(v, el.dataset.boarding || st.selected || st.boarding);
         break;
       case "aed":
         showAED();
@@ -3101,6 +3012,7 @@ export function mountMap(db, records, history, signal) {
       case "level": {
         const more = $("#modal").open;
         if (!profileLevel(db, current(), v)) break;
+        reportMapAction("floor");
         st.floor = st.floor === v ? "" : v;
         st.room = "";
         render("keep", true);
@@ -3115,6 +3027,7 @@ export function mountMap(db, records, history, signal) {
       }
       case "floor":
         if (planLevel(db, current(), v)) {
+          if (st.floor !== v) reportMapAction("floor");
           st.floor = v;
           st.room = "";
           render("keep");
@@ -3205,6 +3118,7 @@ export function mountMap(db, records, history, signal) {
         travel(facets.get(v));
         break;
       case "boarding":
+        reportMapAction("route");
         openTransit(...JSON.parse(v));
         break;
       case "board-area": {
@@ -3240,6 +3154,7 @@ export function mountMap(db, records, history, signal) {
         break;
       }
       case "alternative":
+        reportMapAction("route");
         openTransit(...v.split(",").map(Number));
         break;
       case "trip-map":
@@ -3254,9 +3169,11 @@ export function mountMap(db, records, history, signal) {
         }
         break;
       case "scheduled-trip":
+        reportMapAction("route");
         openTransit(+el.dataset.from, +el.dataset.to, v);
         break;
       case "trip":
+        reportMapAction("route");
         st.rideKey = v;
         st.stopIdx = null;
         st.mode = st.preferred;
@@ -3284,12 +3201,6 @@ export function mountMap(db, records, history, signal) {
       }
       case "about":
         about();
-        break;
-      case "map-data":
-        downloadMap();
-        break;
-      case "model":
-        downloadModel(v);
         break;
       case "time":
         timeMenu(el);
@@ -3421,6 +3332,7 @@ export function mountMap(db, records, history, signal) {
   });
   $("#search").addEventListener("keydown", (e) => {
     if (e.isComposing || e.key !== "Enter" || !st.query) return;
+    reportMapAction("search");
     e.preventDefault();
     const x = searchResults(st.query);
     e.target.blur();
@@ -3501,6 +3413,14 @@ export function mountMap(db, records, history, signal) {
     if (el.id === "news-campus") {
       openFeed(st.newsFilter, el.value);
     } else if (el.id === "from" || el.id === "to") {
+      if (Object.hasOwn(schedule.feeders, el.value)) {
+        closeModal();
+        openFeeder(
+          el.value,
+          el.id === "from" ? schedule.feeders[el.value].transfer : "",
+        );
+        return;
+      }
       st[el.id] = Number(el.value);
       openTransit(st.from, st.to);
       refreshScheduleModal();

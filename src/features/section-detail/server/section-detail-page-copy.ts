@@ -34,7 +34,6 @@ export function getSectionDetailPageCopy(locale: AppLocale) {
     },
     homeworks: copy.homeworks,
     metadata: copy.metadata,
-    roomMap: copy.roomMap,
     sectionDetail: {
       ...copy.sectionDetail,
       noSemester: copy.sections.noSemester,

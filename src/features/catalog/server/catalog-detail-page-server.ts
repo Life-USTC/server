@@ -51,7 +51,10 @@ async function loadCourseDetailPageData({
   url,
 }: CourseDetailPageInput) {
   const segment = url.pathname.split("/")[4];
-  const detailSection = isCatalogDetailTab(segment) ? segment : "introduction";
+  const detailSection =
+    segment !== "overview" && isCatalogDetailTab(segment)
+      ? segment
+      : "introduction";
   const tabQueryRedirect = resolveCatalogDetailTabQueryRedirect(
     request,
     "courses",
@@ -70,7 +73,12 @@ async function loadCourseDetailPageData({
     runCloudflareTraceSpan(
       "catalog.detail.core",
       { "catalog.detail.kind": "course" },
-      () => getCoursePage(jwId, locals.locale, sectionsPage),
+      () =>
+        getCoursePage(
+          jwId,
+          locals.locale,
+          detailSection === "sections" ? sectionsPage : 1,
+        ),
     ),
     detailSection === "introduction"
       ? runCloudflareTraceSpan(
@@ -127,7 +135,7 @@ async function loadCourseDetailPageData({
     title: `${displayName} (${course.code}) - Life@USTC`,
   });
   return {
-    course,
+    course: detailSection === "sections" ? course : { ...course, sections: [] },
     locale: locals.locale,
     copy,
     officialProfile: detailSection === "introduction" ? officialProfile : null,
@@ -178,7 +186,10 @@ async function loadTeacherDetailPageData({
   url,
 }: TeacherDetailPageInput) {
   const segment = url.pathname.split("/")[4];
-  const detailSection = isCatalogDetailTab(segment) ? segment : "introduction";
+  const detailSection =
+    segment !== "overview" && isCatalogDetailTab(segment)
+      ? segment
+      : "introduction";
   const tabQueryRedirect = resolveCatalogDetailTabQueryRedirect(
     request,
     "teachers",
@@ -196,7 +207,12 @@ async function loadTeacherDetailPageData({
   const teacher = await runCloudflareTraceSpan(
     "catalog.detail.core",
     { "catalog.detail.kind": "teacher" },
-    () => getTeacherPage(id, locals.locale, sectionsPage),
+    () =>
+      getTeacherPage(
+        id,
+        locals.locale,
+        detailSection === "sections" ? sectionsPage : 1,
+      ),
   );
   if (!teacher) catalogNotFound(locals.locale, "teachers");
   const viewer = createAnonymousViewerContext();
@@ -225,7 +241,8 @@ async function loadTeacherDetailPageData({
     })} - Life@USTC`,
   });
   return {
-    teacher,
+    teacher:
+      detailSection === "sections" ? teacher : { ...teacher, sections: [] },
     locale: locals.locale,
     copy,
     descriptionData,

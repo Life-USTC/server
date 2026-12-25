@@ -1,8 +1,10 @@
 import HouseIcon from "@lucide/svelte/icons/house";
+import RssIcon from "@lucide/svelte/icons/rss";
 import ShapesIcon from "@lucide/svelte/icons/shapes";
 import { buildSignInPageUrl } from "#lib/auth/auth-routing.js";
 import { modelIcons } from "#lib/model-icons.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
+import { publicationReturnHref } from "@/features/publications/lib/publication-page-navigation";
 import { detailNavigation } from "./detail-navigation";
 import {
   buildSettingsNavGroups,
@@ -10,6 +12,7 @@ import {
   isShellLinkActive,
   type ShellNavViewer,
 } from "./navigation";
+import { currentNewsItem, currentPublicationType } from "./shell-nav-helpers";
 import type { ShellLink, ShellNavGroup } from "./types";
 
 type Context = Parameters<typeof buildShellNavGroups>[2];
@@ -39,6 +42,16 @@ export function isCurrentScopeLink(
 
 export function flattenLinks(links: ShellLink[]): ShellLink[] {
   return links.flatMap((link) => [link, ...flattenLinks(link.items ?? [])]);
+}
+
+// Keep the shared filters on sibling views without carrying pagination,
+// detail links or a saved-only scope into a public calendar.
+function directoryView(link: ShellLink, url: URL, keys: string[]): ShellLink {
+  const params = new URLSearchParams();
+  for (const [name, value] of url.searchParams) {
+    if (keys.includes(name)) params.append(name, value);
+  }
+  return params.size ? { ...link, href: `${link.href}?${params}` } : link;
 }
 
 /**
@@ -77,6 +90,8 @@ export function buildSidebarNavigation(
     if (!group.id || !Object.hasOwn(areaIcons, group.id)) continue;
     const area = group.id as Area;
     const links = group.links.map(({ items: _local, ...link }) => {
+      if (area === "courses" && viewer?.signedIn)
+        return { ...link, href: `${link.href}?list=saved` };
       if (area !== "day" || viewer?.signedIn) return link;
       return loading
         ? { ...link, disabledReason: copy.shell.loading }
@@ -92,6 +107,54 @@ export function buildSidebarNavigation(
       disabledReason: first.disabledReason,
     });
 
+    if (
+      area === "activities" &&
+      (pathname === "/news" || pathname.startsWith("/news/"))
+    ) {
+      activeArea = area;
+      const article = currentNewsItem(pathname, pageData);
+      const listUrl = article
+        ? new URL(
+            publicationReturnHref(
+              url.searchParams.get("from"),
+              currentPublicationType(pageData),
+            ),
+            url,
+          )
+        : url;
+      const type = listUrl.searchParams.get("type");
+      const ownerId =
+        type === "notice" ? "notices" : type === "news" ? "news" : null;
+      const owner = links.find((link) => link.id === ownerId) ?? {
+        href: "/news",
+        label: copy.nav.allPublications,
+      };
+      const sharedFilters = [
+        "query",
+        "search",
+        "list",
+        "source",
+        "type",
+        "organizationLevel",
+        "keyword",
+        "fold",
+      ];
+      const list = article
+        ? { ...owner, href: listUrl.pathname + listUrl.search }
+        : directoryView({ ...owner, href: "/news" }, url, sharedFilters);
+      const sources = directoryView(
+        { href: "/news/sources", icon: RssIcon, label: copy.nav.newsSources },
+        listUrl,
+        sharedFilters,
+      );
+      local = [{ ...list, label: copy.nav.publicationList }, sources];
+      breadcrumbs.push({ label: group.label, href: "" }, list);
+      if (article) breadcrumbs.push(article);
+      else if (pathname === "/news/sources") breadcrumbs.push(sources);
+      if (!article) peers.push(...links);
+      continue;
+    }
+
     const owner = group.links.find((link) => isShellLinkActive(link, url));
     if (!owner) continue;
     activeArea = area;
@@ -104,17 +167,37 @@ export function buildSidebarNavigation(
     const child = children.find(
       (item) => item.href === pathname && item.href !== owner.href,
     );
-    breadcrumbs.push({ label: group.label, href: "" }, owner);
+    const parent = links.find((link) => link.id === owner.id) ?? owner;
+    breadcrumbs.push({ label: group.label, href: "" }, parent);
     if (record) breadcrumbs.push(record);
     else if (child) breadcrumbs.push(child);
-    if (!record && !child && owner.href === pathname) peers.push(...links);
+    if (
+      !record &&
+      ((!child && owner.href === pathname) || area === "activities")
+    )
+      peers.push(...links);
     if (owner.id === "youngEvents") {
-      local = children;
-    } else if (owner.id === "news") {
-      local = [
-        owner,
-        ...children.filter((link) => link.href === "/news/sources"),
-      ];
+      local = children.map((link) => {
+        if (
+          !record &&
+          link.href !== "/catalog/young-organizers" &&
+          pathname !== "/catalog/young-organizers"
+        ) {
+          if (link.href === pathname)
+            return { ...link, href: pathname + url.search };
+          return directoryView(link, url, [
+            "search",
+            "module",
+            "activityLevel",
+            "category",
+            "organizerId",
+            "organizationId",
+            "active",
+            "timeBasis",
+          ]);
+        }
+        return link;
+      });
     }
   }
 
