@@ -16,7 +16,10 @@ import {
   examDisplayRow,
 } from "@/features/workspace/lib/exam-display";
 import { flattenExamRows } from "@/features/workspace/lib/exam-rows";
-import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-types";
+import type {
+  SignedWorkspaceData,
+  WorkspaceSubscribedSection,
+} from "@/features/workspace/lib/workspace-controller-types";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 import { tableFilterValues } from "@/lib/table-filters";
 import {
@@ -47,7 +50,7 @@ const {
 } = $derived(copy);
 const examRows = $derived(
   signedData.subscriptions
-    ? flattenExamRows(
+    ? flattenExamRows<WorkspaceSubscribedSection>(
         signedData.subscriptions,
         signedData.referenceNow,
         workspaceCopy.notAvailable,

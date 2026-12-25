@@ -38,7 +38,7 @@
     "sql:generate": "svelte-kit sync && bun scripts/generate-prisma.ts --sql",
     "sql:check": "bun scripts/generate-prisma.ts --check-sql",
     "check:sql": "bun --no-env-file scripts/format-typed-sql.ts && bun --no-env-file scripts/check-sql.ts && bun test ./scripts/check-sql.test.ts ./scripts/typed-sql.test.ts",
-    "check": "bun run prepare && bun run check:sql && bun test ./scripts/database-errors.test.ts ./src ./packages/campus-map && bun run graphql:schema --check && biome check && svelte-check --tsconfig ./tsconfig.json",
+    "check": "bun run prepare && bun run check:sql && bun test ./scripts/database-errors.test.ts ./src ./packages/campus-map && bun run graphql:schema --check && biome check && svelte-check --tsgo-experimental-api --tsconfig ./tsconfig.json",
     "test": "playwright test"
   },
   "dependencies": {
@@ -116,6 +116,7 @@
     "svelte-check": "^4.8.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "vite": "8.3.7",
     "wrangler": "4.172.1"
   },
