@@ -89,10 +89,6 @@ $effect.pre(() => {
 });
 </script>
 
-<svelte:head>
-  <title>{data.copy.workspace.nav.bus.title} - Life@USTC</title>
-</svelte:head>
-
 <CollectionPage width="content">
   {#snippet header()}
     <header class="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">

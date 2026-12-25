@@ -52,7 +52,7 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
     const awardLink = main.getByRole("link", { name: award, exact: true });
     const search = new URLSearchParams({ query: phrase, source: sourceId });
     await page.goto(`/news?${search}`);
-    await expect(main.getByText("没有符合筛选条件的新闻或通知")).toBeVisible();
+    await expect(main.getByText("没有匹配的内容")).toBeVisible();
     const preview = main.getByRole("link", {
       name: `查看「${phrase}」的往期通知`,
     });
@@ -145,7 +145,7 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
       .getByRole("group", { name: "新闻与通知" })
       .getByRole("option");
     await expect(result).toContainText(award);
-    await expect(result).toContainText("通知 · ");
+    await expect(result).toContainText("公告 · ");
     await main.getByRole("link", { name: "在新闻页筛选和订阅" }).click();
     await expect(page).toHaveURL(
       (url) =>
@@ -154,7 +154,7 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
         url.searchParams.get("fold") === "1",
     );
     await expect(
-      main.getByText(/按以下条件搜索.*通知.*本科生.*奖学金.*优先显示申请/),
+      main.getByText(/按以下条件搜索.*公告.*本科生.*奖学金.*优先显示申请/),
     ).toBeVisible();
     await expect(awardLink).toBeVisible();
     await expect(
@@ -208,7 +208,7 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
     await dialog.getByRole("link", { name: "在新闻页筛选和订阅" }).click();
     await expect(dialog).toBeHidden();
     await expect(
-      main.getByText(/按以下条件搜索.*近 30 天.*通知.*高新校区.*校车/),
+      main.getByText(/按以下条件搜索.*近 30 天.*公告.*高新校区.*校车/),
     ).toBeVisible();
     if (isMobile) {
       await page.setViewportSize({ width: 320, height: 680 });

@@ -5,6 +5,8 @@ import {
 } from "@/lib/mcp/observability-message-summary";
 import type { McpRequestSummary } from "@/lib/mcp/observability-types";
 
+import { combineClients } from "./client-attribution";
+
 const MAX_RECORDED_ITEMS = 8;
 const MAX_OBSERVABILITY_BODY_BYTES = 64 * 1024;
 
@@ -78,7 +80,10 @@ export function summarizeMcpJsonRpcBody(body: unknown): McpRequestSummary {
     argumentKeys: [
       ...new Set(itemSummaries.flatMap((item) => item.argumentKeys ?? [])),
     ].slice(0, MAX_RECORDED_ITEMS),
-    clientInfo: itemSummaries.find((item) => item.clientInfo)?.clientInfo,
+    client: itemSummaries.reduce<McpRequestSummary["client"]>(
+      (result, item) => combineClients(result, item.client),
+      undefined,
+    ),
     protocolVersion: itemSummaries.find((item) => item.protocolVersion)
       ?.protocolVersion,
   };

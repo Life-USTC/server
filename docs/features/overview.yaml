@@ -54,6 +54,9 @@ requirements:
       submission by fixed form ID. Never send form contents, arbitrary input, link targets,
       raw URLs, entity IDs, account identities or authorization data. Personal lists, private
       pages, errors and authorization callbacks do not run the tag.
+    - The short prompt offers equal allow and decline choices and links to the privacy policy
+      from public pages. Opening the policy leaves consent unchanged. Its controls stay available
+      after a choice so the visitor can turn detailed analytics off or back on.
     - Both locales explain cookies, purposes and controls. Preserve earlier refusals and ask
       again before expanding an earlier grant. The browser remembers the new choice.
       Withdrawal stops reporting across open tabs and expires site analytics cookies.

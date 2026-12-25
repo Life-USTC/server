@@ -11,7 +11,6 @@ import LibraryBigIcon from "@lucide/svelte/icons/library-big";
 import MapIcon from "@lucide/svelte/icons/map";
 import MessagesSquareIcon from "@lucide/svelte/icons/messages-square";
 import PartyPopperIcon from "@lucide/svelte/icons/party-popper";
-import RssIcon from "@lucide/svelte/icons/rss";
 import SettingsIcon from "@lucide/svelte/icons/settings";
 import ShieldCheckIcon from "@lucide/svelte/icons/shield-check";
 import SmartphoneIcon from "@lucide/svelte/icons/smartphone";
@@ -27,7 +26,6 @@ import type { WorkspaceNavigationSummary } from "#lib/shell/shell-bootstrap.js";
 import { activeDetailTab } from "./detail-navigation";
 import {
   currentCatalogDetailItem,
-  currentNewsItem,
   type ShellCatalogCollection,
 } from "./shell-nav-helpers";
 import type { ShellLink, ShellNavGroup } from "./types";
@@ -152,10 +150,16 @@ const GROUPS: ReadonlyArray<{
         label: (nav) => nav.youngEvents,
       },
       {
-        href: "/news",
+        href: "/news?type=news",
         icon: modelIcons.news,
         id: "news",
         label: (nav) => nav.news,
+      },
+      {
+        href: "/news?type=notice",
+        icon: modelIcons.notification,
+        id: "notices",
+        label: (nav) => nav.notices,
       },
     ],
   },
@@ -346,16 +350,6 @@ function sidebarItems(
     case "youngEvents":
       items.push(...buildYoungNavGroups(copy, pathname, pageData)[0].links);
       break;
-    case "news": {
-      const article = currentNewsItem(pathname, pageData);
-      if (article) items.push({ ...article, icon: modelIcons.news });
-      items.push({
-        icon: RssIcon,
-        href: "/news/sources",
-        label: copy.nav.newsSources,
-      });
-      break;
-    }
     case "adminModeration":
       for (const queue of [
         "comments",
@@ -595,9 +589,6 @@ export function isShellLinkActive(link: ShellLink, current: NavigationUrl) {
   }
   if (target.searchParams.size > 0) return queryLinkMatches(target, current);
 
-  if (target.pathname === "/news") {
-    return pathname === "/news" || pathname.startsWith("/news/");
-  }
   if (target.pathname.startsWith("/workspace/")) {
     return pathname === target.pathname;
   }
@@ -658,7 +649,9 @@ export function keepCurrentModule(
     !event.altKey &&
     !event.shiftKey &&
     link.pathname === window.location.pathname &&
-    !link.search &&
+    (!link.search ||
+      (link.pathname === "/news" &&
+        queryLinkMatches(new URL(link.href), new URL(window.location.href)))) &&
     !link.hash
   ) {
     event.preventDefault();

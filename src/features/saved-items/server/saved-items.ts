@@ -27,10 +27,11 @@ import {
   type BookmarkType,
   bookmarkColumns,
   directoryStatesSql,
+  type SavedPageQuery,
   savedKeysSql,
   savedPageSql,
 } from "./saved-item-query";
-import { type SavedItemQuery, savedItemType } from "./schema";
+import { savedItemType } from "./schema";
 
 export function savedItemRequirement(
   type: SavedItemType,
@@ -190,7 +191,7 @@ type SavedRow = {
 
 export function listSavedItems(
   userId: string,
-  input: SavedItemQuery,
+  input: SavedPageQuery,
   locale: string,
   allowed: readonly SavedItemType[],
 ) {
