@@ -56,6 +56,5 @@ export const load: PageServerLoad = ({ locals }) => {
     copy: cli,
     examples,
     clipboard: copy.usagePages.clipboard,
-    metadataTitle: copy.metadata.pages.cli,
   };
 };

@@ -106,8 +106,6 @@ let { data }: PageProps = $props();
   }
 </style>
 
-<svelte:head><title>{data.metadataTitle} - Life@USTC</title></svelte:head>
-
 <section class={usageMarketingPageClass} data-usage-marketing="page">
   <div class={usageMarketingHeroShellClass} data-usage-marketing="hero">
     <div
