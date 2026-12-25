@@ -401,6 +401,10 @@ requirements:
     keys or values. Closed method and protocol-family categories and allowlisted tool names remain
     available when authentication rejects a parsed request. Tool execution spans use the registered
     tool name and a bounded outcome. Trusted browser clients can read the Worker request ID header.
+    Each transport event may carry a closed client category, attribution source and protocol family.
+    A declared client takes precedence over a recognized User-Agent product hint. Conflicting
+    categories in a batch are mixed. Missing evidence stays unknown. Never retain raw client names,
+    versions or header values in metrics or link requests by client identity.
   acceptance:
     given: The real transport handler, body summarizer, bookkeeping, app logger and verbose OAuth logger
       with external execution and emission sinks replaced.

@@ -5,6 +5,7 @@ import {
   shouldLogSuccessfulRequest,
 } from "@/lib/log/request-log-sampling";
 import type { McpAuthFailureDiagnostics } from "@/lib/mcp/auth-errors";
+import { safeProtocolFamily } from "@/lib/mcp/client-attribution";
 import type {
   McpDeliveryStatus,
   McpReplyOutcome,
@@ -51,22 +52,6 @@ function safeRpcMethod(methods: string[]) {
     default:
       return "other";
   }
-}
-
-function safeProtocolFamily(version: string | undefined) {
-  if (version === undefined) return "unspecified";
-  if (version === "2026-07-28") return "modern";
-  if (
-    [
-      "2024-10-07",
-      "2024-11-05",
-      "2025-03-26",
-      "2025-06-18",
-      "2025-11-25",
-    ].includes(version)
-  )
-    return "legacy";
-  return "other";
 }
 
 function safeContentType(request: Request) {

@@ -72,6 +72,12 @@ type PageRequestAnalyticsInput = {
 };
 
 type McpTransportAnalyticsInput = {
+  client: ReturnType<
+    typeof import("@/lib/mcp/client-attribution").clientAttribution
+  >;
+  protocolFamily: ReturnType<
+    typeof import("@/lib/mcp/client-attribution").safeProtocolFamily
+  >;
   deliveryStatus?: McpDeliveryStatus;
   errorName?: string;
   hasError: boolean;
@@ -1182,6 +1188,9 @@ export function writeMcpTransportAnalytics(input: McpTransportAnalyticsInput) {
           : "success",
       input.replyOutcome ?? "none",
       input.deliveryStatus ?? "none",
+      // Append only. Historical v3 points lack these three dimensions.
+      ...input.client,
+      input.protocolFamily,
     ],
     doubles: [
       input.ioObservedDurationMs,
