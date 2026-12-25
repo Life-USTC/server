@@ -221,9 +221,6 @@ function applyLayout(next: HomeTile[] | null) {
       {/each}
     </nav>
   {/if}
-  {#if editing}
-    <HomeLayoutEditor {custom} {panelNames} labels={pub.layout} {applyLayout} />
-  {/if}
   {#snippet pending(panel: "schedule" | "shortcuts")}
     <HomeSection title={panelNames[panel]} icon={panel === "schedule" ? CalendarClockIcon : LinkIcon} busy>
       <div role="status" aria-label={panelNames[panel]} aria-busy="true" class="grid gap-3">
@@ -327,7 +324,9 @@ function applyLayout(next: HomeTile[] | null) {
       {/if}
     </div>
   {/snippet}
-  {#if !custom}
+  {#if editing}
+    <HomeLayoutEditor {custom} {panelNames} labels={pub.layout} {applyLayout} {boardCard} signedIn={!!viewer} />
+  {:else if !custom}
     <div class="grid min-w-0 items-start gap-4 lg:grid-cols-2">
       <div class="grid min-w-0 gap-4">
         {#if viewer}
