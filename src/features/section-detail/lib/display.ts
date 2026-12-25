@@ -3,25 +3,8 @@ type PrimaryName = {
   namePrimary?: string | null;
 };
 
-type SecondaryName = {
-  nameEn?: string | null;
-  nameSecondary?: string | null;
-};
-
-type TeacherName = PrimaryName & SecondaryName;
-
 export function primaryName(item?: PrimaryName | null) {
   return item?.namePrimary ?? item?.nameCn ?? "";
-}
-
-export function secondaryName(item?: SecondaryName | null) {
-  return item?.nameSecondary ?? item?.nameEn ?? "";
-}
-
-export function teacherName(teacher: TeacherName) {
-  const primary = primaryName(teacher);
-  const secondary = secondaryName(teacher);
-  return secondary ? `${primary} (${secondary})` : primary;
 }
 
 export function yesNoLabel(

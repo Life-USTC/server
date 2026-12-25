@@ -28,7 +28,7 @@ export type ICalLabels = {
 
 const LABELS: Record<AppLocale, ICalLabels> = {
   "zh-cn": {
-    roomMapPrefix: "教室地图：",
+    roomMapPrefix: "校园地图 · ",
     courseCategory: "课程",
     examCategory: "考试",
     homeworkCategory: "作业",
@@ -53,7 +53,7 @@ const LABELS: Record<AppLocale, ICalLabels> = {
     examTimeTbd: "考试时间待定",
   },
   "en-us": {
-    roomMapPrefix: "Room map: ",
+    roomMapPrefix: "Campus map · ",
     courseCategory: "Course",
     examCategory: "Exam",
     homeworkCategory: "Homework",

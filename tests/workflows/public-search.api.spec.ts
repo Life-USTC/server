@@ -185,6 +185,116 @@ test("news search ranks public matches and follows revisions and withdrawals", a
   }
 });
 
+test("news matches article summaries without matching hidden publisher labels", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const site = "中国科学技术大学教务处主页";
+  const other = randomUUID();
+  const articles = [
+    { title: "春季试听安排", summary: site },
+    { title: "春季试听公告", summary: `\t${site}\n\u00a0` },
+    { title: "春季试听申请", summary: `${site}将在周五更新。` },
+    { title: "春季试听入口与教务处主页", summary: site },
+    { title: "新生指南", summary: site, source: other },
+    { title: "网址索引", summary: "USTC", source: "welcome" },
+  ].map((article) => ({ ...article, id: randomUUID() }));
+  await db.connect();
+  try {
+    const sources = await db.query<{ id: string }>(
+      `INSERT INTO "PublicationSource" (id, name, "updatedAt")
+        SELECT id,id,now() FROM unnest($1::text[]) AS id
+        ON CONFLICT DO NOTHING RETURNING id`,
+      [["teaching", "welcome", other]],
+    );
+    try {
+      for (const { id, source, title, summary } of articles) {
+        await db.query(
+          `INSERT INTO "Publication" (id, "sourceId", "canonicalUrl", title, summary, "publicationType", "updatedAt")
+           VALUES ($1,$2,$3,$4,$5,'notice',now())`,
+          [
+            id,
+            source ?? "teaching",
+            `https://ustc.example/${id}`,
+            title,
+            summary,
+          ],
+        );
+        await db.query(
+          `INSERT INTO "PublicationRevision" (id, "publicationId", title, summary, "revisionHash", "observedAt", "publicationType")
+           VALUES ($1,$1,$2,$3,repeat('a',64),now(),'notice')`,
+          [id, title, summary],
+        );
+        await db.query(
+          'UPDATE "Publication" SET "currentRevisionId" = id WHERE id=$1',
+          [id],
+        );
+      }
+
+      for (const fold of [false, true]) {
+        for (const [page, article] of [articles[3], articles[2]].entries()) {
+          const result = await request.get("/api/publications", {
+            params: {
+              source: "teaching",
+              query: "教务处主页",
+              pageSize: "1",
+              page: page + 1,
+              ...(fold && { fold: "1" }),
+            },
+          });
+          await expect(result).toBeOK();
+          expect(await result.json()).toMatchObject({
+            pagination: { total: 2, totalPages: 2 },
+            data: [{ id: article.id, revision: { summary: article.summary } }],
+          });
+        }
+      }
+      for (const [source, query, article] of [
+        ["teaching", "春季试听 中科大", articles[2]],
+        [other, site, articles[4]],
+        ["welcome", "USTC", articles[5]],
+      ] as const) {
+        const result = await request.get("/api/publications", {
+          params: { source, query },
+        });
+        await expect(result).toBeOK();
+        expect(await result.json()).toMatchObject({
+          pagination: { total: 1 },
+          data: [{ id: article.id }],
+        });
+      }
+      const global = await request.get("/api/search", {
+        params: { q: "教务处主页", limit: 10 },
+      });
+      await expect(global).toBeOK();
+      const { groups } = await global.json();
+      const news = groups.find(
+        (group: { type: string }) => group.type === "publications",
+      );
+      expect(
+        news.items.map((item: { title: string }) => item.title).sort(),
+      ).toEqual(
+        articles
+          .slice(2, 5)
+          .map((item) => item.title)
+          .sort(),
+      );
+    } finally {
+      await db.query('DELETE FROM "Publication" WHERE id = ANY($1::text[])', [
+        articles.map((article) => article.id),
+      ]);
+      await db.query(
+        'DELETE FROM "PublicationSource" WHERE id = ANY($1::text[])',
+        [sources.rows.map((row) => row.id)],
+      );
+    }
+  } finally {
+    await db.end();
+  }
+});
+
 test("activity search combines words with place, date and module on REST and GraphQL", async ({
   request,
 }) => {

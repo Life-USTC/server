@@ -1,6 +1,6 @@
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
-import { isSameDefaultWeek } from "./date-utils";
+import { isSameWeek } from "./date-utils";
 import { intlLocale, isZhLocale } from "./time-locale";
 
 type DateInput = Date | string | number;
@@ -27,7 +27,7 @@ function smartDateLabel(
     return withClock(zh ? "明天" : "Tomorrow");
   if (due.isSame(ref.subtract(1, "day"), "day"))
     return withClock(zh ? "昨天" : "Yesterday");
-  if (isSameDefaultWeek(due, ref))
+  if (isSameWeek(due, ref))
     return withClock(format({ weekday: withTime ? "short" : "long" }));
 
   const showYear = due.year() !== ref.year();

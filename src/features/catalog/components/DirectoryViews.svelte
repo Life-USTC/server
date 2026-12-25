@@ -50,13 +50,13 @@ function removeSource() {
 }
 </script>
 
-<div class="@container/directory grid min-w-0 gap-3">
+<div class="@container/directory flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
   <DirectoryTabs />
   {#if path === "/catalog/sections"}
-    <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-      <nav aria-label={labels.grouping} data-section-grouping class="flex min-w-0 flex-wrap items-stretch gap-0.5 rounded-lg bg-muted p-1 text-sm max-sm:grow @max-[16rem]/directory:w-full @max-[16rem]/directory:flex-col">
+    <div class="flex min-w-0 grow flex-wrap items-center gap-x-3 gap-y-2">
+      <nav aria-label={labels.grouping} data-section-grouping class="flex min-w-0 flex-wrap items-stretch gap-0.5 rounded-lg border bg-muted/50 p-0.5 text-sm max-sm:grow @max-[16rem]/directory:w-full @max-[16rem]/directory:flex-col">
         {#each modes as mode (mode.id)}
-          <a class="flex min-h-9 min-w-0 flex-auto items-center justify-center gap-1 rounded-md px-2 text-center font-medium text-balance text-muted-foreground [overflow-wrap:anywhere] hover:text-foreground aria-[current=page]:bg-card aria-[current=page]:font-semibold aria-[current=page]:text-primary-text aria-[current=page]:shadow-sm sm:px-3"
+          <a class="flex min-h-9 min-w-0 flex-auto items-center justify-center gap-1 rounded-md border border-transparent px-2 text-center font-medium text-balance text-muted-foreground [overflow-wrap:anywhere] hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 aria-[current=page]:border-border aria-[current=page]:bg-card aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:shadow-sm sm:px-3"
             aria-current={group === mode.id ? "page" : undefined}
             href={directoryHref(page.url,{groupBy:mode.id === "flat" ? filters.list === "saved" ? "flat" : null : mode.id})}>
             <mode.icon class="hidden size-4 shrink-0 @min-[22rem]/directory:block" aria-hidden="true" />{labels[mode.id]}

@@ -48,20 +48,24 @@ the compatibility workflow provide the review checks.
 
 ## Releases
 
-The [release workflow](.github/workflows/release-pr.yml) runs on `dev` every
-Tuesday at 16:17 Asia/Shanghai (08:17 UTC). It opens one `dev` → `main` PR
-when there are pending changes. It skips empty batches and leaves an existing
-PR alone. For an earlier release, run **Open release PR** on `dev` from
-Actions. The workflow has no deployment or merge step.
+The [release workflow](.github/workflows/release-pr.yml) is scheduled on
+`dev` every Tuesday at 09:17 Asia/Shanghai (01:17 UTC). It opens one
+`dev` → `main` PR when there are pending changes. It skips empty batches
+and leaves an existing PR alone. The workflow has no deployment or merge step.
 
-1. If GitHub prompts for approval on a bot-created PR, a maintainer selects
+[GitHub can delay scheduled runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+If the release PR is late or you need an earlier release, run **Open release PR**
+on `dev` from Actions or use `gh workflow run release-pr.yml --ref dev` in
+the Server repository. Both paths use the same duplicate check.
+
+1. If GitHub prompts for approval on a bot-created PR, select
    **Approve workflows to run**. Verify **CI**, **OpenAPI compatibility**,
    **GraphQL compatibility** and [**Release source**](.github/workflows/release-source.yml).
    Review any deliberate contract changes again against production.
 2. Review the complete diff and database migrations. New merges into `dev`
    update the open batch. Recheck the latest revision before publishing.
    Fix issues through ordinary PRs to `dev`.
-3. A maintainer selects **Create a merge commit**. Keep `dev` and its history
+3. Select **Create a merge commit**. Keep `dev` and its history
    so the next comparison starts after the released changes. Do not squash,
    rebase, reset or delete the release branch.
 4. Verify the `main` push checks, [database deployment](.github/workflows/db-migrate-deploy.yml)
@@ -94,28 +98,27 @@ deployment metadata, split traffic and rerunning the deployed commit all
 select a full build. After changing build-time settings outside Git, use the
 full build and deploy commands if the current commit was previously skipped.
 
-The Wrangler build step in Cloudflare Workers Builds waits for successful CI on
-the exact `main` push. It also checks the database migration workflow, requiring
-an exact-head migration run for changes covered by its path filter. A failed
-check, incomplete checks after 12 minutes, or a superseded commit stops the
-upload. Use the Workers Builds check on the GitHub commit to find the associated
-Worker version. Retry that build after rerunning a failed GitHub check.
+Workers Builds, GitHub checks and database migrations run independently.
+Schema changes must be compatible with either deployment order. The previous
+Worker must work with the migrated schema, and the new Worker must work with
+the previous schema. Use the Workers Builds check on the GitHub commit to find
+the associated Worker version.
 
-The first check runs immediately. While the exact CI run is pending, the gate
-checks once a minute to conserve GitHub API quota. It checks every 30 seconds
-during run discovery and migration checks. With less than 90 seconds left,
-the next wait is capped at 30 seconds to leave time for the final reads.
+### Production diagnostics
 
-The gate retries a transient GitHub read at most twice within the same
-12-minute deadline. It honors GitHub's retry delay and exhausted rate-limit
-window. A 403 or 429 without timing information waits at least a minute
-before retrying, following [GitHub's recommendations](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#handle-rate-limit-errors-appropriately).
-An HTTP 403 alone does not identify the cause. A persistent error stops the
-upload.
+The production Worker disables automatic invocation records in
+[Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/).
+Keep `logs.head_sampling_rate` at `1` so Cloudflare does not sample out
+application errors or slow requests. The [application sampler](src/lib/log/request-log-sampling.ts)
+still limits routine success logs. [Traces](https://developers.cloudflare.com/workers/observability/traces/)
+sample 20% of invocations separately. Use Workers metrics for traffic and
+error rates and Analytics Engine for application aggregates.
 
-The gate reads public GitHub Actions results. An optional
-`RELEASE_GITHUB_TOKEN` build secret with Actions and Contents read access can
-raise the API limit for shared runners.
+After release, filter by the deployed version and check for application
+events and spans over a busy interval. Expect no new `cf-worker-event`
+records for that version. To restore per-invocation diagnostics for future
+traffic, set `observability.logs.invocation_logs` to `true` in
+[wrangler.jsonc](wrangler.jsonc) and follow the usual release process.
 
 ## Catalog database
 
@@ -152,6 +155,12 @@ For a large fixed read or a write that returns rows, put one statement in
 `@/generated/prisma/sql/<queryName>` and call `$queryRawTyped` on the same client
 or transaction that owns the request's RLS context. Check nullability at outer
 joins and aggregates. Keep dynamic predicates in reviewed Prisma fragments.
+
+Keep `NOW() IS NOT NULL` on the device approval, decision and grant reads.
+Those reads need fresh authorization state. The stable function keeps them
+out of [Hyperdrive's query cache](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/).
+The [query plan checks](docs/test-runtime.md#postgresql-query-plans) verify
+the fixed embedding limit against the worker's batch size.
 
 For direct adapter reads, pass a generated query and its parameter metadata
 to `typedStatement`. Verify the decoded shape of JSON results. Use

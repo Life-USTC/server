@@ -1,10 +1,12 @@
 import { error } from "@sveltejs/kit";
+import { publicationLocations } from "@/features/campus-map/server/publication-locations";
 import { publicationPoster } from "@/features/publications/lib/publication-image-metadata";
 import { findCampusReport } from "@/features/publications/server/publication-campus-report";
 import { publicationTextHash } from "@/features/publications/server/publication-ingestion-keys";
 import { getPublicationPageCopy } from "@/features/publications/server/publication-page-copy";
 import { getPublicPublicationById } from "@/features/publications/server/publication-public-read-service";
 import { publicationDetailSummary } from "@/features/publications/server/publication-summary";
+import { publicationOrganizerHrefs } from "@/features/young/server/organizer-profile";
 import { updateSocialMetadata } from "@/lib/social-metadata";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 import type { PageServerLoad } from "./$types";
@@ -12,7 +14,7 @@ import type { PageServerLoad } from "./$types";
 export const load: PageServerLoad = async (event) => {
   const [layoutData, publication] = await Promise.all([
     event.parent(),
-    getPublicPublicationById(event.params.id, { includeBodyText: false }),
+    getPublicPublicationById(event.params.id),
   ]);
   const copy = getPublicationPageCopy(event.locals.locale);
   if (!publication) {
@@ -38,9 +40,13 @@ export const load: PageServerLoad = async (event) => {
   return {
     publication: {
       id: publication.id,
+      mapLinks: publicationLocations(revision),
       publicationType: publication.publicationType,
       topics: publication.topics,
       source: publication.source,
+      organizerHref: (
+        await publicationOrganizerHrefs([publication.source.id])
+      ).get(publication.source.id),
       ...poster,
       wechatMetadata,
       campusReport:

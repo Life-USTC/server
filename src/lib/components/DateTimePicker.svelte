@@ -1,27 +1,13 @@
 <script lang="ts">
 import { type CalendarDate, parseDate } from "@internationalized/date";
 import CalendarIcon from "@lucide/svelte/icons/calendar";
-import ChevronLeft from "@lucide/svelte/icons/chevron-left";
-import ChevronRight from "@lucide/svelte/icons/chevron-right";
-import {
-  Calendar,
-  CalendarDay,
-  CalendarGrid,
-  CalendarHeading,
-  CalendarMonthSelect,
-  CalendarNext,
-  CalendarPrevious,
-  CalendarWeekday,
-  CalendarWeekdays,
-  CalendarWeeks,
-  CalendarYearSelect,
-} from "@ui-sdk/svelte/calendar";
 import { untrack } from "svelte";
 import { dateTimePickerCopy } from "#lib/components/date-time-picker-copy.js";
 import {
   dateTimeLocalValue,
   parseDateTimeLocal,
 } from "#lib/components/date-time-picker-value.js";
+import PickerCalendar from "#lib/components/PickerCalendar.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
 import { Input } from "#lib/components/ui/input/index.js";
@@ -77,8 +63,8 @@ function commit(nextDate = selectedDate, nextTime = timeValue) {
   lastSyncedValue = value;
 }
 
-function handleDateChange(next: string | (string | null)[] | null) {
-  selectedDate = typeof next === "string" ? parseDate(next) : undefined;
+function handleDateChange(next: string | null) {
+  selectedDate = next ? parseDate(next) : undefined;
   commit();
 }
 
@@ -143,28 +129,12 @@ let rootProps = $derived.by(() => {
         {/snippet}
       </Popover.Trigger>
       <Popover.Content class="w-auto overflow-hidden p-0" align="start">
-        <Calendar
+        <PickerCalendar
           value={selectedDate?.toString() ?? null}
-          onValueChange={handleDateChange}
-          locale={activeLocale === "zh-cn" ? "zh-CN" : "en-US"}
-          aria-label={calendarButtonLabel}
-        >
-          <div class="flex items-center justify-between gap-1">
-            <CalendarPrevious aria-label={pickerCopy.previous}><ChevronLeft /></CalendarPrevious>
-            <CalendarHeading class="sr-only" />
-            <CalendarMonthSelect />
-            <CalendarYearSelect />
-            <CalendarNext aria-label={pickerCopy.next}><ChevronRight /></CalendarNext>
-          </div>
-          <CalendarGrid>
-            <CalendarWeekdays>
-              {#snippet children(index)}<CalendarWeekday {index} />{/snippet}
-            </CalendarWeekdays>
-            <CalendarWeeks>
-              {#snippet children(cell)}<CalendarDay value={cell.date} />{/snippet}
-            </CalendarWeeks>
-          </CalendarGrid>
-        </Calendar>
+          onDateChange={handleDateChange}
+          locale={activeLocale}
+          label={calendarButtonLabel}
+        />
         <Field.FieldGroup class="gap-3 p-3">
           <Field.Field>
             <Field.FieldLabel for={`${controlId}-time`}>

@@ -1,0 +1,3 @@
+[install]
+# Preserve the Server dependency layout when adding workspaces.
+linker = "hoisted"

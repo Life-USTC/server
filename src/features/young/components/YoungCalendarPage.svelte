@@ -115,7 +115,7 @@ const calendarLabels = $derived({
 
 <CollectionPage title={youngCopy.calendarTitle}>
   {#snippet belowTitle()}
-    {#if filters.timeBasis === "activity"}
+    {#if filters.timeBasis === "activity" && conflictStatus !== "signin"}
       <div
         tabindex="-1"
         role="status"
@@ -123,11 +123,6 @@ const calendarLabels = $derived({
       >
         {#if conflictStatus === "loading"}
           <span>{youngCopy.conflictLoading}</span>
-        {:else if conflictStatus === "signin"}
-          <a
-            class="inline-flex min-h-11 items-center text-primary-text underline underline-offset-4 md:min-h-8"
-            href={`/account/sign-in?callbackUrl=${encodeURIComponent(calendarHref(view, anchorDate))}`}
-          >{youngCopy.conflictSignin}</a>
         {:else if conflictStatus === "failed"}
           <span class="text-destructive-text">{youngCopy.conflictUnavailable}</span>
           <Button variant="outline" class="min-h-11 text-foreground md:min-h-8" onclick={retryCheck}>

@@ -123,8 +123,15 @@ requirements:
     - Production still executes a public GET query.
 - id: graphql.request-budgets
   category: validation
-  rule: GraphQL HTTP request bodies have an inclusive 64 KiB UTF-8 byte limit. A larger body returns 413
-    REQUEST_TOO_LARGE before execution.
+  expectation:
+    kind: json_body_limit
+    surface: graphql
+    max_bytes: 65536
+    encoding: utf8
+    oversize_status: 413
+    code: REQUEST_TOO_LARGE
+    before:
+    - execution
   acceptance:
     given: A valid UTF-8 GraphQL JSON request reaches the 65536-byte boundary.
     when: The actual GraphQL HTTP handler processes the request.
@@ -236,22 +243,38 @@ requirements:
     - The upload metadata and object remain, and no success audit is written.
 - id: graphql.pagination
   category: validation
-  rule: 'Every GraphQL collection is bounded: Workspace todos, subscriptions, homeworks, schedules, exams and
-    notifications use PageInput, while nested Schedule.teachers, Schedule.teacherParticipations and Exam.examRooms
-    return their own PageInput-backed pages; inputs default to page 1 and pageSize 20, page must be between
-    1 and 100, and pageSize must be between 1 and 100.'
+  expectation:
+    kind: pagination
+    surface: graphql
+    scope: all_collections
+    input_type: PageInput
+    workspace: [todos, subscriptions, homeworks, schedules, exams, notifications]
+    independent_pages: [SectionHistoryEntry.teachers, Schedule.teachers, Schedule.teacherParticipations, Exam.examRooms]
+    defaults: {page: 1, pageSize: 20}
+    inputs: [page, pageSize]
+    integer: true
+    minimum: 1
+    maximum: 100
+    out_of_range: reject
   acceptance:
     given: Owner-scoped workspace data and nested schedule/exam collections.
     when: The HTTP handler executes every core workspace page at default, minimum, maximum and invalid
       boundaries.
     then:
     - Defaults are page 1/pageSize 20; page and pageSize 1-100 are accepted and 0/101 rejected.
-    - Nested schedule teachers/participations and exam rooms preserve page metadata and cap 101-item inputs
+    - Nested teaching history instructors, schedule teachers/participations and exam rooms preserve page metadata and cap 101-item inputs
       at the requested 20 or 100.
 - id: graphql.search-boundary
   category: validation
-  rule: GraphQL search filter strings accept 2-200 characters, matching public catalog REST, Web, and
-    MCP search surfaces.
+  expectation:
+    kind: input_constraints
+    surface: graphql
+    consistent_with:
+    - rest
+    - web
+    - mcp
+    inputs:
+      search: {type: string, min_length: 2, max_length: 200}
   acceptance:
     given: Search strings sit below, at, and above the2-200-character bounds.
     when: The GraphQL search validator parses them.
@@ -264,8 +287,13 @@ requirements:
     Prisma directly.
 - id: graphql.request-cache
   category: consistency
-  rule: Entity DataLoaders batch and cache within one GraphQL request only; a new request starts with
-    a fresh cache.
+  expectation:
+    kind: cache_policy
+    scope:
+    - entity_dataloaders
+    visibility: request
+    batch: true
+    reuse_across_requests: false
   acceptance:
     given: One request loads duplicate entity keys and a later request loads the same key.
     when: The production DataLoaders batch their feature-service requests.
@@ -515,8 +543,13 @@ requirements:
     - A missing OAuth permission returns FORBIDDEN with the required feature scope.
 - id: graphql.request-single-operation
   category: validation
-  rule: GraphQL HTTP accepts one operation request per HTTP call and rejects JSON arrays of batched operation
-    requests.
+  expectation:
+    kind: request_limit
+    surface: graphql
+    scope: http_request
+    metric: operations
+    maximum: 1
+    reject_arrays: true
   acceptance:
     given: A JSON array contains two GraphQL operation requests.
     when: The actual GraphQL HTTP handler processes the request.
@@ -524,8 +557,13 @@ requirements:
     - The request is rejected before domain execution.
 - id: graphql.request-depth
   category: validation
-  rule: A GraphQL operation may nest selections at most eight levels deep; over-depth documents fail before
-    resolver execution.
+  expectation:
+    kind: request_limit
+    surface: graphql
+    scope: operation
+    metric: selection_depth
+    maximum: 8
+    before: resolvers
   acceptance:
     given: An otherwise small document nests beyond eight levels.
     when: The actual GraphQL HTTP handler processes the request.
@@ -533,7 +571,13 @@ requirements:
     - A depth-specific validation error is returned before domain execution.
 - id: graphql.request-top-level
   category: validation
-  rule: A GraphQL query or mutation has at most ten top-level fields after fragment expansion.
+  expectation:
+    kind: request_limit
+    surface: graphql
+    scope: query_or_mutation
+    metric: top_level_fields
+    maximum: 10
+    expand_fragments: true
   acceptance:
     given: The document sits at the allowed structural boundary and then exceeds it.
     when: The actual GraphQL handler applies production parser and validation plugins.
@@ -542,7 +586,12 @@ requirements:
     - Over-limit input fails before domain execution.
 - id: graphql.request-aliases
   category: validation
-  rule: A GraphQL document contains at most fifteen aliases.
+  expectation:
+    kind: request_limit
+    surface: graphql
+    scope: document
+    metric: aliases
+    maximum: 15
   acceptance:
     given: The document sits at the allowed structural boundary and then exceeds it.
     when: The actual GraphQL handler applies production parser and validation plugins.
@@ -551,7 +600,12 @@ requirements:
     - Over-limit input fails before domain execution.
 - id: graphql.request-directives
   category: validation
-  rule: A GraphQL document contains at most ten directives.
+  expectation:
+    kind: request_limit
+    surface: graphql
+    scope: document
+    metric: directives
+    maximum: 10
   acceptance:
     given: The document sits at the allowed structural boundary and then exceeds it.
     when: The actual GraphQL handler applies production parser and validation plugins.
@@ -560,7 +614,12 @@ requirements:
     - Over-limit input fails before domain execution.
 - id: graphql.request-tokens
   category: validation
-  rule: The GraphQL parser accepts at most 1000 lexical tokens per document.
+  expectation:
+    kind: request_limit
+    surface: graphql
+    scope: document
+    metric: lexical_tokens
+    maximum: 1000
   acceptance:
     given: The document sits at the allowed structural boundary and then exceeds it.
     when: The actual GraphQL handler applies production parser and validation plugins.
@@ -569,8 +628,14 @@ requirements:
     - Over-limit input fails before domain execution.
 - id: graphql.request-cost
   category: validation
-  rule: A GraphQL operation with estimated cost greater than 5000 is rejected before resolver execution.
-    Cost weights paginated selections by effective pageSize, including variables.
+  expectation:
+    kind: request_limit
+    surface: graphql
+    scope: operation
+    metric: estimated_cost
+    maximum: 5000
+    before: resolvers
+    weight_by: effective_pageSize_including_variables
   acceptance:
     given: Paginated fields use a variable pageSize that exceeds the operation cost budget.
     when: The actual GraphQL HTTP handler processes the request.
@@ -591,7 +656,14 @@ requirements:
     - The stated maximum prices proportionally to its row count.
 - id: graphql.request-timeout
   category: validation
-  rule: GraphQL HTTP execution stops waiting after a five-second request deadline and reports REQUEST_TIMEOUT.
+  expectation:
+    kind: error_response
+    surface: graphql
+    operation: http_execution
+    condition: deadline_exceeded
+    timeout_ms: 5000
+    effect: stop_waiting
+    code: REQUEST_TIMEOUT
   acceptance:
     given: A GraphQL HTTP query has entered a resolver that remains pending.
     when: The production handler reaches its five-second deadline.
@@ -639,8 +711,14 @@ requirements:
       user ID.
 - id: graphql.registered-operation-timeout
   category: validation
-  rule: Registered GraphQL operation execution through MCP stops waiting after a five-second deadline
-    and reports REQUEST_TIMEOUT.
+  expectation:
+    kind: error_response
+    surface: mcp
+    operation: registered_graphql_operation
+    condition: deadline_exceeded
+    timeout_ms: 5000
+    effect: stop_waiting
+    code: REQUEST_TIMEOUT
   acceptance:
     given: A registered query has entered a resolver that remains pending.
     when: The production runner passes its5000ms deadline.
@@ -754,6 +832,7 @@ capabilities:
       items:
       - account.profile / account.clientActivity
       - catalog.courses / catalog.sections / catalog.teachers
+      - catalog.courseSections / catalog.teacherSections
       - catalog.semesters / catalog.currentSemester / catalog.busRoutes / catalog.busTimetable / catalog.busNextDeparture
       - catalog.youngEvents / catalog.youngEvent
       - community.user

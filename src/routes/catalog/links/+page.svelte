@@ -48,10 +48,6 @@ function retry() {
 }
 </script>
 
-<svelte:head>
-  <title>{copy.nav.links.title} - Life@USTC</title>
-</svelte:head>
-
 <CollectionPage
   description={copy.nav.links.description}
   panel={false}

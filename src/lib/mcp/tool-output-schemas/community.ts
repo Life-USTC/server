@@ -154,29 +154,6 @@ export const descriptionUpsertMcpSchema = descriptionUpsertOutputSchema(
   descriptionDetailMcpSchema,
 );
 
-export const MARKDOWN_MODE_OUTPUT_SCHEMAS = {
-  community_comment_list: {
-    default: commentListOutputSchema(compactCommentNodeSchema),
-    full: commentListOutputSchema(fullCommentNodeSchema),
-  },
-  community_comment_get: {
-    default: commentThreadOutputSchema(compactCommentNodeSchema),
-    full: commentThreadOutputSchema(fullCommentNodeSchema),
-  },
-  community_comment_replies: {
-    default: commentRepliesOutputSchema(compactCommentNodeSchema),
-    full: commentRepliesOutputSchema(fullCommentNodeSchema),
-  },
-  community_description_get: {
-    default: descriptionOutputSchema(compactDescriptionDetailSchema),
-    full: descriptionOutputSchema(descriptionDetailSchema.strict()),
-  },
-  community_description_set: {
-    default: descriptionUpsertOutputSchema(compactDescriptionDetailSchema),
-    full: descriptionUpsertOutputSchema(descriptionDetailSchema.strict()),
-  },
-} satisfies Record<string, Record<"default" | "full", McpToolOutputSchema>>;
-
 export const communityModeOutputSchemas = {
   community_user_get: {
     default: publicProfileOutputSchema(compactUserSchema),

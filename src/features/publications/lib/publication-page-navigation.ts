@@ -19,10 +19,15 @@ export function noticeHistoryHref(keyword: string) {
 }
 
 /** Only the public list can be a detail page's return destination. */
-export function publicationReturnHref(from: string | null) {
-  if (!from || (from !== "/news" && !from.startsWith("/news?"))) return "/news";
+export function publicationReturnHref(
+  from: string | null,
+  type?: PublicationListFilters["type"],
+) {
+  const fallback = publicationListHref({ type });
+  if (!from || (from !== "/news" && !from.startsWith("/news?")))
+    return fallback;
   const target = new URL(from, "https://publication.invalid");
-  if (target.pathname !== "/news") return "/news";
+  if (target.pathname !== "/news") return fallback;
   return `${target.pathname}${target.search}`;
 }
 

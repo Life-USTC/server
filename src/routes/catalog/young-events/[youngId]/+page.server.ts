@@ -1,4 +1,5 @@
 import { error } from "@sveltejs/kit";
+import { eventDestinations } from "@/features/campus-map/server/locations";
 import { loadYoungEventDetailPage } from "@/features/young/server/young-page-load";
 import { updateSocialMetadata } from "@/lib/social-metadata";
 import type { PageServerLoad } from "./$types";
@@ -20,6 +21,8 @@ export const load: PageServerLoad = async (event) => {
 
   return {
     ...data,
+    locations: eventDestinations(data.event.location, data.event.places)
+      .entries,
     socialMetadata: updateSocialMetadata(layoutData.socialMetadata, {
       description: data.copy.youngEvents.description,
       title: `${data.event.name} - Life@USTC`,

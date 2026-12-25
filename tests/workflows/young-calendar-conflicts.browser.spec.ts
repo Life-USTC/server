@@ -12,8 +12,9 @@ test("retry a personal conflict check without reloading the activity calendar", 
   const db = new Client({ connectionString });
   const choir = randomUUID();
   const ids = [choir, randomUUID(), randomUUID()];
-  const path =
-    "/catalog/young-events/calendar?view=day&date=2026-05-10&module=z";
+  // Give each run its own public calendar cache entry for the seeded events.
+  const activityLevel = `conflict-${choir}`;
+  const path = `/catalog/young-events/calendar?view=day&date=2026-05-10&module=z&activityLevel=${activityLevel}`;
   const calendar = "/api/workspace/calendar/events";
   const reads: string[] = [];
   let documents = 0;
@@ -34,10 +35,10 @@ test("retry a personal conflict check without reloading the activity calendar", 
   try {
     await db.query(
       `INSERT INTO "YoungEvent" ("youngId", name, "startAt", "endAt", "applyStartAt",
-          "applyEndAt", "isActive", "rawJson", module, "moduleCode", "categoryCode", "formCode", places)
+          "applyEndAt", "isActive", "rawJson", module, "moduleCode", "categoryCode", "formCode", places, "activityLevel")
        SELECT id, title, starts::timestamp, ends::timestamp,
           '2026-05-09 00:00', '2026-05-10 00:10', true, '{}', '智', 'z', '0', '0',
-          CASE WHEN id = $2 THEN $4::jsonb END
+          CASE WHEN id = $2 THEN $4::jsonb END, $5
        FROM (VALUES
           ($1, 'Choir rehearsal', '2026-05-10 09:00', '2026-05-10 10:00'),
           ($2, 'Photo workshop', '2026-05-10 09:15', '2026-05-10 10:45'),
@@ -49,6 +50,7 @@ test("retry a personal conflict check without reloading the activity calendar", 
           { placeSt: "2026-05-10 17:15:00", placeEt: "2026-05-10 17:30:00" },
           { placeSt: "2026-05-10 18:00:00", placeEt: "2026-05-10 18:45:00" },
         ]),
+        activityLevel,
       ],
     );
     await expect(
@@ -61,7 +63,9 @@ test("retry a personal conflict check without reloading the activity calendar", 
     ).toBeOK();
 
     const main = page.getByRole("main");
-    const photo = main.getByRole("link", { name: /Photo workshop/ });
+    const photo = main
+      .getByRole("link", { name: /Photo workshop/ })
+      .and(page.locator(`a[href="/catalog/young-events/${ids[1]}"]`));
     const warning = "Time conflict";
     const retry = main.getByRole("button", { name: "Retry", exact: true });
     const hold = Promise.withResolvers<void>();

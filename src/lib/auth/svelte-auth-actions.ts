@@ -1,8 +1,4 @@
-import {
-  DEV_ADMIN_PROVIDER_ID,
-  DEV_DEBUG_PROVIDER_ID,
-  resolveAuthProviderDecision,
-} from "@/lib/auth/provider-ids";
+import { resolveAuthProviderDecision } from "@/lib/auth/provider-ids";
 import { applyAuthResponseCookies } from "@/lib/auth/svelte-auth-cookies";
 import type { AuthActionInput, SignInResult } from "./svelte-auth-action-types";
 import { extractResultUrl } from "./svelte-auth-action-types";
@@ -49,8 +45,3 @@ export async function linkAccountFromSvelteAction(
   applyAuthResponseCookies(response.headers, input.cookies);
   return { url: extractResultUrl(response.result, input.callbackUrl) };
 }
-
-export const DEBUG_PROVIDER_LABELS = {
-  [DEV_DEBUG_PROVIDER_ID]: "Debug user",
-  [DEV_ADMIN_PROVIDER_ID]: "Debug admin",
-};

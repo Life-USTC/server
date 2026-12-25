@@ -49,14 +49,11 @@ requirements:
   applies_to:
   - protocol-endpoint
   expectation:
-    kind: enum_input
+    kind: input_constraints
     surface: service
     operation: mcpModeInputSchema
-    input: mode
-    values:
-    - default
-    - full
-    default: default
+    inputs:
+      mode: {type: enum, values: [default, full], default: default}
   acceptance:
     given: MCP output mode is absent, one of the supported values, or an unsupported input.
     when: The shared production MCP input schema parses each value.
@@ -94,16 +91,24 @@ requirements:
       a data payload.
 - id: mcp.catalog-pagination
   category: validation
-  rule: Academic semester, course, section and teacher MCP lists accept page/limit1-100 with defaults
-    page1 and limit20.
+  expectation:
+    kind: pagination
+    surface: mcp
+    scope: [semester, course, section, teacher]
+    defaults: {page: 1, limit: 20}
+    inputs: [page, limit]
+    integer: true
+    minimum: 1
+    maximum: 100
+    out_of_range: reject
   rationale: Tool inventory is canonical in mcp.personal-workspace-focus. Young pagination has its own
     documented domain bounds.
   acceptance:
-    given: Four academic catalog tools in a case-owned database behind the production Node loopback
+    given: Academic catalog search and history tools in a case-owned database behind the production Node loopback
       routes, receiving omitted, boundary and out-of-range pagination inputs.
     when: Anonymous clients invoke the real HTTP transport and read pagination metadata.
     then:
-    - Default and1/100 values return the requested bounded page.
+    - Defaults and both boundary values return the requested bounded page.
     - 0/101 page or limit values reject before data results.
 - id: mcp.aggregate-before-fanout
   category: presentation
@@ -151,7 +156,7 @@ requirements:
   category: presentation
   rule: Compact course search includes available category and education-level labels alongside the
     course name and identifiers. Course detail includes a teaching-section count and directs callers
-    to catalog_section_search for term filtering and section pagination.
+    to catalog_course_section_list for full history and catalog_section_search for active sections by term.
   acceptance:
     given: A course with known category and level and at least one teaching section.
     when: A caller uses course search and course detail in default mode.
@@ -311,8 +316,13 @@ requirements:
     - The request returns401 and leaves the reservation unchanged with no completed upload row.
 - id: mcp.request-body-limit
   category: validation
-  rule: All MCP JSON request bodies have an inclusive64KiB byte limit before optional authentication or
-    business dispatch. Oversized declared or streamed bodies return413.
+  expectation:
+    kind: json_body_limit
+    surface: mcp
+    max_bytes: 65536
+    oversize_status: 413
+    measure: [declared, streamed]
+    before: [optional_authentication, dispatch]
   acceptance:
     given: A private database and Node HTTP MCP server receiving a valid 65536-byte JSON-RPC request
       and larger bodies, including a direct chunked Request stream.
@@ -355,8 +365,14 @@ requirements:
     - The native handshake and public call succeed with a complete structured result.
 - id: mcp.request-batch-rejection
   category: validation
-  rule: JSON-RPC arrays return400/-32600 before authentication, mutation budgets, usage accounting or
-    tool execution. Clients send one MCP request per HTTP POST.
+  expectation:
+    kind: error_response
+    surface: mcp
+    condition: json_rpc_array
+    requests_per_post: 1
+    status: 400
+    json_rpc_code: -32600
+    before: [authentication, mutation_budget, usage_accounting, tool_execution]
   acceptance:
     given: A private database, Node HTTP routes and a signed todo-write grant.
     when: Submit JSON-RPC arrays of0,1,2,50 and51 write requests within the body byte limit.
@@ -385,6 +401,10 @@ requirements:
     keys or values. Closed method and protocol-family categories and allowlisted tool names remain
     available when authentication rejects a parsed request. Tool execution spans use the registered
     tool name and a bounded outcome. Trusted browser clients can read the Worker request ID header.
+    Each transport event may carry a closed client category, attribution source and protocol family.
+    A declared client takes precedence over a recognized User-Agent product hint. Conflicting
+    categories in a batch are mixed. Missing evidence stays unknown. Never retain raw client names,
+    versions or header values in metrics or link requests by client identity.
   acceptance:
     given: The real transport handler, body summarizer, bookkeeping, app logger and verbose OAuth logger
       with external execution and emission sinks replaced.
@@ -633,10 +653,12 @@ capabilities:
         - catalog_semester_current
         - catalog_course_search
         - catalog_course_get
+        - catalog_course_section_list
         - catalog_section_search
         - catalog_section_get
         - catalog_teacher_search
         - catalog_teacher_get
+        - catalog_teacher_section_list
         - catalog_section_match_preview
       - name: Comments
         tools:

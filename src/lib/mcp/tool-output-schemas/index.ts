@@ -40,7 +40,6 @@ import {
 import {
   communityModeOutputSchemas,
   communityToolOutputSchemas,
-  MARKDOWN_MODE_OUTPUT_SCHEMAS,
 } from "./community";
 import {
   type McpToolOutputSchema,
@@ -175,13 +174,6 @@ export function getMcpToolOutputSchemaForMode(
     return nonAcademicModeOutputSchemas[name as NonAcademicModeToolName][mode];
   }
   return getMcpToolOutputSchema(name);
-}
-
-export function getMarkdownMcpToolOutputSchemaForMode(
-  name: keyof typeof MARKDOWN_MODE_OUTPUT_SCHEMAS,
-  mode: "default" | "full",
-): McpToolOutputSchema {
-  return MARKDOWN_MODE_OUTPUT_SCHEMAS[name][mode];
 }
 
 export function hasMcpToolOutputSchema(name: string): boolean {

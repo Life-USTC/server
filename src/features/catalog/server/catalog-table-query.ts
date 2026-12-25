@@ -179,7 +179,7 @@ function teacherPresence(filters: CatalogTableFilters) {
   }
 }
 
-function courseConditions(filters: CatalogTableFilters) {
+function courseQuery(filters: CatalogTableFilters) {
   const conditions: Prisma.Sql[] = [];
   if (filters.list === "saved")
     conditions.push(Prisma.sql`EXISTS (
@@ -194,10 +194,17 @@ function courseConditions(filters: CatalogTableFilters) {
     conditions.push(
       Prisma.sql`(${nameContains("c", filters.search)} OR ${contains(columns.c.code, filters.search)})`,
     );
-  return conditions;
+  return {
+    id: columns.c.id,
+    singlePass: false,
+    from: Prisma.sql`"Course" AS "c"`,
+    where: conjunction(conditions),
+    orderBy: Prisma.sql`"c"."code" ASC, "c"."jwId" ASC`,
+    filters,
+  };
 }
 
-function teacherConditions(filters: CatalogTableFilters) {
+function teacherQuery(filters: CatalogTableFilters) {
   const conditions: Prisma.Sql[] = [];
   if (filters.list === "saved")
     conditions.push(Prisma.sql`EXISTS (
@@ -208,8 +215,7 @@ function teacherConditions(filters: CatalogTableFilters) {
     key.startsWith("sections."),
   );
   if (related.length) {
-    const source = buildCatalogTableQuery(
-      "sections",
+    const source = sectionQuery(
       Object.fromEntries(
         related.map(([key, value]) => [key.slice("sections.".length), value]),
       ),
@@ -233,7 +239,24 @@ function teacherConditions(filters: CatalogTableFilters) {
     "sectionCount",
     Prisma.sql`coalesce(teaching.sections, 0)`,
   );
-  return conditions;
+  return {
+    id: columns.t.id,
+    singlePass: filters.sectionCount !== undefined || related.length > 0,
+    from:
+      filters.sectionCount === undefined
+        ? Prisma.sql`"Teacher" AS "t"`
+        : Prisma.sql`"Teacher" AS "t"
+          LEFT JOIN (
+            SELECT st."B", count(*) AS sections
+            FROM "_SectionTeachers" st
+            JOIN "Section" active ON active.id = st."A"
+            WHERE active."retiredAt" IS NULL
+            GROUP BY st."B"
+          ) teaching ON teaching."B" = t.id`,
+    where: conjunction(conditions),
+    orderBy: Prisma.sql`"t"."nameCn" ASC, "t"."jwId" ASC`,
+    filters,
+  };
 }
 
 function sectionQuery(
@@ -399,49 +422,6 @@ function sectionQuery(
   const singlePass = Boolean(
     byTeacher || joinCounts || presence === "unassigned",
   );
-  return { conditions, orderBy, teacherCounts, singlePass };
-}
-
-/** Only static SQL identifiers/operators are interpolated; all form values are bound. */
-export function buildCatalogTableQuery(
-  kind: CatalogTableKind,
-  filters: CatalogTableFilters,
-  joinedSectionIds?: number[],
-) {
-  if (kind === "courses")
-    return {
-      id: columns.c.id,
-      singlePass: false,
-      from: Prisma.sql`"Course" AS "c"`,
-      where: conjunction(courseConditions(filters)),
-      orderBy: Prisma.sql`"c"."code" ASC, "c"."jwId" ASC`,
-      filters,
-    };
-  if (kind === "teachers")
-    return {
-      id: columns.t.id,
-      singlePass:
-        filters.sectionCount !== undefined ||
-        Object.keys(filters).some((key) => key.startsWith("sections.")),
-      from:
-        filters.sectionCount === undefined
-          ? Prisma.sql`"Teacher" AS "t"`
-          : Prisma.sql`"Teacher" AS "t"
-          LEFT JOIN (
-            SELECT st."B", count(*) AS sections
-            FROM "_SectionTeachers" st
-            JOIN "Section" active ON active.id = st."A"
-            WHERE active."retiredAt" IS NULL
-            GROUP BY st."B"
-          ) teaching ON teaching."B" = t.id`,
-      where: conjunction(teacherConditions(filters)),
-      orderBy: Prisma.sql`"t"."nameCn" ASC, "t"."jwId" ASC`,
-      filters,
-    };
-  const { conditions, orderBy, teacherCounts, singlePass } = sectionQuery(
-    filters,
-    joinedSectionIds,
-  );
   return {
     id: columns.s.id,
     singlePass,
@@ -458,6 +438,22 @@ export function buildCatalogTableQuery(
     orderBy,
     filters,
   };
+}
+
+/** Only static SQL identifiers/operators are interpolated; all form values are bound. */
+export function buildCatalogTableQuery(
+  kind: CatalogTableKind,
+  filters: CatalogTableFilters,
+  joinedSectionIds?: number[],
+) {
+  switch (kind) {
+    case "courses":
+      return courseQuery(filters);
+    case "teachers":
+      return teacherQuery(filters);
+    case "sections":
+      return sectionQuery(filters, joinedSectionIds);
+  }
 }
 
 function conjunction(conditions: Prisma.Sql[]) {

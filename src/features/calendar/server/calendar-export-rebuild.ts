@@ -104,12 +104,6 @@ async function collectCalendarExportRebuildTargets(
   };
 }
 
-export async function collectCalendarExportRebuildUserIds(
-  messages: CalendarExportRebuildMessage[],
-) {
-  return (await collectCalendarExportRebuildTargets(messages)).userIds;
-}
-
 export type CalendarExportRebuildProcessingReport = {
   noOpMessageCount: number;
   noSubscriberMessageCount: number;

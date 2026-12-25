@@ -1,5 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import { publicationArchiveImages } from "@/generated/prisma/sql/publicationArchiveImages";
+import type { CloudflareR2Object } from "@/lib/adapters/cloudflare-runtime";
 import { prisma } from "@/lib/db/prisma";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { prismaStatement } from "@/lib/db/typed-statement";
@@ -24,11 +25,19 @@ import {
   readRasterImage,
   withImageDeadline,
 } from "@/lib/storage/read-raster-image";
+import {
+  hasContentAddressedImageTarget,
+  readContentAddressedImageResponse,
+} from "./publication-image-reference";
+import {
+  IMAGE_DIGEST_PATTERN,
+  IMAGE_REFERENCE_TYPE,
+  isContentAddressedImageReference,
+} from "./publication-image-target";
 import { publicationTextHash } from "./publication-ingestion-keys";
 import { publicationJpegEnd } from "./publication-jpeg";
 import {
   archiveLargePublicationImage,
-  PUBLICATION_IMAGE_MAX_BYTES,
   type PublicationImageUpload,
 } from "./publication-large-image";
 import { publicPublicationWhereSql } from "./publication-public-visibility";
@@ -36,6 +45,7 @@ import { publicPublicationWhereSql } from "./publication-public-visibility";
 const PUBLICATION_IMAGE_ORIGIN = "ustc.edu.cn";
 const PUBLICATION_IMAGE_R2_PREFIX = "publications/images/url-sha256/";
 const PUBLICATION_IMAGE_MAX_REDIRECTS = 5;
+export const PUBLICATION_IMAGE_R2_MAX_BYTES = 192 * 1024 * 1024;
 
 // Keep only a retry deadline per URL hash, never a response or an in-flight
 // request. Each isolate can forget deadlines independently.
@@ -195,6 +205,7 @@ export function parsePublicationImageOrigin(
 
 async function findImageSource(hash: string) {
   const sources = await withRuntimeDatabaseAdapter("app", async (adapter) => {
+    // A withdrawal must take effect even when Hyperdrive query caching is enabled.
     const query = Prisma.sql`
         SELECT image.url, source."allowedHosts", source."blockedHosts"
         FROM "PublicationImageSource" image
@@ -204,6 +215,7 @@ async function findImageSource(hash: string) {
           AND p."currentRevisionId" = cr.id
         JOIN "PublicationSource" source ON source.id = p."sourceId"
         WHERE image.id = ${hash} AND ${publicPublicationWhereSql()}
+          AND NOW() IS NOT NULL
       `;
     const result = await adapter.queryRaw(prismaStatement(query));
     return result.rows as [string, string[], string[]][];
@@ -239,6 +251,43 @@ async function findImageSource(hash: string) {
 
 export function publicationImageR2Key(hash: string) {
   return `${PUBLICATION_IMAGE_R2_PREFIX}${hash}`;
+}
+
+// Only the trusted direct writer can create these markers. A matching URL
+// alone is insufficient: pin both the source bytes and the stored version.
+async function sharedImage(
+  marker: CloudflareR2Object,
+  read: (key: string) => Promise<CloudflareR2Object | null>,
+) {
+  if (
+    marker.httpMetadata?.contentType !== IMAGE_REFERENCE_TYPE ||
+    marker.size !== 64
+  )
+    return null;
+  const meta = marker.customMetadata;
+  const hash = meta?.["image-ref"];
+  if (
+    !meta ||
+    !hash ||
+    !IMAGE_DIGEST_PATTERN.test(hash) ||
+    !IMAGE_DIGEST_PATTERN.test(meta["original-sha256"] ?? "") ||
+    !IMAGE_DIGEST_PATTERN.test(meta["stored-sha256"] ?? "") ||
+    !meta["target-etag"]
+  )
+    return null;
+  const key = publicationImageR2Key(hash);
+  const object = await read(key);
+  if (
+    object &&
+    archivedImageType(object, RASTER_IMAGE_MAX_BYTES) &&
+    object.etag === meta["target-etag"] &&
+    object.customMetadata?.["original-sha256"] === meta["original-sha256"] &&
+    object.customMetadata?.["stored-sha256"] === meta["stored-sha256"]
+  ) {
+    return { key, object };
+  }
+  await object?.body?.cancel();
+  return null;
 }
 
 function parseOriginRetryAfter(value: string | null) {
@@ -383,6 +432,22 @@ function requirePublicationsBucket() {
   return bucket;
 }
 
+async function hasArchivedImageReference(
+  bucket: ReturnType<typeof requirePublicationsBucket>,
+  key: string,
+  object: CloudflareR2Object,
+) {
+  if (isContentAddressedImageReference(object)) {
+    return hasContentAddressedImageTarget(
+      object,
+      key,
+      (key) => bucket.get(key),
+      (key) => bucket.head(key),
+    );
+  }
+  return Boolean(await sharedImage(object, (key) => bucket.head(key)));
+}
+
 export async function listPublicationImagesForArchive(
   after: string,
   limit: number,
@@ -425,16 +490,20 @@ export async function listPublicationImagesForArchive(
           listing &&
           (!listing.truncated ||
             (lastListedKey !== undefined && key <= lastListedKey));
+        // A list includes HTTP metadata only. Re-read a marker to validate
+        // its target without adding a head request for ordinary images.
+        const listed = covered ? listedObjects.get(key) : undefined;
+        const object =
+          !covered || listed?.httpMetadata?.contentType === IMAGE_REFERENCE_TYPE
+            ? await bucket.head(key)
+            : (listed ?? null);
         return {
           hash: id,
           host,
           archived: Boolean(
-            archivedImageType(
-              covered
-                ? (listedObjects.get(key) ?? null)
-                : await bucket.head(key),
-              PUBLICATION_IMAGE_MAX_BYTES,
-            ),
+            archivedImageType(object, PUBLICATION_IMAGE_R2_MAX_BYTES) ||
+              (object &&
+                (await hasArchivedImageReference(bucket, key, object))),
           ),
         };
       }),
@@ -501,7 +570,27 @@ export async function archivePublicationImage(
   const bucket = requirePublicationsBucket();
   const key = publicationImageR2Key(hash);
   const previous = await bucket.head(key);
-  const archivedType = archivedImageType(previous, PUBLICATION_IMAGE_MAX_BYTES);
+  if (previous && previous.size > PUBLICATION_IMAGE_R2_MAX_BYTES) {
+    await upload?.request.body?.cancel().catch(() => undefined);
+    throw new PublicationImageOriginError(
+      "response_too_large",
+      "Stored publication image exceeds the archive limit",
+    );
+  }
+  if (previous && (await hasArchivedImageReference(bucket, key, previous))) {
+    await upload?.request.body?.cancel().catch(() => undefined);
+    return "already_archived";
+  }
+  if (previous && isContentAddressedImageReference(previous)) {
+    await upload?.request.body?.cancel().catch(() => undefined);
+    throw new PublicationImageStorageUnavailableError(
+      "Content-addressed publication image target unavailable",
+    );
+  }
+  const archivedType = archivedImageType(
+    previous,
+    PUBLICATION_IMAGE_R2_MAX_BYTES,
+  );
   // Only a larger authenticated upload can finish an existing JPEG. Never
   // refresh an archive just because the origin now serves different bytes.
   const alreadyArchived =
@@ -621,8 +710,21 @@ export async function getPublicationImageResponse(input: {
     input.request,
     PUBLICATION_IMAGE_CACHE_HEADERS,
     input.defer,
-    PUBLICATION_IMAGE_MAX_BYTES,
+    PUBLICATION_IMAGE_R2_MAX_BYTES,
+    async (marker, read) => {
+      if (!isContentAddressedImageReference(marker))
+        return sharedImage(marker, read);
+      const response = await readContentAddressedImageResponse(
+        marker,
+        key,
+        read,
+        input.request,
+        PUBLICATION_IMAGE_CACHE_HEADERS,
+      );
+      return response ? { response } : { unavailableReference: true };
+    },
   );
+  if ("tooLarge" in cached || "unavailableReference" in cached) return null;
   if ("response" in cached) {
     originRetryAt.delete(input.hash);
     return cached.response;

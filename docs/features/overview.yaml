@@ -20,6 +20,15 @@ access:
   agent: Can read overview results with the same semantics as the authenticated workspace; REST and MCP
     should return consistent overview information.
 requirements:
+- id: overview.bot-notice
+  category: presentation
+  rule: The homepage introduces the QQ bot with a short localized link to /usage/bot and a separate dismiss button.
+  acceptance:
+    given: A visitor opens the homepage with browser storage available.
+    when: They follow the link, return home and dismiss the notice.
+    then:
+    - The link opens the public Bot guide without requiring sign-in.
+    - The notice stays hidden on subsequent visits in that browser.
 - id: overview.legacy-tab-links
   category: behavior
   rule: Home and workspace tab bookmarks resolve to the same canonical module routes and preserve unrelated query parameters.
@@ -54,29 +63,34 @@ requirements:
       submission by fixed form ID. Never send form contents, arbitrary input, link targets,
       raw URLs, entity IDs, account identities or authorization data. Personal lists, private
       pages, errors and authorization callbacks do not run the tag.
+    - The short prompt offers equal allow and decline choices and links to the privacy policy
+      from public pages. Opening the policy leaves consent unchanged. Its controls stay available
+      after a choice so the visitor can turn detailed analytics off or back on.
     - Both locales explain cookies, purposes and controls. Preserve earlier refusals and ask
       again before expanding an earlier grant. The browser remembers the new choice.
       Withdrawal stops reporting across open tabs and expires site analytics cookies.
       These cookies have a maximum lifetime of 90 days.
 - id: overview.decision-page
   category: presentation
-  rule: The home page offers day, campus updates and campus services presets. Visitors can reorder
-    six cards, choose full or half desktop widths and keep that layout in the browser. Card order is
-    shared by keyboard navigation and the phone layout. Half-width desktop cards follow the shorter
-    column after a size change. Full-width cards start below both columns. The default layout puts
-    schedule, shortcuts and shuttle departures on the left, with notices, activities and weather on
-    the right. Phones stack those columns in that order. The public page keeps those positions while
-    sign-in resolves. Guests can browse sections, courses and teachers beside the sign-in prompt,
-    then open websites, bus times and the mobile app from Quick links. The heading keeps section
-    search and the sidebar has the complete directory.
-    Activity summaries classify actual Shanghai dates
-    before pagination. Same-day activities and known
-    starts without an end on the current day or later appear separately from ongoing or future cross-day
-    ranges. Each group independently selects up to five records ordered by activity start then youngId,
-    with the shared compact/wide display limits. Both groups show their actual date range; a missing end
-    shows only the known start, never an inferred end, daily session or registration window. Unknown
-    starts remain discoverable through the existing catalog unknown-date view. The shared page uses the
-    Shanghai day boundary rather than the request clock.
+  requirement_refs: [overview.activity-date-groups]
+  expectation:
+    kind: home_layout
+    presets: [day, campus_updates, campus_services]
+    default_columns:
+      left: [schedule, shortcuts, shuttle_departures]
+      right: [notices, activities, weather]
+    desktop_widths: [half, full]
+    half_width_placement: shorter_column
+    full_width_placement: below_both_columns
+    phone_stack: [left, right]
+    reorderable: true
+    keyboard_order: card_order
+    persistence: browser
+    preserve_positions_during_sign_in: true
+    guest_sign_in_links: [sections, courses, teachers]
+    guest_shortcuts: [websites, bus_times, mobile_app]
+    heading_search: sections
+    sidebar: complete_directory
   acceptance:
     given: An anonymous visitor opens the homepage at desktop and mobile widths.
     when: The visitor reads the campus information, the campus services and the sidebar directory, switches layouts and reloads.
@@ -139,11 +153,25 @@ requirements:
     - The direct task destination remains reachable and agrees with the task state.
 - id: overview.activity-date-groups
   category: behavior
-  rule: The anonymous home selects active same-Shanghai-day activities and known starts without an end
-    separately from active ongoing or future cross-day ranges, before each group's limit. Same-day dates
-    are compared in Asia/Shanghai from UTC-stored timestamps, not by the UTC date. Both groups sort by
-    activity start then youngId; six future long ranges cannot displace a concrete upcoming lecture.
-    A range ending exactly at today's boundary, reversed dates and unknown starts do not enter these groups.
+  expectation:
+    kind: ordered_page
+    operation: public_home_activities
+    timezone: Asia/Shanghai
+    date_basis: current_day
+    before_pagination: true
+    filters:
+      - active_only
+      - group_by_local_dates
+      - exclude_expired_reversed_and_unknown_starts
+    groups:
+      sessions: [same_day, start_only_today_or_later]
+      ranges: [ongoing_cross_day, future_cross_day]
+    cross_day_end_at_day_start: expired
+    max_per_group: 5
+    order: [start, youngId]
+    display_limits: shared_compact_and_wide
+    display_dates: actual_range_or_known_start_only
+    unknown_start_destination: catalog_unknown_date_view
   acceptance:
     given: Future and ongoing long ranges, concrete sessions, start-only facts, midnight controls and invalid dates.
     when: The home reads its two bounded activity groups under the application database role.
