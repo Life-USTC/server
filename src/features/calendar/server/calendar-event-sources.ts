@@ -12,11 +12,7 @@ import { listDueTodoSnapshots } from "@/features/todos/server/todo-service";
 import { addShanghaiTime } from "@/lib/time/shanghai-format";
 
 export type CalendarEventType =
-  | "schedule"
-  | "homework_due"
-  | "exam"
-  | "todo_due"
-  | "young_event";
+  "schedule" | "homework_due" | "exam" | "todo_due" | "young_event";
 
 export async function loadCalendarEventSources({
   calendarDateEnd,

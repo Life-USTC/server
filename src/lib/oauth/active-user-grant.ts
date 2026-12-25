@@ -15,8 +15,7 @@ export type OAuthUserGrantEvidence = {
 };
 
 export type ActiveOAuthUserGrant =
-  | { kind: "consent"; consentId: string; grantId: string }
-  | { kind: "trusted" };
+  { kind: "consent"; consentId: string; grantId: string } | { kind: "trusted" };
 
 /**
  * Resource-bound access tokens are stateless JWTs, so signature verification

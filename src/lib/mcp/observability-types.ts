@@ -28,10 +28,6 @@ export type McpResponsePhase =
   | "rate-limit-rejected";
 
 export type McpReplyOutcome =
-  | "success"
-  | "tool_error"
-  | "sdk_error"
-  | "rpc_error"
-  | "notification";
+  "success" | "tool_error" | "sdk_error" | "rpc_error" | "notification";
 
 export type McpDeliveryStatus = "complete" | "cancelled" | "failed";

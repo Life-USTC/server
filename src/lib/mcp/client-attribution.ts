@@ -25,9 +25,7 @@ const products = {
 } as const;
 
 export type McpClient =
-  | (typeof products)[keyof typeof products]
-  | "other"
-  | "mixed";
+  (typeof products)[keyof typeof products] | "other" | "mixed";
 
 export function declaredClient(value: unknown): McpClient | undefined {
   if (typeof value !== "string" || !value.trim()) return;

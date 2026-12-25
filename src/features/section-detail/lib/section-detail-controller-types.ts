@@ -165,9 +165,7 @@ export type SectionDetailPageData = {
 };
 
 export type SectionDetailActionData =
-  | (Record<string, unknown> & { error?: string })
-  | null
-  | undefined;
+  (Record<string, unknown> & { error?: string }) | null | undefined;
 
 export type SectionHomework = {
   completion: { completedAt: Date | string | null } | null;

@@ -15,8 +15,7 @@ type DeviceGrantRecord = NonNullable<
 >;
 
 type DeviceGrantRecordResult =
-  | { record: DeviceGrantRecord }
-  | { error: { code: string; status?: number } };
+  { record: DeviceGrantRecord } | { error: { code: string; status?: number } };
 
 export async function createDeviceAuthorizationGrant({
   clientId,

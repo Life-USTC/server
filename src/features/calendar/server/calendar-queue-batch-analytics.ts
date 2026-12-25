@@ -3,10 +3,7 @@ import { getSafeErrorName } from "@/lib/log/safe-error-name";
 import { getCloudflareAnalyticsEngineDataset } from "@/lib/ports/runtime";
 
 export type CalendarQueueBatchOutcome =
-  | "error"
-  | "partial"
-  | "retry"
-  | "success";
+  "error" | "partial" | "retry" | "success";
 
 export type CalendarQueueBatchAnalyticsInput = {
   ackedMessageCount: number;

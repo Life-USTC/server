@@ -24,9 +24,7 @@ type DetailPageData = {
 };
 
 export type ShellCatalogCollection =
-  | "/catalog/courses"
-  | "/catalog/sections"
-  | "/catalog/teachers";
+  "/catalog/courses" | "/catalog/sections" | "/catalog/teachers";
 
 function displayName(entity: Named | null | undefined) {
   const label = entity?.namePrimary ?? entity?.nameCn ?? entity?.name;

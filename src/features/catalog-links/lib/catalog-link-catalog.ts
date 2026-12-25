@@ -1,10 +1,7 @@
 import type { AppLocale } from "@/i18n/config";
 
 export type CatalogLinkCategory =
-  | "academic"
-  | "community"
-  | "services"
-  | "campus";
+  "academic" | "community" | "services" | "campus";
 
 export type CatalogLinkIcon =
   | "book-open"

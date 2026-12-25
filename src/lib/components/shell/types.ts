@@ -3,11 +3,7 @@ import type { Component } from "svelte";
 import type { DetailTab } from "./detail-navigation";
 
 export type ShellGlyph =
-  | "profile"
-  | "preferences"
-  | "accounts"
-  | "key"
-  | "danger";
+  "profile" | "preferences" | "accounts" | "key" | "danger";
 
 export type ShellLink = {
   /** Static destination identity, independent of locale and viewer records. */

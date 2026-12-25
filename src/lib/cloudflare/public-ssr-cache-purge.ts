@@ -41,9 +41,7 @@ export {
 export const PUBLIC_SSR_CACHE_PURGE_TAGS = [CATALOG_EDGE_CACHE_TAG] as const;
 
 export type PublicSsrCachePurgeFailureReason =
-  | "cache-unavailable"
-  | "purge-rejected"
-  | "purge-threw";
+  "cache-unavailable" | "purge-rejected" | "purge-threw";
 
 export type PublicSsrCachePurgeResult =
   | { readonly ok: true; readonly tags: readonly string[] }

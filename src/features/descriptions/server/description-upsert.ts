@@ -15,10 +15,7 @@ import {
 } from "./description-targets";
 
 type DescriptionUpsertError =
-  | "forbidden"
-  | "invalid_target"
-  | "not_found"
-  | "suspended";
+  "forbidden" | "invalid_target" | "not_found" | "suspended";
 
 type DescriptionEditAuditMetadata = Pick<
   AuditLogParams,

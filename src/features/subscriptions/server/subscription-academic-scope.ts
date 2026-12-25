@@ -18,8 +18,7 @@ type CalendarSections = {
   sectionContext: SubscribedSectionContext;
 };
 export type AcademicScope =
-  | { userId: string }
-  | (CalendarSections & { userId: string });
+  { userId: string } | (CalendarSections & { userId: string });
 export type AcademicSection<S extends AcademicScope> =
   S extends CalendarSections ? CalendarSection : RawSection;
 
