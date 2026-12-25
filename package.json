@@ -13,6 +13,7 @@
   },
   "overrides": {
     "@hono/node-server": "1.19.15",
+    "@scalar/use-toasts": "0.11.3",
     "better-call": "1.4.5",
     "body-parser": "2.3.0",
     "fast-uri": "3.1.5",
@@ -56,7 +57,7 @@
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@scalar/api-reference": "^1.87.0",
-    "@scalar/use-toasts": "0.11.0",
+    "@scalar/use-toasts": "0.11.3",
     "@ui-sdk/core": "^0.1.0-beta.17",
     "@ui-sdk/svelte": "^0.1.0-beta.17",
     "better-auth": "1.7.31",
