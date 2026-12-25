@@ -31,7 +31,47 @@ export type GraphqlFeatureResolverMapping = {
 };
 
 export const GRAPHQL_FEATURE_RESOLVER_MAPPINGS = {
+  Account: {
+    profile: { feature: "account.profile", operation: "get" },
+    clientActivity: { feature: "account.client-activity", operation: "list" },
+  },
+  Community: {
+    user: {
+      feature: "community.user",
+      operation: "get",
+      classify: classifyCatalogDetail,
+    },
+    comments: { feature: "community.comment", operation: "list" },
+    commentReplies: { feature: "community.comment", operation: "list" },
+    comment: {
+      feature: "community.comment",
+      operation: "get",
+      classify: classifyCatalogDetail,
+    },
+    description: { feature: "community.description", operation: "get" },
+  },
   Catalog: {
+    semesters: { feature: "catalog.semester", operation: "list" },
+    currentSemester: { feature: "catalog.semester", operation: "get" },
+    busRoutes: { feature: "catalog.bus", operation: "list" },
+    busTimetable: { feature: "catalog.bus", operation: "get" },
+    busNextDeparture: { feature: "catalog.bus", operation: "get" },
+    links: { feature: "catalog.link", operation: "list" },
+    roomMap: { feature: "campus.room", operation: "get" },
+    weather: { feature: "catalog.weather", operation: "get" },
+    youngEvents: { feature: "catalog.event", operation: "list" },
+    youngEvent: {
+      feature: "catalog.event",
+      operation: "get",
+      classify: classifyCatalogDetail,
+    },
+    youngOrganizers: { feature: "catalog.organizer", operation: "list" },
+    youngOrganizer: {
+      feature: "catalog.organizer",
+      operation: "get",
+      classify: classifyCatalogDetail,
+    },
+
     courses: {
       feature: "catalog.course",
       operation: catalogListOperation,
@@ -71,6 +111,44 @@ export const GRAPHQL_FEATURE_RESOLVER_MAPPINGS = {
     },
   },
   Workspace: {
+    savedItems: { feature: "workspace.saved-item", operation: "list" },
+    savedItem: { feature: "workspace.saved-item", operation: "get" },
+    noticeKeywords: { feature: "workspace.notice-keyword", operation: "list" },
+    reminders: { feature: "workspace.reminder", operation: "list" },
+    weatherReminders: {
+      feature: "workspace.weather-reminder",
+      operation: "get",
+    },
+    notificationPreferences: {
+      feature: "workspace.notification-preference",
+      operation: "get",
+    },
+    notifications: { feature: "workspace.notification", operation: "list" },
+    todos: { feature: "workspace.todo", operation: "list" },
+    schedules: { feature: "workspace.schedule", operation: "list" },
+    exams: { feature: "workspace.exam", operation: "list" },
+    calendarEvents: { feature: "workspace.calendar", operation: "list" },
+    youngEventSubscriptions: {
+      feature: "workspace.event-subscription",
+      operation: "list",
+    },
+    youngEventSubscription: {
+      feature: "workspace.event-subscription",
+      operation: "get",
+    },
+    youngOrganizerSubscriptions: {
+      feature: "workspace.organizer-subscription",
+      operation: "list",
+    },
+    youngOrganizerSubscription: {
+      feature: "workspace.organizer-subscription",
+      operation: "get",
+    },
+    youngNotifications: {
+      feature: "workspace.event-notification",
+      operation: "list",
+    },
+
     overview: { feature: "workspace.overview", operation: "get" },
     subscribedSections: {
       feature: "workspace.subscription",
@@ -79,6 +157,89 @@ export const GRAPHQL_FEATURE_RESOLVER_MAPPINGS = {
     homeworks: { feature: "workspace.homework", operation: "list" },
   },
   Mutation: {
+    todoCreate: { feature: "workspace.todo", operation: "create" },
+    todoUpdate: { feature: "workspace.todo", operation: "update" },
+    todoDelete: { feature: "workspace.todo", operation: "delete" },
+    todoCompletionsSet: {
+      feature: "workspace.todo",
+      operation: "batch",
+      classify: () => UNKNOWN,
+    },
+    todosDelete: {
+      feature: "workspace.todo",
+      operation: "batch",
+      classify: () => UNKNOWN,
+    },
+    workspaceNotificationRead: {
+      feature: "workspace.notification",
+      operation: "update",
+    },
+    savedItemSet: { feature: "workspace.saved-item", operation: "update" },
+    workspaceNoticeKeywordSet: {
+      feature: "workspace.notice-keyword",
+      operation: "update",
+    },
+    workspaceWeatherRemindersSet: {
+      feature: "workspace.weather-reminder",
+      operation: "update",
+    },
+    workspaceNotificationPreferenceSet: {
+      feature: "workspace.notification-preference",
+      operation: "update",
+    },
+    workspaceReminderCreate: {
+      feature: "workspace.reminder",
+      operation: "create",
+    },
+    workspaceReminderUpdate: {
+      feature: "workspace.reminder",
+      operation: "update",
+    },
+    workspaceReminderDelete: {
+      feature: "workspace.reminder",
+      operation: "delete",
+    },
+    linkPinSet: { feature: "workspace.link-pin", operation: "update" },
+    linkPinsSet: {
+      feature: "workspace.link-pin",
+      operation: "batch",
+      classify: () => UNKNOWN,
+    },
+    busPreferencesSet: {
+      feature: "workspace.bus-preferences",
+      operation: "update",
+    },
+    descriptionSet: { feature: "community.description", operation: "update" },
+    commentCreate: { feature: "community.comment", operation: "create" },
+    commentUpdate: { feature: "community.comment", operation: "update" },
+    commentDelete: { feature: "community.comment", operation: "delete" },
+    commentsDelete: {
+      feature: "community.comment",
+      operation: "batch",
+      classify: () => UNKNOWN,
+    },
+    commentReactionAdd: { feature: "community.reaction", operation: "create" },
+    commentReactionRemove: {
+      feature: "community.reaction",
+      operation: "delete",
+    },
+    uploadSessionCreate: { feature: "workspace.upload", operation: "create" },
+    uploadSessionComplete: { feature: "workspace.upload", operation: "update" },
+    uploadRename: { feature: "workspace.upload", operation: "update" },
+    uploadDelete: { feature: "workspace.upload", operation: "delete" },
+    youngEventSubscriptionSet: {
+      feature: "workspace.event-subscription",
+      operation: "update",
+    },
+    youngOrganizerSubscriptionSet: {
+      feature: "workspace.organizer-subscription",
+      operation: "update",
+    },
+    youngNotificationRead: {
+      feature: "workspace.event-notification",
+      operation: "update",
+    },
+
     homeworkCreate: {
       feature: "community.section-homework",
       operation: "create",

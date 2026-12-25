@@ -1,5 +1,6 @@
 import { tileFrame } from "@life-ustc/campus-map";
 import { unzlibSync } from "fflate";
+import { reportMapAction } from "../../../lib/metrics/map-action";
 import mapDirectory from "../data/directory.json";
 import { buildingFloors } from "../floors";
 import { calendarGrid } from "./calendarGrid.js";
@@ -326,7 +327,11 @@ export function mountMap(db, history, signal, onRoomChange) {
         history.replaceState({ ...history.state, mapView: returnView }, "");
       } catch {}
     }
+    const changed = fid !== st.selected || room !== st.room;
     if (!setPlace(fid, room)) return;
+    if (!syncing && changed && action !== "keep")
+      reportMapAction(st.room ? "room" : "place");
+    else if (!syncing && changed && st.room) reportMapAction("room");
 
     $("#atlas").classList.remove("folded");
     normalSheet();
@@ -432,7 +437,10 @@ export function mountMap(db, history, signal, onRoomChange) {
     (name) => routeAction("station", name),
     (id) => pick(id),
   );
-  view.onRide = (ride) => openTransit(ride.from, ride.to, ride.key);
+  view.onRide = (ride) => {
+    reportMapAction("route");
+    openTransit(ride.from, ride.to, ride.key);
+  };
   bindPreview(
     view,
     (id) => {
@@ -2433,6 +2441,7 @@ export function mountMap(db, history, signal, onRoomChange) {
         openVenue("courses");
         break;
       case "all-lessons":
+        reportMapAction("schedule");
         pick(st.selected, "", "keep");
         openVenue("courses");
         break;
@@ -3003,6 +3012,7 @@ export function mountMap(db, history, signal, onRoomChange) {
       case "level": {
         const more = $("#modal").open;
         if (!profileLevel(db, current(), v)) break;
+        reportMapAction("floor");
         st.floor = st.floor === v ? "" : v;
         st.room = "";
         render("keep", true);
@@ -3017,6 +3027,7 @@ export function mountMap(db, history, signal, onRoomChange) {
       }
       case "floor":
         if (planLevel(db, current(), v)) {
+          if (st.floor !== v) reportMapAction("floor");
           st.floor = v;
           st.room = "";
           render("keep");
@@ -3107,6 +3118,7 @@ export function mountMap(db, history, signal, onRoomChange) {
         travel(facets.get(v));
         break;
       case "boarding":
+        reportMapAction("route");
         openTransit(...JSON.parse(v));
         break;
       case "board-area": {
@@ -3142,6 +3154,7 @@ export function mountMap(db, history, signal, onRoomChange) {
         break;
       }
       case "alternative":
+        reportMapAction("route");
         openTransit(...v.split(",").map(Number));
         break;
       case "trip-map":
@@ -3156,9 +3169,11 @@ export function mountMap(db, history, signal, onRoomChange) {
         }
         break;
       case "scheduled-trip":
+        reportMapAction("route");
         openTransit(+el.dataset.from, +el.dataset.to, v);
         break;
       case "trip":
+        reportMapAction("route");
         st.rideKey = v;
         st.stopIdx = null;
         st.mode = st.preferred;
@@ -3317,6 +3332,7 @@ export function mountMap(db, history, signal, onRoomChange) {
   });
   $("#search").addEventListener("keydown", (e) => {
     if (e.isComposing || e.key !== "Enter" || !st.query) return;
+    reportMapAction("search");
     e.preventDefault();
     const x = searchResults(st.query);
     e.target.blur();

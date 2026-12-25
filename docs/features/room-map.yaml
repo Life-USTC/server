@@ -26,6 +26,7 @@ requirements:
     - Floor changes retain the street and building context. Back restores the previous room.
     - The map breadcrumb returns to the campus directory regardless of the referring record.
     - AED toggling keeps the selected area. Shuttle journeys use the published calendar for the selected date.
+    - Count explicit map interactions by action only. Exclude background loads, query text, destinations and credentials. Honor DNT and GPC.
     - Only public class sessions are shown. No viewer timetable, signup or contact information is returned.
     - Hide drop-off-only markers outside route views. Keep opposite bus platforms independently selectable when mapped.
     - Both Gaoxin and the Institute of Advanced Technology show 科大先研院 and 复兴集 in their nearby metro views.
