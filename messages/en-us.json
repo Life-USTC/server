@@ -3,6 +3,60 @@
     "title": "Life@USTC - Course and Schedule Management",
     "titleTemplate": "%s - Life@USTC",
     "description": "USTC course and schedule management system",
+    "publicPages": {
+      "/": {
+        "title": "University of Science and Technology of China schedules and campus services - Life@USTC",
+        "description": "Browse USTC courses, instructors, shuttle times, notices and activities. Sign in to manage your timetable, assignments and exams."
+      },
+      "/catalog/courses": {
+        "title": "USTC course catalog - Life@USTC",
+        "description": "Search University of Science and Technology of China courses by name or code. Read descriptions, browse sections and join discussions."
+      },
+      "/catalog/sections": {
+        "title": "USTC class schedules and sections - Life@USTC",
+        "description": "Browse USTC class sections by semester and check instructors, meeting times and classrooms to plan your timetable."
+      },
+      "/catalog/teachers": {
+        "title": "USTC instructor directory - Life@USTC",
+        "description": "Find USTC instructors by name and explore their profiles, courses and class sections."
+      },
+      "/catalog/bus": {
+        "title": "USTC campus shuttle timetable - Life@USTC",
+        "description": "Choose a departure stop to check USTC shuttle routes, stops and departure times between campuses."
+      },
+      "/campus/map": {
+        "title": "USTC campus map and classroom finder - Life@USTC",
+        "description": "Find classrooms, buildings and departments on the 3D USTC campus map. Switch campuses and explore Hefei metro lines."
+      },
+      "/catalog/weather": {
+        "title": "USTC campus weather and alerts - Life@USTC",
+        "description": "Check current conditions, forecasts and weather warnings for the main and Gaoxin campuses at USTC."
+      },
+      "/catalog/links": {
+        "title": "USTC campus links - Life@USTC",
+        "description": "Find links to USTC campus services, learning resources and student communities by category."
+      },
+      "/catalog/young-events": {
+        "title": "USTC second classroom activities - Life@USTC",
+        "description": "Browse USTC extracurricular activities and check event details, schedules and registration windows."
+      },
+      "/usage/mobile": {
+        "title": "Life@USTC mobile app for iPhone and iPad",
+        "description": "Learn how to install Life@USTC on iPhone and iPad to check your USTC timetable, assignments and exams."
+      },
+      "/usage/bot": {
+        "title": "Life@USTC QQ bot guide",
+        "description": "Connect the Life@USTC bot to look up your timetable and campus information in QQ."
+      },
+      "/usage/cli": {
+        "title": "Life@USTC command line guide",
+        "description": "Install the Life@USTC CLI, sign in and look up USTC courses, your schedule and assignments from the terminal."
+      },
+      "/usage/mcp": {
+        "title": "Connect Life@USTC to ChatGPT and Claude with MCP",
+        "description": "Set up Life@USTC in an MCP client such as ChatGPT or Claude and authorize access to your schedule, assignments and campus information."
+      }
+    },
     "social": {
       "imageAlt": "Life@USTC course and schedule workspace social card",
       "courseDescription": "View {name} ({code}), teaching sections, descriptions, and discussions on Life@USTC.",

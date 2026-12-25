@@ -165,10 +165,6 @@ function applyLayout(next: HomeTile[] | null) {
   {/if}
 {/snippet}
 
-<svelte:head>
-  <title>{pub.title} - Life@USTC</title>
-</svelte:head>
-
 <div class="grid min-w-0 gap-4 pb-2 sm:gap-6 lg:gap-8">
   <header class="flex min-w-0 flex-wrap items-center justify-between gap-2">
     <h1 class="page-heading text-pretty">{pub.title}</h1>

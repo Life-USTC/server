@@ -13,6 +13,5 @@ export const load: PageServerLoad = ({ locals }) => {
   return {
     copy: copy.mobileAppPage,
     downloadBadgeAlt: copy.homepage.downloadBadgeAlt,
-    metadataTitle: copy.metadata.pages.mobileApp,
   };
 };

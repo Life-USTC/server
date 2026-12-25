@@ -5,7 +5,6 @@ import { pushState, replaceState } from "$app/navigation";
 import { page } from "$app/state";
 import "@/features/campus-map/engine/map.css";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
-import type { PageData } from "./$types";
 
 const preloadFiles = ["campuses", "district", "nearby"];
 const files = [
@@ -17,7 +16,6 @@ const files = [
   "contained",
 ];
 
-let { data }: { data: PageData } = $props();
 let failed = $state(false);
 let ready = $state(false);
 let selectedRoom = $state("");
@@ -72,7 +70,6 @@ onMount(() => {
 });
 </script>
 <svelte:head>
-  <title>{data.copy.nav.campusMap} · Life@USTC</title>
   {#each preloadFiles as file (file)}
     <link rel="preload" href={`/atlas/${file}.json`} as="fetch" crossorigin="anonymous" />
   {/each}

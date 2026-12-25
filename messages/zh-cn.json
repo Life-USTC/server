@@ -3,6 +3,60 @@
     "title": "Life@USTC - 课程与日程管理",
     "titleTemplate": "%s - Life@USTC",
     "description": "中国科学技术大学课程与日程管理系统",
+    "publicPages": {
+      "/": {
+        "title": "中国科学技术大学课表与校园服务 - Life@USTC",
+        "description": "在 Life@USTC 查询中国科大的课程、任课教师和校车时刻表，浏览校园通知与第二课堂活动。登录后可管理个人课表、作业和考试。"
+      },
+      "/catalog/courses": {
+        "title": "中国科大课程查询 - Life@USTC",
+        "description": "按课程名称或课程号查找中国科学技术大学课程，查看课程简介、开课班级与课程讨论。"
+      },
+      "/catalog/sections": {
+        "title": "中国科大开课班级与课表查询 - Life@USTC",
+        "description": "查询中国科大各学期的开课班级，查看任课教师、上课时间和教室，安排个人课表。"
+      },
+      "/catalog/teachers": {
+        "title": "中国科大教师与授课信息查询 - Life@USTC",
+        "description": "按姓名查找中国科学技术大学教师，查看教师介绍、所授课程和开课班级。"
+      },
+      "/catalog/bus": {
+        "title": "中国科大校车时刻表与线路查询 - Life@USTC",
+        "description": "按出发站查询中国科学技术大学校车线路、发车时间和沿途站点，安排跨校区出行。"
+      },
+      "/campus/map": {
+        "title": "中国科大校园地图与教室查询 - Life@USTC",
+        "description": "在中国科学技术大学三维校园地图上搜索教室、楼宇和机构，切换校区并查看合肥地铁线路。"
+      },
+      "/catalog/weather": {
+        "title": "中国科大校园天气与预警 - Life@USTC",
+        "description": "查看中国科大本部和高新校区的实时天气、天气预报和气象预警。"
+      },
+      "/catalog/links": {
+        "title": "中国科大常用网站导航 - Life@USTC",
+        "description": "按用途查找中国科学技术大学校内服务、学习资源和校园社区的常用网址。"
+      },
+      "/catalog/young-events": {
+        "title": "中国科大第二课堂活动与报名时间 - Life@USTC",
+        "description": "浏览中国科大第二课堂活动，查看活动安排、报名时间和活动详情。"
+      },
+      "/usage/mobile": {
+        "title": "Life@USTC 移动应用下载与使用指南",
+        "description": "了解如何在 iPhone 和 iPad 上安装 Life@USTC，查看中国科大课表、作业和考试安排。"
+      },
+      "/usage/bot": {
+        "title": "Life@USTC QQ 机器人使用指南",
+        "description": "了解如何连接 Life@USTC QQ 机器人，在 QQ 中查询中国科大课表和校园信息。"
+      },
+      "/usage/cli": {
+        "title": "Life@USTC 命令行工具安装与使用指南",
+        "description": "安装并登录 Life@USTC CLI，在终端查询中国科大课程、课表与作业。"
+      },
+      "/usage/mcp": {
+        "title": "Life@USTC MCP 连接指南",
+        "description": "将 Life@USTC 接入 ChatGPT、Claude 等支持 MCP 的客户端，授权后查询课表、作业和校园信息。"
+      }
+    },
     "social": {
       "imageAlt": "Life@USTC 课程与日程工作台分享卡片",
       "courseDescription": "在 Life@USTC 查看{name}（{code}）的班级、简介与讨论。",

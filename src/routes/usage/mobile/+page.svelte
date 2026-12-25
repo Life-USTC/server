@@ -36,8 +36,6 @@ const selected = $derived(
 );
 </script>
 
-<svelte:head><title>{data.metadataTitle} - Life@USTC</title></svelte:head>
-
 <section class="@container min-w-0" data-usage-marketing="page">
   <div class={usageMarketingHeroShellClass} data-usage-marketing="hero">
     <div
