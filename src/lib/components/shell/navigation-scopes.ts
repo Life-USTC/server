@@ -1,8 +1,10 @@
 import HouseIcon from "@lucide/svelte/icons/house";
+import RssIcon from "@lucide/svelte/icons/rss";
 import ShapesIcon from "@lucide/svelte/icons/shapes";
 import { buildSignInPageUrl } from "#lib/auth/auth-routing.js";
 import { modelIcons } from "#lib/model-icons.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
+import { publicationReturnHref } from "@/features/publications/lib/publication-page-navigation";
 import { detailNavigation } from "./detail-navigation";
 import {
   buildSettingsNavGroups,
@@ -10,6 +12,7 @@ import {
   isShellLinkActive,
   type ShellNavViewer,
 } from "./navigation";
+import { currentNewsItem, currentPublicationType } from "./shell-nav-helpers";
 import type { ShellLink, ShellNavGroup } from "./types";
 
 type Context = Parameters<typeof buildShellNavGroups>[2];
@@ -104,6 +107,54 @@ export function buildSidebarNavigation(
       disabledReason: first.disabledReason,
     });
 
+    if (
+      area === "activities" &&
+      (pathname === "/news" || pathname.startsWith("/news/"))
+    ) {
+      activeArea = area;
+      const article = currentNewsItem(pathname, pageData);
+      const listUrl = article
+        ? new URL(
+            publicationReturnHref(
+              url.searchParams.get("from"),
+              currentPublicationType(pageData),
+            ),
+            url,
+          )
+        : url;
+      const type = listUrl.searchParams.get("type");
+      const ownerId =
+        type === "notice" ? "notices" : type === "news" ? "news" : null;
+      const owner = links.find((link) => link.id === ownerId) ?? {
+        href: "/news",
+        label: copy.nav.allPublications,
+      };
+      const sharedFilters = [
+        "query",
+        "search",
+        "list",
+        "source",
+        "type",
+        "organizationLevel",
+        "keyword",
+        "fold",
+      ];
+      const list = article
+        ? { ...owner, href: listUrl.pathname + listUrl.search }
+        : directoryView({ ...owner, href: "/news" }, url, sharedFilters);
+      const sources = directoryView(
+        { href: "/news/sources", icon: RssIcon, label: copy.nav.newsSources },
+        listUrl,
+        sharedFilters,
+      );
+      local = [{ ...list, label: copy.nav.publicationList }, sources];
+      breadcrumbs.push({ label: group.label, href: "" }, list);
+      if (article) breadcrumbs.push(article);
+      else if (pathname === "/news/sources") breadcrumbs.push(sources);
+      if (!article) peers.push(...links);
+      continue;
+    }
+
     const owner = group.links.find((link) => isShellLinkActive(link, url));
     if (!owner) continue;
     activeArea = area;
@@ -147,25 +198,6 @@ export function buildSidebarNavigation(
         }
         return link;
       });
-    } else if (owner.id === "news") {
-      local = [
-        owner,
-        ...children.filter((link) => link.href === "/news/sources"),
-      ].map((link) =>
-        record
-          ? link
-          : directoryView(link, url, [
-              "query",
-              "search",
-              "list",
-              "source",
-              "type",
-              "organizationLevel",
-              "keyword",
-              "fold",
-            ]),
-      );
-      if (!record) breadcrumbs[1] = local[0];
     }
   }
 
