@@ -2,11 +2,11 @@
   "metadata": {
     "title": "Life@USTC - 课程与日程管理",
     "titleTemplate": "%s - Life@USTC",
-    "description": "中国科学技术大学课程与日程管理系统",
+    "description": "Life@USTC 是非官方的课程与日程管理工具。",
     "publicPages": {
       "/": {
-        "title": "中国科学技术大学课表与校园服务 - Life@USTC",
-        "description": "在 Life@USTC 查询中国科大的课程、任课教师和校车时刻表，浏览校园通知与第二课堂活动。登录后可管理个人课表、作业和考试。"
+        "title": "Life@USTC - 课表与校园服务",
+        "description": "Life@USTC 提供非官方校园信息服务。查询中国科大的课程、任课教师和校车时刻表，浏览校园通知与第二课堂活动。登录后可管理个人课表、作业和考试。"
       },
       "/catalog/courses": {
         "title": "中国科大课程查询 - Life@USTC",

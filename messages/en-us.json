@@ -2,11 +2,11 @@
   "metadata": {
     "title": "Life@USTC - Course and Schedule Management",
     "titleTemplate": "%s - Life@USTC",
-    "description": "USTC course and schedule management system",
+    "description": "Life@USTC is an unofficial course and schedule planner.",
     "publicPages": {
       "/": {
-        "title": "University of Science and Technology of China schedules and campus services - Life@USTC",
-        "description": "Browse USTC courses, instructors, shuttle times, notices and activities. Sign in to manage your timetable, assignments and exams."
+        "title": "Life@USTC - schedules and campus services",
+        "description": "Life@USTC is an unofficial campus information service. Browse USTC courses, instructors, shuttle times, notices and activities. Sign in to manage your timetable, assignments and exams."
       },
       "/catalog/courses": {
         "title": "USTC course catalog - Life@USTC",
