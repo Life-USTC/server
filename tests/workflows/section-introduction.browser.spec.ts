@@ -776,3 +776,20 @@ test("a 32-instructor lab keeps a two-name summary and an expandable two-column 
     await db.end();
   }
 });
+
+test("an exam-only timeline links to the single full exam schedule", async ({
+  page,
+}) => {
+  await page.goto("/catalog/sections/9902005#timeline");
+  const exam = page.locator("#exam-5");
+  await expect(exam).toBeInViewport();
+  await expect(page.locator("#arrangements")).not.toContainText("考试｜");
+  await expect(page.locator("#timeline")).toHaveCount(1);
+  await expect(page.locator("#timeline #exams #exam-5")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "时间线", exact: true }),
+  ).toHaveCount(0);
+  await expect(exam).toContainText("闭卷");
+  await page.goto("/catalog/sections/9902005#exam-5");
+  await expect(exam).toBeInViewport();
+});

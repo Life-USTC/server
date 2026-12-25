@@ -213,14 +213,10 @@ function observeComments(sectionId: number) {
           <SectionExamSection events={sectionExamEvents} locale={data.locale} {sectionCopy} />
         </section>
         {/snippet}
-        {#if panel === "exams" || (overview && sectionExamEvents.length)}
+        {#if panel === "exams"}
           {@render exams()}
-        {/if}
-        {#if overview}
-        <section id="timeline" aria-labelledby="section-timeline-heading" class="grid min-w-0 scroll-mt-4 grid-cols-1 gap-1">
-          <h2 id="section-timeline-heading" class="section-heading">{sectionCopy.timelineHeading}</h2>
-          <SectionAgenda {personalReady} events={sectionCalendarEvents} {homeworks} semesterEnd={displaySection.semester?.endDate} locale={data.locale} {sectionCopy} {homeworkCopy} {showPersonalStatus} selectHomework={setSelectedHomework} />
-        </section>
+        {:else if overview}
+          <SectionAgenda examSchedule={sectionExamEvents.length ? exams : undefined} {personalReady} events={sectionCalendarEvents} {homeworks} semesterEnd={displaySection.semester?.endDate} locale={data.locale} {sectionCopy} {homeworkCopy} {showPersonalStatus} selectHomework={setSelectedHomework} />
         {/if}
         {#if overview && !sectionExamEvents.length}
           {@render exams()}
