@@ -196,10 +196,10 @@ function directoryHref(
     case "links":
       return `/catalog/${type}?${new URLSearchParams({ search: subject })}`;
     case "rooms":
+      return `/campus/map?${new URLSearchParams({ q: query })}`;
     case "youngEvents":
     case "youngOrganizers": {
       const paths = {
-        rooms: "rooms",
         youngEvents: "young-events",
         youngOrganizers: "young-organizers",
       };
@@ -464,8 +464,4 @@ export async function searchGlobally(input: {
       Boolean(parsed?.topics.length || parsed?.type),
     ),
   };
-}
-
-export function hasGlobalSearchQuery(query: string) {
-  return query.trim().length >= CATALOG_SEARCH_MIN_LENGTH;
 }

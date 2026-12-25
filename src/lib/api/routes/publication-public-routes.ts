@@ -149,8 +149,11 @@ export async function getPublicPublicationObjectRoute(
       kind: parsed.kind,
       sha256: parsed.sha256,
     });
-    if (!result) return notFound("Publication object not found");
-    return result;
+    const response = result ?? notFound("Publication object not found");
+    if (parsed.kind === "media" && request.method === "GET") {
+      response.headers.set("X-Publication-Media-Image-References", "sha256-v2");
+    }
+    return response;
   } catch (error) {
     if (error instanceof PublicationReadStorageUnavailableError) {
       const response = handleRouteError(
@@ -205,6 +208,8 @@ export async function getPublicPublicationImageRoute(
           return imageOriginFailure();
         }
         const response = result ?? notFound("Publication image not found");
+        // An unregistered hash is a capability probe that needs no origin fetch.
+        response.headers.set("X-Publication-Image-References", "sha256-v2");
         if (span) {
           span.setAttribute("http.response.status_code", response.status);
           if (response.status === 304) {

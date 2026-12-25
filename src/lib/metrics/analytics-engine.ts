@@ -1,3 +1,4 @@
+import type { SavedItemType } from "@/features/saved-items/lib/saved-target";
 import { APP_LOCALES, type AppLocale } from "@/i18n/config";
 import {
   getCloudflareAnalyticsEngineDataset,
@@ -21,7 +22,14 @@ import type {
 import type { RouteId } from "$app/types";
 import { FEATURE_OPERATION_LABELS } from "./feature-operation-labels";
 import { scheduledTaskName } from "./scheduled-tasks";
-import { accountReachPoint, favoriteSnapshotPoint } from "./usage-points";
+import {
+  accountReachPoint,
+  type FavoriteUsageRow,
+  favoriteSnapshotPoint,
+  mcpToolPoint,
+  type ToolExecutionOutcome,
+} from "./usage-points";
+import type { VisitAudience } from "./web-visit";
 
 type FeatureOperationAnalyticsInput = Record<
   keyof typeof FEATURE_OPERATION_LABELS,
@@ -64,6 +72,12 @@ type PageRequestAnalyticsInput = {
 };
 
 type McpTransportAnalyticsInput = {
+  client: ReturnType<
+    typeof import("@/lib/mcp/client-attribution").clientAttribution
+  >;
+  protocolFamily: ReturnType<
+    typeof import("@/lib/mcp/client-attribution").safeProtocolFamily
+  >;
   deliveryStatus?: McpDeliveryStatus;
   errorName?: string;
   hasError: boolean;
@@ -298,11 +312,6 @@ export type WorkspaceHomeworksRouteStage =
   | "viewer";
 
 export type WorkspaceSubscriptionsCurrentRouteStage = "auth" | "read";
-
-export type WorkspaceRouteStage =
-  | "db_context"
-  | WorkspaceHomeworksRouteStage
-  | WorkspaceSubscriptionsCurrentRouteStage;
 
 export type CommentsStage =
   | "target.resolve"
@@ -1007,7 +1016,7 @@ export function writeAccountDeletedAnalytics() {
 }
 
 export function writeFavoriteChangeAnalytics(
-  kind: "section" | "event" | "organizer",
+  kind: SavedItemType,
   action: "add" | "remove",
   quantity: number,
 ) {
@@ -1020,15 +1029,28 @@ export function writeFavoriteChangeAnalytics(
 }
 
 export function writeFavoriteSnapshotAnalytics(
-  rows: readonly { kind: string; items: bigint; owners: bigint }[],
+  rows: readonly FavoriteUsageRow[],
 ) {
   writeAnalyticsDataPoint(favoriteSnapshotPoint(rows));
 }
 
-export function writeWebVisitAnalytics(seconds: number) {
+export function writeMapActionAnalytics(
+  action: import("./map-action").MapAction,
+) {
+  writeAnalyticsDataPoint({
+    indexes: ["map-action"],
+    blobs: ["map_action_v1", action],
+    doubles: [1],
+  });
+}
+
+export function writeWebVisitAnalytics(
+  seconds: number,
+  audience: VisitAudience,
+) {
   writeAnalyticsDataPoint({
     indexes: ["web-visit"],
-    blobs: ["web_visit_v1"],
+    blobs: ["web_visit_v1", audience],
     doubles: [seconds],
   });
 }
@@ -1144,6 +1166,15 @@ export function writePageRequestAnalytics(input: PageRequestAnalyticsInput) {
   });
 }
 
+export function writeMcpToolAnalytics(
+  name: string,
+  outcome: ToolExecutionOutcome,
+  durationMs: number,
+) {
+  const point = mcpToolPoint(name, outcome, durationMs);
+  if (point) writeAnalyticsDataPoint(point);
+}
+
 export function writeMcpTransportAnalytics(input: McpTransportAnalyticsInput) {
   const rpcSummary = input.rpcSummary;
   const bodyKind = rpcSummary
@@ -1167,6 +1198,9 @@ export function writeMcpTransportAnalytics(input: McpTransportAnalyticsInput) {
           : "success",
       input.replyOutcome ?? "none",
       input.deliveryStatus ?? "none",
+      // Append only. Historical v3 points lack these three dimensions.
+      ...input.client,
+      input.protocolFamily,
     ],
     doubles: [
       input.ioObservedDurationMs,

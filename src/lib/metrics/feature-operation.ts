@@ -2,12 +2,7 @@ import { getCloudflareRequestContext } from "@/lib/adapters/cloudflare-runtime";
 import { collectFeatureEvent } from "@/lib/db/observability-context";
 import { logAppEvent } from "@/lib/log/app-logger";
 import { elapsedMs, monotonicNowMs } from "@/lib/log/observability-clock";
-import {
-  FEATURE_OPERATION_LABELS,
-  type FeatureOperationDimensions,
-} from "./feature-operation-labels";
-
-export const EXPERIENCE_FEATURES = FEATURE_OPERATION_LABELS.feature;
+import type { FeatureOperationDimensions } from "./feature-operation-labels";
 export type ExperienceFeature = FeatureOperationDimensions["feature"];
 export type ExperienceProtocol = FeatureOperationDimensions["protocol"];
 export type ExperienceSurface = FeatureOperationDimensions["surface"];

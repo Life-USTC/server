@@ -7,10 +7,14 @@ import {
   analyzePublication,
   PUBLICATION_ANALYSIS_VERSION,
 } from "./publication-analysis";
+import {
+  destinations,
+  indexMarkdownDestinations,
+} from "./publication-destinations";
 import { publicPublicationWhereSql } from "./publication-public-visibility";
 
 type Revision = { revisionId: string; item: Article };
-type Candidate = { id: string; revisionId: string };
+type Candidate = { id: string; revisionId: string; bytes: number };
 type Pending = Article & { revisionId: string };
 
 const PAGE_SIZE = 400;
@@ -23,10 +27,16 @@ export async function writePublicationAnalysis(
   db: Prisma.TransactionClient,
   revisions: Revision[],
 ) {
-  const results = new Map<string, ReturnType<typeof analyzePublication>>();
+  const results = new Map<
+    string,
+    ReturnType<typeof analyzePublication> & ReturnType<typeof destinations>
+  >();
   for (const { revisionId, item } of revisions) {
     if (item.publicationType !== "other")
-      results.set(revisionId, analyzePublication(item));
+      results.set(revisionId, {
+        ...analyzePublication(item),
+        ...destinations(item),
+      });
   }
   if (!results.size) return 0;
   const rows = Array.from(results, ([revisionId, analysis]) => ({
@@ -44,6 +54,7 @@ export async function writePublicationAnalysis(
 }
 
 export async function backfillPublicationAnalysis(db: PrismaClient) {
+  await indexMarkdownDestinations(db, PUBLICATION_ANALYSIS_VERSION);
   // Only a full, empty sweep may suppress work for the day. A short-lived
   // position can disappear or lag behind without losing durable progress.
   const cache = getCloudflarePublicCacheNamespace();
@@ -70,7 +81,7 @@ export async function backfillPublicationAnalysis(db: PrismaClient) {
       "publications.analysis_sweep",
       () =>
         db.$queryRaw<Candidate[]>`
-        SELECT p.id, cr.id AS "revisionId" ${eligible}
+        SELECT p.id, cr.id AS "revisionId", coalesce(octet_length(cr."bodyText"),0) + coalesce(octet_length(cr.summary),0) AS bytes ${eligible}
           ${before ? Prisma.sql`AND p.id<${before}` : Prisma.empty}
           AND NOT EXISTS (${current})
         ORDER BY p.id DESC NULLS LAST LIMIT ${PAGE_SIZE * MAX_PAGES}
@@ -90,8 +101,17 @@ export async function backfillPublicationAnalysis(db: PrismaClient) {
     return;
   }
 
-  for (let i = 0; i < pending.length && Date.now() < end; i += PAGE_SIZE) {
-    const page = pending.slice(i, i + PAGE_SIZE);
+  for (let i = 0; i < pending.length && Date.now() < end; ) {
+    // Bound full-text reads by bytes as well as row count.
+    const start = i;
+    let bytes = 0;
+    while (
+      i < pending.length &&
+      i - start < PAGE_SIZE &&
+      (i === start || bytes + pending[i].bytes <= 2_000_000)
+    )
+      bytes += pending[i++].bytes;
+    const page = pending.slice(start, i);
     const ids = page.map((item) => item.revisionId);
     // Only load one page of text. An edit, withdrawal or newer analysis
     // between discovery and this read can shrink it without ending the scan.
@@ -100,7 +120,7 @@ export async function backfillPublicationAnalysis(db: PrismaClient) {
       () =>
         db.$queryRaw<Pending[]>`
         SELECT p."sourceId", cr.id AS "revisionId", cr."publicationType", p.title, p."publishedAt",
-          left(p.summary,600) AS summary,left(cr."bodyText",600) AS "bodyText"
+          cr.summary,cr."bodyText"
         ${eligible} AND p."currentRevisionId"=ANY(${ids}::text[]) AND (${current}) IS NULL
       `,
     );
@@ -112,7 +132,10 @@ export async function backfillPublicationAnalysis(db: PrismaClient) {
           rows.map((item) => ({ revisionId: item.revisionId, item })),
         ),
     );
-    cursor = page.length === PAGE_SIZE ? page[page.length - 1].id : undefined;
+    cursor =
+      i < pending.length || pending.length === PAGE_SIZE * MAX_PAGES
+        ? page[page.length - 1].id
+        : undefined;
   }
   if (processed && cursor)
     await cache

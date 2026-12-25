@@ -115,8 +115,7 @@ $effect(() => {
       class:max-w-3xl={privacy}
     >
       <div class="min-w-0 flex-[1_1_22rem]">
-        <p class="font-semibold">{copy.title}</p>
-        <p class="mt-0.5 leading-relaxed text-muted-foreground" aria-live="polite">
+        <p class="leading-relaxed" aria-live="polite">
           {#if choice === "ask"}
             {copy.prompt}
             {#if !privacy}

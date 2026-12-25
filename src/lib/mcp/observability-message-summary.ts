@@ -1,4 +1,5 @@
 import type { McpRequestSummary } from "@/lib/mcp/observability-types";
+import { combineClients, declaredClient } from "./client-attribution";
 
 export type JsonRpcMessage = {
   id?: unknown;
@@ -32,7 +33,7 @@ export function summarizeJsonRpcMessage(
       toolName: string;
       argumentKeys: string[];
     };
-    clientInfo?: McpRequestSummary["clientInfo"];
+    client?: McpRequestSummary["client"];
     protocolVersion?: string;
   } = { method };
 
@@ -54,12 +55,7 @@ export function summarizeJsonRpcMessage(
   if (method === "initialize") {
     summary.protocolVersion = asSafeString(params?.protocolVersion);
     const clientInfo = asMcpObservabilityRecord(params?.clientInfo);
-    if (clientInfo) {
-      summary.clientInfo = {
-        name: asSafeString(clientInfo.name),
-        version: asSafeString(clientInfo.version),
-      };
-    }
+    summary.client = declaredClient(clientInfo?.name);
   }
 
   const meta = asMcpObservabilityRecord(params?._meta);
@@ -70,12 +66,10 @@ export function summarizeJsonRpcMessage(
     const clientInfo = asMcpObservabilityRecord(
       meta["io.modelcontextprotocol/clientInfo"],
     );
-    if (clientInfo) {
-      summary.clientInfo = {
-        name: asSafeString(clientInfo.name),
-        version: asSafeString(clientInfo.version),
-      };
-    }
+    summary.client = combineClients(
+      summary.client,
+      declaredClient(clientInfo?.name),
+    );
   }
 
   return summary;

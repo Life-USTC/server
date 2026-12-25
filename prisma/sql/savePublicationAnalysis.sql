@@ -9,7 +9,10 @@ WITH
         "revisionId" text,
         "publicationType" "PublicationType",
         topics TEXT[],
-        "keywordText" text
+        "keywordText" text,
+        "placeIds" TEXT[],
+        "roomCodes" TEXT[],
+        "hasBodyText" boolean
       )
       JOIN "Publication" p ON p."currentRevisionId" = a."revisionId"
     WHERE
@@ -18,19 +21,48 @@ WITH
   ),
   saved AS (
     INSERT INTO
-      "PublicationAnalysis" AS existing ("revisionId", version, topics, "keywordText")
+      "PublicationAnalysis" AS existing (
+        "revisionId",
+        version,
+        topics,
+        "keywordText",
+        "placeIds",
+        "roomCodes",
+        "markdownIndexed"
+      )
     SELECT
       "revisionId",
       $2,
       topics,
-      "keywordText"
+      "keywordText",
+      "placeIds",
+      "roomCodes",
+      "hasBodyText"
     FROM
       input
     ON CONFLICT ("revisionId") DO UPDATE
     SET
       version = excluded.version,
+      "markdownIndexed" = CASE
+        WHEN existing.version = excluded.version
+        AND existing."markdownIndexed"
+        AND NOT excluded."markdownIndexed" THEN existing."markdownIndexed"
+        ELSE excluded."markdownIndexed"
+      END,
       topics = excluded.topics,
-      "keywordText" = excluded."keywordText"
+      "keywordText" = excluded."keywordText",
+      "placeIds" = CASE
+        WHEN existing.version = excluded.version
+        AND existing."markdownIndexed"
+        AND NOT excluded."markdownIndexed" THEN existing."placeIds"
+        ELSE excluded."placeIds"
+      END,
+      "roomCodes" = CASE
+        WHEN existing.version = excluded.version
+        AND existing."markdownIndexed"
+        AND NOT excluded."markdownIndexed" THEN existing."roomCodes"
+        ELSE excluded."roomCodes"
+      END
     WHERE
       existing.version <= excluded.version
     RETURNING

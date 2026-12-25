@@ -1,5 +1,4 @@
 <script lang="ts">
-import BackLink from "#lib/components/BackLink.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
 import PageSectionNav from "#lib/components/PageSectionNav.svelte";
@@ -12,9 +11,11 @@ import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
 import { formatShanghaiDate } from "#lib/time/shanghai-format.js";
+import { publicationListHref } from "@/features/publications/lib/publication-page-navigation";
 import { publicationSourceLastPublishedLabel } from "@/features/publications/lib/publication-source-last-published";
 import type { PublicationSourceOrganizationLevel } from "@/features/publications/lib/publication-source-levels";
 import { matchTableFilter, type TableFilterField } from "@/lib/table-filters";
+import { page } from "$app/state";
 import type {
   PublicationPageCopy,
   PublicationSourceDirectoryPageData,
@@ -65,12 +66,20 @@ function levelLabel(level: PublicationSourceOrganizationLevel) {
   return copy.organizationLevelLabels[level] ?? level;
 }
 
+const publicationType = $derived.by(() => {
+  const type = page.url.searchParams.get("type");
+  return type === "news" || type === "notice" ? type : undefined;
+});
+
 function levelHref(level: PublicationSourceOrganizationLevel) {
-  return `/news?organizationLevel=${encodeURIComponent(level)}`;
+  return publicationListHref({
+    type: publicationType,
+    organizationLevel: [level],
+  });
 }
 
 function sourceHref(id: string) {
-  return `/news?source=${encodeURIComponent(id)}`;
+  return publicationListHref({ type: publicationType, source: [id] });
 }
 
 function formatLastPublished(source: PublicationSourceSummary) {
@@ -177,12 +186,8 @@ const levelIndex = $derived(filteredGroups);
   panel={false}
   title={copy.sourcesPageTitle}
 >
-  {#snippet lead()}
-        <BackLink href="/news" label={copy.backToList} />
-  {/snippet}
-
   {#if data.directory.groups.length === 0}
-    <EmptyState variant="results" title={copy.sourcesEmptyTitle} description={copy.sourcesEmptyDescription} />
+    <EmptyState variant="results" title={copy.sourcesEmptyTitle} />
   {:else}
     <form id="source-directory-filters" onsubmit={apply} class="flex flex-wrap items-end gap-3">
       <TableFieldFilter label={levelField.label} fields={[levelField]} values={draft} onchange={change} labels={data.tableFilterLabels} idPrefix="sources-level" formId="source-directory-filters" />
@@ -204,7 +209,7 @@ const levelIndex = $derived(filteredGroups);
           <TableControlsRow colspan={3}>
             <div class="flex w-full min-w-0 flex-wrap items-center gap-2">
               <SearchField id="publication-source-directory-query" form="source-directory-filters" label={copy.searchSources} placeholder={copy.searchSources} value={draft.query ?? ""} oninput={(event) => change({ query: event.currentTarget.value })} maxlength={200} />
-              <div class="flex flex-wrap gap-2 xl:hidden">{#each columns as _, index}{@render column(index, "mobile")}{/each}</div>
+              <div class="flex flex-wrap gap-2 xl:hidden">{#each columns as _, index (index)}{@render column(index, "mobile")}{/each}</div>
             </div>
           </TableControlsRow>
           <tr class="hidden xl:table-row">

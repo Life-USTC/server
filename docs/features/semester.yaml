@@ -118,6 +118,10 @@ capabilities:
         notes:
         - One complete term for local matching. The ordinary sections collection handles filtered and paginated browsing.
   semester-list:
+    requirement_refs:
+    - openapi.public-catalog-pagination-bounds
+    - graphql.pagination
+    - mcp.catalog-pagination
     title: Semester List
     auth: anon
     links:
@@ -127,22 +131,16 @@ capabilities:
     rest:
       routes:
       - path: /api/catalog/semesters
-        notes:
-        - REST page and pageSize accept 1-100. Out-of-range values are rejected instead of clamped.
     graphql:
       queries:
       - name: semesters
         parent: Catalog
         rest_equivalent: GET /api/catalog/semesters
         mcp_equivalent: catalog_semester_list
-        notes:
-        - PageInput defaults to page=1 and pageSize=20; page and pageSize must remain within 1-100.
     mcp:
       tools:
       - name: catalog_semester_list
         rest_equivalent: GET /api/catalog/semesters
-        notes:
-        - MCP limit accepts 1-100 and rejects out-of-range values instead of clamping.
     presentation:
       kind: fields
       views:

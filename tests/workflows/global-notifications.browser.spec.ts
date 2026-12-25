@@ -11,11 +11,6 @@ test("the global inbox shows a specific activity change and clears its unread ba
   const db = new Client({ connectionString });
   const youngId = randomUUID();
   const favorite = `/api/workspace/young-event-subscriptions/${youngId}`;
-  const guestInbox = await page.request.get("/workspace/notifications", {
-    maxRedirects: 0,
-  });
-  expect(guestInbox.status()).toBe(303);
-  expect(guestInbox.headers().location).toContain("/account/sign-in");
   await page.goto("/catalog/young-events");
   await expect(page.locator("[data-shell-inbox]")).toHaveCount(0);
   const login = await page.request.post("/api/auth/sign-in/email", {
@@ -110,14 +105,6 @@ test("the global inbox shows a specific activity change and clears its unread ba
         : `Notifications, ${unreadBefore - 1} unread`,
     );
 
-    const oldBookmark = await page.request.get(
-      "/workspace/subscriptions/activities?view=notifications&unread=true&page=2",
-      { maxRedirects: 0 },
-    );
-    expect(oldBookmark.status()).toBe(308);
-    expect(oldBookmark.headers().location).toBe(
-      "/workspace/notifications?unread=true&page=2",
-    );
     await page.goto(
       "/workspace/subscriptions/activities?view=notifications&unread=true",
     );

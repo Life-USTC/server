@@ -94,27 +94,6 @@ export function normalizeHomeworkDetail(
   };
 }
 
-export function homeworkSummaryItem(
-  source: HomeworkDetailSource,
-  options: {
-    contextHref?: string | null;
-    contextLabel?: string | null;
-  } = {},
-): HomeworkSummaryItem {
-  const detail = normalizeHomeworkDetail(source, options);
-  return {
-    completed: detail.completed,
-    completionRequired: detail.completionRequired,
-    contextHref: detail.contextHref,
-    contextLabel: detail.contextLabel,
-    id: detail.id,
-    isMajor: detail.isMajor,
-    requiresTeam: detail.requiresTeam,
-    submissionDueAt: detail.submissionDueAt,
-    title: detail.title,
-  };
-}
-
 export function homeworkDeadlineState(
   value: HomeworkDateValue,
   referenceValue: HomeworkDateValue = new Date(),

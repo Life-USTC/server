@@ -15,10 +15,7 @@ export type McpRequestSummary = {
     argumentKeys: string[];
   }[];
   argumentKeys: string[];
-  clientInfo?: {
-    name?: string;
-    version?: string;
-  };
+  client?: import("./client-attribution").McpClient;
   protocolVersion?: string;
 };
 

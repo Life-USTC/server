@@ -1,3 +1,7 @@
+// PostgreSQL needs a literal LIMIT for the candidate plan. CI checks a full
+// page against this value before the worker uses it to detect the last batch.
+export const PUBLICATION_EMBEDDING_BATCH_SIZE = 32;
+
 export const PUBLICATION_INGESTION_BATCH_MAX_ITEMS = 100;
 
 // A revision must contain its complete set of linked documents. For example,

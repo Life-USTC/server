@@ -57,7 +57,7 @@ test("recover from browser authorization and device errors", async ({
   ).toBeVisible();
 });
 
-test("a signed native login returns an existing visitor through sign-in before bookmark consent", async ({
+test("a signed native login returns an existing visitor through sign-in before bookmark and homework consent", async ({
   page,
   request: native,
   baseURL,
@@ -72,6 +72,13 @@ test("a signed native login returns an existing visitor through sign-in before b
   const currentSession = async () =>
     (await (await request.get("/api/auth/get-session")).json()).session.id;
   const previous = await currentSession();
+  const homework = "/api/workspace/homeworks";
+  await expect(await request.get(homework)).toBeOK();
+  // An invalid bearer must not fall back to the signed-in browser session.
+  const rejected = await request.get(homework, {
+    headers: { authorization: "Bearer invalid-token" },
+  });
+  expect(rejected.status()).toBe(401);
   const ordinary = await request.get(
     "/account/sign-in?prompt=login&callbackUrl=%2Fterms",
     { maxRedirects: 0 },
@@ -81,7 +88,8 @@ test("a signed native login returns an existing visitor through sign-in before b
 
   const redirect = new URL("/", baseURL).href;
   const resource = new URL("/api/auth", baseURL).href;
-  const scope = "workspace.saved-item:write";
+  const scope =
+    "openid profile workspace.saved-item:write workspace.homework:read";
   const registration = await native.post("/api/auth/oauth2/register", {
     data: {
       application_type: "native",
@@ -150,9 +158,9 @@ test("a signed native login returns an existing visitor through sign-in before b
   const { access_token } = await token.json();
   const target = "/api/workspace/saved-items/teacher/1";
   expect((await native.get(target)).status()).toBe(401);
-  const saved = await native.get(target, {
-    headers: { authorization: `Bearer ${access_token}` },
-  });
+  const headers = { authorization: `Bearer ${access_token}` };
+  await expect(await native.get(homework, { headers })).toBeOK();
+  const saved = await native.get(target, { headers });
   await expect(saved).toBeOK();
   expect(await saved.json()).toMatchObject({
     type: "teacher",

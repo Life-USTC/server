@@ -10,6 +10,20 @@ import { Prisma } from "@/generated/prisma/client";
 import { escapeLikePattern } from "@/lib/db/sql-table-filter";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import type { PublicationReadFilters } from "./publication-public-read-service";
+import { siteDescriptions } from "./publication-site-descriptions";
+
+const publishers = [...siteDescriptions.keys()];
+const descriptions = JSON.stringify(Object.fromEntries(siteDescriptions));
+// PostgreSQL's space class omits non-breaking spaces and the byte order mark.
+const spaces = "[[:space:]\u00a0\u2007\u202f\ufeff]+";
+
+// Keep LIKE/ILIKE on the indexed column. Reject only complete labels for
+// this publisher, without dropping matches from the title or URL.
+function summaryMatch(test: Prisma.Sql) {
+  return Prisma.sql`(${test} AND (p."sourceId" <> ALL(${publishers}::text[]) OR
+    NOT ((${descriptions}::jsonb -> p."sourceId") ?
+      btrim(regexp_replace(p.summary, ${spaces}, ' ', 'g')))))`;
+}
 
 // Chinese terms and digits have no case variants. LIKE can skip the
 // locale-dependent case conversion on every summary for these searches.
@@ -39,7 +53,9 @@ function termMatch(word: string, aliases: string[], eventName?: string) {
     // for every event. CASE keeps the two tests together.
     const literal = `%${word}%`;
     const inTitle = Prisma.sql`(CASE WHEN p.title LIKE ${literal} THEN p.title ~ ${pattern} ELSE false END)`;
-    const inSummary = Prisma.sql`(CASE WHEN p.summary LIKE ${literal} THEN p.summary ~ ${pattern} ELSE false END)`;
+    const inSummary = summaryMatch(
+      Prisma.sql`(CASE WHEN p.summary LIKE ${literal} THEN p.summary ~ ${pattern} ELSE false END)`,
+    );
     return {
       word,
       inTitle,
@@ -50,10 +66,11 @@ function termMatch(word: string, aliases: string[], eventName?: string) {
   const patterns = [word, ...aliases].map((term) => `%${term}%`);
   const test = Prisma.sql`${matchOperator(word)} ANY(${patterns}::text[])`;
   const inTitle = Prisma.sql`p.title ${test}`;
+  const inSummary = summaryMatch(Prisma.sql`p.summary ${test}`);
   return {
     word,
     inTitle,
-    either: Prisma.sql`(${inTitle} OR p.summary ${test})`,
+    either: Prisma.sql`(${inTitle} OR ${inSummary})`,
   };
 }
 
@@ -63,7 +80,8 @@ function phraseSearch({ query, fold }: PublicationReadFilters) {
   const op = matchOperator(query);
   const title = Prisma.sql`p."title" ${op} ${pattern}`;
   const url = Prisma.sql`p."canonicalUrl" ${op} ${pattern}`;
-  const other = Prisma.sql`(p."summary" ${op} ${pattern} OR ${url})`;
+  const summary = summaryMatch(Prisma.sql`p.summary ${op} ${pattern}`);
+  const other = Prisma.sql`(${summary} OR ${url})`;
   const groups = publicSearchTerms(query);
   if (!groups.length || (groups.length === 1 && !groups[0].aliases.length)) {
     return {
@@ -176,10 +194,12 @@ export function publicationSearch(filters: PublicationReadFilters) {
   // Result announcements often quote the original call for applications.
   if (parsed.focus === "application")
     required.push(Prisma.sql`p.title !~ '结果|公示|名单|颁奖|评选出|获奖'`);
-  if (parsed.focus === "results")
-    required.push(
-      Prisma.sql`(${focusSignals.results} OR p.summary ~ '结果|公示|名单|获奖|入选|公布')`,
+  if (parsed.focus === "results") {
+    const result = summaryMatch(
+      Prisma.sql`p.summary ~ '结果|公示|名单|获奖|入选|公布'`,
     );
+    required.push(Prisma.sql`(${focusSignals.results} OR ${result})`);
+  }
   const subjects = parsed.topics.map((topic) =>
     termMatch(topic, topicNames(topic)),
   );
@@ -256,10 +276,13 @@ export function publicationSearch(filters: PublicationReadFilters) {
       condition,
       score: Prisma.sql`CASE WHEN ${title} THEN 1 ELSE 0 END`,
     };
+  const summary = summaryMatch(
+    Prisma.sql`p.summary ${matchOperator(query)} ${phrase}`,
+  );
   return {
     condition,
     score: Prisma.sql`CASE WHEN p.title ${matchOperator(query)} ${phrase} THEN 3
-        WHEN p.summary ${matchOperator(query)} ${phrase} THEN 2
+        WHEN ${summary} THEN 2
         WHEN ${title} THEN 1 ELSE 0 END`,
   };
 }

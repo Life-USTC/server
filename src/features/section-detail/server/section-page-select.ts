@@ -5,10 +5,6 @@ import {
 } from "@/features/section-detail/server/section-page-name-selects";
 import type { Prisma } from "@/generated/prisma/client";
 
-export const sectionPageTeachersSelect = {
-  select: entityNameSelect,
-} satisfies Prisma.Section$teachersArgs;
-
 export const sectionPageTeachersWithDepartmentSelect = {
   select: {
     ...entityNameSelect,
@@ -20,18 +16,6 @@ export const sectionPageTeachersWithDepartmentSelect = {
 } satisfies Prisma.Section$teachersArgs;
 
 export const SECTION_RELATED_PREVIEW_LIMIT = 20;
-
-export const sectionPageRelatedSectionSelect = {
-  jwId: true,
-  code: true,
-  semester: { select: { nameCn: true } },
-  teachers: {
-    select: {
-      id: true,
-      ...localizedNameSelect,
-    },
-  },
-} satisfies Prisma.SectionSelect;
 
 export const sectionPageSelect = {
   id: true,

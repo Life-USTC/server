@@ -37,6 +37,7 @@ export type PublicationListPageData = {
       PublicPublicationListItem,
       "id" | "publicationType" | "source" | "foldGroup" | "topics"
     > & {
+      organizerHref?: string;
       revision: Pick<
         PublicPublicationListItem["revision"],
         "title" | "summary" | "publishedAt" | "updatedAtSource"

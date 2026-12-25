@@ -56,6 +56,7 @@ import {
   OAUTH_DEVICE_AUTHORIZATION_ENDPOINT_PATH,
   OAUTH_TOKEN_ENDPOINT_PATH,
 } from "@/lib/oauth/constants";
+import { apiHelpLink } from "@/lib/openapi/help-link";
 import {
   addScriptNonce,
   buildContentSecurityPolicy,
@@ -419,6 +420,7 @@ if (window.PerformanceObserver?.supportedEntryTypes?.includes("largest-contentfu
     if (apiObservability) {
       recordObservedApiResponse(event.request, mutableResponse.status);
       mutableResponse.headers.set("x-request-id", apiObservability.requestId);
+      mutableResponse.headers.append("Link", apiHelpLink(event.route.id));
     } else {
       mutableResponse.headers.set("x-request-id", requestId);
     }

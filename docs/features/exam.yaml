@@ -220,8 +220,7 @@ capabilities:
         notes:
         - Returns exams[]; each item contains section.course.namePrimary, section.code, section.semester?.nameCn,
           examDate, startTime, endTime, examBatch, and examRooms[].
-        - Omitting semesterId reads all subscribed semesters; pass a semesterId to recover one current
-          or past term.
+        - Omit semesterId for all subscribed terms or specify one current or past term.
     presentation:
       kind: fields
       views:
