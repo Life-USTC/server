@@ -3,12 +3,6 @@ export type {
   BusNextDeparturesResult,
 } from "@/features/bus/lib/bus-departure-types";
 export type {
-  BusMapActiveTrip,
-  BusMapCampusNode,
-  BusMapData,
-  BusMapRouteEdge,
-} from "@/features/bus/lib/bus-map-types";
-export type {
   BusRouteListing,
   BusRouteTimetable,
   BusTripSlot,

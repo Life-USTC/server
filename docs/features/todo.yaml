@@ -242,13 +242,11 @@ requirements:
   applies_to:
   - todo-list
   expectation:
-    kind: numeric_input
+    kind: input_constraints
     surface: rest
     operation: GET /api/workspace/todos
-    input: limit
-    minimum: 1
-    maximum: 200
-    integer: true
+    inputs:
+      limit: {type: integer, minimum: 1, maximum: 200, default: 100}
   acceptance:
     given: An authenticated caller lists personal todos.
     when: The limit is omitted, on a boundary, fractional, or outside the interval.
@@ -256,27 +254,54 @@ requirements:
     - The declared default reaches the read model and invalid limits are rejected before reading.
 - id: todo.rest-pagination-mode
   category: behavior
-  rule: Supplying page or pageSize selects complete todo pagination with defaults page 1 and pageSize 20.
-    Paginated responses return the filtered todos as data, complete pagination metadata and global summary counts under meta.counts.
-    Explicit limit cannot be combined with either pagination input. Omitting pagination retains the legacy limit response with a default limit of 100.
+  expectation:
+    kind: pagination_mode
+    surface: rest
+    operation: GET /api/workspace/todos
+    pagination_inputs:
+    - page
+    - pageSize
+    pagination_defaults:
+      page: 1
+      pageSize: 20
+    legacy_input: limit
+    legacy_fields: [counts, todos]
+    mutually_exclusive: true
+    mixed_mode_status: 400
+    paginated_data: filtered_todos
+    pagination_metadata: complete
+    global_counts_path: meta.counts
+  requirement_refs:
+  - todo.rest-list-limit
   acceptance:
     given: An owner has 205 pending todos and completed history, and another owner has a private todo.
     when: Session and scoped OAuth readers exhaust pages, request legacy limits and submit mixed or invalid inputs.
     then:
     - All owner rows are reachable once; global counts retain completed history and no other owner's todo appears.
     - Legacy requests retain their shape and limits; ambiguous mode selection returns 400.
+- id: todo.graphql-batch-input-bounds
+  category: validation
+  expectation:
+    kind: input_constraints
+    surface: graphql
+    inputs:
+      items: {operation: todoCompletionsSet, type: array, min_items: 1, max_items: 100}
+      ids: {operation: todosDelete, type: array, min_items: 1, max_items: 100}
+  acceptance:
+    given: A caller submits either GraphQL batch mutation.
+    when: The input contains 1, 100, zero, or more than 100 IDs.
+    then:
+    - Inputs from 1 through 100 are accepted; empty and oversized inputs are rejected.
 - id: todo.rest-page-size
   category: validation
   applies_to:
   - todo-list
   expectation:
-    kind: numeric_input
+    kind: input_constraints
     surface: rest
     operation: GET /api/workspace/todos
-    input: pageSize
-    minimum: 1
-    maximum: 100
-    integer: true
+    inputs:
+      pageSize: {type: integer, minimum: 1, maximum: 100}
   acceptance:
     given: A scoped owner requests paginated todos.
     when: Page size is within or outside its bounds.
@@ -287,13 +312,11 @@ requirements:
   applies_to:
   - todo-list
   expectation:
-    kind: numeric_input
+    kind: input_constraints
     surface: rest
     operation: GET /api/workspace/todos
-    input: page
-    minimum: 1
-    maximum: 100000
-    integer: true
+    inputs:
+      page: {type: integer, minimum: 1, maximum: 100000}
   acceptance:
     given: A scoped owner requests paginated todos.
     when: The page number is fractional or outside its bounds.
@@ -334,14 +357,11 @@ requirements:
   applies_to:
   - todo-list
   expectation:
-    kind: numeric_input
+    kind: input_constraints
     surface: mcp
     operation: workspace_todo_list
-    input: limit
-    minimum: 1
-    maximum: 200
-    default: 50
-    integer: true
+    inputs:
+      limit: {type: integer, minimum: 1, maximum: 200, default: 50}
   acceptance:
     given: An authenticated caller lists personal todos.
     when: The limit is omitted, on a boundary, fractional, or outside the interval.
@@ -354,37 +374,32 @@ requirements:
   applies_to:
   - todo-edit
   expectation:
-    kind: collection_input
+    kind: input_constraints
     surface: rest
     operation: PATCH /api/workspace/todos/batch
-    input: items
-    min_items: 1
-    max_items: 100
-    unique_items: true
+    inputs:
+      items: {type: array, min_items: 1, max_items: 100, unique_items: true}
   acceptance:
     given: An authenticated caller sends a batch.
     when: The collection is empty, at each boundary, too large, or contains duplicate IDs.
     then:
     - Accepted requests reach the service for every item; invalid sizes or repeated normalized targets produce no service calls.
-  rationale: Normalized duplicate targets are rejected before any write, matching GraphQL and avoiding conflicting repeated state changes in one batch.
+  rationale: Rejecting conflicting updates matches GraphQL batch behavior.
 - id: todo.rest-batch-delete-bounds
   category: validation
   applies_to:
   - todo-edit
   expectation:
-    kind: collection_input
+    kind: input_constraints
     surface: rest
     operation: DELETE /api/workspace/todos/batch
-    input: ids
-    min_items: 1
-    max_items: 100
-    unique_items: true
+    inputs:
+      ids: {type: array, min_items: 1, max_items: 100, unique_items: true}
   acceptance:
     given: An authenticated caller sends a batch.
     when: The collection is empty, at each boundary, too large, or contains duplicate IDs.
     then:
     - Accepted requests reach the service for every item; invalid sizes or repeated normalized targets produce no service calls.
-  rationale: Normalized duplicate targets are rejected before any write, matching GraphQL and avoiding conflicting repeated state changes in one batch.
 - id: todo.rest-patch-ownership
   category: authorization
   applies_to:
@@ -646,8 +661,16 @@ requirements:
       rows.
 - id: todo.delete-calendar-after-commit
   category: consistency
-  rule: A successful todo delete requests an owner calendar rebuild only after commit; a rolled-back delete
-    requests none.
+  expectation:
+    kind: transaction_effects
+    operation: delete_owned_todo
+    after_commit:
+    - request_owner_calendar_rebuild
+    on_rollback:
+      preserve:
+      - todo
+      suppress:
+      - request_owner_calendar_rebuild
   acceptance:
     given: Independent cases each own a database and todo; a request-local rebuild queue observer reads
       that row through a separate database connection.
@@ -692,8 +715,9 @@ capabilities:
         rest_equivalent: GET /api/workspace/todos
         mcp_equivalent: workspace_todo_list
         notes:
-        - Ownership comes from the authenticated principal; PageInput defaults to 1/20 and caps pageSize
-          at 100.
+        - Ownership comes from the authenticated principal.
+        requirement_refs:
+        - graphql.pagination
       mutations:
       - name: todoCreate
         auth: user
@@ -718,18 +742,21 @@ capabilities:
         required_scopes:
         - workspace.todo:write
         rest_equivalent: PATCH /api/workspace/todos/batch
-        mcp_equivalent: workspace_todo_update
+        requirement_refs:
+        - todo.graphql-batch-input-bounds
+        - graphql.batch-unique-ids
+        - todo.batch-result-replay
         notes:
-        - Accepts 1-100 unique todo IDs and preserves REST per-item partial-success semantics.
         - Missing and non-owned todos are reported on their result item without aborting valid updates.
       - name: todosDelete
         auth: user
         required_scopes:
         - workspace.todo:write
         rest_equivalent: DELETE /api/workspace/todos/batch
-        mcp_equivalent: workspace_todo_delete
-        notes:
-        - Accepts 1-100 unique todo IDs and preserves REST per-item partial-success semantics.
+        requirement_refs:
+        - todo.graphql-batch-input-bounds
+        - graphql.batch-unique-ids
+        - todo.batch-result-replay
     rest:
       routes:
       - path: /api/workspace/todos

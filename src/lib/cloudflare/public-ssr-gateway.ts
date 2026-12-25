@@ -59,6 +59,7 @@ export type PublicSsrRouteResolver = (
 const STATIC_PUBLIC_PATHS = new Set([
   "/",
   "/campus",
+  "/campus/map",
   "/news",
   "/account/sign-in",
   "/guides/markdown-support",
@@ -72,6 +73,10 @@ const STATIC_PUBLIC_PATHS = new Set([
 ]);
 const STATIC_PUBLIC_ROOTS = ["/api/docs"];
 const DIRECT_REQUEST_PATHS = new Set([
+  "/campus/map/lessons",
+  "/campus/map/records",
+  "/campus/map/transit",
+  "/campus/map/lite",
   "/error",
   "/usage",
   "/usage/",

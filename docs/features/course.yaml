@@ -96,12 +96,16 @@ requirements:
     - All 23 offerings are reachable without duplicates.
     - All 23 offerings remain visible after loading, no range summary is rendered, and the sections page canonical URL is preserved.
     - The page-2 reload is no-store and retains the retired offerings.
+    - Only the sections tab sends offering rows in Web HTML or navigation data. Other tabs reuse the first public core without serializing its history.
 - id: course.chronological-history
   category: consistency
-  rule: Historical offerings sort by the semester start date descending before pagination,
-    regardless of the upstream semester ID. Missing start dates follow known dates;
-    equal dates retain deterministic semester and section tie-breakers. Web and public
-    detail/history readers use the same chronological order.
+  expectation:
+    kind: ordered_page
+    operation: historical_offerings
+    readers: [web, public_detail, public_history]
+    before_pagination: true
+    primary: {field: semester_start_date, direction: desc, nulls: last}
+    tie_breakers: [semester, section]
   surfaces:
   - web
   acceptance:
@@ -113,9 +117,8 @@ requirements:
     - Reading the history leaves the arranged offerings unchanged.
 - id: course.history-page-validation
   category: validation
-  rule: Supplied values must be positive decimal integers without leading zeros, signs, fractions, exponent
-    notation or whitespace. Invalid values and offsets outside the safe integer range return 400 before
-    catalog reads.
+  requirement_refs: [course.history-page-default]
+  rule: Reject leading zeros, signs, fractions, exponents, whitespace and unsafe offsets before catalog reads.
   acceptance:
     given: A course detail request explicitly supplies an invalid sectionsPage, including exponent notation
       or a page above the safe offset bound.
@@ -163,8 +166,13 @@ requirements:
     - The full relation count is 23 and ordering ends in unique jwId.
 - id: course.history-page-default
   category: validation
-  rule: Omitting sectionsPage opens the first course-history page; an explicitly invalid value never silently
-    falls back to page 1.
+  expectation:
+    kind: input_constraints
+    surface: web
+    operation: course_history
+    inputs:
+      sectionsPage: {type: integer, format: positive_decimal, minimum: 1, maximum: 450359962737050, default: 1}
+    invalid_status: 400
   acceptance:
     given: History page input is omitted or is a supported positive decimal integer.
     when: The real detail loader parses the history page.
@@ -195,7 +203,7 @@ requirements:
     - User, Session, UserSectionSubscription and AuditLog remain empty after the reads complete.
 - id: course.section-history-pagination
   category: consistency
-  rule: The course-scoped Section history REST endpoint returns every active and retired offering
+  rule: The course-scoped Section history in REST, GraphQL and MCP returns every active and retired offering
     through bounded pages, with the existing localized public Section identity and retiredAt state.
     Global Section discovery continues to exclude retired offerings.
   acceptance:
@@ -204,7 +212,9 @@ requirements:
     then:
     - Every related offering appears exactly once with stable newest-semester order and exact totals.
     - Retired state is explicit; unrelated offerings and private Teacher contacts are absent.
-    - URL locale controls public output; bad pagination returns 400 and a missing course returns 404.
+    - REST respects URL locale, returns 400 for bad pagination and 404 for a missing course.
+    - GraphQL returns null for an unknown course and rejects invalid IDs or pages with BAD_USER_INPUT.
+    - MCP reports not_found for an unknown course. Both modes preserve retiredAtMs and full mode includes retiredAt.
 capabilities:
   course-list:
     title: Course List & Filter
@@ -220,24 +230,16 @@ capabilities:
     rest:
       routes:
       - path: /api/catalog/courses
-        notes:
-        - REST page accepts 1-100, pageSize accepts 1-100, and search accepts 2-200 characters. Out-of-range
-          values are rejected instead of clamped.
     graphql:
       queries:
       - name: courses
         parent: Catalog
         rest_equivalent: GET /api/catalog/courses
         mcp_equivalent: catalog_course_search
-        notes:
-        - PageInput defaults to page=1 and pageSize=20; page and pageSize must remain within 1-100, and
-          search within 2-200 characters.
     mcp:
       tools:
       - name: catalog_course_search
         rest_equivalent: GET /api/catalog/courses
-        notes:
-        - MCP limit accepts 1-100 and rejects out-of-range values instead of clamping.
     presentation:
       kind: fields
       views:
@@ -268,6 +270,11 @@ capabilities:
       - categoryId
       - classTypeId
     requirement_refs:
+    - openapi.public-catalog-pagination-bounds
+    - graphql.pagination
+    - mcp.catalog-pagination
+    - openapi.public-catalog-search-boundaries
+    - graphql.search-boundary
     - section.retired-read-semantics
   course-detail:
     title: Course Detail
@@ -299,10 +306,16 @@ capabilities:
         parent: Catalog
         rest_equivalent: GET /api/catalog/courses/[jwId]
         mcp_equivalent: catalog_course_get
+      - name: courseSections
+        parent: Catalog
+        rest_equivalent: GET /api/catalog/courses/[jwId]/sections
+        mcp_equivalent: catalog_course_section_list
     mcp:
       tools:
       - name: catalog_course_get
         rest_equivalent: GET /api/catalog/courses/[jwId]
+      - name: catalog_course_section_list
+        rest_equivalent: GET /api/catalog/courses/[jwId]/sections
     presentation:
       kind: fields
       views:

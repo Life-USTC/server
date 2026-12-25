@@ -113,8 +113,7 @@ test("section homework opens from both the timeline and the full list", async ({
     const preview = firstDayTimeline.getByText(
       /^Submission requirements Compare the filtered images\./,
     );
-    await expect(preview).toBeVisible();
-    await expect(preview).toHaveText(/…$/);
+    await expect(preview).toHaveCount(0);
     await expect(region.getByText(detailOnly)).toHaveCount(0);
     await expect(
       firstDayTimeline.getByRole("button", { name: sameDay, exact: true }),
@@ -249,9 +248,11 @@ test.describe("English section navigation", () => {
       })
       .toBe(true);
     if (isMobile) {
-      const examTable = page.locator("#exams table");
+      const examTimeline = page
+        .locator('#exams [data-agenda-view="timeline"]')
+        .first();
       expect(
-        await examTable.evaluate(({ parentElement }) =>
+        await examTimeline.evaluate(({ parentElement }) =>
           Boolean(
             parentElement &&
               parentElement.scrollWidth <= parentElement.clientWidth,
@@ -263,13 +264,20 @@ test.describe("English section navigation", () => {
       });
       await page.locator("#comments").scrollIntoViewIfNeeded();
       const reading = page.locator("[data-detail-reading-stream]");
-      for (const name of ["Sign in to contribute", "Log in to comment"]) {
-        await expect(
-          reading.getByRole("link", { name, exact: true }),
-        ).toBeVisible();
-      }
+      await expect(
+        reading.getByRole("link", { name: "Log in to comment", exact: true }),
+      ).toBeVisible();
       await expect(
         reading.getByRole("button", { name: "Add to Calendar", exact: true }),
+      ).toBeVisible();
+      expect(
+        await reading.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBe(0);
+      await page
+        .locator('[data-local-navigation] a[href$="panel=info"]')
+        .click();
+      await expect(
+        reading.getByRole("link", { name: "Sign in to edit" }),
       ).toBeVisible();
       expect(
         await reading.evaluate((el) => el.scrollWidth - el.clientWidth),

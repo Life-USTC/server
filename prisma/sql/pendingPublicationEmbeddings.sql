@@ -1,4 +1,3 @@
--- @param $1:batchSize
 SELECT
   cr.id,
   concat_ws(
@@ -11,12 +10,23 @@ SELECT
   ) AS text
 FROM
   "PublicationAnalysis" a
-  JOIN "Publication" p ON p."currentRevisionId" = a."revisionId"
-  JOIN "PublicationRevision" cr ON cr.id = a."revisionId"
+  JOIN LATERAL (
+    SELECT
+      p.title,
+      p.summary,
+      p."currentRevisionId"
+    FROM
+      "Publication" p
+    WHERE
+      p."currentRevisionId" = a."revisionId"
+      AND p."deletedAt" IS NULL
+      AND p."publicationType" IN ('news', 'notice')
+    LIMIT
+      1
+  ) p ON TRUE
+  JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
 WHERE
   a."embeddingVersion" IS NULL
-  AND p."deletedAt" IS NULL
-  AND p."publicationType" IN ('news', 'notice')
   AND NOT cr."isTombstone"
   AND cr."publicationType" IN ('news', 'notice')
   AND (
@@ -27,4 +37,4 @@ WHERE
 ORDER BY
   a."revisionId" DESC
 LIMIT
-  $1
+  32

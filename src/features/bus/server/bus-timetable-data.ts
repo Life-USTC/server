@@ -55,6 +55,7 @@ export async function getBusTimetableSnapshot(
   // A stop can open tomorrow. Validate links against the same release as
   // today's results without sending any trips from another operating day.
   return {
+    tables: release.index?.calendar.tables,
     data: {
       ...resolveBusService(release, serviceDate, { dated: true }),
       fetchedAt: now.toISOString(),

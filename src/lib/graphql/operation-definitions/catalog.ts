@@ -10,6 +10,16 @@ import {
 } from "./fragments";
 import { query } from "./helpers";
 
+const historyFields = /* GraphQL */ `
+  items {
+    id jwId code credits stdCount limitCount retiredAt
+    course { id jwId code namePrimary nameSecondary }
+    semester { id jwId code nameCn }
+    campus { id jwId code namePrimary nameSecondary }
+  }
+  pageInfo { ${pageInfoFields} hasNextPage }
+`;
+
 const busServiceFields = `service {
   date dayType status season kind sourceUrl
   tables { title from until url extra boarding pattern routeIds }
@@ -83,6 +93,34 @@ export const catalogGraphqlOperationDefinitions = [
           course(jwId: $jwId) {
             ${courseFields}
           }
+        }
+      }
+    `,
+    scopes: [],
+  }),
+  query({
+    id: "catalog.course.section.list.v1",
+    title: "List course section history",
+    description:
+      "Active and retired offerings for a course by jwId, newest semester first. Returns null for a missing course.",
+    document: /* GraphQL */ `
+      query CatalogCourseSections($jwId: Int!, $page: PageInput) {
+        catalog {
+          courseSections(jwId: $jwId, page: $page) { ${historyFields} }
+        }
+      }
+    `,
+    scopes: [],
+  }),
+  query({
+    id: "catalog.teacher.section.list.v1",
+    title: "List teacher section history",
+    description:
+      "Active and retired offerings for a teacher by id, newest semester first. Returns null for a missing teacher.",
+    document: /* GraphQL */ `
+      query CatalogTeacherSections($id: Int!, $page: PageInput) {
+        catalog {
+          teacherSections(id: $id, page: $page) { ${historyFields} }
         }
       }
     `,

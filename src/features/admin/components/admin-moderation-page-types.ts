@@ -1,16 +1,8 @@
 import type { Snippet } from "svelte";
 import type { ModerationTab } from "@/features/admin/lib/moderation-display-types";
-import type { SubmitFunction } from "$app/forms";
-import type {
-  AdminModerationComment,
-  AdminModerationCommentsCopy,
-} from "./admin-moderation-comment-types";
+import type { AdminModerationCommentsCopy } from "./admin-moderation-comment-types";
 
-import type {
-  AdminModerationDescription,
-  AdminModerationDescriptionCopy,
-  AdminModerationDescriptionOption,
-} from "./admin-moderation-description-types";
+import type { AdminModerationDescriptionCopy } from "./admin-moderation-description-types";
 
 export type AdminModerationTab = ModerationTab;
 
@@ -89,12 +81,6 @@ export type AdminModerationCopy = AdminModerationCommentsCopy &
     user: string;
   };
 
-export type AdminModerationAdminCopy = {
-  title: string;
-};
-
-export type AdminModerationDescriptionFilters = Record<string, string>;
-
 export type AdminModerationHomework = {
   createdBy?: { name?: string | null; username?: string | null } | null;
   createdAt: string | Date;
@@ -108,27 +94,6 @@ export type AdminModerationHomework = {
   title: string;
 };
 
-export type AdminModerationSuspension = {
-  expiresAt?: string | Date | null;
-  id: string;
-  liftedAt?: string | Date | null;
-  reason?: string | null;
-  user: {
-    id: string;
-    name?: string | null;
-    username?: string | null;
-  };
-};
-
-export type AdminModerationPageData = {
-  comments: AdminModerationComment[];
-  descriptions: AdminModerationDescription[];
-  filters: AdminModerationDescriptionFilters;
-  homeworks: AdminModerationHomework[];
-  suspensions: AdminModerationSuspension[];
-  tab: AdminModerationTab;
-};
-
 export type AdminModerationStatusOptions = readonly (readonly [
   string,
   string,
@@ -138,11 +103,6 @@ export type AdminModerationDurationOption = {
   label: string;
   value: string;
 };
-
-export type AdminModerationEnhancedAction = SubmitFunction;
-
-export type AdminModerationDescriptionOptions =
-  AdminModerationDescriptionOption[];
 
 export type AdminModerationFilterKind =
   | "search"

@@ -14,6 +14,12 @@ test("public catalog details keep their anonymous state for signed-in visitors",
   request,
 }) => {
   if (!baseURL) throw new Error("Missing workflow origin");
+  const chinese = await request.get("/catalog/sections", {
+    headers: { "Accept-Language": "zh-CN" },
+  });
+  await expect(chinese).toBeOK();
+  expect(await chinese.text()).toContain("东校区");
+
   const headers = { "Accept-Language": "en-US" };
   const signedIn = await playwright.request.newContext({
     baseURL,
@@ -77,6 +83,31 @@ test("public catalog details keep their anonymous state for signed-in visitors",
     });
   } finally {
     await signedIn.dispose();
+  }
+});
+
+test("only the history tab sends course and teacher offerings", async ({
+  request,
+}) => {
+  for (const root of ["/catalog/courses/9901001", "/catalog/teachers/1"]) {
+    // Read the same cached core before and after a non-history projection.
+    for (const tab of [
+      "/sections",
+      "",
+      "/introduction",
+      "/comments",
+      "/overview",
+      "/sections",
+    ]) {
+      for (const suffix of ["", "/__data.json"]) {
+        const response = await request.get(root + tab + suffix);
+        await expect(response).toBeOK();
+        const body = await response.text();
+        expect(body.includes("IS3003.01"), response.url()).toBe(
+          tab === "/sections",
+        );
+      }
+    }
   }
 });
 

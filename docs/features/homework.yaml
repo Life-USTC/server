@@ -74,7 +74,7 @@ requirements:
     then:
     - All assignments appear together without a week calendar or day filter. Dated items keep their campus deadline regardless of the device time zone. Undated items remain accessible.
     - Opening a row retains the same details and personal permissions.
-    - Timeline previews contain only a short plain-text summary. Readers can open the full requirements on demand.
+    - The timeline shows homework titles without a description preview. Readers can open the full requirements on demand.
 - id: homework.actor-aware-mutations
   category: consistency
   rule: Shared homework edits attribute the service actor, and deletion carries that actor into its database transaction. Concurrent creator and moderation deletions join the first committed tombstone as successful replays, with one deletion audit event.
@@ -453,39 +453,34 @@ requirements:
   applies_to:
   - homework-completion
   expectation:
-    kind: collection_input
+    kind: input_constraints
     surface: rest
     operation: PUT /api/workspace/homeworks/completions
-    input: items
-    min_items: 1
-    max_items: 100
-    unique_items: true
+    inputs:
+      items: {type: array, min_items: 1, max_items: 100, unique_items: true}
   acceptance:
     given: Authenticated completion writes provide boundary-sized item arrays and duplicate homework IDs.
     when: The real REST adapter parses each input.
     then:
     - Both inclusive size boundaries are accepted and out-of-range sizes rejected before writes.
-    - Duplicate target IDs follow the specified uniqueness policy.
-  rationale: Normalized duplicate targets are rejected before any write, matching GraphQL and avoiding conflicting repeated state changes in one batch.
+    - Repeated IDs after normalization reject the entire batch before any write.
+  rationale: Rejecting conflicting updates matches GraphQL batch behavior.
 - id: homework.graphql-completion-batch-input
   category: behavior
   applies_to:
   - homework-completion
   expectation:
-    kind: collection_input
+    kind: input_constraints
     surface: graphql
     operation: homeworkCompletionsSet
-    input: items
-    min_items: 1
-    max_items: 100
-    unique_items: true
+    inputs:
+      items: {type: array, min_items: 1, max_items: 100, unique_items: true}
   acceptance:
     given: Authenticated completion writes provide boundary-sized item arrays and duplicate homework IDs.
     when: The real GRAPHQL adapter parses each input.
     then:
     - Both inclusive size boundaries are accepted and out-of-range sizes rejected before writes.
-    - Duplicate target IDs follow the specified uniqueness policy.
-  rationale: Normalized duplicate targets are rejected before any write, matching GraphQL and avoiding conflicting repeated state changes in one batch.
+    - Repeated IDs after normalization reject the entire batch before any write.
 - id: homework.public-section-read
   category: authorization
   rule: Anonymous viewers can read public section homework through REST. Native MCP section-homework
@@ -710,8 +705,7 @@ capabilities:
         notes:
         - Returns homeworks[]; each item contains title, submissionDueAt, section.course.namePrimary,
           section.code, description, and completion.
-        - Omitting semesterId reads all subscribed semesters; pass a semesterId to recover one current
-          or past term.
+        - Omit semesterId for all subscribed terms or specify one current or past term.
     presentation:
       kind: fields
       views:

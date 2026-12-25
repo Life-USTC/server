@@ -327,7 +327,7 @@ capabilities:
       - name: workspace_young_event_subscription_list
         rest_equivalent: GET /api/workspace/young-event-subscriptions
     requirement_refs:
-    - young-event.snapshot-authoritative
+    - young-event.static-snapshot-sourced
   workspace-young-event-subscription-get:
     title: youngEventSubscription
     auth: user
@@ -351,7 +351,7 @@ capabilities:
       - name: workspace_young_event_subscription_get
         rest_equivalent: GET /api/workspace/young-event-subscriptions/[youngId]
     requirement_refs:
-    - young-event.snapshot-authoritative
+    - young-event.static-snapshot-sourced
   workspace-young-organizer-subscription-list:
     title: youngOrganizerSubscriptions
     auth: user
@@ -375,7 +375,7 @@ capabilities:
       - name: workspace_young_organizer_subscription_list
         rest_equivalent: GET /api/workspace/young-organizer-subscriptions
     requirement_refs:
-    - young-event.snapshot-authoritative
+    - young-event.static-snapshot-sourced
   workspace-young-organizer-subscription-get:
     title: youngOrganizerSubscription
     auth: user
@@ -399,7 +399,7 @@ capabilities:
       - name: workspace_young_organizer_subscription_get
         rest_equivalent: GET /api/workspace/young-organizer-subscriptions/[organizerId]
     requirement_refs:
-    - young-event.snapshot-authoritative
+    - young-event.static-snapshot-sourced
   workspace-young-notification-list:
     title: youngNotifications
     auth: user
@@ -423,7 +423,7 @@ capabilities:
       - name: workspace_young_notification_list
         rest_equivalent: GET /api/workspace/young-notifications
     requirement_refs:
-    - young-event.snapshot-authoritative
+    - young-event.static-snapshot-sourced
   workspace-calendar-event-list:
     title: calendarEvents
     auth: user
@@ -447,7 +447,7 @@ capabilities:
       - name: workspace_calendar_event_list
         rest_equivalent: GET /api/workspace/calendar/events
     requirement_refs:
-    - young-event.snapshot-authoritative
+    - young-event.static-snapshot-sourced
   workspace-young-event-subscription-set:
     title: youngEventSubscriptionSet
     auth: user
@@ -471,7 +471,7 @@ capabilities:
       - name: workspace_young_event_subscription_set
         rest_equivalent: PUT /api/workspace/young-event-subscriptions/[youngId]
     requirement_refs:
-    - young-event.snapshot-authoritative
+    - young-event.static-snapshot-sourced
   workspace-young-organizer-subscription-set:
     title: youngOrganizerSubscriptionSet
     auth: user
@@ -495,7 +495,7 @@ capabilities:
       - name: workspace_young_organizer_subscription_set
         rest_equivalent: PUT /api/workspace/young-organizer-subscriptions/[organizerId]
     requirement_refs:
-    - young-event.snapshot-authoritative
+    - young-event.static-snapshot-sourced
   workspace-young-notification-read:
     title: youngNotificationRead
     auth: user
@@ -519,7 +519,7 @@ capabilities:
       - name: workspace_young_notification_read
         rest_equivalent: POST /api/workspace/young-notifications/[id]/read
     requirement_refs:
-    - young-event.snapshot-authoritative
+    - young-event.static-snapshot-sourced
     - ui.navigation-landmarks-6
 rationale:
 - The web notification read acknowledgement and badge behavior are owned by ui.navigation-landmarks-6.

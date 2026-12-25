@@ -60,8 +60,6 @@ function selectClient(value: string) {
 }
 </script>
 
-<svelte:head><title>{data.metadataTitle} - Life@USTC</title></svelte:head>
-
 {#snippet copyField(key: string, label: string, value: string)}
   <GuideCopyBlock {clipboard} labels={data.clipboard} copyKey={key} subject={label} {value}>
     <span class="grid min-w-0 flex-1 gap-0.5">

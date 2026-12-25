@@ -22,13 +22,11 @@ export let course: CourseDetailCourse;
   {/if}
 {/snippet}
 
-<div data-detail-identity>
-  <dl class={detailDefinitionListClass} >
+{#if course.educationLevel || course.category || course.classType || course.type}
+  <dl data-detail-identity class={detailDefinitionListClass}>
     {@render fact(copy.course.level, course.educationLevel)}
     {@render fact(copy.course.category, course.category)}
+    {@render fact(copy.courseDetail.classType, course.classType)}
+    {@render fact(copy.courseDetail.courseType, course.type)}
   </dl>
-</div>
-<dl class={detailDefinitionListClass} >
-  {@render fact(copy.courseDetail.classType, course.classType)}
-  {@render fact(copy.courseDetail.courseType, course.type)}
-</dl>
+{/if}

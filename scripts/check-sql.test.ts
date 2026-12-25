@@ -96,3 +96,16 @@ test("typed queries and adapter helpers follow named imports across modules", ()
     ),
   ).toHaveLength(1);
 });
+
+test("plan checks only prefix the reviewed statement and bind its values", () => {
+  const path = "scripts/check-query-plans.ts";
+  const code = `db.query(\`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON, TIMING OFF) \${query.sql}\`, query.values)`;
+  expect(checkSql(path, code)).toEqual([]);
+  expect(checkSql("src/example.ts", code)).toHaveLength(1);
+  for (const other of [
+    code.replace("query.sql", "input"),
+    code.replace("query.values", "[]"),
+    code.replace("EXPLAIN", "SELECT"),
+  ])
+    expect(checkSql(path, other)).toHaveLength(1);
+});

@@ -94,58 +94,82 @@ requirements:
 - id: audit.action-comment-create
   category: privacy
   topic: actions
-  rule: User creates a new comment on an object. MCP-originated writes include metadata.source=mcp.
+  expectation:
+    kind: audit_event
+    action: comment_create
+    target_scope: object
+    event_count: one_per_change
+    required: [actor, target]
+    mcp_metadata: {source: mcp}
+    content: excluded
   acceptance:
     given: An authenticated MCP user has a persisted course target and no comment from this operation.
     when: The user invokes the create-comment tool with private fixture content, then the test reads the
       persisted comment and audit event.
     then:
-    - User creates a new comment on an object. MCP-originated writes include metadata.source=mcp.
-    - Exactly one persisted event per actual change contains the actor, target, and source=mcp without
-      copying private content.
+    - Creation records the object and actor without the comment text.
 - id: audit.action-comment-edit
   category: privacy
   topic: actions
-  rule: User edits their own comment. MCP-originated writes include metadata.source=mcp.
+  expectation:
+    kind: audit_event
+    action: comment_edit
+    target_scope: own_comment
+    event_count: one_per_change
+    required: [actor, target]
+    mcp_metadata: {source: mcp}
+    content: excluded
   acceptance:
     given: An authenticated MCP user owns a persisted active comment on a course.
     when: The user invokes the edit-comment tool with replacement private content, then the test reads
       the changed comment and audit event.
     then:
-    - User edits their own comment. MCP-originated writes include metadata.source=mcp.
-    - Exactly one persisted event per actual change contains the actor, target, and source=mcp without
-      copying private content.
+    - Editing records the author and target without the replacement text.
 - id: audit.action-comment-delete
   category: privacy
   topic: actions
-  rule: User deletes their own comment. Transport-originated writes include safe metadata.source where
-    available.
+  expectation:
+    kind: audit_event
+    action: comment_delete
+    target_scope: own_comment
+    event_count: one_per_change
+    required: [actor, target]
+    source: safe_transport_value_when_available
+    content: excluded
   acceptance:
     given: An authenticated MCP user owns a persisted active comment on a course.
     when: The user invokes the delete-comment tool, then the test reads the deleted comment state and
       audit event.
     then:
-    - User deletes their own comment. Transport-originated writes include safe metadata.source where available.
-    - Exactly one persisted event per actual change contains the actor, target, and source=mcp without
-      copying private content.
+    - Deletion records the MCP source without the deleted text.
 - id: audit.action-comment-react
   category: privacy
   topic: actions
-  rule: User adds or removes a reaction on an active visible comment. MCP-originated writes include metadata.source=mcp.
+  expectation:
+    kind: audit_event
+    action: comment_react
+    target_scope: active_visible_comment
+    event_count: one_per_change
+    required: [actor, target]
+    mcp_metadata: {source: mcp}
+    content: excluded
+    unchanged_operation: no_event
   acceptance:
     given: An authenticated MCP user can view an active comment and has no reaction on it.
     when: The user adds a reaction twice and removes it twice through MCP, reading persisted reaction
       and audit rows after each operation.
     then:
-    - User adds or removes a reaction on an active visible comment. MCP-originated writes include metadata.source=mcp.
-    - Exactly one persisted event per actual change contains the actor, target, and source=mcp without
-      copying private content.
+    - Adding and removing the reaction each record one event.
     - Unchanged repeated add/remove operations add no audit event.
 - id: audit.action-description-edit
   category: privacy
   topic: actions
-  rule: User updates an object description (content changed). The description row, edit history, and audit
-    row are committed together.
+  expectation:
+    kind: transaction_effects
+    action: description_edit
+    commit_together: [description, edit_history, audit_event]
+    audit_failure: rollback_all
+    unchanged_content: no_history_or_audit_event
   acceptance:
     given: An authenticated MCP user can edit a persisted course whose description and edit history are
       initially unchanged.
@@ -158,8 +182,14 @@ requirements:
 - id: audit.action-upload-delete
   category: privacy
   topic: actions
-  rule: User deletes an upload they own. Transport-originated writes include metadata.source where available.
-    After storage deletion succeeds, metadata deletion and the audit row are committed together.
+  expectation:
+    kind: transaction_effects
+    action: upload_delete
+    target_scope: own_upload
+    storage_deletion: before_metadata_transaction
+    commit_together: [upload_metadata, audit_event]
+    audit_failure: retain_metadata
+    source: safe_transport_value_when_available
   acceptance:
     given: An authenticated owner has uploaded real content and authorized an MCP client to delete uploads.
     when: An owner-scoped database constraint rejects the deletion audit; the owner retries through MCP
@@ -173,7 +203,11 @@ requirements:
 - id: audit.action-admin-user-suspend
   category: privacy
   topic: actions
-  rule: Admin suspends a user account. The suspension change and audit row are committed together.
+  expectation:
+    kind: transaction_effects
+    action: admin_user_suspend
+    commit_together: [suspension, audit_event]
+    audit_failure: preserve_previous_suspension
   acceptance:
     given: An administrator replaces an isolated user's existing active suspension through the real REST
       endpoint.
@@ -187,7 +221,11 @@ requirements:
 - id: audit.action-admin-user-unsuspend
   category: privacy
   topic: actions
-  rule: Admin lifts a user suspension. The suspension change and audit row are committed together.
+  expectation:
+    kind: transaction_effects
+    action: admin_user_unsuspend
+    commit_together: [suspension, audit_event]
+    audit_failure: preserve_suspension
   acceptance:
     given: An administrator lifts an isolated user's active suspension through the real REST endpoint.
     when: An actor-scoped database constraint rejects the audit insertion, then the administrator retries
@@ -200,7 +238,10 @@ requirements:
 - id: audit.action-admin-comment-moderate
   category: privacy
   topic: actions
-  rule: Admin hides or moderates a comment. The moderation change and audit row are committed together.
+  expectation:
+    kind: transaction_effects
+    action: admin_comment_moderate
+    commit_together: [comment_moderation, audit_event]
   acceptance:
     given: An administrator hides an isolated user's active comment through the real REST endpoint.
     when: An actor-scoped database constraint rejects the audit insertion, then the administrator retries
@@ -213,8 +254,11 @@ requirements:
 - id: audit.action-admin-description-moderate
   category: privacy
   topic: actions
-  rule: Admin updates description content from the moderation workflow. The description row, edit history,
-    and audit row are committed together.
+  expectation:
+    kind: transaction_effects
+    action: admin_description_moderate
+    commit_together: [description, edit_history, audit_event]
+    audit_failure: rollback_all
   acceptance:
     given: An administrator updates an isolated course description through the moderation REST endpoint.
     when: An actor-scoped database constraint rejects the audit insertion, then the administrator retries
@@ -228,8 +272,11 @@ requirements:
 - id: audit.action-admin-user-role-update
   category: privacy
   topic: actions
-  rule: Admin changes administrator access. The user update and an audit row containing changedFields
-    only are committed together.
+  expectation:
+    kind: transaction_effects
+    action: admin_user_role_update
+    commit_together: [user, audit_event]
+    audit_metadata: changed_fields_only
   acceptance:
     given: An administrator grants administrator access to an isolated ordinary user through REST.
     when: An actor-scoped database constraint rejects the audit insertion, then the administrator retries
@@ -242,8 +289,11 @@ requirements:
 - id: audit.action-admin-user-profile-update
   category: privacy
   topic: actions
-  rule: Admin changes managed profile fields. The audit row records field names, never previous or next
-    values.
+  expectation:
+    kind: audit_event
+    action: admin_user_profile_update
+    changed_fields: names_only
+    field_values: excluded
   acceptance:
     given: An administrator changes an isolated user's name and username through REST.
     when: An actor-scoped database constraint rejects the audit insertion, then the administrator retries
@@ -363,7 +413,6 @@ requirements:
     when: The production Better Auth sign-out endpoint handles that cookie, after which the test reads
       the session and account-sign-out audit rows.
     then:
-    - Records successful sign-out after the session transaction commits.
     - Exactly one successful persisted audit row identifies the actor and target without copying private
       field or token values.
 - id: audit.action-account-profile-update
@@ -376,8 +425,6 @@ requirements:
     when: The production Better Auth update-user endpoint receives a new private display name, after which
       the test reads the user and profile-update audit rows.
     then:
-    - Records successful profile changes with an allowlisted changed-field list, never field values or
-      request bodies.
     - Exactly one successful persisted audit row identifies the actor and target without copying private
       field or token values.
 - id: audit.action-account-credential-update
@@ -416,7 +463,6 @@ requirements:
     when: The production Better Auth unlink-account endpoint receives that provider account ID, after
       which the test reads the provider and unlink audit rows.
     then:
-    - Records successful provider unlinking after commit, excluding provider credentials and tokens.
     - Exactly one successful persisted audit row identifies the actor and target without copying private
       field or token values.
 - id: audit.action-account-delete
@@ -544,191 +590,176 @@ requirements:
       deletion counts; retry creates no extra event.
 audit_actions:
 - action: comment_create
-  trigger: POST /api/community/comments or MCP community_comment_create
-  description: Audit event for comment create.
-  requirement_refs:
-  - audit.action-comment-create
+  triggers:
+    POST: ["/api/community/comments"]
+    mcp: ["community_comment_create"]
+  requirement_refs: [audit.action-comment-create]
 - action: comment_edit
-  trigger: PATCH /api/community/comments/[id] or MCP community_comment_update
-  description: Audit event for comment edit.
-  requirement_refs:
-  - audit.action-comment-edit
+  triggers:
+    PATCH: ["/api/community/comments/[id]"]
+    mcp: ["community_comment_update"]
+  requirement_refs: [audit.action-comment-edit]
 - action: comment_delete
-  trigger: DELETE /api/community/comments/[id], DELETE /api/community/comments/batch, GraphQL commentDelete/commentsDelete,
-    MCP community_comment_delete, or registered GraphQL operations
-  description: Audit event for comment delete.
-  requirement_refs:
-  - audit.action-comment-delete
+  triggers:
+    DELETE: ["/api/community/comments/[id]", "/api/community/comments/batch"]
+    graphql: ["commentDelete", "commentsDelete"]
+    registered_graphql: true
+    mcp: ["community_comment_delete"]
+  requirement_refs: [audit.action-comment-delete]
 - action: comment_react
-  trigger: POST /api/community/comments/[id]/reactions, DELETE /api/community/comments/[id]/reactions,
-    MCP community_comment_reaction_add, or MCP community_comment_reaction_remove
-  description: Audit event for comment react.
-  requirement_refs:
-  - audit.action-comment-react
+  triggers:
+    POST: ["/api/community/comments/[id]/reactions"]
+    DELETE: ["/api/community/comments/[id]/reactions"]
+    mcp: ["community_comment_reaction_add", "community_comment_reaction_remove"]
+  requirement_refs: [audit.action-comment-react]
 - action: description_edit
-  trigger: POST /api/community/descriptions or MCP community_description_set
-  description: Audit event for description edit.
-  requirement_refs:
-  - audit.action-description-edit
+  triggers:
+    POST: ["/api/community/descriptions"]
+    mcp: ["community_description_set"]
+  requirement_refs: [audit.action-description-edit]
 - action: upload_delete
-  trigger: DELETE /api/workspace/uploads/[id], GraphQL uploadDelete, MCP workspace_upload_delete, or the
-    registered GraphQL operation
-  description: Audit event for upload delete.
-  requirement_refs:
-  - audit.action-upload-delete
+  triggers:
+    DELETE: ["/api/workspace/uploads/[id]"]
+    graphql: ["uploadDelete"]
+    registered_graphql: true
+    mcp: ["workspace_upload_delete"]
+  requirement_refs: [audit.action-upload-delete]
 - action: section_retire
-  trigger: Committed static Section snapshot import
-  description: Audit event for section retire.
-  # Writer contract is exercised by static-import-bridge.
+  triggers:
+    event: section_snapshot_committed
+  requirement_refs: [audit.action-section-retire]
 - action: section_reactivate
-  trigger: Committed static Section snapshot import
-  description: Audit event for section reactivate.
-  # Writer contract is exercised by static-import-bridge.
+  triggers:
+    event: section_snapshot_committed
+  requirement_refs: [audit.action-section-reactivate]
 - action: admin_user_suspend
-  trigger: POST /api/admin/suspensions
-  description: Audit event for admin user suspend.
-  requirement_refs:
-  - audit.action-admin-user-suspend
+  triggers:
+    POST: ["/api/admin/suspensions"]
+  requirement_refs: [audit.action-admin-user-suspend]
 - action: admin_user_unsuspend
-  trigger: PATCH /api/admin/suspensions/[id]
-  description: Audit event for admin user unsuspend.
-  requirement_refs:
-  - audit.action-admin-user-unsuspend
+  triggers:
+    PATCH: ["/api/admin/suspensions/[id]"]
+  requirement_refs: [audit.action-admin-user-unsuspend]
 - action: admin_comment_moderate
-  trigger: PATCH /api/admin/comments/[id]
-  description: Audit event for admin comment moderate.
-  requirement_refs:
-  - audit.action-admin-comment-moderate
+  triggers:
+    PATCH: ["/api/admin/comments/[id]"]
+  requirement_refs: [audit.action-admin-comment-moderate]
 - action: admin_description_moderate
-  trigger: PATCH /api/admin/descriptions/[id] or /admin/moderation description action
-  description: Audit event for admin description moderate.
-  requirement_refs:
-  - audit.action-admin-description-moderate
+  triggers:
+    PATCH: ["/api/admin/descriptions/[id]"]
+    form: {path: /admin/moderation, action: description}
+  requirement_refs: [audit.action-admin-description-moderate]
 - action: admin_user_role_update
-  trigger: PATCH /api/admin/users/[id]
-  description: Audit event for admin user role update.
-  requirement_refs:
-  - audit.action-admin-user-role-update
+  triggers:
+    PATCH: ["/api/admin/users/[id]"]
+  requirement_refs: [audit.action-admin-user-role-update]
 - action: admin_user_profile_update
-  trigger: PATCH /api/admin/users/[id]
-  description: Audit event for admin user profile update.
-  requirement_refs:
-  - audit.action-admin-user-profile-update
+  triggers:
+    PATCH: ["/api/admin/users/[id]"]
+  requirement_refs: [audit.action-admin-user-profile-update]
 - action: admin_oauth_client_create
-  trigger: POST /admin/oauth
-  description: Audit event for admin oauth client create.
-  requirement_refs:
-  - audit.action-admin-oauth-client-create
+  triggers:
+    POST: ["/admin/oauth"]
+  requirement_refs: [audit.action-admin-oauth-client-create]
 - action: admin_oauth_client_delete
-  trigger: POST /admin/oauth
-  description: Audit event for admin oauth client delete.
-  requirement_refs:
-  - audit.action-admin-oauth-client-delete
+  triggers:
+    POST: ["/admin/oauth"]
+  requirement_refs: [audit.action-admin-oauth-client-delete]
 - action: homework_create
-  trigger: POST /api/community/section-homeworks
-  description: Audit event for homework create.
-  requirement_refs:
-  - audit.action-homework-create
+  triggers:
+    POST: ["/api/community/section-homeworks"]
+  requirement_refs: [audit.action-homework-create]
 - action: homework_update
-  trigger: PATCH /api/community/section-homeworks/[id]
-  description: Audit event for homework update.
-  requirement_refs:
-  - audit.action-homework-update
+  triggers:
+    PATCH: ["/api/community/section-homeworks/[id]"]
+  requirement_refs: [audit.action-homework-update]
 - action: homework_delete
-  trigger: DELETE /api/community/section-homeworks/[id]
-  description: Audit event for homework delete.
-  requirement_refs:
-  - audit.action-homework-delete
+  triggers:
+    DELETE: ["/api/community/section-homeworks/[id]"]
+  requirement_refs: [audit.action-homework-delete]
 - action: webhook_login
-  trigger: Explicitly enabled non-production internal debug login
-  description: Audit event for webhook login.
-  requirement_refs:
-  - audit.action-webhook-login
+  triggers:
+    event: internal_debug_login
+    environment: non_production
+    explicit_opt_in: true
+  requirement_refs: [audit.action-webhook-login]
 - action: account_create
-  trigger: POST /api/auth/sign-up or another Better Auth user-provisioning endpoint
-  description: Audit event for account create.
-  requirement_refs:
-  - audit.action-account-create
+  triggers:
+    POST: ["/api/auth/sign-up"]
+    event: better_auth_user_provisioning
+  requirement_refs: [audit.action-account-create]
 - action: account_sign_in
-  trigger: POST /api/auth/sign-in or /api/auth/passkey/verify-authentication
-  description: Audit event for account sign in.
-  requirement_refs:
-  - audit.action-account-sign-in
+  triggers:
+    POST: ["/api/auth/sign-in", "/api/auth/passkey/verify-authentication"]
+  requirement_refs: [audit.action-account-sign-in]
 - action: account_sign_out
-  trigger: POST /api/auth/sign-out
-  description: Audit event for account sign out.
-  requirement_refs:
-  - audit.action-account-sign-out
+  triggers:
+    POST: ["/api/auth/sign-out"]
+  requirement_refs: [audit.action-account-sign-out]
 - action: account_profile_update
-  trigger: POST /api/auth/update-user, /api/auth/change-email, or settings profile action
-  description: Audit event for account profile update.
-  requirement_refs:
-  - audit.action-account-profile-update
+  triggers:
+    POST: ["/api/auth/update-user", "/api/auth/change-email"]
+    form: settings_profile
+  requirement_refs: [audit.action-account-profile-update]
 - action: account_credential_update
-  trigger: POST /api/auth/change-password or /api/auth/set-password
-  description: Audit event for account credential update.
-  requirement_refs:
-  - audit.action-account-credential-update
+  triggers:
+    POST: ["/api/auth/change-password", "/api/auth/set-password"]
+  requirement_refs: [audit.action-account-credential-update]
 - action: account_link
-  trigger: POST /api/auth/link-social or the settings account-link action after recent authentication
-  description: Audit event for account link.
-  requirement_refs:
-  - audit.action-account-link
+  triggers:
+    POST: ["/api/auth/link-social"]
+    form: settings_account_link
+    form_requires_recent_auth: true
+  requirement_refs: [audit.action-account-link]
 - action: account_unlink
-  trigger: POST /api/auth/unlink-account or settings linked-account action
-  description: Audit event for account unlink.
-  requirement_refs:
-  - audit.action-account-unlink
+  triggers:
+    POST: ["/api/auth/unlink-account"]
+    form: settings_linked_account
+  requirement_refs: [audit.action-account-unlink]
 - action: account_delete
-  trigger: POST /api/auth/delete-user or settings account-deletion action
-  description: Audit event for account delete.
-  requirement_refs:
-  - audit.action-account-delete
+  triggers:
+    POST: ["/api/auth/delete-user"]
+    form: settings_account_deletion
+  requirement_refs: [audit.action-account-delete]
 - action: account_passkey_create
-  trigger: POST /api/auth/passkey/verify-registration
-  description: Audit event for account passkey create.
-  requirement_refs:
-  - audit.action-account-passkey-create
+  triggers:
+    POST: ["/api/auth/passkey/verify-registration"]
+  requirement_refs: [audit.action-account-passkey-create]
 - action: account_passkey_update
-  trigger: POST /api/auth/passkey/update-passkey
-  description: Audit event for account passkey update.
-  requirement_refs:
-  - audit.action-account-passkey-update
+  triggers:
+    POST: ["/api/auth/passkey/update-passkey"]
+  requirement_refs: [audit.action-account-passkey-update]
 - action: account_passkey_delete
-  trigger: POST /api/auth/passkey/delete-passkey
-  description: Audit event for account passkey delete.
-  requirement_refs:
-  - audit.action-account-passkey-delete
+  triggers:
+    POST: ["/api/auth/passkey/delete-passkey"]
+  requirement_refs: [audit.action-account-passkey-delete]
 - action: account_session_revoke
-  trigger: POST /api/auth/revoke-session, /api/auth/revoke-sessions, or /api/auth/revoke-other-sessions
-  description: Audit event for account session revoke.
-  requirement_refs:
-  - audit.action-account-session-revoke
+  triggers:
+    POST: ["/api/auth/revoke-session", "/api/auth/revoke-sessions", "/api/auth/revoke-other-sessions"]
+  requirement_refs: [audit.action-account-session-revoke]
 - action: account_calendar_token_create
-  trigger: First authorized initialization of the current user calendar feed credential
-  description: Audit event for account calendar token create.
-  requirement_refs:
-  - audit.action-account-calendar-token-create
+  triggers:
+    event: first_authorized_calendar_credential_initialization
+  requirement_refs: [audit.action-account-calendar-token-create]
 - action: account_calendar_token_rotate
-  trigger: POST /account/settings/security?/rotateCalendarToken
-  description: Audit event for account calendar token rotate.
-  requirement_refs:
-  - audit.action-account-calendar-token-rotate
+  triggers:
+    POST: ["/account/settings/security?/rotateCalendarToken"]
+  requirement_refs: [audit.action-account-calendar-token-rotate]
 - action: oauth_authorization_grant
-  trigger: POST /oauth/consent grant action
-  description: Audit event for oauth authorization grant.
-  requirement_refs:
-  - audit.action-oauth-authorization-grant
+  triggers:
+    POST: ["/oauth/consent"]
+    form: consent_grant
+  requirement_refs: [audit.action-oauth-authorization-grant]
 - action: oauth_authorization_update
-  trigger: POST /oauth/consent or PATCH /api/auth/oauth2/consent
-  description: Audit event for oauth authorization update.
-  requirement_refs:
-  - audit.action-oauth-authorization-update
+  triggers:
+    POST: ["/oauth/consent"]
+    PATCH: ["/api/auth/oauth2/consent"]
+  requirement_refs: [audit.action-oauth-authorization-update]
 - action: oauth_authorization_revoke
-  trigger: DELETE /api/auth/oauth2/consent or settings authorization action
-  description: Audit event for oauth authorization revoke.
-  requirement_refs:
-  - audit.action-oauth-authorization-revoke
+  triggers:
+    DELETE: ["/api/auth/oauth2/consent"]
+    form: settings_authorization
+  requirement_refs: [audit.action-oauth-authorization-revoke]
 topics:
 - id: writer
   title: Writer

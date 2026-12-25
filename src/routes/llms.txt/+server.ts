@@ -16,6 +16,8 @@ export const GET: RequestHandler = async ({ request }) => {
 
 ## Developer interfaces
 
+- [JSON API help](${origin}/api) — follow children[].help to inspect an endpoint without calling it.
+- [OpenAPI contract](${origin}/api/openapi)
 - [REST API documentation](${origin}/api/docs/tag/catalog-section)
 - [MCP protected resource metadata](${origin}/.well-known/oauth-protected-resource/api/mcp)
 - [MCP endpoint](${origin}/api/mcp)
