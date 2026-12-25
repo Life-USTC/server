@@ -18,6 +18,9 @@ access:
   agent: Cross-domain global discovery is a Web and REST surface. MCP catalog search tools remain owned
     by their catalog features.
 requirements:
+- id: search.campus-journey
+  category: presentation
+  rule: Both search surfaces offer shortcuts for timetable, homework, classroom and shuttle queries. Recognized endpoint pairs preserve direction. Ordinary news queries keep their content results.
 - id: search.request-authority
   category: authorization
   rule: Search page and dialog responses belong to the current root identity, locale and scope.

@@ -13,6 +13,7 @@ import {
   asksForShuttleTimetable,
   publicationQuery,
 } from "@/features/publications/lib/publication-query";
+import { campusShortcut } from "@/features/search/lib/campus-shortcut";
 import type { GlobalSearch } from "@/features/search/lib/global-search.svelte";
 import type { GlobalSearchResultGroupType } from "@/features/search/server/global-search-types";
 import { formatMessage } from "@/shared/lib/format-message";
@@ -59,7 +60,10 @@ const exampleTypes = [
 const scopeId = $derived(search.scopeId);
 const question = $derived(search.input.text.trim());
 const intent = $derived(publicationQuery(question));
-const showTimetable = $derived(asksForShuttleTimetable(question, intent));
+const shortcut = $derived(campusShortcut(question));
+const showTimetable = $derived(
+  !shortcut && asksForShuttleTimetable(question, intent),
+);
 const newsGroup = $derived(
   search.groups.find((group) => group.type === "publications"),
 );
@@ -68,6 +72,13 @@ const showNews = $derived(
     (newsGroup || intent?.type || intent?.topics.length),
 );
 </script>
+
+{#if shortcut}
+  <a href={shortcut.href} class="mx-2 mb-2 flex min-h-11 items-center gap-2 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-primary-text hover:underline focus-visible:outline-2">
+    {copy[shortcut.key]}
+    {#if shortcut.href.includes("?from=")}<span class="text-foreground">{question}</span>{/if}
+  </a>
+{/if}
 
 {#if search.phase === "searching"}
   <div class="flex items-center justify-center gap-2 px-2 py-10 text-sm text-muted-foreground" role="status">
@@ -116,7 +127,7 @@ const showNews = $derived(
     <p role="alert">{copy.loadFailed}</p>
     <Button size="sm" variant="outline" onclick={search.retry}>{copy.retry}</Button>
   </div>
-{:else if search.phase === "empty"}
+{:else if search.phase === "empty" && !shortcut}
   <div role="status">
     <CollectionEmpty
       title={copy.noResults}

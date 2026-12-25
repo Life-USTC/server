@@ -17,7 +17,7 @@ let {
   filterControls,
 }: {
   exams: ExamDisplayRow[];
-  roomLinks: Snippet<[ExamDisplayRow["rooms"]]>;
+  roomLinks: Snippet<[ExamDisplayRow["rooms"], ExamDisplayRow["date"]]>;
   empty: Snippet;
   sectionCopy: WorkspaceTabCopy<"exams">["sectionDetail"];
   columns: Record<
@@ -81,7 +81,7 @@ let {
           {#if exam.mode}<span class="block text-xs text-muted-foreground">{exam.mode}</span>{/if}
         </td>
         <td>
-          {@render roomLinks(exam.rooms)}
+          {@render roomLinks(exam.rooms, exam.date)}
         </td>
         <td>
           <TableRowActions>

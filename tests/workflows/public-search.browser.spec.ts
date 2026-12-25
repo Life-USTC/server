@@ -361,3 +361,18 @@ test("activity search shows expanded terms, finds a venue and recovers from no m
   await main.getByRole("link", { name: "Clear", exact: true }).click();
   await expect(search).toHaveValue("");
 });
+
+test("campus shortcuts work even with no indexed matches", async ({ page }) => {
+  for (const [query, href] of [
+    ["东区到西区", "/catalog/bus?from=1&to=2"],
+    ["空教室", "/campus/map"],
+    ["课表", "/workspace/calendar"],
+    ["作业", "/workspace/homeworks"],
+  ]) {
+    await page.goto("/search?q=" + encodeURIComponent(query));
+    const link = page.locator(`main a[href="${href}"]`).first();
+    await expect(link).toBeVisible();
+    await link.focus();
+    await expect(link).toBeFocused();
+  }
+});

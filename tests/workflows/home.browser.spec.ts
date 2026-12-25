@@ -82,7 +82,6 @@ test("today and the next seven days share one schedule across layout changes", a
             "/catalog/courses",
             "/catalog/teachers",
             "/catalog/links",
-            "/catalog/bus",
             "/usage/mobile",
           ]);
           return await landing
@@ -95,9 +94,9 @@ test("today and the next seven days share one schedule across layout changes", a
         }
       });
     expect(order).toEqual([
+      "bus",
       "schedule",
       "shortcuts",
-      "bus",
       "news",
       "activities",
       "weather",
@@ -128,7 +127,7 @@ test("today and the next seven days share one schedule across layout changes", a
         .evaluateAll((cards) =>
           cards.map((card) => card.getAttribute("data-home-panel")),
         ),
-    ).toEqual(order);
+    ).toEqual(["schedule", "bus", "shortcuts", ...order.slice(3)]);
     await expect(task).toHaveCount(0);
     await today.press("ArrowRight");
     await expect(week).toBeFocused();

@@ -16,6 +16,9 @@ access:
   admin: Has the same timetable and personal preference access as any other user.
   agent: Can read bus timetable capabilities and manage own bus preferences.
 requirements:
+- id: bus.campus-journey
+  category: presentation
+  rule: A journey with a known reverse direction offers the return journey for the same service date without saving a preference.
 - id: bus.published-calendar
   category: behavior
   rule: Read the validated bus_calendar_v1.json published by Life-USTC Static directly. No administrator

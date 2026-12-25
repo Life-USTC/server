@@ -20,7 +20,6 @@ import type {
 } from "@/features/section-detail/lib/section-detail-controller-types";
 import { formatMessage } from "@/shared/lib/format-message";
 import { sectionLocation } from "./SectionCalendarTab.svelte";
-import { examContent } from "./SectionExamSection.svelte";
 import SectionTimeline from "./SectionTimeline.svelte";
 
 let {
@@ -93,7 +92,10 @@ onMount(() => {
     </div>
     {/if}
   {:else if item.event.kind === "exam"}
-    {@render examContent(item.event, sectionCopy.examEvent, true)}
+    {@const exam = item.event}
+    <a href={"#" + exam.id} class="record-title text-primary-text hover:underline">
+      <AgendaEventTitle prefix={sectionCopy.examEvent} title={exam.examTypeLabel && exam.examTypeLabel !== sectionCopy.examEvent ? exam.examTypeLabel : exam.batch || sectionCopy.examEvent} />
+    </a>
   {:else}
     {@const event = item.event}
     <p class="record-title">{formatMessage(sectionCopy.lectureNumber, { num: String(lectureNumbers.get(event.id) ?? "") })}</p>
