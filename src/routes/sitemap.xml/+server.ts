@@ -26,15 +26,20 @@ const STATIC_ROUTES = [
 
 async function getEntityUrls(origin: string) {
   const [courses, sections, teachers, youngEvents] = await Promise.all([
-    prisma.course.findMany({ select: { jwId: true } }),
-    prisma.section.findMany({
-      where: { retiredAt: null },
+    prisma.course.findMany({
+      orderBy: { jwId: "asc" },
       select: { jwId: true },
     }),
-    prisma.teacher.findMany({ select: { id: true } }),
+    prisma.section.findMany({
+      where: { retiredAt: null },
+      orderBy: { jwId: "asc" },
+      select: { jwId: true },
+    }),
+    prisma.teacher.findMany({ orderBy: { id: "asc" }, select: { id: true } }),
     // Only signup-open events are worth indexing; ended events churn quickly.
     prisma.youngEvent.findMany({
       where: { isActive: true },
+      orderBy: { youngId: "asc" },
       select: { youngId: true },
     }),
   ]);
@@ -61,8 +66,14 @@ async function loadSitemapUrls() {
   return [...STATIC_ROUTES.map((route) => `${origin}${route}`), ...entityUrls];
 }
 
-export const GET: RequestHandler = async ({ request }) => {
-  const sitemap = await getCachedSitemap(loadSitemapUrls);
+export const GET: RequestHandler = async ({ request, url }) => {
+  const part = url.searchParams.get("part");
+  if (part !== null && !/^[1-9]\d*$/.test(part)) {
+    return new Response(null, { status: 404 });
+  }
+  const documents = await getCachedSitemap(loadSitemapUrls);
+  const sitemap = documents[part === null ? 0 : Number(part)];
+  if (!sitemap) return new Response(null, { status: 404 });
 
   const response = await createCrawlerDiscoveryResponse({
     body: sitemap.body,
