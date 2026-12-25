@@ -24,20 +24,27 @@ export function homeCard<K extends keyof Cards>(
   section: K,
   locale: () => AppLocale,
   initial?: () => Cards[K],
+  // Wait for the viewer before looking up their browser-local departure campuses.
+  origins?: () => string | null,
 ) {
-  const source = $derived({ locale: locale(), items: initial?.() });
+  const query = $derived(origins?.());
+  const source = $derived({
+    locale: locale(),
+    items: initial?.(),
+    path: paths[section] + (query ? `&origins=${query}` : ""),
+  });
   let retry = $state.raw<{ source: typeof source }>();
   const request = $derived(
     retry?.source === source
       ? retry
-      : source.items === undefined
+      : source.items === undefined && query !== null
         ? { source }
         : null,
   );
   const result = latestRead(
     () => request,
-    async (_, signal) => {
-      const res = await fetch(paths[section], {
+    async ({ source }, signal) => {
+      const res = await fetch(source.path, {
         cache: "no-store",
         headers: { accept: "application/json" },
         signal,
@@ -54,7 +61,7 @@ export function homeCard<K extends keyof Cards>(
       return result.value === undefined ? source.items : result.value;
     },
     get loading() {
-      return request !== null && result.value === undefined;
+      return query === null || (request !== null && result.value === undefined);
     },
     retry() {
       retry = { source };

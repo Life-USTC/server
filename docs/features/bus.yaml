@@ -16,6 +16,15 @@ access:
   admin: Has the same timetable and personal preference access as any other user.
   agent: Can read bus timetable capabilities and manage own bus preferences.
 requirements:
+- id: bus.home-origins
+  category: behavior
+  rule: Visitors can save multiple departure campuses on this browser separately from their default journey and from other accounts.
+  acceptance:
+    given: A reader chooses a departure campus on the shuttle board.
+    when: They save it to Home and return to the homepage.
+    then:
+    - Show upcoming departures grouped by saved origin with a direct journey link or an explicit end of service message.
+    - Removing the last campus restores the default hub. Changing saved campuses never changes the saved journey.
 - id: bus.campus-journey
   category: presentation
   rule: A journey with a known reverse direction offers the return journey for the same service date without saving a preference.

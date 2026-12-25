@@ -8,8 +8,8 @@ export {
   saveBusPreference,
 } from "./bus-preferences";
 export {
+  getHomeDepartures,
   getNextBusDepartures,
-  getNextDeparturesFromHubCampus,
   searchBusRoutes,
 } from "./bus-query-service";
 export {

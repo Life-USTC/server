@@ -16,6 +16,7 @@ import * as Item from "#lib/components/ui/item/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { type ModelIconName, modelIcons } from "#lib/model-icons.js";
 import { getShellViewer } from "#lib/shell/shell-viewer.js";
+import { savedOrigins } from "@/features/bus/lib/saved-origins";
 import HomeCampusNow from "@/features/workspace/components/HomeCampusNow.svelte";
 import { HOME_COMPACT_ITEM_COUNT } from "@/features/workspace/lib/anonymous-home-layout";
 import { homeCard } from "@/features/workspace/lib/home-card.svelte";
@@ -97,7 +98,13 @@ const pub = $derived(home.publicWorkspace);
 const currentLocale = () => locale;
 const boards = {
   weather: homeCard("weather", currentLocale),
-  bus: homeCard("bus", currentLocale),
+  bus: homeCard("bus", currentLocale, undefined, () =>
+    $shellViewer.status === "loading"
+      ? null
+      : savedOrigins(
+          $shellViewer.status === "ready" ? (ownerId ?? null) : undefined,
+        ).join(","),
+  ),
 };
 const noticeList = homeCard(
   "notices",

@@ -1179,6 +1179,8 @@
     "leaves": "发车",
     "arrives": "到达",
     "returnJourney": "查返程",
+    "saveOrigin": "收藏到本机首页",
+    "removeOrigin": "已收藏此校区 · 取消收藏",
     "saveJourney": "设为默认",
     "defaultJourney": "默认路线",
     "storageFailed": "本次更改未能保存在设备上。",
