@@ -15,7 +15,6 @@ const destinations = {
   ],
   shortcuts: [
     { href: "/catalog/links", key: "links", icon: modelIcons.link },
-    { href: "/catalog/bus", key: "bus", icon: modelIcons.bus },
     { href: "/usage/mobile", key: "mobileApp", icon: SmartphoneIcon },
   ],
 } as const;

@@ -3,7 +3,6 @@ import BotIcon from "@lucide/svelte/icons/bot";
 import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
 import LayoutGrid from "@lucide/svelte/icons/layout-grid";
 import LinkIcon from "@lucide/svelte/icons/link";
-import SearchIcon from "@lucide/svelte/icons/search";
 import StarIcon from "@lucide/svelte/icons/star";
 import XIcon from "@lucide/svelte/icons/x";
 import type { Snippet } from "svelte";
@@ -180,11 +179,8 @@ function applyLayout(next: HomeTile[] | null) {
   <header class="flex min-w-0 flex-wrap items-center justify-between gap-2">
     <h1 class="page-heading text-pretty">{pub.title}</h1>
     <div class="flex flex-wrap items-center gap-2">
-      <Button icon={SearchIcon} href="/catalog/sections" variant="outline" size="sm" class="min-h-11 md:min-h-8">
-        {pub.cards.sections.title}
-      </Button>
       <Button
-        variant={editing ? "secondary" : "outline"}
+        variant={editing ? "secondary" : "ghost"}
         size="sm"
         class="min-h-11 min-w-11 md:min-h-8"
         aria-expanded={editing}
@@ -334,9 +330,14 @@ function applyLayout(next: HomeTile[] | null) {
   {#if !custom}
     <div class="grid min-w-0 items-start gap-4 lg:grid-cols-2">
       <div class="grid min-w-0 gap-4">
-        {@render boardCard("schedule")}
+        {#if viewer}
+          {@render boardCard("schedule")}
+          {@render boardCard("bus")}
+        {:else}
+          {@render boardCard("bus")}
+          {@render boardCard("schedule")}
+        {/if}
         {@render boardCard("shortcuts")}
-        {@render boardCard("bus")}
       </div>
       <div class="grid min-w-0 gap-4">
         {@render boardCard("news")}

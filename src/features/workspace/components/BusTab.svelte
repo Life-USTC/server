@@ -520,7 +520,14 @@ function saveJourney(from: number, to: number) {
               nextTrip={item.next} {live} includeDeparted={preferred?.showDepartedTrips ?? false}
               {busCopy} {thumbnails} {translated}
               onBack={() => open({ from: item.start.id })} onRoute={(id, trip) => openRoute(id, trip, item.campus.id)}>
-              {#snippet save()}{@render saveButton(item.start.id, item.campus.id)}{/snippet}
+              {#snippet save()}
+                <div class="flex shrink-0 items-center">
+                  {#if knownJourney(item.campus.id, item.start.id)}
+                    <Button variant="ghost" class="min-h-11 px-2 text-primary-text" onclick={() => open({ from: item.campus.id, to: item.start.id })}>{busCopy.returnJourney}</Button>
+                  {/if}
+                  {@render saveButton(item.start.id, item.campus.id)}
+                </div>
+              {/snippet}
             </BusJourneyDetails>
           {/each}
         {:else if destination}

@@ -210,6 +210,9 @@
     "viewAllResults": "View all search results",
     "examplesLabel": "Try these",
     "browsePublications": "Filter and follow on the news page",
+    "calendar": "My schedule",
+    "homework": "My homework",
+    "roomsMap": "Classroom map and schedules",
     "shuttleTimetable": "View shuttle times",
     "clearSearch": "Clear search",
     "examples": {
@@ -1173,6 +1176,7 @@
     },
     "leaves": "Departs",
     "arrives": "Arrives",
+    "returnJourney": "Return trip",
     "saveJourney": "Set as default",
     "defaultJourney": "Default journey",
     "storageFailed": "Could not save these changes on this device.",

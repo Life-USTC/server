@@ -37,7 +37,7 @@ const sectionTeachers = $derived(new Set(teachers.map(({ id }) => id)));
     {@const code = roomCodeFromLocation(room)}
     {@const label = event.kind === "class" && event.roomCodes.length === 1 ? event.location : undefined}
     {#if code}
-      <PlaceLink target={roomDestination(code)} {label} />
+      <PlaceLink target={roomDestination(code, event.dateKey)} {label} />
     {:else}
       <span class="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{venueLabel(room, label)}</span>
     {/if}

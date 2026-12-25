@@ -14,6 +14,9 @@ access:
   admin: Read room maps
   agent: Read room maps
 requirements:
+- id: room-map.campus-journey
+  category: presentation
+  rule: Dated class and exam room links carry the campus calendar date to the room schedule. Undated destinations retain the default day.
 - id: room-map.campus
   category: presentation
   rule: The campus directory owns the public campus map. Known building and classroom links open in context, including when reached from organizers, events or publications.

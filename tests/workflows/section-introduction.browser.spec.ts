@@ -94,7 +94,7 @@ test("section information prioritizes teachers and introduction on a dedicated t
     page.locator('#schedule a[href="/campus/map?place=east.field"]'),
   ).toContainText("东校区体育场");
   await expect(
-    page.locator('#schedule a[href="/campus/map?room=101"]').first(),
+    page.locator('#schedule a[href^="/campus/map?room=101&date="]').first(),
   ).toContainText("一教101");
   await expect(page.locator("#exams time")).toHaveAttribute(
     "datetime",

@@ -210,6 +210,9 @@
     "viewAllResults": "查看全部搜索结果",
     "examplesLabel": "试试这些",
     "browsePublications": "在新闻页筛选和订阅",
+    "calendar": "我的课表",
+    "homework": "我的作业",
+    "roomsMap": "教室地图与课表",
     "shuttleTimetable": "查看校车时刻表",
     "clearSearch": "清空搜索",
     "examples": {
@@ -1173,6 +1176,7 @@
     },
     "leaves": "发车",
     "arrives": "到达",
+    "returnJourney": "查返程",
     "saveJourney": "设为默认",
     "defaultJourney": "默认路线",
     "storageFailed": "本次更改未能保存在设备上。",

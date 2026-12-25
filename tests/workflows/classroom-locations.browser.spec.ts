@@ -15,7 +15,7 @@ test("classroom codes link to maps and named venues retain the building", async 
   const timetable = main.locator("#schedule");
   await expect(timetable.getByText(lab, { exact: true }).first()).toBeVisible();
   await expect(
-    timetable.locator('a[href="/campus/map?room=101"]').first(),
+    timetable.locator('a[href^="/campus/map?room=101&date="]').first(),
   ).toBeVisible();
   await expect(
     timetable.getByRole("link", { name: "东校区体育场" }).first(),

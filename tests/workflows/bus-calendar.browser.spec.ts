@@ -285,3 +285,13 @@ test("the date controls remain available before the first published timetable", 
   await expect(unavailable).toBeVisible();
   await expect(page.locator("[data-bus-journey]")).not.toBeVisible();
 });
+
+test("return journey reverses both stops while retaining the selected date", async ({
+  page,
+}) => {
+  await page.goto("/catalog/bus?from=1&to=2&date=2026-12-13");
+  await page.getByRole("button", { name: "Return trip", exact: true }).click();
+  await expect
+    .poll(() => Object.fromEntries(new URL(page.url()).searchParams))
+    .toMatchObject({ from: "2", to: "1", date: "2026-12-13" });
+});
