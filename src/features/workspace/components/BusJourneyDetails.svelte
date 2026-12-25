@@ -109,7 +109,7 @@ function tripPath(route: BusRouteSummary) {
   {#if !trips.length}
     <p class="py-5 text-sm text-muted-foreground">{busCopy.noTimetable}</p>
   {:else}
-    <div class="flex items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
       <p class="text-xs text-muted-foreground">
         {boardingStops.length === 1
           ? formatMessage(busCopy.board.boarding, { stop: boardingStops[0] })
