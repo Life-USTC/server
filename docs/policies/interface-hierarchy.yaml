@@ -520,12 +520,6 @@ surface_mappings:
   graphql: —
   bot: 校车 下一班
   cli: catalog bus
-- capability: bus map (Web-only)
-  web: /catalog/bus/map
-  rest: —
-  graphql: —
-  bot: —
-  cli: —
 - capability: catalog_link_list
   web: /catalog/links
   rest: GET /api/catalog/links
@@ -545,7 +539,7 @@ surface_mappings:
   bot: 天气 / 天气 高新
   cli: catalog weather
 - capability: catalog_rooms_map
-  web: /catalog/rooms
+  web: /campus/map?room=<code>
   rest: GET /api/catalog/rooms/:code/map
   graphql: catalog.roomMap
   bot: 教室 <code> or a recognized bare room code
@@ -684,7 +678,6 @@ hierarchy:
 - path: catalog.bus.routes
 - path: catalog.bus.timetable
 - path: catalog.bus.next-departures
-- path: catalog.bus.map
 - path: catalog.young-events
 - path: catalog.young-events.list
 - path: catalog.young-events.get

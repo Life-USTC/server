@@ -4,7 +4,7 @@ export type {
   CalendarSection,
   CalendarTodo,
 } from "@/features/calendar/server/ical-event-types";
-export { loadLocationAssets } from "@/features/calendar/server/ical-event-utils";
+export { loadGeoData } from "@/features/calendar/server/ical-event-utils";
 export {
   createHomeworkEvent,
   createTodoEvent,

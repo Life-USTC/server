@@ -463,6 +463,133 @@
         }
       }
     },
+    "/api": {
+      "get": {
+        "operationId": "getApiHelp",
+        "summary": "Browse API groups and inspect endpoint templates without invoking them",
+        "tags": [
+          "OpenAPI"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "help",
+            "description": "API group or exact path template. Omit to list top-level groups.",
+            "example": "/api/catalog/courses/{jwId}",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "API help",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "path",
+                    "documentation_url",
+                    "openapi_url",
+                    "help_url",
+                    "children",
+                    "operations",
+                    "components"
+                  ],
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "usage": {
+                      "type": "string"
+                    },
+                    "protocol": {
+                      "type": "object"
+                    },
+                    "children": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "help",
+                          "methods"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "help": {
+                            "type": "string"
+                          },
+                          "methods": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "operations": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object"
+                      }
+                    },
+                    "components": {
+                      "type": "object"
+                    },
+                    "documentation_url": {
+                      "type": "string"
+                    },
+                    "openapi_url": {
+                      "type": "string"
+                    },
+                    "help_url": {
+                      "type": "string"
+                    }
+                  },
+                  "description": "The root also provides named absolute resource URLs and URI templates, such as courses_url and course_url. Follow children[].help to discover the complete tree."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Empty or repeated help parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown path template",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API documentation unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/openapi": {
       "get": {
         "operationId": "getOpenApiSpec",

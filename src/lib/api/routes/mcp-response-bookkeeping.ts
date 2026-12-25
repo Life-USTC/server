@@ -1,5 +1,9 @@
 import { elapsedMs } from "@/lib/log/observability-clock";
 import type { McpAuthFailureDiagnostics } from "@/lib/mcp/auth-errors";
+import {
+  clientAttribution,
+  safeProtocolFamily,
+} from "@/lib/mcp/client-attribution";
 import type {
   McpDeliveryStatus,
   McpReplyOutcome,
@@ -58,7 +62,14 @@ export function recordAndLogMcpResponse(input: {
     toolCount: input.toolCount,
     wwwAuthenticatePrefix: input.wwwAuthenticatePrefix,
   });
+  const headers = input.context.request.headers;
   writeMcpTransportAnalytics({
+    client: clientAttribution(input.rpcSummary?.client, headers),
+    protocolFamily: safeProtocolFamily(
+      input.rpcSummary?.protocolVersion ??
+        headers.get("mcp-protocol-version") ??
+        undefined,
+    ),
     deliveryStatus: input.deliveryStatus,
     errorName: input.errorName,
     hasError,

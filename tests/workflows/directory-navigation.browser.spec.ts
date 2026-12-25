@@ -183,7 +183,7 @@ test("browser history restores a grouped directory without an extra return row",
   isMobile,
 }) => {
   await page.setViewportSize(
-    isMobile ? { width: 390, height: 640 } : { width: 1320, height: 590 },
+    isMobile ? { width: 390, height: 640 } : { width: 1320, height: 480 },
   );
   const source = "/catalog/sections?list=saved&groupBy=teacher";
   await page.goto(source);
@@ -203,7 +203,7 @@ test("browser history restores a grouped directory without an extra return row",
   await target.click();
   await expect(page).toHaveURL("/catalog/sections/9902001");
   const directory = page.locator(
-    '[data-breadcrumbs] a[href="/catalog/sections"]',
+    '[data-breadcrumbs] a[href="/catalog/sections?list=saved"]',
   );
   await expect(directory).toBeVisible();
   const back = page.getByRole("link", { name: "返回结果", exact: true });
@@ -501,7 +501,18 @@ test("narrow navigation keeps the current module and local link in view", async 
     await page.evaluate(() => {
       document.documentElement.style.fontSize = "200%";
     });
-    await expect(page.locator("[data-local-navigation]")).toHaveCount(0);
+    await expect(
+      page.locator("[data-local-navigation] [aria-current=page]"),
+    ).toHaveAttribute("href", "/catalog/sections/9902001");
+    await expect
+      .poll(() =>
+        page
+          .locator("[data-detail-scroll-container]")
+          .evaluate(
+            (el) => el.getBoundingClientRect().width <= window.innerWidth,
+          ),
+      )
+      .toBe(true);
     const headings = page.locator("#arrangements h2");
     await expect(headings).toHaveCount(4);
     await expect

@@ -4,8 +4,8 @@ import type { Snippet } from "svelte";
 import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import {
-  catalogLocalizedNames,
   catalogPrimaryName,
+  sectionTeacherPreview,
 } from "@/features/catalog/lib/catalog-list-display";
 import type { directorySections } from "@/features/catalog/server/directory-read";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
@@ -72,7 +72,7 @@ function focus(key: number | null) {
             <a href={`/catalog/sections/${row.jwId}`} class="grid min-h-11 min-w-0 flex-1 grid-cols-1 items-center gap-x-4 text-sm hover:text-primary-text @max-[18rem]/section:basis-full @min-[37rem]/section:grid-cols-[minmax(0,1fr)_auto_7rem]">
               <span class="grid min-w-0 gap-0.5"><span class="font-medium [overflow-wrap:anywhere]">{name}</span>
               <span class="font-mono text-xs text-muted-foreground">{row.code}</span></span>
-              <span class="text-muted-foreground">{teacher ? row.semester ? formatSemesterName(locale,row.semester.nameCn) : labels.unknownSemester : catalogLocalizedNames(row.teachers,locale) || labels.unknownTeacher}</span>
+              <span class="text-muted-foreground">{teacher ? row.semester ? formatSemesterName(locale,row.semester.nameCn) : labels.unknownSemester : sectionTeacherPreview(row.teachers,locale) || labels.unknownTeacher}</span>
               <span class="text-muted-foreground">{catalogPrimaryName(row.campus)}</span>
             </a>
             <div class="flex min-w-0 max-w-full flex-wrap items-center gap-1">

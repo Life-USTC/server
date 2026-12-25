@@ -242,14 +242,11 @@ requirements:
   applies_to:
   - todo-list
   expectation:
-    kind: numeric_input
+    kind: input_constraints
     surface: rest
     operation: GET /api/workspace/todos
-    input: limit
-    minimum: 1
-    maximum: 200
-    default: 100
-    integer: true
+    inputs:
+      limit: {type: integer, minimum: 1, maximum: 200, default: 100}
   acceptance:
     given: An authenticated caller lists personal todos.
     when: The limit is omitted, on a boundary, fractional, or outside the interval.
@@ -285,15 +282,11 @@ requirements:
 - id: todo.graphql-batch-input-bounds
   category: validation
   expectation:
-    kind: collection_input
+    kind: input_constraints
     surface: graphql
-    operations:
-    - operation: todoCompletionsSet
-      input: items
-    - operation: todosDelete
-      input: ids
-    min_items: 1
-    max_items: 100
+    inputs:
+      items: {operation: todoCompletionsSet, type: array, min_items: 1, max_items: 100}
+      ids: {operation: todosDelete, type: array, min_items: 1, max_items: 100}
   acceptance:
     given: A caller submits either GraphQL batch mutation.
     when: The input contains 1, 100, zero, or more than 100 IDs.
@@ -304,13 +297,11 @@ requirements:
   applies_to:
   - todo-list
   expectation:
-    kind: numeric_input
+    kind: input_constraints
     surface: rest
     operation: GET /api/workspace/todos
-    input: pageSize
-    minimum: 1
-    maximum: 100
-    integer: true
+    inputs:
+      pageSize: {type: integer, minimum: 1, maximum: 100}
   acceptance:
     given: A scoped owner requests paginated todos.
     when: Page size is within or outside its bounds.
@@ -321,13 +312,11 @@ requirements:
   applies_to:
   - todo-list
   expectation:
-    kind: numeric_input
+    kind: input_constraints
     surface: rest
     operation: GET /api/workspace/todos
-    input: page
-    minimum: 1
-    maximum: 100000
-    integer: true
+    inputs:
+      page: {type: integer, minimum: 1, maximum: 100000}
   acceptance:
     given: A scoped owner requests paginated todos.
     when: The page number is fractional or outside its bounds.
@@ -368,14 +357,11 @@ requirements:
   applies_to:
   - todo-list
   expectation:
-    kind: numeric_input
+    kind: input_constraints
     surface: mcp
     operation: workspace_todo_list
-    input: limit
-    minimum: 1
-    maximum: 200
-    default: 50
-    integer: true
+    inputs:
+      limit: {type: integer, minimum: 1, maximum: 200, default: 50}
   acceptance:
     given: An authenticated caller lists personal todos.
     when: The limit is omitted, on a boundary, fractional, or outside the interval.
@@ -388,13 +374,11 @@ requirements:
   applies_to:
   - todo-edit
   expectation:
-    kind: collection_input
+    kind: input_constraints
     surface: rest
     operation: PATCH /api/workspace/todos/batch
-    input: items
-    min_items: 1
-    max_items: 100
-    unique_items: true
+    inputs:
+      items: {type: array, min_items: 1, max_items: 100, unique_items: true}
   acceptance:
     given: An authenticated caller sends a batch.
     when: The collection is empty, at each boundary, too large, or contains duplicate IDs.
@@ -406,13 +390,11 @@ requirements:
   applies_to:
   - todo-edit
   expectation:
-    kind: collection_input
+    kind: input_constraints
     surface: rest
     operation: DELETE /api/workspace/todos/batch
-    input: ids
-    min_items: 1
-    max_items: 100
-    unique_items: true
+    inputs:
+      ids: {type: array, min_items: 1, max_items: 100, unique_items: true}
   acceptance:
     given: An authenticated caller sends a batch.
     when: The collection is empty, at each boundary, too large, or contains duplicate IDs.
@@ -679,8 +661,16 @@ requirements:
       rows.
 - id: todo.delete-calendar-after-commit
   category: consistency
-  rule: A successful todo delete requests an owner calendar rebuild only after commit; a rolled-back delete
-    requests none.
+  expectation:
+    kind: transaction_effects
+    operation: delete_owned_todo
+    after_commit:
+    - request_owner_calendar_rebuild
+    on_rollback:
+      preserve:
+      - todo
+      suppress:
+      - request_owner_calendar_rebuild
   acceptance:
     given: Independent cases each own a database and todo; a request-local rebuild queue observer reads
       that row through a separate database connection.

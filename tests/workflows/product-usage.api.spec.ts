@@ -22,7 +22,7 @@ test("the analytics document disallows edge script injection", async ({
   expect(await head.text()).toBe("");
 });
 
-test("foreground reports accept only a bounded duration without credentials or context", async ({
+test("foreground reports accept a bounded duration and optional sign-in state without credentials", async ({
   request,
 }) => {
   const endpoint = "/_internal/visit";
@@ -30,6 +30,18 @@ test("foreground reports accept only a bounded duration without credentials or c
   const accepted = await request.post(endpoint, { headers });
   expect(accepted.status()).toBe(204);
   expect(accepted.headers()["cache-control"]).toContain("no-store");
+  for (const audience of ["anonymous", "authenticated", "unknown"]) {
+    const response = await request.post(endpoint, {
+      headers: { ...headers, "x-life-visit-audience": audience },
+    });
+    expect(response.status()).toBe(204);
+  }
+  for (const audience of ["", "account-123", "anonymous,authenticated"]) {
+    const response = await request.post(endpoint, {
+      headers: { ...headers, "x-life-visit-audience": audience },
+    });
+    expect(response.status()).toBe(400);
+  }
   expect((await request.get(endpoint)).status()).toBe(405);
   for (const seconds of ["", "-1", "0", "3.5", "7201", "1e3"]) {
     expect(
@@ -261,4 +273,30 @@ test("course saves count distinct objects and owners independently of classes", 
     await other.dispose();
     await db.end();
   }
+});
+
+test("map reports only accept a single anonymous action", async ({
+  request,
+}) => {
+  const path = "/_internal/map-action";
+  const headers = { "x-life-map-action": "place" };
+  expect((await request.post(path, { headers })).status()).toBe(204);
+  for (const extra of [
+    { "x-life-map-action": "somewhere" },
+    { "x-life-visit-audience": "anonymous" },
+    { "x-life-map-action": "room,place" },
+  ] as Record<string, string>[]) {
+    expect(
+      (
+        await request.post(path, { headers: { ...headers, ...extra } })
+      ).status(),
+    ).toBe(400);
+  }
+  expect((await request.post(path + "?q=x", { headers })).status()).toBe(400);
+  expect((await request.post(path, { headers, data: "x" })).status()).toBe(400);
+  expect(
+    (
+      await request.post(path, { headers: { ...headers, cookie: "test=1" } })
+    ).status(),
+  ).toBe(403);
 });

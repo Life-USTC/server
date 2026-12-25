@@ -162,6 +162,11 @@ type Catalog {
   busRoutes(page: PageInput, serviceDate: String): BusRoutePage!
   busTimetable(now: DateTime, page: PageInput, routeId: Int!, serviceDate: String, versionKey: String): BusRouteTimetable
   course(jwId: Int!): Course
+
+  """
+  Active and retired offerings for a course by jwId, newest semester first. Returns null for a missing course.
+  """
+  courseSections(jwId: Int!, page: PageInput): SectionHistoryPage
   courses(filter: CourseFilter, page: PageInput): CoursePage!
   currentSemester: Semester
   links(query: String): [CatalogLink!]!
@@ -170,6 +175,11 @@ type Catalog {
   sections(filter: SectionFilter, page: PageInput): SectionPage!
   semesters(page: PageInput): SemesterPage!
   teacher(id: Int!): Teacher
+
+  """
+  Active and retired offerings for a teacher by id, newest semester first. Returns null for a missing teacher.
+  """
+  teacherSections(id: Int!, page: PageInput): SectionHistoryPage
   teachers(filter: TeacherFilter, page: PageInput): TeacherPage!
   weather(locationKey: String!): WeatherSnapshot
   youngEvent(youngId: String!): YoungEvent
@@ -923,6 +933,62 @@ input SectionFilter {
   teacherCountMax: Int
   teacherCountOp: CatalogNumericOperator
   teacherId: Int
+}
+
+type SectionHistoryCampus {
+  code: String
+  id: Int!
+  jwId: Int!
+  nameCn: String!
+  nameEn: String
+  namePrimary: String!
+  nameSecondary: String
+}
+
+type SectionHistoryCourse {
+  code: String!
+  id: Int!
+  jwId: Int!
+  nameCn: String!
+  nameEn: String
+  namePrimary: String!
+  nameSecondary: String
+}
+
+type SectionHistoryEntry {
+  campus: SectionHistoryCampus
+  code: String!
+  course: SectionHistoryCourse!
+  credits: Float
+  id: Int!
+  jwId: Int!
+  limitCount: Int
+  openDepartmentId: Int
+  retiredAt: DateTime
+  semester: Semester
+  stdCount: Int
+  teachers(page: PageInput): SectionHistoryTeacherPage!
+}
+
+type SectionHistoryPage {
+  items: [SectionHistoryEntry!]!
+  pageInfo: PageInfo!
+}
+
+type SectionHistoryTeacher {
+  code: String
+  id: Int!
+  jwId: Int!
+  nameCn: String!
+  nameEn: String
+  namePrimary: String!
+  nameSecondary: String
+  personId: Int
+}
+
+type SectionHistoryTeacherPage {
+  items: [SectionHistoryTeacher!]!
+  pageInfo: PageInfo!
 }
 
 type SectionPage {

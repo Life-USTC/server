@@ -94,7 +94,7 @@ requirements:
     when: The actual browser fetches personal overlays, then the private request reaches the real API without its session cookie.
     then:
     - Anonymous browsing makes no private overlay request; signed-in overlays use no-store.
-    - The real 401 response restores the subscribe button on the detail page and the sign-in conflict status on the calendar.
+    - The real 401 response restores the subscribe button on the detail page and clears the private conflict status on the calendar.
 - id: young-event.public-no-signin
   category: authorization
   rule: Young events are public campus activity information; sign-up itself still happens on young.ustc.edu.cn,

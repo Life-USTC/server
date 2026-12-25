@@ -19,6 +19,7 @@ import {
   hasMcpToolOutputSchema,
   type McpToolOutputSchema,
 } from "./tool-output-schemas";
+import { COMMON_OUTPUT_SHAPE } from "./tool-output-schemas/shared";
 import {
   getExplicitMcpToolScopeNames,
   getRequiredMcpScopes,
@@ -79,7 +80,15 @@ function withCompactOutputSchema(
     throw new TypeError("Expected an MCP tool output schema object");
   }
   const { schema: projected } = mcpTimeOutput(
-    schema.extend({ timeHint: z.string().optional() }),
+    schema.extend({
+      timeHint: z.string().optional(),
+      // An empty JSON Schema already accepts every JSON value. Avoid repeating
+      // the recursive JSON definition in each tool listing, keeping z.json()
+      // for runtime validation and domain-specific result fields unchanged.
+      ...(schema.shape.result === COMMON_OUTPUT_SHAPE.result
+        ? { result: z.unknown().optional() }
+        : {}),
+    }),
     "advertised",
   );
   const standard = (projected as z.ZodType)["~standard"];

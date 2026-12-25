@@ -10,7 +10,6 @@ const PUBLIC_PATHS = new Set([
   "/catalog/sections",
   "/catalog/teachers",
   "/catalog/links",
-  "/catalog/rooms",
   "/catalog/young-organizers",
   "/search",
   "/news",
@@ -51,7 +50,6 @@ export function isPublicNavigationPath(pathname: string) {
   if (pathname.endsWith("/")) pathname = pathname.slice(0, -1);
   return (
     PUBLIC_PATHS.has(pathname) ||
-    /^\/catalog\/rooms\/[^/]+$/.test(pathname) ||
     Boolean(academicEntityPath(pathname)) ||
     /^\/catalog\/young-events(?:\/(?:organizers(?:\/[^/]+)?|[^/]+))?$/.test(
       pathname,

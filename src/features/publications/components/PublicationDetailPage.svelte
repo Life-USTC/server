@@ -6,6 +6,7 @@ import DetailPoster from "#lib/components/DetailPoster.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Separator } from "#lib/components/ui/separator/index.js";
 import { formatShanghaiDate } from "#lib/time/shanghai-format.js";
+import PlaceLink from "@/features/campus-map/PlaceLink.svelte";
 import { publicationAttributionValue } from "@/features/publications/lib/publication-attribution";
 import {
   publicationDetailHref,
@@ -36,7 +37,10 @@ const summary = $derived.by(() => {
     : characters.join("");
 });
 const returnHref = $derived(
-  publicationReturnHref(page.url.searchParams.get("from")),
+  publicationReturnHref(
+    page.url.searchParams.get("from"),
+    publication.publicationType,
+  ),
 );
 const articleInformation = $derived(
   (
@@ -57,7 +61,7 @@ const articleInformation = $derived(
 );
 </script>
 
-<svelte:head><title>{revision.title} - {copy.title}</title></svelte:head>
+<svelte:head><title>{revision.title} · {copy.title} - Life@USTC</title></svelte:head>
 
 {#if publication.cover}
   {#key publication.cover}
@@ -67,7 +71,7 @@ const articleInformation = $derived(
 <div class="detail-frame-gutter pb-4" class:page-top-inset={!publication.cover}>
 <CollectionPage
   eyebrow={publication.publicationType === "news" ? copy.news : copy.notice}
-  headerClass="min-w-0"
+  inlineActions
   title={revision.title}
   titleClass="[overflow-wrap:anywhere]"
   width="reading"
@@ -76,6 +80,7 @@ const articleInformation = $derived(
   {#snippet belowTitle()}
     <div class="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
       <a class="min-w-0 hover:underline" href={publication.organizerHref ?? `/news?source=${encodeURIComponent(publication.source.id)}`}>{publication.source.name}</a>
+      {#each publication.mapLinks as target (target.href)}<PlaceLink {target}/>{/each}
       {#if revision.publishedAt}<time datetime={new Date(revision.publishedAt).toISOString()}>{formatShanghaiDate(revision.publishedAt)}</time>{/if}
       {#if revision.updatedAtSource && (!revision.publishedAt || formatShanghaiDate(revision.updatedAtSource) !== formatShanghaiDate(revision.publishedAt))}
         <span>{copy.updatedAt}: {formatShanghaiDate(revision.updatedAtSource)}</span>

@@ -125,7 +125,7 @@ test("private directories require sign-in, skip shared caches and reject ambiguo
     "/catalog/young-events?list=saved&include=organizers",
     "/catalog/young-events?list=saved",
     "/catalog/young-organizers?list=saved",
-    "/catalog/rooms?list=saved",
+    "/search?list=saved&type=room",
     "/catalog/links?list=pinned",
     "/news?list=saved",
     "/search?list=saved&q=IS3003&type=section",

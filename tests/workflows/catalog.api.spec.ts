@@ -86,6 +86,31 @@ test("public catalog details keep their anonymous state for signed-in visitors",
   }
 });
 
+test("only the history tab sends course and teacher offerings", async ({
+  request,
+}) => {
+  for (const root of ["/catalog/courses/9901001", "/catalog/teachers/1"]) {
+    // Read the same cached core before and after a non-history projection.
+    for (const tab of [
+      "/sections",
+      "",
+      "/introduction",
+      "/comments",
+      "/overview",
+      "/sections",
+    ]) {
+      for (const suffix of ["", "/__data.json"]) {
+        const response = await request.get(root + tab + suffix);
+        await expect(response).toBeOK();
+        const body = await response.text();
+        expect(body.includes("IS3003.01"), response.url()).toBe(
+          tab === "/sections",
+        );
+      }
+    }
+  }
+});
+
 test("public metadata advertises the languages used by its filter dictionaries", async ({
   request,
 }) => {

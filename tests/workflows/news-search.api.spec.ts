@@ -335,7 +335,7 @@ test.describe("campus questions", () => {
     ]);
     const from = `/news?${new URLSearchParams(params)}`;
     for (const [locale, kind] of [
-      ["zh-cn", "通知"],
+      ["zh-cn", "公告"],
       ["en-us", "Notice"],
     ]) {
       const result = await request.get("/api/search", {

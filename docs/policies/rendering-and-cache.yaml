@@ -385,9 +385,21 @@ requirements:
 - id: rendering-and-cache.cache-layers-and-invalidation-4
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Young event list, detail, organizer, and calendar HTML has a shared lifetime of at most 60 seconds.
-    Calendar entries also expire at the next Asia/Shanghai midnight, whichever boundary occurs first, without
-    stale-while-revalidate.
+  expectation:
+    kind: cache_policy
+    scope:
+    - young_list
+    - young_detail
+    - young_organizer
+    - young_calendar
+    representation: html
+    visibility: shared
+    max_age_seconds: 60
+    overrides:
+      young_calendar:
+        expire_by: next_midnight
+        timezone: Asia/Shanghai
+        stale_while_revalidate: false
   acceptance:
     given: Young pages at midday, ten seconds before Shanghai midnight, and a render crossing midnight.
     when: The cache header builder calculates freshness and stale policy.

@@ -6,8 +6,8 @@ import {
 } from "../lib/notice-topics";
 import { siteDescriptions } from "./publication-site-descriptions";
 
-// Refresh public topics and restore the crawler type on existing revisions.
-export const PUBLICATION_ANALYSIS_VERSION = 6;
+// Refresh map destinations on current revisions, including historical publications.
+export const PUBLICATION_ANALYSIS_VERSION = 8;
 
 export type Article = {
   sourceId: string;

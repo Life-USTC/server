@@ -29,6 +29,7 @@ import {
   mcpToolPoint,
   type ToolExecutionOutcome,
 } from "./usage-points";
+import type { VisitAudience } from "./web-visit";
 
 type FeatureOperationAnalyticsInput = Record<
   keyof typeof FEATURE_OPERATION_LABELS,
@@ -71,6 +72,12 @@ type PageRequestAnalyticsInput = {
 };
 
 type McpTransportAnalyticsInput = {
+  client: ReturnType<
+    typeof import("@/lib/mcp/client-attribution").clientAttribution
+  >;
+  protocolFamily: ReturnType<
+    typeof import("@/lib/mcp/client-attribution").safeProtocolFamily
+  >;
   deliveryStatus?: McpDeliveryStatus;
   errorName?: string;
   hasError: boolean;
@@ -1027,10 +1034,23 @@ export function writeFavoriteSnapshotAnalytics(
   writeAnalyticsDataPoint(favoriteSnapshotPoint(rows));
 }
 
-export function writeWebVisitAnalytics(seconds: number) {
+export function writeMapActionAnalytics(
+  action: import("./map-action").MapAction,
+) {
+  writeAnalyticsDataPoint({
+    indexes: ["map-action"],
+    blobs: ["map_action_v1", action],
+    doubles: [1],
+  });
+}
+
+export function writeWebVisitAnalytics(
+  seconds: number,
+  audience: VisitAudience,
+) {
   writeAnalyticsDataPoint({
     indexes: ["web-visit"],
-    blobs: ["web_visit_v1"],
+    blobs: ["web_visit_v1", audience],
     doubles: [seconds],
   });
 }
@@ -1178,6 +1198,9 @@ export function writeMcpTransportAnalytics(input: McpTransportAnalyticsInput) {
           : "success",
       input.replyOutcome ?? "none",
       input.deliveryStatus ?? "none",
+      // Append only. Historical v3 points lack these three dimensions.
+      ...input.client,
+      input.protocolFamily,
     ],
     doubles: [
       input.ioObservedDurationMs,

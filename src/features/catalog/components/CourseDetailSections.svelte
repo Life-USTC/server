@@ -4,9 +4,9 @@ import TruncatedText from "#lib/components/TruncatedText.svelte";
 import * as Item from "#lib/components/ui/item/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
 import {
-  catalogLocalizedNames,
   catalogPrimaryName as primaryName,
   sectionSummary,
+  sectionTeacherPreview,
 } from "@/features/catalog/lib/catalog-list-display";
 import CatalogSectionHistory from "./CatalogSectionHistory.svelte";
 import CatalogTableLink from "./CatalogTableLink.svelte";
@@ -52,7 +52,7 @@ const notAvailable = $derived(copy.courseDetail.notAvailable);
             <td>{primaryName(section.campus) || notAvailable}</td>
             <td>{section.stdCount ?? notAvailable} / {section.limitCount ?? notAvailable}</td>
             <td><TruncatedText
-                  text={catalogLocalizedNames(section.teachers, locale) || notAvailable}
+                  text={sectionTeacherPreview(section.teachers, locale) || notAvailable}
                 /></td>
           </tr>
         {/each}

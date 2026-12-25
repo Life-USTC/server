@@ -36,14 +36,11 @@ requirements:
   applies_to:
   - description-governance
   expectation:
-    kind: string_input
+    kind: input_constraints
     surface: rest
     operation: PATCH /api/admin/descriptions/[id]
-    input: content
-    min_length: 0
-    max_length: 4000
-    trim: false
-    length_unit: utf16_code_units
+    inputs:
+      content: {type: string, min_length: 0, max_length: 4000, trim: false, length_unit: utf16_code_units}
   rationale: Moderators can clear an inappropriate description. The bounded Markdown field preserves authored whitespace; its technical length uses JavaScript string units, including supplementary Unicode characters.
   acceptance:
     given: Each case owns a description and an administrator session, with explicit ASCII and supplementary-Unicode boundary inputs.
@@ -271,8 +268,13 @@ requirements:
     - Public course and section identifiers use their JW lookup.
 - id: description.target-not-found
   category: behavior
-  rule: Description reads return not_found when the attached target entity does not exist; REST maps this
-    result to 404.
+  expectation:
+    kind: error_response
+    surface: rest
+    operation: read_description_target
+    condition: target_missing
+    code: not_found
+    status: 404
   acceptance:
     given: Each supported target type refers to a nonexistent entity.
     when: The real REST description-read handler resolves public identifiers.
@@ -302,8 +304,16 @@ requirements:
     - Success commits content, editor, history, and moderation audit together.
 - id: description.rest-pagination-parameters
   category: validation
-  rule: The REST description moderation list accepts page and pageSize; the retired limit alias is not
-    accepted.
+  expectation:
+    kind: pagination_parameters
+    surface: rest
+    scope:
+    - description_moderation
+    inputs:
+    - page
+    - pageSize
+    reject:
+    - limit
   acceptance:
     given: Two real descriptions match a unique governance search.
     when: Read pages one and two with pageSize=1, then submit the retired limit parameter.

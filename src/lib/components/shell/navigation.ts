@@ -11,7 +11,6 @@ import LibraryBigIcon from "@lucide/svelte/icons/library-big";
 import MapIcon from "@lucide/svelte/icons/map";
 import MessagesSquareIcon from "@lucide/svelte/icons/messages-square";
 import PartyPopperIcon from "@lucide/svelte/icons/party-popper";
-import RssIcon from "@lucide/svelte/icons/rss";
 import SettingsIcon from "@lucide/svelte/icons/settings";
 import ShieldCheckIcon from "@lucide/svelte/icons/shield-check";
 import SmartphoneIcon from "@lucide/svelte/icons/smartphone";
@@ -27,7 +26,6 @@ import type { WorkspaceNavigationSummary } from "#lib/shell/shell-bootstrap.js";
 import { activeDetailTab } from "./detail-navigation";
 import {
   currentCatalogDetailItem,
-  currentNewsItem,
   type ShellCatalogCollection,
 } from "./shell-nav-helpers";
 import type { ShellLink, ShellNavGroup } from "./types";
@@ -152,10 +150,16 @@ const GROUPS: ReadonlyArray<{
         label: (nav) => nav.youngEvents,
       },
       {
-        href: "/news",
+        href: "/news?type=news",
         icon: modelIcons.news,
         id: "news",
         label: (nav) => nav.news,
+      },
+      {
+        href: "/news?type=notice",
+        icon: modelIcons.notification,
+        id: "notices",
+        label: (nav) => nav.notices,
       },
     ],
   },
@@ -174,12 +178,6 @@ const GROUPS: ReadonlyArray<{
         icon: modelIcons.bus,
         id: "bus",
         label: (nav) => nav.bus,
-      },
-      {
-        href: "/catalog/rooms",
-        icon: modelIcons.room,
-        id: "rooms",
-        label: (nav) => nav.rooms,
       },
       {
         href: "/catalog/links",
@@ -346,41 +344,12 @@ function sidebarItems(
       if (item) items.push({ ...item, icon: feature.icon });
       break;
     }
-    case "rooms": {
-      const room = pageData.map;
-      if (
-        pathname.startsWith("/catalog/rooms/") &&
-        room &&
-        typeof room === "object" &&
-        "code" in room &&
-        typeof room.code === "string"
-      )
-        items.push({ href: pathname, label: room.code, icon: modelIcons.room });
-      break;
-    }
-    case "bus":
-      items.push({
-        href: "/catalog/bus/map",
-        icon: MapIcon,
-        label: copy.nav.transitMap,
-      });
-      break;
     case "settings":
       items.push(...buildSettingsNavGroups(copy)[0].links);
       break;
     case "youngEvents":
       items.push(...buildYoungNavGroups(copy, pathname, pageData)[0].links);
       break;
-    case "news": {
-      const article = currentNewsItem(pathname, pageData);
-      if (article) items.push({ ...article, icon: modelIcons.news });
-      items.push({
-        icon: RssIcon,
-        href: "/news/sources",
-        label: copy.nav.newsSources,
-      });
-      break;
-    }
     case "adminModeration":
       for (const queue of [
         "comments",
@@ -605,14 +574,21 @@ export function isShellLinkActive(link: ShellLink, current: NavigationUrl) {
     return (
       (pathname === target.pathname ||
         (link.detail.tab === "introduction" &&
-          `${pathname}/introduction` === target.pathname)) &&
+          `${pathname.replace(/\/overview$/, "")}/introduction` ===
+            target.pathname)) &&
       activeDetailTab(link.detail.kind, current) === link.detail.tab
     );
+  if (
+    ["/catalog/courses", "/catalog/sections", "/catalog/teachers"].includes(
+      target.pathname,
+    )
+  ) {
+    return (
+      pathname === target.pathname || pathname.startsWith(`${target.pathname}/`)
+    );
+  }
   if (target.searchParams.size > 0) return queryLinkMatches(target, current);
 
-  if (target.pathname === "/news") {
-    return pathname === "/news" || pathname.startsWith("/news/");
-  }
   if (target.pathname.startsWith("/workspace/")) {
     return pathname === target.pathname;
   }
@@ -624,23 +600,9 @@ export function isShellLinkActive(link: ShellLink, current: NavigationUrl) {
       pathname.startsWith("/catalog/young-organizers/")
     );
   }
-  if (target.pathname === "/catalog/bus")
-    return pathname === target.pathname || pathname.startsWith("/catalog/bus/");
   if (
     target.pathname === "/catalog/young-events/calendar" ||
     target.pathname === "/catalog/young-organizers"
-  ) {
-    return (
-      pathname === target.pathname || pathname.startsWith(`${target.pathname}/`)
-    );
-  }
-  if (
-    [
-      "/catalog/courses",
-      "/catalog/sections",
-      "/catalog/teachers",
-      "/catalog/rooms",
-    ].includes(target.pathname)
   ) {
     return (
       pathname === target.pathname || pathname.startsWith(`${target.pathname}/`)
@@ -687,7 +649,9 @@ export function keepCurrentModule(
     !event.altKey &&
     !event.shiftKey &&
     link.pathname === window.location.pathname &&
-    !link.search &&
+    (!link.search ||
+      (link.pathname === "/news" &&
+        queryLinkMatches(new URL(link.href), new URL(window.location.href)))) &&
     !link.hash
   ) {
     event.preventDefault();
