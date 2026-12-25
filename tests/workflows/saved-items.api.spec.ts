@@ -842,38 +842,36 @@ test("delegated bookmark access follows the resource and saved-item grant across
   }
 });
 
-test("room bookmarks use the same normalized code and availability as classroom maps", async ({
+test("room bookmarks normalize classroom codes and link to the campus map", async ({
   request,
 }) => {
   await expect(await request.post("/api/auth/sign-in/email", login)).toBeOK();
-  const lookup = await request.get("/api/catalog/rooms/3A204/map");
-  await expect(lookup).toBeOK();
-  const map = await lookup.json();
   const path = `${listing}/room/3a204`;
+  const scheduled = `${listing}/room/MS308`;
   try {
+    await expect(await request.put(scheduled)).toBeOK();
     const saved = await request.put(path);
-    if (map.status === "unavailable") {
-      expect(saved.status()).toBe(404);
-      expect((await (await request.get(path)).json()).saved).toBe(false);
-    } else {
-      await expect(saved).toBeOK();
-      expect(await saved.json()).toEqual({
-        type: "room",
-        id: "3A204",
-        saved: true,
-      });
-      expect(
-        await (await request.get(`${listing}/room/3A204`)).json(),
-      ).toMatchObject({ saved: true });
-      const matches = await request.get(listing, {
-        params: { type: "room", search: "3a2" },
-      });
-      expect((await matches.json()).data).toMatchObject([
-        { id: "3A204", path: "/catalog/rooms/3A204" },
-      ]);
-    }
+    await expect(saved).toBeOK();
+    expect(await saved.json()).toEqual({
+      type: "room",
+      id: "3A204",
+      saved: true,
+    });
+    expect(
+      await (await request.get(`${listing}/room/3A204`)).json(),
+    ).toMatchObject({ saved: true });
+    const matches = await request.get(listing, {
+      params: { type: "room", search: "3a204" },
+    });
+    expect((await matches.json()).data).toMatchObject([
+      { id: "3A204", path: "/campus/map?room=3A204" },
+    ]);
+    expect((await request.put(`${listing}/room/MISSING99999`)).status()).toBe(
+      404,
+    );
   } finally {
     await request.delete(path);
+    await request.delete(scheduled);
   }
 });
 

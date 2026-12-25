@@ -6,6 +6,7 @@ import { cn } from "#lib/utils.js";
 type Props = {
   actions?: Snippet;
   actionsClass?: string;
+  inlineActions?: boolean;
   after?: Snippet;
   belowTitle?: Snippet;
   class?: string;
@@ -22,6 +23,7 @@ type Props = {
 let {
   actions,
   actionsClass = "",
+  inlineActions = false,
   after,
   belowTitle,
   class: className = "",
@@ -37,7 +39,7 @@ let {
 </script>
 
 <header class={cn("grid min-w-0 gap-4", density === "detail" ? "pb-4" : "", className)}>
-  <div class="flex min-w-0 flex-wrap items-start justify-between gap-4">
+  <div class={cn("flex min-w-0 flex-wrap items-start justify-between gap-4", inlineActions && "max-[24rem]:gap-y-1")}>
     <div class="min-w-0 flex-1 basis-[min(100%,7rem)]">
       {#if eyebrowContent}
         <div class="mb-2">
@@ -60,7 +62,11 @@ let {
     </div>
 
     {#if meta || actions}
-      <div class={cn("flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end sm:self-center", actionsClass)}>
+      <div class={cn(
+        "flex w-full min-w-0 max-w-full flex-wrap items-center gap-2",
+        inlineActions ? "ms-auto justify-end min-[24rem]:w-auto" : "sm:w-auto sm:justify-end sm:self-center",
+        actionsClass,
+      )}>
         {#if meta}{@render meta()}{/if}
         {#if actions}{@render actions()}{/if}
       </div>

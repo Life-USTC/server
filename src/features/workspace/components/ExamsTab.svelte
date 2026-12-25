@@ -7,7 +7,9 @@ import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import TableColumnHeader from "#lib/components/TableColumnHeader.svelte";
 import TableFilterFields from "#lib/components/TableFilterFields.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
-import RoomMapPreview from "@/features/rooms/components/RoomMapPreview.svelte";
+import PlaceLink from "@/features/campus-map/PlaceLink.svelte";
+import { roomDestination } from "@/features/campus-map/room-destination";
+import { roomCodeFromLocation } from "@/features/rooms/lib/room-code";
 import { splitRoomLabels } from "@/features/rooms/lib/room-map-types";
 import {
   type ExamDisplayRow,
@@ -37,7 +39,7 @@ let {
   view: "cards" | "list";
 } = $props();
 
-const { locale, copy } = $derived(signedData);
+const { copy } = $derived(signedData);
 const {
   workspace: workspaceCopy,
   subscriptions: subscriptionsCopy,
@@ -113,12 +115,12 @@ const exams = $derived(
   {#if value}
     <span class="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 align-middle">
       {#each splitRoomLabels(value) as room (room)}
-        <RoomMapPreview
-          {locale}
-          code={room}
-          copy={workspaceCopy.roomMap}
-          className="button-touch-target items-center"
-        />
+        {@const code = roomCodeFromLocation(room)}
+        {#if code}
+          <PlaceLink target={roomDestination(code)} label={room} />
+        {:else}
+          <span>{room}</span>
+        {/if}
       {/each}
     </span>
   {:else}{sectionCopy.roomTbd}{/if}

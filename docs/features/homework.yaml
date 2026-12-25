@@ -74,7 +74,7 @@ requirements:
     then:
     - All assignments appear together without a week calendar or day filter. Dated items keep their campus deadline regardless of the device time zone. Undated items remain accessible.
     - Opening a row retains the same details and personal permissions.
-    - Timeline previews contain only a short plain-text summary. Readers can open the full requirements on demand.
+    - The timeline shows homework titles without a description preview. Readers can open the full requirements on demand.
 - id: homework.actor-aware-mutations
   category: consistency
   rule: Shared homework edits attribute the service actor, and deletion carries that actor into its database transaction. Concurrent creator and moderation deletions join the first committed tombstone as successful replays, with one deletion audit event.
@@ -453,13 +453,11 @@ requirements:
   applies_to:
   - homework-completion
   expectation:
-    kind: collection_input
+    kind: input_constraints
     surface: rest
     operation: PUT /api/workspace/homeworks/completions
-    input: items
-    min_items: 1
-    max_items: 100
-    unique_items: true
+    inputs:
+      items: {type: array, min_items: 1, max_items: 100, unique_items: true}
   acceptance:
     given: Authenticated completion writes provide boundary-sized item arrays and duplicate homework IDs.
     when: The real REST adapter parses each input.
@@ -472,13 +470,11 @@ requirements:
   applies_to:
   - homework-completion
   expectation:
-    kind: collection_input
+    kind: input_constraints
     surface: graphql
     operation: homeworkCompletionsSet
-    input: items
-    min_items: 1
-    max_items: 100
-    unique_items: true
+    inputs:
+      items: {type: array, min_items: 1, max_items: 100, unique_items: true}
   acceptance:
     given: Authenticated completion writes provide boundary-sized item arrays and duplicate homework IDs.
     when: The real GRAPHQL adapter parses each input.

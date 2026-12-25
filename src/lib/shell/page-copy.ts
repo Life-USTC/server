@@ -124,12 +124,7 @@ export function getAnonymousHomePageCopy(locale: AppLocale) {
 export function getPublicBusPageCopy(locale: AppLocale) {
   const copy = getMessages(locale);
   return {
-    bus: {
-      ...copy.bus,
-      tableFilters: copy.common.tableFilters,
-      applyFilters: copy.common.applyFilters,
-      clear: copy.common.clear,
-    },
+    bus: copy.bus,
     workspace: {
       nav: {
         bus: copy.workspace.nav.bus,

@@ -290,14 +290,16 @@ test("the search dialog recovers in landscape and opens the full results", async
   ).toContainText("IS3003");
 });
 
-test("news search submits the whole draft from More and resets the applied URL", async ({
+test("notice search resets filters without leaving notices", async ({
   page,
 }) => {
-  await page.goto("/news");
+  await page.goto("/news?type=notice");
   const main = page.getByRole("main");
   const search = main.getByRole("searchbox", { name: "Search", exact: true });
   await search.fill("2027 保研");
-  await main.getByRole("radio", { name: "Notice" }).click();
+  await expect(
+    main.getByRole("heading", { name: "Notices", exact: true }),
+  ).toBeVisible();
   const more = main.getByRole("button", { name: "More filters" });
   const sheet = page.getByRole("dialog");
   await more.click();
@@ -307,7 +309,7 @@ test("news search submits the whole draft from More and resets the applied URL",
   await fold.click();
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
-  await expect(page).toHaveURL(/\/news$/);
+  await expect(page).toHaveURL(/\/news\?type=notice$/);
   await expect(search).toHaveValue("2027 保研");
   await more.click();
   await expect(fold).toBeChecked();
@@ -321,9 +323,11 @@ test("news search submits the whole draft from More and resets the applied URL",
     fold: "1",
   });
   await main.getByRole("button", { name: "Reset" }).click();
-  await expect(page).toHaveURL(/\/news$/);
+  await expect(page).toHaveURL(/\/news\?type=notice$/);
   await expect(search).toHaveValue("");
-  await expect(main.getByRole("radio", { name: "All" })).toBeChecked();
+  await expect(
+    main.getByRole("heading", { name: "Notices", exact: true }),
+  ).toBeVisible();
 });
 
 test("activity search shows expanded terms, finds a venue and recovers from no matches", async ({

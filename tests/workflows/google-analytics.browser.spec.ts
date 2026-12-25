@@ -72,6 +72,28 @@ test("private routes and authorization callbacks never start Google Analytics", 
 });
 
 if (configured) {
+  test("the analytics prompt links to settings without opting in", async ({
+    page,
+  }) => {
+    await page.goto("/search");
+    const prompt = page.getByRole("region", { name: "Detailed analytics" });
+    await expect(prompt).toContainText(
+      "Allow Google Analytics to use cookies for more detailed site statistics?",
+    );
+    await prompt
+      .getByRole("link", { name: "Privacy policy and settings" })
+      .click();
+    await expect(page).toHaveURL(/\/privacy$/);
+    await expect(prompt.getByRole("button", { name: "Decline" })).toBeVisible();
+    await expect(
+      prompt.getByRole("button", { name: "Allow analytics" }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate((key) => localStorage.getItem(key), preference),
+    ).toBeNull();
+    await expect(page.locator(frame)).toHaveCount(0);
+  });
+
   test("earlier grants need a new choice, and browser protection still overrides it", async ({
     page,
   }) => {
@@ -313,7 +335,7 @@ if (configured) {
       ],
     ]);
     await expect(policy.locator(frame)).toHaveCount(0);
-    await policy.getByRole("button", { name: "Withdraw consent" }).click();
+    await policy.getByRole("button", { name: "Turn off analytics" }).click();
     await expect(page.locator(frame)).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole("combobox", { name: "Search" })).toHaveValue(

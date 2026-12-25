@@ -49,14 +49,11 @@ requirements:
   applies_to:
   - protocol-endpoint
   expectation:
-    kind: enum_input
+    kind: input_constraints
     surface: service
     operation: mcpModeInputSchema
-    input: mode
-    values:
-    - default
-    - full
-    default: default
+    inputs:
+      mode: {type: enum, values: [default, full], default: default}
   acceptance:
     given: MCP output mode is absent, one of the supported values, or an unsupported input.
     when: The shared production MCP input schema parses each value.
@@ -107,7 +104,7 @@ requirements:
   rationale: Tool inventory is canonical in mcp.personal-workspace-focus. Young pagination has its own
     documented domain bounds.
   acceptance:
-    given: Four academic catalog tools in a case-owned database behind the production Node loopback
+    given: Academic catalog search and history tools in a case-owned database behind the production Node loopback
       routes, receiving omitted, boundary and out-of-range pagination inputs.
     when: Anonymous clients invoke the real HTTP transport and read pagination metadata.
     then:
@@ -159,7 +156,7 @@ requirements:
   category: presentation
   rule: Compact course search includes available category and education-level labels alongside the
     course name and identifiers. Course detail includes a teaching-section count and directs callers
-    to catalog_section_search for term filtering and section pagination.
+    to catalog_course_section_list for full history and catalog_section_search for active sections by term.
   acceptance:
     given: A course with known category and level and at least one teaching section.
     when: A caller uses course search and course detail in default mode.
@@ -404,6 +401,10 @@ requirements:
     keys or values. Closed method and protocol-family categories and allowlisted tool names remain
     available when authentication rejects a parsed request. Tool execution spans use the registered
     tool name and a bounded outcome. Trusted browser clients can read the Worker request ID header.
+    Each transport event may carry a closed client category, attribution source and protocol family.
+    A declared client takes precedence over a recognized User-Agent product hint. Conflicting
+    categories in a batch are mixed. Missing evidence stays unknown. Never retain raw client names,
+    versions or header values in metrics or link requests by client identity.
   acceptance:
     given: The real transport handler, body summarizer, bookkeeping, app logger and verbose OAuth logger
       with external execution and emission sinks replaced.
@@ -652,10 +653,12 @@ capabilities:
         - catalog_semester_current
         - catalog_course_search
         - catalog_course_get
+        - catalog_course_section_list
         - catalog_section_search
         - catalog_section_get
         - catalog_teacher_search
         - catalog_teacher_get
+        - catalog_teacher_section_list
         - catalog_section_match_preview
       - name: Comments
         tools:

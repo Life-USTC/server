@@ -5,9 +5,6 @@
   "workers_dev": false,
   "main": "src/worker.js",
   "tsconfig": "tsconfig.json",
-  "build": {
-    "command": "bun scripts/production/wait-for-worker-release.ts"
-  },
   "upload_source_maps": true,
   "minify": true,
   "compatibility_date": "2026-07-23",
@@ -51,6 +48,7 @@
     "run_worker_first": [
       "/*",
       "!/_app/*",
+      "!/atlas/*",
       "!/images/*",
       "!/static/*",
       "!/openapi.generated.json",

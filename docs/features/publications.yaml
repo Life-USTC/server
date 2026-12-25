@@ -22,6 +22,16 @@ access:
     reads are anonymous REST/Web capabilities; ingestion remains a REST-only crawler exception and is
     not a Web, GraphQL, or MCP capability.
 requirements:
+- id: publications.navigation
+  category: presentation
+  rule: News and notices have separate navigation entries on desktop and mobile.
+  acceptance:
+    given: Both publication types have public and saved items.
+    when: A reader opens /news?type=news or /news?type=notice and searches, resets filters or changes lists.
+    then:
+    - Match the heading, active destination, results and pagination to the selected type.
+    - Keep the type when opening the source directory and returning to the list.
+    - Direct /news links without a type still show the combined list.
 - id: publications.organizer-links
   category: presentation
   rule: Web list and detail source names link to a school organizer with a detail page when a reviewed link or an unambiguous exact directory match exists. A reviewed exclusion suppresses matching. Unresolved sources retain the source filter.
@@ -219,6 +229,8 @@ requirements:
       image of the same SHA-256. Validate its marker and the target's ETag, byte count, raster type
       and actual SHA-256 before serving bytes or confirming a validator. The media URL still requires
       its own current revision link and uses the ordinary media download and cache headers.
+    - If a legacy raster claim used an incorrect MIME type, original-content-type must match the
+      claimed raster type exactly. Return the verified target type after checking its bytes.
     - Ingestion verifies an eligible reference against a pending media claim. A valid direct upload may
       restore the original bytes at the media key.
 - id: publications.publication-markdown
@@ -810,8 +822,17 @@ requirements:
     - Changed content returns409; only one batch, run, and revision exist.
 - id: publications.batch-size
   category: validation
-  rule: A publication ingestion request body is at most 8 MiB. An oversized body returns 413 while streaming
-    and the batch is refused whole without ingestion writes.
+  expectation:
+    kind: json_body_limit
+    surface: rest
+    operation: publication_ingestion_batch
+    max_bytes: 8388608
+    oversize_status: 413
+    measure:
+    - streamed
+    before:
+    - ingestion_writes
+    reject_whole_batch: true
   rationale: The body-byte budget bounds memory independently of the per-batch item count; clients split
     oversized batches.
   acceptance:
@@ -1014,13 +1035,11 @@ requirements:
   applies_to:
   - publication-ingestion
   expectation:
-    kind: collection_input
+    kind: input_constraints
     surface: rest
     operation: POST /api/ingestion/publications/batches
-    input: items
-    min_items: 1
-    max_items: 100
-    unique_items: false
+    inputs:
+      items: {type: array, min_items: 1, max_items: 100, unique_items: false}
   acceptance:
     given: An ingestion batch otherwise satisfies its source and item schema.
     when: The declared request schema parses empty, 100-item and 101-item batches.

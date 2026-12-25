@@ -1,3 +1,4 @@
+import { directoryKeys } from "./directory-model.js";
 import policy from "./venue-data.js";
 // Building, service and room are distinct. A service may share a building marker,
 // but its news and opening times never become those of the whole building.
@@ -23,13 +24,9 @@ export function applyDirectory(db) {
       if (redirect) {
         f.hidden = true;
         if (redirect.name) row.name = f.name = redirect.name;
-        for (const k of [f.id, row.key, redirect.alias])
-          aliases.set(k, redirect.ref);
-      } else {
-        aliases.set(row.key, f.id);
-        aliases.set(f.id, f.id);
       }
-      for (const old of row.legacyKeys || []) aliases.set(old, f.id);
+      for (const [key, id] of directoryKeys(f.id, row, policy.suppressed))
+        aliases.set(key, id);
       related.set(f.id, []);
     }
   for (const item of db.news)

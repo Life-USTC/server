@@ -104,7 +104,6 @@ export function workspaceTabLabels(
           workspace: {
             nav: { exams: workspace.nav.exams },
             notAvailable,
-            roomMap: labels.roomMap,
           },
           subscriptions: {
             browseCourses: subscriptions.browseCourses,

@@ -1,16 +1,26 @@
 import { ICalCategory } from "ical-generator";
-import { loadRoomMapAssets } from "@/features/rooms/server/room-map-service";
+import { roomDestination } from "@/features/campus-map/room-destination";
+import { roomCodeFromLocation } from "@/features/rooms/lib/room-code";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import {
   loadGeoData,
   lookupLocationGeo,
 } from "@/shared/lib/location/location-utils";
+import { ICAL_SITE_URL } from "./ical-event-constants";
 
 export type GeoData = Awaited<ReturnType<typeof loadGeoData>>;
-export type RoomMaps = Awaited<ReturnType<typeof loadRoomMapAssets>>;
+export { loadGeoData };
 
-export async function loadLocationAssets() {
-  return Promise.all([loadGeoData(), loadRoomMapAssets()]);
+export function classroomMapLinks(
+  locations: (string | null | undefined)[],
+  label: string,
+) {
+  const codes = new Set(locations.map(roomCodeFromLocation));
+  return [...codes].flatMap((code) =>
+    code
+      ? [`${label}${code}: ${ICAL_SITE_URL}${roomDestination(code).href}`]
+      : [],
+  );
 }
 
 export function eventTimeRange(date: Date, startTime: number, endTime: number) {

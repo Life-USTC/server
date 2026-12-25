@@ -1,4 +1,5 @@
 import { redirect } from "@sveltejs/kit";
+import { locate } from "@/features/campus-map/server/locations";
 import {
   buildSectionStructuredData,
   serializeStructuredData,
@@ -48,6 +49,17 @@ async function loadSectionDetailPageData({
   );
   if (!pageData) catalogNotFound(locals.locale, "sections");
   const { description, section } = pageData;
+  const places = new Map(
+    [
+      ...new Set(section.schedules.map((s) => s.customPlace).filter(Boolean)),
+    ].map((label) => {
+      const matches = locate(
+        label?.replace(/^([东西]校区)体育场$/, "$1运动场"),
+        true,
+      );
+      return [label, matches.length === 1 ? matches[0] : null] as const;
+    }),
+  );
   const { metadata, ...copy } = getSectionDetailPageCopy(locals.locale);
   const courseName = primaryName(section.course) || section.code;
   const homeworkData = {
@@ -76,7 +88,13 @@ async function loadSectionDetailPageData({
     title: `${sectionName} - Life@USTC`,
   });
   return {
-    section,
+    section: {
+      ...section,
+      schedules: section.schedules.map((schedule) => ({
+        ...schedule,
+        place: places.get(schedule.customPlace),
+      })),
+    },
     locale: locals.locale,
     copy,
     officialProfile: pageData.officialProfile,

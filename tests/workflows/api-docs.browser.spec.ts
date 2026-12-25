@@ -29,7 +29,11 @@ test("API reference follows Back and Forward and keeps the current endpoint visi
   ).toBeInViewport({ ratio: 0.9 });
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
+  const jsonHelp = page.getByRole("link", { name: "Endpoint JSON" });
+  await expect(jsonHelp).toHaveAttribute("href", "/api?help=%2Fapi%2Fopenapi");
+  await expect(jsonHelp).toBeInViewport();
   await page.goBack();
+  await expect(jsonHelp).toHaveCount(0);
   await expect(page).toHaveURL(/\/api\/docs\/tag\/catalog-section$/);
   await expect(reference).toContainText("catalog.section");
   await expect(page).toHaveTitle(/catalog\.section/);

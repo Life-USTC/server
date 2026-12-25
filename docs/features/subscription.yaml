@@ -195,8 +195,14 @@ requirements:
     - No calendar-feed read or direct exporter invocation repairs the cache during verification.
 - id: subscription.bounded-batch-input
   category: validation
-  rule: Subscription query and mutation requests accept at most 500 section ID entries and at most 500
-    lookup-code entries per request.
+  expectation:
+    kind: input_constraints
+    surface: all
+    operation: subscription_query_or_mutation
+    inputs:
+      section_ids: {type: array, max_items: 500}
+      lookup_codes: {type: array, max_items: 500}
+    count_before_deduplication: true
   acceptance:
     given: Each independent operation or query scenario prepares an isolated owner and 500 newly created
       active Sections with distinct IDs and codes; removal scenarios seed their own memberships.

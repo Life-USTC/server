@@ -15,6 +15,7 @@ import { getNextBusDepartures } from "@/features/bus/server/bus-query-service";
 import { getCachedCurrentSemester } from "@/features/catalog/server/academic-metadata-read-model";
 import { listCourseSummaries } from "@/features/catalog/server/course-summary-read-model";
 import { listProtocolSemesters } from "@/features/catalog/server/public-semester-reader";
+import { listSectionHistory } from "@/features/catalog/server/section-history-read-model";
 import { listSections } from "@/features/catalog/server/section-summary-read-model";
 import { listTeacherSummaries } from "@/features/catalog/server/teacher-summary-read-model";
 import { filterCatalogLinks } from "@/features/catalog-links/lib/catalog-link-search";
@@ -272,6 +273,62 @@ export const graphqlTypeDefs = /* GraphQL */ `
 
   type SectionPage {
     items: [Section!]!
+    pageInfo: PageInfo!
+  }
+
+  type SectionHistoryPage {
+    items: [SectionHistoryEntry!]!
+    pageInfo: PageInfo!
+  }
+
+  type SectionHistoryEntry {
+    id: Int!
+    jwId: Int!
+    code: String!
+    credits: Float
+    stdCount: Int
+    limitCount: Int
+    openDepartmentId: Int
+    retiredAt: DateTime
+    course: SectionHistoryCourse!
+    semester: Semester
+    campus: SectionHistoryCampus
+    teachers(page: PageInput): SectionHistoryTeacherPage!
+  }
+
+  type SectionHistoryCourse {
+    id: Int!
+    jwId: Int!
+    code: String!
+    nameCn: String!
+    nameEn: String
+    namePrimary: String!
+    nameSecondary: String
+  }
+
+  type SectionHistoryCampus {
+    id: Int!
+    jwId: Int!
+    code: String
+    nameCn: String!
+    nameEn: String
+    namePrimary: String!
+    nameSecondary: String
+  }
+
+  type SectionHistoryTeacher {
+    id: Int!
+    jwId: Int!
+    personId: Int
+    code: String
+    nameCn: String!
+    nameEn: String
+    namePrimary: String!
+    nameSecondary: String
+  }
+
+  type SectionHistoryTeacherPage {
+    items: [SectionHistoryTeacher!]!
     pageInfo: PageInfo!
   }
 
@@ -596,10 +653,14 @@ export const graphqlTypeDefs = /* GraphQL */ `
     currentSemester: Semester
     courses(page: PageInput, filter: CourseFilter): CoursePage!
     course(jwId: Int!): Course
+    """Active and retired offerings for a course by jwId, newest semester first. Returns null for a missing course."""
+    courseSections(jwId: Int!, page: PageInput): SectionHistoryPage
     sections(page: PageInput, filter: SectionFilter): SectionPage!
     section(jwId: Int!): Section
     teachers(page: PageInput, filter: TeacherFilter): TeacherPage!
     teacher(id: Int!): Teacher
+    """Active and retired offerings for a teacher by id, newest semester first. Returns null for a missing teacher."""
+    teacherSections(id: Int!, page: PageInput): SectionHistoryPage
     busRoutes(page: PageInput, serviceDate: String): BusRoutePage!
     busTimetable(
       routeId: Int!
@@ -683,6 +744,16 @@ export const graphqlSchema = createSchema<
     SemesterPage: graphqlPageResolvers,
     CoursePage: graphqlPageResolvers,
     SectionPage: graphqlPageResolvers,
+    SectionHistoryPage: graphqlPageResolvers,
+    SectionHistoryTeacherPage: graphqlPageResolvers,
+    SectionHistoryEntry: {
+      teachers(
+        entry: { teachers: readonly unknown[] },
+        args: { page?: GraphqlPageInput | null },
+      ) {
+        return paginateGraphqlArray(entry.teachers, args.page);
+      },
+    },
     SubscribedSectionPage: graphqlPageResolvers,
     TeacherPage: graphqlPageResolvers,
     BusRoutePage: graphqlPageResolvers,
@@ -723,12 +794,19 @@ export const graphqlSchema = createSchema<
       community: () => ({}),
       account: graphqlAuthenticatedScopeResolver,
     },
-    Community: {
-      ...graphqlCommunityResolvers,
-      async user(_parent, args: { identifier: string }) {
-        return getPublicUserIdentityByIdentifier(args.identifier);
+    Account: observeGraphqlResolverMap(
+      graphqlScopeResolvers.Account,
+      GRAPHQL_FEATURE_RESOLVER_MAPPINGS.Account,
+    ),
+    Community: observeGraphqlResolverMap(
+      {
+        ...graphqlCommunityResolvers,
+        async user(_parent, args: { identifier: string }) {
+          return getPublicUserIdentityByIdentifier(args.identifier);
+        },
       },
-    },
+      GRAPHQL_FEATURE_RESOLVER_MAPPINGS.Community,
+    ),
     Catalog: observeGraphqlResolverMap(
       {
         semesters(_parent, args: { page?: GraphqlPageInput | null }) {
@@ -781,6 +859,31 @@ export const graphqlSchema = createSchema<
           return context.loaders.courseByJwId.load(
             requireGraphqlId(args.jwId, "jwId"),
           );
+        },
+        courseSections(
+          _parent,
+          args: { jwId: number; page?: GraphqlPageInput | null },
+          context,
+        ) {
+          return listSectionHistory({
+            scope: {
+              kind: "course",
+              jwId: requireGraphqlId(args.jwId, "jwId"),
+            },
+            locale: context.locale,
+            pagination: normalizeGraphqlPage(args.page),
+          });
+        },
+        teacherSections(
+          _parent,
+          args: { id: number; page?: GraphqlPageInput | null },
+          context,
+        ) {
+          return listSectionHistory({
+            scope: { kind: "teacher", id: requireGraphqlId(args.id, "id") },
+            locale: context.locale,
+            pagination: normalizeGraphqlPage(args.page),
+          });
         },
         sections(
           _parent,

@@ -83,6 +83,19 @@ for (const mode of ["legacy", "auto"] as const) {
             timeHint: { type: "string" },
           },
         });
+        const runner = listing.tools.find(
+          (tool) => tool.name === "graphql_operation_run",
+        );
+        expect(runner?.inputSchema).toMatchObject({
+          properties: {
+            operationId: {
+              enum: expect.arrayContaining([
+                "catalog.course.section.list.v1",
+                "catalog.teacher.section.list.v1",
+              ]),
+            },
+          },
+        });
         expect(Buffer.byteLength(JSON.stringify(listing))).toBeLessThan(
           750_000,
         );
@@ -242,6 +255,56 @@ for (const mode of ["legacy", "auto"] as const) {
           sectionCount: 1,
           hint: expect.stringContaining("catalog_section_search"),
         });
+      });
+      await test.step("reject invalid history pages and distinguish missing parents", async () => {
+        for (const [domain, key] of [
+          ["course", "jwId"],
+          ["teacher", "id"],
+        ] as const) {
+          const name = `catalog_${domain}_section_list`;
+          const id = 2_147_483_647;
+          const missing = await client.callTool({
+            name,
+            arguments: { [key]: id },
+          });
+          expect(missing).toMatchObject({
+            isError: true,
+            structuredContent: {
+              success: false,
+              error: "not_found",
+              found: false,
+            },
+          });
+          for (const input of [{ page: 0 }, { limit: 101 }, { [key]: 0 }]) {
+            expect(
+              (
+                await client.callTool({
+                  name,
+                  arguments: { [key]: id, ...input },
+                })
+              ).isError,
+            ).toBe(true);
+          }
+          const query = `query History($id:Int!,$page:PageInput) { catalog { history: ${domain}Sections(${key}: $id,page:$page){pageInfo{total}} } }`;
+          const absent = await request.post("/api/graphql", {
+            data: { query, variables: { id } },
+          });
+          expect(await absent.json()).toEqual({
+            data: { catalog: { history: null } },
+          });
+          for (const variables of [
+            { id, page: { page: 0 } },
+            { id, page: { pageSize: 101 } },
+            { id: 0 },
+          ]) {
+            const invalid = await request.post("/api/graphql", {
+              data: { query, variables },
+            });
+            expect(await invalid.json()).toMatchObject({
+              errors: [{ extensions: { code: "BAD_USER_INPUT" } }],
+            });
+          }
+        }
       });
       await test.step("distinguish a missing record from an empty search", async () => {
         for (const [domain, idKey] of [

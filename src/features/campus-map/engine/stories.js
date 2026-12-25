@@ -1,4 +1,5 @@
 import { publishedBy } from "./places.js";
+import { publicationTerms } from "./room-code.js";
 import { btn, clean, esc } from "./ui.js";
 
 export function stories(st, db, related, facets) {
@@ -21,11 +22,12 @@ export function stories(st, db, related, facets) {
         .sort((a, b) => b.published.localeCompare(a.published));
     },
     matches(q) {
+      const terms = publicationTerms(q);
       return db.news.filter(
         (a) =>
           publishedBy(a, st.date) &&
           [a.title, a.kind, ...a.rooms].some((v) =>
-            clean(v).includes(clean(q)),
+            terms.some((term) => clean(v).includes(term)),
           ),
       );
     },

@@ -6,6 +6,7 @@ import CollectionPage from "#lib/components/CollectionPage.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Empty from "#lib/components/ui/empty/index.js";
 import * as Sheet from "#lib/components/ui/sheet/index.js";
+import { helpHref } from "#lib/openapi/help-link.js";
 import { OPENAPI_SPEC_API_PATH } from "#lib/openapi/spec.js";
 import ApiDocsNavigation from "@/features/api-docs/components/ApiDocsNavigation.svelte";
 import {
@@ -32,6 +33,8 @@ let mobileNavigationOpen = $state(false);
 let request: AbortController | undefined;
 
 const selection = $derived(index && getApiDocsSelection(index, page.url));
+const helpPath = $derived(selection?.operation?.path);
+const showHelp = $derived(helpPath === "/api" || helpPath?.startsWith("/api/"));
 const title = $derived(selection?.document.info.title);
 
 onMount(() => {
@@ -127,7 +130,7 @@ function mountReference(node: HTMLDivElement) {
 <CollectionPage panel={false} title={copy.title} width="full">
   {#snippet actions()}
     {#if !loadError}
-      <div class="api-docs-mobile-navigation min-w-0 flex-auto sm:flex-initial">
+      <div class={["api-docs-mobile-navigation min-w-0 flex-auto sm:flex-initial", showHelp && "max-sm:basis-full"]}>
         <Sheet.Root bind:open={mobileNavigationOpen}>
           <Sheet.Trigger>
             {#snippet render({ props })}
@@ -153,6 +156,9 @@ function mountReference(node: HTMLDivElement) {
           </Sheet.Content>
         </Sheet.Root>
       </div>
+    {/if}
+    {#if showHelp && helpPath}
+      <Button class="min-w-0 flex-auto whitespace-normal px-3 sm:flex-initial" href={helpHref(helpPath)} variant="outline">{copy.endpointJson}</Button>
     {/if}
     <Button class="min-w-0 flex-auto whitespace-normal px-3 sm:flex-initial" aria-label={copy.rawSpecLink} href={OPENAPI_SPEC_API_PATH} variant="outline">OpenAPI JSON</Button>
   {/snippet}
