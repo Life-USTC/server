@@ -303,7 +303,7 @@ test("daily destinations stay one sidebar click away across modules", async ({
       nav.locator('[aria-current="page"], [aria-current="location"]'),
     ).toHaveCount(1);
     await expect(nav.locator("[data-navigation-group]")).toHaveCount(5);
-    await expect(nav.locator('a[data-navigation-depth="0"]')).toHaveCount(14);
+    await expect(nav.locator('a[data-navigation-depth="0"]')).toHaveCount(15);
     await expect(nav.locator('[data-navigation-depth="1"]')).toHaveCount(0);
     await nav.locator(`a[href="${href}"]`).click();
     await expect(page).toHaveURL(href);
@@ -367,13 +367,31 @@ test("settings and administration keep local and daily destinations together", a
 
 test.describe("local views", () => {
   test.use({ locale: "zh-CN" });
+  test("campus tool labels stay short in the sidebar and mobile menu", async ({
+    page,
+    isMobile,
+  }) => {
+    await page.goto("/privacy");
+    if (isMobile) await page.locator("[data-topbar-menu]").click();
+    const nav = page.locator("[data-shell-navigation]");
+    for (const [href, label] of [
+      ["/campus/map", "地图"],
+      ["/catalog/links", "网站"],
+      ["/news?type=news", "新闻"],
+      ["/news?type=notice", "公告"],
+    ]) {
+      await expect(nav.locator(`a[href="${href}"]`)).toHaveText(label);
+    }
+  });
   test("directory views keep shared searches when returning to their lists", async ({
     page,
   }) => {
     const nav = page.locator("[data-local-navigation]");
     for (const [path, query, other, list] of [
       ["/catalog/young-events", "search=read", "活动日历", "活动列表"],
-      ["/news", "query=exam", "来源目录", "新闻公告"],
+      ["/news", "query=exam", "来源目录", "列表"],
+      ["/news", "type=news&query=exam", "来源目录", "列表"],
+      ["/news", "type=notice&query=exam", "来源目录", "列表"],
     ]) {
       await page.goto(`${path}?${query}`);
       await nav.getByRole("link", { name: other, exact: true }).click();
@@ -382,4 +400,25 @@ test.describe("local views", () => {
       await expect(page).toHaveURL(`${path}?${query}`);
     }
   });
+});
+
+test("news and notices are separate destinations in the publication navigation", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/news?type=news");
+  const nav = page.locator(
+    isMobile ? "[data-mobile-peers]" : "[data-shell-navigation]",
+  );
+  const news = nav.locator('a[href="/news?type=news"]');
+  const notices = nav.locator('a[href="/news?type=notice"]');
+  await expect(news).toHaveAttribute("aria-current", "page");
+  await expect(notices).not.toHaveAttribute("aria-current");
+  await notices.click();
+  await expect(page).toHaveURL("/news?type=notice");
+  await expect(notices).toHaveAttribute("aria-current", "page");
+  await expect(news).not.toHaveAttribute("aria-current");
+  await page.reload();
+  await expect(notices).toHaveAttribute("aria-current", "page");
+  await expect(news).not.toHaveAttribute("aria-current");
 });

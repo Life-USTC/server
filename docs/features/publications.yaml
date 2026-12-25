@@ -22,6 +22,16 @@ access:
     reads are anonymous REST/Web capabilities; ingestion remains a REST-only crawler exception and is
     not a Web, GraphQL, or MCP capability.
 requirements:
+- id: publications.navigation
+  category: presentation
+  rule: News and notices have separate navigation entries on desktop and mobile.
+  acceptance:
+    given: Both publication types have public and saved items.
+    when: A reader opens /news?type=news or /news?type=notice and searches, resets filters or changes lists.
+    then:
+    - Match the heading, active destination, results and pagination to the selected type.
+    - Keep the type when opening the source directory and returning to the list.
+    - Direct /news links without a type still show the combined list.
 - id: publications.organizer-links
   category: presentation
   rule: Web list and detail source names link to a school organizer with a detail page when a reviewed link or an unambiguous exact directory match exists. A reviewed exclusion suppresses matching. Unresolved sources retain the source filter.

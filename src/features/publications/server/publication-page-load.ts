@@ -58,7 +58,7 @@ export async function loadPublicationListPage(url: URL, locale: AppLocale) {
     target.searchParams.set("page", String(redirectPage));
     redirect(307, `${target.pathname}${target.search}`);
   }
-  const copy = getPublicationPageCopy(locale);
+  const copy = getPublicationPageCopy(locale, filters.type);
 
   const organizers = await publicationOrganizerHrefs([
     ...new Set(publications.data.map((item) => item.source.id)),

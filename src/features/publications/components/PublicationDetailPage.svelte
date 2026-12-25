@@ -37,7 +37,10 @@ const summary = $derived.by(() => {
     : characters.join("");
 });
 const returnHref = $derived(
-  publicationReturnHref(page.url.searchParams.get("from")),
+  publicationReturnHref(
+    page.url.searchParams.get("from"),
+    publication.publicationType,
+  ),
 );
 const articleInformation = $derived(
   (

@@ -11,9 +11,11 @@ import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
 import { formatShanghaiDate } from "#lib/time/shanghai-format.js";
+import { publicationListHref } from "@/features/publications/lib/publication-page-navigation";
 import { publicationSourceLastPublishedLabel } from "@/features/publications/lib/publication-source-last-published";
 import type { PublicationSourceOrganizationLevel } from "@/features/publications/lib/publication-source-levels";
 import { matchTableFilter, type TableFilterField } from "@/lib/table-filters";
+import { page } from "$app/state";
 import type {
   PublicationPageCopy,
   PublicationSourceDirectoryPageData,
@@ -64,12 +66,20 @@ function levelLabel(level: PublicationSourceOrganizationLevel) {
   return copy.organizationLevelLabels[level] ?? level;
 }
 
+const publicationType = $derived.by(() => {
+  const type = page.url.searchParams.get("type");
+  return type === "news" || type === "notice" ? type : undefined;
+});
+
 function levelHref(level: PublicationSourceOrganizationLevel) {
-  return `/news?organizationLevel=${encodeURIComponent(level)}`;
+  return publicationListHref({
+    type: publicationType,
+    organizationLevel: [level],
+  });
 }
 
 function sourceHref(id: string) {
-  return `/news?source=${encodeURIComponent(id)}`;
+  return publicationListHref({ type: publicationType, source: [id] });
 }
 
 function formatLastPublished(source: PublicationSourceSummary) {

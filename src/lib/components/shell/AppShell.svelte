@@ -202,6 +202,12 @@ function isActiveLink(link: ShellLink) {
 }
 
 function isAncestorLink(link: ShellLink) {
+  if (
+    (link.id === "news" || link.id === "notices") &&
+    routePage.url.pathname.startsWith("/news/")
+  ) {
+    return navigation.breadcrumbs[1]?.id === link.id;
+  }
   return isShellLinkAncestor(link, routePage.url);
 }
 
