@@ -1034,6 +1034,16 @@ export function writeFavoriteSnapshotAnalytics(
   writeAnalyticsDataPoint(favoriteSnapshotPoint(rows));
 }
 
+export function writeMapActionAnalytics(
+  action: import("./map-action").MapAction,
+) {
+  writeAnalyticsDataPoint({
+    indexes: ["map-action"],
+    blobs: ["map_action_v1", action],
+    doubles: [1],
+  });
+}
+
 export function writeWebVisitAnalytics(
   seconds: number,
   audience: VisitAudience,

@@ -794,12 +794,19 @@ export const graphqlSchema = createSchema<
       community: () => ({}),
       account: graphqlAuthenticatedScopeResolver,
     },
-    Community: {
-      ...graphqlCommunityResolvers,
-      async user(_parent, args: { identifier: string }) {
-        return getPublicUserIdentityByIdentifier(args.identifier);
+    Account: observeGraphqlResolverMap(
+      graphqlScopeResolvers.Account,
+      GRAPHQL_FEATURE_RESOLVER_MAPPINGS.Account,
+    ),
+    Community: observeGraphqlResolverMap(
+      {
+        ...graphqlCommunityResolvers,
+        async user(_parent, args: { identifier: string }) {
+          return getPublicUserIdentityByIdentifier(args.identifier);
+        },
       },
-    },
+      GRAPHQL_FEATURE_RESOLVER_MAPPINGS.Community,
+    ),
     Catalog: observeGraphqlResolverMap(
       {
         semesters(_parent, args: { page?: GraphqlPageInput | null }) {

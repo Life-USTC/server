@@ -274,3 +274,29 @@ test("course saves count distinct objects and owners independently of classes", 
     await db.end();
   }
 });
+
+test("map reports only accept a single anonymous action", async ({
+  request,
+}) => {
+  const path = "/_internal/map-action";
+  const headers = { "x-life-map-action": "place" };
+  expect((await request.post(path, { headers })).status()).toBe(204);
+  for (const extra of [
+    { "x-life-map-action": "somewhere" },
+    { "x-life-visit-audience": "anonymous" },
+    { "x-life-map-action": "room,place" },
+  ] as Record<string, string>[]) {
+    expect(
+      (
+        await request.post(path, { headers: { ...headers, ...extra } })
+      ).status(),
+    ).toBe(400);
+  }
+  expect((await request.post(path + "?q=x", { headers })).status()).toBe(400);
+  expect((await request.post(path, { headers, data: "x" })).status()).toBe(400);
+  expect(
+    (
+      await request.post(path, { headers: { ...headers, cookie: "test=1" } })
+    ).status(),
+  ).toBe(403);
+});
