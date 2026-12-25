@@ -26,5 +26,13 @@ test("product routes distinguish intentional opens, data loads and saved lists",
   );
   assert.deepEqual(resolve("/api/catalog/rooms/123/map"), "campus.room");
   assert.deepEqual(resolve("/api/catalog/rooms/123/map/other"), undefined);
+  assert.deepEqual(
+    resolve("/catalog/young-organizers/12"),
+    "catalog.organizer",
+  );
+  assert.deepEqual(
+    resolve("/catalog/young-organizers?list=saved"),
+    "workspace.saved-item",
+  );
   assert.deepEqual(resolve("/news/sources"), "publication.source");
 });

@@ -1,3 +1,4 @@
+import { directoryLists } from "../navigation/directory";
 import type { FeatureOperation } from "./feature-operation";
 
 // Only closed route templates and methods may become product dimensions.
@@ -217,6 +218,12 @@ const routes: Readonly<
   "/catalog/weather": {
     GET: { feature: "catalog.weather", operation: "view" },
   },
+  "/catalog/young-organizers": {
+    GET: { feature: "catalog.organizer", operation: "view" },
+  },
+  "/catalog/young-organizers/:id": {
+    GET: { feature: "catalog.organizer", operation: "view" },
+  },
   "/catalog/young-events": {
     GET: { feature: "catalog.event", operation: "view" },
   },
@@ -272,6 +279,12 @@ const parameterized = Object.keys(routes)
     pattern: new RegExp("^" + path.replaceAll(":id", "[^/]+") + "$"),
   }));
 
+const savedDirectories = new Set(
+  Object.entries(directoryLists)
+    .filter(([, v]) => v[0] === "saved")
+    .map(([path]) => path),
+);
+
 export function productHttpOperation(
   path: string,
   method: string,
@@ -279,7 +292,7 @@ export function productHttpOperation(
 ): FeatureOperation | null {
   if (
     method === "GET" &&
-    path === "/catalog/sections" &&
+    savedDirectories.has(path) &&
     params.get("list") === "saved"
   )
     return { feature: "workspace.saved-item", operation: "view" };
