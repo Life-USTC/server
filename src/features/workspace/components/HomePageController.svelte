@@ -99,9 +99,11 @@ const currentLocale = () => locale;
 const boards = {
   weather: homeCard("weather", currentLocale),
   bus: homeCard("bus", currentLocale, undefined, () =>
-    savedOrigins(
-      $shellViewer.status === "ready" ? (ownerId ?? null) : undefined,
-    ).join(","),
+    $shellViewer.status === "loading"
+      ? null
+      : savedOrigins(
+          $shellViewer.status === "ready" ? (ownerId ?? null) : undefined,
+        ).join(","),
   ),
 };
 const noticeList = homeCard(

@@ -981,9 +981,15 @@ test("Home shows saved departure campuses independently of the default journey",
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
   }
+  const reads: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/_internal/home/campus-now?section=bus"))
+      reads.push(request.url());
+  });
   await page.goto("/");
   const origins = page.locator("[data-home-origin]");
   await expect(origins).toHaveCount(2);
+  expect(reads).toHaveLength(1);
   await expect(origins.first()).toHaveAttribute("data-home-origin", "2");
   await expect(origins.last()).toHaveAttribute("data-home-origin", "1");
   for (const id of [2, 1]) {

@@ -24,7 +24,8 @@ export function homeCard<K extends keyof Cards>(
   section: K,
   locale: () => AppLocale,
   initial?: () => Cards[K],
-  origins?: () => string,
+  // Wait for the viewer before looking up their browser-local departure campuses.
+  origins?: () => string | null,
 ) {
   const query = $derived(origins?.());
   const source = $derived({
@@ -36,7 +37,7 @@ export function homeCard<K extends keyof Cards>(
   const request = $derived(
     retry?.source === source
       ? retry
-      : source.items === undefined
+      : source.items === undefined && query !== null
         ? { source }
         : null,
   );
@@ -60,7 +61,7 @@ export function homeCard<K extends keyof Cards>(
       return result.value === undefined ? source.items : result.value;
     },
     get loading() {
-      return request !== null && result.value === undefined;
+      return query === null || (request !== null && result.value === undefined);
     },
     retry() {
       retry = { source };
