@@ -20,6 +20,15 @@ access:
   agent: Can read overview results with the same semantics as the authenticated workspace; REST and MCP
     should return consistent overview information.
 requirements:
+- id: overview.bot-notice
+  category: presentation
+  rule: The homepage introduces the QQ bot with a short localized link to /usage/bot and a separate dismiss button.
+  acceptance:
+    given: A visitor opens the homepage with browser storage available.
+    when: They follow the link, return home and dismiss the notice.
+    then:
+    - The link opens the public Bot guide without requiring sign-in.
+    - The notice stays hidden on subsequent visits in that browser.
 - id: overview.legacy-tab-links
   category: behavior
   rule: Home and workspace tab bookmarks resolve to the same canonical module routes and preserve unrelated query parameters.
