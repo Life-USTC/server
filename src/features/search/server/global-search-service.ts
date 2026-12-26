@@ -158,10 +158,14 @@ async function searchPublicationGroups(
   function status(id: string) {
     const items = briefs.get(id)?.items;
     if (!items?.length) return;
-    if (items.some((item) => item.publicationId !== id)) return labels.updated;
-    if (items.length > 1) return;
+    const updated = items.some((item) => item.publicationId !== id);
+    if (items.length > 1) return updated ? labels.updated : undefined;
     const [item] = items;
-    return [labels.state[item.state], periodText(item, labels)].join(" · ");
+    const state = labels.state[item.state];
+    // Keep the link and publication date of the matching article. An old
+    // headline must not make the superseded schedule look current.
+    if (updated) return [labels.updated, state].join(" · ");
+    return [state, periodText(item, labels)].join(" · ");
   }
   const from = publicationListHref({ query, fold: true });
   return [

@@ -56,6 +56,9 @@ requirements:
     - Link to the current source, retain day precision and surface cancellation or restoration.
     - Exclude ended, cancelled, resolved and undated items from upcoming results. Keep history accessible.
     - Use the same search terms in reviewed news, campus discovery and the related-item tool.
+    - Match an explicit Shanghai day and optional time against one reviewed statement, with all supplied subjects and locations on that statement. Keep literal article matches. A day-only time cannot establish a specific hour.
+    - Give analysis and conversation tools the Shanghai publication timestamp, including for an updated source, so relative dates share the reader's calendar day.
+    - A still-visible earlier date can lead to the current correction through search or history. Only the current schedule can enter upcoming results.
 - id: agent.web
   category: behavior
   rule: Keep private conversation state owner-only. A model response cannot execute a change.
