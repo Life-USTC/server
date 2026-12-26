@@ -995,6 +995,7 @@ model User {
   notificationPreferences NotificationPreference[]
   weatherReminder WeatherReminder?
   campusWatches UserCampusWatch[]
+  assistant UserAssistant?
   noticeKeywords UserNoticeKeyword[]
   noticeReads UserNoticeRead[]
   workspaceReminders WorkspaceReminder[]
@@ -2437,6 +2438,23 @@ model UserCampusWatch {
   user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, occurrence])
+}
+
+/// One explicitly opened conversation per owner. Each change rotates the state key.
+model UserAssistant {
+  userId     String @id
+  user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  threadId   String
+  stateId    String
+  personal   Boolean
+  openedAt   DateTime @default(now())
+  expiresAt  DateTime
+  turns      Json
+  question   String?
+  runId      String?
+  leaseUntil DateTime?
+
+  @@index([expiresAt])
 }
 
 model UserNoticeKeyword {

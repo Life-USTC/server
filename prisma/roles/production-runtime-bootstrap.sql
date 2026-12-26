@@ -539,6 +539,13 @@ TO life_ustc_runtime;
 
 GRANT CONNECT ON DATABASE :"database_name" TO life_ustc_maintenance_runtime;
 GRANT USAGE ON SCHEMA public TO life_ustc_maintenance_runtime;
+GRANT SELECT ("expiresAt"), DELETE ON TABLE public."UserAssistant" TO life_ustc_maintenance_runtime;
+DROP POLICY IF EXISTS "UserAssistant_due" ON public."UserAssistant";
+DROP POLICY IF EXISTS "UserAssistant_cleanup" ON public."UserAssistant";
+CREATE POLICY "UserAssistant_due" ON public."UserAssistant"
+  FOR SELECT TO life_ustc_maintenance_runtime USING ("expiresAt" <= (statement_timestamp() AT TIME ZONE 'UTC'));
+CREATE POLICY "UserAssistant_cleanup" ON public."UserAssistant"
+  FOR DELETE TO life_ustc_maintenance_runtime USING ("expiresAt" <= (statement_timestamp() AT TIME ZONE 'UTC'));
 GRANT SELECT, DELETE ON TABLE "AccountActivityDeletionOutbox" TO life_ustc_maintenance_runtime;
 DROP POLICY IF EXISTS "AccountActivityDeletionOutbox_maintenance_select" ON "AccountActivityDeletionOutbox";
 CREATE POLICY "AccountActivityDeletionOutbox_maintenance_select" ON "AccountActivityDeletionOutbox"

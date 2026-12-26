@@ -9,6 +9,7 @@ import {
   formatShanghaiTimestamp,
   startOfShanghaiDay,
 } from "@/lib/time/shanghai-format";
+import { itemState } from "../lib/timeline";
 import { currentItemsSql, type PublicItem } from "./items";
 
 // Reuse the same query interpretation for news, global search, the agent
@@ -98,7 +99,9 @@ export async function relatedItems(
   const rows = await db.$queryRaw<PublicItem[]>`
  SELECT * FROM (${currentItemsSql()}) AS i WHERE ${itemSearch(query)}
  ORDER BY "publishedAt" DESC NULLS LAST,occurrence LIMIT 6`;
+  const now = new Date();
   return rows.map((i) => ({
+    state: itemState(i, now),
     occurrence: i.occurrence,
     kind: i.kind,
     title: i.title,

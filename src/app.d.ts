@@ -4,6 +4,7 @@ import type { AppSession } from "@/lib/auth/session";
 declare global {
   namespace App {
     interface PageState {
+      assistantDraft?: { owner: string; query: string };
       todoSource?: import("@/features/todos/lib/source").TodoSource;
     }
     interface Error {

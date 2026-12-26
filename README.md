@@ -170,3 +170,25 @@ items. The dashboard shows counts, recent tool names and token use. The
 operational ledger expires after 30 days. The channel limit is 500 runs per
 Shanghai day. Processing has its own adjustable allowance of 200 by default.
 See [campus agent requirements](docs/features/agent.yaml).
+
+### Web assistant
+
+Apply the `UserAssistant` migration and refresh the runtime grants. Set
+`WEB_AGENT_ENABLED=true` and the Worker secret `DEEPSEEK_API_KEY` to offer
+`/assistant` from `/search`. Model access defaults to off. The public channel
+credential cannot open or read a Web thread. When model access is off,
+owners can still review outstanding previews and erase the thread.
+
+Each account has one private thread. Starting it requires permission to send
+the question, up to four earlier exchanges and relevant tool results to
+DeepSeek. A separate opt-in allows limited calendar and open to-do reads.
+The assistant can preview a new to-do or notice keyword. A signed-in reader
+must confirm the stored proposal within ten minutes. Clearing the thread
+revokes access. Existing to-dos and subscriptions remain in the workspace.
+
+The Worker keeps ten exchanges for up to seven days since last use. Daily
+maintenance deletes expired threads without reading their contents. A turn
+allows four model requests and six read operations in 45 seconds. A stale
+attempt releases its claim after 75 seconds. The Shanghai-day limits are
+20 attempts per account and 500 site-wide. Check `AgentRun` rows with
+`purpose = 'web'` for timing, tool names, usage and completion status.
