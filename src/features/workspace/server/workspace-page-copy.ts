@@ -152,6 +152,10 @@ export function workspaceTabLabels(
             sections: subscriptions.browseSections,
           },
           ...timeline,
+          campus: {
+            kind: labels.inbox.watches.kind,
+            allDay: labels.inbox.watches.allDay,
+          },
           common: { ...timeline.common, userNotFound: common.userNotFound },
           sectionDetail: {
             ...timeline.sectionDetail,

@@ -994,6 +994,7 @@ model User {
   campusNotifications CampusNotification[]
   notificationPreferences NotificationPreference[]
   weatherReminder WeatherReminder?
+  campusWatches UserCampusWatch[]
   noticeKeywords UserNoticeKeyword[]
   noticeReads UserNoticeRead[]
   workspaceReminders WorkspaceReminder[]
@@ -2425,6 +2426,17 @@ model CampusNotification {
   @@index([userId, createdAt, id])
   @@index([userId, sourceId], map: "CampusNotification_deadline_source_idx", where: raw("kind = ANY (ARRAY['homework_due'::text, 'todo_due'::text])"))
   @@index([cursorId], map: "CampusNotification_cursor_idx", where: raw("\"cursorId\" IS NOT NULL"))
+}
+
+/// Follow the stable occurrence, not a revision which may be withdrawn.
+model UserCampusWatch {
+  userId     String
+  occurrence String
+  createdAt  DateTime @default(now())
+  remindFrom DateTime?
+  user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, occurrence])
 }
 
 model UserNoticeKeyword {

@@ -193,6 +193,7 @@ export type WorkspaceNavStats = WorkspaceRecord & {
 export type WorkspacePageData = WorkspaceRecord &
   WorkspaceTabLabels & {
     homeworkCapabilities?: HomeworkCapabilities;
+    calendarWatches?: import("./campus-calendar").CalendarWatch[];
     calendarSubscriptionUrl?: string | null;
     calendarLinkState?: "ready" | "reauthenticate" | "unavailable";
     homeworks?: WorkspaceHomeworksData | null;

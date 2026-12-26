@@ -233,6 +233,7 @@ export function buildSidebarNavigation(
     [
       "/workspace/notifications",
       "/workspace/notice-keywords",
+      "/workspace/campus",
       "/workspace/reminders",
     ].includes(pathname)
   )

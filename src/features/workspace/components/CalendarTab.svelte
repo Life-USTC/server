@@ -6,6 +6,7 @@ import { personalCalendar } from "@/features/calendar/lib/personal-calendar.svel
 import { calendarTimelineItemsForDay } from "@/features/workspace/lib/calendar-display-timeline";
 import { calendarEventsForDay } from "@/features/workspace/lib/calendar-event-groups";
 import { selectedCalendarDay } from "@/features/workspace/lib/calendar-navigation";
+import { watchesOnDay } from "@/features/workspace/lib/campus-calendar";
 import { personalTimelineByDay } from "@/features/workspace/lib/personal-calendar-timeline";
 import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-types";
 import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
@@ -99,6 +100,7 @@ const days = $derived(
             )
           : []),
         ...(personalDays.get(key) ?? []),
+        ...watchesOnDay(signedData.calendarWatches ?? [], key, copy.campus),
       ].sort((a, b) => a.sort - b.sort),
     };
   }),

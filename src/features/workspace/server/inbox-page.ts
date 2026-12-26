@@ -14,6 +14,7 @@ import { noticeKeyword } from "@/lib/api/schemas/notice-keywords";
 import { buildSignInPageUrl } from "@/lib/auth/auth-routing";
 import { parsePositivePage } from "@/lib/load-data-utils";
 import { buildPaginatedResponse } from "@/lib/pagination";
+import { watchList } from "./campus-watches";
 
 export async function loadInbox({
   locals,
@@ -41,8 +42,15 @@ export async function loadInbox({
     url.pathname === "/workspace/notice-keywords"
       ? await listNoticeKeywords(userId)
       : null;
+  const watches =
+    url.pathname === "/workspace/campus"
+      ? await watchList(userId, url.searchParams.get("occurrence"))
+      : null;
   const unread =
-    !recurring && !subscriptions && url.searchParams.get("unread") === "true";
+    !recurring &&
+    !subscriptions &&
+    !watches &&
+    url.searchParams.get("unread") === "true";
   const now = new Date();
   const input = {
     page: parsePositivePage(url.searchParams.get("page")),
@@ -56,7 +64,7 @@ export async function loadInbox({
     ? (await listNotificationPreferences(userId)).channels
     : [];
   const feed =
-    reminders || subscriptions
+    reminders || subscriptions || watches
       ? null
       : await readWorkspaceInbox(
           userId,
@@ -64,6 +72,7 @@ export async function loadInbox({
             ...input,
             includePersonal: true,
             includeKeywords: true,
+            includeWatches: true,
             includeUnreadCount: true,
           },
           now,
@@ -86,6 +95,7 @@ export async function loadInbox({
     unreadActivityNotificationsCount,
     reminders,
     subscriptions,
+    watches,
     suggestedKeyword: subscriptions
       ? (noticeKeyword.safeParse(url.searchParams.get("keyword")).data ?? "")
       : "",

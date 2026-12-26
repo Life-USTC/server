@@ -87,6 +87,11 @@ const closed = $derived(
     {#if !articleId || changed}<Button variant="link" class="px-0" {href}>
         {changed ? c.latest : c.source}
       </Button>{/if}
+    {#if !closed && item.state !== "ended" && item.state !== "past"}
+      <Button class="px-0" variant="link" href={`/workspace/campus?occurrence=${encodeURIComponent(item.occurrence)}`}>
+        {c.follow}
+      </Button>
+    {/if}
     {#if item.youngId}<Button
         variant="link"
         class="px-0"

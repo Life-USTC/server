@@ -1,0 +1,211 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { Client } from "pg";
+
+test.use({ locale: "zh-CN" });
+const inbox = "/api/workspace/notifications";
+const dashboard = "/workspace/campus";
+const signIn = "/api/auth/sign-in/email";
+
+test("only the owner follows the current statement, opts in and sees a corrected calendar and inbox", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  await db.connect();
+  const source = randomUUID();
+  const id = randomUUID();
+  const change = randomUUID();
+  const occurrence = randomUUID();
+  const title = `创新实验报名${source.slice(0, 6)}`;
+  const word = `助研${source.slice(0, 7)}`;
+  const user = page.request;
+  const other = request;
+  const path = `${dashboard}?occurrence=${occurrence}`;
+  const keyword = "/api/workspace/notice-keywords";
+  const feed = async (params = {}) => {
+    const res = await user.get(inbox, { params });
+    await expect(res).toBeOK();
+    return (await res.json()).data.filter(
+      (r: { title: string }) => r.title === title,
+    );
+  };
+  const preview = async () => {
+    const res = await user.get("/_internal/shell-bootstrap");
+    await expect(res).toBeOK();
+    return (await res.json()).navigation.unreadActivityNotificationsCount;
+  };
+  const signed = await user.post(signIn, {
+    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+  });
+  await expect(signed).toBeOK();
+  const owner = (await signed.json()).user.id;
+  await expect(
+    await other.post(signIn, {
+      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
+    }),
+  ).toBeOK();
+  const ics = `/api/calendar-feeds/${owner}.ics`;
+  const post = (action: string, version: string, expectedUserId = owner) =>
+    user.post(dashboard, {
+      headers: { origin: baseURL ?? "", Accept: "text/html" },
+      form: { expectedUserId, action, version, occurrence },
+      maxRedirects: 0,
+    });
+  const date = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  const end = new Date(`${date}T16:00:00Z`);
+  try {
+    const initial = await preview();
+    await expect(
+      await user.put(keyword, { data: { keyword: word, subscribed: true } }),
+    ).toBeOK();
+    await db.query(
+      `INSERT INTO "PublicationSource"(id,name,"updatedAt") VALUES ($1,'实验中心',now())`,
+      [source],
+    );
+    for (const [index, key] of [id, change].entries()) {
+      const pub = new Date(Date.now() - (index ? 0 : 1000));
+      await db.query(
+        `INSERT INTO "Publication"(id,"sourceId","canonicalUrl",title,"publicationType","publishedAt","updatedAt") VALUES ($1,$2,$3,$4,'notice',$5,now())`,
+        [key, source, `https://test.invalid/${key}`, title, pub.toISOString()],
+      );
+      await db.query(
+        `INSERT INTO "PublicationRevision"(id,"publicationId","revisionHash","observedAt",title,"publicationType","publishedAt","bodyText") VALUES ($1,$1,encode(sha256(convert_to($1,'UTF8')),'hex'),now(),$2,'notice',$3,'提交实验报名表')`,
+        [key, title, pub.toISOString()],
+      );
+      await db.query(
+        'UPDATE "Publication" SET "currentRevisionId"=id WHERE id=$1',
+        [key],
+      );
+    }
+    await db.query(
+      `INSERT INTO "PublicationAgentJob"("revisionId",version,status,live,"updatedAt") VALUES ($1,1,'approved',false,now())`,
+      [id],
+    );
+    await db.query(
+      `INSERT INTO "CampusBrief"("revisionId",version,intent,summary,tags,highlights,"imageIds") VALUES ($1,1,'opportunity','报名',ARRAY[$2],'{}','{}')`,
+      [id, word.toUpperCase()],
+    );
+    await db.query(
+      `INSERT INTO "CampusItem"("revisionId",position,occurrence,kind,change,title,evidence,"startsAt","endsAt","endDay",locations,audiences,tags)
+      VALUES ($1,0,$2,'deadline','announcement',$3,'提交实验报名表',now(),$4,true,ARRAY['实验楼'],'{}','{}')`,
+      [id, occurrence, title, end.toISOString()],
+    );
+    // Archive labels are discoverable but cannot send a new keyword alert.
+    expect(await feed()).toHaveLength(0);
+    await db.query(
+      'UPDATE "PublicationAgentJob" SET live=true WHERE "revisionId"=$1',
+      [id],
+    );
+    expect(await feed()).toMatchObject([
+      { kind: "keyword_notice", readAt: null },
+    ]);
+    await expect(
+      await user.put(keyword, { data: { keyword: word, subscribed: false } }),
+    ).toBeOK();
+    await page.goto(`/news/${id}`);
+    await page.getByRole("link", { name: "关注事项", exact: true }).click();
+    await expect(page).toHaveURL(new URL(path, baseURL).href);
+    const main = page.getByRole("main");
+    await expect(main.getByText(title, { exact: true })).toBeVisible();
+    const version = await main.locator('input[name="version"]').inputValue();
+    expect((await post("follow", version, "stale-owner")).status()).toBe(409);
+    expect((await post("follow", "older")).status()).toBe(409);
+    await main.getByRole("button", { name: "关注此事项" }).click();
+    await expect(main.getByRole("button", { name: "开启提醒" })).toBeVisible();
+    expect(await feed()).toHaveLength(0);
+    const repeat = await Promise.all([
+      post("follow", version),
+      post("follow", version),
+    ]);
+    expect(repeat.map((r) => r.status())).toEqual([303, 303]);
+    await expect(main.getByText(`可选提醒 · ${date} 09:00`)).toBeVisible();
+    await main.getByRole("button", { name: "开启提醒" }).click();
+    await expect(main.getByRole("button", { name: "关闭提醒" })).toBeVisible();
+    const hidden = await other.get(dashboard);
+    expect(await hidden.text()).not.toContain(title);
+    expect((await other.get(ics)).status()).toBe(403);
+    const exported = await user.get(ics);
+    await expect(exported).toBeOK();
+    const tag = exported.headers().etag;
+    const text = (await exported.text()).replace(/\r?\n /g, "");
+    expect(text).toContain(`DTSTART;VALUE=DATE:${date.replaceAll("-", "")}`);
+    expect(text).toContain(`UID:campus-${occurrence}@life-ustc`);
+    expect(text).toContain(title);
+    expect(
+      (await user.get(ics, { headers: { "If-None-Match": tag } })).status(),
+    ).toBe(304);
+    await main.getByRole("link", { name: "在日历查看" }).click();
+    await expect(page).toHaveURL(new RegExp(`calendarDay=${date}`));
+    await expect(
+      main.locator('[data-agenda-view="timeline"]').getByText(title).first(),
+    ).toBeVisible();
+    await db.query(
+      `UPDATE "CampusItem" SET "endDay"=false, "endsAt"=now()+interval '30 minutes' WHERE "revisionId"=$1`,
+      [id],
+    );
+    // A lead time before opting in must never replay a reminder.
+    expect(await feed()).toHaveLength(0);
+    await db.query(
+      `UPDATE "UserCampusWatch" SET "createdAt"=now()-interval '2 hours',"remindFrom"=now()-interval '2 hours' WHERE occurrence=$1`,
+      [occurrence],
+    );
+    // Late review does not replay a missed lead time either.
+    expect(await feed()).toHaveLength(0);
+    await db.query(
+      `UPDATE "CampusBrief" SET "approvedAt"=now()-interval '3 hours' WHERE "revisionId"=$1`,
+      [id],
+    );
+    const [alert] = await feed({ unread: true });
+    expect(alert).toMatchObject({ kind: "watch_reminder", readAt: null });
+    expect(await preview()).toBe(initial + 1);
+    expect(await feed({ delivery: true })).toHaveLength(0);
+    const read = `${inbox}/${encodeURIComponent(alert.id)}/read`;
+    expect((await other.post(read)).status()).toBe(404);
+    await expect(await user.post(read)).toBeOK();
+    expect(await feed({ unread: true })).toHaveLength(0);
+    expect(await preview()).toBe(initial);
+    await db.query(
+      `INSERT INTO "CampusBrief"("revisionId",version,intent,summary,tags,highlights,"imageIds") VALUES ($1,1,'change','取消','{}','{}','{}')`,
+      [change],
+    );
+    await db.query(
+      `INSERT INTO "CampusItem"("revisionId",position,occurrence,kind,change,title,evidence,locations,audiences,tags,live)
+      VALUES ($1,0,$2,'deadline','cancelled',$3,'取消','{}','{}','{}',false)`,
+      [change, occurrence, title],
+    );
+    expect(await feed()).toHaveLength(0);
+    await db.query('UPDATE "CampusItem" SET live=true WHERE "revisionId"=$1', [
+      change,
+    ]);
+    expect(await feed()).toMatchObject([
+      { kind: "watch_change", href: `/news/${change}`, readAt: null },
+    ]);
+    await expect(await user.post(read)).not.toBeOK();
+    const removed = await user.get(ics, { headers: { "If-None-Match": tag } });
+    expect(removed.status()).toBe(200);
+    expect(await removed.text()).not.toContain(occurrence);
+    await page.goto("/workspace/notifications");
+    await expect(main.getByText(title, { exact: true })).toBeVisible();
+    await db.query(
+      'UPDATE "Publication" SET "deletedAt"=now() WHERE "sourceId"=$1',
+      [source],
+    );
+    expect(await feed()).toHaveLength(0);
+    await page.goto(dashboard);
+    await expect(main.getByText(title)).toHaveCount(0);
+    await main.getByRole("button", { name: "取消关注" }).first().click();
+    await expect(main.getByText("来源已撤回或暂不可见")).toHaveCount(0);
+  } finally {
+    await db.query('DELETE FROM "UserCampusWatch" WHERE occurrence=$1', [
+      occurrence,
+    ]);
+    await db.query('DELETE FROM "UserNoticeKeyword" WHERE keyword=$1', [word]);
+    await db.query('DELETE FROM "Publication" WHERE "sourceId"=$1', [source]);
+    await db.query('DELETE FROM "PublicationSource" WHERE id=$1', [source]);
+    await db.end();
+  }
+});

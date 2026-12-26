@@ -1,5 +1,6 @@
 import { noticeTopics } from "@/features/publications/lib/notice-topics";
 import { publicPublicationSqlPredicates } from "@/features/publications/server/publication-public-read-service";
+import { approvedTagSql } from "@/features/publications/server/publication-public-visibility";
 import { lockYoungSubscriptionUser } from "@/features/young/server/young-subscription-service";
 import { Prisma } from "@/generated/prisma/client";
 import {
@@ -7,6 +8,7 @@ import {
   noticeKeywordInput,
 } from "@/lib/api/schemas/notice-keywords";
 import { withUserDbContext } from "@/lib/db/prisma";
+import { visibleWatchNotices } from "./campus-watches";
 import { ReminderError } from "./reminder-settings";
 
 export function listNoticeKeywords(userId: string) {
@@ -63,11 +65,18 @@ export function visibleKeywordNotices(userId: string, now: Date) {
         k.keyword
       FROM "Publication" p
       JOIN "PublicationRevision" cr ON cr.id=p."currentRevisionId"
-      JOIN "PublicationAnalysis" a ON a."revisionId"=cr.id
+      LEFT JOIN "PublicationAnalysis" a ON a."revisionId"=cr.id
       JOIN "PublicationSource" s ON s.id=p."sourceId"
       JOIN terms k ON p."createdAt">k."createdAt" AND p."publishedAt">=k.since
-        AND CASE WHEN k.topic THEN k.keyword=ANY(a.topics)
-          ELSE strpos(a."keywordText",k.keyword)>0 END
+        AND (CASE WHEN k.topic THEN k.keyword=ANY(a.topics)
+          ELSE strpos(a."keywordText",k.keyword)>0 END OR EXISTS (
+          SELECT 1 FROM "CampusBrief" b JOIN "PublicationAgentJob" j USING ("revisionId",version)
+          WHERE b."revisionId"=cr.id AND j.live AND b."approvedAt"<=${now}
+            AND (${approvedTagSql(Prisma.sql`b.tags`, Prisma.sql`k.keyword`)} OR EXISTS (
+              SELECT 1 FROM "CampusItem" ci WHERE ci."revisionId"=cr.id AND ci.live
+              AND ${approvedTagSql(Prisma.sql`ci.tags`, Prisma.sql`k.keyword`)}
+            ))
+        ))
       WHERE EXISTS (SELECT 1 FROM terms)
         AND ${publication} AND ${revision}
         AND p."createdAt"<=${now} AND p."publishedAt"<=${now}
@@ -107,15 +116,19 @@ export function keywordFeedSql(userId: string, now: Date, unread: boolean) {
   `;
 }
 
-export async function readKeywordNotice(
+export async function readSubscriptionNotice(
   tx: Prisma.TransactionClient,
   userId: string,
   id: string,
   now: Date,
 ) {
+  const watch = id.startsWith("watch:");
+  const notices = watch
+    ? visibleWatchNotices(userId, now)
+    : visibleKeywordNotices(userId, now);
   const [result] = await tx.$queryRaw<{ success: boolean }[]>`
     WITH visible AS MATERIALIZED (
-      SELECT key, "readAt" FROM (${visibleKeywordNotices(userId, now)}) n WHERE key=${id.slice("notice:".length)}
+      SELECT key, "readAt" FROM (${notices}) n WHERE key=${id.slice(id.indexOf(":") + 1)}
     ), expired AS (
       DELETE FROM "UserNoticeRead" WHERE "userId"=${userId}
         AND "readAt"<=${now}::timestamp-interval '30 days'
