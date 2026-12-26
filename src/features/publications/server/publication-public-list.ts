@@ -106,6 +106,7 @@ export async function listPublicationPreviews(
     | {
         id: string;
         groupSize: bigint;
+        revisionId: string;
         publicationType: "news" | "notice";
         topics: string[];
         source: PublicPublicationSource;
@@ -132,6 +133,7 @@ export async function listPublicationPreviews(
         topics: row.topics,
         source: row.source,
         revision: {
+          id: row.revisionId,
           title,
           summary: publicationListSummary(row.source.id, title, row.summary),
           publishedAt: row.publishedAt,

@@ -1,3 +1,5 @@
+import { periodText } from "@/features/agent/lib/timeline";
+import { readBriefs } from "@/features/agent/server/timeline";
 import { sectionSummary } from "@/features/catalog/lib/catalog-list-display";
 import { CATALOG_SEARCH_MIN_LENGTH } from "@/features/catalog/lib/catalog-list-query";
 import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
@@ -30,7 +32,7 @@ import { sectionDetailHomeworkPath } from "@/features/section-detail/lib/section
 import { todoDetailHref } from "@/features/workspace/lib/workspace-nav";
 import type { AppLocale } from "@/i18n/config";
 import { getMessages } from "@/i18n/messages.server";
-import { withUserDbContext } from "@/lib/db/prisma";
+import { prisma, withUserDbContext } from "@/lib/db/prisma";
 import { logAppEvent } from "@/lib/log/app-logger";
 import type { PublicRuntimeCacheAnalyticsNamespace } from "@/lib/metrics/analytics-engine";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
@@ -148,7 +150,19 @@ async function searchPublicationGroups(
 ): Promise<GlobalSearchResultGroup[]> {
   const rows = await searchPublicationHeadlines(query, limit);
   if (!rows.length) return [];
-  const copy = getMessages(locale).publications;
+  const { publications: copy, campusUpdates: labels } = getMessages(locale);
+  const briefs = await readBriefs(
+    prisma,
+    rows.map((row) => row.id),
+  );
+  function status(id: string) {
+    const items = briefs.get(id)?.items;
+    if (!items?.length) return;
+    if (items.some((item) => item.publicationId !== id)) return labels.updated;
+    if (items.length > 1) return;
+    const [item] = items;
+    return [labels.state[item.state], periodText(item, labels)].join(" · ");
+  }
   const from = publicationListHref({ query, fold: true });
   return [
     {
@@ -158,6 +172,7 @@ async function searchPublicationGroups(
         title: row.title,
         description: [
           copy[row.publicationType],
+          status(row.id),
           row.publishedAt && formatShanghaiDate(row.publishedAt),
           row.source,
         ]

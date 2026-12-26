@@ -46,3 +46,13 @@ requirements:
     then:
     - Reject missing or malformed credentials and mixed intents before running inference.
     - Enforce channel limits, report unavailable evidence and avoid any public cache.
+- id: agent.discovery
+  category: behavior
+  rule: Readers and assistant tools resolve an occurrence against its latest visible statement.
+  acceptance:
+    given: A published activity, deadline or interruption has changed.
+    when: Someone opens the original article, searches or browses the campus timeline.
+    then:
+    - Link to the current source, retain day precision and surface cancellation or restoration.
+    - Exclude ended, cancelled, resolved and undated items from upcoming results. Keep history accessible.
+    - Use the same search terms in reviewed news, campus discovery and the related-item tool.

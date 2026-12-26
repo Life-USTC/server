@@ -165,7 +165,7 @@ export function publicationPageQuery(
     view === "summary"
       ? publicationSummary
       : Prisma.sql`
-    p.id, p."publicationType", coalesce(a.topics, '{}'::text[]) AS topics,
+    p.id, cr.id AS "revisionId", p."publicationType", coalesce(a.topics, '{}'::text[]) AS topics,
     ${publicationSource} AS source, cr.title, cr.summary, cr."publishedAt", cr."updatedAtSource"`;
   return Prisma.sql`
     ${page}
