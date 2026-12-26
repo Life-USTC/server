@@ -3,7 +3,7 @@ import { TODO_LIST_DEFAULT_LIMIT } from "@/features/todos/lib/todo-list-limits";
 import { DEFAULT_TODO_PRIORITY } from "@/features/todos/lib/todo-priority";
 import type { Prisma, TodoPriority } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
-import { normalizeRlsUserId } from "@/lib/db/rls-context";
+import { afterUserDbCommit, normalizeRlsUserId } from "@/lib/db/rls-context";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 
 import { readTodoPage } from "./todo-summary-read-model";
@@ -67,8 +67,8 @@ function buildTodoMutationData(input: TodoMutationDataInput) {
 
 export async function createTodo(input: TodoCreateInput) {
   const userId = normalizeRlsUserId(input.userId);
-  const todo = await withUserDbContext(userId, (tx) =>
-    tx.todo.create({
+  return withUserDbContext(userId, async (tx) => {
+    const todo = await tx.todo.create({
       select: { id: true },
       data: {
         userId,
@@ -77,10 +77,10 @@ export async function createTodo(input: TodoCreateInput) {
         priority: input.priority ?? DEFAULT_TODO_PRIORITY,
         ...(input.dueAt !== undefined && { dueAt: input.dueAt }),
       },
-    }),
-  );
-  scheduleInvalidateUserCalendarExportCache(userId);
-  return todo;
+    });
+    afterUserDbCommit(() => scheduleInvalidateUserCalendarExportCache(userId));
+    return todo;
+  });
 }
 
 export function getOwnedTodo(id: string, userId: string) {

@@ -50,9 +50,13 @@ export async function runAgent(options: {
   signal: AbortSignal;
   meter?: AgentMeter;
   posters?: Poster[];
+  toolLimit?: 3 | 6;
+  history?: { role: "user" | "assistant"; content: string }[];
+  guard?: () => Promise<void>;
   transport?: typeof fetch;
 }) {
   const { tools, signal } = options;
+  const toolLimit = options.toolLimit ?? 3;
   const posters = options.posters ?? [];
   const bytes = posters.reduce((n, p) => n + p.url.length, 0);
   if (bytes > 7 * 1024 * 1024 || posters.length > 8) throw Error("image limit");
@@ -67,30 +71,43 @@ export async function runAgent(options: {
     : options.input;
   const messages: unknown[] = [
     { role: "system", content: options.system },
+    ...(options.history ?? []),
     { role: "user", content },
   ];
   const { model, trace, usage } = options.meter ?? createMeter();
   for (let round = 0; round < 4; round++) {
     signal.throwIfAborted();
+    const final = trace.length >= toolLimit || round === 3;
     const body = JSON.stringify({
       model,
-      messages,
+      messages: final
+        ? [
+            ...messages,
+            {
+              role: "user",
+              content:
+                "检索已结束。仅根据已获取的证据按指定 schema 输出最终 JSON。不要再调用工具。",
+            },
+          ]
+        : messages,
+      response_format: final ? { type: "json_object" } : undefined,
       temperature: 0,
       max_tokens: 3200,
       thinking: { type: "disabled" },
-      tools:
-        trace.length >= 3
-          ? undefined
-          : Array.from(tools, ([name, t]) => ({
-              type: "function",
-              function: {
-                name,
-                description: t.description,
-                parameters: z.toJSONSchema(t.parameters),
-              },
-            })),
+      tools: final
+        ? undefined
+        : Array.from(tools, ([name, t]) => ({
+            type: "function",
+            function: {
+              name,
+              description: t.description,
+              parameters: z.toJSONSchema(t.parameters),
+            },
+          })),
     });
     if (body.length - bytes > 48000) throw Error("context limit");
+    await options.guard?.();
+    signal.throwIfAborted();
     const res = await (options.transport ?? fetch)(
       "https://api.deepseek.com/chat/completions",
       {
@@ -123,7 +140,9 @@ export async function runAgent(options: {
     if (
       !calls.length ||
       finish_reason !== "tool_calls" ||
-      calls.length + trace.length > 3
+      round === 3 ||
+      calls.length > toolLimit ||
+      (toolLimit === 3 && calls.length + trace.length > toolLimit)
     )
       throw Error("invalid tool budget");
     messages.push({ role: "assistant", ...message });
@@ -131,6 +150,16 @@ export async function runAgent(options: {
       signal.throwIfAborted();
       const t = tools.get(c.function.name);
       if (!t) throw Error("unavailable tool");
+      // A Web query can ask for several parallel reads. Return a receipt for
+      // excess requests without executing them so the model can still answer.
+      if (trace.length >= toolLimit) {
+        messages.push({
+          role: "tool",
+          tool_call_id: c.id,
+          content: '{"error":"tool_limit"}',
+        });
+        continue;
+      }
       trace.push(c.function.name);
       const content = JSON.stringify(
         await t.execute(JSON.parse(c.function.arguments)),

@@ -83,6 +83,7 @@ GRANT SELECT ON TABLE
   "NotificationPreference",
   "WeatherReminder",
   "UserCampusWatch",
+  "UserAssistant",
   "UserNoticeKeyword",
   "UserNoticeRead",
   "WorkspaceReminder",
@@ -128,6 +129,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
 TO life_ustc_runtime;
 GRANT SELECT ON TABLE "OAuthGrantUsageDaily" TO life_ustc_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "UserCampusWatch" TO life_ustc_runtime;
+ALTER POLICY "UserAssistant_owner_isolation" ON public."UserAssistant" TO life_ustc_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "UserAssistant" TO life_ustc_runtime;
 GRANT SELECT, INSERT, DELETE ON TABLE "SavedItem", "UserNoticeKeyword", "UserNoticeRead" TO life_ustc_runtime;
 GRANT SELECT, INSERT, DELETE ON TABLE "CommentReaction"
 TO life_ustc_runtime;

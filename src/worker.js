@@ -849,6 +849,11 @@ export default {
               "Audit retention did not finish within its batch limit",
             );
           }
+          // The maintenance role can delete expired conversations and can
+          // only select the expiry column. It cannot read questions or replies.
+          await maintenancePrisma.$executeRaw`
+            DELETE FROM "UserAssistant" WHERE "expiresAt"<=(statement_timestamp() AT TIME ZONE 'UTC')
+          `;
           const youngObservations =
             await maintainYoungObservationRetention(maintenancePrisma);
           return {

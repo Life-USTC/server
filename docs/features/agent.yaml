@@ -12,7 +12,7 @@ policy_refs:
 - ui
 access:
   anon: May only read published material.
-  user: A signed-in reader has no additional publication review authority.
+  user: A signed-in reader can consent to a personal assistant thread. Publication review still requires administrator access.
   admin: May review, queue, publish and withdraw material with a recent active session.
   agent: A trusted channel may ask about public data. The model cannot approve a publication or fetch arbitrary URLs.
 requirements:
@@ -56,3 +56,15 @@ requirements:
     - Link to the current source, retain day precision and surface cancellation or restoration.
     - Exclude ended, cancelled, resolved and undated items from upcoming results. Keep history accessible.
     - Use the same search terms in reviewed news, campus discovery and the related-item tool.
+- id: agent.web
+  category: behavior
+  rule: Keep private conversation state owner-only. A model response cannot execute a change.
+  acceptance:
+    given: A signed-in reader opens the assistant from search.
+    when: They consent, ask questions or confirm an action.
+    then:
+    - Keep a search draft local until submission. Require separate workspace opt-in for calendar and open to-do reads.
+    - Check current authorization before sending data. Revalidate previous article citations and resolve changes against reviewed items.
+    - Show a preview of a proposed to-do or keyword subscription. Bind confirmation to the current user, thread and version and consume it at most once within ten minutes.
+    - Keep ten exchanges, send at most four earlier exchanges as context and expire a thread after seven days of inactivity. Erasure revokes access without deleting saved objects.
+    - Reject stale completions. Allow a retry after a failed or abandoned turn and limit calls per user and across the site.

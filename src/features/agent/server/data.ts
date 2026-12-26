@@ -10,9 +10,11 @@ import { prisma } from "@/lib/db/prisma";
 import type { CampusData } from "./campus";
 import { readPosters } from "./posters";
 import { relatedItems } from "./reviewed-search";
+import { readBriefs } from "./timeline";
 
 export const campusData: CampusData = {
   posters: readPosters,
+  briefs: (ids) => readBriefs(prisma, ids),
   related: (query) => relatedItems(prisma, query),
   async article(id) {
     const row = await getPublicPublicationById(id);
@@ -38,7 +40,7 @@ export const campusData: CampusData = {
       id,
       title: r.title,
       publishedAt: r.publishedAt,
-      summary: r.summary?.slice(0, 350),
+      summary: r.summary?.slice(0, 230),
     }));
   },
   async events({ date, time, keyword }) {
