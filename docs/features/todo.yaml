@@ -416,7 +416,7 @@ requirements:
     kind: authorization
     surface: rest
     operation: PATCH /api/workspace/todos/[id]
-    cases:
+    cases: &todo_owner_cases
     - id: anonymous
       authenticated: false
       suspended: false
@@ -449,7 +449,7 @@ requirements:
       outcome: not_found
     denied_effects:
     - todo
-  acceptance:
+  acceptance: &todo_owner_acceptance
     given: Fresh todos belong to signed-in ordinary and administrator users.
     when: Anonymous, owner and other-user contexts invoke the ordinary REST endpoint.
     then:
@@ -462,44 +462,10 @@ requirements:
     kind: authorization
     surface: rest
     operation: DELETE /api/workspace/todos/[id]
-    cases:
-    - id: anonymous
-      authenticated: false
-      suspended: false
-      role: user
-      relationship: other
-      outcome: unauthenticated
-    - id: user-owner
-      authenticated: true
-      suspended: false
-      role: user
-      relationship: owner
-      outcome: allowed
-    - id: user-other
-      authenticated: true
-      suspended: false
-      role: user
-      relationship: other
-      outcome: not_found
-    - id: admin-owner
-      authenticated: true
-      suspended: false
-      role: admin
-      relationship: owner
-      outcome: allowed
-    - id: admin-other
-      authenticated: true
-      suspended: false
-      role: admin
-      relationship: other
-      outcome: not_found
+    cases: *todo_owner_cases
     denied_effects:
     - todo
-  acceptance:
-    given: Fresh todos belong to signed-in ordinary and administrator users.
-    when: Anonymous, owner and other-user contexts invoke the ordinary REST endpoint.
-    then:
-    - Observed HTTP outcomes match each case and denied writes leave the database row unchanged.
+  acceptance: *todo_owner_acceptance
 - id: todo.web-detail-actions
   category: presentation
   applies_to:
