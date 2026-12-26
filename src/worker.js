@@ -794,6 +794,15 @@ export default {
             );
             return indexEventDestinations(prisma);
           }),
+          run(scheduledTasks.publicationAgent, async () => {
+            const key = env.DEEPSEEK_API_KEY?.trim();
+            if (!key) return;
+            const { runPublicationJobs } = await import(
+              "./features/agent/server/jobs"
+            );
+            const { campusData } = await import("./features/agent/server/data");
+            return runPublicationJobs(prisma, campusData, key);
+          }),
           run(scheduledTasks.publicationAnalysis, async () => {
             const { backfillPublicationAnalysis } = await import(
               "./features/publications/server/publication-backfill"

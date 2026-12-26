@@ -78,7 +78,7 @@ test("answers use actual tool receipts and cumulative usage", async () => {
     { sources: r.sources, usage: r.usage },
     {
       sources: ["/news/n1"],
-      usage: { input: 40, output: 4 },
+      usage: { input: 40, cached: 0, output: 4 },
     },
   );
   await assert.rejects(run(input, answer, ["search_events"]), /unknown source/);
@@ -92,6 +92,11 @@ test("service changes must quote the actual revision and cannot link events", as
   const input = { publicationId: "p" };
   const item = {
     kind: "service_change",
+    tags: [],
+    imageId: null,
+    action: null,
+    related: null,
+    change: "announcement",
     title: "停水",
     start: null,
     end: null,
@@ -100,7 +105,13 @@ test("service changes must quote the actual revision and cannot link events", as
     evidence: "明天停水",
     youngId: null,
   };
-  const analysis = { summary: "通知", tags: [], items: [item] };
+  const analysis = {
+    intent: "change",
+    highlights: [],
+    summary: "通知",
+    tags: [],
+    items: [item],
+  };
   const r = await run(input, analysis);
   assert.ok(r && "revisionId" in r);
   assert.deepEqual(

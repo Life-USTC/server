@@ -6,15 +6,21 @@ import {
   listYoungCalendarEvents,
   listYoungEvents,
 } from "@/features/young/server/young-event-service";
+import { prisma } from "@/lib/db/prisma";
 import type { CampusData } from "./campus";
+import { relatedItems } from "./items";
+import { readPosters } from "./posters";
 
 export const campusData: CampusData = {
+  posters: readPosters,
+  related: (query) => relatedItems(prisma, query),
   async article(id) {
     const row = await getPublicPublicationById(id);
     if (!row) return null;
     const r = row.revision;
     return {
       title: r.title,
+      imageIds: r.images.map((i) => i.id),
       body:
         r.bodyText?.trim() ||
         r.bodyMarkdown?.replace(/!\[[^\]]*\]\([^)]*\)/g, "").trim() ||
