@@ -4,13 +4,19 @@ import {
 } from "@/features/publications/lib/publication-query";
 import { publicSearchTerms } from "@/features/search/lib/public-search";
 import { Prisma } from "@/generated/prisma/client";
+import { SEARCH_TERM_LIMIT } from "@/lib/query-filter-helpers";
 import {
   formatShanghaiDate,
   formatShanghaiTimestamp,
   startOfShanghaiDay,
 } from "@/lib/time/shanghai-format";
 import { itemState } from "../lib/timeline";
-import { currentItemsSql, type PublicItem } from "./items";
+import { datedQuestion, itemDate } from "./dated-question";
+import {
+  currentItemsSql,
+  type PublicItem,
+  visibleStatementsSql,
+} from "./items";
 
 // Reuse the same query interpretation for news, global search, the agent
 // and the campus timeline. No topic-specific inference is done here.
@@ -47,9 +53,32 @@ function requireTerms(doc: Prisma.Sql, groups: string[][]) {
 }
 
 const itemDocument = Prisma.sql`lower(concat_ws(' ',i.title,array_to_string(i.tags,' '),array_to_string(i.locations,' '),array_to_string(i.audiences,' '),i.source,i.action))`;
-export function itemSearch(query: string) {
+// Bind time, audience, place and subject to the same item. A summary can
+// describe several independent sessions or quote a replaced date.
+function datedMatch(query: string, includePrior = true) {
+  const dated = datedQuestion(query);
+  if (!dated) return;
+  const groups = reviewedTerms(dated.topic);
+  if (!groups.length || groups.length > SEARCH_TERM_LIMIT) return;
+  const match = Prisma.sql`(${requireTerms(itemDocument, groups)} AND ${itemDate(dated)})`;
+  // A cancellation may omit the original schedule. Match a still-visible
+  // earlier statement, then return the latest status of that occurrence.
+  // Upcoming filters must only use the currently scheduled time.
+  return includePrior
+    ? Prisma.sql`i.occurrence IN (
+    SELECT i.occurrence FROM (${visibleStatementsSql()}) i WHERE ${match}
+  )`
+    : match;
+}
+
+export function itemSearch(query: string, includePrior = true) {
   const groups = reviewedTerms(query);
-  return requireTerms(itemDocument, groups.length ? groups : [[query]]);
+  const literal = requireTerms(
+    itemDocument,
+    groups.length ? groups : [[query]],
+  );
+  const dated = datedMatch(query, includePrior);
+  return dated ? Prisma.sql`((${literal}) OR ${dated})` : literal;
 }
 export function openItemSql(now: Date) {
   return Prisma.sql`i.change NOT IN ('cancelled','resolved') AND
@@ -71,6 +100,13 @@ export function reviewedSignals(query: string, now: Date) {
         : Prisma.sql`true`;
   const document = Prisma.sql`lower(concat_ws(' ',b.summary,array_to_string(b.tags,' '),i.title,
       array_to_string(i.tags,' '),array_to_string(i.locations,' '),array_to_string(i.audiences,' '),i.action))`;
+  const superseded = Prisma.sql`(i.occurrence IN (SELECT occurrence FROM repeated)
+    AND (i."revisionId",i.position) NOT IN (SELECT "revisionId",position FROM latest))`;
+  const literal = requireTerms(document, terms);
+  const dated = datedMatch(query);
+  const matches = dated
+    ? Prisma.sql`((${literal}) OR (${dated} AND NOT ${superseded}))`
+    : literal;
   // Most occurrences have exactly one statement. Only ambiguous ones need
   // the full visibility join and latest-statement sort. Do not partition the
   // candidate set first, as that could accidentally hide a later cancellation.
@@ -80,15 +116,14 @@ export function reviewedSignals(query: string, now: Date) {
     ), latest AS (${currentItemsSql(Prisma.sql`ci.occurrence IN (SELECT occurrence FROM repeated)`)})
     SELECT b."revisionId",true AS hit,max(
       CASE WHEN i.occurrence IS NULL THEN 0
-           WHEN i.occurrence IN (SELECT occurrence FROM repeated)
-             AND (i."revisionId",i.position) NOT IN (SELECT "revisionId",position FROM latest) THEN -1
+           WHEN ${superseded} THEN -1
            WHEN i.change IN ('cancelled','resolved') THEN 0
            WHEN ${openItemSql(now)} THEN 1
            WHEN i."startsAt" IS NULL AND i."endsAt" IS NULL THEN 0
            ELSE -1 END
     ) AS availability
     FROM "CampusBrief" b LEFT JOIN "CampusItem" i ON i."revisionId"=b."revisionId"
-    WHERE ${intent} AND ${requireTerms(document, terms)}
+    WHERE ${intent} AND ${matches}
     GROUP BY b."revisionId"`;
 }
 

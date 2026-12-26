@@ -137,7 +137,7 @@ export async function timeline(
   const rows = await db.$queryRaw<PublicItem[]>`
  SELECT * FROM (${currentItemsSql()}) AS i
  WHERE ${scope} ${kind === "all" ? Prisma.empty : Prisma.sql`AND kind=${kind}`}
- ${query ? Prisma.sql`AND ${itemSearch(query)}` : Prisma.empty}
+ ${query ? Prisma.sql`AND ${itemSearch(query, view !== "upcoming")}` : Prisma.empty}
  ORDER BY ${view === "upcoming" ? Prisma.sql`CASE WHEN "startsAt"<=${now} OR "startsAt" IS NULL THEN COALESCE("endsAt","startsAt") ELSE "startsAt" END ASC NULLS LAST,` : Prisma.empty}
  COALESCE("publishedAt","announcedAt") DESC,occurrence
  LIMIT ${limit + 1} OFFSET ${(page - 1) * limit}`;

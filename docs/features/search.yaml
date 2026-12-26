@@ -151,6 +151,7 @@ requirements:
     - A recognized article question can open the list even with no matches. Shuttle schedule
       questions such as 高新校区的校车时刻表在哪里看 also link to the timetable. Asking about
       tomorrow's departures offers that link without dropping 明天 from the article search.
+    - Mark older headlines when a reviewed item has a later notice. Show the current status only when one item determines it.
     - The next uncached read reflects the revision. Both scopes use the same public rows. Anonymous
       and workspace responses retain their respective cache and viewer boundaries.
 - id: search.exact-section-code

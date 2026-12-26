@@ -103,13 +103,73 @@ test("reviewed time, location and corrections reach the reader and both search s
     await expect(main.getByRole("article")).toHaveCount(0);
     await main.getByRole("link", { name: "变更记录", exact: true }).click();
     await expect(main.getByRole("link", { name: "取消招募" })).toBeVisible();
-    await db.query('UPDATE "Publication" SET "deletedAt"=now() WHERE id=$1', [
-      correction,
+    const corrected = await request.get("/api/search", {
+      params: { q: keyword, locale: "zh-cn" },
+    });
+    const hits = (await corrected.json()).groups[0].items;
+    expect(hits).toContainEqual(
+      expect.objectContaining({
+        id: `publication:${open}`,
+        description: expect.stringContaining("已有后续通知 · 已取消"),
+      }),
+    );
+
+    // Only the original notice mentions the time. The later cancellation has
+    // no date and belongs to just one of the sessions in the original.
+    await db.query(
+      `UPDATE "CampusItem" SET title='光谱成像引导员招募',"startsAt"='2027-01-09 06:00',"endsAt"='2027-01-09 09:00'
+       WHERE "revisionId"=$1`,
+      [open],
+    );
+    await db.query(
+      `INSERT INTO "CampusItem"("revisionId",position,occurrence,kind,change,title,evidence,"startsAt","endsAt","endDay",locations,audiences,tags)
+       VALUES ($1,1,$1||'-talk','activity','announcement','光谱成像讲座','讲座', '2027-01-09 02:00','2027-01-09 03:00',false,ARRAY['东校区图书馆'],'{}','{}'),
+              ($1,2,$1||'-apply','deadline','announcement','实验室开放申请','申请',null,'2027-01-12 16:00',true,ARRAY['东校区'],'{}','{}')`,
+      [open],
+    );
+    const query = "西区图书馆1月9日下午还有光谱成像引导员招募吗？";
+    for (const [phrase, matches] of [
+      [query, [correction]],
+      ["西区 光谱成像 2027-01-09 16:59", [correction]],
+      ["西区 光谱成像 2027-01-09 17:00", []],
+      ["西区 光谱成像 2028-01-09", []],
+      ["东区1月9日上午光谱成像讲座", [open]],
+      ["东区1月9日下午光谱成像讲座", []],
+      ["西区1月9日上午光谱成像讲座", []],
+      ["实验室开放申请 1月12日", [open]],
+      ["实验室开放申请 1月12日下午", []],
+      ["实验室开放申请 1月13日", []],
+    ] as const) {
+      const res = await request.get("/api/publications", {
+        params: { query: phrase, fold: 1 },
+      });
+      await expect(res).toBeOK();
+      expect(
+        (await res.json()).data.map((row: { id: string }) => row.id),
+        phrase,
+      ).toEqual(matches);
+    }
+    const selected = await request.get("/api/search", {
+      params: { q: query, locale: "en-us" },
+    });
+    expect((await selected.json()).groups[0].items).toEqual([
+      expect.objectContaining({
+        id: `publication:${correction}`,
+        description: expect.stringContaining("Cancelled"),
+      }),
     ]);
+    const history = `/news/campus?${new URLSearchParams({ query, view: "changes" })}`;
+    await page.goto(history);
+    await expect(main.getByRole("link", { name: "取消招募" })).toBeVisible();
     await db.query(
       'UPDATE "PublicationRevision" SET "isTombstone"=true WHERE id=$1',
       [open],
     );
+    await page.reload();
+    await expect(main.getByRole("article")).toHaveCount(0);
+    await db.query('UPDATE "Publication" SET "deletedAt"=now() WHERE id=$1', [
+      correction,
+    ]);
     await page.goto(`${path}&view=all`);
     await expect(main.getByRole("article")).toHaveCount(1);
     await expect(main.getByText("已结束", { exact: true })).toBeVisible();
