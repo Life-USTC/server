@@ -158,7 +158,10 @@ GRANT SELECT, INSERT, UPDATE ON TABLE "WeatherObservation"
 TO life_ustc_runtime;
 
 GRANT SELECT, INSERT, UPDATE ON TABLE "UserSuspension" TO life_ustc_runtime;
+GRANT DELETE ON "AgentRun", "AgentBudget", "CampusItem", "CampusBrief" TO life_ustc_runtime;
 GRANT SELECT, INSERT, UPDATE ON TABLE
+  "AgentRun", "AgentBudget", "PublicationAgentControl",
+  "PublicationAgentJob", "CampusBrief", "CampusItem",
   "PublicationSource",
   "Publication",
   "PublicationAnalysis",
@@ -178,6 +181,8 @@ DECLARE
   table_name text;
 BEGIN
   FOREACH table_name IN ARRAY ARRAY[
+    'AgentRun', 'AgentBudget', 'PublicationAgentControl',
+    'PublicationAgentJob', 'CampusBrief', 'CampusItem',
     'PublicationSource',
     'Publication',
     'PublicationAnalysis',

@@ -48,6 +48,7 @@ enum AuditAction {
   admin_user_suspend
   admin_user_unsuspend
   admin_comment_moderate
+  admin_campus_review
   admin_comment_identity_reveal
   admin_description_moderate
   section_retire
@@ -1243,6 +1244,8 @@ model PublicationRevision {
 
   publication Publication             @relation("PublicationRevisionHistory", fields: [publicationId], references: [id], onDelete: Cascade)
   currentFor  Publication?            @relation("PublicationCurrentRevision")
+  agentJobs   PublicationAgentJob[]
+  brief       CampusBrief?
   analysis    PublicationAnalysis?
   objectLinks PublicationObjectLink[]
   imageSourceRefs PublicationRevisionImageSource[]
@@ -2511,4 +2514,108 @@ model WorkspaceReminderOccurrence {
   @@unique([reminderId, createdAt])
   @@index([userId, createdAt])
   @@index([createdAt])
+}
+
+/// Telemetry never contains user input, transcripts, provider output or tool arguments.
+model AgentRun {
+  id            String   @id
+  purpose       String
+  model         String
+  version       Int
+  status        String
+  tools         String[]
+  inputTokens   Int      @default(0)
+  cachedTokens  Int      @default(0)
+  outputTokens  Int      @default(0)
+  elapsedMs     Int?
+  startedAt     DateTime @default(now())
+  finishedAt    DateTime?
+
+  @@index([startedAt])
+  @@index([purpose, startedAt])
+}
+
+/// An atomic, pre-inference daily reservation, including failed attempts.
+model AgentBudget {
+  bucket String
+  day    DateTime @db.Date
+  runs   Int
+
+  @@id([bucket, day])
+  @@index([day])
+}
+
+model PublicationAgentControl {
+  key          String   @id
+  enabledAt    DateTime?
+  archiveDays  Int      @default(30)
+  dailyLimit   Int      @default(200)
+  scanBefore   String?
+  scanFinished DateTime?
+  updatedAt    DateTime @updatedAt
+}
+
+/// A claim is fenced by runId. nextAt is the retry time or the running lease expiry.
+model PublicationAgentJob {
+  revisionId String
+  version    Int
+  revision   PublicationRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  status     String
+  live       Boolean  @default(false)
+  attempts   Int      @default(0)
+  runId      String?
+  nextAt     DateTime @default(now())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  problem    String?
+  proposal   Json?
+
+  @@id([revisionId, version])
+  @@index([version, status, nextAt])
+  @@index([status, updatedAt(sort: Desc)])
+}
+
+/// Only accepted facts are projected here. Re-running a model cannot publish changes.
+model CampusBrief {
+  revisionId String @id
+  revision   PublicationRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  version    Int
+  approvedAt DateTime @default(now())
+  intent     String
+  summary    String
+  tags       String[]
+  highlights String[]
+  imageIds   String[]
+  items      CampusItem[]
+}
+
+/// Each version is a statement from one source. Current public statements sharing
+/// the same occurrence form one timeline and can link to a real Young event.
+model CampusItem {
+  revisionId String
+  position   Int
+  brief      CampusBrief @relation(fields: [revisionId], references: [revisionId], onDelete: Cascade)
+  occurrence String
+  kind       String
+  change     String
+  title      String
+  evidence   String
+  imageId    String?
+  youngId    String?
+  startsAt   DateTime?
+  endsAt     DateTime?
+  startDay   Boolean @default(false)
+  endDay     Boolean @default(false)
+  locations  String[]
+  audiences  String[]
+  tags       String[]
+  action     String?
+  live       Boolean @default(false)
+
+  @@id([revisionId, position])
+  @@index([occurrence])
+  @@index([startsAt])
+  @@index([endsAt])
+  @@index([youngId])
+  @@index([tags], type: Gin)
 }

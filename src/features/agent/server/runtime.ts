@@ -1,5 +1,8 @@
 import * as z from "zod";
 
+import { type AgentMeter, createMeter } from "./meter";
+import type { Poster } from "./posters";
+
 const call = z.object({
   id: z.string().min(1),
   type: z.literal("function"),
@@ -19,6 +22,7 @@ const response = z.object({
     .min(1),
   usage: z.object({
     prompt_tokens: z.int().nonnegative(),
+    prompt_cache_hit_tokens: z.int().nonnegative().optional(),
     completion_tokens: z.int().nonnegative(),
   }),
 });
@@ -44,23 +48,35 @@ export async function runAgent(options: {
   tools: Map<string, Tool>;
   key: string;
   signal: AbortSignal;
+  meter?: AgentMeter;
+  posters?: Poster[];
   transport?: typeof fetch;
 }) {
   const { tools, signal } = options;
+  const posters = options.posters ?? [];
+  const bytes = posters.reduce((n, p) => n + p.url.length, 0);
+  if (bytes > 7 * 1024 * 1024 || posters.length > 8) throw Error("image limit");
+  const content = posters.length
+    ? [
+        { type: "text", text: options.input },
+        ...posters.flatMap((p) => [
+          { type: "text", text: `海报 imageId ${p.id}` },
+          { type: "image_url", image_url: { url: p.url } },
+        ]),
+      ]
+    : options.input;
   const messages: unknown[] = [
     { role: "system", content: options.system },
-    { role: "user", content: options.input },
+    { role: "user", content },
   ];
-  const trace: string[] = [];
-  const usage = { input: 0, output: 0 };
-  const model = "deepseek-flash";
+  const { model, trace, usage } = options.meter ?? createMeter();
   for (let round = 0; round < 4; round++) {
     signal.throwIfAborted();
     const body = JSON.stringify({
       model,
       messages,
       temperature: 0,
-      max_tokens: 1600,
+      max_tokens: 3200,
       thinking: { type: "disabled" },
       tools:
         trace.length >= 3
@@ -74,12 +90,13 @@ export async function runAgent(options: {
               },
             })),
     });
-    if (body.length > 48000) throw Error("context limit");
+    if (body.length - bytes > 48000) throw Error("context limit");
     const res = await (options.transport ?? fetch)(
       "https://api.deepseek.com/chat/completions",
       {
         method: "POST",
-        redirect: "error",
+        // Workers supports manual mode. A redirect fails the status check below.
+        redirect: "manual",
         signal,
         headers: {
           "Content-Type": "application/json",
@@ -90,6 +107,7 @@ export async function runAgent(options: {
     );
     if (!res.ok) throw Error("provider failure");
     const result = response.parse(await res.json());
+    usage.cached += result.usage.prompt_cache_hit_tokens ?? 0;
     usage.input += result.usage.prompt_tokens;
     usage.output += result.usage.completion_tokens;
     const { message, finish_reason } = result.choices[0];

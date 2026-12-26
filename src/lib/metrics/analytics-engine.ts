@@ -731,6 +731,7 @@ const AUDIT_ACTIONS = new Set([
   "account_sign_in",
   "account_sign_out",
   "account_unlink",
+  "admin_campus_review",
   "admin_comment_moderate",
   "admin_description_moderate",
   "admin_oauth_client_create",

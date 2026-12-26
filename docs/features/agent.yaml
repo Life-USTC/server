@@ -1,0 +1,48 @@
+kind: feature
+id: agent
+name: Campus assistant and publication review
+areas:
+- platform
+- catalog
+policy_refs:
+- interface-hierarchy
+- permission-ui
+- rendering-and-cache
+- audit
+- ui
+access:
+  anon: May only read published material.
+  user: A signed-in reader has no additional publication review authority.
+  admin: May review, queue, publish and withdraw material with a recent active session.
+  agent: A trusted channel may ask about public data. The model cannot approve a publication or fetch arbitrary URLs.
+requirements:
+- id: agent.source
+  category: behavior
+  rule: Keep the immutable source revision, model proposal and reviewed projection distinct. A public projection requires approval and a still-current public revision.
+  acceptance:
+    given: An article contains announcements, a recap or only a poster.
+    when: A configured administrator enables processing or requests a retry.
+    then:
+    - Analyze bounded current text or registered images. Mark unavailable sources for attention without fabricating facts from the title.
+    - Require literal text evidence or a reference to an actual processed image. Require tool results for any linked event or earlier item.
+    - Preserve activity, deadline and service impact as distinct items with Shanghai date precision. A recap alone creates no upcoming event.
+    - Permit a reviewer to correct the projection, exclude an item or revoke approval. Reject stale decisions.
+- id: agent.queue
+  category: behavior
+  rule: The existing Worker may run independently leased jobs only after explicit activation. A historical scan never initiates reminders for old posts.
+  acceptance:
+    given: Two invocations overlap or an invocation fails.
+    when: They discover, claim, retry or finish the same version and revision.
+    then:
+    - Prefer new work over archive work, bound retries, recover expired leases and ignore late completions.
+    - Show progress, usage and failures to the administrator. Count attempts against an atomic daily allowance and retain operational metadata for 30 days.
+    - Do not record prompts, tool arguments, private text or secrets in operational metrics.
+- id: agent.trusted-channel
+  category: behavior
+  rule: The shared-secret internal endpoint is private and cannot grant a user workspace session. Expose only citations returned by its bounded read tools.
+  acceptance:
+    given: A public campus question or a publication ID.
+    when: A trusted channel submits one request.
+    then:
+    - Reject missing or malformed credentials and mixed intents before running inference.
+    - Enforce channel limits, report unavailable evidence and avoid any public cache.

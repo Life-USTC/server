@@ -1,0 +1,219 @@
+import { publicPublicationWhereSql } from "@/features/publications/server/publication-public-visibility";
+import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { BudgetExceeded, expireUsage, measured } from "./accounting";
+import { ANALYSIS_VERSION } from "./analysis";
+import { type CampusData, campus } from "./campus";
+
+export const controlKey = `publication-v${ANALYSIS_VERSION}`;
+const pageSize = 120;
+const maxAttempts = 3;
+const visibility = publicPublicationWhereSql();
+type Job = {
+  revisionId: string;
+  publicationId: string;
+  attempts: number;
+  runId: string;
+  dailyLimit: number;
+};
+const fromSource = Prisma.sql`
+ FROM "Publication" p JOIN "PublicationRevision" cr ON cr.id=p."currentRevisionId"
+ JOIN "PublicationSource" s ON s.id=p."sourceId"`;
+
+export async function discoverJobs(db: PrismaClient, now: Date) {
+  return db.$transaction(async (tx) => {
+    const [control] = await tx.$queryRaw<
+      {
+        enabledAt: Date;
+        archiveDays: number;
+        scanBefore: string | null;
+        scanFinished: Date | null;
+      }[]
+    >`
+   SELECT * FROM "PublicationAgentControl" WHERE key=${controlKey} AND "enabledAt" IS NOT NULL FOR UPDATE`;
+    if (!control) return 0;
+    const queued = await tx.publicationAgentJob.count({
+      where: { version: ANALYSIS_VERSION, status: "queued" },
+    });
+    const scan = async (live: boolean) => {
+      const age = live
+        ? Prisma.sql`cr."createdAt">=${control.enabledAt}`
+        : Prisma.sql`cr."createdAt"<${control.enabledAt} AND COALESCE(p."publishedAt",p."createdAt")>=${new Date(+now - control.archiveDays * 86400000)}`;
+      const boundary =
+        !live && control.scanBefore
+          ? Prisma.sql`AND cr.id<${control.scanBefore}`
+          : Prisma.empty;
+      const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT cr.id ${fromSource}
+    WHERE ${visibility} AND ${age} ${boundary}
+      AND NOT EXISTS(SELECT 1 FROM "PublicationAgentJob" j WHERE j."revisionId"=cr.id AND j.version=${ANALYSIS_VERSION})
+    ORDER BY cr.id DESC LIMIT ${pageSize}`;
+      if (rows.length)
+        await tx.publicationAgentJob.createMany({
+          data: rows.map((row) => ({
+            revisionId: row.id,
+            version: ANALYSIS_VERSION,
+            status: "queued",
+            live,
+          })),
+          skipDuplicates: true,
+        });
+      if (!live)
+        await tx.publicationAgentControl.update({
+          where: { key: controlKey },
+          data:
+            rows.length < pageSize
+              ? { scanBefore: null, scanFinished: now }
+              : { scanBefore: rows.at(-1)?.id, scanFinished: null },
+        });
+      return rows.length;
+    };
+    const fresh = await scan(true);
+    const scanDue =
+      !control.scanFinished || +control.scanFinished < +now - 86400000;
+    return (
+      fresh +
+      (queued < pageSize && control.archiveDays > 0 && scanDue
+        ? await scan(false)
+        : 0)
+    );
+  });
+}
+
+export async function claimJob(db: PrismaClient, now: Date) {
+  const runId = crypto.randomUUID();
+  const [claim] = await db.$queryRaw<Job[]>`
+  WITH candidate AS (
+    SELECT j."revisionId",cr."publicationId",c."dailyLimit"
+    FROM "PublicationAgentJob" j
+    JOIN "PublicationRevision" cr ON cr.id=j."revisionId"
+    JOIN "PublicationAgentControl" c ON c.key=${controlKey} AND c."enabledAt" IS NOT NULL
+    WHERE j.version=${ANALYSIS_VERSION} AND j.status IN ('queued','running') AND j."nextAt"<=${now}
+    ORDER BY j.live DESC,j."nextAt",j."revisionId" DESC LIMIT 1 FOR UPDATE OF j SKIP LOCKED
+  )
+  UPDATE "PublicationAgentJob" j
+  SET status='running',attempts=j.attempts+1,"runId"=${runId},"nextAt"=${new Date(+now + 120000)},"updatedAt"=${now}
+  FROM candidate c WHERE j."revisionId"=c."revisionId" AND j.version=${ANALYSIS_VERSION}
+  RETURNING j."revisionId",c."publicationId",j.attempts,j."runId",c."dailyLimit"`;
+  return claim;
+}
+
+export async function settleJob(
+  db: PrismaClient,
+  claim: Job,
+  patch: Prisma.PublicationAgentJobUpdateManyMutationInput,
+) {
+  const result = await db.publicationAgentJob.updateMany({
+    where: {
+      revisionId: claim.revisionId,
+      version: ANALYSIS_VERSION,
+      status: "running",
+      runId: claim.runId,
+    },
+    data: patch,
+  });
+  return result.count;
+}
+
+export async function processJob(
+  db: PrismaClient,
+  claim: Job,
+  data: CampusData,
+  key: string,
+  transport?: typeof fetch,
+) {
+  const finish = (patch: Prisma.PublicationAgentJobUpdateManyMutationInput) =>
+    settleJob(db, claim, patch);
+  if (claim.attempts > maxAttempts) {
+    await finish({ status: "failed", problem: "expired" });
+    return "failed";
+  }
+  try {
+    const signal = AbortSignal.timeout(45000);
+    const article = await data.article(claim.publicationId);
+    if (article?.revisionId !== claim.revisionId) {
+      await finish({ status: "stale" });
+      return "stale";
+    }
+    if (
+      article.body.length > 16000 ||
+      (!article.body.trim() && !article.imageIds?.length)
+    ) {
+      await finish({ status: "missing", problem: "source" });
+      return "missing";
+    }
+    const result = await measured(
+      db,
+      {
+        id: claim.runId,
+        purpose: "publication",
+        version: ANALYSIS_VERSION,
+        budgets: [{ bucket: "publication", limit: claim.dailyLimit }],
+      },
+      (meter) =>
+        campus(
+          { publicationId: claim.publicationId },
+          { ...data, article: async () => article },
+          key,
+          signal,
+          transport,
+          meter,
+        ),
+    );
+    if (!result || !("status" in result) || result.status !== "candidate") {
+      await finish({ status: "missing", problem: "source" });
+      return "missing";
+    }
+    const [current] = await db.$queryRaw<
+      { id: string }[]
+    >`SELECT cr.id ${fromSource} WHERE ${visibility} AND cr.id=${claim.revisionId}`;
+    if (!current) {
+      await finish({ status: "stale" });
+      return "stale";
+    }
+    const applied = await finish({
+      status: "review",
+      proposal: result.proposal,
+      problem: null,
+    });
+    return applied ? "review" : "stale";
+  } catch (error) {
+    if (error instanceof BudgetExceeded) {
+      await finish({
+        status: "queued",
+        attempts: { decrement: 1 },
+        runId: null,
+      });
+      return "limited";
+    }
+    const status = claim.attempts >= maxAttempts ? "failed" : "queued";
+    await finish({
+      status,
+      nextAt: new Date(Date.now() + 60000 * 2 ** claim.attempts),
+      problem: "analysis",
+    });
+    return status;
+  }
+}
+
+// The database queue is shared by manual, archive and automatic work. Never
+// hold a claim transaction open across inference or the image fetch.
+export async function runPublicationJobs(
+  db: PrismaClient,
+  data: CampusData,
+  key: string,
+) {
+  const started = Date.now();
+  await expireUsage(db);
+  const discovered = await discoverJobs(db, new Date());
+  let processed = 0;
+  let failed = 0;
+  for (let i = 0; i < 24 && Date.now() - started < 120000; i++) {
+    const job = await claimJob(db, new Date());
+    if (!job) break;
+    const outcome = await processJob(db, job, data, key);
+    if (outcome === "limited") break;
+    if (outcome === "failed" || outcome === "queued") failed++;
+    processed++;
+  }
+  return { discovered, processed, failed };
+}
