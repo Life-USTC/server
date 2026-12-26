@@ -77,6 +77,19 @@ requirements:
       in the bell or inbox or be marked read. Deletion removes the rule and its history together.
     - Agents need workspace.reminder read or write access for rules. Personal text in a combined inbox
       additionally requires the respective notification grant. Existing grants alone cannot expose this text.
+- id: notifications.follow-campus
+  category: behavior
+  rule: A signed-in reader may follow up to 100 reviewed occurrences. Reminders are a separate opt-in.
+  acceptance:
+    given: An owner follows a deadline, activity or interruption and another user knows its public ID.
+    when: The source changes, an opted-in reminder comes due or the reader unfollows.
+    then:
+    - Bind changes to the current session and displayed revision. Serialize follows and preserve the first start time.
+    - Show only the latest visible live change approved after following, for 30 days. Remove withdrawn entries and let the owner unfollow an unavailable source.
+    - Remind one hour before a timed start or deadline and at 09:00 Shanghai time on a day-only date.
+      Require approval and opt-in by the lead time. Never infer a missing date or send an expired or cancelled reminder.
+    - Share current visibility and one read key between the feed, badge and receipt.
+      Exclude these rows from delegated, QQ and delivery views. Do not grant new scopes.
 - id: notifications.notice-keywords
   category: behavior
   rule: An owner may subscribe to up to 20 distinct normalized campus topics or literal phrases of
@@ -89,6 +102,8 @@ requirements:
       A literal phrase matches the same text as publication topic history, including literal percent and underscore.
     - Require first platform insertion after the subscription and a publication date on or after its Shanghai day.
       Exclude future, undated, expired, deleted, nonpublic and news records. Archive backfill never sends old notices.
+    - Approved live tags use the same normalization and topic aliases as keyword history.
+      History can include archive labels. Approval of archive labels never creates an alert.
     - Any matching term is sufficient. Group matching copies by normalized title and Shanghai date.
       Surface the source, matched terms and an article link. Preserve one read state when the representative changes.
     - Listings, counts and acknowledgements follow current visibility for 30 days from publication.

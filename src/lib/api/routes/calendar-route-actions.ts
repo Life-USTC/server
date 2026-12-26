@@ -1,4 +1,5 @@
 import {
+  createCalendarEtag,
   getCachedUserCalendarExport,
   requestMatchesEtag,
 } from "@/features/calendar/server/calendar-export-cache";
@@ -8,6 +9,8 @@ import {
   buildSectionCalendarExport,
   buildSectionsCalendarExport,
 } from "@/features/calendar/server/calendar-section-export";
+import { appendCalendarWatches } from "@/features/calendar/server/calendar-watch-export";
+import { watchedCalendar } from "@/features/workspace/server/campus-watches";
 import { handleRouteError, notFound } from "@/lib/api/helpers";
 import {
   calendarNotModifiedResponse,
@@ -60,13 +63,19 @@ export async function generateUserCalendarAction(
     return notFound("No calendar items found");
   }
 
-  const etagHeaders = { ETag: calendar.etag };
-  if (requestMatchesEtag(request, calendar.etag)) {
+  const text = appendCalendarWatches(
+    calendar.text,
+    await watchedCalendar(userId),
+  );
+  const etag =
+    text === calendar.text ? calendar.etag : await createCalendarEtag(text);
+  const etagHeaders = { ETag: etag };
+  if (requestMatchesEtag(request, etag)) {
     return calendarNotModifiedResponse(calendar.cacheControl, etagHeaders);
   }
 
   return calendarResponse(
-    calendar.text,
+    text,
     calendar.filename,
     calendar.cacheControl,
     etagHeaders,

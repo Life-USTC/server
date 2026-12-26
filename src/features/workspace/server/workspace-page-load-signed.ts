@@ -75,33 +75,44 @@ export async function loadSignedWorkspacePageData(input: {
     dbLabel: "app",
   });
   markWorkspaceStageCountsUnknown(tabCounter);
-  const {
-    calendarSubscriptionUrl,
-    homeworks,
-    navStats,
-    overview,
-    subscriptions,
-    todos,
-  } = await timeWorkspaceStage(
-    "tab",
+  const [
     {
-      requestId: input.requestId,
-      subscribedSectionCount: context.memberships.sections.length,
-      tab: input.tab,
+      calendarSubscriptionUrl,
+      homeworks,
+      navStats,
+      overview,
+      subscriptions,
+      todos,
     },
-    () =>
-      loadSignedWorkspaceTabData({
-        calendarSemesterId: input.calendarSemesterId,
-        context,
-        locale: input.locale,
-        overviewWeek: input.overviewWeek,
+    calendarWatches,
+  ] = await Promise.all([
+    timeWorkspaceStage(
+      "tab",
+      {
         requestId: input.requestId,
+        subscribedSectionCount: context.memberships.sections.length,
         tab: input.tab,
-      }),
-    tabCounter,
-  );
+      },
+      () =>
+        loadSignedWorkspaceTabData({
+          calendarSemesterId: input.calendarSemesterId,
+          context,
+          locale: input.locale,
+          overviewWeek: input.overviewWeek,
+          requestId: input.requestId,
+          tab: input.tab,
+        }),
+      tabCounter,
+    ),
+    input.tab === "calendar"
+      ? import("./campus-watches").then(({ watchedCalendar }) =>
+          watchedCalendar(input.userId),
+        )
+      : undefined,
+  ]);
 
   return {
+    calendarWatches,
     homeworkCapabilities: capabilities,
     locale: input.locale,
     referenceNow: toShanghaiIsoString(new Date()),

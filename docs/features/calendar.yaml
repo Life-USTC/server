@@ -148,6 +148,17 @@ requirements:
     - Both modes show the same classes and exams with localized course and room names. The compact
       course omits classification labels. The full course includes category and education level.
       Neither mode exposes official profiles.
+- id: calendar.followed-campus
+  category: behavior
+  rule: A followed campus statement is visible only to its owner and authorized personal feed subscribers.
+  acceptance:
+    given: A reader follows a dated notice and previously cached a calendar export.
+    when: They open the calendar or refresh the private feed after an update, cancellation or withdrawal.
+    then:
+    - Use the last stated day for an application deadline, preserve all-day precision and split other intervals at Shanghai midnight.
+    - Do not duplicate an independently saved official activity or create events with no suitable date.
+    - Resolve current watches after authorization and outside the academic cache.
+      Stable content keeps its ETag. A removed event invalidates the previous conditional response.
 - id: calendar.export-consistency
   category: behavior
   rule: A personal feed rebuild reads favorites, classes, exams, homework, todos and activities from

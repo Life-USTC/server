@@ -82,6 +82,7 @@ const onInbox = $derived(
     WORKSPACE_NOTIFICATIONS_PATH,
     "/workspace/reminders",
     "/workspace/notice-keywords",
+    "/workspace/campus",
   ].includes(currentPathname),
 );
 const inboxLabel = $derived(

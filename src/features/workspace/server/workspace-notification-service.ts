@@ -14,9 +14,10 @@ import { observeDatabaseOperation } from "@/lib/metrics/database-operation";
 import { hasRequiredFeatureScope } from "@/lib/oauth/scope-registry";
 import { normalizePagination, type PaginationInput } from "@/lib/pagination";
 import { campusReminderInputs, campusReminders } from "./campus-reminders";
+import { visibleWatchNotices, watchFeedSql } from "./campus-watches";
 import {
   keywordFeedSql,
-  readKeywordNotice,
+  readSubscriptionNotice,
   visibleKeywordNotices,
 } from "./notice-keywords";
 import { advanceCursors, beginInboxRefresh } from "./notification-changes";
@@ -130,7 +131,8 @@ function visibleOccurrence(userId: string, now: Date) {
 
 function storedUnreadSql(userId: string, now: Date) {
   return Prisma.sql`(
-    (SELECT count(*) FROM (${visibleKeywordNotices(userId, now)}) n WHERE n."readAt" IS NULL)
+    (SELECT count(*) FROM (${visibleWatchNotices(userId, now)}) n WHERE n."readAt" IS NULL)
+    + (SELECT count(*) FROM (${visibleKeywordNotices(userId, now)}) n WHERE n."readAt" IS NULL)
     +
     (SELECT count(*) FROM public.visible_young_notifications(${now}::timestamp, true)
       WHERE ${inboxAllows(userId, Prisma.sql`'young'`)})
@@ -181,6 +183,7 @@ export function personalInboxAccess(
       hasRequiredFeatureScope(principal.scopes, { feature, action: "read" }));
   return {
     includePersonal: canRead("workspace.reminder"),
+    includeWatches: principal.kind === "session",
     includeKeywords: canRead("workspace.notice-keyword"),
   };
 }
@@ -471,6 +474,7 @@ async function readFeed(
     ${campus}
     ${personal}
     ${keywords}
+    ${input.includeWatches && !delivery && !qq ? watchFeedSql(userId, now, unread) : Prisma.empty}
   `;
   const orderBy = Prisma.sql`p."createdAt" DESC, p.id DESC`;
   // A receipt can commit while the list is open. Count unread rows in
@@ -519,13 +523,14 @@ async function readFeed(
 export async function readWorkspaceNotification(
   userId: string,
   id: string,
-  { includeKeywords, includePersonal }: InboxAccess,
+  { includeKeywords, includePersonal, includeWatches }: InboxAccess,
   now = new Date(),
 ) {
   return withUserDbContext(userId, async (tx) => {
-    if (id.startsWith("notice:")) {
-      if (!includeKeywords) return { id, success: false };
-      return readKeywordNotice(tx, userId, id, now);
+    if (id.startsWith("notice:") || id.startsWith("watch:")) {
+      if (id.startsWith("watch:") ? !includeWatches : !includeKeywords)
+        return { id, success: false };
+      return readSubscriptionNotice(tx, userId, id, now);
     }
     if (id.startsWith("reminder:")) {
       if (!includePersonal) return { id, success: false };
