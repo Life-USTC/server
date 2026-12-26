@@ -78,14 +78,14 @@ test.describe("Young series and standalone events", () => {
       ).toBeInViewport();
       const sessions = main.getByRole("link", { name: new RegExp(`^${term}`) });
       await expect(sessions).toHaveText([
-        /晨光.*学时公示中.*12-17 09:00.*礼堂.*公示截止.*12-20 12:05/s,
-        /夜景.*报名未开始.*12-23 16:00.*图书馆.*开始报名.*12-20 12:02/s,
+        /晨光.*学时公示中.*2026年12月17日 09:00–11:00.*礼堂.*公示截止.*12月20日 12:05/s,
+        /夜景.*报名未开始.*2026年12月23日 16:00–18:00.*图书馆.*开始报名.*12月20日 12:02/s,
       ]);
       await page.clock.fastForward(5 * 60_000);
       await expect(sessions.first()).toContainText("公示已结束");
       await expect(sessions.first()).not.toContainText("公示截止");
       await expect(sessions.last()).toHaveText(
-        /报名中.*报名截止.*12-20 12:30/s,
+        /报名中.*报名截止.*12月20日 12:30/s,
       );
 
       await sessions.last().click();

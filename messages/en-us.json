@@ -553,7 +553,7 @@
         "retryBus": "Retry departures",
         "busHours": "in {hours} h",
         "busHoursMinutes": "in {hours} h {minutes} min",
-        "busServiceDay": "Today ({date}) · Departing {campus}"
+        "busServiceDay": "{date} · Departing {campus}"
       },
       "notices": {
         "title": "Latest notices",

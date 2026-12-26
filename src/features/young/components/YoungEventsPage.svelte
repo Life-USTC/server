@@ -38,6 +38,7 @@ import {
   youngLegacyOrganizerLabel,
   youngListDayLabel,
   youngListTimeLabel,
+  youngTimestamp,
 } from "../lib/young-event-display";
 import {
   youngEventStatus,
@@ -159,9 +160,20 @@ const groups = $derived(
 );
 function eventTime(event: YoungWebEventSummary) {
   return (
-    youngDateRange(event.startAt, event.endAt, youngCopy) ??
+    youngDateRange(event.startAt, event.endAt, youngCopy, locale) ??
     (event.isActive ? youngCopy.unknownTime : youngCopy.unknownValue)
   );
+}
+function groupedTime(event: YoungWebEventSummary) {
+  const start = youngListTimeLabel(event.startAt, event.isActive, youngCopy);
+  if (!event.startAt || !event.endAt)
+    return event.endAt ? eventTime(event) : start;
+  if (
+    youngDateTime(event.startAt)?.split(" ")[0] !==
+    youngDateTime(event.endAt)?.split(" ")[0]
+  )
+    return eventTime(event);
+  return `${start}–${youngListTimeLabel(event.endAt, event.isActive, youngCopy)}`;
 }
 const shell = getShellCopy();
 </script>
@@ -250,7 +262,7 @@ const shell = getShellCopy();
             </a>
             {@render metaBadges(event)}
           </td>
-          <td class="text-balance tabular-nums">{eventTime(event)}{#if closing}<div class="text-sm text-primary-text">{youngCopy.signupDeadline} · {youngDateTime(event.applyEndAt)}</div>{/if}</td>
+          <td class="text-balance tabular-nums">{#if closing && event.applyEndAt}<div class="text-sm text-primary-text">{youngCopy.signupDeadline} · {youngTimestamp(event.applyEndAt,locale)}</div>{youngCopy.eventTime} · {/if}{eventTime(event)}</td>
           <td class="min-w-32 text-balance wrap-anywhere">{event.location ?? ""}</td>
           <td class="tabular-nums">
             {youngEventCapacity(event, youngCopy.unknownValue) ?? ""}
@@ -322,7 +334,7 @@ const shell = getShellCopy();
                           {@render statusBadge(event)}
                         </div>
                         <p class="record-meta wrap-anywhere">
-                          <span class="tabular-nums">{#if closing}{youngListTimeLabel(event.applyEndAt,event.isActive,youngCopy)} · {youngCopy.eventTime} {eventTime(event)}{:else}{youngListTimeLabel(event.startAt, event.isActive, youngCopy)}{/if}</span>
+                          <span class="tabular-nums">{#if closing}{youngListTimeLabel(event.applyEndAt,event.isActive,youngCopy)} · {youngCopy.eventTime} {eventTime(event)}{:else}{groupedTime(event)}{/if}</span>
                           {#if event.location} · {event.location}{/if}
                         </p>
                         {@render metaBadges(event)}

@@ -130,7 +130,7 @@ function formatClock(event: YoungCalendarEvent) {
 
 function formatTime(event: YoungCalendarEvent) {
   const { startAt: start, endAt: end } = youngEventTimes(event, timeBasis);
-  return youngDateRange(start, end, labels) ?? "";
+  return youngDateRange(start, end, labels, locale) ?? "";
 }
 
 function crossesDate(event: YoungCalendarEvent) {

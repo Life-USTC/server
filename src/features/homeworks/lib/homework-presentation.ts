@@ -121,7 +121,7 @@ export function formatHomeworkDueRelativeTime(
   const deltaMinutes = Math.round(
     (due.getTime() - reference.getTime()) / 60_000,
   );
-  const overdue = deltaMinutes <= 0;
+  const overdue = due.getTime() <= reference.getTime();
   const amountMinutes = Math.abs(deltaMinutes);
   const { amount, unit } = durationUnit(amountMinutes);
   const duration = formatDuration(amount, unit, locale);
