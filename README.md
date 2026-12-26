@@ -125,3 +125,22 @@ Other searches omit `search_term`. No private results contribute to counts or
 selections. For breakdowns by parameters without a built-in dimension, a
 property editor must register [event-scoped custom dimensions](https://support.google.com/analytics/answer/14239696)
 or numeric custom metrics. Sending a parameter does not create a reporting field.
+
+## Internal campus agent
+
+The existing Worker serves `POST /_internal/agent` for trusted channels. Set
+`CAMPUS_AGENT_SECRET` to a dedicated random secret shared with the Bot and
+`DEEPSEEK_API_KEY` only on the Worker. Without either secret it returns 503.
+Send the channel secret in `X-Campus-Agent-Key` over HTTPS. Never embed it in
+a browser or mobile client. There is no user session or workspace access.
+
+- Send `{"question":"今天图书馆有什么讲座？"}` for a single public lookup.
+  The answer includes paths derived from actual tool results.
+- Send `{"publicationId":"<public ID>"}` for candidate summaries, tags and
+  campus items with revision evidence. Missing or oversized text needs review.
+  No writes, user notifications or automatic background processing occur.
+
+The Worker sends the question or public text and relevant tool results to
+DeepSeek Flash. Limit access to trusted operators and apply channel quotas.
+Each response includes tool names and aggregate token usage on successful
+inference. The runtime allows three read calls and four model requests per run.
