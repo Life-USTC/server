@@ -496,7 +496,14 @@ test("activity rows and details agree on one status and show only known dates", 
     );
     await expect(
       main.getByText("Registration window", { exact: true }),
-    ).toHaveCount(name === "读书会" || name === "围棋交流" ? 1 : 0);
+    ).toHaveCount(name === "午间音乐会" ? 0 : 1);
+    if (name === "校园摄影") {
+      await expect(
+        main
+          .getByRole("definition")
+          .filter({ hasText: /Dec 1, 2026 16:00.*Dec 10, 2026 20:00/ }),
+      ).toBeVisible();
+    }
     await page.goBack();
   }
 });

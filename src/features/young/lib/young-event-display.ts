@@ -1,7 +1,9 @@
+import { formatCampusDate } from "@/lib/time/campus-date";
 import {
   createShanghaiDateTimeFormatter,
   toShanghaiDateTimeLocalValue,
 } from "@/lib/time/shanghai-format";
+import { campusRange } from "@/shared/lib/campus-range";
 import { youngSeriesWithoutSignupWindow } from "./young-event-category";
 
 export function youngLegacyOrganizerLabel(event: {
@@ -81,14 +83,30 @@ export function groupYoungEventsByStartDate<
   return Array.from(groups, ([key, events]) => ({ key, events }));
 }
 
+export function youngTimestamp(value: string | null, locale: string) {
+  const clock = youngClockTime(value);
+  if (!value || !clock) return null;
+  return (
+    formatCampusDate(value, "", locale, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    }) +
+    " " +
+    clock
+  );
+}
+
 export function youngDateRange(
   start: string | null,
   end: string | null,
   copy: { startsAt: string; endsAt: string },
+  locale?: string,
 ): string | null {
   const from = youngDateTime(start);
   const to = youngDateTime(end);
   if (from && to) {
+    if (locale) return campusRange(from, to, locale);
     const [fromDate, fromTime] = from.split(" ");
     const [toDate, toTime] = to.split(" ");
     if (fromDate && fromDate === toDate && fromTime && toTime) {
@@ -96,8 +114,16 @@ export function youngDateRange(
     }
     return `${from} – ${to}`;
   }
-  if (from) return copy.startsAt.replace("{value}", from);
-  if (to) return copy.endsAt.replace("{value}", to);
+  if (from)
+    return copy.startsAt.replace(
+      "{value}",
+      locale ? (youngTimestamp(start, locale) ?? from) : from,
+    );
+  if (to)
+    return copy.endsAt.replace(
+      "{value}",
+      locale ? (youngTimestamp(end, locale) ?? to) : to,
+    );
   return null;
 }
 

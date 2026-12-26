@@ -37,10 +37,10 @@ import {
 import { createYoungEventClock } from "../lib/young-event-clock.svelte";
 import {
   youngDateRange,
-  youngDateTime,
   youngEventCapacity,
   youngLegacyOrganizerLabel,
   youngMentionsUnionTicketing,
+  youngTimestamp,
 } from "../lib/young-event-display";
 import { youngEventStatus } from "../lib/young-event-status";
 import { youngDetailHref } from "../lib/young-navigation";
@@ -185,10 +185,12 @@ const showTicketing = $derived(
       </div>
       <dl class="grid empty:hidden grid-cols-[fit-content(36%)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm leading-5 [&>dt]:text-muted-foreground [&>dd]:[overflow-wrap:anywhere] [&>dd]:tabular-nums" >
         {#if event.startAt}
-          <dt>{youngCopy.eventTime}</dt><dd>{youngDateRange(event.startAt,event.endAt,youngCopy)}</dd>
+          <dt>{youngCopy.eventTime}</dt><dd>{youngDateRange(event.startAt,event.endAt,youngCopy, locale)}</dd>
         {/if}
-        {#if !perSession && event.requiresSignup !== false && event.applyEndAt}
-          <dt>{youngCopy.signupDeadline}</dt><dd>{youngDateTime(event.applyEndAt)}</dd>
+        {#if !perSession && event.requiresSignup !== false && event.applyStartAt}
+          <dt>{youngCopy.signupWindow}</dt><dd>{youngDateRange(event.applyStartAt,event.applyEndAt,youngCopy,locale)}</dd>
+        {:else if !perSession && event.requiresSignup !== false && event.applyEndAt}
+          <dt>{youngCopy.signupDeadline}</dt><dd>{youngTimestamp(event.applyEndAt,locale)}</dd>
         {/if}
         {#if locations.length}
           <dt>{youngCopy.location}</dt>
@@ -305,12 +307,12 @@ const showTicketing = $derived(
                       <YoungEventStatus status={phase} />
                     </div>
                     <p class="record-meta wrap-anywhere">
-                      <span class="tabular-nums">{youngDateRange(session.startAt, session.endAt, youngCopy) ?? youngCopy.timeline.undated}</span>
+                      <span class="tabular-nums">{youngDateRange(session.startAt, session.endAt, youngCopy, locale) ?? youngCopy.timeline.undated}</span>
                       {#if session.location} · {session.location}{/if}
                     </p>
                     {#if phase.milestone}
                       <p class="text-xs text-muted-foreground tabular-nums">
-                        {phase.milestone.label} · <time datetime={phase.milestone.at}>{youngDateTime(phase.milestone.at)}</time>
+                        {phase.milestone.label} · <time datetime={phase.milestone.at}>{youngTimestamp(phase.milestone.at,locale)}</time>
                       </p>
                     {/if}
                   </Item.Content>

@@ -553,7 +553,7 @@
         "retryBus": "重试班次",
         "busHours": "{hours} 小时后",
         "busHoursMinutes": "{hours} 小时 {minutes} 分钟后",
-        "busServiceDay": "今天（{date}）· 从{campus}出发"
+        "busServiceDay": "{date} · 从{campus}出发"
       },
       "notices": {
         "title": "最新通知",

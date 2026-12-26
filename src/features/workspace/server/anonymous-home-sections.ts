@@ -20,13 +20,15 @@ import { getMessages } from "@/i18n/messages.server";
 import { logAppEvent } from "@/lib/log/app-logger";
 import { getCloudflareRuntimeTaskScheduler } from "@/lib/ports/runtime";
 import type { getAnonymousHomePageCopy } from "@/lib/shell/page-copy";
-import { formatCampusDateTime } from "@/lib/time/campus-date";
+import { formatCampusDate } from "@/lib/time/campus-date";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import {
   formatShanghaiDate,
   formatShanghaiTime,
 } from "@/lib/time/shanghai-format";
+import { campusDayHeading, campusRange } from "@/shared/lib/campus-range";
 import { formatMessage } from "@/shared/lib/format-message";
+import { formatSmartDate } from "@/shared/lib/smart-date-format";
 
 /**
  * `/` is the one home for every visitor and is admitted to shared HTML caching
@@ -105,6 +107,8 @@ export type HomeListItem = {
   title: string;
   meta: string | null;
   dateLabel: string | null;
+  dayHeading?: string;
+  exactDate?: string;
 };
 
 export type HomeActivityItem = HomeListItem & { crossDay: boolean };
@@ -278,7 +282,7 @@ async function readBus(
             // calls at, so the trip id alone is not unique across the board.
             key: `${departure.tripId}-${departure.destinationCampus?.id}`,
             relativeLabel:
-              minutes == null
+              minutes == null || minutes > 60
                 ? ""
                 : minutes <= 0
                   ? campusNow.busDepartingNow
@@ -295,10 +299,7 @@ async function readBus(
       }),
       emptyNote: formatMessage(campusNow.busEmpty, { campus: originCampus }),
       originNote: formatMessage(campusNow.busServiceDay, {
-        date: formatCampusDateTime(atTime, "", locale, {
-          dateStyle: "short",
-          timeStyle: undefined,
-        }),
+        date: campusDayHeading(atTime, atTime, locale),
         campus: originCampus,
       }),
     };
@@ -308,12 +309,17 @@ async function readBus(
 
 async function readNotices(locale: AppLocale): Promise<HomeListItem[]> {
   const data = await listPublicationHeadlines(NOTICE_LIMIT);
+  const reference = new Date();
   return data.map((item) => ({
-    dateLabel: item.revision.publishedAt
-      ? formatCampusDateTime(item.revision.publishedAt, "", locale, {
-          dateStyle: "short",
-          timeStyle: undefined,
+    exactDate: item.revision.publishedAt
+      ? formatCampusDate(item.revision.publishedAt, "", locale, {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
         })
+      : undefined,
+    dateLabel: item.revision.publishedAt
+      ? formatSmartDate(item.revision.publishedAt, reference, locale)
       : null,
     href: `/news/${item.id}`,
     key: item.id,
@@ -328,14 +334,44 @@ async function readActivities(locale: AppLocale): Promise<HomeActivityItem[]> {
   const today = shanghaiDayjs().startOf("day");
   const copy = getMessages(locale).youngEvents;
   const events = await readYoungHomeActivities(today.toDate(), ACTIVITY_LIMIT);
-  return events.map((event) => ({
-    dateLabel: youngDateRange(event.startAt, event.endAt, copy),
-    href: `/catalog/young-events/${event.youngId}`,
-    key: event.youngId,
-    meta: event.location ?? event.organizingUnit,
-    crossDay: event.crossDay,
-    title: event.name,
-  }));
+  const reference = today.toISOString();
+  return events.map((event) => {
+    const start = shanghaiDayjs(event.startAt);
+    const end = event.endAt ? shanghaiDayjs(event.endAt) : null;
+    const exactDate =
+      youngDateRange(event.startAt, event.endAt, copy, locale) ?? undefined;
+    let dateLabel = exactDate;
+    if (!event.crossDay)
+      dateLabel =
+        start.format("HH:mm") + (end ? "–" + end.format("HH:mm") : "");
+    else if (end && event.endAt) {
+      if (
+        start.isBefore(today, "day") &&
+        end.diff(start, "day") >= 7 &&
+        end.isAfter(today, "day")
+      ) {
+        const date = formatCampusDate(event.endAt, "", locale, {
+          year: end.year() === today.year() ? undefined : "numeric",
+          month: "short",
+          day: "numeric",
+        });
+        dateLabel = locale === "zh-cn" ? date + "结束" : "Ends " + date;
+      } else
+        dateLabel = campusRange(event.startAt, event.endAt, locale, reference);
+    }
+    return {
+      dayHeading: event.crossDay
+        ? undefined
+        : campusDayHeading(event.startAt, reference, locale),
+      exactDate,
+      dateLabel: dateLabel ?? null,
+      href: `/catalog/young-events/${event.youngId}`,
+      key: event.youngId,
+      meta: event.location ?? event.organizingUnit,
+      crossDay: event.crossDay,
+      title: event.name,
+    };
+  });
 }
 
 export async function loadAnonymousHomeInformation(input: {

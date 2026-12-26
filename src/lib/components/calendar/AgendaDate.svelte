@@ -25,7 +25,7 @@ const relative = $derived(
   Boolean(nextWeek && date >= today && date < followingWeek),
 );
 const weekday = $derived(
-  formatCampusDate(date, "", locale, { weekday: "long" }),
+  formatCampusDate(date, "", locale, { weekday: "short" }),
 );
 const label = $derived(
   relative
@@ -36,11 +36,11 @@ const label = $derived(
           : weekday,
       )
     : formatCampusDate(date, date, locale, {
-        year: "numeric",
+        year: date.slice(0,4)===today.slice(0,4)?undefined:"numeric",
         month: "short",
         day: "numeric",
       }),
 );
 </script>
 
-<time datetime={date}>{label}<span class="record-meta ms-1">· {relative ? formatCampusDate(date, date, locale, { month: "short", day: "numeric" }) : weekday}</span></time>
+<time datetime={date}>{label}<span class="record-meta ms-1">· {relative ? formatCampusDate(date, date, locale, { year: date.slice(0,4)===today.slice(0,4)?undefined:"numeric", month: "short", day: "numeric" }) : weekday}</span></time>

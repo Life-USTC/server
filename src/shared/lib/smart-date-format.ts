@@ -1,6 +1,6 @@
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
-import { isSameWeek } from "./date-utils";
+
 import { intlLocale, isZhLocale } from "./time-locale";
 
 type DateInput = Date | string | number;
@@ -27,20 +27,31 @@ function smartDateLabel(
     return withClock(zh ? "明天" : "Tomorrow");
   if (due.isSame(ref.subtract(1, "day"), "day"))
     return withClock(zh ? "昨天" : "Yesterday");
-  if (isSameWeek(due, ref))
-    return withClock(format({ weekday: withTime ? "short" : "long" }));
+  if (
+    withTime &&
+    due.isSame(ref.add(2, "day"), "day") &&
+    due.year() === ref.year()
+  )
+    return withClock(zh ? "后天" : "Day after tomorrow");
+  const near =
+    withTime &&
+    Math.abs(due.startOf("day").diff(ref.startOf("day"), "day")) <= 7;
 
   const showYear = due.year() !== ref.year();
   if (zh) {
     const year = showYear ? `${due.year()}年` : "";
-    return withClock(`${year}${due.month() + 1}月${due.date()}日`);
+    return withClock(
+      `${year}${due.month() + 1}月${due.date()}日${near ? " " + format({ weekday: "short" }) : ""}`,
+    );
   }
-  return format({
-    year: showYear ? "numeric" : undefined,
-    month: "short",
-    day: "numeric",
-    ...(withTime && { hour: "numeric", minute: "2-digit" }),
-  });
+  return withClock(
+    format({
+      weekday: near ? "short" : undefined,
+      year: showYear ? "numeric" : undefined,
+      month: "short",
+      day: "numeric",
+    }),
+  );
 }
 
 export function formatSmartDate(

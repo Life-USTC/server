@@ -41,6 +41,9 @@ let {
   endless,
 }: Props = $props();
 
+import { page } from "$app/state";
+
+const locale = $derived(page.data.locale ?? "zh-cn");
 const youngCopy = $derived(copy.youngEvents);
 </script>
 
@@ -67,7 +70,7 @@ const youngCopy = $derived(copy.youngEvents);
         {#each events.data as event (event.youngId)}
           <article class="grid gap-1 border-t py-3 wrap-anywhere">
             <a class="record-title hover:underline" href={youngDetailHref(event.youngId)}>{event.name}</a>
-            <p class="record-meta">{[youngDateRange(event.startAt,event.endAt,youngCopy),event.location].filter(Boolean).join(" · ")}</p>
+            <p class="record-meta">{[youngDateRange(event.startAt,event.endAt,youngCopy, locale),event.location].filter(Boolean).join(" · ")}</p>
           </article>
         {:else}
           <p class="record-meta">{youngCopy.organizerEmptyDescription}</p>

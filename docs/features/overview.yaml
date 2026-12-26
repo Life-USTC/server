@@ -170,7 +170,7 @@ requirements:
     max_per_group: 5
     order: [start, youngId]
     display_limits: shared_compact_and_wide
-    display_dates: actual_range_or_known_start_only
+    display_dates: day_heading_or_range_with_long_activity_end_date
     unknown_start_destination: catalog_unknown_date_view
   acceptance:
     given: Future and ongoing long ranges, concrete sessions, start-only facts, midnight controls and invalid dates.
@@ -178,6 +178,7 @@ requirements:
     then:
     - Concrete sessions survive the limit independently of earlier long ranges, with deterministic ties.
     - Linked activity titles use the same ticket icon and wrapping as the activity directory.
+    - Group sessions under Shanghai day headings, retain the times, and summarize established long-running activities by end date. Full ranges remain on detail pages.
     - Shanghai-midnight classification and all original activity timestamps remain accurate without writes.
 - id: overview.public-notice-headlines
   category: behavior
