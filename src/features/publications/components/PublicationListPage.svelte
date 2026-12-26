@@ -321,7 +321,9 @@ function removeFilter(event: MouseEvent, href: string) {
     {:else}
       <ul class="record-list" aria-label={copy.pageTitle}>
         {#each data.publications.data as item (item.id)}
-          {@const summary = item.revision.summary}
+          {@const reviewed=item.reviewed}
+          {@const summary = reviewed?.updated ? copy.campus.superseded : (reviewed?.summary ?? item.revision.summary)}
+          {@const topics = [...new Set([...(reviewed?.tags??[]),...item.topics])]}
           <li class="record-row relative pe-12!">
             <div class="absolute top-2 end-0"><SaveButton compact type="publication" id={item.id} name={item.revision.title} /></div>
             <h2 class="record-title min-w-0">
@@ -335,6 +337,7 @@ function removeFilter(event: MouseEvent, href: string) {
               {#if item.revision.updatedAtSource && (!item.revision.publishedAt || formatShanghaiDate(item.revision.updatedAtSource) !== formatShanghaiDate(item.revision.publishedAt))}
                 <span>{copy.updatedAt}: {formatShanghaiDate(item.revision.updatedAtSource)}</span>
               {/if}
+              {#if reviewed?.stateLabel}<Badge variant="outline">{reviewed.stateLabel}</Badge>{/if}
               {#if item.foldGroup}<Badge variant="secondary">{(item.foldGroup.siblingCount === 1 ? copy.foldSiblingCountOne : copy.foldSiblingCount).replace("{count}", String(item.foldGroup.siblingCount))}</Badge>{/if}
             </div>
             {#if summary}
@@ -343,13 +346,13 @@ function removeFilter(event: MouseEvent, href: string) {
                   ? 'line-clamp-1'
                   : 'line-clamp-2'}"
               >
-                {summary}
+                {#if reviewed&&!reviewed.updated}<span class="text-foreground">{copy.campus.summary} · </span>{/if}{summary}
               </p>
             {/if}
-            {#if item.topics.length}
+            {#if topics.length}
               <div class="flex flex-wrap gap-x-3 text-sm text-primary-text">
-                {#each item.topics.slice(0,3) as keyword (keyword)}
-                  <a class="py-0.5 hover:underline underline-offset-4" href={publicationListHref({...data.filters, keyword})}>#{keyword}</a>
+                {#each topics.slice(0,3) as keyword (keyword)}
+                  <a class="py-0.5 hover:underline underline-offset-4" href={publicationListHref(item.topics.includes(keyword)?{...data.filters,keyword}:{query:keyword,fold:true})}>#{keyword}</a>
                 {/each}
               </div>
             {/if}

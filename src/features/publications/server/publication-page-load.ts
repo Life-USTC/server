@@ -1,4 +1,5 @@
 import { redirect } from "@sveltejs/kit";
+import { readBriefs } from "@/features/agent/server/timeline";
 import { collapsePublicationListSearchParams } from "@/features/publications/lib/publication-read-request-schemas";
 import { getPublicationPageCopy } from "@/features/publications/server/publication-page-copy";
 import {
@@ -9,6 +10,7 @@ import { listPublicationSourceOptions } from "@/features/publications/server/pub
 import { publicationOrganizerHrefs } from "@/features/young/server/organizer-profile";
 import type { AppLocale } from "@/i18n/config";
 import { publicationsQuerySchema } from "@/lib/api/schemas/request-schemas";
+import { prisma } from "@/lib/db/prisma";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 
 const FILTER_PARAMS = [
@@ -60,8 +62,14 @@ export async function loadPublicationListPage(url: URL, locale: AppLocale) {
   }
   const copy = getPublicationPageCopy(locale, filters.type);
 
-  const organizers = await publicationOrganizerHrefs([
-    ...new Set(publications.data.map((item) => item.source.id)),
+  const [organizers, briefs] = await Promise.all([
+    publicationOrganizerHrefs([
+      ...new Set(publications.data.map((item) => item.source.id)),
+    ]),
+    readBriefs(
+      prisma,
+      publications.data.map((item) => item.id),
+    ),
   ]);
   const hasPublications =
     publications.data.length > 0 || (await hasPublicPublications());
@@ -69,10 +77,25 @@ export async function loadPublicationListPage(url: URL, locale: AppLocale) {
     hasPublications,
     publications: {
       ...publications,
-      data: publications.data.map((item) => ({
-        ...item,
-        organizerHref: organizers.get(item.source.id),
-      })),
+      data: publications.data.map((item) => {
+        const brief = briefs.get(item.id);
+        return {
+          ...item,
+          organizerHref: organizers.get(item.source.id),
+          reviewed:
+            brief?.revisionId === item.revision.id
+              ? {
+                  summary: brief.summary,
+                  tags: brief.tags,
+                  stateLabel:
+                    brief.items.length === 1
+                      ? copy.campus.state[brief.items[0].state]
+                      : undefined,
+                  updated: brief.items.some((i) => i.publicationId !== item.id),
+                }
+              : undefined,
+        };
+      }),
     },
     filters,
     sourceOptions,

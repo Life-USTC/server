@@ -16,7 +16,7 @@ access:
     or inspect crawler ingestion data.
   user: May use the same anonymous public read surface. Crawler writes use a dedicated Worker secret and
     are not user-authenticated.
-  admin: May read the public surface. The publication crawler is a machine principal authenticated by
+  admin: May review publication proposals under agent.source. The publication crawler is a machine principal authenticated by
     a dedicated Worker secret.
   agent: A crawler submits REST ingestion requests with the X-Publication-Ingestion-Secret header. Public
     reads are anonymous REST/Web capabilities; ingestion remains a REST-only crawler exception and is
@@ -82,6 +82,18 @@ requirements:
       the article search. Leave the field empty for an unresolved question such as “教学楼在哪里？”
     - Bounded, retryable backfill leaves the original type, revision hash, observation dates and outbox
       intact. A newer revision, withdrawal or newer analysis cannot be overwritten by stale work.
+- id: publications.campus-timeline
+  category: behavior
+  rule: Publish only reviewed information for visible current revisions. Keep source text, the AI summary and official Young records distinct on the Web.
+  acceptance:
+    given: A reviewed article contains service impacts, dates, actions, or references to an earlier notice.
+    when: A visitor opens the article, the campus timeline, the news list or site search.
+    then:
+    - Link to the current statement and show the original evidence, known time precision, locations and audiences. A later cancellation or restoration takes precedence over a still-open original date.
+    - Show active and upcoming items by default. Offer changes, history, kind and topic filters. Date-only deadlines stay open through their Shanghai date. Leave unknown times unspecified.
+    - The archived publication API keeps its existing shape. The review does not replace missing Markdown, introduce a public draft or modify a Young record.
+    - Add matching reviewed metadata to the same lexical candidate set before fusion, folding and pagination. Use exact approved tags in keyword history. An unavailable Vectorize binding never hides an approved match.
+    - Without an explicit date range, prefer matching items during an active window and retain expired results lower down. Keep type, organization, source and publication date constraints.
 - id: publications.public-search
   category: behavior
   rule: Literal news search uses the visible current title, summary and canonical URL. The base lexical ranking starts with a
@@ -1146,7 +1158,7 @@ capabilities:
           Optional keyword uses publications.notice-analysis.
         - Supports source, organizationLevel, query, page, and pageSize filters. source and organizationLevel
           accept a list in either the comma-separated or the repeated-parameter form (see source-filtering).
-          query searches the indexed canonical URL, title and summary fields and understands campus
+          query searches the indexed canonical URL, title, summary, and approved campus details and understands campus
           questions using current analysis. Raw crawler metadata and archive HTML are never exposed.
         - 'Optional fold=1 (issue #1068, opt-in, default off) groups reprints of the same article across
           sections by normalized title and published date, returning one representative row per group

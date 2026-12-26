@@ -139,16 +139,28 @@ export function buildSidebarNavigation(
         "keyword",
         "fold",
       ];
-      const list = article
-        ? { ...owner, href: listUrl.pathname + listUrl.search }
-        : directoryView({ ...owner, href: "/news" }, url, sharedFilters);
+      const timeline = listUrl.pathname === "/news/campus";
+      const list =
+        article && !timeline
+          ? { ...owner, href: listUrl.pathname + listUrl.search }
+          : directoryView({ ...owner, href: "/news" }, url, sharedFilters);
       const sources = directoryView(
         { href: "/news/sources", icon: RssIcon, label: copy.nav.newsSources },
         listUrl,
         sharedFilters,
       );
-      local = [{ ...list, label: copy.nav.publicationList }, sources];
+      const updates = directoryView(
+        {
+          href: "/news/campus",
+          icon: modelIcons.calendar,
+          label: copy.nav.campusUpdates,
+        },
+        listUrl,
+        timeline ? ["view", "kind", "query", "page"] : ["query"],
+      );
+      local = [{ ...list, label: copy.nav.publicationList }, updates, sources];
       breadcrumbs.push({ label: group.label, href: "" }, list);
+      if (timeline) breadcrumbs.push(updates);
       if (article) breadcrumbs.push(article);
       else if (pathname === "/news/sources") breadcrumbs.push(sources);
       if (!article) peers.push(...links);

@@ -38,6 +38,7 @@ function createLayoutCopy(locale: AppLocale) {
       notices: messages.shell.destinations.notices,
       allPublications: messages.publications.title,
       publicationList: messages.publications.listView,
+      campusUpdates: messages.campusUpdates.title,
       newsSources: messages.publications.sourcesTitle,
       backToNews: messages.publications.backToList,
       todos: messages.workspace.nav.todos.title,

@@ -8,8 +8,8 @@ import {
 } from "@/features/young/server/young-event-service";
 import { prisma } from "@/lib/db/prisma";
 import type { CampusData } from "./campus";
-import { relatedItems } from "./items";
 import { readPosters } from "./posters";
+import { relatedItems } from "./reviewed-search";
 
 export const campusData: CampusData = {
   posters: readPosters,
