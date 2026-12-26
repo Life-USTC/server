@@ -192,3 +192,35 @@ allows four model requests and six read operations in 45 seconds. A stale
 attempt releases its claim after 75 seconds. The Shanghai-day limits are
 20 attempts per account and 500 site-wide. Check `AgentRun` rows with
 `purpose = 'web'` for timing, tool names, usage and completion status.
+
+### QQ conversations
+
+The same Worker can run the full QQ adapter in addition to the single-question
+channel. Apply the Agent ledger migrations and grants. Set `DEEPSEEK_API_KEY`
+on the Worker and a dedicated random `QQ_AGENT_SECRET` of at least 32 characters
+on both ends. Keep it separate from the model and public channel keys. The
+routes return 503 when disabled. Enable `BOT_AGENT_RUNTIME=worker` on the
+[Bot](https://github.com/Life-USTC/bot) only after this Worker is available
+at its trusted HTTPS origin. Drain pending jobs before switching modes. To
+disable, switch the Bot back first, then remove the QQ secret.
+
+- `POST /_internal/agent/qq` accepts a version 1 envelope with message history,
+  mode, tool names and an optional command manual. Send `X-QQ-Agent-Key`,
+  `X-QQ-Version: 1`, `X-QQ-Scope` (`direct` or `shared`) and the adapter's
+  opaque `X-QQ-Lane` and `X-QQ-Turn` identifiers. Each step can make four model
+  requests and six total reads or host requests within 60 seconds.
+  `reply` includes verified source paths. `handoff` requests a named host
+  operation. Only the Bot can authorize, confirm, execute and deliver it.
+- `POST /_internal/agent/qq/media` accepts bounded octet streams with
+  `X-QQ-Media`, `X-QQ-Extension` and a known length. The adapter prepares the
+  bytes. The Worker sends them to DeepSeek for transcription (8 MiB and
+  120 seconds of audio), document recognition or file upload (25 MiB).
+  A media request has 150 seconds. File references are signed for the
+  originating conversation and can become invalid on key rotation.
+- Tell users that history, text including names, tool results and submitted
+  materials can go to DeepSeek. Native file uploads use the same retention
+  policy as the Bot's direct path and can remain until deleted. The Worker
+  retains no QQ chat transcript. Check `AgentRun` purposes beginning with
+  `qq_` for timing, tool names, token counts and status. Limits per Shanghai
+  day are 5,000 channel steps, 500 media steps, 200 steps per conversation
+  and 24 per job. Budget reservations include failures and resumed steps.

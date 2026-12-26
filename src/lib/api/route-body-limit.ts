@@ -28,7 +28,7 @@ function concatChunks(chunks: Uint8Array[], total: number) {
 
 /** Stop buffering at the byte budget and release the reader on every exit. */
 export async function readBodyWithinLimit(
-  request: Request,
+  request: Pick<Request, "headers" | "body" | "signal">,
   maxBytes: number,
   signal: AbortSignal = request.signal,
 ): Promise<Uint8Array<ArrayBuffer>> {

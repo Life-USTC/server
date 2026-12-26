@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { readBodyWithinLimit } from "@/lib/api/route-body-limit";
 
 import { type AgentMeter, createMeter } from "./meter";
 import type { Poster } from "./posters";
@@ -74,29 +75,70 @@ export async function runAgent(options: {
     ...(options.history ?? []),
     { role: "user", content },
   ];
-  const { model, trace, usage } = options.meter ?? createMeter();
+  const meter = options.meter ?? createMeter();
+  const turn = await runSteps({
+    ...options,
+    messages,
+    meter,
+    toolLimit,
+    tools,
+    signal,
+    contextLimit: 48000 + bytes,
+  });
+  if (turn.kind !== "reply") throw Error("unexpected channel request");
+  return { value: JSON.parse(turn.content) as unknown, ...meter };
+}
+
+// Keep model transport, evidence reads, usage, and the loop bound common to
+// publication jobs, Web conversations and the channel bridge. Handoffs are
+// declarations only. This module cannot execute any host operation.
+export async function runSteps(options: {
+  tools: Map<string, Tool>;
+  host?: ReadonlyMap<string, Pick<Tool, "description" | "parameters">>;
+  messages: unknown[];
+  key: string;
+  signal: AbortSignal;
+  meter: AgentMeter;
+  toolLimit: 3 | 6;
+  contextLimit: number;
+  guard?: () => Promise<void>;
+  transport?: typeof fetch;
+  recoverFiles?: (diagnostic: string) => unknown[] | undefined;
+}) {
+  const { tools, signal, meter, toolLimit, host } = options;
+  const { model, trace, usage } = meter;
+  let messages = options.messages;
+  const definitions = new Map<string, Pick<Tool, "description" | "parameters">>(
+    tools,
+  );
+  for (const [name, def] of host ?? []) {
+    if (definitions.has(name)) throw Error("ambiguous tool");
+    definitions.set(name, def);
+  }
   for (let round = 0; round < 4; round++) {
     signal.throwIfAborted();
-    const final = trace.length >= toolLimit || round === 3;
+    const final =
+      definitions.size === 0 || trace.length >= toolLimit || round === 3;
     const body = JSON.stringify({
       model,
-      messages: final
-        ? [
-            ...messages,
-            {
-              role: "user",
-              content:
-                "检索已结束。仅根据已获取的证据按指定 schema 输出最终 JSON。不要再调用工具。",
-            },
-          ]
-        : messages,
-      response_format: final ? { type: "json_object" } : undefined,
+      messages:
+        final && definitions.size > 0
+          ? [
+              ...messages,
+              {
+                role: "user",
+                content:
+                  "检索已结束。仅根据已获取的证据按指定 schema 输出最终 JSON。不要再调用工具。",
+              },
+            ]
+          : messages,
+      response_format: final || host ? { type: "json_object" } : undefined,
       temperature: 0,
-      max_tokens: 3200,
+      max_tokens: host ? 4096 : 3200,
       thinking: { type: "disabled" },
       tools: final
         ? undefined
-        : Array.from(tools, ([name, t]) => ({
+        : Array.from(definitions, ([name, t]) => ({
             type: "function",
             function: {
               name,
@@ -105,7 +147,7 @@ export async function runAgent(options: {
             },
           })),
     });
-    if (body.length - bytes > 48000) throw Error("context limit");
+    if (body.length > options.contextLimit) throw Error("context limit");
     await options.guard?.();
     signal.throwIfAborted();
     const res = await (options.transport ?? fetch)(
@@ -122,8 +164,25 @@ export async function runAgent(options: {
         body,
       },
     );
-    if (!res.ok) throw Error("provider failure");
-    const result = response.parse(await res.json());
+    if (!res.ok && !(res.status === 400 && round === 0 && options.recoverFiles))
+      throw Error("provider failure");
+    const payload = new TextDecoder().decode(
+      await readBodyWithinLimit(
+        {
+          body: res.body,
+          headers: res.headers,
+          signal,
+        },
+        res.ok ? 512 * 1024 : 16384,
+      ),
+    );
+    if (!res.ok) {
+      const replacement = options.recoverFiles?.(payload);
+      if (!replacement) throw Error("provider failure");
+      messages = replacement;
+      continue;
+    }
+    const result = response.parse(JSON.parse(payload));
     usage.cached += result.usage.prompt_cache_hit_tokens ?? 0;
     usage.input += result.usage.prompt_tokens;
     usage.output += result.usage.completion_tokens;
@@ -131,25 +190,42 @@ export async function runAgent(options: {
     const calls = message.tool_calls ?? [];
     if (finish_reason === "stop" && !calls.length && message.content) {
       return {
-        value: JSON.parse(message.content) as unknown,
-        trace,
-        usage,
-        model,
+        kind: "reply" as const,
+        content: message.content,
+        requests: round + 1,
       };
     }
     if (
       !calls.length ||
       finish_reason !== "tool_calls" ||
-      round === 3 ||
+      final ||
       calls.length > toolLimit ||
       (toolLimit === 3 && calls.length + trace.length > toolLimit)
     )
       throw Error("invalid tool budget");
+    if (new Set(calls.map((c) => c.id)).size !== calls.length)
+      throw Error("duplicate tool call");
+    if (calls.some((c) => !definitions.has(c.function.name)))
+      throw Error("unavailable tool");
+    if (host && calls.every((c) => host.has(c.function.name))) {
+      if (calls.length + trace.length > toolLimit)
+        throw Error("invalid tool budget");
+      return { kind: "handoff" as const, calls, requests: round + 1 };
+    }
     messages.push({ role: "assistant", ...message });
     for (const c of calls) {
       signal.throwIfAborted();
       const t = tools.get(c.function.name);
-      if (!t) throw Error("unavailable tool");
+      if (!t) {
+        // Do not mix execution on two hosts within one parallel batch. Finish
+        // the public reads first and let the model reconsider the handoff.
+        messages.push({
+          role: "tool",
+          tool_call_id: c.id,
+          content: '{"status":"deferred","retry_after_reads":true}',
+        });
+        continue;
+      }
       // A Web query can ask for several parallel reads. Return a receipt for
       // excess requests without executing them so the model can still answer.
       if (trace.length >= toolLimit) {

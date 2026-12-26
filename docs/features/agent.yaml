@@ -68,3 +68,17 @@ requirements:
     - Show a preview of a proposed to-do or keyword subscription. Bind confirmation to the current user, thread and version and consume it at most once within ten minutes.
     - Keep ten exchanges, send at most four earlier exchanges as context and expire a thread after seven days of inactivity. Erasure revokes access without deleting saved objects.
     - Reject stale completions. Allow a retry after a failed or abandoned turn and limit calls per user and across the site.
+
+- id: agent.qq
+  category: behavior
+  rule: Run QQ model steps on the same Worker with a dedicated channel credential. The host owns user authorization and execution.
+  acceptance:
+    given: A QQ adapter sends a bounded user turn, a tool continuation or normalized media.
+    when: The Worker authorizes the channel, reserves a budget and calls the model.
+    then:
+    - Reject malformed exchanges, supplied system prompts and unavailable tools. Shared conversations can only advertise public commands, command discovery and time.
+    - Verify public sources in this step. Treat a recent historical article as a pointer and resolve current public visibility again.
+    - Return a complete reply or typed host requests. Never interpret a host request as authorization or a completed change.
+    - Restrict media to fixed upstream operations and normalized bytes. Bind references to their originating scope and conversation.
+    - Bound model requests, public reads, host requests and response sizes. Use tool-free calls for summaries and private image inspection.
+    - Keep channel metrics content-free. Never accept a browser session, account ID or access grant as the channel credential.
