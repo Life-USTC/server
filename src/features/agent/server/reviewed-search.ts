@@ -154,5 +154,6 @@ export async function relatedItems(
         ? formatShanghaiDate(new Date(+i.endsAt - 1))
         : formatShanghaiTimestamp(i.endsAt)),
     publicationId: i.publicationId,
+    publishedAt: i.publishedAt && formatShanghaiTimestamp(i.publishedAt),
   }));
 }

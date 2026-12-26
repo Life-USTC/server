@@ -27,6 +27,9 @@ const concepts = new Map<string, string>([
   ...noticeTopics.map((name) => [name, name] as const),
   ...publicationTopicNames,
 ]);
+const longestConcept = Math.max(
+  ...Array.from(concepts.keys(), (term) => term.length),
+);
 
 function subject(text: string) {
   const words = Array.from(segmenter.segment(text.trim()), (s) => s.segment);
@@ -36,25 +39,34 @@ function subject(text: string) {
   // building or event name together, even if ICU splits it into characters.
   let campus = "",
     topic = "";
-  for (let i = 1; i <= words.length; i++) {
-    const candidate = concepts.get(words.slice(0, i).join(""));
+  let start = 0,
+    end = words.length;
+  let prefix = "",
+    suffix = "";
+  for (let i = 0; i < words.length; i++) {
+    prefix += words[i];
+    if (prefix.length > longestConcept) break;
+    const candidate = concepts.get(prefix);
     if (candidate?.endsWith("校区")) {
       campus = candidate;
-      words.splice(0, i);
-      if (words[0] === "的") words.shift();
+      start = i + 1;
+      if (words[start] === "的") start++;
       break;
     }
   }
-  for (let i = 0; i < words.length; i++) {
-    const candidate = concepts.get(words.slice(i).join(""));
+  // Look back only as far as the longest alias. Retain the longest match.
+  for (let i = words.length - 1; i >= start; i--) {
+    suffix = words[i] + suffix;
+    if (suffix.length > longestConcept) break;
+    const candidate = concepts.get(suffix);
     if (candidate) {
       topic = candidate;
-      words.splice(i);
-      if (words.at(-1) === "的") words.pop();
-      break;
+      end = i;
     }
   }
-  return [campus, words.join("").trim(), topic].filter(Boolean).join(" ");
+  if (topic && end > start && words[end - 1] === "的") end--;
+  const name = words.slice(start, end).join("").trim();
+  return [campus, name, topic].filter(Boolean).join(" ");
 }
 
 // A date on a reviewed occurrence is different from a publication window.

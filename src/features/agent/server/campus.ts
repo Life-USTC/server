@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 import type { Brief } from "../lib/timeline";
 import { periodText } from "../lib/timeline";
 import { analysis, analysisTask, verifyProposal } from "./analysis";
@@ -33,13 +34,21 @@ export type CampusData = {
       state?: string;
     }[]
   >;
-  news: (q: string) => Promise<{ id: string; title: string }[]>;
+  news: (
+    q: string,
+  ) => Promise<{ id: string; title: string; publishedAt?: Date | null }[]>;
   events: (args: {
     keyword?: string;
     date?: string;
     time?: string;
   }) => Promise<{ youngId: string; name: string }[]>;
 };
+// Date.toJSON() sends UTC. Before 08:00 the calendar day in that string
+// differs from the published day used by the reader and relative dates.
+function publicationTime(value?: Date | null) {
+  return value ? formatShanghaiTimestamp(value) : null;
+}
+
 export function campusTools(
   data: CampusData,
   includeNews = true,
@@ -79,6 +88,7 @@ export function campusTools(
       const { publicationId, title, state, change, kind } = item;
       const entry = {
         publicationId,
+        publishedAt: publicationTime(item.publishedAt),
         title,
         state,
         change,
@@ -153,6 +163,7 @@ export function campusTools(
             const brief = briefs?.get(r.id);
             return {
               ...r,
+              publishedAt: publicationTime(r.publishedAt),
               title: r.title.slice(0, 180),
               ...(brief ? { summary: brief.summary.slice(0, 230) } : {}),
               ...current(r.id, brief, false),
@@ -183,7 +194,7 @@ export function campusTools(
             brief?.revisionId === row.revisionId ? brief : undefined;
           return {
             title: row.title.slice(0, 300),
-            publishedAt: row.publishedAt,
+            publishedAt: publicationTime(row.publishedAt),
             body: row.body.slice(0, 3000),
             truncated: row.body.length > 3000,
             summary: approved?.summary,
@@ -231,7 +242,7 @@ export async function campus(
     source = JSON.stringify({
       title: article.title,
       body,
-      publishedAt: article.publishedAt,
+      publishedAt: publicationTime(article.publishedAt),
     });
   } else {
     source = input.question;
