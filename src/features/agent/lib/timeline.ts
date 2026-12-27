@@ -59,6 +59,35 @@ export type Brief = {
   highlights: string[];
   items: CampusEntry[];
 };
+// Keep one complete, verbatim quote when the same passage was selected
+// as both an article highlight and evidence for one or more items.
+export function sourceExcerpts(
+  highlights: string[],
+  items: { evidence: string }[],
+) {
+  const evidence = [...new Set(items.map((item) => item.evidence))];
+  // Never merge two different item statements, even if one contains the
+  // other. A qualifier in the longer passage can change its meaning.
+  return [
+    ...evidence,
+    ...[...new Set(highlights)].filter(
+      (quote) => !evidence.some((text) => text.includes(quote)),
+    ),
+  ];
+}
+
+export function isClosed(state: ItemState | undefined) {
+  return state === "cancelled" || state === "resolved";
+}
+
+export function isPast(state: ItemState | undefined) {
+  return state === "ended" || state === "past";
+}
+
+export function activeDeadline(item: Pick<CampusEntry, "kind" | "state">) {
+  return item.kind === "deadline" && item.state === "active";
+}
+
 export type TimelineFilters = {
   query: string;
   kind: CampusKind | "all";

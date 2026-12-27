@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { publicationReturnHref } from "@/features/publications/lib/publication-page-navigation";
-import { itemBoundary, itemState, periodText, timelineHref } from "./timeline";
+import {
+  itemBoundary,
+  itemState,
+  periodText,
+  sourceExcerpts,
+  timelineHref,
+} from "./timeline";
 
 const labels = { from: "开始", until: "截止", unknown: "待定" };
 const now = new Date("2027-01-12T15:59:59.999Z");
@@ -50,4 +56,23 @@ test("return links preserve the timeline query and reject unknown destinations",
     "/news/campus/../admin",
   ])
     assert.equal(publicationReturnHref(from), "/news");
+});
+
+test("review and reading retain literal evidence once, including a shared passage", () => {
+  const highlights = ["开始报名。", "关注报名情况。"];
+  const items = [
+    { evidence: "本周开始报名。面向全校学生。" },
+    { evidence: "面向全校学生。" },
+    { evidence: "本周开始报名。面向全校学生。" },
+  ];
+  const quotes = sourceExcerpts(highlights, items);
+  assert.deepEqual(quotes, [
+    "本周开始报名。面向全校学生。",
+    "面向全校学生。",
+    "关注报名情况。",
+  ]);
+  for (const { evidence } of items) {
+    assert.ok(quotes.includes(evidence));
+  }
+  assert.deepEqual(sourceExcerpts(highlights, []), highlights);
 });

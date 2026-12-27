@@ -78,7 +78,16 @@ test("review is private, conditional on the current run and reversible", async (
     );
     expect(job.rowCount).toBe(1);
     await page.goto(`${path}?revision=${revision}`);
-    await expect(page.getByText(evidence, { exact: true })).toBeVisible();
+    const queue = page.getByRole("combobox", { name: "处理队列" });
+    await expect(queue).toHaveValue("review");
+    await expect(queue.getByRole("option", { selected: true })).toHaveText(
+      "待审核 (1)",
+    );
+    const runs = page.getByText("今日运行", { exact: true });
+    await expect(runs).toBeHidden();
+    await page.getByText("近期运行记录", { exact: true }).click();
+    await expect(runs).toBeVisible();
+    await expect(page.getByRole("blockquote")).toHaveText([evidence]);
     const edited = "东校区图书馆周一闭馆";
     await page.getByLabel("AI 摘要").fill(edited);
     await page.getByText("修正事项", { exact: true }).first().click();
@@ -106,7 +115,9 @@ test("review is private, conditional on the current run and reversible", async (
       form: { operation: "approve", target: revision, runId },
     });
     expect(duplicate.status()).toBe(409);
-    await page.goto(`${path}?state=approved&revision=${revision}`);
+    await queue.selectOption({ label: "已通过 (1)" });
+    await page.getByRole("button", { name: "查看", exact: true }).click();
+    await expect(queue).toHaveValue("approved");
     await expect(page.getByLabel("AI 摘要")).toHaveValue(edited);
     await expect(page.getByText("重复项")).toHaveCount(0);
     await page.getByRole("button", { name: "撤回发布" }).click();

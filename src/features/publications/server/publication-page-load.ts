@@ -84,15 +84,13 @@ export async function loadPublicationListPage(url: URL, locale: AppLocale) {
           organizerHref: organizers.get(item.source.id),
           reviewed:
             brief?.revisionId === item.revision.id
-              ? {
+              ? ({
                   summary: brief.summary,
                   tags: brief.tags,
-                  stateLabel:
-                    brief.items.length === 1
-                      ? copy.campus.state[brief.items[0].state]
-                      : undefined,
+                  state:
+                    brief.items.length === 1 ? brief.items[0].state : undefined,
                   updated: brief.items.some((i) => i.publicationId !== item.id),
-                }
+                } as const)
               : undefined,
         };
       }),

@@ -89,34 +89,36 @@ async function useExample(value: string) {
 {#if current}
   <CollectionPage
     title={c.title}
-    description={thread ? undefined : c.intro}
+    inlineActions
     width="reading"
     panel={false}
   >
-    {#snippet actions()}<Button href="/search" variant="outline">{c.toSearch}</Button>{/snippet}
+    {#snippet actions()}<Button href="/search" variant="link" class="px-0">{c.toSearch}</Button>{/snippet}
+    {#if !thread}<p class="text-muted-foreground">{c.intro}</p>{/if}
     {#if form?.error}<p role="alert" class="text-destructive-text">{form.error}</p>{/if}
     {#if !data.available}<p role="status" class="text-muted-foreground">{c.off}</p>{/if}
     {#if !thread && data.available}
-      <form method="POST" use:enhance={submit} class="grid gap-5 text-sm leading-relaxed">
+      <form method="POST" use:enhance={submit} class="grid min-w-0 grid-cols-1 gap-5 text-sm leading-relaxed wrap-anywhere">
         {@render actor()}
         <input type="hidden" name="action" value="start" />
-        <div class="grid gap-2 text-muted-foreground">
-          <p>{c.privacy}</p>
-          <p>{c.storage}</p>
+        <div class="grid gap-1 border-t pt-5">
+          <label class="flex items-start gap-3 font-medium">
+            <Checkbox class="mt-1" name="consent" value="yes" aria-describedby="assistant-privacy" bind:checked={agree} required />
+            {c.consent}
+          </label>
+          <div id="assistant-privacy" class="grid gap-1 ps-7 text-muted-foreground">
+            <p>{c.privacy}</p>
+            <p>{c.storage}</p>
+          </div>
         </div>
-        <label class="flex items-start gap-3">
-          <Checkbox class="mt-1" name="consent" value="yes" bind:checked={agree} required />
-          <span class="font-medium">{c.consent}</span>
-        </label>
-        <label class="flex items-start gap-3">
-          <Checkbox class="mt-1" name="personal" value="yes" bind:checked={personal} />
-          <span class="grid gap-1">
-            <span class="font-medium">{c.personal}</span><span class="text-muted-foreground">
-              {c.details}
-            </span>
-          </span>
-        </label>
-        <div><Button type="submit" disabled={!agree || processing}>{c.open}</Button></div>
+        <div class="grid gap-1">
+          <label class="flex items-start gap-3 font-medium">
+            <Checkbox class="mt-1" name="personal" value="yes" aria-describedby="assistant-personal" bind:checked={personal} />
+            {c.personal}
+          </label>
+          <p id="assistant-personal" class="ps-7 text-muted-foreground">{c.details}</p>
+        </div>
+        <Button class="max-w-full justify-self-start whitespace-normal" type="submit" disabled={!agree || processing}>{c.open}</Button>
       </form>
     {:else if thread}
       <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
