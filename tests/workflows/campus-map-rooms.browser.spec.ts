@@ -5,17 +5,24 @@ test.use({ locale: "zh-CN" });
 test("a teaching building notice can open before related records arrive", async ({
   page,
 }) => {
-  await page.route("**/campus/map/records?**", (route) =>
-    route.fulfill({
-      json: { reading: {}, relations: { organizations: {}, events: {} } },
-    }),
-  );
-  await page.goto(
-    "/campus/map?place=west.teaching-3-ab&date=2026-12-19&time=06:15&panel=place&section=notices&mode=2d",
-  );
-  const notices = page.locator('#modal[open] [data-section="notices"]');
-  await expect(notices).toContainText("三教 A、B、C 楼研考封闭");
-  await expect(notices.locator('[data-do="notice-detail"]')).toHaveCount(1);
+  const release = Promise.withResolvers<void>();
+  await page.route("**/campus/map/records?**", async (route) => {
+    await release.promise;
+    await route.continue();
+  });
+  const response = page.waitForResponse("**/campus/map/records?**");
+  try {
+    await page.goto(
+      "/campus/map?place=west.teaching-3-ab&date=2026-12-19&time=06:15&panel=place&section=notices&mode=2d",
+    );
+    const dialog = page.getByRole("dialog");
+    await expect(
+      dialog.getByRole("button", { name: "三教 A、B、C 楼研考封闭" }),
+    ).toBeVisible();
+  } finally {
+    release.resolve();
+  }
+  expect((await response).ok()).toBe(true);
 });
 
 test("the same-floor classroom picker stays open when records finish loading", async ({
