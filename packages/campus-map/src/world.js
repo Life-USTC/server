@@ -19,6 +19,10 @@ export function bounds(points) {
   return [l, b, r, t];
 }
 export const midpoint = ([l, b, r, t]) => [(l + r) / 2, (b + t) / 2];
+// Keep the GPU cut plane, storey geometry and projected SVG hit areas aligned.
+/** @param {{ h: number, lv: number }} building */
+export const floorStep = (building) => Math.min(4.5, building.h / building.lv);
+
 export function campusesInFrame(source, groups = {}) {
   const sites = Object.values(source)
     .filter((c) => c.border)

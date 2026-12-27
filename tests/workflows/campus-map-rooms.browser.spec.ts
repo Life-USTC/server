@@ -2,6 +2,22 @@ import { expect, test } from "@playwright/test";
 
 test.use({ locale: "zh-CN" });
 
+test("a teaching building notice can open before related records arrive", async ({
+  page,
+}) => {
+  await page.route("**/campus/map/records?**", (route) =>
+    route.fulfill({
+      json: { reading: {}, relations: { organizations: {}, events: {} } },
+    }),
+  );
+  await page.goto(
+    "/campus/map?place=west.teaching-3-ab&date=2026-12-19&time=06:15&panel=place&section=notices&mode=2d",
+  );
+  const notices = page.locator('#modal[open] [data-section="notices"]');
+  await expect(notices).toContainText("三教 A、B、C 楼研考封闭");
+  await expect(notices.locator('[data-do="notice-detail"]')).toHaveCount(1);
+});
+
 test("the same-floor classroom picker stays open when records finish loading", async ({
   page,
 }) => {

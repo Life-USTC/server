@@ -32,6 +32,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { structures } from "./architecture.js";
 import { CoachFleet } from "./coach.js";
 import { IndoorSection } from "./indoor-section.js";
+import { floorStep } from "./world.js";
 
 function groupLines(items, height, color, opacity = 1) {
   const a = [];
@@ -150,7 +151,7 @@ function stylePalette(materials, dark) {
 function cutawayBounds(owner, level) {
   if (!owner?.indoor?.[level]) return null;
   const bounds = new Box3();
-  const cap = 0.25 + Math.min(4.5, owner.h / owner.lv) * level;
+  const cap = 0.25 + floorStep(owner) * level;
   for (const [x, y] of owner.indoor[level].outline) {
     bounds.expandByPoint(new Vector3(x, cap, -y));
   }

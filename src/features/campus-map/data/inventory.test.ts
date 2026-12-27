@@ -5,6 +5,7 @@ import { inflateSync } from "node:zlib";
 import campuses from "../../../../public/atlas/campuses.json";
 import rooms from "../../../../public/atlas/rooms.json";
 import { floorAccess } from "../engine/access.js";
+import { buildingPlanSchema } from "../floor-schema";
 
 const atlas = new URL("../../../../public/atlas/", import.meta.url);
 
@@ -35,8 +36,8 @@ test("room links follow the actual traced floors", () => {
       .sort(),
   );
   for (const [fid, site] of Object.entries(rooms)) {
-    const building = JSON.parse(
-      readFileSync(new URL(`indoor/${fid}.json`, atlas), "utf8"),
+    const building = buildingPlanSchema.parse(
+      JSON.parse(readFileSync(new URL(`indoor/${fid}.json`, atlas), "utf8")),
     );
     assert.deepEqual(
       Object.keys(building).sort(),
@@ -55,13 +56,9 @@ test("room links follow the actual traced floors", () => {
         `${fid} ${floor}F needs a facility source`,
       );
       const seen = new Set<string>();
-      for (const { kind, p, angle } of facilities) {
-        assert.ok(["stairs", "lift", "entry"].includes(kind));
-        assert.ok(angle === undefined || Number.isFinite(angle));
-        assert.equal(p.length, 2);
-        for (const axis of [0, 1]) {
-          const range = outline.map((point: number[]) => point[axis]);
-          assert.ok(Number.isFinite(p[axis]));
+      for (const { p } of facilities) {
+        for (const axis of [0, 1] as const) {
+          const range = outline.map((point) => point[axis]);
           assert.ok(
             p[axis] >= Math.min(...range) - 1 &&
               p[axis] <= Math.max(...range) + 1,

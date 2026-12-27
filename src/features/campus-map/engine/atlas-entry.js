@@ -78,7 +78,6 @@ import {
   icon,
   labelOf,
   matchesCategory,
-  osmUrl,
   placeGlyph,
   placeTitle,
   shortName,
@@ -98,8 +97,8 @@ const aedQuery =
 
 export function mountMap(db, history, signal, onRoomChange) {
   db.directory = structuredClone(mapDirectory);
-  const listen = (node, name, handler) =>
-    node.addEventListener(name, handler, { signal });
+  const listen = (node, name, handler, capture = false) =>
+    node.addEventListener(name, handler, { signal, capture });
   const { lite } = db;
   const pendingFloors = new Set();
   const { campuses: C, rooms: R, transit: B, sources: S } = db;
@@ -234,9 +233,6 @@ export function mountMap(db, history, signal, onRoomChange) {
     if (!v) return "";
     return url(v[1], title || displayName(v[0]), kind);
   };
-  function osm(f) {
-    return url(osmUrl(f), t("OSM 要素", "OSM feature"), "source");
-  }
 
   function links(anchors) {
     const a = anchors.filter(Boolean);
@@ -785,7 +781,7 @@ export function mountMap(db, history, signal, onRoomChange) {
       const nearest = nearbyAED(all);
       return {
         places: nearest.map((a) => a.f),
-        pins: nearest.map(({ f }, i) => ({
+        pins: nearest.map(({ f }) => ({
           fid: f.id,
           label: [labelOf(f), displayName(policy.aed[f.id])]
             .filter(Boolean)
@@ -947,7 +943,7 @@ export function mountMap(db, history, signal, onRoomChange) {
   ) {
     if (board) return stopDirectory(board);
     if (aedQuery.test(q)) {
-      const rows = nearbyAED(places).map(({ f, meters }, i) =>
+      const rows = nearbyAED(places).map(({ f, meters }) =>
         featureRow(
           f,
           shortName[f.campus] +
@@ -2397,8 +2393,7 @@ export function mountMap(db, history, signal, onRoomChange) {
     );
   }
   function venueInfo(f) {
-    const def = policy.places[f.id],
-      row = db.directory[f.id];
+    const row = db.directory[f.id];
     const at = f.external
       ? f.location
       : row?.address ||
@@ -2513,7 +2508,10 @@ export function mountMap(db, history, signal, onRoomChange) {
       .sort(([, a], [, b]) => b.date.localeCompare(a.date));
     const currentNotices = room
       ? []
-      : noticesOf(f.id).filter((n) => !letters[n.source]?.pid);
+      : noticesOf(f.id).filter(
+          (n) =>
+            !updates.some(([id]) => S[n.source]?.[2]?.endsWith("/news/" + id)),
+        );
     if (updates.length || currentNotices.length)
       choices.push([
         "notices",
@@ -2557,12 +2555,6 @@ export function mountMap(db, history, signal, onRoomChange) {
             .join("") +
           "</div>"
         : "";
-    const subtitle = [
-      room && placeName(f),
-      room && st.floor && floorLabel(st.floor),
-    ]
-      .filter(Boolean)
-      .join(" · ");
     const title = room || placeTitle(f);
     const site = view.world.index[f.campus],
       frame = tileFrame(site),
@@ -2867,12 +2859,9 @@ export function mountMap(db, history, signal, onRoomChange) {
       ? btn(
           "more-records",
           "",
-          t(
-            loader.action,
-            loader.action.startsWith("重试")
-              ? "Retry loading related content"
-              : "Load more related content",
-          ),
+          loader.action === "retry"
+            ? t("重试加载相关内容", "Retry loading related content")
+            : t("加载更多相关内容", "Load more related content"),
           "inline-action",
         )
       : "";

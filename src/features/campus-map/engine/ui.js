@@ -344,13 +344,6 @@ export const campusFull = Object.fromEntries(
     t(a.name, englishCampuses[k]?.[0] ?? a.name),
   ]),
 );
-export const osmUrl = (f) => {
-  const k = f.osm || f.id;
-  const what = { w: "way", n: "node", r: "relation" }[k[0]];
-  return what && /^[wnr][0-9]+$/.test(k)
-    ? "https://www.openstreetmap.org/" + what + "/" + k.slice(1)
-    : "";
-};
 export const fmtBytes = (n) =>
   n < 1024
     ? Math.round(n) + " B"

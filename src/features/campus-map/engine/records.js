@@ -56,7 +56,7 @@ export function recordLoader(signal, accept, refresh, clear) {
       return clear();
     },
     get action() {
-      return failed ? "重试加载相关内容" : next ? "加载更多相关内容" : "";
+      return failed ? "retry" : next ? "more" : "";
     },
     more() {
       if (!pending && (failed || next)) void request();

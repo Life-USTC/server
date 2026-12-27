@@ -1,7 +1,6 @@
-import { bounds } from "@life-ustc/campus-map";
+import { bounds, floorStep } from "@life-ustc/campus-map";
 import { t } from "./language.js";
 
-const floorStep = (f) => Math.min(4.5, f.h / f.lv);
 export const floorHeight = (f, level) => 0.32 + level * floorStep(f);
 
 export const facilities = {

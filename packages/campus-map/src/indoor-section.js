@@ -12,6 +12,7 @@ import {
   Vector2,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { floorStep } from "./world.js";
 
 const palette = {
   light: {
@@ -312,7 +313,7 @@ export class IndoorSection extends Group {
   constructor(building, origin, level, room, reducedMotion, dark) {
     super();
     this.buildingId = building.id;
-    this.step = Math.min(4.5, building.h / building.lv);
+    this.step = floorStep(building);
     this.end = level;
     this.start = level;
     this.progress = level;
