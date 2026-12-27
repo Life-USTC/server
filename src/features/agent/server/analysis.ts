@@ -7,7 +7,7 @@ export const ANALYSIS_VERSION = 1;
 const term = z.string().trim().min(1).max(80);
 const highlightLimit = 4;
 const excerpt = z.string().trim().min(1).max(300);
-const highlight = excerpt.min(2);
+const highlight = excerpt.refine((text) => Array.from(text).length > 1);
 const stamp = z.string().trim().min(10).max(35).nullable();
 export const evidenceImage = z.string().regex(/^[a-f0-9]{64}$/);
 export const itemKind = z.enum(["activity", "service_change", "deadline"]);
