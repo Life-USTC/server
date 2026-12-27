@@ -27,8 +27,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-bun-env
-        with:
-          skip-project-prepare: "true"
       - run: bun run check
 
   prepare-workflows:
@@ -42,8 +40,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-bun-env
-        with:
-          skip-project-prepare: "true"
       - name: Distribute native Playwright shards
         id: matrix
         run: |
@@ -115,8 +111,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-bun-env
-        with:
-          skip-project-prepare: "true"
       - name: Identify Chromium shell cache
         id: chromium-key
         env:
@@ -177,15 +171,44 @@ jobs:
           SHARDS: ${{ matrix.shards }}
           NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
         run: |
-          # Never seed or run tests against the migration template.
           admin="postgresql://postgres:postgres@$POSTGRES_ENDPOINT"
-          createdb --maintenance-db="$admin/life_ustc_test" life_ustc_schema
-          DATABASE_URL="$admin/life_ustc_schema" bun run db:migrate:deploy
+          maintenance="$admin/life_ustc_test"
+          fixture="$admin/life_ustc_fixture"
+          createdb --maintenance-db="$maintenance" life_ustc_fixture
+          DATABASE_URL="$fixture" bun run db:migrate:deploy
           if [[ "$WORKFLOW_GROUP" == 1 ]]; then
-            DATABASE_URL="$admin/life_ustc_schema" bun x --no-install prisma migrate diff \
+            DATABASE_URL="$fixture" bun x --no-install prisma migrate diff \
               --from-config-datasource --to-schema prisma/schema.prisma --exit-code
-            DATABASE_URL="$admin/life_ustc_schema" bun run sql:check
+            DATABASE_URL="$fixture" bun run sql:check
           fi
+          psql "$fixture" -X --set=ON_ERROR_STOP=1 \
+            --set=database_name=life_ustc_fixture \
+            --set=app_password=runtime-test-password \
+            --set=auth_password=auth-runtime-test-password \
+            --set=maintenance_password=maintenance-runtime-test-password \
+            --file=prisma/roles/production-runtime-bootstrap.sql
+          ALLOW_DATABASE_SEED=true DATABASE_URL="$fixture" sh prisma/seed.sh
+          psql "$maintenance" -X --set=ON_ERROR_STOP=1 \
+            --command='ALTER DATABASE life_ustc_fixture ALLOW_CONNECTIONS false'
+
+          # PostgreSQL clones object grants but starts with default database grants.
+          copy_database_grants() {
+            psql "$maintenance" -Xq --single-transaction --set=ON_ERROR_STOP=1 \
+              --set=database="$1" --file=- <<'SQL'
+          REVOKE ALL ON DATABASE :"database" FROM PUBLIC;
+          SELECT format(
+            'GRANT %s ON DATABASE %I TO %s%s',
+            privilege_type,
+            :'database',
+            CASE WHEN grantee = 0 THEN 'PUBLIC' ELSE quote_ident(pg_get_userbyid(grantee)) END,
+            CASE WHEN is_grantable THEN ' WITH GRANT OPTION' ELSE '' END
+          )
+          FROM pg_database
+          CROSS JOIN LATERAL aclexplode(datacl)
+          WHERE datname = 'life_ustc_fixture' AND grantee <> datdba
+          \gexec
+          SQL
+          }
 
           failed=0
           # Read from a separate descriptor so child processes cannot consume later shards.
@@ -197,9 +220,10 @@ jobs:
               set -e
               database="life_ustc_test_$shard"
               endpoint="$POSTGRES_ENDPOINT/$database"
-              createdb --maintenance-db="$admin/life_ustc_test" --template=life_ustc_schema "$database"
+              createdb --maintenance-db="$maintenance" --template=life_ustc_fixture "$database"
               # Bound tmpfs use to the template and one case, including on test failure.
-              trap 'dropdb --maintenance-db="$admin/life_ustc_test" "$database" || exit 1' EXIT
+              trap 'dropdb --maintenance-db="$maintenance" "$database" || exit 1' EXIT
+              copy_database_grants "$database"
               export FUNCTION_OWNER_DATABASE_URL="$admin/$database"
               export DATABASE_URL="postgresql://life_ustc_runtime:runtime-test-password@$endpoint"
               export AUTH_DATABASE_URL="postgresql://life_ustc_auth_runtime:auth-runtime-test-password@$endpoint"
@@ -207,20 +231,13 @@ jobs:
               export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="$DATABASE_URL"
               export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH="$AUTH_DATABASE_URL"
               export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE="$MAINTENANCE_DATABASE_URL"
-              psql "$FUNCTION_OWNER_DATABASE_URL" -X --set=ON_ERROR_STOP=1 \
-                --set=database_name="$database" \
-                --set=app_password=runtime-test-password \
-                --set=auth_password=auth-runtime-test-password \
-                --set=maintenance_password=maintenance-runtime-test-password \
-                --file=prisma/roles/production-runtime-bootstrap.sql
-              ALLOW_DATABASE_SEED=true DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" sh prisma/seed.sh
-
               if [[ "$shard" == 1 ]]; then
                 # Keep plan data independent of the selected Playwright case.
                 (
                   plans=life_ustc_test_plans
-                  createdb --maintenance-db="$admin/life_ustc_test" --template="$database" "$plans"
-                  trap 'dropdb --maintenance-db="$admin/life_ustc_test" "$plans"' EXIT
+                  createdb --maintenance-db="$maintenance" --template=life_ustc_fixture "$plans"
+                  trap 'dropdb --maintenance-db="$maintenance" "$plans"' EXIT
+                  copy_database_grants "$plans"
                   psql "$admin/$plans" -Xq -v ON_ERROR_STOP=1 -f scripts/seed-query-plans.sql
                   DATABASE_URL="${DATABASE_URL%/*}/$plans" SQL_MAX_BLOCKS=512 \
                     bun --no-env-file scripts/check-query-plans.ts --full-pages
