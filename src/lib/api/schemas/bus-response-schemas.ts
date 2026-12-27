@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { busCampusSchema } from "./misc-response-schema-core";
+import { busCampusSchema } from "./academic-location-response-schemas";
 import {
   campusCalendarDateSchema,
   campusClockSchema,
@@ -66,7 +66,7 @@ const busRouteSummarySchema = z.strictObject({
   ),
 });
 
-const busRouteCoreSchema = busRouteSummarySchema.pick({
+export const busRouteCoreSchema = busRouteSummarySchema.pick({
   id: true,
   nameCn: true,
   nameEn: true,
@@ -87,66 +87,44 @@ const busTripSummarySchema = z.strictObject({
   arrivalMinutes: z.number().int().nullable(),
 });
 
+const busNoticeSchema = z
+  .strictObject({
+    message: z.string().nullable(),
+    url: z.string().nullable(),
+  })
+  .nullable();
+
+const busVersionSchema = z.strictObject({
+  id: z.number().int(),
+  key: z.string(),
+  title: z.string(),
+  effectiveFrom: campusCalendarDateSchema.nullable(),
+  effectiveUntil: campusCalendarDateSchema.nullable(),
+  importedAt: dateTimeSchema,
+  notice: busNoticeSchema,
+});
+
+const busPreferenceSchema = z.strictObject({
+  preferredOriginCampusId: z.number().int().nullable(),
+  preferredDestinationCampusId: z.number().int().nullable(),
+  showDepartedTrips: z.boolean(),
+});
+
 export const busQueryResponseSchema = z.strictObject({
   service: busServiceSchema.optional(),
   locale: z.enum(["zh-cn", "en-us"]),
   fetchedAt: dateTimeSchema,
-  version: z
-    .strictObject({
-      id: z.number().int(),
-      key: z.string(),
-      title: z.string(),
-      effectiveFrom: campusCalendarDateSchema.nullable(),
-      effectiveUntil: campusCalendarDateSchema.nullable(),
-      importedAt: dateTimeSchema,
-      notice: z
-        .strictObject({
-          message: z.string().nullable(),
-          url: z.string().nullable(),
-        })
-        .nullable(),
-    })
-    .nullable(),
-  availableVersions: z.array(
-    z.strictObject({
-      id: z.number().int(),
-      key: z.string(),
-      title: z.string(),
-      effectiveFrom: campusCalendarDateSchema.nullable(),
-      effectiveUntil: campusCalendarDateSchema.nullable(),
-      importedAt: dateTimeSchema,
-      notice: z
-        .strictObject({
-          message: z.string().nullable(),
-          url: z.string().nullable(),
-        })
-        .nullable(),
-    }),
-  ),
+  version: busVersionSchema.nullable(),
+  availableVersions: z.array(busVersionSchema),
   campuses: z.array(busCampusSummarySchema),
   routes: z.array(busRouteSummarySchema),
   trips: z.array(busTripSummarySchema),
-  preferences: z
-    .strictObject({
-      preferredOriginCampusId: z.number().int().nullable(),
-      preferredDestinationCampusId: z.number().int().nullable(),
-      showDepartedTrips: z.boolean(),
-    })
-    .nullable(),
-  notice: z
-    .strictObject({
-      message: z.string().nullable(),
-      url: z.string().nullable(),
-    })
-    .nullable(),
+  preferences: busPreferenceSchema.nullable(),
+  notice: busNoticeSchema,
 });
 
 export const busPreferenceResponseSchema = z.strictObject({
-  preference: z.strictObject({
-    preferredOriginCampusId: z.number().int().nullable(),
-    preferredDestinationCampusId: z.number().int().nullable(),
-    showDepartedTrips: z.boolean(),
-  }),
+  preference: busPreferenceSchema,
 });
 
 export const busRouteSearchResponseSchema = z.strictObject({
@@ -162,12 +140,7 @@ export const busRouteSearchResponseSchema = z.strictObject({
       weekdayTrips: z.number().int().nonnegative(),
       saturdayTrips: z.number().int().nonnegative(),
       sundayTrips: z.number().int().nonnegative(),
-      stops: z.array(
-        z.strictObject({
-          stopOrder: z.number().int(),
-          campus: busCampusSummarySchema,
-        }),
-      ),
+      stops: busRouteSummarySchema.shape.stops,
     }),
   ),
 });

@@ -414,19 +414,6 @@
     border-radius: 4px 4px 0 0;
     background: var(--green);
   }
-  .notice-count {
-    font-weight: 580;
-    display: inline-grid;
-    place-items: center;
-    background: #ebf3ef;
-    color: #417768;
-    border-radius: 10px;
-    min-width: 17px;
-    padding: 0 4px;
-    height: 17px;
-    font-size: 10px;
-    line-height: 1;
-  }
   #content {
     flex: 1;
     min-height: 0;
@@ -465,17 +452,6 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-  }
-  .place-title {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin: 10px 0 17px;
-  }
-  .place-title h2 {
-    font-size: 22px;
-    line-height: 1.35;
-    overflow-wrap: anywhere;
   }
   .place-title p,
   .eyebrow,
@@ -543,18 +519,6 @@
   }
   .wide {
     width: 100%;
-  }
-  .travel-action {
-    margin: 16px 0 19px;
-  }
-  .travel-action .primary {
-    height: 44px;
-  }
-  .travel-action .primary .ico:last-child {
-    margin-left: auto;
-  }
-  .travel-action .primary span {
-    margin-right: auto;
   }
   .block {
     margin-top: 20px;
@@ -697,11 +661,6 @@
     font-size: 12.5px;
     border-bottom: 1px solid var(--line);
   }
-  .link-stack {
-    display: flex;
-    flex-direction: column;
-    margin-top: 10px;
-  }
   .floor-select,
   .times,
   .mini-rooms,
@@ -744,28 +703,6 @@
     background: #ecf6f1;
     color: var(--green);
   }
-  .floor-board {
-    margin: 10px 0 5px;
-    border: 1px solid #e6eeea;
-    border-radius: 11px;
-    background-color: #f9fbf9;
-    background-image: radial-gradient(#dce8e0 0.8px, transparent 0.9px);
-    background-size: 11px 11px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    min-height: 87px;
-    padding: 6px;
-    overflow: hidden;
-  }
-  .floor-sketch {
-    width: 100%;
-    height: auto;
-    max-height: 164px;
-    min-height: 78px;
-    display: block;
-    overflow: visible;
-  }
   .room-shape {
     cursor: pointer;
   }
@@ -794,12 +731,6 @@
   .room-shape:focus-visible polygon {
     stroke: #117d69;
     stroke-width: 2px;
-  }
-  .floor-tip {
-    margin: 4px 0 2px;
-  }
-  .floor-tip > span {
-    gap: 4px;
   }
   .mini-rooms {
     gap: 5px;
@@ -861,13 +792,6 @@
   .result > .ico {
     color: #8ba399;
   }
-  .alert-dot,
-  .layer-btn i {
-    height: 6px;
-    width: 6px;
-    border-radius: 50%;
-    background: #ca6925;
-  }
   .empty {
     padding: 28px 12px 24px;
     display: flex;
@@ -897,10 +821,6 @@
   .notice-card.active {
     border-color: #c1ded1;
     background: #fcfefc;
-  }
-  .notice-top {
-    color: var(--soft);
-    font-size: 11.5px;
   }
   .notice-card h4 {
     margin-top: 9px;
@@ -1121,26 +1041,12 @@
   .beyond .station-dot {
     border-color: #a1b9ae;
   }
-  .stop-context {
-    margin: 11px 0;
-    padding: 10px 11px;
-    background: #f3f7f4;
-    border-radius: 9px;
-    font-size: 12.5px;
-  }
   .stop-context strong,
   .via {
     display: flex;
     align-items: center;
     gap: 5px;
     color: #2b6156;
-  }
-  .stop-context .source {
-    display: inline-flex;
-    align-items: center;
-    margin-top: 4px;
-    font-size: 12px;
-    gap: 3px;
   }
   .ride-buttons button,
   .two-buttons button {

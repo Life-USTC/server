@@ -8,6 +8,7 @@ import {
   publicationIngestionHeaders as headers,
   publicationBody,
   publicationObject,
+  registerPublicationBatch,
   registerPublications,
   uploadPublicationObjects,
 } from "./publication-setup";
@@ -3248,60 +3249,32 @@ test("skip only the archived NSRL recommendations before the article", async ({
     article.replace("- 2026.04.21", "正文开始"),
   ];
   const observedAt = "2026-12-20T10:00:00Z";
-  const batch = await request.post("/api/ingestion/publications/batches", {
-    headers,
-    data: {
-      protocolVersion: "1",
-      producerVersion: "playwright",
-      clientRunId: run,
-      batchId: run,
+  const results = await registerPublicationBatch(request, {
+    batchId: run,
+    observedAt,
+    sources: [
+      { id: source, name: "国家同步辐射实验室" },
+      { id: run, name: "Other publisher" },
+    ],
+    items: documents.map((text, i) => ({
+      sourceId: i === 1 ? run : source,
+      canonicalUrl: `${site}/${run}/${i}`,
+      publicationType: "notice",
+      title: `采购通知 ${i}`,
+      summary: "国家同步辐射实验室",
+      revisionHash: digest(`${run}/${i}`),
+      imageSources: { [digest(icon)]: icon },
       observedAt,
-      sources: [
-        { id: source, name: "国家同步辐射实验室" },
-        { id: run, name: "Other publisher" },
-      ],
-      items: documents.map((text, i) => ({
-        sourceId: i === 1 ? run : source,
-        canonicalUrl: `${site}/${run}/${i}`,
-        publicationType: "notice",
-        title: `采购通知 ${i}`,
-        summary: "国家同步辐射实验室",
-        revisionHash: digest(`${run}/${i}`),
-        imageSources: { [digest(icon)]: icon },
-        observedAt,
-        objects: [
-          {
-            kind: "body_markdown",
-            contentType: "text/markdown",
-            size: Buffer.byteLength(text),
-            sha256: digest(text),
-          },
-        ],
-      })),
-    },
+      objects: [publicationObject(publicationBody("body_markdown", text))],
+    })),
   });
-  await expect(batch).toBeOK();
-  const { results } = await batch.json();
-  const plan = await request.post("/api/ingestion/publications/objects/plan", {
-    headers,
-    data: {
-      batchId: run,
-      objects: Array.from(new Set(documents), (text) => ({
-        kind: "body_markdown",
-        sha256: digest(text),
-      })),
-    },
-  });
-  await expect(plan).toBeOK();
-  for (const object of (await plan.json()).objects) {
-    if (object.status === "already_present") continue;
-    await expect(
-      await request.put(object.uploadUrl, {
-        headers: { ...headers, ...object.requiredHeaders },
-        data: documents.find((text) => digest(text) === object.sha256),
-      }),
-    ).toBeOK();
-  }
+  await uploadPublicationObjects(
+    request,
+    run,
+    Array.from(new Set(documents), (text) =>
+      publicationBody("body_markdown", text),
+    ),
+  );
 
   // Read the same Markdown under both publishers, then read the unfiltered one again.
   for (const i of [1, ...documents.keys()]) {

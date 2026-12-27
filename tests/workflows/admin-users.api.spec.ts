@@ -1,5 +1,6 @@
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { expectBlockedQuery } from "./database-locks";
 import { signIn } from "./setup";
 
 async function asAdmin(request: APIRequestContext) {
@@ -40,14 +41,7 @@ test("a concurrent suspension cannot change the badge or total of an in-flight c
       SELECT pg_advisory_lock(2412)`);
     const pending = userPage(request, path);
     try {
-      await expect
-        .poll(async () => {
-          const { rows } = await db.query(`SELECT EXISTS(SELECT FROM pg_locks
-          WHERE locktype='advisory' AND NOT granted
-          AND pg_backend_pid()=ANY(pg_blocking_pids(pid))) AS waiting`);
-          return rows[0].waiting;
-        })
-        .toBe(true);
+      await expectBlockedQuery(db, "advisory");
       await db.query(
         `INSERT INTO "UserSuspension"(id,"userId",reason) VALUES ($1,$1,'Suspended during read')`,
         [id],

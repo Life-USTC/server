@@ -61,8 +61,6 @@ const descriptionUpsertInputSchema = descriptionTargetInputSchema.extend({
     ),
 });
 
-type DescriptionTargetInput = z.infer<typeof descriptionTargetInputSchema>;
-
 export function registerDescriptionTools(server: McpToolRegistrar) {
   server.registerTool(
     "community_description_get",
@@ -74,7 +72,7 @@ export function registerDescriptionTools(server: McpToolRegistrar) {
     },
     async (args, extra) => {
       const mode = resolveMcpMode(args.mode);
-      const resolved = await resolveDescriptionTargetForTool(args, true);
+      const resolved = await resolveDescriptionTargetReference(args);
       if (!resolved.ok) {
         return jsonToolResult(unresolvedDescriptionTargetPayload(resolved), {
           mode,
@@ -109,7 +107,7 @@ export function registerDescriptionTools(server: McpToolRegistrar) {
     },
     async (args, extra) => {
       const mode = resolveMcpMode(args.mode);
-      const resolved = await resolveDescriptionTargetForTool(args, true);
+      const resolved = await resolveDescriptionTargetReference(args);
       if (!resolved.ok) {
         return jsonToolResult(unresolvedDescriptionTargetPayload(resolved), {
           mode,
@@ -117,8 +115,6 @@ export function registerDescriptionTools(server: McpToolRegistrar) {
       }
 
       const userId = getUserId(extra.http?.authInfo);
-      const targetType = resolved.targetType;
-      const content = args.content.trim();
       const result = await upsertDescriptionContent({
         auditMetadata: {
           ...(extra.http?.authInfo
@@ -126,9 +122,8 @@ export function registerDescriptionTools(server: McpToolRegistrar) {
             : null),
           source: "mcp",
         },
-        content,
-        targetId: resolved.targetId,
-        targetType,
+        content: args.content,
+        resolved,
         userId,
       });
 
@@ -154,21 +149,6 @@ export function registerDescriptionTools(server: McpToolRegistrar) {
       );
     },
   );
-}
-
-async function resolveDescriptionTargetForTool(
-  input: DescriptionTargetInput,
-  verifyExistence: boolean,
-) {
-  return resolveDescriptionTargetReference({
-    courseJwId: input.courseJwId,
-    homeworkId: input.homeworkId,
-    rawTargetId: input.targetId,
-    sectionJwId: input.sectionJwId,
-    targetType: input.targetType,
-    teacherId: input.teacherId,
-    verifyExistence,
-  });
 }
 
 function descriptionTargetPayload(
@@ -239,15 +219,6 @@ function descriptionUpsertErrorPayload(
       found: false,
       error: "target_not_found",
       message: "Description target was not found",
-    };
-  }
-
-  if (result.error === "invalid_target") {
-    return {
-      success: false,
-      found: false,
-      error: "invalid_target",
-      message: "Missing or invalid description target",
     };
   }
 

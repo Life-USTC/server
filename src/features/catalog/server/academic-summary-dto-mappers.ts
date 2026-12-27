@@ -103,11 +103,11 @@ function toCourseRelationDto(
     : null;
 }
 
-export function toCourseDto(
-  input: CourseSummaryRecord,
+export function toCourseBaseDto(
+  input: Omit<Course, "officialProfile" | "officialCatalogOnly">,
   locale: AppLocale,
-): CourseDto {
-  return courseSchema.parse({
+) {
+  return {
     id: input.id,
     jwId: input.jwId,
     code: input.code,
@@ -118,6 +118,15 @@ export function toCourseDto(
     educationLevelId: input.educationLevelId,
     gradationId: input.gradationId,
     typeId: input.typeId,
+  };
+}
+
+export function toCourseDto(
+  input: CourseSummaryRecord,
+  locale: AppLocale,
+): CourseDto {
+  return courseSchema.parse({
+    ...toCourseBaseDto(input, locale),
     category: toCourseRelationDto(input.category, locale),
     classType: toCourseRelationDto(input.classType, locale),
     classify: toCourseRelationDto(input.classify, locale),

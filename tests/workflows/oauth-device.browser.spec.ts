@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
 import { z } from "zod";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test("approve a read-only device sign-in once and deny the next request", async ({
   page,
@@ -11,16 +11,8 @@ test("approve a read-only device sign-in once and deny the next request", async 
   if (!baseURL) throw new Error("Expected a configured test origin");
   const chinese = testInfo.project.name === "mobile";
   const profilePath = "/api/account/profile";
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: chinese ? "zh-cn" : "en-us" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
+  await setLocale(page.request, chinese ? "zh-cn" : "en-us");
   const owner = await page.request.get(profilePath);
   await expect(owner).toBeOK();
   const { id } = z.object({ id: z.string().min(1) }).parse(await owner.json());
@@ -164,11 +156,7 @@ test("approve a read-only device sign-in once and deny the next request", async 
       })
       .parse(await code.json());
 
-    const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-    if (!connectionString)
-      throw new Error("Missing isolated workflow database");
-    const db = new Client({ connectionString });
-    await db.connect();
+    const db = await openDatabase();
     try {
       for (const permissions of [
         [null, [scope]],

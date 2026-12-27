@@ -4,16 +4,12 @@ import {
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
-import { Client as PgClient } from "pg";
-import { signIn } from "./setup";
+import { openDatabase, signIn } from "./setup";
 
 test("preview shared section codes in the selected term, then add and remove the matches", async ({
   request,
   baseURL,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new PgClient({ connectionString });
   const endpoint = new URL("/api/mcp", baseURL);
   const client = new Client({ name: "section-preview", version: "1.0.0" });
   const path = "/api/catalog/sections/match-codes";
@@ -21,7 +17,7 @@ test("preview shared section codes in the selected term, then add and remove the
   const first = randomInt(50000000, 100000000);
   const ids = [first, first + 1, first + 2, first + 3, first + 4];
   let inserted = false;
-  await db.connect();
+  const db = await openDatabase();
   try {
     const {
       rows: [current, previous],

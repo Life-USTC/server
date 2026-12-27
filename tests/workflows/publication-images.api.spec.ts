@@ -4,6 +4,7 @@ import {
   publicationIngestionHeaders as ingestionHeaders,
   openPublicationBindings,
   registerPublications,
+  removePublicationRun,
   publicationDigest as sha256,
   uploadPublicationObjects,
 } from "./publication-setup";
@@ -401,17 +402,7 @@ test("retry an image import after a conflicting URL without leaking the rejected
     ]);
   } finally {
     try {
-      await db.query(
-        `DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN
-         (SELECT id FROM "Publication" WHERE "sourceId" = $1)`,
-        [sourceId],
-      );
-      await db.query('DELETE FROM "PublicationSource" WHERE id = $1', [
-        sourceId,
-      ]);
-      await db.query('DELETE FROM "IngestionRun" WHERE "clientRunId" = $1', [
-        clientRunId,
-      ]);
+      await removePublicationRun(db, clientRunId, [sourceId]);
       await db.query(
         'DELETE FROM "PublicationImageSource" WHERE id IN ($1,$2)',
         [id, otherId],

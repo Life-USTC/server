@@ -1,36 +1,49 @@
 import type { PersistedGraphqlOperationDefinition } from "../operation-types";
-import { pageInfoFields, sectionFields, todoFields } from "./fragments";
-import { mutation, query } from "./helpers";
+import {
+  pageInfoFields,
+  pageSelection,
+  sectionFields,
+  todoFields,
+} from "./fragments";
+import { fieldQuery, mutation } from "./helpers";
+
+const notificationPreferenceFields = "channel categories version changesSince";
+const weatherReminderFields =
+  "version dailyEnabled dailyTime dailyCampus dailyQQ rainEnabled rainCampus rainQQ";
+const workspaceReminderFields =
+  "id version text frequency weekday timeOfDay cronExpression timezone endDate paused nextAt";
+const savedItemStateFields = "type id saved";
+const workspaceSectionFields = /* GraphQL */ `
+  section {
+    id
+    jwId
+    code
+    course { id jwId code nameCn nameEn }
+  }
+`;
 
 export const workspaceGraphqlOperationDefinitions = [
-  query({
+  fieldQuery("workspace", {
     id: "workspace.saved_item.list.v1",
     title: "List saved items",
     description:
       "Search your favorites by type and text, newest first. Includes only authorized types.",
-    document: /* GraphQL */ `
-      query SavedItems($type: String, $search: String, $page: PageInput) {
-        workspace {
-          savedItems(type: $type, search: $search, page: $page) {
-            items { type id title subtitle path savedAt }
-            pageInfo { ${pageInfoFields} }
-          }
-        }
-      }
-    `,
-    scopes: ["workspace.saved-item:read"],
+    operationName: "SavedItems",
+    field: "savedItems",
+    variables: { type: "String", search: "String", page: "PageInput" },
+    selection: pageSelection("type id title subtitle path savedAt"),
+    scope: "workspace.saved-item:read",
   }),
-  query({
+  fieldQuery("workspace", {
     id: "workspace.saved_item.get.v1",
     title: "Check a saved item",
     description:
       "Check your favorite using its public type and ID. Class and Young records also require their subscription scope.",
-    document: /* GraphQL */ `
-      query SavedItem($type: String!, $id: ID!) {
-        workspace { savedItem(type: $type, id: $id) { type id saved } }
-      }
-    `,
-    scopes: ["workspace.saved-item:read"],
+    operationName: "SavedItem",
+    field: "savedItem",
+    variables: { type: "String!", id: "ID!" },
+    selection: savedItemStateFields,
+    scope: "workspace.saved-item:read",
   }),
   mutation({
     id: "workspace.saved_item.set.v1",
@@ -39,20 +52,21 @@ export const workspaceGraphqlOperationDefinitions = [
       "Save or remove a favorite. Classes change your schedule, events include reminders and organizers supply updates. These types also require the corresponding subscription write scope.",
     document: /* GraphQL */ `
       mutation SavedItemSet($type: String!, $id: ID!, $saved: Boolean!) {
-        savedItemSet(type: $type, id: $id, saved: $saved) { type id saved }
+        savedItemSet(type: $type, id: $id, saved: $saved) { ${savedItemStateFields} }
       }
     `,
     scopes: ["workspace.saved-item:write"],
     destructive: false,
     openWorld: false,
   }),
-  query({
+  fieldQuery("workspace", {
     id: "workspace.notice_keyword.list.v1",
     title: "List notice keywords",
     description:
       "List your private keyword subscriptions for new campus notices.",
-    document: /* GraphQL */ `query WorkspaceNoticeKeywords { workspace { noticeKeywords } }`,
-    scopes: ["workspace.notice-keyword:read"],
+    operationName: "WorkspaceNoticeKeywords",
+    field: "noticeKeywords",
+    scope: "workspace.notice-keyword:read",
   }),
   mutation({
     id: "workspace.notice_keyword.set.v1",
@@ -68,17 +82,15 @@ export const workspaceGraphqlOperationDefinitions = [
     destructive: false,
     openWorld: false,
   }),
-  query({
+  fieldQuery("workspace", {
     id: "workspace.weather_reminders.get.v1",
     title: "Read weather reminders",
     description:
       "Read your daily forecast and rain transition settings, including QQ delivery.",
-    document: /* GraphQL */ `
-      query WorkspaceWeatherReminders {
-        workspace { weatherReminders { version dailyEnabled dailyTime dailyCampus dailyQQ rainEnabled rainCampus rainQQ } }
-      }
-    `,
-    scopes: ["workspace.notification-preference:read"],
+    operationName: "WorkspaceWeatherReminders",
+    field: "weatherReminders",
+    selection: weatherReminderFields,
+    scope: "workspace.notification-preference:read",
   }),
   mutation({
     id: "workspace.weather_reminders.set.v1",
@@ -87,24 +99,22 @@ export const workspaceGraphqlOperationDefinitions = [
       "Set your Shanghai daily forecast clock and rain observations. QQ can mirror an enabled inbox reminder.",
     document: /* GraphQL */ `
       mutation WorkspaceWeatherRemindersSet($input: SetWeatherRemindersInput!) {
-        workspaceWeatherRemindersSet(input:$input) { version dailyEnabled dailyTime dailyCampus dailyQQ rainEnabled rainCampus rainQQ }
+        workspaceWeatherRemindersSet(input:$input) { ${weatherReminderFields} }
       }
     `,
     scopes: ["workspace.notification-preference:write"],
     destructive: false,
     openWorld: false,
   }),
-  query({
+  fieldQuery("workspace", {
     id: "workspace.notification_preferences.get.v1",
     title: "Read notification preferences",
     description:
       "Read inbox, QQ and future iOS category choices and their current versions.",
-    document: /* GraphQL */ `
-      query WorkspaceNotificationPreferences {
-        workspace { notificationPreferences { channel categories version changesSince } }
-      }
-    `,
-    scopes: ["workspace.notification-preference:read"],
+    operationName: "WorkspaceNotificationPreferences",
+    field: "notificationPreferences",
+    selection: notificationPreferenceFields,
+    scope: "workspace.notification-preference:read",
   }),
   mutation({
     id: "workspace.notification_preference.set.v1",
@@ -113,24 +123,25 @@ export const workspaceGraphqlOperationDefinitions = [
       "Replace one channel's categories at its current version. An empty list mutes this channel.",
     document: /* GraphQL */ `
       mutation WorkspaceNotificationPreferenceSet($input: SetNotificationPreferenceInput!) {
-        workspaceNotificationPreferenceSet(input:$input) { channel categories version changesSince }
+        workspaceNotificationPreferenceSet(input:$input) { ${notificationPreferenceFields} }
       }
     `,
     scopes: ["workspace.notification-preference:write"],
     destructive: false,
     openWorld: false,
   }),
-  query({
+  fieldQuery("workspace", {
     id: "workspace.reminder.list.v1",
     title: "List recurring reminders",
     description:
       "List private daily, weekly and cron rules and their next occurrence in creation order.",
-    document: /* GraphQL */ `
-      query WorkspaceReminders($page: PageInput) {
-        workspace { reminders(page:$page) { items { id version text frequency weekday timeOfDay cronExpression timezone endDate paused nextAt } pageInfo { ${pageInfoFields} } } }
-      }
-    `,
-    scopes: ["workspace.reminder:read"],
+    operationName: "WorkspaceReminders",
+    field: "reminders",
+    variables: { page: "PageInput" },
+    selection: pageSelection(/* GraphQL */ `
+      id version text frequency weekday timeOfDay cronExpression timezone endDate paused nextAt
+    `),
+    scope: "workspace.reminder:read",
   }),
   mutation({
     id: "workspace.reminder.create.v1",
@@ -139,7 +150,7 @@ export const workspaceGraphqlOperationDefinitions = [
       "Create a daily, weekly or five-field cron reminder. Supply cronExpression instead of timeOfDay for cron. Reuse the UUID on retry. The optional end date is inclusive.",
     document: /* GraphQL */ `
       mutation WorkspaceReminderCreate($input: CreateWorkspaceReminderInput!) {
-        workspaceReminderCreate(input:$input) { id version text frequency weekday timeOfDay cronExpression timezone endDate paused nextAt }
+        workspaceReminderCreate(input:$input) { ${workspaceReminderFields} }
       }
     `,
     scopes: ["workspace.reminder:write"],
@@ -153,7 +164,7 @@ export const workspaceGraphqlOperationDefinitions = [
       "Replace one rule at its current version, including its pause state and IANA time zone.",
     document: /* GraphQL */ `
       mutation WorkspaceReminderUpdate($id: Int!, $input: UpdateWorkspaceReminderInput!) {
-        workspaceReminderUpdate(id:$id,input:$input) { id version text frequency weekday timeOfDay cronExpression timezone endDate paused nextAt }
+        workspaceReminderUpdate(id:$id,input:$input) { ${workspaceReminderFields} }
       }
     `,
     scopes: ["workspace.reminder:write"],
@@ -174,22 +185,18 @@ export const workspaceGraphqlOperationDefinitions = [
     destructive: true,
     openWorld: false,
   }),
-  query({
+  fieldQuery("workspace", {
     id: "workspace.notification.list.v1",
     title: "List campus notifications",
     description:
       "List personal changes and reminders. Delivery selects actionable unread items for a linked channel.",
-    document: /* GraphQL */ `
-      query WorkspaceNotifications($unread: Boolean, $delivery: Boolean, $page: PageInput) {
-        workspace {
-          notifications(unread: $unread, delivery: $delivery, page: $page) {
-            items { id kind title body bodyEn href sourceId youngId organizerId startsAt endsAt location roomCode coveredAt createdAt readAt expiresAt }
-            pageInfo { ${pageInfoFields} }
-          }
-        }
-      }
-    `,
-    scopes: ["workspace.notification:read"],
+    operationName: "WorkspaceNotifications",
+    field: "notifications",
+    variables: { unread: "Boolean", delivery: "Boolean", page: "PageInput" },
+    selection: pageSelection(/* GraphQL */ `
+      id kind title body bodyEn href sourceId youngId organizerId startsAt endsAt location roomCode coveredAt createdAt readAt expiresAt
+    `),
+    scope: "workspace.notification:read",
   }),
   mutation({
     id: "workspace.notification.read.v1",
@@ -204,229 +211,151 @@ export const workspaceGraphqlOperationDefinitions = [
     destructive: false,
     openWorld: false,
   }),
-  query({
+  fieldQuery("workspace", {
     id: "workspace.overview.get.v1",
     title: "Get workspace overview",
     description:
       "Returns bounded personal workspace counts at an optional instant.",
-    document: /* GraphQL */ `
-      query WorkspaceOverview($atTime: DateTime) {
-        workspace {
-          overview(atTime: $atTime) {
-            atTime
-            today
-            homeworkWindowEnd
-            incompleteTodos
-            completedTodos
-            overdueTodos
-            pendingHomeworks
-            dueSoonHomeworks
-            todaySchedules
-            upcomingExams
-          }
-        }
-      }
+    operationName: "WorkspaceOverview",
+    field: "overview",
+    variables: { atTime: "DateTime" },
+    selection: /* GraphQL */ `
+      atTime
+      today
+      homeworkWindowEnd
+      incompleteTodos
+      completedTodos
+      overdueTodos
+      pendingHomeworks
+      dueSoonHomeworks
+      todaySchedules
+      upcomingExams
     `,
-    scopes: ["workspace.overview:read"],
+    scope: "workspace.overview:read",
   }),
-  query({
+  fieldQuery("workspace", {
     id: "workspace.todo.list.v1",
     title: "List workspace todos",
     description:
       "Lists the authenticated workspace's todos with filters and bounded pagination.",
-    document: /* GraphQL */ `
-      query WorkspaceTodos($filter: TodoFilter, $page: PageInput) {
-        workspace {
-          todos(filter: $filter, page: $page) {
-            items {
-              ${todoFields}
-            }
-            pageInfo {
-              ${pageInfoFields}
-            }
-          }
-        }
-      }
-    `,
-    scopes: ["workspace.todo:read"],
+    operationName: "WorkspaceTodos",
+    field: "todos",
+    variables: { filter: "TodoFilter", page: "PageInput" },
+    selection: pageSelection(todoFields),
+    scope: "workspace.todo:read",
   }),
-  query({
+  fieldQuery("workspace", {
     id: "workspace.subscription.list.v1",
     title: "List saved sections",
     description: "List your saved sections one page at a time.",
-    document: /* GraphQL */ `
-      query WorkspaceSubscribedSections($page: PageInput) {
-        workspace {
-          subscribedSections(page: $page) {
-            items {
-              kind
-              section { ${sectionFields} }
-            }
-            pageInfo {
-              ${pageInfoFields}
-            }
-          }
-        }
-      }
-    `,
-    scopes: ["workspace.subscription:read"],
+    operationName: "WorkspaceSubscribedSections",
+    field: "subscribedSections",
+    variables: { page: "PageInput" },
+    selection: pageSelection(/* GraphQL */ `
+      kind
+      section { ${sectionFields} }
+    `),
+    scope: "workspace.subscription:read",
   }),
-  query({
+  fieldQuery("workspace", {
     id: "workspace.homework.list.v1",
     title: "List workspace homeworks",
     description:
       "Lists the authenticated workspace's homeworks with filters and bounded pagination.",
-    document: /* GraphQL */ `
-      query WorkspaceHomeworks($filter: HomeworkFilter, $page: PageInput) {
-        workspace {
-          homeworks(filter: $filter, page: $page) {
-            items {
-              id
-              title
-              isMajor
-              requiresTeam
-              publishedAt
-              submissionStartAt
-              submissionDueAt
-              createdAt
-              updatedAt
-              completed
-              completedAt
-              completionRequired
-              commentCount
-              section {
-                id
-                jwId
-                code
-                course {
-                  id
-                  jwId
-                  code
-                  nameCn
-                  nameEn
-                }
-              }
-            }
-            pageInfo {
-              ${pageInfoFields}
-            }
-          }
-        }
-      }
-    `,
-    scopes: ["workspace.homework:read"],
+    operationName: "WorkspaceHomeworks",
+    field: "homeworks",
+    variables: { filter: "HomeworkFilter", page: "PageInput" },
+    selection: pageSelection(/* GraphQL */ `
+      id
+      title
+      isMajor
+      requiresTeam
+      publishedAt
+      submissionStartAt
+      submissionDueAt
+      createdAt
+      updatedAt
+      completed
+      completedAt
+      completionRequired
+      commentCount
+      ${workspaceSectionFields}
+    `),
+    scope: "workspace.homework:read",
   }),
-  query({
+  fieldQuery("workspace", {
     id: "workspace.schedule.list.v1",
     title: "List workspace schedules",
     description:
       "Lists the authenticated workspace's schedules with filters and bounded pagination.",
-    document: /* GraphQL */ `
-      query WorkspaceSchedules($filter: ScheduleFilter, $page: PageInput) {
-        workspace {
-          schedules(filter: $filter, page: $page) {
-            items {
-              id
-              periods
-              date
-              weekday
-              startTime
-              endTime
-              experiment
-              customPlace
-              lessonType
-              weekIndex
-              startUnit
-              endUnit
-              room {
-                id
-                jwId
-                code
-                nameCn
-                nameEn
-              }
-              scheduleGroup {
-                id
-                jwId
-                no
-                isDefault
-              }
-              section {
-                id
-                jwId
-                code
-                course {
-                  id
-                  jwId
-                  code
-                  nameCn
-                  nameEn
-                }
-              }
-            }
-            pageInfo {
-              ${pageInfoFields}
-            }
-          }
-        }
+    operationName: "WorkspaceSchedules",
+    field: "schedules",
+    variables: { filter: "ScheduleFilter", page: "PageInput" },
+    selection: pageSelection(/* GraphQL */ `
+      id
+      periods
+      date
+      weekday
+      startTime
+      endTime
+      experiment
+      customPlace
+      lessonType
+      weekIndex
+      startUnit
+      endUnit
+      room {
+        id
+        jwId
+        code
+        nameCn
+        nameEn
       }
-    `,
-    scopes: ["workspace.schedule:read"],
+      scheduleGroup {
+        id
+        jwId
+        no
+        isDefault
+      }
+      ${workspaceSectionFields}
+    `),
+    scope: "workspace.schedule:read",
   }),
-  query({
+  fieldQuery("workspace", {
     id: "workspace.exam.list.v1",
     title: "List workspace exams",
     description:
       "Lists the authenticated workspace's exams with filters and bounded pagination.",
-    document: /* GraphQL */ `
-      query WorkspaceExams($filter: ExamFilter, $page: PageInput) {
-        workspace {
-          exams(filter: $filter, page: $page) {
-            items {
-              id
-              jwId
-              examType
-              startTime
-              endTime
-              examDate
-              examTakeCount
-              examMode
-              examBatch {
-                id
-                nameCn
-                nameEn
-              }
-              examRooms(page: { pageSize: 10 }) {
-                items {
-                  id
-                  room
-                  count
-                }
-                pageInfo {
-                  ${pageInfoFields}
-                }
-              }
-              section {
-                id
-                jwId
-                code
-                course {
-                  id
-                  jwId
-                  code
-                  nameCn
-                  nameEn
-                }
-              }
-            }
-            pageInfo {
-              ${pageInfoFields}
-            }
-          }
+    operationName: "WorkspaceExams",
+    field: "exams",
+    variables: { filter: "ExamFilter", page: "PageInput" },
+    selection: pageSelection(/* GraphQL */ `
+      id
+      jwId
+      examType
+      startTime
+      endTime
+      examDate
+      examTakeCount
+      examMode
+      examBatch {
+        id
+        nameCn
+        nameEn
+      }
+      examRooms(page: { pageSize: 10 }) {
+        items {
+          id
+          room
+          count
+        }
+        pageInfo {
+          ${pageInfoFields}
         }
       }
-    `,
-    scopes: ["workspace.exam:read"],
+      ${workspaceSectionFields}
+    `),
+    scope: "workspace.exam:read",
   }),
   mutation({
     id: "workspace.todo.create.v1",

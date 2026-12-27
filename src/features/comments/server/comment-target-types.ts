@@ -1,16 +1,23 @@
 import type { CommentTargetType, ResolvedCommentTarget } from "./comment-utils";
 
-export type CommentTargetReferenceInput = {
-  allowDirectSectionTeacherId?: boolean;
+export type CommentTargetInput = {
   courseJwId?: unknown;
   homeworkId?: string;
   youngId?: unknown;
-  rawTargetId?: unknown;
+  targetId?: unknown;
   sectionId?: unknown;
   sectionJwId?: unknown;
   sectionTeacherId?: unknown;
   targetType: CommentTargetType;
   teacherId?: unknown;
+};
+
+export type CommentTargetReferenceInput = Omit<
+  CommentTargetInput,
+  "targetId"
+> & {
+  rawTargetId?: unknown;
+  allowDirectSectionTeacherId?: boolean;
   verifyExistence?: boolean;
   /** Select the public target payload while verifying the target. */
   includeTargetMetadata?: boolean;

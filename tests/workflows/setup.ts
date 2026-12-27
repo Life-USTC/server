@@ -22,3 +22,13 @@ export async function signIn(
   await expect(response).toBeOK();
   return response;
 }
+
+export async function setLocale(
+  request: APIRequestContext,
+  locale: "zh-cn" | "en-us",
+) {
+  const response = await request.post("/api/account/preferences", {
+    data: { locale },
+  });
+  await expect(response).toBeOK();
+}

@@ -7,13 +7,9 @@ import {
 } from "@/features/uploads/server/upload-service";
 import { attributionFromMcpAuthInfo } from "@/lib/audit/principal-attribution";
 import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
-import {
-  getUserId,
-  jsonToolResult,
-  mcpModeInputSchema,
-  resolveMcpMode,
-} from "@/lib/mcp/tools/_shared/helpers";
 import { hasAsciiControlCharacters } from "@/lib/text/ascii-control-characters";
+import { mcpModeInputSchema } from "../_shared/helpers";
+import { ownedJsonTools } from "../_shared/owned-tools";
 
 const uploadIdInputSchema = z.string().trim().min(1);
 const filenameControlCharacterMessage =
@@ -35,146 +31,80 @@ type UploadMutationError = {
   reason?: string | null;
 };
 
-function uploadMutationErrorResult(
-  result: UploadMutationError,
-  mode: ReturnType<typeof resolveMcpMode>,
-) {
-  if (result.error === "suspended") {
-    return jsonToolResult(
-      {
-        success: false,
-        error: "suspended",
-        message: "Suspended",
-        reason: result.reason ?? null,
-      },
-      { mode },
-    );
-  }
+const uploadMutationMessages = {
+  forbidden: { message: "Forbidden" },
+  not_found: {
+    message: "Upload not found",
+    hint: "Use workspace_upload_list to confirm the upload id before changing it.",
+  },
+  storage_delete_failed: {
+    message: "Failed to delete upload object",
+    hint: "The upload metadata was kept so the deletion can be retried.",
+  },
+  suspended: { message: "Suspended" },
+} satisfies Record<
+  UploadMutationError["error"],
+  { message: string; hint?: string }
+>;
 
-  if (result.error === "not_found") {
-    return jsonToolResult(
-      {
-        success: false,
-        error: "not_found",
-        message: "Upload not found",
-        hint: "Use workspace_upload_list to confirm the upload id before changing it.",
-      },
-      { mode },
-    );
-  }
-
-  if (result.error === "storage_delete_failed") {
-    return jsonToolResult(
-      {
-        success: false,
-        error: "storage_delete_failed",
-        message: "Failed to delete upload object",
-        hint: "The upload metadata was kept so the deletion can be retried.",
-      },
-      { mode },
-    );
-  }
-
-  return jsonToolResult(
-    {
-      success: false,
-      error: "forbidden",
-      message: "Forbidden",
-    },
-    { mode },
-  );
+function uploadMutationFailure({ error, reason }: UploadMutationError) {
+  return {
+    success: false,
+    error,
+    ...uploadMutationMessages[error],
+    ...(error === "suspended" && { reason: reason ?? null }),
+  };
 }
 
 export function registerUploadTools(server: McpToolRegistrar) {
-  server.registerTool(
+  const tool = ownedJsonTools(server);
+  tool(
     "workspace_upload_list",
+    "List the current user's comment attachment uploads with page/limit pagination, quota, and upload limits. Does not stream file contents.",
     {
-      description:
-        "List the current user's comment attachment uploads with page/limit pagination, quota, and upload limits. Does not stream file contents.",
-      inputSchema: {
-        page: z.number().int().min(1).default(1),
-        limit: z.number().int().min(1).max(100).default(20),
-        mode: mcpModeInputSchema,
-      },
+      page: z.number().int().min(1).default(1),
+      limit: z.number().int().min(1).max(100).default(20),
+      mode: mcpModeInputSchema,
     },
-    async ({ limit, mode, page }, extra) => {
-      const resolvedMode = resolveMcpMode(mode);
-      const userId = getUserId(extra.http?.authInfo);
-      return jsonToolResult(
-        await listUploadPage(userId, { page, pageSize: limit }),
-        { mode: resolvedMode },
-      );
-    },
+    (userId, { page, limit }) =>
+      listUploadPage(userId, { page, pageSize: limit }),
   );
-
-  server.registerTool(
+  tool(
     "workspace_upload_rename",
+    "Rename one upload owned by the current user. Requires an unsuspended signed-in user.",
     {
-      description:
-        "Rename one upload owned by the current user. Requires an unsuspended signed-in user.",
-      inputSchema: {
-        id: uploadIdInputSchema,
-        filename: uploadFilenameInputSchema,
-        mode: mcpModeInputSchema,
-      },
+      id: uploadIdInputSchema,
+      filename: uploadFilenameInputSchema,
+      mode: mcpModeInputSchema,
     },
-    async ({ id, filename, mode }, extra) => {
-      const resolvedMode = resolveMcpMode(mode);
-      const userId = getUserId(extra.http?.authInfo);
-      const sanitizedFilename = sanitizeFilename(filename);
+    async (userId, { id, filename }) => {
       const result = await renameOwnedUpload({
-        filename: sanitizedFilename,
         id,
+        filename: sanitizeFilename(filename),
         userId,
       });
-
-      if (!result.ok) {
-        return uploadMutationErrorResult(result, resolvedMode);
-      }
-
-      return jsonToolResult(
-        { success: true, upload: result.upload },
-        { mode: resolvedMode },
-      );
+      return result.ok
+        ? { success: true, upload: result.upload }
+        : uploadMutationFailure(result);
     },
   );
-
-  server.registerTool(
+  tool(
     "workspace_upload_delete",
-    {
-      description:
-        "Delete one upload owned by the current user after removing its backing object. Requires an unsuspended signed-in user.",
-      inputSchema: {
-        id: uploadIdInputSchema,
-        mode: mcpModeInputSchema,
-      },
-    },
-    async ({ id, mode }, extra) => {
-      const resolvedMode = resolveMcpMode(mode);
-      const userId = getUserId(extra.http?.authInfo);
+    "Delete one upload owned by the current user after removing its backing object. Requires an unsuspended signed-in user.",
+    { id: uploadIdInputSchema, mode: mcpModeInputSchema },
+    async (userId, { id }, auth) => {
       const result = await deleteOwnedUpload({
-        audit: {
-          ...(extra.http?.authInfo
-            ? attributionFromMcpAuthInfo(extra.http?.authInfo)
-            : null),
-          source: "mcp",
-        },
+        audit: { ...(auth && attributionFromMcpAuthInfo(auth)), source: "mcp" },
         id,
         userId,
       });
-
-      if (!result.ok) {
-        return uploadMutationErrorResult(result, resolvedMode);
-      }
-
-      return jsonToolResult(
-        {
-          success: true,
-          deletedId: result.deletedId,
-          deletedSize: result.deletedSize,
-        },
-        { mode: resolvedMode },
-      );
+      return result.ok
+        ? {
+            success: true,
+            deletedId: result.deletedId,
+            deletedSize: result.deletedSize,
+          }
+        : uploadMutationFailure(result);
     },
   );
 }

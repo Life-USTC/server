@@ -5,11 +5,9 @@ import { getCloudflareR2PublicationsBucket } from "@/lib/ports/runtime";
 import { presentPublicationBody } from "./publication-body-render";
 import { readVerifiedPublicationBody } from "./publication-body-storage";
 import { inspectOfficeExtensions } from "./publication-download";
-import { publicationObjectKey } from "./publication-ingestion-service";
+import { publicationObjectKey } from "./publication-ingestion-keys";
 import {
-  mapObjectLink,
   mapPublication,
-  type PublicPublicationRevision,
   publicationRelations,
   publicationSource,
   publicationSummary,
@@ -17,6 +15,7 @@ import {
 } from "./publication-public-projection";
 import type {
   PublicPublicationDetail,
+  PublicPublicationObject,
   PublicPublicationSibling,
 } from "./publication-public-types";
 import { publicPublicationWhereSql } from "./publication-public-visibility";
@@ -91,24 +90,15 @@ export async function readPublicPublicationDetail(
     WHERE p.id = ${id} AND ${publicPublicationWhereSql()}
   `;
   if (!row) return null;
-  const {
-    publicationId,
-    canonicalUrl,
-    visiblePublicationType,
-    source,
-    alsoPublishedIn: siblings,
-    ...currentRevision
-  } = row;
+  const publication = mapPublication(row);
+  if (!publication) return null;
   return {
-    id: publicationId,
-    canonicalUrl,
-    publicationType: visiblePublicationType,
-    source,
-    alsoPublishedIn: siblings.map(({ publishedAt, ...sibling }) => ({
+    publication,
+    alsoPublishedIn: row.alsoPublishedIn.map(({ publishedAt, ...sibling }) => ({
       ...sibling,
       publishedAt: publishedAt === null ? null : new Date(publishedAt),
     })),
-    currentRevision,
+    revision: row,
   };
 }
 
@@ -120,12 +110,9 @@ export async function getPublicPublicationById(
     readPublicPublicationDetail(id, includeBodyText ? "api" : "web"),
   );
   if (!record) return null;
-  const publication = mapPublication(record);
-  if (!publication) return null;
-
-  const revision = record.currentRevision;
+  const { publication, revision } = record;
   const [bodyMarkdown] = await Promise.all([
-    readBodyObject(revision, "body_markdown"),
+    readBodyObject(publication.objects, "body_markdown"),
     inspectOfficeExtensions(publication.objects, async (file, length) => {
       const stored = await requirePublicationsBucket().get(
         publicationObjectKey("asset", file.sha256),
@@ -152,7 +139,7 @@ export async function getPublicPublicationById(
     { ...publication, attachmentAliases: revision.attachmentAliases },
     bodyMarkdown,
     images,
-    () => readBodyObject(revision, "body_html"),
+    () => readBodyObject(publication.objects, "body_html"),
   );
   return {
     id: publication.id,
@@ -185,20 +172,17 @@ export function requirePublicationsBucket() {
 }
 
 export async function readBodyObject(
-  revision: PublicPublicationRevision,
+  objects: readonly PublicPublicationObject[],
   kind: "body_markdown" | "body_html",
 ) {
   const maxBytes =
     kind === "body_markdown"
       ? PUBLICATION_BODY_MARKDOWN_MAX_BYTES
       : PUBLICATION_TABLE_SOURCE_MAX_BYTES;
-  const link = revision.objectLinks.find((candidate) => {
-    return mapObjectLink(candidate)?.kind === kind;
+  const object = objects.find((object) => object.kind === kind);
+  if (!object || object.size > maxBytes) return null;
+  return readVerifiedPublicationBody(requirePublicationsBucket(), {
+    ...object,
+    r2Key: publicationObjectKey(kind, object.sha256),
   });
-  const object = link?.object;
-  if (!link || !object || object.size > maxBytes) {
-    return null;
-  }
-
-  return readVerifiedPublicationBody(requirePublicationsBucket(), object);
 }

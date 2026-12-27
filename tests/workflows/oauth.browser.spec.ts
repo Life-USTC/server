@@ -4,8 +4,9 @@ import {
 } from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
 import { decodeJwt } from "jose";
-import { Client as PostgresClient } from "pg";
 import { z } from "zod";
+import { ageSession } from "./session-setup";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test("authorize a client with PKCE, use personal and community MCP tools and revoke access", async ({
   page,
@@ -14,19 +15,8 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
   baseURL,
   playwright,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: {
-        email: "dev-user@debug.local",
-        password: "dev-debug-password",
-      },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
+  await setLocale(page.request, "en-us");
   const resource = `${baseURL}/api/mcp`;
   const redirectURI = `${baseURL}/`;
   const clientName = `Workflow ${crypto.randomUUID()}`;
@@ -116,10 +106,6 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
   expect(consentUrl.searchParams.get("error")).toBe("oauth_extension_value");
 
   const allow = page.getByRole("button", { name: /allow|允许|授权/i });
-  const testDatabaseUrl = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!testDatabaseUrl) {
-    throw new Error("The OAuth workflow needs its isolated database URL");
-  }
 
   await test.step("resume consent after the session ages while the form is open", async () => {
     const sessionResponse = await page.request.get("/api/auth/get-session");
@@ -127,14 +113,9 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
     const { session } = z
       .object({ session: z.object({ id: z.string() }) })
       .parse(await sessionResponse.json());
-    const database = new PostgresClient({ connectionString: testDatabaseUrl });
-    await database.connect();
+    const database = await openDatabase();
     try {
-      const result = await database.query(
-        'UPDATE "Session" SET "createdAt" = NOW() - INTERVAL \'16 minutes\' WHERE id = $1',
-        [session.id],
-      );
-      expect(result.rowCount).toBe(1);
+      await ageSession(database, session.id);
     } finally {
       await database.end();
     }
@@ -633,11 +614,7 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
       });
     });
     await test.step("represent a dated exam with unknown clock times in MCP and ICS", async () => {
-      const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-      if (!connectionString)
-        throw new Error("The calendar workflow requires a private database");
-      const database = new PostgresClient({ connectionString });
-      await database.connect();
+      const database = await openDatabase();
       try {
         const {
           rows: [exam],
@@ -1258,16 +1235,8 @@ test("review and narrow the default OAuth scopes", async ({
   baseURL,
 }) => {
   await page.emulateMedia({ colorScheme: "light" });
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
+  await setLocale(page.request, "en-us");
 
   const clientName = `Default scopes ${crypto.randomUUID()}`;
   const redirectUri = `${baseURL}/`;

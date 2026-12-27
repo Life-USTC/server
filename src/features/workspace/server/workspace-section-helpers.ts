@@ -1,5 +1,6 @@
 import { examTiming } from "@/features/calendar/lib/exam-time";
-import type { SectionWithRelations } from "@/features/subscriptions/server/subscription-workspace-types";
+import type { SectionWithRelations } from "@/features/subscriptions/server/subscription-workspace-section-read-model";
+import { examHasDetails } from "@/features/workspace/lib/exam-rows";
 import { WORKSPACE_OVERVIEW_PREVIEW_LIMIT } from "@/features/workspace/lib/overview-preview";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 import { formatScheduleLocation } from "@/shared/lib/location/location-utils";
@@ -37,20 +38,9 @@ export function buildSessions(sections: SectionWithRelations[]) {
     );
 }
 
-const hasExamDetails = (exam: SectionWithRelations["exams"][number]) =>
-  Boolean(
-    exam.examDate ||
-      exam.startTime !== null ||
-      exam.endTime !== null ||
-      exam.examType !== null ||
-      exam.examMode?.trim() ||
-      exam.examTakeCount !== null ||
-      exam.examRooms?.some((room) => room.room.trim() || room.count > 0),
-  );
-
 export function buildExams(sections: SectionWithRelations[], previewAt?: Date) {
   const exams = sections.flatMap((section) =>
-    section.exams.filter(hasExamDetails).map((exam) => ({
+    section.exams.filter(examHasDetails).map((exam) => ({
       id: `e-${section.id}-${exam.id}`,
       courseName: section.course.namePrimary ?? "",
       date: exam.examDate,

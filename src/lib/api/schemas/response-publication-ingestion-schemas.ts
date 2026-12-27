@@ -3,18 +3,18 @@ import {
   PUBLICATION_LARGE_OBJECT_MAX_BYTES,
   PUBLICATION_UPLOAD_CHUNK_BYTES,
 } from "@/features/publications/lib/publication-ingestion-limits";
+import {
+  publicationHashSchema,
+  publicationObjectReferenceSchema,
+} from "./publication-object-reference-schema";
 
-export const publicationIngestionObjectUploadRequirementSchema = z.strictObject(
-  {
-    kind: z.enum(["body_html", "body_markdown", "media", "asset", "raw_page"]),
-    sha256: z.string().regex(/^[a-f0-9]{64}$/),
-  },
-);
+export const publicationIngestionObjectUploadRequirementSchema =
+  publicationObjectReferenceSchema;
 
 export const publicationIngestionItemResultSchema = z.strictObject({
   canonicalUrl: z.string().url(),
   sourceId: z.string().min(1),
-  revisionHash: z.string().regex(/^[a-f0-9]{64}$/),
+  revisionHash: publicationHashSchema,
   status: z.enum(["created", "updated", "unchanged", "rejected"]),
   publicationId: z.string().nullable(),
   revisionId: z.string().nullable(),
@@ -27,13 +27,12 @@ export const publicationIngestionItemResultSchema = z.strictObject({
 export const publicationIngestionBatchResponseSchema = z.strictObject({
   batchId: z.string().min(1),
   clientRunId: z.string().min(1),
-  payloadDigest: z.string().regex(/^[a-f0-9]{64}$/),
+  payloadDigest: publicationHashSchema,
   results: z.array(publicationIngestionItemResultSchema),
 });
 
 export const publicationObjectPlanItemSchema = z.strictObject({
-  kind: z.enum(["body_html", "body_markdown", "media", "asset", "raw_page"]),
-  sha256: z.string().regex(/^[a-f0-9]{64}$/),
+  ...publicationObjectReferenceSchema.shape,
   r2Key: z.string(),
   status: z.enum(["already_present", "upload_required"]),
   uploadUrl: z.string().url().nullable(),
@@ -49,8 +48,7 @@ export const publicationObjectPlanResponseSchema = z.strictObject({
 
 const publicationObjectUploadReceiptSchema = z.strictObject({
   batchId: z.string(),
-  kind: z.enum(["body_html", "body_markdown", "media", "asset", "raw_page"]),
-  sha256: z.string().regex(/^[a-f0-9]{64}$/),
+  ...publicationObjectReferenceSchema.shape,
 });
 
 export const publicationObjectUploadResponseSchema = z.discriminatedUnion(
@@ -74,15 +72,12 @@ export const publicationObjectUploadResponseSchema = z.discriminatedUnion(
 export const publicationImageArchiveListResponseSchema = z.strictObject({
   images: z.array(
     z.strictObject({
-      hash: z.string().regex(/^[a-f0-9]{64}$/),
+      hash: publicationHashSchema,
       host: z.string(),
       archived: z.boolean(),
     }),
   ),
-  nextAfter: z
-    .string()
-    .regex(/^[a-f0-9]{64}$/)
-    .nullable(),
+  nextAfter: publicationHashSchema.nullable(),
 });
 
 export const publicationImageArchiveResponseSchema = z.strictObject({

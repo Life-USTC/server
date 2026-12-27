@@ -1,5 +1,4 @@
 import { loadFocusedCommentThread } from "@/features/comments/server/comment-read-model";
-import { commentThreadTargetPayload } from "@/features/comments/server/comment-target-payload";
 import {
   forbidden,
   handleRouteError,
@@ -33,13 +32,8 @@ export async function getCommentRoute(request: Request, params: IdParams) {
       return forbidden();
     }
 
-    return jsonResponse({
-      thread: result.thread,
-      focusId: result.focusId,
-      hiddenCount: result.hiddenCount,
-      viewer: result.viewer,
-      target: commentThreadTargetPayload(result.target),
-    });
+    const { ok: _ok, ...payload } = result;
+    return jsonResponse(payload);
   } catch (error) {
     return handleRouteError("Failed to fetch comment", error);
   }

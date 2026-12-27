@@ -1,13 +1,7 @@
 import * as z from "zod";
 import { examMonitorSchema } from "@/features/catalog/lib/academic-source-metadata-schemas";
-import {
-  localizedCourseBaseSchema,
-  localizedNameFields,
-} from "./academic-course-response-schemas";
-import {
-  sectionBaseSchema,
-  semesterSchema,
-} from "./academic-section-base-response-schemas";
+import { localizedNameFields } from "./academic-course-response-schemas";
+import { sectionCourseSemesterSchema } from "./academic-section-context-response-schema";
 import { campusCalendarDateSchema } from "./response-schema-primitives";
 
 export const examRoomSchema = z.strictObject({
@@ -44,8 +38,5 @@ export const examSchema = z.strictObject({
 });
 
 export const subscribedExamSchema = examSchema.extend({
-  section: sectionBaseSchema.extend({
-    course: localizedCourseBaseSchema,
-    semester: semesterSchema.nullable(),
-  }),
+  section: sectionCourseSemesterSchema,
 });

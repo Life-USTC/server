@@ -1,10 +1,7 @@
-import { loadCommentThread } from "@/features/comments/server/comment-read-model";
-import { commentListTargetPayload } from "@/features/comments/server/comment-target-payload";
-import { resolveCommentTargetReference } from "@/features/comments/server/comment-target-resolution";
-import { runCloudflareTraceSpan } from "@/lib/adapters/cloudflare-runtime";
+import { loadCommentListPage } from "@/features/comments/server/comment-read-model";
+import { resolveCommentListTarget } from "@/features/comments/server/comment-target-resolution";
 import {
   badRequest,
-  buildPaginatedResponse,
   handleRouteError,
   jsonResponse,
   notFound,
@@ -24,67 +21,21 @@ export async function getCommentsRoute(request: Request) {
   if (parsed instanceof Response) {
     return parsed;
   }
-  const { pagination, query: parsedQuery } = parsed;
-
-  const targetType = parsedQuery.targetType;
-  const targetIdParam = parsedQuery.targetId ?? null;
-
   try {
-    const resolved = await runCloudflareTraceSpan(
-      "target.resolve",
-      { targetType },
-      () =>
-        resolveCommentTargetReference({
-          allowDirectSectionTeacherId: true,
-          courseJwId: parsedQuery.courseJwId,
-          homeworkId: parsedQuery.homeworkId,
-          rawTargetId: targetIdParam,
-          sectionId: parsedQuery.sectionId,
-          sectionJwId: parsedQuery.sectionJwId,
-          sectionTeacherId: parsedQuery.sectionTeacherId,
-          targetType,
-          teacherId: parsedQuery.teacherId,
-          youngId: parsedQuery.youngId,
-          verifyExistence: true,
-          includeTargetMetadata: true,
-        }),
-    );
-    if (!resolved.ok && resolved.error === "invalid_target") {
-      return badRequest("Invalid target");
-    }
-    if (!resolved.ok) {
-      return notFound();
-    }
+    const resolved = await resolveCommentListTarget(parsed.query);
+    if (!resolved.ok)
+      return resolved.error === "invalid_target"
+        ? badRequest("Invalid target")
+        : notFound();
 
     const viewerUserId = await resolveOptionalApiUserId(request, {
       feature: "community.comment",
       action: "read",
     });
     if (viewerUserId instanceof Response) return viewerUserId;
-    const { comments, hiddenCount, total, viewer } = await loadCommentThread({
-      pagination,
-      target: resolved.target,
-      viewerUserId,
-    });
-    const response = buildPaginatedResponse(
-      comments,
-      pagination.page,
-      pagination.pageSize,
-      total,
+    return jsonResponse(
+      await loadCommentListPage(resolved, parsed.pagination, viewerUserId),
     );
-
-    return jsonResponse({
-      ...response,
-      meta: {
-        hiddenCount,
-        viewer,
-        target: await runCloudflareTraceSpan(
-          "target.payload",
-          { targetType },
-          () => commentListTargetPayload(targetType, resolved.target),
-        ),
-      },
-    });
   } catch (error) {
     return handleRouteError("Failed to fetch comments", error);
   }

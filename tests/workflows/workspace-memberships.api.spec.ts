@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Client } from "pg";
+import { expectBlockedQuery } from "./database-locks";
 import { openDatabase, signIn } from "./setup";
 
 const subscriptions = "/api/workspace/subscriptions";
@@ -530,15 +531,7 @@ async function commitDuringRead<T>(
   await db.query("SELECT pg_advisory_lock($1::bigint)", [key]);
   const pending = read();
   try {
-    await expect
-      .poll(async () => {
-        const { rows } = await db.query(`SELECT EXISTS(
-        SELECT FROM pg_locks WHERE locktype='advisory' AND NOT granted
-          AND pg_backend_pid()=ANY(pg_blocking_pids(pid))
-      ) AS waiting`);
-        return rows[0].waiting;
-      })
-      .toBe(true);
+    await expectBlockedQuery(db, "advisory");
     await commit();
   } finally {
     await db.query("SELECT pg_advisory_unlock($1::bigint)", [key]);

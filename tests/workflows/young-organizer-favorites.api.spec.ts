@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { expectBlockedQuery } from "./database-locks";
 import { openDatabase, signIn } from "./setup";
 
 const favorites = "/api/workspace/young-organizer-subscriptions";
@@ -300,17 +301,7 @@ test("removing a favorite cannot split a page from its total or event details", 
       await db.query("SELECT pg_advisory_lock(2383)");
       const reading = request.get(url);
       try {
-        await expect
-          .poll(
-            async () =>
-              (
-                await db.query(
-                  `SELECT EXISTS(SELECT FROM pg_locks WHERE locktype='advisory'
-             AND NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid))) AS waiting`,
-                )
-              ).rows[0].waiting,
-          )
-          .toBe(true);
+        await expectBlockedQuery(db, "advisory");
         expect((await db.query(remove, [user.id, id])).rowCount).toBe(1);
       } finally {
         await db.query("SELECT pg_advisory_unlock(2383)");

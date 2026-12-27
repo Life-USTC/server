@@ -7,13 +7,17 @@ import {
   type HomeworkAuditContext,
   homeworkAuditAttribution,
 } from "./homework-audit";
+import type { CreateHomeworkInput } from "./homework-create";
 import { submissionWindowError } from "./homework-dates";
 import { updateHomeworkDescription } from "./homework-description";
 import {
   type HomeworkWriteAuthError,
   requireActiveHomeworkWriter,
 } from "./homework-write-auth";
-import type { HomeworkUpdate } from "./prepare-homework-update";
+
+type HomeworkUpdate = Partial<
+  Omit<CreateHomeworkInput, "sectionId" | "sectionJwId">
+>;
 
 type HomeworkMutationError =
   "deleted" | "forbidden" | "no_changes" | "not_found" | HomeworkWriteAuthError;
@@ -25,11 +29,30 @@ export async function updateHomework(input: {
   audit?: HomeworkAuditContext;
 }) {
   const { homeworkId, userId, update } = input;
+  const { description } = update;
+  const message = submissionWindowError(
+    update.submissionStartAt,
+    update.submissionDueAt,
+  );
+  if (message) return { ok: false, error: "date", message } as const;
+
+  // Allowlist mutable fields in audit order. Undefined omits a field, null clears it.
+  const fields: Omit<HomeworkUpdate, "description"> = {};
+  if (update.title !== undefined) fields.title = update.title;
+  if (update.isMajor !== undefined) fields.isMajor = update.isMajor;
+  if (update.requiresTeam !== undefined)
+    fields.requiresTeam = update.requiresTeam;
+  if (update.publishedAt !== undefined) fields.publishedAt = update.publishedAt;
+  if (update.submissionStartAt !== undefined)
+    fields.submissionStartAt = update.submissionStartAt;
+  if (update.submissionDueAt !== undefined)
+    fields.submissionDueAt = update.submissionDueAt;
+  const fieldNames = Object.keys(fields);
+  if (!fieldNames.length && description === undefined)
+    return { ok: false, error: "no_changes" } as const;
+
   const writer = await requireActiveHomeworkWriter(userId);
   if (!writer.ok) return writer;
-
-  const { fields, description } = update;
-  const fieldNames = Object.keys(fields);
   const writeHomeworkUpdate = () =>
     withUserDbContext(userId, async (tx) => {
       // Concurrent collaborators may change opposite ends of the window.
@@ -54,8 +77,6 @@ export async function updateHomework(input: {
           error: record.deletedAt ? "deleted" : "forbidden",
         } as const;
       }
-      if (!fieldNames.length && description === undefined)
-        return { ok: false, error: "no_changes" } as const;
 
       if (
         fields.submissionStartAt !== undefined ||

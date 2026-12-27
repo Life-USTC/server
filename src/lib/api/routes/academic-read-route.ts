@@ -1,16 +1,37 @@
 import type { z } from "zod";
 import type { AppLocale } from "@/i18n/config";
 import {
-  handleRouteError,
   type normalizePagination,
   notFound,
   parseRouteQuery,
   schemaJsonResponse,
 } from "@/lib/api/helpers";
 import { parseAcademicRouteId } from "./academic-route-helpers";
+import { readRoute } from "./read-route";
 import { resolvePublicCatalogLocale } from "./request-locale";
 
 type ResponseSchema = Parameters<typeof schemaJsonResponse>[0];
+
+export function catalogReadInput<Parsed>(
+  request: Request,
+  parse: (params: URLSearchParams) => Parsed | Response,
+) {
+  const { searchParams } = new URL(request.url);
+  const locale = resolvePublicCatalogLocale(searchParams);
+  if (locale instanceof Response) return locale;
+  const parsed = parse(searchParams);
+  return parsed instanceof Response ? parsed : { ...locale, parsed };
+}
+
+export function catalogPageInput<Query extends z.ZodObject>(
+  request: Request,
+  schema: Query,
+  invalid: string,
+) {
+  return catalogReadInput(request, (params) =>
+    parseRouteQuery(params, schema, invalid, { logErrors: true }),
+  );
+}
 
 export function academicListRoute<Query extends z.ZodObject>({
   subject,
@@ -27,41 +48,26 @@ export function academicListRoute<Query extends z.ZodObject>({
     pagination: ReturnType<typeof normalizePagination>;
   }) => Promise<unknown>;
 }) {
-  return async (request: Request) => {
-    const { searchParams } = new URL(request.url);
-    const localeResolution = resolvePublicCatalogLocale(searchParams);
-    if (localeResolution instanceof Response) return localeResolution;
-
-    const parsed = parseRouteQuery(
-      searchParams,
-      querySchema,
-      `Invalid ${subject} query`,
-      {
-        logErrors: true,
+  const invalid = `Invalid ${subject} query`;
+  const failed = `Failed to fetch ${subject}s`;
+  return async (request: Request) =>
+    readRoute(
+      catalogPageInput(request, querySchema, invalid),
+      failed,
+      async ({ locale, cacheHeaders, parsed: { query, pagination } }) => {
+        const {
+          locale: _locale,
+          page: _page,
+          pageSize: _pageSize,
+          ...filters
+        } = query;
+        return schemaJsonResponse(
+          responseSchema,
+          await read({ filters, locale, pagination }),
+          { headers: cacheHeaders },
+        );
       },
     );
-    if (parsed instanceof Response) return parsed;
-
-    const { locale, cacheHeaders } = localeResolution;
-    const {
-      locale: _locale,
-      page: _page,
-      pageSize: _pageSize,
-      ...filters
-    } = parsed.query;
-    try {
-      const data = await read({
-        filters,
-        locale,
-        pagination: parsed.pagination,
-      });
-      return schemaJsonResponse(responseSchema, data, {
-        headers: cacheHeaders,
-      });
-    } catch (error) {
-      return handleRouteError(`Failed to fetch ${subject}s`, error);
-    }
-  };
 }
 
 export function academicDetailRoute<IdKey extends "id" | "jwId">({
@@ -76,21 +82,17 @@ export function academicDetailRoute<IdKey extends "id" | "jwId">({
   read: (id: number, locale: AppLocale) => Promise<unknown>;
 }) {
   const label = subject.toLowerCase();
-  return async (request: Request, params: Record<IdKey, string>) => {
-    try {
+  return (request: Request, params: Record<IdKey, string>) =>
+    readRoute(params, `Failed to fetch ${label}`, async (params) => {
       const id = parseAcademicRouteId(params[idKey], `${label} ID`);
       if (id instanceof Response) return id;
-
-      const localeResolution = resolvePublicCatalogLocale(request);
-      if (localeResolution instanceof Response) return localeResolution;
-
-      const { locale, cacheHeaders } = localeResolution;
-      const data = await read(id, locale);
+      const locale = resolvePublicCatalogLocale(request);
+      if (locale instanceof Response) return locale;
+      const data = await read(id, locale.locale);
       return data
-        ? schemaJsonResponse(responseSchema, data, { headers: cacheHeaders })
+        ? schemaJsonResponse(responseSchema, data, {
+            headers: locale.cacheHeaders,
+          })
         : notFound(`${subject} not found`);
-    } catch (error) {
-      return handleRouteError(`Failed to fetch ${label}`, error);
-    }
-  };
+    });
 }

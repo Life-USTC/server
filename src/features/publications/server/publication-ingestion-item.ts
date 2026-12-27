@@ -10,6 +10,7 @@ import {
   incomingRevisionSemanticsKey,
   parseOptionalPublicationDate,
   parsePublicationDate,
+  publicationRevisionFields,
   validatePublicationImageSources,
 } from "./publication-ingestion-revision-semantics";
 import {
@@ -106,7 +107,7 @@ function initialData(item: ActivePublicationItem, observedAt: Date) {
     publication: {
       sourceId: item.sourceId,
       canonicalUrl: item.canonicalUrl,
-      title: revision.title,
+      title: item.title,
       publishedAt: revision.publishedAt,
       summary: revision.summary,
       publicationType: revision.publicationType,
@@ -118,24 +119,12 @@ function initialData(item: ActivePublicationItem, observedAt: Date) {
 }
 
 function revisionData(item: ActivePublicationItem, observedAt: Date) {
+  const fields = publicationRevisionFields(item);
   return {
+    ...fields,
     revisionHash: item.revisionHash,
     observedAt,
-    title: item.title,
-    author: item.author ?? null,
-    reporter: item.reporter ?? null,
-    editor: item.editor ?? null,
-    originalPublisher: item.originalPublisher ?? null,
-    publishedAt: parseOptionalPublicationDate(item.publishedAt),
-    updatedAtSource: parseOptionalPublicationDate(item.updatedAtSource),
-    category: item.category ?? null,
-    summary: item.summary ?? null,
-    bodyText: item.bodyText ?? null,
-    sourcePageUrl: item.sourcePageUrl ?? null,
-    extractionMethod: item.extractionMethod ?? null,
-    rawMetadata: jsonValue(item.rawMetadata),
-    publicationType: item.publicationType,
-    classifierVersion: item.classifierVersion ?? null,
+    rawMetadata: jsonValue(fields.rawMetadata),
   };
 }
 

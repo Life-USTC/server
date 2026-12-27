@@ -148,10 +148,6 @@
     color: var(--soft2);
     line-height: 1.5;
   }
-  .slim-actions {
-    gap: 7px;
-    margin-top: 13px;
-  }
   .slim-action {
     color: var(--deep);
     background: var(--wash);
@@ -257,10 +253,6 @@
   .status-warning svg:last-child {
     margin-left: auto;
   }
-  .quick-places {
-    gap: 2px;
-    justify-content: space-between;
-  }
   .shortcut {
     flex: 1;
     flex-direction: column;
@@ -273,11 +265,6 @@
   }
   .shortcut .ico {
     color: var(--deep);
-  }
-  .relation-list {
-    padding: 7px 1px;
-    border-block: 1px solid #e9eeee;
-    margin-top: 8px;
   }
   .fact {
     display: grid;
@@ -293,82 +280,6 @@
   }
   .fact > div {
     min-width: 0;
-  }
-  .proof-line {
-    display: flex;
-    justify-content: center;
-    margin: 9px 0 0;
-  }
-  .proof-line .source {
-    font-size: 11.5px;
-    min-height: 23px;
-    background: transparent;
-    color: var(--soft2);
-    font-weight: 450;
-  }
-  .trip-clock {
-    background: #f5f8f8;
-    color: #254347;
-    border-radius: 10px;
-    padding: 10px 12px;
-    gap: 11px;
-    margin: 12px 0;
-  }
-  .trip-clock b {
-    font-size: 18px;
-    line-height: 1.32;
-    font-variant-numeric: tabular-nums;
-  }
-  .trip-clock small {
-    margin-left: auto;
-    color: var(--soft2);
-    font-size: 11px;
-  }
-  .slim-plan {
-    margin-top: 11px;
-  }
-  .open-plan,
-  .plan-detail {
-    position: relative;
-    width: 100%;
-    flex-direction: column;
-    border-radius: 10px;
-    overflow: hidden;
-    border: 1px solid #e4e8ea;
-    color: var(--deep);
-    background: #fff;
-  }
-  .open-plan:hover,
-  .plan-detail:hover {
-    border-color: #76a9ad;
-  }
-  .plan-thumb {
-    display: block;
-    width: 100%;
-    height: 123px;
-    pointer-events: none;
-    padding: 5px;
-  }
-  .plan-thumb .floor-sketch {
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    max-height: none;
-  }
-  .plan-label {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    font-size: 12px;
-    font-weight: 550;
-    padding: 7px;
-    background: #f5f8f8;
-    width: 100%;
-    justify-content: center;
-  }
-  .plan-detail {
-    gap: 5px;
-    padding: 10px;
   }
   .room-shape polygon {
     fill: transparent;
@@ -386,58 +297,6 @@
     stroke: #067676;
     stroke-width: 2px;
   }
-  .plan-bar {
-    gap: 10px;
-    justify-content: space-between;
-    flex-wrap: wrap;
-  }
-  .plan-bar .floor-select {
-    min-width: 0;
-    flex: 1 1 auto;
-    flex-wrap: wrap;
-  }
-  .zoom-controls {
-    background: #f5f7f7;
-    gap: 2px;
-    border-radius: 8px;
-    margin-left: auto;
-  }
-  .zoom-controls .tool {
-    width: 32px;
-    height: 32px;
-    border-radius: 6px;
-    color: var(--deep);
-  }
-  .zoom-plan .floor-board {
-    display: block;
-    height: min(51dvh, 510px);
-    padding: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
-    background: white;
-    scrollbar-width: thin;
-  }
-  .zoom-plan .floor-sketch {
-    height: 100%;
-    width: 100%;
-    min-height: 0;
-    max-width: none;
-    max-height: none;
-    overflow: hidden;
-    flex: none;
-  }
-  .zoom-plan .mini-rooms {
-    flex-wrap: wrap;
-  }
-  .plan-credit {
-    font-size: 12px;
-    gap: 6px;
-    color: var(--soft2);
-    margin-top: 12px;
-  }
-  .plan-credit a {
-    margin-left: auto;
-  }
   #modal .slim-row {
     min-height: 50px;
   }
@@ -446,14 +305,6 @@
   }
   #modal .modal-content > .explore-title:first-child {
     display: none;
-  }
-  #modal .relation-list {
-    margin-top: 0;
-    border-top: 0;
-    padding: 0 0 10px;
-  }
-  #modal .floor-board image {
-    pointer-events: none;
   }
   #modal .slim-row + .crumb {
     margin-top: 15px;
@@ -545,9 +396,6 @@
     #panel kbd {
       display: none;
     }
-    .plan-thumb {
-      height: 110px;
-    }
   }
   @media (max-width: 800px) {
     :scope {
@@ -575,9 +423,6 @@
     #content .slim-title p {
       font-size: 12px;
     }
-    .slim-actions {
-      margin-top: 9px;
-    }
     .slim-action {
       min-height: 36px;
     }
@@ -586,13 +431,6 @@
     }
     .slim-title + .slim-row {
       margin-top: 6px;
-    }
-    .trip-clock {
-      padding: 8px 12px;
-      margin: 8px 0;
-    }
-    .trip-clock b {
-      font-size: 17px;
     }
     :scope[data-card="list"] #panel {
       flex-basis: min(325px, 47%);
@@ -629,9 +467,6 @@
       width: auto;
       padding: 5px;
     }
-    .slim-plan {
-      margin-top: 9px;
-    }
     .slim-note,
     .status-warning {
       margin-top: 6px;
@@ -642,23 +477,8 @@
     :scope.expanded[data-card] #panel {
       height: min(89%, 760px);
     }
-    #modal .zoom-plan .floor-board {
-      height: min(41dvh, 360px);
-      min-height: 145px;
-      margin-top: 9px;
-    }
-    .plan-credit {
-      font-size: 11.5px;
-    }
     .floor-select .floor-button {
       min-width: 34px;
-    }
-    .plan-bar {
-      gap: 6px;
-    }
-    #modal .zoom-controls .tool {
-      width: 35px;
-      height: 35px;
     }
     #modal .modal-content {
       padding: 12px 16px 18px;
@@ -727,10 +547,6 @@
     :scope[data-card="story"] #panel {
       flex-basis: min(345px, 52%);
     }
-    :scope[data-card="story"] .relation-list {
-      padding: 5px 0;
-      margin: 5px 0;
-    }
     :scope[data-card="story"] .slim-row {
       min-height: 35px;
       padding: 6px 4px;
@@ -743,9 +559,6 @@
     }
     :scope[data-card="org"] #panel {
       flex-basis: min(312px, 47%);
-    }
-    :scope[data-card="org"] .proof-line {
-      margin-top: 5px;
     }
   }
 
@@ -770,12 +583,6 @@
   }
 
   /* Size sheets to their contents, with the map still reachable above. */
-  #modal .place-actions {
-    flex-wrap: wrap;
-  }
-  #modal .place-action {
-    padding: 7px 10px;
-  }
   @media (max-width: 800px) {
     :scope[data-card]:not(.expanded):not(.collapsed) #panel {
       flex: 0 0 auto;
@@ -807,9 +614,6 @@
     }
     :scope[data-card="org"] .slim-row {
       min-height: 41px;
-    }
-    :scope[data-card="org"] .slim-actions {
-      margin-top: 6px;
     }
     :scope[data-card="event"] .slim-title p {
       margin-top: 0;
@@ -1030,12 +834,6 @@
   }
   #floor-view .outgoing {
     animation: cut-out 0.26s ease-in forwards;
-  }
-  #floor-view .floor-sketch {
-    width: 100%;
-    height: 100%;
-    max-height: none;
-    min-height: 0;
   }
   #floor-view .current polygon {
     stroke-width: 3;

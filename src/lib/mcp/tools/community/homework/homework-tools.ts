@@ -9,9 +9,7 @@ import {
   resolveMcpMode,
 } from "@/lib/mcp/tools/_shared/helpers";
 import { sectionNotFoundToolResult } from "@/lib/mcp/tools/_shared/section-tool-shared";
-import { registerCreateHomeworkOnSectionTool } from "./homework-create-tool";
-import { registerDeleteHomeworkOnSectionTool } from "./homework-delete-tool";
-import { registerUpdateHomeworkOnSectionTool } from "./homework-update-tool";
+import { registerHomeworkWriteTools } from "./homework-write-tools";
 
 export function registerSectionHomeworkTools(server: McpToolRegistrar) {
   server.registerTool(
@@ -66,7 +64,5 @@ export function registerSectionHomeworkTools(server: McpToolRegistrar) {
     },
   );
 
-  registerCreateHomeworkOnSectionTool(server);
-  registerUpdateHomeworkOnSectionTool(server);
-  registerDeleteHomeworkOnSectionTool(server);
+  registerHomeworkWriteTools(server);
 }

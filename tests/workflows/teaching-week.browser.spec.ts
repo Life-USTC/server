@@ -1,7 +1,6 @@
 import { randomInt } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
-import { signIn } from "./setup";
+import { openDatabase, signIn } from "./setup";
 
 const meetings = [
   {
@@ -60,13 +59,10 @@ test("show stored teaching weeks in the section and open lectures on their publi
   isMobile,
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
   if (!baseURL) throw new Error("Missing isolated workflow server URL");
   const jwId = randomInt(50_000_000, 60_000_000);
   const sectionPath = `/catalog/sections/${jwId}#schedule`;
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   let sectionId: number | undefined;
   try {
     const section = await db.query<{ id: number }>(

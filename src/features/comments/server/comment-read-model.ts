@@ -14,4 +14,4 @@ export {
   loadCommentReplyWindow,
 } from "./comment-read-shared";
 export { loadCommentReplies } from "./comment-replies-read";
-export { loadCommentThread } from "./comment-thread-read";
+export { loadCommentListPage, loadCommentThread } from "./comment-thread-read";

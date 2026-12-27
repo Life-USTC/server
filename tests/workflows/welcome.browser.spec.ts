@@ -2,17 +2,13 @@ import { randomInt } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import { Client } from "pg";
-import { openDatabase, signIn } from "./setup";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test("welcome discards stale matches and saves only new sections before returning to the original page", async ({
   page,
 }) => {
   await signIn(page.request);
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
 
   const id = randomInt(60_000_000, 70_000_000);
   const otherId = id + 1;

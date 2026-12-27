@@ -14,10 +14,7 @@ import {
   GRAPHQL_LIMITS,
   GRAPHQL_OPERATIONS_MANIFEST_VERSION,
 } from "./constants";
-import {
-  analyzeGraphqlOperation,
-  countGraphqlTopLevelFields,
-} from "./operation-analysis";
+import { analyzeGraphqlOperation } from "./operation-analysis";
 import { persistedGraphqlOperationDefinitions } from "./operation-definitions/index";
 import type { PersistedGraphqlOperationDefinition } from "./operation-types";
 import { graphqlSchema } from "./schema";
@@ -140,8 +137,7 @@ function validateDocumentBudgets(
     `operation "${id}" exceeds the depth budget`,
   );
   requireInvariant(
-    countGraphqlTopLevelFields(document, operation) <=
-      GRAPHQL_LIMITS.topLevelFields,
+    analysis.topLevelFieldCount <= GRAPHQL_LIMITS.topLevelFields,
     `operation "${id}" exceeds the top-level field budget`,
   );
   requireInvariant(
@@ -193,7 +189,8 @@ function registerPersistedGraphqlOperation(
     );
   }
 
-  const document = parse(definition.document, {
+  const { document: source, ...metadata } = definition;
+  const document = parse(source, {
     maxTokens: GRAPHQL_LIMITS.tokens,
   });
   const validationErrors = validate(graphqlSchema, document);
@@ -289,7 +286,7 @@ function registerPersistedGraphqlOperation(
   );
 
   const registered = Object.freeze({
-    ...definition,
+    ...metadata,
     document,
     scopes: Object.freeze([...definition.scopes]),
     variables,
@@ -317,8 +314,8 @@ export function validateGraphqlOperationRegistry() {
 export function getGraphqlMutationScopes() {
   return new Map(
     persistedGraphqlOperationDefinitions
+      .filter((definition) => !definition.readOnly)
       .map(registerPersistedGraphqlOperation)
-      .filter((operation) => operation.operationType === "mutation")
       .map((operation) => [operation.rootField, operation.scopes] as const),
   );
 }

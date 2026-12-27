@@ -12,6 +12,7 @@ import {
 } from "./comment-read-shared";
 import { COMMENT_REPLY_PREVIEW_SIZE } from "./comment-reply-pagination";
 import { buildCommentNodes } from "./comment-serialization";
+import { commentThreadTargetPayload } from "./comment-target-payload";
 
 export async function loadFocusedCommentThread(input: {
   commentId: string;
@@ -76,10 +77,10 @@ export async function loadFocusedCommentThread(input: {
 
   return {
     ok: true as const,
+    thread: roots,
     focusId: input.commentId,
     hiddenCount,
-    target: comment,
-    thread: roots,
     viewer,
+    target: commentThreadTargetPayload(comment),
   };
 }

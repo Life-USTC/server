@@ -11,36 +11,6 @@ import {
   uniqueSubscriptionCodes,
 } from "./subscription-section-resolver";
 
-async function getSectionIdByJwId(
-  jwId: number,
-  options: { includeRetired?: boolean } = {},
-) {
-  const section = await prisma.section.findFirst({
-    where: {
-      jwId,
-      ...(!options.includeRetired ? { retiredAt: null } : {}),
-    },
-    select: { id: true },
-  });
-  return section?.id ?? null;
-}
-
-export async function hasUserSubscribedSectionByJwId(
-  userId: string,
-  jwId: number,
-) {
-  const existingSubscription = await withUserDbContext(userId, (tx) =>
-    tx.userSectionSubscription.findFirst({
-      where: {
-        userId,
-        section: { jwId },
-      },
-      select: { sectionId: true },
-    }),
-  );
-  return existingSubscription != null;
-}
-
 type MembershipChange = {
   acceptedIds: number[];
   changedIds: number[];
@@ -223,53 +193,20 @@ export async function removeUserSectionSubscriptions(
     : null;
 }
 
-export async function subscribeUserToSectionByJwId(
-  userId: string,
-  sectionJwId: number,
-  locale = DEFAULT_LOCALE,
-) {
-  const sectionId = await getSectionIdByJwId(sectionJwId);
-  if (sectionId === null) {
-    return null;
-  }
-
-  const mutation = await changeSectionSubscriptions(userId, [sectionId], "add");
-  if (!mutation?.acceptedIds.includes(sectionId)) {
-    return null;
-  }
-
-  return getUserCalendarSubscription(userId, locale);
-}
-
-export async function unsubscribeUserFromSectionByJwId(
-  userId: string,
-  sectionJwId: number,
-  locale = DEFAULT_LOCALE,
-) {
-  const sectionId = await getSectionIdByJwId(sectionJwId, {
-    includeRetired: true,
-  });
-  if (sectionId === null) {
-    return null;
-  }
-
-  const state = await removeUserSectionSubscriptions(userId, [sectionId]);
-  if (!state) {
-    return null;
-  }
-
-  return getUserCalendarSubscription(userId, locale);
-}
-
 export async function setUserSectionSubscriptionByJwId(input: {
   sectionJwId: number;
   subscribed: boolean;
   userId: string;
 }) {
-  const sectionId = await getSectionIdByJwId(input.sectionJwId, {
-    includeRetired: !input.subscribed,
+  const section = await prisma.section.findFirst({
+    where: {
+      jwId: input.sectionJwId,
+      ...(input.subscribed ? { retiredAt: null } : {}),
+    },
+    select: { id: true },
   });
-  if (sectionId === null) return null;
+  if (!section) return null;
+  const sectionId = section.id;
 
   const change = await changeSectionSubscriptions(
     input.userId,
@@ -277,5 +214,9 @@ export async function setUserSectionSubscriptionByJwId(input: {
     input.subscribed ? "add" : "remove",
   );
   if (!change?.acceptedIds.includes(sectionId)) return null;
-  return { sectionJwId: input.sectionJwId, subscribed: input.subscribed };
+  return {
+    sectionJwId: input.sectionJwId,
+    subscribed: input.subscribed,
+    changed: change.changedIds.includes(sectionId),
+  };
 }

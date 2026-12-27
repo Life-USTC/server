@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { Client as PgClient } from "pg";
-import { signIn } from "./setup";
+import { expectBlockedQuery, expectQueueLength } from "./database-locks";
+import { openDatabase, signIn } from "./setup";
 
 test.beforeEach(async ({ request }) => {
   await signIn(request);
@@ -228,9 +228,6 @@ test("a posted comment grants attachment access until the comment is removed", a
 test("recover an interrupted upload once without double-counting other reservations", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new PgClient({ connectionString });
   const root = "/api/workspace/uploads";
   const filename = `retry-${crypto.randomUUID()}.txt`;
   const contentType = "text/plain";
@@ -246,7 +243,7 @@ test("recover an interrupted upload once without double-counting other reservati
   const finish = `${root}/complete`;
   const data = { key, filename, contentType };
   const headers = { "content-type": contentType };
-  await db.connect();
+  const db = await openDatabase();
   const attempt = crypto.randomUUID();
   try {
     const pending = await request.post(root, {
@@ -337,10 +334,7 @@ test("recover an interrupted upload once without double-counting other reservati
 test("upload pagination and quota see the same files during a concurrent completion", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new PgClient({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const path = "/api/workspace/uploads?pageSize=1";
   const first = crypto.randomUUID();
   const next = crypto.randomUUID();
@@ -362,15 +356,7 @@ test("upload pagination and quota see the same files during a concurrent complet
      SELECT pg_advisory_lock(2400)`);
     const reading = request.get(path);
     try {
-      await expect
-        .poll(async () => {
-          const { rows } = await db.query(`SELECT EXISTS(
-         SELECT FROM pg_locks WHERE locktype='advisory' AND NOT granted
-           AND pg_backend_pid()=ANY(pg_blocking_pids(pid))
-       ) AS waiting`);
-          return rows[0].waiting;
-        })
-        .toBe(true);
+      await expectBlockedQuery(db, "advisory");
       await db.query(add, [next, 123, "2031-01-02"]);
     } finally {
       await db.query("SELECT pg_advisory_unlock(2400)");
@@ -412,9 +398,6 @@ test("upload pagination and quota see the same files during a concurrent complet
 test("keep quota reads pure and clean at most 25 expired reservations on a write", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new PgClient({ connectionString });
   const root = "/api/workspace/uploads";
   const first = await request.get(root);
   await expect(first).toBeOK();
@@ -423,7 +406,7 @@ test("keep quota reads pure and clean at most 25 expired reservations on a write
   const contentType = "text/plain";
   const input = { filename, contentType };
   const keys: string[] = [];
-  await db.connect();
+  const db = await openDatabase();
   try {
     // Reserve through the public endpoint without creating large objects.
     let remaining = meta.quotaBytes - meta.usedBytes - 2;
@@ -510,9 +493,6 @@ test("only one concurrent upload can reserve the owner's last two bytes", async 
   playwright,
   baseURL,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new PgClient({ connectionString });
   const root = "/api/workspace/uploads";
   const filename = `last-two-${crypto.randomUUID()}.txt`;
   const info = await request.get(root);
@@ -522,7 +502,7 @@ test("only one concurrent upload can reserve the owner's last two bytes", async 
     baseURL,
     extraHTTPHeaders: { origin: baseURL ?? "" },
   });
-  await db.connect();
+  const db = await openDatabase();
   try {
     const remaining = meta.quotaBytes - meta.usedBytes - 2;
     const input = { data: { filename, contentType: "text/plain", size: 2 } };
@@ -541,19 +521,7 @@ test("only one concurrent upload can reserve the owner's last two bytes", async 
       request.post(root, input),
     ]);
     try {
-      await expect
-        .poll(
-          async () =>
-            (
-              await db.query(`WITH RECURSIVE queue(pid) AS (
-      SELECT pg_backend_pid()
-      UNION
-      SELECT l.pid FROM queue q JOIN pg_locks l ON q.pid = ANY(pg_blocking_pids(l.pid))
-      WHERE NOT l.granted
-    ) SELECT count(*)::int - 1 AS waiting FROM queue`)
-            ).rows[0].waiting,
-        )
-        .toBe(2);
+      await expectQueueLength(db, 2);
     } finally {
       await db.query("COMMIT");
       // Both requests must settle before cleanup even if the lock assertion fails.
@@ -610,10 +578,7 @@ test("only one concurrent upload can reserve the owner's last two bytes", async 
 test("an upload deleted during comment creation or editing leaves no partial comment", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new PgClient({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const path = "/api/community/comments";
   const target = { targetType: "section", sectionJwId: 9902001 };
   const ids = [crypto.randomUUID(), crypto.randomUUID()];
@@ -694,10 +659,7 @@ test("an upload deleted during comment creation or editing leaves no partial com
 });
 
 test("stored upload usage cannot go negative and active transfers require a lease", async () => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new PgClient({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const id = crypto.randomUUID();
   try {
     await db.query(

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { type APIRequestContext, expect } from "@playwright/test";
+import type { Client } from "pg";
 
 export const publicationIngestionHeaders = {
   "X-Publication-Ingestion-Secret": "local-publication-workflow",
@@ -33,40 +34,76 @@ type Article = {
   revisionHash?: string;
   sourcePageUrl?: string;
   summary?: string;
+  bodyText?: string;
   publishedAt?: string | null;
   imageSources?: Record<string, string>;
   rawMetadata?: Record<string, unknown>;
   objects?: ReturnType<typeof publicationObject>[];
 };
 
-export async function registerPublications(
+type Source = { id: string; name: string; allowedHosts?: string[] };
+
+export async function registerPublicationBatch(
   request: APIRequestContext,
-  batchId: string,
-  source: { id: string; name: string; allowedHosts?: string[] },
-  observedAt: string,
-  articles: Article[],
+  data: {
+    batchId: string;
+    clientRunId?: string;
+    observedAt: string;
+    sources: Source[];
+    items: (Article & { sourceId: string; observedAt: string })[];
+  },
 ) {
   const response = await request.post(`${ingestion}/batches`, {
     headers: publicationIngestionHeaders,
     data: {
       protocolVersion: "1",
       producerVersion: "playwright",
-      clientRunId: batchId,
-      batchId,
-      observedAt,
-      sources: [source],
-      items: articles.map((article) => ({
-        sourceId: source.id,
-        observedAt,
-        revisionHash: publicationDigest(article.canonicalUrl),
-        ...article,
-      })),
+      clientRunId: data.batchId,
+      ...data,
     },
   });
   await expect(response).toBeOK();
   const { results }: { results: { publicationId: string }[] } =
     await response.json();
   return results;
+}
+
+export function registerPublications(
+  request: APIRequestContext,
+  batchId: string,
+  source: Source,
+  observedAt: string,
+  articles: Article[],
+) {
+  return registerPublicationBatch(request, {
+    batchId,
+    observedAt,
+    sources: [source],
+    items: articles.map((article) => ({
+      sourceId: source.id,
+      observedAt,
+      revisionHash: publicationDigest(article.canonicalUrl),
+      ...article,
+    })),
+  });
+}
+
+export async function removePublicationRun(
+  db: Client,
+  clientRunId: string,
+  sourceIds: string[],
+) {
+  await db.query(
+    `DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN
+     (SELECT id FROM "Publication" WHERE "sourceId" = ANY($1::text[]))`,
+    [sourceIds],
+  );
+  await db.query('DELETE FROM "PublicationSource" WHERE id = ANY($1::text[])', [
+    sourceIds,
+  ]);
+  await db.query('DELETE FROM "IngestionRun" WHERE "clientRunId" = $1', [
+    clientRunId,
+  ]);
 }
 
 export async function uploadPublicationObjects(

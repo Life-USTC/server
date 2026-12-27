@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectQueueLength } from "./database-locks";
 import { openDatabase, signIn } from "./setup";
 
 test("the link pin form requires only a slug and changes only the signed-in account", async ({
@@ -126,19 +127,11 @@ test("REST and GraphQL pins evict distinct oldest choices under contention", asy
       'SELECT id FROM "WorkspaceLinkPin" WHERE "userId"=$1 AND slug=$2 FOR UPDATE',
       [owner, slugs[0]],
     );
-    const waiting = `WITH RECURSIVE queue(pid) AS (
-      SELECT pg_backend_pid()
-      UNION
-      SELECT l.pid FROM queue q JOIN pg_locks l ON q.pid = ANY(pg_blocking_pids(l.pid))
-      WHERE NOT l.granted
-    ) SELECT count(*)::int - 1 AS waiting FROM queue`;
     const first = request.post(path, {
       headers,
       form: { slug: slugs[4], action: "pin" },
     });
-    await expect
-      .poll(async () => (await db.query(waiting)).rows[0].waiting)
-      .toBe(1);
+    await expectQueueLength(db, 1);
     const second = request.post("/api/graphql", {
       data: {
         query:
@@ -147,9 +140,7 @@ test("REST and GraphQL pins evict distinct oldest choices under contention", asy
       },
     });
     try {
-      await expect
-        .poll(async () => (await db.query(waiting)).rows[0].waiting)
-        .toBe(2);
+      await expectQueueLength(db, 2);
     } finally {
       await db.query("COMMIT");
     }

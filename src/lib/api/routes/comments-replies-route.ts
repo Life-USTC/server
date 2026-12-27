@@ -44,12 +44,8 @@ export async function getCommentRepliesRoute(
     if (!result.ok && result.error === "forbidden") return forbidden();
     if (!result.ok) return badRequest("Invalid reply cursor");
 
-    return jsonResponse({
-      nextCursor: result.nextCursor,
-      rootId: result.rootId,
-      thread: result.thread,
-      viewer: result.viewer,
-    });
+    const { ok: _ok, ...payload } = result;
+    return jsonResponse(payload);
   } catch (error) {
     return handleRouteError("Failed to fetch comment replies", error);
   }

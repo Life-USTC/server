@@ -2,14 +2,13 @@ import type * as z from "zod";
 import { createHomeworkForSection } from "@/features/homeworks/server/homework-create";
 import {
   homeworkDateError,
-  parseHomeworkDateInput,
+  parseHomeworkDates,
 } from "@/features/homeworks/server/homework-dates";
 import {
   deleteHomework,
   updateHomework,
 } from "@/features/homeworks/server/homework-mutations";
 import { requireHomeworkItemById } from "@/features/homeworks/server/homework-read-model";
-import { prepareHomeworkUpdate } from "@/features/homeworks/server/prepare-homework-update";
 import {
   badRequest,
   createdJsonResponse,
@@ -64,69 +63,18 @@ function parseCreateHomeworkInput(
     return badRequest("Invalid section");
   }
 
-  const publishedAt = parseHomeworkDateInput(parsedBody.publishedAt);
-  const submissionStartAt = parseHomeworkDateInput(
-    parsedBody.submissionStartAt,
-  );
-  const submissionDueAt = parseHomeworkDateInput(parsedBody.submissionDueAt);
-
-  const dateError = homeworkDateError({
-    publishedAt,
-    submissionDueAt,
-    submissionStartAt,
-  });
+  const dates = parseHomeworkDates(parsedBody);
+  const dateError = homeworkDateError(dates);
   if (dateError) return badRequest(dateError);
-
   return {
+    ...dates,
     description: (parsedBody.description ?? "").trim(),
     isMajor: parsedBody.isMajor === true,
-    publishedAt,
     requiresTeam: parsedBody.requiresTeam === true,
     sectionId,
     sectionJwId,
-    submissionDueAt,
-    submissionStartAt,
     title: parsedBody.title,
   };
-}
-
-function parseUpdateHomeworkInput(
-  parsedBody: z.output<typeof homeworkUpdateRequestSchema>,
-) {
-  const hasDescription = Object.hasOwn(parsedBody, "description");
-  const hasPublishedAt = Object.hasOwn(parsedBody, "publishedAt");
-  const hasSubmissionStartAt = Object.hasOwn(parsedBody, "submissionStartAt");
-  const hasSubmissionDueAt = Object.hasOwn(parsedBody, "submissionDueAt");
-
-  const prepared = prepareHomeworkUpdate({
-    dates: {
-      hasPublishedAt,
-      hasSubmissionDueAt,
-      hasSubmissionStartAt,
-      publishedAt: hasPublishedAt
-        ? parseHomeworkDateInput(parsedBody.publishedAt)
-        : undefined,
-      submissionDueAt: hasSubmissionDueAt
-        ? parseHomeworkDateInput(parsedBody.submissionDueAt)
-        : undefined,
-      submissionStartAt: hasSubmissionStartAt
-        ? parseHomeworkDateInput(parsedBody.submissionStartAt)
-        : undefined,
-    },
-    description: parsedBody.description,
-    hasDescription,
-    isMajor: parsedBody.isMajor,
-    requiresTeam: parsedBody.requiresTeam,
-    title: parsedBody.title,
-  });
-
-  if (!prepared.ok) {
-    return badRequest(
-      prepared.error === "no_changes" ? "No changes" : prepared.message,
-    );
-  }
-
-  return prepared.update;
 }
 
 export async function postHomeworkRoute(request: Request) {
@@ -189,11 +137,13 @@ export async function patchHomeworkRoute(request: Request, params: IdParams) {
 
   try {
     const locale = getRequestLocale(request);
-    const update = parseUpdateHomeworkInput(parsedBody);
-    if (update instanceof Response) return update;
+    const dates = parseHomeworkDates(parsedBody);
+    const dateError = homeworkDateError(dates);
+    if (dateError) return badRequest(dateError);
+    const { title, isMajor, requiresTeam, description } = parsedBody;
     const result = await updateHomework({
       homeworkId: id,
-      update,
+      update: { title, isMajor, requiresTeam, description, ...dates },
       userId,
       audit,
     });

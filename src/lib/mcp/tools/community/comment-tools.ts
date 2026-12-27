@@ -1,17 +1,11 @@
 import * as z from "zod";
 import { commentMcpTargetReadInputSchema } from "@/features/comments/lib/comment-target-input-schemas";
 import {
+  loadCommentListPage,
   loadCommentReplies,
-  loadCommentThread,
   loadFocusedCommentThread,
 } from "@/features/comments/server/comment-read-model";
-import {
-  commentListTargetPayload,
-  commentThreadTargetPayload,
-} from "@/features/comments/server/comment-target-payload";
-import { resolveCommentTargetReference } from "@/features/comments/server/comment-target-resolution";
-import { runCloudflareTraceSpan } from "@/lib/adapters/cloudflare-runtime";
-import { buildPaginatedResponse } from "@/lib/api/helpers";
+import { resolveCommentListTarget } from "@/features/comments/server/comment-target-resolution";
 import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   getUserId,
@@ -62,24 +56,7 @@ export function registerCommentTools(server: McpToolRegistrar) {
     },
     async (args, extra) => {
       const mode = resolveMcpMode(args.mode);
-      const resolved = await runCloudflareTraceSpan(
-        "target.resolve",
-        { targetType: args.targetType },
-        () =>
-          resolveCommentTargetReference({
-            allowDirectSectionTeacherId: true,
-            courseJwId: args.courseJwId,
-            homeworkId: args.homeworkId,
-            rawTargetId: args.targetId,
-            sectionJwId: args.sectionJwId,
-            sectionTeacherId: args.sectionTeacherId,
-            targetType: args.targetType,
-            teacherId: args.teacherId,
-            youngId: args.youngId,
-            verifyExistence: true,
-            includeTargetMetadata: true,
-          }),
-      );
+      const resolved = await resolveCommentListTarget(args);
       if (!resolved.ok) {
         const errorPayload = unresolvedCommentTargetPayload(resolved);
         return jsonToolResult(
@@ -94,39 +71,16 @@ export function registerCommentTools(server: McpToolRegistrar) {
         );
       }
 
-      const viewerUserId = getUserId(extra.http?.authInfo);
-      const { comments, hiddenCount, total, viewer } = await loadCommentThread({
-        pagination: {
+      const response = await loadCommentListPage(
+        resolved,
+        {
+          page: args.page,
           pageSize: args.limit,
           skip: (args.page - 1) * args.limit,
         },
-        target: resolved.target,
-        viewerUserId,
-      });
-      const response = buildPaginatedResponse(
-        comments,
-        args.page,
-        args.limit,
-        total,
+        getUserId(extra.http?.authInfo),
       );
-
-      return jsonToolResult(
-        {
-          found: true,
-          ...response,
-          meta: {
-            hiddenCount,
-            viewer,
-            target: await runCloudflareTraceSpan(
-              "target.payload",
-              { targetType: resolved.targetType },
-              () =>
-                commentListTargetPayload(resolved.targetType, resolved.target),
-            ),
-          },
-        },
-        { mode },
-      );
+      return jsonToolResult({ found: true, ...response }, { mode });
     },
   );
 
@@ -162,14 +116,9 @@ export function registerCommentTools(server: McpToolRegistrar) {
           { mode: resolvedMode },
         );
       }
+      const { ok: _ok, ...payload } = result;
       return jsonToolResult(
-        {
-          found: true,
-          nextCursor: result.nextCursor,
-          rootId: result.rootId,
-          thread: result.thread,
-          viewer: result.viewer,
-        },
+        { found: true, ...payload },
         { mode: resolvedMode },
       );
     },
@@ -205,15 +154,9 @@ export function registerCommentTools(server: McpToolRegistrar) {
         );
       }
 
+      const { ok: _ok, ...payload } = result;
       return jsonToolResult(
-        {
-          found: true,
-          thread: result.thread,
-          focusId: result.focusId,
-          hiddenCount: result.hiddenCount,
-          viewer: result.viewer,
-          target: commentThreadTargetPayload(result.target),
-        },
+        { found: true, ...payload },
         { mode: resolvedMode },
       );
     },

@@ -1,16 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./setup";
+import { setLocale, signIn } from "./setup";
 
 test("search, account and workspace navigation remain reachable at double text size", async ({
   page,
   isMobile,
 }) => {
   await signIn(page.request);
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
   await page.setViewportSize(
     isMobile ? { width: 667, height: 375 } : { width: 768, height: 900 },
   );
@@ -215,11 +211,7 @@ test("saved events and classes open within their own directories", async ({
   isMobile,
 }) => {
   await signIn(page.request);
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
   await page.goto("/workspace/subscriptions/activities");
   await expect(page).toHaveURL(
     "/catalog/young-events?list=saved&include=organizers",

@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { removePublicationRun } from "./publication-setup";
+import { openDatabase } from "./setup";
 
 test("article detail lists every public reprint in Shanghai date and time order", async ({
   request,
@@ -79,9 +80,6 @@ test("article detail lists every public reprint in Shanghai date and time order"
 test("publication retries and repairs preserve the winning revision and its history", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const batches = "/api/ingestion/publications/batches";
   const secret = "local-publication-workflow";
   const headers = { "X-Publication-Ingestion-Secret": secret };
@@ -122,7 +120,7 @@ test("publication retries and repairs preserve the winning revision and its hist
     ],
   };
 
-  await db.connect();
+  const db = await openDatabase();
   try {
     await test.step("reject non-crawler requests without recording a run or batch", async () => {
       const attempts: Record<string, string>[] = [
@@ -729,19 +727,7 @@ test("publication retries and repairs preserve the winning revision and its hist
     });
   } finally {
     try {
-      const sources = [sourceId, secondSourceId];
-      await db.query(
-        `DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN
-       (SELECT id FROM "Publication" WHERE "sourceId" = ANY($1::text[]))`,
-        [sources],
-      );
-      await db.query(
-        'DELETE FROM "PublicationSource" WHERE id = ANY($1::text[])',
-        [sources],
-      );
-      await db.query('DELETE FROM "IngestionRun" WHERE "clientRunId" = $1', [
-        clientRunId,
-      ]);
+      await removePublicationRun(db, clientRunId, [sourceId, secondSourceId]);
     } finally {
       await db.end();
     }
@@ -749,10 +735,7 @@ test("publication retries and repairs preserve the winning revision and its hist
 });
 
 test("a current revision belongs to its publication and deleting it clears just the pointer", async () => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const source = randomUUID();
   const a = randomUUID(),
     b = randomUUID(),

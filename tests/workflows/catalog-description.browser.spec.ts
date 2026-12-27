@@ -1,15 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { openDatabase, signIn } from "./setup";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test("a catalog introduction stays with its editor across a lost connection and account switch", async ({
   page,
   request,
   isMobile,
 }) => {
-  const owner = {
-    email: "dev-user@debug.local",
-    password: "dev-debug-password",
-  };
   const draft = "Bring **two questions** to the discussion.";
   const jwId =
     Number.parseInt(crypto.randomUUID().slice(0, 7), 16) + 100_000_000;
@@ -22,14 +18,8 @@ test("a catalog introduction stays with its editor across a lost connection and 
     );
     teacherId = teacher.rows[0].id;
     const target = `/api/community/descriptions?targetType=teacher&teacherId=${teacherId}&includeHistory=true`;
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", { data: owner }),
-    ).toBeOK();
-    await expect(
-      await page.request.post("/api/account/preferences", {
-        data: { locale: "en-us" },
-      }),
-    ).toBeOK();
+    await signIn(page.request);
+    await setLocale(page.request, "en-us");
     const profile = await page.request.get("/api/account/profile");
     await expect(profile).toBeOK();
     const { id } = await profile.json();
@@ -82,9 +72,7 @@ test("a catalog introduction stays with its editor across a lost connection and 
     await expect(
       await page.request.post("/api/auth/sign-out", { data: {} }),
     ).toBeOK();
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", { data: owner }),
-    ).toBeOK();
+    await signIn(page.request);
     await save.press("Enter");
     await expect(field).toBeHidden();
     await expect(

@@ -340,11 +340,15 @@ export const graphqlSchema = createSchema<
             context.locale,
             validateGraphqlServiceDate(args.serviceDate),
           );
-          const { routes, campuses } = result;
+          const { data, pagination } = paginateGraphqlArray(
+            result.routes,
+            args.page,
+          );
           return {
             service: result.service,
-            ...paginateGraphqlArray(routes.map(capGraphqlBusRoute), args.page),
-            campuses: capGraphqlBusCampuses(campuses),
+            data: data.map(capGraphqlBusRoute),
+            pagination,
+            campuses: capGraphqlBusCampuses(result.campuses),
           };
         },
         async busTimetable(

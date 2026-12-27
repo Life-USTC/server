@@ -4,13 +4,31 @@ import { matchTableFilter, type TableFilterField } from "@/lib/table-filters";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 import { formatTime } from "@/shared/lib/clock-time-format";
 import { namePrimary } from "./localized-names";
-import { sortTodosByDeadline } from "./todos/state";
 import type {
   ExamRow,
   WorkspaceHomeworkItem,
   WorkspaceTabCopy,
   WorkspaceTodoItem,
 } from "./workspace-controller-types";
+
+type RowFilter<Row> = TableFilterField & {
+  read: (row: Row) => Parameters<typeof matchTableFilter>[0];
+};
+
+export function filterWorkspaceTable<Row>(
+  rows: Row[],
+  fields: RowFilter<Row>[],
+  values: Record<string, string>,
+): Row[] {
+  const active = fields.filter(({ name }) => values[name]?.trim());
+  return active.length
+    ? rows.filter((row) =>
+        active.every((field) =>
+          matchTableFilter(field.read(row), field, values),
+        ),
+      )
+    : rows;
+}
 
 function options(values: (string | null | undefined)[]) {
   return [...new Set(values.filter((value): value is string => Boolean(value)))]
@@ -32,179 +50,149 @@ function timeValue(value: number | null) {
   return value == null ? null : formatTime(value);
 }
 
-export function todoTableFields(
-  copy: Pick<WorkspaceTabCopy<"todos">, "todos">,
-): TableFilterField[] {
-  const c = copy.todos;
+export function todoTableFields({
+  todos: copy,
+}: Pick<WorkspaceTabCopy<"todos">, "todos">): RowFilter<WorkspaceTodoItem>[] {
   return [
-    { name: "title", label: c.titleLabel },
+    { name: "title", label: copy.titleLabel, read: (row) => row.title },
     {
       name: "completion",
-      label: c.statusLabel,
+      label: copy.statusLabel,
       options: [
-        { value: "incomplete", label: String(c.filterIncomplete) },
-        { value: "completed", label: String(c.filterCompleted) },
+        { value: "incomplete", label: String(copy.filterIncomplete) },
+        { value: "completed", label: String(copy.filterCompleted) },
       ],
+      read: (row) => (row.completed ? "completed" : "incomplete"),
     },
     {
       name: "priority",
-      label: c.priorityLabel,
-      options: Object.entries(c.priority).map(([value, label]) => ({
+      label: copy.priorityLabel,
+      options: Object.entries(copy.priority).map(([value, label]) => ({
         value,
         label,
       })),
+      read: (row) => row.priority,
     },
-    { name: "dueAt", label: c.dueAtLabel, type: "date" },
-    { name: "content", label: c.contentLabel },
+    {
+      name: "dueAt",
+      label: copy.dueAtLabel,
+      type: "date",
+      read: (row) => dateValue(row.dueAt),
+    },
+    { name: "content", label: copy.contentLabel, read: (row) => row.content },
   ];
 }
 
-export function filterTodoTable(
-  rows: WorkspaceTodoItem[],
-  fields: TableFilterField[],
-  values: Record<string, string>,
-) {
-  return sortTodosByDeadline(
-    rows.filter((row) =>
-      fields.every((field) => {
-        const value =
-          field.name === "completion"
-            ? row.completed
-              ? "completed"
-              : "incomplete"
-            : field.name === "dueAt"
-              ? dateValue(row.dueAt)
-              : row[field.name];
-        return matchTableFilter(
-          typeof value === "string" ? value : null,
-          field,
-          values,
-        );
-      }),
-    ),
-  );
-}
-
 export function homeworkTableFields(
-  copy: Pick<WorkspaceTabCopy<"homeworks">, "homeworks" | "common">,
+  {
+    homeworks: copy,
+    common,
+  }: Pick<WorkspaceTabCopy<"homeworks">, "homeworks" | "common">,
   rows: WorkspaceHomeworkItem[],
-): TableFilterField[] {
-  const c = copy.homeworks;
+  now: Date,
+): RowFilter<WorkspaceHomeworkItem>[] {
   return [
     {
       name: "completion",
-      label: copy.common.taskFilters.myStatus,
+      label: common.taskFilters.myStatus,
       options: [
-        { value: "incomplete", label: c.filterIncomplete },
-        { value: "completed", label: c.filterCompleted },
-        { value: "advisory", label: c.noCompletionRequired },
-        { value: "overdue", label: c.overdueLabel },
+        { value: "incomplete", label: copy.filterIncomplete },
+        { value: "completed", label: copy.filterCompleted },
+        { value: "advisory", label: copy.noCompletionRequired },
+        { value: "overdue", label: copy.overdueLabel },
+      ],
+      read: (row) => [
+        ...(row.completion ? ["completed"] : []),
+        ...(isHomeworkPendingForViewer(row, now) ? ["incomplete"] : []),
+        ...(row.completionRequired === false ? ["advisory"] : []),
+        ...(!row.completion &&
+        row.completionRequired !== false &&
+        row.submissionDueAt &&
+        new Date(row.submissionDueAt) < now
+          ? ["overdue"]
+          : []),
       ],
     },
     {
       name: "course",
-      label: copy.common.courses,
+      label: common.courses,
       options: options(rows.map((row) => row.section?.courseName)),
+      read: (row) => optionValue(row.section?.courseName),
     },
     {
       name: "semester",
-      label: copy.common.semesters,
+      label: common.semesters,
       options: options(rows.map((row) => row.section?.semesterName)),
+      read: (row) => optionValue(row.section?.semesterName),
     },
-    { name: "title", label: c.titleLabel },
-    { name: "submissionDueAt", label: c.submissionDue, type: "date" },
+    { name: "title", label: copy.titleLabel, read: (row) => row.title },
+    {
+      name: "submissionDueAt",
+      label: copy.submissionDue,
+      type: "date",
+      read: (row) => dateValue(row.submissionDueAt),
+    },
     {
       name: "flags",
-      label: copy.common.taskFilters.attributes,
+      label: common.taskFilters.attributes,
       options: [
-        { value: "major", label: c.tagMajor },
-        { value: "team", label: c.tagTeam },
+        { value: "major", label: copy.tagMajor },
+        { value: "team", label: copy.tagTeam },
+      ],
+      read: (row) => [
+        ...(row.isMajor ? ["major"] : []),
+        ...(row.requiresTeam ? ["team"] : []),
       ],
     },
     {
       name: "section",
-      label: copy.common.sections,
+      label: common.sections,
       options: options(rows.map((row) => row.section?.code)),
+      read: (row) => optionValue(row.section?.code),
     },
-    { name: "publishedAt", label: c.publishedAt, type: "date" },
-    { name: "submissionStartAt", label: c.submissionStart, type: "date" },
-    { name: "description", label: c.descriptionLabel },
+    {
+      name: "publishedAt",
+      label: copy.publishedAt,
+      type: "date",
+      read: (row) => dateValue(row.publishedAt),
+    },
+    {
+      name: "submissionStartAt",
+      label: copy.submissionStart,
+      type: "date",
+      read: (row) => dateValue(row.submissionStartAt),
+    },
+    {
+      name: "description",
+      label: copy.descriptionLabel,
+      read: (row) => row.description,
+    },
   ];
-}
-
-export function filterHomeworkTable(
-  rows: WorkspaceHomeworkItem[],
-  fields: TableFilterField[],
-  values: Record<string, string>,
-  now: Date,
-) {
-  return rows.filter((row) =>
-    fields.every((field) => {
-      let value: string | string[] | null = null;
-      switch (field.name) {
-        case "course":
-          value = optionValue(row.section?.courseName);
-          break;
-        case "semester":
-          value = optionValue(row.section?.semesterName);
-          break;
-        case "section":
-          value = optionValue(row.section?.code);
-          break;
-        case "completion":
-          value = [
-            ...(row.completion ? ["completed"] : []),
-            ...(isHomeworkPendingForViewer(row, now) ? ["incomplete"] : []),
-            ...(row.completionRequired === false ? ["advisory"] : []),
-            ...(!row.completion &&
-            row.completionRequired !== false &&
-            row.submissionDueAt &&
-            new Date(row.submissionDueAt) < now
-              ? ["overdue"]
-              : []),
-          ];
-          break;
-        case "flags":
-          value = [
-            ...(row.isMajor ? ["major"] : []),
-            ...(row.requiresTeam ? ["team"] : []),
-          ];
-          break;
-        default: {
-          const raw = row[field.name];
-          value =
-            field.type === "date"
-              ? dateValue(raw)
-              : typeof raw === "string"
-                ? raw
-                : null;
-        }
-      }
-      return matchTableFilter(value, field, values);
-    }),
-  );
 }
 
 export function examTableFields(
   copy: WorkspaceTabCopy<"exams">,
   rows: ExamRow[],
-): TableFilterField[] {
+): RowFilter<ExamRow>[] {
   const c = copy.sectionDetail;
   return [
     {
       name: "course",
       label: copy.subscriptions.courseName,
       options: options(rows.map((row) => row.courseName)),
+      read: (row) => optionValue(row.courseName),
     },
     {
       name: "section",
       label: copy.subscriptions.section,
       options: options(rows.map((row) => row.section.code)),
+      read: (row) => optionValue(row.section.code),
     },
     {
       name: "semester",
       label: copy.common.semesters,
       options: options(rows.map((row) => namePrimary(row.section.semester))),
+      read: (row) => optionValue(namePrimary(row.section.semester)),
     },
     {
       name: "completion",
@@ -217,19 +205,38 @@ export function examTableFields(
         { value: "undated", label: c.examDateTBD },
         { value: "completed", label: copy.workspace.nav.exams.filterCompleted },
       ],
+      read: (row) =>
+        !row.dateKey ? "undated" : row.completed ? "completed" : "incomplete",
     },
-    { name: "examDate", label: c.examDate, type: "date" },
-    { name: "startTime", label: String(c.examStartTime), type: "time" },
-    { name: "endTime", label: String(c.examEndTime), type: "time" },
+    {
+      name: "examDate",
+      label: c.examDate,
+      type: "date",
+      read: (row) => dateValue(row.examDate),
+    },
+    {
+      name: "startTime",
+      label: String(c.examStartTime),
+      type: "time",
+      read: (row) => timeValue(row.startTime),
+    },
+    {
+      name: "endTime",
+      label: String(c.examEndTime),
+      type: "time",
+      read: (row) => timeValue(row.endTime),
+    },
     {
       name: "examMode",
       label: String(c.examMode),
       options: options(rows.map((row) => row.examMode)),
+      read: (row) => optionValue(row.examMode),
     },
     {
       name: "rooms",
       label: c.room,
       options: options(rows.flatMap((row) => splitRoomLabels(row.rooms))),
+      read: (row) => splitRoomLabels(row.rooms).map(encodeURIComponent),
     },
     {
       name: "examType",
@@ -238,11 +245,13 @@ export function examTableFields(
         { value: "1", label: c.examTypeMidterm },
         { value: "2", label: c.examTypeFinal },
       ],
+      read: (row) => row.examType,
     },
     {
       name: "examBatch",
       label: String(c.examBatch),
       options: options(rows.map((row) => namePrimary(row.examBatch))),
+      read: (row) => optionValue(namePrimary(row.examBatch)),
     },
     {
       name: "examTakeCount",
@@ -250,60 +259,7 @@ export function examTableFields(
       type: "number",
       min: 0,
       step: 1,
+      read: (row) => row.examTakeCount,
     },
   ];
-}
-
-export function filterExamTable(
-  rows: ExamRow[],
-  fields: TableFilterField[],
-  values: Record<string, string>,
-) {
-  return rows.filter((row) =>
-    fields.every((field) => {
-      let value: string | number | string[] | null;
-      switch (field.name) {
-        case "course":
-          value = optionValue(row.courseName);
-          break;
-        case "section":
-          value = optionValue(row.section.code);
-          break;
-        case "semester":
-          value = optionValue(namePrimary(row.section.semester));
-          break;
-        case "examDate":
-          value = dateValue(row.examDate);
-          break;
-        case "completion":
-          value = !row.dateKey
-            ? "undated"
-            : row.completed
-              ? "completed"
-              : "incomplete";
-          break;
-        case "startTime":
-          value = timeValue(row.startTime);
-          break;
-        case "endTime":
-          value = timeValue(row.endTime);
-          break;
-        case "examMode":
-          value = optionValue(row.examMode);
-          break;
-        case "rooms":
-          value = splitRoomLabels(row.rooms).map(encodeURIComponent);
-          break;
-        case "examType":
-          value = row.examType;
-          break;
-        case "examBatch":
-          value = optionValue(namePrimary(row.examBatch));
-          break;
-        default:
-          value = row.examTakeCount;
-      }
-      return matchTableFilter(value, field, values);
-    }),
-  );
 }

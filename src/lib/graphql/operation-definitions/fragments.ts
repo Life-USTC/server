@@ -121,53 +121,61 @@ export const todoFields = /* GraphQL */ `
   updatedAt
 `;
 
-// Keep the original indentation of the registered v1 document.
-export const youngEventDetailFields = /* GraphQL */ `youngId
-            name
-            category
-            department
-            organizer
-            organizerId
-            organizingUnit { sourceId name }
-            status
-            location
-            imageUrl
-            hours
-            capacity
-            appliedCount
-            startAt
-            endAt
-            applyStartAt
-            applyEndAt
-            isActive
-            sourceMissing
-            lastSeenAt
-            createdAt
-            activityLevel
-            module
-            form
-            grades
-            sponsor
-            contactName
-            contactTel
-            duration
-            serviceHour
-            sumHours
-            sumPersons
-            partakeNum
-            favCount
-            limitNum
-            createdAtUpstream
-            auditedAt
-            updatedAtUpstream
-            places {
-              placeInfo
-              placeSt
-              placeEt
-            }
-            description
-            participationNotes
-            sponsors { sourceId name }
-            organizers { sourceId name }
-            seriesParent { youngId name }
-            seriesSessions { youngId name startAt endAt location }`;
+export const youngEventListFields = /* GraphQL */ `
+  youngId
+  name
+  category
+  department
+  organizer
+  organizerId
+  organizingUnit { sourceId name }
+  status
+  location
+  imageUrl
+  hours
+  capacity
+  appliedCount
+  startAt
+  endAt
+  applyStartAt
+  applyEndAt
+  isActive
+  sourceMissing
+  lastSeenAt
+  createdAt
+  activityLevel
+  module
+  form
+  grades
+  sponsor
+  contactName
+  contactTel
+  duration
+  serviceHour
+  sumHours
+  sumPersons
+  partakeNum
+  favCount
+  limitNum
+  createdAtUpstream
+  auditedAt
+  updatedAtUpstream
+  places {
+    placeInfo
+    placeSt
+    placeEt
+  }
+`;
+export const youngEventDetailFields = /* GraphQL */ `
+  ${youngEventListFields}
+  description
+  participationNotes
+  sponsors { sourceId name }
+  organizers { sourceId name }
+  seriesParent { youngId name }
+  seriesSessions { youngId name startAt endAt location }
+`;
+
+export function pageSelection(items: string) {
+  return `items { ${items} } pageInfo { ${pageInfoFields} }`;
+}

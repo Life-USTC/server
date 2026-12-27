@@ -1,103 +1,69 @@
 import { cachedPublicDetailRuntimeData } from "@/features/catalog/server/catalog-detail-runtime-cache";
 import { toOfficialAcademicProfile } from "@/features/catalog/server/official-academic-profile";
-import type { AppLocale } from "@/i18n/config";
+import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
-
 import { loadSectionPageCoreRecord } from "./section-page-core-query";
 import { loadSectionPageMutableData } from "./section-page-mutable-data";
 
-async function readSectionPageCore(jwId: number, locale: AppLocale) {
+const attributes = { "catalog.detail.kind": "section" };
+
+function readSectionPageCore(jwId: number, locale: AppLocale) {
   return cachedPublicDetailRuntimeData({
     id: jwId,
     kind: "section",
     locale,
-    shape: "page-core-v5",
-    load: () =>
-      runCloudflareTraceSpan(
+    shape: "page-core-v6",
+    load: async () => {
+      const core = await runCloudflareTraceSpan(
         "catalog.detail.section.query",
-        { "catalog.detail.kind": "section" },
-        async () => {
-          const core = await loadSectionPageCoreRecord(jwId, locale);
-          if (!core) return null;
-          const { officialProfile, ...section } = core;
+        attributes,
+        () => loadSectionPageCoreRecord(jwId, locale),
+      );
+      if (!core) return null;
+      return runCloudflareTraceSpan(
+        "catalog.detail.section.transform",
+        attributes,
+        () => {
+          const {
+            course: courseRecord,
+            exams,
+            officialProfile,
+            schedules,
+            ...section
+          } = core;
+          const {
+            _count: relatedCount,
+            sections: relatedSections,
+            ...course
+          } = courseRecord;
           return {
-            ...section,
             officialProfile: toOfficialAcademicProfile(officialProfile),
+            section: {
+              ...section,
+              course,
+              examCount: exams.length,
+              exams,
+              scheduleCount: schedules.length,
+              schedules,
+              otherCourseSectionCount: relatedCount.sections,
+              otherCourseSections: relatedSections,
+            },
           };
         },
-      ),
-  });
-}
-
-type SectionCore = NonNullable<Awaited<ReturnType<typeof readSectionPageCore>>>;
-
-function prepareSectionPage(section: SectionCore) {
-  return runCloudflareTraceSpan(
-    "catalog.detail.section.transform",
-    { "catalog.detail.kind": "section" },
-    () => {
-      const {
-        course: courseRecord,
-        exams,
-        officialProfile,
-        schedules,
-        ...data
-      } = section;
-      const {
-        _count: relatedCount,
-        sections: relatedSections,
-        ...course
-      } = courseRecord;
-      const normalizedSection = {
-        ...data,
-        course,
-        examCount: exams.length,
-        exams,
-        scheduleCount: schedules.length,
-        schedules: schedules.map(({ teacherParticipations, ...schedule }) => ({
-          ...schedule,
-          teachers: teacherParticipations.map(({ teacher }) => teacher),
-        })),
-      };
-
-      return {
-        officialProfile,
-        section: {
-          ...normalizedSection,
-          otherCourseSectionCount: relatedCount.sections,
-          otherCourseSections: relatedSections,
-        },
-      };
+      );
     },
-  );
-}
-
-// The existing revision-scoped cache owns the raw records. Keep prepared pages
-// only as long as their source record is reachable in this isolate.
-const preparedPages = new WeakMap<
-  SectionCore,
-  ReturnType<typeof prepareSectionPage>
->();
-
-async function getSectionPageCore(jwId: number, locale: AppLocale) {
-  const section = await readSectionPageCore(jwId, locale);
-  if (!section) return null;
-  const cached = preparedPages.get(section);
-  if (cached) return cached;
-  const prepared = prepareSectionPage(section);
-  preparedPages.set(section, prepared);
-  return prepared;
+  });
 }
 
 export async function getSectionPage(
   jwId: number,
-  locale: AppLocale = "zh-cn",
+  locale: AppLocale = DEFAULT_LOCALE,
 ) {
   const [core, mutable] = await Promise.all([
-    getSectionPageCore(jwId, locale),
+    readSectionPageCore(jwId, locale),
     runCloudflareTraceSpan(
       "catalog.detail.section.mutable.query",
-      { "catalog.detail.kind": "section" },
+      attributes,
       () => loadSectionPageMutableData(jwId),
     ),
   ]);

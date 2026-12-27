@@ -1,13 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./setup";
+import { setLocale, signIn } from "./setup";
 
 test.beforeEach(async ({ page }) => {
   await signIn(page.request);
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
 });
 
 test("a todo date range can be corrected without losing other edits or hiding results", async ({
@@ -184,10 +180,6 @@ test("switching from todos to homework keeps the right filters and editor after 
       "**阅读**",
     );
   } finally {
-    await expect(
-      await page.request.post("/api/account/preferences", {
-        data: { locale: "en-us" },
-      }),
-    ).toBeOK();
+    await setLocale(page.request, "en-us");
   }
 });

@@ -1,49 +1,72 @@
-import { mutation, query } from "./helpers";
+import { pageSelection } from "./fragments";
+import { fieldQuery, mutation } from "./helpers";
 
 export const youngWorkspaceOperationDefinitions = [
-  query({
+  fieldQuery("workspace", {
     id: "workspace.young_event_subscription.list.v1",
     title: "List saved Young activities",
     description:
       "List activities you saved directly and their reminder settings.",
-    document: `query YoungEventSubscriptions($page: PageInput) { workspace { youngEventSubscriptions(page: $page) { items { youngId createdAt remindSignup remindDeadline remindStart event { youngId name startAt endAt } } pageInfo { page pageSize total totalPages } } } }`,
-    scopes: ["workspace.young-subscription:read"],
+    operationName: "YoungEventSubscriptions",
+    field: "youngEventSubscriptions",
+    variables: { page: "PageInput" },
+    selection: pageSelection(/* GraphQL */ `
+      youngId createdAt remindSignup remindDeadline remindStart event { youngId name startAt endAt }
+    `),
+    scope: "workspace.young-subscription:read",
   }),
-  query({
+  fieldQuery("workspace", {
     id: "workspace.young_event_subscription.get.v1",
     title: "Check a saved Young activity",
     description:
       "Check whether an activity is saved and read its reminder settings.",
-    document: `query YoungEventSubscription($youngId: String!) { workspace { youngEventSubscription(youngId: $youngId) { youngId subscribed remindSignup remindDeadline remindStart } } }`,
-    scopes: ["workspace.young-subscription:read"],
+    operationName: "YoungEventSubscription",
+    field: "youngEventSubscription",
+    variables: { youngId: "String!" },
+    selection: "youngId subscribed remindSignup remindDeadline remindStart",
+    scope: "workspace.young-subscription:read",
   }),
-  query({
+  fieldQuery("workspace", {
     id: "workspace.young_organizer_subscription.list.v1",
     title: "List saved Young organizers",
     description: "List the organizers you saved for activity updates.",
-    document: `query YoungOrganizerSubscriptions($page: PageInput) { workspace { youngOrganizerSubscriptions(page: $page) { items { organizerId createdAt organizer { id name } } pageInfo { page pageSize total totalPages } } } }`,
-    scopes: ["workspace.young-subscription:read"],
+    operationName: "YoungOrganizerSubscriptions",
+    field: "youngOrganizerSubscriptions",
+    variables: { page: "PageInput" },
+    selection: pageSelection("organizerId createdAt organizer { id name }"),
+    scope: "workspace.young-subscription:read",
   }),
-  query({
+  fieldQuery("workspace", {
     id: "workspace.young_organizer_subscription.get.v1",
     title: "Check a saved Young organizer",
     description: "Check whether an organizer is in your favorites.",
-    document: `query YoungOrganizerSubscription($organizerId: ID!) { workspace { youngOrganizerSubscription(organizerId: $organizerId) { organizerId subscribed } } }`,
-    scopes: ["workspace.young-subscription:read"],
+    operationName: "YoungOrganizerSubscription",
+    field: "youngOrganizerSubscription",
+    variables: { organizerId: "ID!" },
+    selection: "organizerId subscribed",
+    scope: "workspace.young-subscription:read",
   }),
-  query({
+  fieldQuery("workspace", {
     id: "workspace.young_notification.list.v1",
     title: "youngNotifications",
     description: "Personal Young workspace capability: youngNotifications",
-    document: `query YoungNotifications($unread: Boolean, $page: PageInput) { workspace { youngNotifications(unread: $unread, page: $page) { items { id youngId organizerId kind title body createdAt readAt expiresAt } pageInfo { page pageSize total totalPages } } } }`,
-    scopes: ["workspace.young-notification:read"],
+    operationName: "YoungNotifications",
+    field: "youngNotifications",
+    variables: { unread: "Boolean", page: "PageInput" },
+    selection: pageSelection(
+      "id youngId organizerId kind title body createdAt readAt expiresAt",
+    ),
+    scope: "workspace.young-notification:read",
   }),
-  query({
+  fieldQuery("workspace", {
     id: "workspace.calendar.events.list.v1",
     title: "calendarEvents",
     description: "Personal Young workspace capability: calendarEvents",
-    document: `query CalendarEvents($dateFrom: String, $dateTo: String, $page: PageInput) { workspace { calendarEvents(dateFrom: $dateFrom, dateTo: $dateTo, page: $page) { items { id type at endsAt title location url youngId } pageInfo { page pageSize total totalPages } } } }`,
-    scopes: ["workspace.calendar:read"],
+    operationName: "CalendarEvents",
+    field: "calendarEvents",
+    variables: { dateFrom: "String", dateTo: "String", page: "PageInput" },
+    selection: pageSelection("id type at endsAt title location url youngId"),
+    scope: "workspace.calendar:read",
   }),
   mutation({
     id: "workspace.young_event_subscription.set.v1",

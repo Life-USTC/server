@@ -1,12 +1,17 @@
 import { getSignedInCatalogLinksData } from "@/features/catalog-links/server/catalog-link-data";
 import { subscriptionBadge } from "@/features/subscriptions/lib/subscription-kind";
-import { listWorkspaceAssignments } from "@/features/subscriptions/server/subscription-homework-list";
+import {
+  type HomeworkWithSection,
+  listWorkspaceAssignments,
+} from "@/features/subscriptions/server/subscription-homework-list";
 import {
   resolveSubscriptionScope,
   type UserMemberships,
 } from "@/features/subscriptions/server/subscription-memberships";
-import { listSubscribedWorkspaceSections } from "@/features/subscriptions/server/subscription-read-model";
-import type { HomeworkWithSection } from "@/features/subscriptions/server/subscription-workspace-types";
+import {
+  listSubscribedWorkspaceSections,
+  type SectionWithRelations,
+} from "@/features/subscriptions/server/subscription-workspace-section-read-model";
 import { listDueTodoSnapshots } from "@/features/todos/server/todo-service";
 import type { AppLocale } from "@/i18n/config";
 import { getMessages } from "@/i18n/messages.server";
@@ -76,15 +81,14 @@ export async function getWorkspaceOverviewData(
     input,
   );
   async function readSchedule() {
-    const sections = await listSubscribedWorkspaceSections(userId, {
+    const sections = await listSubscribedWorkspaceSections(sectionIds, {
       locale,
       dateFrom,
       dateTo,
-      sectionIds,
       detailSemesterIds: preview ? undefined : selected ? [selected.id] : [],
     });
     // All active subscriptions can contribute to the rolling homepage, including makeup classes.
-    const grid = preview
+    const grid: SectionWithRelations[] = preview
       ? sections
       : sections.filter(
           (section) => selected && section.semester?.id === selected.id,

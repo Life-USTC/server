@@ -1,29 +1,19 @@
 import { getWeatherSnapshot } from "@/features/weather/server/weather-service";
-import {
-  errorResponse,
-  handleRouteError,
-  jsonResponse,
-  parseRouteSearchParams,
-} from "@/lib/api/helpers";
+import { errorResponse, jsonResponse } from "@/lib/api/helpers";
 import { weatherQuerySchema } from "@/lib/api/schemas/weather-schemas";
 import { PRIVATE_LOCALE_CATALOG_HEADERS } from "@/lib/public-cache-control";
+import { readQuery } from "./read-route";
 
 export async function getWeatherRoute(request: Request) {
-  const parsedQuery = parseRouteSearchParams(
-    new URL(request.url).searchParams,
+  return readQuery(
+    request,
     weatherQuerySchema,
-    "Invalid weather query",
-    { logErrors: true },
+    { invalid: "Invalid weather query", failed: "Failed to fetch weather" },
+    async ({ locationKey }) => {
+      const snapshot = await getWeatherSnapshot(locationKey);
+      return snapshot
+        ? jsonResponse(snapshot, { headers: PRIVATE_LOCALE_CATALOG_HEADERS })
+        : errorResponse("Weather data is unavailable", 503);
+    },
   );
-  if (parsedQuery instanceof Response) return parsedQuery;
-
-  try {
-    const snapshot = await getWeatherSnapshot(parsedQuery.locationKey);
-    if (!snapshot) {
-      return errorResponse("Weather data is unavailable", 503);
-    }
-    return jsonResponse(snapshot, { headers: PRIVATE_LOCALE_CATALOG_HEADERS });
-  } catch (error) {
-    return handleRouteError("Failed to fetch weather", error);
-  }
 }

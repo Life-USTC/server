@@ -22,6 +22,16 @@ export const homeworkDateInputSchema = z
   .union([z.string(), z.null()])
   .optional();
 
+export const homeworkDateFields = {
+  publishedAt: homeworkDateInputSchema,
+  submissionStartAt: homeworkDateInputSchema,
+  submissionDueAt: homeworkDateInputSchema,
+};
+export const homeworkFlags = {
+  isMajor: z.boolean().optional(),
+  requiresTeam: z.boolean().optional(),
+};
+
 export type HomeworkTitleValidationError = "required" | "too_long";
 export type HomeworkDescriptionValidationError = "too_long";
 export type HomeworkDateValidationError = "invalid";

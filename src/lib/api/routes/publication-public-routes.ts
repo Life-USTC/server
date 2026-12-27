@@ -19,11 +19,9 @@ import {
 } from "@/features/publications/server/publication-public-read-service";
 import { listPublicationSourceDirectory } from "@/features/publications/server/publication-source-directory-service";
 import {
-  errorResponse,
   handleRouteError,
   notFound,
   parseRouteInput,
-  parseRouteQuery,
   schemaJsonResponse,
 } from "@/lib/api/helpers";
 import { prefersJsonVariant } from "@/lib/api/responses";
@@ -34,8 +32,15 @@ import {
   publicPublicationsWithTopicsSchema,
   publicPublicationWithTopicsSchema,
 } from "@/lib/api/schemas/response-publication-read-schemas";
-import { logAppEvent, logRouteFailure } from "@/lib/log/app-logger";
+import { logAppEvent } from "@/lib/log/app-logger";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
+
+import { readPage, readRoute } from "./read-route";
+import {
+  imageFailure,
+  imageOriginFailure,
+  storageUnavailable,
+} from "./read-route-media";
 
 const PUBLICATION_LIST_PAGINATION = {
   defaultPage: 1,
@@ -53,47 +58,40 @@ const topicHeaders = {
 };
 
 export async function getPublicationsRoute(request: Request) {
-  const parsed = parseRouteQuery(
-    // The list page submits its source and level checkboxes as repeated
-    // params; REST clients use the documented comma-separated form. Collapse
-    // the former into the latter so one schema validates both (issue #1069).
+  // The Web directory submits repeated choices. Normalize them to the
+  // documented comma-separated form before applying the shared schema.
+  return readPage(
     collapsePublicationListSearchParams(new URL(request.url).searchParams),
     publicationsQuerySchema,
-    "Invalid publication query",
-    { pagination: PUBLICATION_LIST_PAGINATION, logErrors: true },
+    {
+      invalid: "Invalid publication query",
+      failed: "Failed to fetch publications",
+    },
+    async ({ query, pagination }) => {
+      const result = await listPublications({ filters: query, pagination });
+      if (prefersJsonVariant(request, TOPIC_JSON)) {
+        return schemaJsonResponse(publicPublicationsWithTopicsSchema, result, {
+          headers: topicHeaders,
+        });
+      }
+      return schemaJsonResponse(
+        publicPublicationsResponseSchema,
+        { ...result, data: result.data.map(({ topics: _, ...row }) => row) },
+        { headers: jsonHeaders },
+      );
+    },
+    PUBLICATION_LIST_PAGINATION,
   );
-  if (parsed instanceof Response) return parsed;
-
-  try {
-    const result = await listPublications({
-      filters: parsed.query,
-      pagination: parsed.pagination,
-    });
-    if (prefersJsonVariant(request, TOPIC_JSON))
-      return schemaJsonResponse(publicPublicationsWithTopicsSchema, result, {
-        headers: topicHeaders,
-      });
-    return schemaJsonResponse(
-      publicPublicationsResponseSchema,
-      { ...result, data: result.data.map(({ topics: _, ...row }) => row) },
-      { headers: jsonHeaders },
-    );
-  } catch (error) {
-    return handleRouteError("Failed to fetch publications", error);
-  }
 }
 
-export async function getPublicationSourcesRoute(_request: Request) {
-  try {
-    const result = await listPublicationSourceDirectory();
-    return schemaJsonResponse(
+export function getPublicationSourcesRoute(request: Request) {
+  return readRoute(request, "Failed to fetch publication sources", async () =>
+    schemaJsonResponse(
       publicPublicationSourceDirectoryResponseSchema,
-      result,
+      await listPublicationSourceDirectory(),
       { headers: PUBLICATION_READ_CACHE_HEADERS },
-    );
-  } catch (error) {
-    return handleRouteError("Failed to fetch publication sources", error);
-  }
+    ),
+  );
 }
 
 export async function getPublicPublicationRoute(
@@ -120,13 +118,7 @@ export async function getPublicPublicationRoute(
     });
   } catch (error) {
     if (error instanceof PublicationReadStorageUnavailableError) {
-      const response = handleRouteError(
-        "Publication body storage unavailable",
-        error,
-        503,
-      );
-      response.headers.set("Retry-After", "60");
-      return response;
+      return storageUnavailable("Publication body storage unavailable", error);
     }
     return handleRouteError("Failed to fetch publication", error);
   }
@@ -156,25 +148,16 @@ export async function getPublicPublicationObjectRoute(
     return response;
   } catch (error) {
     if (error instanceof PublicationReadStorageUnavailableError) {
-      const response = handleRouteError(
+      return storageUnavailable(
         "Publication object storage unavailable",
         error,
-        503,
       );
-      response.headers.set("Retry-After", "60");
-      return response;
     }
     return handleRouteError("Failed to fetch publication object", error);
   }
 }
 
 const imageFailureMessage = "Failed to fetch publication image from origin";
-
-function imageOriginFailure() {
-  const response = errorResponse(imageFailureMessage, 502);
-  response.headers.set("Cache-Control", "no-store");
-  return response;
-}
 
 export async function getPublicPublicationImageRoute(
   request: Request,
@@ -205,7 +188,7 @@ export async function getPublicPublicationImageRoute(
             event: "publication.image.retry-deferred",
             status: 502,
           });
-          return imageOriginFailure();
+          return imageFailure(imageFailureMessage, "no-store");
         }
         const response = result ?? notFound("Publication image not found");
         // An unregistered hash is a capability probe that needs no origin fetch.
@@ -225,24 +208,15 @@ export async function getPublicPublicationImageRoute(
     );
   } catch (error) {
     if (error instanceof PublicationImageStorageUnavailableError) {
-      const response = handleRouteError(
-        "Publication image storage unavailable",
-        error,
-        503,
-      );
-      response.headers.set("Retry-After", "60");
-      return response;
+      return storageUnavailable("Publication image storage unavailable", error);
     }
     if (error instanceof PublicationImageOriginError) {
-      logRouteFailure(imageFailureMessage, 502, error, {
-        source: "route-handler",
-        event: "publication.image.origin-failure",
-        originFailureReason: error.reason,
-        ...(error.upstreamStatus === undefined
-          ? {}
-          : { upstreamStatus: error.upstreamStatus }),
-      });
-      return imageOriginFailure();
+      return imageOriginFailure(
+        imageFailureMessage,
+        "publication.image.origin-failure",
+        error,
+        "no-store",
+      );
     }
     return handleRouteError("Failed to fetch publication image", error);
   }

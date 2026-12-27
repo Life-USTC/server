@@ -1,7 +1,6 @@
 import {
+  changeCommentReaction,
   createComment,
-  createCommentReaction,
-  deleteCommentReaction,
   deleteOwnComment,
   updateOwnComment,
 } from "@/features/comments/server/comment-mutations";
@@ -65,17 +64,11 @@ export async function postCommentRoute(request: Request) {
     "Invalid comment request",
   );
   if (body instanceof Response) return body;
-  const { body: content, targetId, visibility, isAnonymous, ...target } = body;
-
   try {
     const result = await createComment({
-      ...target,
+      ...body,
       auditMetadata: commentAudit(request, auth),
-      content,
-      rawTargetId: targetId,
-      isAnonymous: isAnonymous === true,
       userId: auth.userId,
-      visibility: visibility ?? "public",
     });
     if (!result.ok) {
       switch (result.error) {
@@ -152,64 +145,54 @@ export async function deleteCommentRoute(request: Request, params: IdParams) {
   }
 }
 
-export async function postCommentReactionRoute(
+async function commentReactionRoute(
   request: Request,
   params: IdParams,
+  operation: "add" | "remove",
 ) {
   const auth = await requireCommentWriter(request);
   if (auth instanceof Response) return auth;
   const commentId = parseResourceIdParam(params, "comment");
   if (commentId instanceof Response) return commentId;
-  const body = await parseRouteJsonBody(
-    request,
-    commentReactionRequestSchema,
-    "Invalid reaction",
-  );
+  const body =
+    operation === "add"
+      ? await parseRouteJsonBody(
+          request,
+          commentReactionRequestSchema,
+          "Invalid reaction",
+        )
+      : parseRouteSearchParams(
+          new URL(request.url).searchParams,
+          commentReactionRequestSchema,
+          "Invalid reaction",
+          { logErrors: true },
+        );
   if (body instanceof Response) return body;
+
   try {
-    const result = await createCommentReaction({
-      auditMetadata: commentAudit(request, auth),
-      commentId,
-      type: body.type,
-      userId: auth.userId,
-    });
+    const result = await changeCommentReaction(
+      {
+        auditMetadata: commentAudit(request, auth),
+        commentId,
+        type: body.type,
+        userId: auth.userId,
+      },
+      operation,
+    );
     if (result.ok) return jsonResponse({ success: true });
-    if (result.error === "not_found") return notFound();
+    if (operation === "add" && result.error === "not_found") return notFound();
     return result.error === "suspended"
       ? suspensionForbidden("reason" in result ? result.reason : null)
       : forbidden();
   } catch (error) {
-    return handleRouteError("Failed to add reaction", error);
+    return handleRouteError(`Failed to ${operation} reaction`, error);
   }
 }
 
-export async function deleteCommentReactionRoute(
-  request: Request,
-  params: IdParams,
-) {
-  const auth = await requireCommentWriter(request);
-  if (auth instanceof Response) return auth;
-  const commentId = parseResourceIdParam(params, "comment");
-  if (commentId instanceof Response) return commentId;
-  const body = parseRouteSearchParams(
-    new URL(request.url).searchParams,
-    commentReactionRequestSchema,
-    "Invalid reaction",
-    { logErrors: true },
-  );
-  if (body instanceof Response) return body;
-  try {
-    const result = await deleteCommentReaction({
-      auditMetadata: commentAudit(request, auth),
-      commentId,
-      type: body.type,
-      userId: auth.userId,
-    });
-    if (result.ok) return jsonResponse({ success: true });
-    return result.error === "suspended"
-      ? suspensionForbidden("reason" in result ? result.reason : null)
-      : forbidden();
-  } catch (error) {
-    return handleRouteError("Failed to remove reaction", error);
-  }
+export function postCommentReactionRoute(request: Request, params: IdParams) {
+  return commentReactionRoute(request, params, "add");
+}
+
+export function deleteCommentReactionRoute(request: Request, params: IdParams) {
+  return commentReactionRoute(request, params, "remove");
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./setup";
+import { setLocale, signIn } from "./setup";
 
 test("signed exams keep section and semester context when filtering and following offering links", async ({
   page,
@@ -7,11 +7,7 @@ test("signed exams keep section and semester context when filtering and followin
   const mobile = testInfo.project.name === "mobile";
   await page.setViewportSize({ width: mobile ? 390 : 1280, height: 1000 });
   await signIn(page.request);
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
   const initialExams = await page.request.get("/api/workspace/exams");
   await expect(initialExams).toBeOK();
   const examFacts = await initialExams.json();

@@ -17,7 +17,6 @@ import {
   YoungSubscriptionNotFoundError,
 } from "@/features/young/server/young-subscription-service";
 import { youngEventSubscriptionRequestSchema } from "@/lib/api/schemas/young-workspace-schemas";
-import { requireGraphqlScope } from "./auth";
 import type { GraphqlContext } from "./context";
 import { requireGraphqlMutation } from "./mutation-guard";
 import {
@@ -25,6 +24,7 @@ import {
   graphqlPageResolvers,
   normalizeGraphqlPage,
 } from "./pagination";
+import { requireGraphqlWorkspaceRead } from "./workspace";
 
 function identifier(value: string) {
   const id = value.trim();
@@ -34,13 +34,8 @@ function identifier(value: string) {
     });
   return id;
 }
-const reader = (context: GraphqlContext, notifications = false) =>
-  requireGraphqlScope(context.principal, {
-    feature: notifications
-      ? "workspace.young-notification"
-      : "workspace.young-subscription",
-    action: "read",
-  }).userId;
+const subscriptionReader = (context: GraphqlContext) =>
+  requireGraphqlWorkspaceRead(context, "workspace.young-subscription").userId;
 
 export const youngWorkspaceResolvers = {
   youngOrganizerSubscription(
@@ -49,7 +44,7 @@ export const youngWorkspaceResolvers = {
     context: GraphqlContext,
   ) {
     return getYoungOrganizerSubscription(
-      reader(context),
+      subscriptionReader(context),
       identifier(args.organizerId),
     );
   },
@@ -58,10 +53,10 @@ export const youngWorkspaceResolvers = {
     args: { dateFrom?: string; dateTo?: string; page?: GraphqlPageInput },
     context: GraphqlContext,
   ) {
-    const principal = requireGraphqlScope(context.principal, {
-      feature: "workspace.calendar",
-      action: "read",
-    });
+    const principal = requireGraphqlWorkspaceRead(
+      context,
+      "workspace.calendar",
+    );
     try {
       return await listPersonalCalendarPage(principal.userId, {
         ...normalizeGraphqlPage(args.page),
@@ -83,7 +78,7 @@ export const youngWorkspaceResolvers = {
     context: GraphqlContext,
   ) {
     return listYoungEventSubscriptions(
-      reader(context),
+      subscriptionReader(context),
       normalizeGraphqlPage(args.page),
     );
   },
@@ -92,7 +87,10 @@ export const youngWorkspaceResolvers = {
     args: { youngId: string },
     context: GraphqlContext,
   ) {
-    return getYoungEventSubscription(reader(context), identifier(args.youngId));
+    return getYoungEventSubscription(
+      subscriptionReader(context),
+      identifier(args.youngId),
+    );
   },
   youngOrganizerSubscriptions(
     _parent: unknown,
@@ -100,7 +98,7 @@ export const youngWorkspaceResolvers = {
     context: GraphqlContext,
   ) {
     return listYoungOrganizerSubscriptions(
-      reader(context),
+      subscriptionReader(context),
       normalizeGraphqlPage(args.page),
     );
   },
@@ -109,7 +107,11 @@ export const youngWorkspaceResolvers = {
     args: { page?: GraphqlPageInput; unread?: boolean },
     context: GraphqlContext,
   ) {
-    return listYoungNotifications(reader(context, true), {
+    const { userId } = requireGraphqlWorkspaceRead(
+      context,
+      "workspace.young-notification",
+    );
+    return listYoungNotifications(userId, {
       ...normalizeGraphqlPage(args.page),
       unread: args.unread,
     });

@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import {
   publicationDigest,
-  publicationIngestionHeaders,
+  registerPublicationBatch,
+  removePublicationRun,
 } from "./publication-setup";
 import { openDatabase } from "./setup";
 
@@ -279,36 +280,20 @@ test.describe("campus questions", () => {
   test.beforeAll(async ({ request }) => {
     if (!connectionString)
       throw new Error("Missing isolated workflow database");
-    const ingestion = await request.post(
-      "/api/ingestion/publications/batches",
-      {
-        headers: publicationIngestionHeaders,
-        data: {
-          protocolVersion: "1",
-          producerVersion: "playwright",
-          clientRunId,
-          batchId: randomUUID(),
-          observedAt,
-          sources,
-          items,
-        },
-      },
-    );
-    await expect(ingestion).toBeOK();
+    await registerPublicationBatch(request, {
+      clientRunId,
+      batchId: randomUUID(),
+      observedAt,
+      sources,
+      items,
+    });
   });
 
   test.afterAll(async () => {
     if (!connectionString) return;
     const db = await openDatabase();
     try {
-      await db.query(
-        'DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN (SELECT id FROM "Publication" WHERE "sourceId"=ANY($1))',
-        [ids],
-      );
-      await db.query('DELETE FROM "PublicationSource" WHERE id=ANY($1)', [ids]);
-      await db.query('DELETE FROM "IngestionRun" WHERE "clientRunId"=$1', [
-        clientRunId,
-      ]);
+      await removePublicationRun(db, clientRunId, ids);
     } finally {
       await db.end();
     }

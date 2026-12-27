@@ -1,22 +1,51 @@
 import * as z from "zod";
 import { busVersionKeySchema } from "@/features/bus/lib/bus-version-key";
+import {
+  getBusPreference,
+  getBusRouteTimetable,
+  getBusTimetableData,
+  getNextBusDepartures,
+  listBusRoutes,
+  saveBusPreference,
+  searchBusRoutes,
+} from "@/features/bus/server/bus-service";
 import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   anchorTimeInputSchema,
+  jsonToolResult,
   mcpLocaleInputSchema,
   mcpModeInputSchema,
-} from "@/lib/mcp/tools/_shared/helpers";
-import { getNextBusesTool } from "./bus-next-tool-handler";
+  parseOptionalMcpDate,
+} from "../_shared/helpers";
+import { ownedJsonTools } from "../_shared/owned-tools";
+import { formatNextBusDepartures } from "./bus-departure-summary";
 import {
-  getMyBusPreferencesTool,
-  saveMyBusPreferencesTool,
-} from "./bus-preference-tool-handlers";
-import {
-  getBusRouteTimetableTool,
-  listBusRoutesTool,
-  searchBusRoutesTool,
-} from "./bus-route-tool-handlers";
-import { queryBusTimetableTool } from "./bus-timetable-tool-handler";
+  buildFullBusTimetable,
+  shuttleStopHint,
+  summarizeBusTimetable,
+} from "./bus-timetable-summary";
+
+const noBusData = {
+  hasData: false,
+  message: "No bus schedule data available",
+} as const;
+const versionedView = {
+  versionKey: busVersionKeySchema.optional(),
+  locale: mcpLocaleInputSchema,
+  mode: mcpModeInputSchema,
+};
+
+function preferencePayload({
+  preferredOriginCampusId,
+  preferredDestinationCampusId,
+  showDepartedTrips,
+}: NonNullable<Awaited<ReturnType<typeof getBusPreference>>>) {
+  return {
+    preferredOriginCampusId,
+    preferredDestinationCampusId,
+    showDepartedTrips,
+  };
+}
 
 const serviceDate = z.iso
   .date()
@@ -44,12 +73,20 @@ export function registerBusTools(server: McpToolRegistrar) {
         "Full USTC shuttle bus dataset for clients that need local filtering. Prefer catalog_bus_departure_next for departures or catalog_bus_route_list for discovery.",
       inputSchema: {
         serviceDate,
-        versionKey: busVersionKeySchema.optional(),
-        locale: mcpLocaleInputSchema,
-        mode: mcpModeInputSchema,
+        ...versionedView,
       },
     },
-    queryBusTimetableTool,
+    async ({ mode, ...query }) => {
+      const data = await getBusTimetableData(query);
+      if (!data)
+        return jsonToolResult({ locale: query.locale, ...noBusData }, { mode });
+      return jsonToolResult(
+        mode === "full"
+          ? buildFullBusTimetable(data)
+          : summarizeBusTimetable(data),
+        { mode },
+      );
+    },
   );
 
   server.registerTool(
@@ -62,7 +99,8 @@ export function registerBusTools(server: McpToolRegistrar) {
         locale: mcpLocaleInputSchema,
       },
     },
-    listBusRoutesTool,
+    async ({ locale, serviceDate }) =>
+      jsonToolResult(await listBusRoutes(locale, serviceDate)),
   );
 
   server.registerTool(
@@ -73,39 +111,54 @@ export function registerBusTools(server: McpToolRegistrar) {
       inputSchema: {
         serviceDate,
         routeId: z.number().int().positive(),
-        versionKey: busVersionKeySchema.optional(),
-        locale: mcpLocaleInputSchema,
-        mode: mcpModeInputSchema,
+        ...versionedView,
       },
     },
-    getBusRouteTimetableTool,
+    async ({ mode, ...query }) => {
+      const result = await getBusRouteTimetable(query);
+      return jsonToolResult(
+        result ?? {
+          success: false,
+          error: "not_found",
+          routeId: query.routeId,
+          hasData: false,
+          message: `No timetable found for route ${query.routeId}. Use catalog_bus_route_list to see available route IDs.`,
+        },
+        { mode },
+      );
+    },
   );
 
-  server.registerTool(
+  const owned = ownedJsonTools(server);
+  owned(
     "workspace_bus_preferences_get",
-    {
-      description:
-        "Read the authenticated user's saved shuttle bus preferences.",
-      inputSchema: {
-        mode: mcpModeInputSchema,
-      },
+    "Read the authenticated user's saved shuttle bus preferences.",
+    { mode: mcpModeInputSchema },
+    async (userId) => {
+      const preference = await getBusPreference(userId);
+      return { preference: preference ? preferencePayload(preference) : null };
     },
-    getMyBusPreferencesTool,
   );
-
-  server.registerTool(
+  owned(
     "workspace_bus_preferences_set",
+    "Save the authenticated user's preferred shuttle bus campuses and show-departed setting.",
     {
-      description:
-        "Save the authenticated user's preferred shuttle bus campuses and show-departed setting.",
-      inputSchema: {
-        preferredOriginCampusId: busPreferenceCampusIdSchema,
-        preferredDestinationCampusId: busPreferenceCampusIdSchema,
-        showDepartedTrips: z.boolean(),
-        mode: mcpModeInputSchema,
-      },
+      preferredOriginCampusId: busPreferenceCampusIdSchema,
+      preferredDestinationCampusId: busPreferenceCampusIdSchema,
+      showDepartedTrips: z.boolean(),
+      mode: mcpModeInputSchema,
     },
-    saveMyBusPreferencesTool,
+    async (userId, preferences) => {
+      const result = await saveBusPreference(userId, preferences);
+      return result.ok
+        ? { preference: preferencePayload(result.preference) }
+        : {
+            success: false,
+            error: "invalid_bus_preference",
+            message: result.error,
+            hint: "Use catalog_bus_route_list to find valid campus IDs before saving preferences.",
+          };
+    },
   );
 
   server.registerTool(
@@ -117,12 +170,22 @@ export function registerBusTools(server: McpToolRegistrar) {
         serviceDate,
         originCampusId: shuttleStopId.optional(),
         destinationCampusId: shuttleStopId.optional(),
-        versionKey: busVersionKeySchema.optional(),
-        locale: mcpLocaleInputSchema,
-        mode: mcpModeInputSchema,
+        ...versionedView,
       },
     },
-    searchBusRoutesTool,
+    async ({ mode, ...query }) => {
+      const result = await searchBusRoutes(query);
+      if (!result) return jsonToolResult(noBusData, { mode });
+      const missingStop =
+        (query.originCampusId !== undefined && !result.originCampus) ||
+        (query.destinationCampusId !== undefined && !result.destinationCampus);
+      return jsonToolResult(
+        missingStop
+          ? { ...result, hint: shuttleStopHint(query.locale, query.versionKey) }
+          : result,
+        { mode },
+      );
+    },
   );
 
   server.registerTool(
@@ -141,11 +204,29 @@ export function registerBusTools(server: McpToolRegistrar) {
         dayType: busDayTypeSchema,
         includeDeparted: z.boolean().default(false),
         limit: z.number().int().min(1).max(50).default(5),
-        versionKey: busVersionKeySchema.optional(),
-        locale: mcpLocaleInputSchema,
-        mode: mcpModeInputSchema,
+        ...versionedView,
       },
     },
-    getNextBusesTool,
+    async ({ mode, atTime, ...query }) => {
+      const anchor = parseOptionalMcpDate("atTime", atTime, {
+        dateOnlyAsShanghaiStart: true,
+      });
+      if (!anchor.ok) return anchor.result;
+      const result = await getNextBusDepartures({
+        ...query,
+        atTime: anchor.value?.toISOString(),
+      });
+      return jsonToolResult(
+        result
+          ? formatNextBusDepartures(
+              result,
+              query.locale,
+              mode,
+              query.versionKey,
+            )
+          : noBusData,
+        { mode },
+      );
+    },
   );
 }
