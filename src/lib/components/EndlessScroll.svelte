@@ -15,7 +15,8 @@ let sentinel: HTMLDivElement | undefined = $state();
 $effect(() => {
   if (!sentinel || !feed.hasMore || feed.loading || feed.error) return;
   const observer = new IntersectionObserver((entries) => {
-    if (entries.some((entry) => entry.isIntersecting)) void feed.loadMore();
+    if (entries.some((entry) => entry.isIntersecting))
+      void feed.loadMore("background");
   });
   observer.observe(sentinel);
   return () => observer.disconnect();
@@ -28,7 +29,7 @@ $effect(() => {
     {#if feed.loading}
       <p role="status" class="flex items-center gap-2 text-sm text-muted-foreground"><Spinner />{labels.loading}</p>
     {:else}
-      <Button href={feed.nextHref} variant="outline" onclick={(event) => { event.preventDefault(); void feed.loadMore(); }}>{feed.error ? labels.retry : labels.loadMore}</Button>
+      <Button href={feed.nextHref} data-sveltekit-preload-data={false} variant="outline" onclick={(event) => { event.preventDefault(); void feed.loadMore(); }}>{feed.error ? labels.retry : labels.loadMore}</Button>
     {/if}
   </div>
 {/if}

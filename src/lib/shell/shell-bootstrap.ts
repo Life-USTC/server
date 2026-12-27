@@ -1,3 +1,7 @@
+import {
+  ACTIVITY_HEADER,
+  type ClientActivity,
+} from "@/lib/metrics/activity-header";
 import { SHELL_BOOTSTRAP_PATH } from "@/lib/navigation/internal-routes";
 import type { LayoutUserSummary } from "@/lib/shell/layout-server-data";
 
@@ -156,11 +160,12 @@ export function shouldRequestClientShellBootstrap(input: {
 export async function getClientShellBootstrap(
   fetcher: typeof fetch = globalThis.fetch,
   signal?: AbortSignal,
+  activity: ClientActivity = "background",
 ): Promise<ShellBootstrapPayload> {
   const response = await fetcher(SHELL_BOOTSTRAP_PATH, {
     cache: "no-store",
     credentials: "same-origin",
-    headers: { accept: "application/json" },
+    headers: { accept: "application/json", [ACTIVITY_HEADER]: activity },
     ...(signal ? { signal } : {}),
   });
   if (!response.ok) {

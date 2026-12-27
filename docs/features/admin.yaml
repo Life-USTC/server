@@ -223,16 +223,36 @@ requirements:
     - Analytics Engine failure does not change the application result or prevent other emission attempts.
 - id: admin.cloudflare-account-activity
   category: privacy
-  rule: Only account_reach_v1 may link registered and active observations. Use a keyed,
-    domain-separated tag that rotates at Shanghai month boundaries. The tag, event kind and
-    observation second are the only application fields. Keep the tag inside Analytics Engine.
-    Activity estimates include only verified accounts and may miss sampled or dropped points.
+  rule: Measure active accounts from qualifying interactive activity with verified identity.
+    Use account_reach_v2 to link registrations and activity with a keyed, domain-separated tag
+    that rotates at Shanghai month boundaries. Keep the tag inside Analytics Engine.
+    The tag, event kind and observation second are the only application fields.
   acceptance:
-    given: Multiple eligible operations in one request, registration, anonymous traffic and a month boundary.
+    given: Interactive use, a QQ delivery poll, an automatic refresh, development or test traffic,
+      a registration, and a Shanghai month boundary.
     when: The Worker records observations through its existing Analytics Engine binding.
     then:
     - Emit at most one active point per verified account per request, using the last qualifying
       observation time even for a streamed response. Registration alone does not imply activity.
+      Sampling and dropped points can undercount distinct accounts.
+    - Count a deliberate inbox read and other qualifying interactive requests. Classify the
+      QQ delivery route as polling and classify automatic refreshes separately. Exclude both
+      from active accounts. For older iOS versions, conservatively classify unmarked reads
+      that may be automatic when the verified OAuth client identifies iOS.
+    - Classify requests from development or test environments, explicitly designated test
+      accounts and explicitly marked test traffic as development. Exclude their activity and
+      registrations from reach. A verified administrative role, browser type or request cadence
+      does not identify test traffic.
+    - Accept only interactive, background and development as X-Life-Activity hints. Use them
+      solely for analytics classification. Development takes precedence over QQ polling, which
+      takes precedence over automatic refreshes. Verified identity still comes from session or
+      OAuth authorization.
+    - Publish excluded counts as account_activity_excluded_v1 with a fixed reason
+      (qq_poll, background or development), event kind (active or registered) and unit count.
+      Count each excluded qualifying account observation once per request and each excluded
+      registration once. Exclusion points carry no account tag or identifier. Historical
+      account_reach_v1 has its original meaning. Publish account_reach_coverage_v2 on the
+      ten-minute schedule to identify the new collection window independently of activity.
     - An account has one tag during a Shanghai month and a different tag next month. Missing keys
       never fall back to raw identifiers. Tags never accompany ordinary lifecycle counts, feature
       operations, favorite changes, snapshots or foreground visits.
@@ -244,19 +264,25 @@ requirements:
   category: behavior
   rule: Use the existing Analytics Engine dataset for product usage. Apply the selected start
     (inclusive) and end (exclusive) to interval totals, clipping partial Shanghai calendar days.
-    Distinguish observed daily accounts, signed changes, stock at the end and rolling trends.
-    Missing coverage and incomparable months must not be interpreted as zero.
+    Distinguish verified interactive accounts, exclusions by reason, signed changes, stock
+    at the end and rolling trends. Mark missing coverage and periods with incomparable data.
   acceptance:
     given: Registered and active observations, Web foreground intervals and committed favorite changes.
     when: Change either time bound or view a period spanning two Shanghai months.
     then:
     - Count distinct active tags per selected day. Show DAU as an estimate. Do not sum daily
       unique counts, inflate distinct counts by sampling weights or count one person twice across
-      a tag rotation. Mark incomplete days and dates before coverage.
+      a tag rotation. Use the new reach series for daily and rolling activity. Label historical
+      reach separately. Mark incomplete days and dates before coverage and never backfill
+      interactive counts from historical reach.
     - For day 1 and day 7 compare registered accounts with their activity on complete return
-      dates in the selection exactly that many days later. Use only comparable, covered pairs.
-      Divide matrix intersections by the active starting cohort. Leave cross-month pairs and
-      missing denominators without a percentage. No continuous streak is required.
+      dates in the selection exactly that many days later. Use only fully covered pairs under
+      the same definition and in the same Shanghai month. Divide registration retention by the
+      eligible registration cohort and the active-account return matrix by the active starting
+      cohort. Leave missing denominators without a percentage. No continuous streak is required.
+    - Report QQ delivery polls, automatic refreshes and development or test events as separate
+      aggregate counts weighted by sample interval. Feature, page and lifecycle volumes retain
+      their own denominators and may include these events.
     - Compare anonymous, signed-in and unknown event volumes. Session and verified OAuth
       calls count as signed in. Use the server's execution context for page requests, which
       can be anonymous for a shared page even when the reader is signed in. Include unknown

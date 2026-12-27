@@ -1,5 +1,6 @@
 import { apiFetch } from "@/lib/api/client";
 import { paginatedSectionSchedulesResponseSchema } from "@/lib/api/schemas/schedule-response-schema-core";
+import { ACTIVITY_HEADER } from "@/lib/metrics/activity-header";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 import { nextHomeworkClassStarts } from "./homework-due-shortcuts";
 
@@ -25,7 +26,7 @@ export async function fetchHomeworkClassStarts(input: {
     });
     const response = await apiFetch(
       `/api/catalog/sections/${input.sectionJwId}/schedules?${query}`,
-      { signal: input.signal },
+      { headers: { [ACTIVITY_HEADER]: "background" }, signal: input.signal },
     );
     if (!response.ok) throw new Error("Failed to read class deadlines");
     const result = paginatedSectionSchedulesResponseSchema.parse(

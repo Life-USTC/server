@@ -27,6 +27,8 @@ import {
 import RouteLoadingBar from "#lib/components/shell/RouteLoadingBar.svelte";
 import * as Sidebar from "#lib/components/ui/sidebar/index.js";
 import { setClientLocale } from "#lib/locale/client-locale.js";
+import type { ClientActivity } from "#lib/metrics/activity-header.js";
+import { browserActivityInit } from "#lib/metrics/browser-activity.js";
 import { provideWebAnalytics } from "#lib/metrics/google-analytics.js";
 import { trackForegroundVisit } from "#lib/metrics/web-visit.js";
 import type {
@@ -51,6 +53,7 @@ import {
 } from "@/features/saved-items/lib/saved-controls";
 import GlobalSearchDialog from "@/features/search/components/GlobalSearchDialog.svelte";
 import { isDirectoryPath } from "@/lib/navigation/directory";
+import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { afterNavigate, goto, snapshot } from "$app/navigation";
 import { navigating, page as routePage } from "$app/state";
 import { legacyDetailDestination } from "./detail-navigation";
@@ -76,9 +79,10 @@ if (typeof window !== "undefined") {
     );
   });
   window.fetch = (input, init) => {
+    const options = browserActivityInit(input, init);
     const raw = input instanceof Request ? input.url : String(input);
     if (!raw.includes("__data.json") && !raw.includes("/sign-out")) {
-      return originalFetch(input, init);
+      return originalFetch(input, options);
     }
     navigationCache ??= import("#lib/shell/public-navigation-cache.js");
     const locale =
@@ -87,7 +91,7 @@ if (typeof window !== "undefined") {
       cachedPublicNavigationFetch(
         originalFetch,
         input,
-        init,
+        options,
         Date.now(),
         locale,
       ),
@@ -153,6 +157,7 @@ let workspaceNavigation: WorkspaceNavigationSummary | null = $state.raw(
 let shellBootstrapAbortController: AbortController | null = null;
 let shellBootstrapGeneration = 0;
 let lastShellRead = 0;
+let lastInteractiveShell: { viewerId: string; day: string } | undefined;
 let shellMounted = false;
 let shellResolved = $state(false);
 
@@ -254,6 +259,7 @@ function cancelShellBootstrap() {
 async function resolveClientShell(
   navigationType: ClientShellNavigationType = "mount",
   force = false,
+  activity: ClientActivity = "background",
 ) {
   // The destination's navigation will resolve the viewer once.
   if (detailRedirect && !force) return;
@@ -265,9 +271,23 @@ async function resolveClientShell(
     workspaceNavigation = serverNavigation;
     shellResolved = true;
   }
+  const day =
+    activity === "interactive"
+      ? shanghaiDayjs().format("YYYY-MM-DD")
+      : undefined;
+  // Reuse the authentication read on a cached in-app navigation at the start
+  // of a new day. A signed-in server-rendered entry is already observable.
+  const newInteractiveDay =
+    day &&
+    navigationType !== "mount" &&
+    data.resolveViewerOnClient &&
+    viewerOwnerId &&
+    (lastInteractiveShell?.viewerId !== viewerOwnerId ||
+      lastInteractiveShell?.day !== day);
   // Home HTML has no viewer; returning home must resolve the current session.
   if (
     !force &&
+    !newInteractiveDay &&
     routePage.url.pathname !== "/" &&
     !shouldRequestClientShellBootstrap({
       navigationType,
@@ -291,6 +311,7 @@ async function resolveClientShell(
     const bootstrap = await getClientShellBootstrap(
       globalThis.fetch,
       controller.signal,
+      activity,
     );
     if (controller.signal.aborted || generation !== shellBootstrapGeneration) {
       return;
@@ -308,6 +329,9 @@ async function resolveClientShell(
     }
     if (viewerUser?.id !== bootstrap.viewer?.id) closeMenus();
     viewerUser = bootstrap.viewer;
+    if (day && bootstrap.viewer) {
+      lastInteractiveShell = { viewerId: bootstrap.viewer.id, day };
+    }
     workspaceNavigation = bootstrap.navigation;
     shellResolved =
       !bootstrap.viewer || bootstrap.navigation?.userId === bootstrap.viewer.id;
@@ -360,10 +384,16 @@ function refreshVisibleShell() {
   }
 }
 
+function visibleNavigationActivity(): ClientActivity {
+  return visitEligible && document.visibilityState === "visible"
+    ? "interactive"
+    : "background";
+}
+
 onMount(() => {
   shellMounted = true;
   document.documentElement.removeAttribute("data-initial-rail");
-  void resolveClientShell();
+  void resolveClientShell("mount", false, visibleNavigationActivity());
   themeMode = loadStoredThemeMode(themeMode);
   applyShellTheme(themeMode);
 
@@ -384,12 +414,14 @@ afterNavigate(({ from, to, type, shallow }) => {
   if (shallow && type === "goto") return;
   if (!from || !to) return;
   globalSearchOpen = false;
-  void resolveClientShell(type);
-  if (
-    type === "popstate" ||
-    to.url.hash ||
-    (from.url.pathname === to.url.pathname && from.url.search === to.url.search)
-  ) {
+  const changedPage =
+    from.url.pathname !== to.url.pathname || from.url.search !== to.url.search;
+  void resolveClientShell(
+    type,
+    false,
+    changedPage && !shallow ? visibleNavigationActivity() : "background",
+  );
+  if (type === "popstate" || to.url.hash || !changedPage) {
     return;
   }
   resetContentScroll();
