@@ -199,7 +199,7 @@ export async function processJob(
             version: ANALYSIS_VERSION,
             intent: draft.intent,
             summary: complete
-              ? automaticSummary(draft.summary, article.body)
+              ? automaticSummary(draft.summary, article.body, draft.highlights)
               : "",
             tags: complete
               ? draft.tags.filter(

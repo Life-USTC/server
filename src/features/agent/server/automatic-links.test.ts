@@ -58,9 +58,20 @@ const draft: Proposal = {
 test("check unattended leads independently of event identity", () => {
   const body = "合唱团与乐团同台演出。\n免票入场";
   const lead = "合唱团与乐团同台演出，免票入场。";
-  assert.equal(automaticSummary(lead, body), lead);
-  assert.equal(automaticSummary("合唱团与乐团同台演出，无需报名。", body), "");
-  assert.equal(automaticSummary("活动已结束，无后续安排。", body), "");
+  assert.equal(automaticSummary(lead, body, []), lead);
+  assert.equal(
+    automaticSummary("合唱团与乐团同台演出，无需报名。", body, []),
+    "",
+  );
+  assert.equal(automaticSummary("活动已结束，无后续安排。", body, []), "");
+  assert.equal(
+    automaticSummary("活动已结束。", body, ["同台演出", "免票入场"]),
+    "合唱团与乐团同台演出。",
+  );
+  assert.equal(
+    automaticSummary("错误推论", body, ["免票入场", "无需报名"]),
+    "",
+  );
 });
 
 test("an exact start and distinct purpose identify the announced session", () => {

@@ -33,16 +33,39 @@ function titleSupported(name: string, source: string) {
 
 // Only publish an unattended lead when its clauses can be read in the
 // original. An unsupported lead should not suppress a valid event card.
-export function automaticSummary(summary: string, body: string) {
+const sentences = new Intl.Segmenter("zh", { granularity: "sentence" });
+export function automaticSummary(
+  summary: string,
+  body: string,
+  highlights: readonly string[],
+) {
   const compact = (text: string) => text.normalize("NFKC").replace(/\s+/gu, "");
   const source = compact(body);
   const clauses = summary
     .split(/[，。！？；,!?;\n]+/u)
     .map(compact)
     .filter(Boolean);
-  return clauses.length && clauses.every((clause) => source.includes(clause))
-    ? summary
-    : "";
+  if (clauses.length && clauses.every((clause) => source.includes(clause)))
+    return summary;
+
+  // The model often paraphrases. Recover the complete source sentences
+  // around its verified highlights, skipping isolated headings and lists.
+  const excerpts = new Set<string>();
+  let length = 0;
+  for (const part of sentences.segment(body)) {
+    const sentence = part.segment.trim();
+    if (
+      !/[。！？!?.][”’」』"]?$/u.test(sentence) ||
+      !highlights.some((quote) => sentence.includes(quote)) ||
+      excerpts.has(sentence) ||
+      length + sentence.length > 100
+    )
+      continue;
+    excerpts.add(sentence);
+    length += sentence.length;
+    if (excerpts.size === 2) break;
+  }
+  return [...excerpts].join("");
 }
 
 const englishDay = new Intl.DateTimeFormat("en-GB", {

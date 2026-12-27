@@ -36,7 +36,14 @@ export const statement = z.strictObject({
   youngId: term.nullable(),
 });
 export const analysis = z.strictObject({
-  summary: z.string().trim().min(1).max(400),
+  summary: z
+    .string()
+    .trim()
+    .min(1)
+    .max(400)
+    .describe(
+      "导语。若有关联的二课场次，逐字摘录最有信息量的原文分句，仅用标点衔接，省去卡片已给出的日期、时间和地点。",
+    ),
   intent: z.enum([
     "announcement",
     "opportunity",
