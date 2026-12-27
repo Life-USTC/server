@@ -5,7 +5,7 @@ import {
   GRAPHQL_SCHEMA_RESOURCE_URI,
 } from "./constants";
 
-// CI verifies the bundled snapshot against the executable schema.
+// The same SDL defines the executable schema and this public resource.
 export { schemaSdl };
 
 let graphqlOperationsManifest: Promise<string> | undefined;

@@ -1,23 +1,6 @@
 import { HOMEWORK_LIST_MAX_SECTION_IDS } from "@/features/homeworks/lib/homework-list-bounds";
 import { resolveHomeworkSectionIds } from "@/features/homeworks/server/homework-list-read-model";
-import {
-  badRequest,
-  notFound,
-  parseInteger,
-  parseRouteInput,
-} from "@/lib/api/helpers";
-import { resourceIdPathParamsSchema } from "@/lib/api/schemas/request-schemas";
-
-type IdParams = { id: string };
-
-export function parseHomeworkId(params: IdParams) {
-  const parsedParams = parseRouteInput(
-    params,
-    resourceIdPathParamsSchema,
-    "Invalid homework ID",
-  );
-  return parsedParams instanceof Response ? parsedParams : parsedParams.id;
-}
+import { badRequest, notFound, parseInteger } from "@/lib/api/helpers";
 
 export async function resolveHomeworkRouteSectionIds(input: {
   sectionId?: string;

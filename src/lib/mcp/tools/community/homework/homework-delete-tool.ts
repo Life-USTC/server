@@ -1,7 +1,7 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { deleteHomework } from "@/features/homeworks/server/homework-mutations";
 import { attributionFromMcpAuthInfo } from "@/lib/audit/principal-attribution";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   getUserId,
   jsonToolResult,
@@ -9,7 +9,7 @@ import {
   resolveMcpMode,
 } from "@/lib/mcp/tools/_shared/helpers";
 
-export function registerDeleteHomeworkOnSectionTool(server: McpServer) {
+export function registerDeleteHomeworkOnSectionTool(server: McpToolRegistrar) {
   server.registerTool(
     "community_section_homework_delete",
     {

@@ -23,11 +23,17 @@ import type {
   courseInclude,
   sectionCompactInclude,
   sectionPublicContextSelect,
-  sectionSummarySelect,
   teacherPublicDetailSelect,
   teacherPublicListSelect,
 } from "@/features/catalog/server/academic-query-includes";
-import type { Campus, Prisma, Section } from "@/generated/prisma/client";
+import type {
+  Campus,
+  Course,
+  Prisma,
+  Section,
+  Semester,
+  Teacher,
+} from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { toLocalizedCampusName } from "@/lib/academic-campus";
 import { toLocalizedNameDto } from "@/lib/localized-name";
@@ -51,9 +57,27 @@ export type SectionCompactRecord = Omit<
   "officialProfile" | "course"
 > & { course: CourseSummaryRecord };
 
-export type SectionSummaryRecord = Prisma.SectionGetPayload<{
-  select: typeof sectionSummarySelect;
-}>;
+export type SectionSummaryRecord = Pick<
+  Section,
+  | "id"
+  | "jwId"
+  | "code"
+  | "credits"
+  | "stdCount"
+  | "limitCount"
+  | "courseId"
+  | "semesterId"
+  | "campusId"
+  | "openDepartmentId"
+> & {
+  course: Pick<Course, "id" | "jwId" | "code" | "nameCn" | "nameEn">;
+  semester: Pick<Semester, "id" | "jwId" | "code" | "nameCn"> | null;
+  campus: Pick<Campus, "id" | "jwId" | "code" | "nameCn" | "nameEn"> | null;
+  teachers: Pick<
+    Teacher,
+    "id" | "jwId" | "code" | "personId" | "nameCn" | "nameEn"
+  >[];
+};
 
 export type SectionPublicContextRecord = Prisma.SectionGetPayload<{
   select: typeof sectionPublicContextSelect;

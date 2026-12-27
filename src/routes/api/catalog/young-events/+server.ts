@@ -1,9 +1,8 @@
+import { observedSvelteRoute } from "@/lib/api/observed-svelte-route";
 import { getYoungEventsRoute } from "@/lib/api/routes/young-event-routes";
-import { svelteRequestHandler } from "@/lib/api/svelte-route";
-import { observedApiRoute } from "@/lib/log/api-observability";
 import type { RequestHandler } from "./$types";
 
-const ordinaryGET = svelteRequestHandler(observedApiRoute(getYoungEventsRoute));
+const ordinaryGET = observedSvelteRoute(getYoungEventsRoute);
 
 /**
  * List second-classroom (Young) signup events.

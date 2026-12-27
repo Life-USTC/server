@@ -5,23 +5,15 @@ import {
   handleRouteError,
   jsonResponse,
   notFound,
-  parseRouteInput,
+  parseResourceIdParam,
 } from "@/lib/api/helpers";
-import { resourceIdPathParamsSchema } from "@/lib/api/schemas/request-schemas";
 import { resolveOptionalApiUserId } from "@/lib/auth/api-auth";
 
 type IdParams = { id: string };
 
 export async function getCommentRoute(request: Request, params: IdParams) {
-  const parsedParams = parseRouteInput(
-    params,
-    resourceIdPathParamsSchema,
-    "Invalid comment ID",
-  );
-  if (parsedParams instanceof Response) {
-    return parsedParams;
-  }
-  const id = parsedParams.id;
+  const id = parseResourceIdParam(params, "comment");
+  if (id instanceof Response) return id;
 
   try {
     const viewerUserId = await resolveOptionalApiUserId(request, {

@@ -1,4 +1,3 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import {
   getYoungEvent,
@@ -7,6 +6,7 @@ import {
   listYoungEvents,
   listYoungOrganizers,
 } from "@/features/young/server/young-event-service";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   flexDateInputSchema,
   jsonToolResult,
@@ -157,7 +157,7 @@ async function getYoungOrganizerTool({
   );
 }
 
-export function registerYoungEventTools(server: McpServer) {
+export function registerYoungEventTools(server: McpToolRegistrar) {
   server.registerTool(
     "catalog_young_event_list",
     {

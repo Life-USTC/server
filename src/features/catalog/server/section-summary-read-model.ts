@@ -1,25 +1,22 @@
 import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { DEFAULT_LOCALE } from "@/i18n/config";
-import { getPrisma, prisma } from "@/lib/db/prisma";
+import { prisma } from "@/lib/db/prisma";
 import { buildSqlPageResponse, type PageRow } from "@/lib/db/sql-page";
 import { normalizePagination } from "@/lib/pagination";
-import { paginatedSectionCatalogQuery } from "./academic-paginated-queries";
-import { sectionCatalogInclude } from "./academic-query-includes";
 import {
   type SectionSummaryRecord,
   toSectionSummaryDto,
 } from "./academic-summary-dto-mappers";
-import {
-  catalogIdPageSql,
-  readAggregateFilteredCatalogRows,
-} from "./catalog-aggregate-read";
+import { catalogIdPageSql } from "./catalog-aggregate-read";
 import { cachedCatalogListRead, emptyCatalogPage } from "./catalog-list-cache";
+import { normalizeSectionFilters } from "./catalog-query-filters";
+import type { SectionListFilters } from "./course-section-filter-types";
 import {
-  buildSectionListQuery,
-  type SectionListFilters,
-} from "./course-section-query-filters";
-import { normalizeSectionFilters } from "./section-query-filters";
+  type RawSection,
+  restoreSectionDates,
+  sectionRowsSql,
+} from "./section-course-sql";
 
 export const SECTION_SUMMARY_DEFAULT_ORDER_BY = [
   { semester: { jwId: "desc" } },
@@ -27,8 +24,7 @@ export const SECTION_SUMMARY_DEFAULT_ORDER_BY = [
 ] satisfies Prisma.SectionOrderByWithRelationInput[];
 
 // Only hydrate the page (or group preview) selected in this same snapshot.
-// Keep the projection aligned with sectionSummarySelect. In particular,
-// embedded instructors expose identity fields only.
+// Embedded instructors expose identity fields only.
 export const sectionSummaryColumns = Prisma.sql`
   s.id, s."jwId", s.code, s.credits, s."stdCount", s."limitCount",
   s."courseId", s."semesterId", s."campusId", s."openDepartmentId",
@@ -119,23 +115,21 @@ export async function listSections({
     pagination,
     shape: "catalog",
     load: async () => {
-      if (filters.teacherCount !== undefined)
-        return readAggregateFilteredCatalogRows(
-          "sections",
-          { filters, locale, pagination },
-          (ids, locale) =>
-            getPrisma(locale).section.findMany({
-              where: { id: { in: ids } },
-              include: sectionCatalogInclude,
-            }),
-        );
-      const { where, orderBy } = buildSectionListQuery(filters);
-      return paginatedSectionCatalogQuery(
-        pagination.page,
-        pagination.pageSize,
-        where,
-        orderBy ? [orderBy, { jwId: "asc" }] : SECTION_SUMMARY_DEFAULT_ORDER_BY,
-        locale,
+      const page = normalizePagination(pagination);
+      const rows = await prisma.$queryRaw<
+        PageRow<{ id: number; section: RawSection }>[]
+      >`
+        SELECT page.total, s.id, s.section
+        FROM (${catalogIdPageSql("sections", { filters }, page)}) page
+        LEFT JOIN LATERAL unnest(page.ids) WITH ORDINALITY selected(id, position) ON true
+        LEFT JOIN LATERAL (
+          ${sectionRowsSql(Prisma.sql`SELECT selected.id AS "sectionId"`)}
+          LIMIT 1
+        ) s ON true
+        ORDER BY selected.position
+      `;
+      return buildSqlPageResponse(rows, "id", page, ({ section }) =>
+        restoreSectionDates(section),
       );
     },
   });

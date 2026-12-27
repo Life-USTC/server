@@ -1,4 +1,3 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { DESCRIPTION_CONTENT_MAX_LENGTH } from "@/features/descriptions/lib/description-limits";
 import {
@@ -11,6 +10,7 @@ import { upsertDescriptionContent } from "@/features/descriptions/server/descrip
 import { getResolvedDescriptionPayload } from "@/features/descriptions/server/descriptions-server";
 import { attributionFromMcpAuthInfo } from "@/lib/audit/principal-attribution";
 import { getViewerContext } from "@/lib/auth/viewer-context";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   getUserId,
   jsonToolResult,
@@ -63,7 +63,7 @@ const descriptionUpsertInputSchema = descriptionTargetInputSchema.extend({
 
 type DescriptionTargetInput = z.infer<typeof descriptionTargetInputSchema>;
 
-export function registerDescriptionTools(server: McpServer) {
+export function registerDescriptionTools(server: McpToolRegistrar) {
   server.registerTool(
     "community_description_get",
     {

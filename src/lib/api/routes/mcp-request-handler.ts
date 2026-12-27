@@ -208,12 +208,19 @@ export async function handleMcpRequest(request: Request) {
       }
     }
 
+    const singleTool =
+      !Array.isArray(bodyResult.body) &&
+      isJSONRPCRequest(bodyResult.body) &&
+      bodyResult.body.method === "tools/call" &&
+      toolNames.length === 1
+        ? toolNames[0]
+        : undefined;
     const { createMcpServer } = await import("@/lib/mcp/server");
     let protocolErrorName: string | undefined;
     let replyOutcome: McpReplyOutcome | undefined;
     const handler = createMcpHandler(
       () => {
-        const server = createMcpServer();
+        const server = createMcpServer(singleTool);
         toolCount = getRegisteredMcpToolCount(server);
         const connect = server.connect.bind(server);
         server.connect = async (transport) => {

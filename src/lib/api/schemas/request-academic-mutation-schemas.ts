@@ -72,9 +72,3 @@ export const homeworkUpdateRequestSchema = z.object({
   isMajor: z.boolean().optional(),
   requiresTeam: z.boolean().optional(),
 });
-
-export type MatchSectionCodesRequest = z.infer<
-  typeof matchSectionCodesRequestSchema
->;
-
-export type HomeworkCreateRequest = z.infer<typeof homeworkCreateRequestSchema>;

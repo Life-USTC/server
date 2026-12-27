@@ -1,4 +1,3 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { catalogId } from "@/features/catalog/lib/catalog-advanced-filters";
 import { CATALOG_MAX_PAGE } from "@/features/catalog/lib/catalog-list-query";
@@ -6,6 +5,7 @@ import {
   listSectionHistory,
   type SectionHistoryScope,
 } from "@/features/catalog/server/section-history-read-model";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   jsonToolResult,
   mcpLocaleInputSchema,
@@ -41,7 +41,7 @@ async function history(
   return sectionListToolResult(result, mode);
 }
 
-export function registerSectionHistoryTools(server: McpServer) {
+export function registerSectionHistoryTools(server: McpToolRegistrar) {
   server.registerTool(
     "catalog_course_section_list",
     {

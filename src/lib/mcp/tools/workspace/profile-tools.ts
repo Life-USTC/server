@@ -1,4 +1,4 @@
-import type { McpServer } from "@modelcontextprotocol/server";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   createMyTodoInputSchema,
   deleteMyTodoInputSchema,
@@ -18,7 +18,7 @@ import {
   getPublicUserProfileAction,
 } from "./profile-tool-user-actions";
 
-export function registerProfileTools(server: McpServer) {
+export function registerProfileTools(server: McpToolRegistrar) {
   server.registerTool(
     "account_profile_get",
     {

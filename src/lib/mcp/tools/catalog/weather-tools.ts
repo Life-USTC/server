@@ -1,7 +1,7 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { getWeatherSnapshot } from "@/features/weather/server/weather-service";
 import type { WeatherLocationKey } from "@/features/weather/server/weather-types";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   jsonToolResult,
   type McpModeInput,
@@ -45,7 +45,7 @@ async function getWeatherTool({
   return jsonToolResult(compactSnapshot, { mode: "default" });
 }
 
-export function registerWeatherTools(server: McpServer) {
+export function registerWeatherTools(server: McpToolRegistrar) {
   server.registerTool(
     "catalog_weather_get",
     {

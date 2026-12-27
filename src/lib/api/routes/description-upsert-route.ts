@@ -9,7 +9,7 @@ import {
   parseRouteJsonBody,
   suspensionForbidden,
 } from "@/lib/api/helpers";
-import { descriptionUpsertRequestSchema } from "@/lib/api/schemas/request-schemas";
+import { descriptionUpsertRequestSchema } from "@/lib/api/schemas/request-description-mutation-schemas";
 import { attributionFromApiPrincipal } from "@/lib/audit/principal-attribution";
 import { getAuditRequestMetadata } from "@/lib/audit/write-audit-log";
 import { requireExpectedViewer } from "@/lib/auth/api-auth";

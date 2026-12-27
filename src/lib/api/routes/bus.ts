@@ -13,14 +13,14 @@ import {
 } from "@/lib/api/routes/bus-route-request";
 import { getRequestLocale } from "@/lib/api/routes/request-locale";
 import {
-  busNextDeparturesQuerySchema,
-  busRouteSearchQuerySchema,
-} from "@/lib/api/schemas/request-schemas";
-import {
   busNextDeparturesResponseSchema,
   busQueryResponseSchema,
   busRouteSearchResponseSchema,
-} from "@/lib/api/schemas/response-schemas";
+} from "@/lib/api/schemas/bus-response-schemas";
+import {
+  busNextDeparturesQuerySchema,
+  busRouteSearchQuerySchema,
+} from "@/lib/api/schemas/misc-query-schemas";
 import {
   requireExpectedViewer,
   resolveSessionUserId,

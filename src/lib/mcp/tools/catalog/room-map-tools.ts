@@ -1,12 +1,12 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import { roomCodeSchema } from "@/features/rooms/server/room-map-schema";
 import { getRoomMapForValidatedCode } from "@/features/rooms/server/room-map-service";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   jsonToolResult,
   mcpModeInputSchema,
   resolveMcpMode,
 } from "@/lib/mcp/tools/_shared/helpers";
-export function registerRoomMapTools(server: McpServer) {
+export function registerRoomMapTools(server: McpToolRegistrar) {
   server.registerTool(
     "catalog_rooms_map",
     {

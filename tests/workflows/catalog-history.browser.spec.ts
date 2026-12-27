@@ -4,10 +4,8 @@ import {
 } from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
-import {
-  paginatedSectionHistoryResponseSchema,
-  paginatedSectionResponseSchema,
-} from "@/lib/api/schemas/response-schemas";
+import { paginatedSectionHistoryResponseSchema } from "@/features/catalog/lib/section-history-response-schemas";
+import { paginatedSectionResponseSchema } from "@/lib/api/schemas/academic-paginated-response-schemas";
 
 test.use({ locale: "en-US" });
 

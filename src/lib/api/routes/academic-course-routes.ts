@@ -1,8 +1,6 @@
-import { coursesQuerySchema } from "@/lib/api/schemas/request-schemas";
-import {
-  courseDetailSchema,
-  paginatedCourseResponseSchema,
-} from "@/lib/api/schemas/response-schemas";
+import { courseDetailSchema } from "@/features/catalog/lib/academic-section-list-response-schemas";
+import { paginatedCourseResponseSchema } from "@/lib/api/schemas/academic-paginated-response-schemas";
+import { coursesQuerySchema } from "@/lib/api/schemas/catalog-query-schemas";
 import { academicDetailRoute, academicListRoute } from "./academic-read-route";
 
 export const getCoursesRoute = academicListRoute({

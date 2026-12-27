@@ -98,6 +98,24 @@ const teacherContains = (value: string) => Prisma.sql`EXISTS (
   WHERE "st"."A" = "s"."id" AND ${nameContains("t", value)}
 )`;
 
+// Match each source at its own indexed columns before joining to sections.
+// A single OR across course, teacher and section defeats those indexes.
+function matchingSectionIds(term: string) {
+  return Prisma.sql`
+    SELECT class.id
+    FROM "Section" class
+    WHERE ${contains(Prisma.sql`class.code`, term)}
+    UNION ALL
+    SELECT class.id
+    FROM "Course" c JOIN "Section" class ON class."courseId" = c.id
+    WHERE ${nameContains("c", term)} OR ${contains(columns.c.code, term)}
+    UNION ALL
+    SELECT st."A"
+    FROM "Teacher" t JOIN "_SectionTeachers" st ON st."B" = t.id
+    WHERE ${nameContains("t", term)}
+  `;
+}
+
 function addIds(
   conditions: Prisma.Sql[],
   filters: CatalogTableFilters,
@@ -359,17 +377,18 @@ function sectionQuery(
   }
   if (parsed.semester)
     conditions.push(contains(columns.m.nameCn, parsed.semester));
-  if (parsed.general) {
-    for (const term of searchTerms(parsed.general)) {
-      conditions.push(
-        Prisma.sql`(
-          ${nameContains("c", term)}
-          OR ${contains(columns.c.code, term)}
-          OR ${contains(columns.s.code, term)}
-          OR ${teacherContains(term)}
-        )`,
-      );
-    }
+  const terms = searchTerms(parsed.general ?? "");
+  // Course and class codes produce a small candidate set. Resolving the IDs
+  // first lets PostgreSQL use the primary key despite imprecise join estimates.
+  const codeSearch =
+    terms.length === 1 && /^[a-z]+\d+[a-z0-9.-]*$/i.test(terms[0]);
+  for (const term of terms) {
+    const ids = matchingSectionIds(term);
+    conditions.push(
+      codeSearch
+        ? Prisma.sql`s.id = ANY(ARRAY(${ids}))`
+        : Prisma.sql`s.id IN (${ids})`,
+    );
   }
   const sortKey = (filters.sort ?? parsed.sort ?? "").toLowerCase();
   // Aggregate the full membership table only for an unrestricted count
@@ -420,7 +439,7 @@ function sectionQuery(
   // The unassigned list is sparse. For the much larger assigned list,
   // a limited ordered page avoids numbering almost the entire catalog.
   const singlePass = Boolean(
-    byTeacher || joinCounts || presence === "unassigned",
+    byTeacher || joinCounts || presence === "unassigned" || parsed.general,
   );
   return {
     id: columns.s.id,

@@ -1,4 +1,3 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { getCloudflareRequestContext } from "@/lib/adapters/cloudflare-runtime";
 import {
@@ -17,6 +16,7 @@ import {
   INSUFFICIENT_SCOPE_ERROR,
   INVALID_TOKEN_ERROR,
 } from "@/lib/mcp/auth-errors";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import { mcpLocaleInputSchema } from "@/lib/mcp/tools/_shared/helper-schemas";
 import { getUserId, jsonToolResult } from "@/lib/mcp/tools/_shared/helpers";
 import { getOAuthMcpResourceUrl } from "@/lib/oauth/resource-urls";
@@ -53,7 +53,7 @@ function errorToolResult(
   };
 }
 
-export function registerGraphqlOperationTool(server: McpServer) {
+export function registerGraphqlOperationTool(server: McpToolRegistrar) {
   server.registerTool(
     "graphql_operation_run",
     {

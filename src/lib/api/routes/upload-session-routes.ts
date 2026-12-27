@@ -17,7 +17,7 @@ import { parseUploadCreateInput } from "@/lib/api/routes/upload-route-helpers";
 import {
   uploadCompleteRequestSchema,
   uploadCreateRequestSchema,
-} from "@/lib/api/schemas/request-schemas";
+} from "@/lib/api/schemas/request-upload-mutation-schemas";
 import { requireWriteAuth } from "@/lib/auth/api-auth";
 
 export async function postUploadRoute(request: Request) {

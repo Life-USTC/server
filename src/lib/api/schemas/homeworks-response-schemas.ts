@@ -1,9 +1,9 @@
 import * as z from "zod";
+import { localizedCourseBaseSchema } from "@/features/catalog/lib/academic-course-response-schemas";
 import {
-  localizedCourseBaseSchema,
   sectionBaseSchema,
   semesterSchema,
-} from "./academic-response-schema-core";
+} from "./academic-section-base-response-schemas";
 import { dateTimeSchema } from "./response-schema-primitives";
 import { homeworkAuditActionSchema } from "./shared-enum-schemas";
 

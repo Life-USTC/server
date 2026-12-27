@@ -1,45 +1,17 @@
-import type { sectionCatalogInclude } from "@/features/catalog/server/academic-query-includes";
 import { toCampusDto } from "@/features/catalog/server/academic-summary-dto-mappers";
 import {
+  type CalendarSection,
   restoreSectionDates,
-  restSectionCourseProjection,
+  sectionRowsSql,
 } from "@/features/catalog/server/section-course-sql";
 import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
-import type { DbDateFields } from "@/lib/db/sql-json-dates";
 import { toLocalizedNameDto } from "@/lib/localized-name";
 
-type Section = Prisma.SectionGetPayload<{
-  include: typeof sectionCatalogInclude;
-}>;
-export type RawSection = DbDateFields<
-  Omit<Section, "officialProfile" | "course" | "semester">,
-  "retiredAt"
-> & {
-  course: Omit<Section["course"], "officialProfile" | "officialCatalogOnly">;
-  semester: DbDateFields<
-    NonNullable<Section["semester"]>,
-    "startDate" | "endDate"
-  > | null;
-};
-
-// The compact calendar projects only fields consumed by personal events
-// and MCP. Keep the narrower shape visible to callers of the shared mapper.
-export type CalendarSection = Pick<
+export type {
+  CalendarSection,
   RawSection,
-  | "id"
-  | "jwId"
-  | "retiredAt"
-  | "code"
-  | "campusId"
-  | "openDepartmentId"
-  | "course"
-  | "semester"
-  | "campus"
-  | "openDepartment"
-  | "examMode"
-  | "teachLanguage"
->;
+} from "@/features/catalog/server/section-course-sql";
 
 export function restoreSection<T extends CalendarSection>(
   raw: T,
@@ -70,51 +42,7 @@ export function restoreSection<T extends CalendarSection>(
   };
 }
 
-// Both projections resolve only distinct sections already on the page.
-const selectedSections = Prisma.sql`
-  FROM (SELECT DISTINCT "sectionId" FROM page_rows) ids
-  JOIN "Section" s ON s.id = ids."sectionId"
-  JOIN "Course" c ON c.id = s."courseId"
-  ${restSectionCourseProjection}
-  LEFT JOIN "Semester" semester ON semester.id = s."semesterId"
-  LEFT JOIN "Campus" campus ON campus.id = s."campusId"
-  LEFT JOIN "Department" department ON department.id = s."openDepartmentId"
-`;
-
-// Compact calendar entries deliberately omit classification labels and
-// teaching-language details, including in MCP's default representation.
-export const compactPageSectionsSql = Prisma.sql`
-  SELECT s.id, to_jsonb(section_row) AS section
-  ${selectedSections}
-  CROSS JOIN LATERAL (
-    SELECT projected_course.*, NULL AS "educationLevel", NULL AS category,
-           NULL AS classify, NULL AS "classType", NULL AS gradation, NULL AS type
-  ) course_row
-  CROSS JOIN LATERAL (
-    SELECT s.id, s."jwId", s."retiredAt", s.code, s."campusId", s."openDepartmentId",
-           course_row AS course, semester, campus, department AS "openDepartment",
-           NULL AS "examMode", NULL AS "teachLanguage"
-  ) section_row
-`;
-
-export const pageSectionsSql = Prisma.sql`
-  SELECT s.id, to_jsonb(section_row) AS section
-  ${selectedSections}
-  LEFT JOIN "EducationLevel" education ON education.id = c."educationLevelId"
-  LEFT JOIN "CourseCategory" category ON category.id = c."categoryId"
-  LEFT JOIN "CourseClassify" classify ON classify.id = c."classifyId"
-  LEFT JOIN "ClassType" class_type ON class_type.id = c."classTypeId"
-  LEFT JOIN "CourseGradation" gradation ON gradation.id = c."gradationId"
-  LEFT JOIN "CourseType" course_type ON course_type.id = c."typeId"
-  LEFT JOIN "ExamMode" exam_mode ON exam_mode.id = s."examModeId"
-  LEFT JOIN "TeachLanguage" language ON language.id = s."teachLanguageId"
-  CROSS JOIN LATERAL (
-    SELECT projected_course.*, education AS "educationLevel", category, classify,
-           class_type AS "classType", gradation, course_type AS type
-  ) course_row
-  CROSS JOIN LATERAL (
-    SELECT projected_section.*, course_row AS course, semester, campus,
-           department AS "openDepartment", exam_mode AS "examMode",
-           language AS "teachLanguage"
-  ) section_row
-`;
+// Repeated meetings and exams share section display data.
+const pageSectionIds = Prisma.sql`SELECT DISTINCT "sectionId" FROM page_rows`;
+export const pageSectionsSql = sectionRowsSql(pageSectionIds);
+export const compactPageSectionsSql = sectionRowsSql(pageSectionIds, "compact");

@@ -1,4 +1,3 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { commentMcpTargetReadInputSchema } from "@/features/comments/lib/comment-target-input-schemas";
 import {
@@ -13,6 +12,7 @@ import {
 import { resolveCommentTargetReference } from "@/features/comments/server/comment-target-resolution";
 import { runCloudflareTraceSpan } from "@/lib/adapters/cloudflare-runtime";
 import { buildPaginatedResponse } from "@/lib/api/helpers";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   getUserId,
   jsonToolResult,
@@ -50,7 +50,7 @@ const commentRepliesInputSchema = z.object({
   mode: mcpModeInputSchema,
 });
 
-export function registerCommentTools(server: McpServer) {
+export function registerCommentTools(server: McpToolRegistrar) {
   server.registerTool(
     "community_comment_list",
     {

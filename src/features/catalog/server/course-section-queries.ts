@@ -1,8 +1,4 @@
 export {
-  buildCourseListWhere,
-  buildSectionListQuery,
-} from "@/features/catalog/server/course-section-query-filters";
-export {
   findCourseDetailByJwId,
   findSectionByJwId,
   findSectionCompactByJwId,

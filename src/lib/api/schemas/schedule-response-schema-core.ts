@@ -1,15 +1,19 @@
 import * as z from "zod";
+import { localizedCourseBaseSchema } from "@/features/catalog/lib/academic-course-response-schemas";
 import {
   buildingSchema,
   campusSchema,
-  localizedCourseBaseSchema,
   roomSchema,
   roomTypeSchema,
+} from "./academic-location-response-schemas";
+import {
   scheduleBaseSchema,
   scheduleGroupSchema,
+} from "./academic-schedule-response-schemas";
+import {
   sectionBaseSchema,
   semesterSchema,
-} from "./academic-response-schema-core";
+} from "./academic-section-base-response-schemas";
 import { sectionPublicContextSchema } from "./academic-section-list-response-schemas";
 import {
   departmentSummarySchema,

@@ -3,7 +3,7 @@ import {
   parseInteger,
   parseRouteJsonBody,
 } from "@/lib/api/helpers";
-import { matchSectionCodesRequestSchema } from "@/lib/api/schemas/request-schemas";
+import { matchSectionCodesRequestSchema } from "@/lib/api/schemas/request-academic-mutation-schemas";
 
 export async function parseSectionMatchCodesRequest(request: Request) {
   const parsedBody = await parseRouteJsonBody(

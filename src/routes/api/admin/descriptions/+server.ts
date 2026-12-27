@@ -1,10 +1,4 @@
-import { getAdminDescriptionsRoute } from "@/lib/api/routes/admin-descriptions";
-import { svelteRequestHandler } from "@/lib/api/svelte-route";
-import { observedApiRoute } from "@/lib/log/api-observability";
+import { observedSvelteRoute } from "@/lib/api/observed-svelte-route";
+import { getAdminDescriptionsRoute } from "@/lib/api/routes/admin-moderation-list-routes";
 
-/**
- * List descriptions.
- */
-export const GET = svelteRequestHandler(
-  observedApiRoute(getAdminDescriptionsRoute),
-);
+export const GET = observedSvelteRoute(getAdminDescriptionsRoute);

@@ -1,6 +1,6 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import { listUserCalendarEvents } from "@/features/calendar/server/calendar-events";
 import { parsePersonalCalendarRange } from "@/features/calendar/server/personal-calendar-range";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   flexDateInputSchema,
   getUserId,
@@ -11,7 +11,7 @@ import {
 } from "@/lib/mcp/tools/_shared/helpers";
 import { fullCalendarEvent } from "./event-summary-collections";
 
-export function registerCalendarEventTools(server: McpServer) {
+export function registerCalendarEventTools(server: McpToolRegistrar) {
   server.registerTool(
     "workspace_calendar_event_list",
     {

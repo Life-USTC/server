@@ -1,4 +1,3 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import {
   homeworkDateInputSchema,
@@ -6,13 +5,14 @@ import {
   homeworkTitleSchema,
 } from "@/features/homeworks/lib/homework-schema";
 import { MCP_HOMEWORK_STYLE_GUIDE } from "@/features/homeworks/lib/homework-style-guide";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   mcpLocaleInputSchema,
   mcpModeInputSchema,
 } from "@/lib/mcp/tools/_shared/helpers";
 import { updateHomeworkOnSectionTool } from "./homework-update-tool-handler";
 
-export function registerUpdateHomeworkOnSectionTool(server: McpServer) {
+export function registerUpdateHomeworkOnSectionTool(server: McpToolRegistrar) {
   server.registerTool(
     "community_section_homework_update",
     {

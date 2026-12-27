@@ -5,7 +5,7 @@ import {
   parseRouteSearchParams,
 } from "@/lib/api/helpers";
 import { getRequestLocale } from "@/lib/api/routes/request-locale";
-import { compactOverviewQuerySchema } from "@/lib/api/schemas/request-schemas";
+import { compactOverviewQuerySchema } from "@/lib/api/schemas/misc-query-schemas";
 import { requireAuth } from "@/lib/auth/api-auth";
 
 export async function getMyCompactOverviewRoute(request: Request) {

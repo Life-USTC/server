@@ -45,7 +45,10 @@ playwright-report
 # Documentation
 *.md
 !README.md
-docs
+docs/*
+!docs/graphql/
+docs/graphql/*
+!docs/graphql/schema.graphql
 examples
 
 # CI/CD

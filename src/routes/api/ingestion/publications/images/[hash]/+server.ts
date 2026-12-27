@@ -1,6 +1,6 @@
 import type { RequestHandler } from "@sveltejs/kit";
+import { observedSvelteRouteWithParams } from "@/lib/api/observed-svelte-route";
 import { archivePublicationImageRoute } from "@/lib/api/routes/publication-image-archive-routes";
-import { observedApiRoute } from "@/lib/log/api-observability";
 
 /**
  * Archive crawler-verified raster bytes (Content-Length, Content-Type and
@@ -13,10 +13,9 @@ import { observedApiRoute } from "@/lib/log/api-observability";
  * @response 404:openApiErrorSchema
  * @response 503:openApiErrorSchema
  */
-export const PUT: RequestHandler = ({ request, params }) =>
-  observedApiRoute(() => archivePublicationImageRoute(request, params.hash))(
-    request,
-  );
+export const PUT: RequestHandler = observedSvelteRouteWithParams(
+  (request, params) => archivePublicationImageRoute(request, params.hash),
+);
 
 /**
  * Fetch an eligible publication image from its validated origin and archive it.
@@ -31,7 +30,6 @@ export const PUT: RequestHandler = ({ request, params }) =>
  * @response 502:publicationImageArchiveErrorSchema
  * @response 503:openApiErrorSchema
  */
-export const POST: RequestHandler = ({ request, params }) =>
-  observedApiRoute(() => archivePublicationImageRoute(request, params.hash))(
-    request,
-  );
+export const POST: RequestHandler = observedSvelteRouteWithParams(
+  (request, params) => archivePublicationImageRoute(request, params.hash),
+);

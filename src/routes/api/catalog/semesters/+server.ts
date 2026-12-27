@@ -1,8 +1,4 @@
+import { observedSvelteRoute } from "@/lib/api/observed-svelte-route";
 import { getSemestersRoute } from "@/lib/api/routes/academic-metadata-routes";
-import { svelteRequestHandler } from "@/lib/api/svelte-route";
-import { observedApiRoute } from "@/lib/log/api-observability";
 
-/**
- * List semesters.
- */
-export const GET = svelteRequestHandler(observedApiRoute(getSemestersRoute));
+export const GET = observedSvelteRoute(getSemestersRoute);

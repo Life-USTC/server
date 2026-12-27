@@ -1,4 +1,3 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { CATALOG_MAX_PAGE } from "@/features/catalog/lib/catalog-list-query";
 import {
@@ -6,6 +5,7 @@ import {
   personalInboxAccess,
   readWorkspaceNotification,
 } from "@/features/workspace/server/workspace-notification-service";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   anchorTimeInputSchema,
   getUserId,
@@ -35,7 +35,7 @@ function mcpInboxAccess(scopes?: string[]) {
   });
 }
 
-export function registerWorkspaceTools(server: McpServer) {
+export function registerWorkspaceTools(server: McpToolRegistrar) {
   registerReminderTools(server);
   registerSavedItems(server);
   server.registerTool(

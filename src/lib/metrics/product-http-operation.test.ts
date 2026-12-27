@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TOOL_OPERATIONS } from "../mcp/feature-observability";
-import { getExplicitMcpToolScopeNames } from "../mcp/tool-scopes";
+import {
+  getExplicitMcpToolScopeNames,
+  getMcpFeatureOperation,
+} from "../mcp/tool-scopes";
 import { productHttpOperation } from "./product-http-operation";
 
 test("each MCP tool maps directly or delegates to GraphQL", () => {
   assert.deepEqual(
-    [...Object.keys(TOOL_OPERATIONS), "graphql_operation_run"].sort(),
-    getExplicitMcpToolScopeNames().sort(),
+    getExplicitMcpToolScopeNames().filter(
+      (name) => !getMcpFeatureOperation(name),
+    ),
+    ["graphql_operation_run"],
   );
 });
 test("product routes distinguish intentional opens, data loads and saved lists", () => {

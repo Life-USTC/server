@@ -1,7 +1,6 @@
 import type { RequestHandler } from "@sveltejs/kit";
+import { observedSvelteRoute } from "@/lib/api/observed-svelte-route";
 import { workspaceRemindersRoute } from "@/lib/api/routes/workspace-reminders";
-import { observedApiRoute } from "@/lib/log/api-observability";
 
-export const GET: RequestHandler = ({ request }) =>
-  observedApiRoute(() => workspaceRemindersRoute(request))(request);
+export const GET: RequestHandler = observedSvelteRoute(workspaceRemindersRoute);
 export const POST: RequestHandler = GET;

@@ -1,7 +1,7 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { CATALOG_MAX_PAGE } from "@/features/catalog/lib/catalog-list-query";
 import { subscriptionKindSchema } from "@/features/subscriptions/lib/subscription-kind";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   mcpLocaleInputSchema,
   mcpModeInputSchema,
@@ -16,7 +16,7 @@ import {
 } from "./calendar-subscription-read-tools";
 import { updateSubscriptionKindTool } from "./subscription-kind-tool";
 
-export function registerCalendarSubscriptionTools(server: McpServer) {
+export function registerCalendarSubscriptionTools(server: McpToolRegistrar) {
   server.registerTool(
     "workspace_subscription_kind_update",
     {

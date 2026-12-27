@@ -1,6 +1,6 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { busVersionKeySchema } from "@/features/bus/lib/bus-version-key";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   anchorTimeInputSchema,
   mcpLocaleInputSchema,
@@ -36,7 +36,7 @@ const busPreferenceCampusIdSchema = stopId
   .default(null)
   .describe(stopIdHelp);
 
-export function registerBusTools(server: McpServer) {
+export function registerBusTools(server: McpToolRegistrar) {
   server.registerTool(
     "catalog_bus_timetable_get",
     {
