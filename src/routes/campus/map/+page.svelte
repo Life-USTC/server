@@ -6,7 +6,7 @@ import { page } from "$app/state";
 import "@/features/campus-map/engine/map.css";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 
-const preloadFiles = ["campuses", "district", "nearby"];
+const preloadFiles = ["campuses", "district"];
 const files = [
   ...preloadFiles,
   "rooms",
@@ -23,19 +23,21 @@ onMount(() => {
   const controller = new AbortController();
   const { signal } = controller;
   let destroy: (() => void) | undefined;
+  async function loadAsset(key: string) {
+    const res = await fetch(`/atlas/${key}.json`, { signal });
+    if (!res.ok) throw new Error(key);
+    return res.json();
+  }
   async function start() {
     const lite = page.url.searchParams.get("mode") === "2d";
     const entries = await Promise.all(
-      files.map(async (key) => {
-        const res = await fetch(`/atlas/${key}.json`, { signal });
-        if (!res.ok) throw new Error(key);
-        return [key, await res.json()];
-      }),
+      files.map(async (key) => [key, await loadAsset(key)]),
     );
     if (signal.aborted) return;
     destroy = mountMap(
       {
         ...Object.fromEntries(entries),
+        loadNearby: () => loadAsset("nearby"),
         lite,
         transit: { dates: {}, patterns: [], trips: {}, routes: {}, meta: {} },
         news: [],

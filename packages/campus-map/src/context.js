@@ -1,40 +1,56 @@
 // Generalised public street context. Not a path-finding graph.
+import { bounds, intersects } from "./world.js";
 
-function range(points) {
-  let left = Infinity,
-    top = Infinity,
-    right = -Infinity,
-    bottom = -Infinity;
-  for (const [x, y] of points) {
-    if (x < left) left = x;
-    if (x > right) right = x;
-    if (y < top) top = y;
-    if (y > bottom) bottom = y;
-  }
-  return [left, top, right, bottom];
-}
+const detailZoom = 0.1;
+
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export class ContextMap {
   constructor(canvas, data, nearby) {
     this.canvas = canvas;
     this.c = canvas.getContext("2d");
     this.data = data;
-    this.nearby = nearby;
-    if (nearby) {
-      for (const q of [
-        ...nearby.buildings,
-        ...nearby.greens,
-        ...nearby.streets,
-      ]) {
-        q.at(-1).rect = range(q.at(-1));
+    if (nearby) this.setNearby(nearby);
+    for (const [, , g] of data.roads) g.rect = bounds(g);
+    for (const r of data.rivers) r.rect = bounds(r);
+    for (const [, , g] of data.zones) g.rect = bounds(g[0]);
+  }
+  needsNearby(scale) {
+    return scale > detailZoom && !this.nearby;
+  }
+  setNearby(nearby) {
+    for (const layer of [nearby.buildings, nearby.greens, nearby.streets]) {
+      for (const row of layer) {
+        const line = row.at(-1);
+        line.rect = bounds(line);
       }
     }
-    for (const [, , g] of data.roads) g.rect = range(g);
-    for (const r of data.rivers) r.rect = range(r);
-    this.paths = new Map();
+    this.nearby = nearby;
+    this.motion = null;
+  }
+  motionPaths(left, low, right, high) {
+    // Keep one padded frame. Small pans reuse its paths, while zooming in
+    // eventually drops geometry from the wider view.
+    const cached = this.motion;
+    const width = right - left,
+      height = high - low;
+    if (
+      cached &&
+      left >= cached.left &&
+      low >= cached.low &&
+      right <= cached.right &&
+      high <= cached.high &&
+      cached.width <= width * 2 &&
+      cached.height <= height * 2
+    )
+      return cached.paths;
+    const dx = width / 4,
+      dy = height / 4;
+    const frame = [left - dx, low - dy, right + dx, high + dy];
+    const paths = new Map();
+    const { data, nearby } = this;
     const append = (key, points, close = false) => {
-      if (!this.paths.has(key)) this.paths.set(key, new Path2D());
-      const path = this.paths.get(key);
+      if (!paths.has(key)) paths.set(key, new Path2D());
+      const path = paths.get(key);
       for (let i = 0; i < points.length; i++) {
         const [x, y] = points[i];
         if (i) path.lineTo(x, y);
@@ -42,16 +58,31 @@ export class ContextMap {
       }
       if (close) path.closePath();
     };
-    for (const [type, , line] of data.roads) append(type, line);
-    for (const line of data.rivers) append("river", line);
-    for (const [kind, , g] of data.zones)
-      for (const ring of g) append("zone-" + kind, ring, true);
+    for (const [type, , line] of data.roads)
+      if (intersects(line.rect, frame)) append(type, line);
+    for (const line of data.rivers)
+      if (intersects(line.rect, frame)) append("river", line);
+    for (const [kind, , g] of data.zones) {
+      // Preserve all rings of intersecting polygons, including holes.
+      if (!intersects(g.rect, frame)) continue;
+      for (const ring of g) append(`zone-${kind}`, ring, true);
+    }
     for (const [, water, g] of nearby?.greens || [])
-      append(water ? "water" : "green", g, true);
-    for (const [, g] of nearby?.buildings || []) append("building", g, true);
+      if (intersects(g.rect, frame)) append(water ? "water" : "green", g, true);
+    for (const [, g] of nearby?.buildings || [])
+      if (intersects(g.rect, frame)) append("building", g, true);
     for (const [, minor, , g] of nearby?.streets || [])
-      append(minor ? "minor" : "street", g);
-    for (const [, , g] of data.zones) g.rect = range(g[0]);
+      if (intersects(g.rect, frame)) append(minor ? "minor" : "street", g);
+    this.motion = {
+      left: frame[0],
+      low: frame[1],
+      right: frame[2],
+      high: frame[3],
+      width,
+      height,
+      paths,
+    };
+    return paths;
   }
   paint(
     w,
@@ -74,7 +105,13 @@ export class ContextMap {
     c.clearRect(0, 0, w, h);
     const [ox, oy] = p([0, 0]),
       zy = oy - p([0, 1])[1];
+    // Include half of the widest road (19px), its casing and antialiasing.
+    const left = (-12 - ox) / scale,
+      right = (w + 12 - ox) / scale,
+      low = (oy - h - 12) / zy,
+      high = (oy + 12) / zy;
     if (moving && scale < 2) {
+      const paths = this.motionPaths(left, low, right, high);
       c.save();
       c.translate(ox, oy);
       c.scale(scale, -zy);
@@ -82,14 +119,14 @@ export class ContextMap {
       c.lineJoin = "round";
       c.globalAlpha = campus ? 0.78 : 1;
       const fill = (k, color) => {
-        const path = this.paths.get(k);
+        const path = paths.get(k);
         if (path) {
           c.fillStyle = color;
           c.fill(path, "evenodd");
         }
       };
       const stroke = (k, color, size) => {
-        const path = this.paths.get(k);
+        const path = paths.get(k);
         if (path) {
           c.strokeStyle = color;
           c.lineWidth = size / scale;
@@ -103,8 +140,8 @@ export class ContextMap {
         "#c7dfea",
         Math.min(campus ? 12 : 6, Math.max(1.1, scale * 16)),
       );
-      if (scale > 0.1) {
-        c.globalAlpha = Math.min(1, (scale - 0.1) * 5.1);
+      if (scale > detailZoom) {
+        c.globalAlpha = Math.min(1, (scale - detailZoom) * 5.1);
         fill("water", "#c3dde8");
         fill("green", "#d7e8d4");
         fill("building", "#dce5df");
@@ -128,10 +165,6 @@ export class ContextMap {
       c.restore();
       return;
     }
-    const left = (-12 - ox) / scale,
-      right = (w + 12 - ox) / scale,
-      low = (oy - h - 12) / zy,
-      high = (oy + 12) / zy;
     const inView = ([x, y, u, v]) =>
       x < right && u > left && y < high && v > low;
     function strokePath(points, close = false) {
@@ -149,7 +182,7 @@ export class ContextMap {
     for (const [kind, name, g] of this.data.zones) {
       if (!inView(g.rect)) continue;
       const contour = g[0].map(p),
-        [x, y, u, v] = range(contour);
+        [x, y, u, v] = bounds(contour);
       if (u - x < 2 || v - y < 2) continue;
       c.beginPath();
       strokePath(contour, true);
@@ -165,9 +198,9 @@ export class ContextMap {
     c.beginPath();
     for (const g of this.data.rivers) if (inView(g.rect)) strokePath(g.map(p));
     c.stroke();
-    if (scale > 0.1 && this.nearby) {
+    if (scale > detailZoom && this.nearby) {
       const detail = this.nearby;
-      c.globalAlpha = Math.min(1, (scale - 0.1) * 5.1);
+      c.globalAlpha = Math.min(1, (scale - detailZoom) * 5.1);
       const fillPoly = (g, col) => {
         if (!inView(g.rect)) return;
         c.fillStyle = col;
