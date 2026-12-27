@@ -86,7 +86,7 @@ For specifications, API contracts and contribution workflow, read
 ## Measure active accounts
 
 The Worker counts verified interactive requests for DAU and retention. The QQ
-delivery route always counts as polling, even when a client requests interactive
+delivery route counts as polling even when a client requests interactive
 attribution. A manual inbox read can still count as active. Periodic work, automatic
 refreshes and development or test requests have separate aggregate counters.
 Raw feature calls and account lifecycle totals keep their original scope.
@@ -100,7 +100,10 @@ eligibility. Never infer testing from an administrator role or polling frequency
 For production checks, mark requests before signing in or registering.
 Use `X-Life-Activity: development` in scripts, or set the session cookie
 `__Host-life-activity=development; Secure; Path=/; SameSite=Lax` on the site
-in a dedicated test browser. Remove it to resume ordinary attribution.
+in a dedicated test browser. Apply it before the first page load, including
+for browser automation. The WebDriver hint covers application fetches only.
+Document loads and sign-in redirects need the cookie or an explicit test
+account. Remove the cookie to resume ordinary attribution.
 For dedicated accounts the optional Worker secret `ACCOUNT_ACTIVITY_TEST_USER_IDS`
 accepts comma-separated account IDs. Keep it out of source control.
 Test traffic takes precedence over polling and background labels.
