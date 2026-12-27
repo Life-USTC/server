@@ -40,14 +40,15 @@ import policy from "./venue-data.js";
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
 const pt = (e, r) => [e.clientX - r.left, e.clientY - r.top];
 
-// Tint at native resolution once. A filter on the moving canvas would process
-// the scaled campus at every cache refill, including pixels outside the view.
-function nightTile(image) {
+// Decode alone can defer pixel preparation to the first pan. Rasterize at
+// native resolution once and keep the themed canvas as the only tile source.
+function prepareTile(image, dark) {
   const canvas = document.createElement("canvas");
   canvas.width = image.naturalWidth;
   canvas.height = image.naturalHeight;
   const c = canvas.getContext("2d");
   c.drawImage(image, 0, 0);
+  if (!dark) return canvas;
   c.globalCompositeOperation = "source-atop";
   c.fillStyle = "rgba(12, 26, 32, 0.74)";
   c.fillRect(0, 0, canvas.width, canvas.height);
@@ -585,7 +586,7 @@ export class Viewer {
         if (this.destroyed) return;
         site.tile = {
           ...tileFrame(site),
-          image: this.context.dark ? nightTile(image) : image,
+          image: prepareTile(image, this.context.dark),
         };
         this.raster = null;
         if (this.dragging || this.wheelTimer) this.request();
