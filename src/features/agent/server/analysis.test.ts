@@ -111,20 +111,33 @@ test("keep the first four distinct literal highlights without losing a verified 
     ...source,
     events: new Set([youngId]),
     tools: ["search_events"],
-    body: "暂停 甲 乙 丙 丁 戊",
+    body: "暂停 预告 在 礼堂 免票入场 节目单 演出当天",
   };
   const generated = {
     ...draft,
     items: [activity],
-    highlights: ["未提及", " 甲 ", "甲", null, "", "乙", "丙", "丁", "戊"],
+    highlights: [
+      "未提及",
+      " 预告 ",
+      "预告",
+      null,
+      "",
+      "在",
+      "礼堂",
+      "免票入场",
+      "节目单",
+      "演出当天",
+    ],
   };
   const result = verifyProposal(generated, context);
-  assert.deepEqual(result.highlights, ["甲", "乙", "丙", "丁"]);
+  assert.deepEqual(result.highlights, ["预告", "礼堂", "免票入场", "节目单"]);
   assert.equal(result.items[0].youngId, youngId);
   assert.ok(proposal.safeParse(result).success);
   assert.equal(
-    proposal.safeParse({ ...result, highlights: [...result.highlights, "戊"] })
-      .success,
+    proposal.safeParse({
+      ...result,
+      highlights: [...result.highlights, "演出当天"],
+    }).success,
     false,
   );
   assert.throws(
@@ -132,7 +145,11 @@ test("keep the first four distinct literal highlights without losing a verified 
     /unverified event evidence/,
   );
   assert.throws(
-    () => verifyProposal(generated, { ...context, body: "甲 乙 丙 丁 戊" }),
+    () =>
+      verifyProposal(generated, {
+        ...context,
+        body: "预告 在 礼堂 免票入场 节目单 演出当天",
+      }),
     /unverified evidence/,
   );
 });

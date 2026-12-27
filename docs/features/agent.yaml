@@ -25,7 +25,7 @@ requirements:
     then:
     - Analyze bounded current text or registered images. Mark unavailable sources for attention without fabricating facts from the title.
     - Require literal text evidence or a reference to an actual processed image. Require tool results for any linked event or earlier item.
-    - Keep up to four distinct literal body highlights in model order. Discard unusable or extra highlights without relaxing item evidence or event checks.
+    - Keep up to four distinct literal body highlights in model order. Discard single-character fragments, invalid or extra highlights without relaxing item evidence or event checks.
     - Preserve activity, deadline and service impact as distinct items with Shanghai date precision. A recap alone creates no upcoming event.
     - Present the selected article, its proposed content and supporting evidence together. Let reviewers switch queues or open processing settings and run statistics on demand.
     - Permit a reviewer to correct the projection, exclude an item or revoke approval. Reject stale decisions.

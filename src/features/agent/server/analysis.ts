@@ -7,6 +7,7 @@ export const ANALYSIS_VERSION = 1;
 const term = z.string().trim().min(1).max(80);
 const highlightLimit = 4;
 const excerpt = z.string().trim().min(1).max(300);
+const highlight = excerpt.min(2);
 const stamp = z.string().trim().min(10).max(35).nullable();
 export const evidenceImage = z.string().regex(/^[a-f0-9]{64}$/);
 export const itemKind = z.enum(["activity", "service_change", "deadline"]);
@@ -120,7 +121,7 @@ export function verifyProposal(
   const highlights = new Set<string>();
   if (Array.isArray(result.highlights)) {
     for (const candidate of result.highlights) {
-      const text = excerpt.safeParse(candidate);
+      const text = highlight.safeParse(candidate);
       if (text.success && source.body.includes(text.data))
         highlights.add(text.data);
       if (highlights.size === highlightLimit) break;
