@@ -202,6 +202,20 @@ function retryImages() {
 
 <style>
   :global(.publication-body) {
+    :global(mark.publication-highlight) {
+      --marker: #ffe36b;
+      background: linear-gradient(transparent 13%, var(--marker) 13% 92%, transparent 92%);
+      border-radius: 0.14em;
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+      color: inherit;
+      padding-inline: 0;
+    }
+
+    :global(mark.publication-highlight:where([data-theme="dark"] *)) {
+      --marker: #6d5519;
+    }
+
     :global(p.publication-alignment-wrap) {
       line-break: anywhere;
     }

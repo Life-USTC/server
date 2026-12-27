@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
 
@@ -89,7 +89,8 @@ test("reviewed time, location and corrections reach the reader and both search s
     );
     await entry.getByRole("link", { name: item, exact: true }).click();
     await expect(main.getByRole("heading", { name: titles[0] })).toBeVisible();
-    await expect(main.getByText("AI 摘要", { exact: true })).toBeVisible();
+    await expect(main.getByText("招募志愿者", { exact: true })).toBeVisible();
+    await expect(main.getByText("AI 摘要", { exact: true })).toHaveCount(0);
     const excerpts = main.getByText("原文摘录", { exact: true });
     const audience = main.getByText(/适用.*本科生/);
     await expect(audience).toBeHidden();
@@ -234,6 +235,7 @@ test("reviewed time, location and corrections reach the reader and both search s
 
 test("independent announcements keep their own evidence and share one Young session", async ({
   page,
+  request,
 }) => {
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
   if (!connectionString) throw new Error("Missing isolated workflow database");
@@ -242,69 +244,162 @@ test("independent announcements keep their own evidence and share one Young sess
   const youngId = randomUUID();
   const detail = `/catalog/young-events/${youngId}`;
   const title = `星夜观测${youngId.slice(0, 6)}`;
-  const notices = [
-    [randomUUID(), "天文协会", "提供望远镜", "观测现场可借用天文望远镜。"],
-    [randomUUID(), "学生会", "请携带学生证", "参加观测的同学请凭学生证入场。"],
-  ];
+  const venue = "西区天文台观测平台";
+  const sources: string[] = [];
   try {
     await db.query(
-      `INSERT INTO "YoungEvent"("youngId",name,"categoryCode","isActive","startAt","endAt","rawJson")
-       VALUES ($1,$2,'0',true,now()+interval '1 day',now()+interval '26 hours','{}')`,
-      [youngId, title],
+      `INSERT INTO "YoungEvent"("youngId",name,"categoryCode","isActive","startAt","endAt",location,"rawJson")
+       VALUES ($1,$2,'0',true,now()+interval '1 day',now()+interval '26 hours',$3,'{}')`,
+      [youngId, title, venue],
     );
     async function publish(
-      [id, source, summary, evidence]: string[],
+      source: string,
+      summary: string,
+      evidence: string,
       daysAgo: number,
     ) {
-      const published = new Date(Date.now() - daysAgo * 86400000);
-      await db.query(
-        'INSERT INTO "PublicationSource"(id,name,"updatedAt") VALUES ($1,$2,now())',
-        [id, source],
+      const sourceId = randomUUID();
+      sources.push(sourceId);
+      const host = "observatory.example";
+      const canonicalUrl = `https://${host}/notices/${sourceId}`;
+      const noticeTitle = `${source}观测须知`;
+      const publishedAt = new Date(
+        Date.now() - daysAgo * 86400000,
+      ).toISOString();
+      const observedAt = new Date().toISOString();
+      const markdown = `${evidence}\n\n[观测须知](${canonicalUrl})\n`;
+      const sha256 = createHash("sha256").update(markdown).digest("hex");
+      const headers = {
+        "X-Publication-Ingestion-Secret": "local-publication-workflow",
+      };
+      const batch = await request.post("/api/ingestion/publications/batches", {
+        headers,
+        data: {
+          protocolVersion: "1",
+          producerVersion: "playwright",
+          clientRunId: sourceId,
+          batchId: sourceId,
+          observedAt,
+          sources: [{ id: sourceId, name: source, allowedHosts: [host] }],
+          items: [
+            {
+              sourceId,
+              canonicalUrl,
+              title: noticeTitle,
+              publicationType: "notice",
+              revisionHash: sha256,
+              observedAt,
+              publishedAt,
+              bodyText: evidence,
+              objects: [
+                {
+                  kind: "body_markdown",
+                  contentType: "text/markdown",
+                  size: Buffer.byteLength(markdown),
+                  sha256,
+                },
+              ],
+            },
+          ],
+        },
+      });
+      await expect(batch).toBeOK();
+      const {
+        results: [{ publicationId, revisionId }],
+      }: { results: { publicationId: string; revisionId: string }[] } =
+        await batch.json();
+      const plan = await request.post(
+        "/api/ingestion/publications/objects/plan",
+        {
+          headers,
+          data: {
+            batchId: sourceId,
+            objects: [{ kind: "body_markdown", sha256 }],
+          },
+        },
       );
-      await db.query(
-        `INSERT INTO "Publication"(id,"sourceId","canonicalUrl",title,"publicationType","publishedAt","updatedAt")
-         VALUES ($1,$1,$2,$3,'notice',$4,now())`,
-        [id, `https://test.invalid/${id}`, `${source}观测须知`, published],
-      );
-      await db.query(
-        `INSERT INTO "PublicationRevision"(id,"publicationId","revisionHash","observedAt",title,"publicationType","publishedAt","bodyText")
-         SELECT id,id,id,now(),title,'notice',"publishedAt",$2 FROM "Publication" WHERE id=$1`,
-        [id, evidence],
-      );
-      await db.query(
-        'UPDATE "Publication" SET "currentRevisionId"=id WHERE id=$1',
-        [id],
-      );
+      await expect(plan).toBeOK();
+      const {
+        objects: [upload],
+      } = await plan.json();
+      if (upload.status !== "already_present")
+        await expect(
+          await request.put(upload.uploadUrl, {
+            headers: { ...headers, ...upload.requiredHeaders },
+            data: markdown,
+          }),
+        ).toBeOK();
       await db.query(
         `INSERT INTO "CampusBrief"("revisionId",version,intent,summary,tags,highlights,"imageIds")
-         VALUES ($1,1,'announcement',$2,'{}','{}','{}')`,
-        [id, summary],
+         VALUES ($1,1,'announcement',$2,'{}',ARRAY[$3],'{}')`,
+        [revisionId, summary, evidence],
       );
       await db.query(
         `INSERT INTO "CampusItem"("revisionId",position,occurrence,kind,change,title,evidence,"youngId","startsAt","endsAt",locations,audiences,tags)
          SELECT $1,0,'young:'||"youngId",'activity','announcement',name,$2,"youngId","startAt","endAt",'{}','{}','{}'
          FROM "YoungEvent" WHERE "youngId"=$3`,
-        [id, evidence, youngId],
+        [revisionId, evidence, youngId],
       );
+      return {
+        publicationId,
+        revisionId,
+        title: noticeTitle,
+        summary,
+        evidence,
+        source,
+        publishedAt,
+      };
     }
-    const [first, second] = notices;
-    await publish(first, 2);
-    await publish(second, 1);
+    const first = await publish(
+      "天文协会",
+      "提供望远镜",
+      "观测现场可借用天文望远镜。",
+      2,
+    );
+    const second = await publish(
+      "学生会",
+      "请携带学生证",
+      "参加观测的同学请凭学生证入场。",
+      1,
+    );
     const main = page.getByRole("main");
     const eventLink = main.locator(`a[href="${detail}"]`);
-    for (const [id, , summary, evidence] of notices) {
-      await page.goto(`/news/${id}`);
-      await expect(main.getByText(summary, { exact: true })).toBeVisible();
+    const marks = main.locator(".publication-body mark.publication-highlight");
+    const related = main.getByRole("region", { name: "相关通知" });
+    for (const notice of [first, second]) {
+      await page.goto(`/news/${notice.publicationId}`);
+      const lead = main.getByText(notice.summary, { exact: true });
+      await expect(lead).toBeVisible();
+      await expect(main.getByText("AI 摘要", { exact: true })).toHaveCount(0);
+      await expect(main.getByText("已人工审核", { exact: true })).toHaveCount(
+        0,
+      );
+      await expect(eventLink).toContainText(title);
+      await expect(eventLink).toContainText(venue);
+      const card = await eventLink.boundingBox();
+      const intro = await lead.boundingBox();
+      expect(card && intro && card.y + card.height <= intro.y).toBe(true);
       await expect(
         main.getByRole("link", { name: "查看后续通知" }),
       ).toHaveCount(0);
-      await main.getByText("原文摘录", { exact: true }).click();
-      await expect(main.getByRole("blockquote")).toHaveText([evidence]);
+      await expect(main.getByText("原文摘录", { exact: true })).toHaveCount(0);
+      await expect(marks).toHaveText([notice.evidence]);
       await eventLink.click();
       await expect(page).toHaveURL(detail);
+      await expect(related.getByRole("link")).toHaveCount(2);
+      const backlink = related.getByRole("link", { name: notice.title });
+      await expect(backlink).toHaveAttribute(
+        "href",
+        `/news/${notice.publicationId}`,
+      );
+      await expect(backlink).toContainText(notice.source);
+      await expect(backlink.locator("time")).toHaveAttribute(
+        "datetime",
+        notice.publishedAt,
+      );
+      await backlink.click();
+      await expect(page).toHaveURL(`/news/${notice.publicationId}`);
     }
-    for (const [id] of notices)
-      await expect(main.locator(`a[href="/news/${id}"]`)).toBeVisible();
     await page.goto(`/news/campus?${new URLSearchParams({ query: title })}`);
     await expect(main.getByRole("article")).toHaveCount(1);
     await expect(eventLink).toBeVisible();
@@ -312,20 +407,20 @@ test("independent announcements keep their own evidence and share one Young sess
     // A cancellation supersedes the first announcement only while current.
     await db.query(
       `UPDATE "CampusItem" SET change='cancelled' WHERE "revisionId"=$1`,
-      [second[0]],
+      [second.revisionId],
     );
-    await page.goto(`/news/${first[0]}`);
+    await page.goto(`/news/${first.publicationId}`);
     await expect(main.getByText("已取消", { exact: true })).toBeVisible();
-    await expect(main.getByText(first[2], { exact: true })).toHaveCount(0);
-    const resumed = [randomUUID(), "观测台", "恢复观测", "观测照常进行。"];
-    notices.push(resumed);
-    await publish(resumed, 0);
+    await expect(main.getByText(first.summary, { exact: true })).toHaveCount(0);
+    await expect(marks.filter({ hasText: second.evidence })).toHaveCount(0);
+    await publish("观测台", "恢复观测", "观测照常进行。", 0);
     await page.reload();
-    await expect(main.getByText(first[2], { exact: true })).toBeVisible();
+    await expect(main.getByText(first.summary, { exact: true })).toBeVisible();
+    await expect(marks).toHaveText([first.evidence]);
     await expect(main.getByText("已取消", { exact: true })).toHaveCount(0);
   } finally {
     await db.query('DELETE FROM "PublicationSource" WHERE id=ANY($1)', [
-      notices.map(([id]) => id),
+      sources,
     ]);
     await db.query('DELETE FROM "YoungEvent" WHERE "youngId"=$1', [youngId]);
     await db.end();

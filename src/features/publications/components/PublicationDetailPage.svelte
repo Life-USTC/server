@@ -93,14 +93,14 @@ const articleInformation = $derived(
         <span>{copy.updatedAt}: {formatShanghaiDate(revision.updatedAtSource)}</span>
       {/if}
     </div>
-    {#if summary&&!brief}
+    {#if summary && !brief}
       <p class="mt-3 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]" class:line-clamp-2={!publication.wechatMetadata}>{copy.summaryPrefix}{summary}</p>
     {/if}
   {/snippet}
 
     <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       {#if brief}
-        <PublicationBrief {brief} c={copy.campus} articleId={publication.id} from={returnHref} />
+        <PublicationBrief {brief} fallbackSummary={summary} inlineExcerpts={publication.inlineExcerpts} c={copy.campus} articleId={publication.id} from={returnHref} />
       {/if}
       <div class="empty:hidden"><AddSourceTodo label={copy.addTodo} title={revision.title} {body} /></div>
       {#if !publication.cover || publication.wechatMetadata || publication.renderedBodyHtml.trim()}

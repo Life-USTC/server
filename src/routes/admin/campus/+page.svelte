@@ -47,6 +47,19 @@ const excerpts = $derived(
 );
 const stamp = (value: Date) =>
   formatShanghaiTimestamp(value).slice(0, 16).replace("T", " ");
+const eventOptions = $derived([
+  { value: "", label: c.linkNone },
+  ...data.events.map((event) => ({
+    value: event.youngId,
+    label: [
+      event.name,
+      event.startAt ? stamp(event.startAt) : c.unknown,
+      event.location,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  })),
+]);
 function dateLabel(input: string | null) {
   if (!input || input.length === 10) return input ?? c.unknown;
   const value = parseDateInput(input);
@@ -226,6 +239,11 @@ function dateLabel(input: string | null) {
               {#each candidate.items as item, position (item)}
                 {@const event = data.events.find((e) => e.youngId === item.youngId)}
                 {@const prior = data.related.find((r) => r.occurrence === item.related)}
+                {@const canChooseEvent =
+                  data.filter === "review" &&
+                  item.kind === "activity" &&
+                  item.change === "announcement" &&
+                  data.events.length > (event ? 1 : 0)}
                 <section class="grid min-w-0 gap-2 border-t pt-4 text-sm">
                   <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <h3 class="font-medium text-base">{item.title}</h3>
@@ -245,12 +263,21 @@ function dateLabel(input: string | null) {
                   </div>
                   {#if item.action}<p class="leading-relaxed">{item.action}</p>{/if}
                   {#if event}
-                    <a
-                      class="text-primary-text underline"
-                      href={`/catalog/young-events/${event.youngId}`}
-                    >
-                      {event.name} · {event.startAt ? stamp(event.startAt) : c.unknown}
-                    </a>
+                    <div class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                      <a
+                        class="text-primary-text underline"
+                        href={`/catalog/young-events/${event.youngId}`}
+                      >
+                        {event.name} · {event.startAt ? stamp(event.startAt) : c.unknown}
+                      </a>
+                      {#if candidate.automaticLinks?.includes(event.youngId)}
+                        <span class="record-meta">{c.linkAutomatic}</span>
+                      {:else if data.filter === "review"}
+                        <span class="record-meta">{c.linkPending}</span>
+                      {/if}
+                    </div>
+                  {:else if canChooseEvent}
+                    <p class="record-meta">{c.linkPending}</p>
                   {/if}
                   {#if prior}<a
                       class="text-primary-text underline"
@@ -272,6 +299,16 @@ function dateLabel(input: string | null) {
                             maxlength={160}
                           />
                         </label>
+                        {#if canChooseEvent}
+                          <label class="grid min-w-0 gap-1">
+                            {c.linkSelect}<NativeSelect
+                              class="w-full min-w-0"
+                              name={`youngId-${position}`}
+                              value={item.youngId ?? ""}
+                              options={eventOptions}
+                            />
+                          </label>
+                        {/if}
                         <p class="text-muted-foreground">{c.precision}</p>
                         <div class="grid min-w-0 gap-2 md:grid-cols-2">
                           {#each ["start", "end"] as field (field)}

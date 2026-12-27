@@ -300,7 +300,7 @@ function removeFilter(event: MouseEvent, href: string) {
       <ul class="record-list" aria-label={copy.pageTitle}>
         {#each data.publications.data as item (item.id)}
           {@const reviewed = item.reviewed}
-          {@const summary = reviewed?.updated ? "" : (reviewed?.summary ?? item.revision.summary)}
+          {@const summary = reviewed?.updated ? "" : (reviewed?.summary || item.revision.summary)}
           {@const state = reviewed?.state}
           {@const status = reviewed?.updated && !isClosed(state) ? copy.campus.updated : state && copy.campus.state[state]}
           {@const topics = [...new Set([...item.topics, ...(reviewed?.tags ?? [])])]}
@@ -333,7 +333,7 @@ function removeFilter(event: MouseEvent, href: string) {
             </div>
             {#if summary}
               <p class="line-clamp-2 min-w-0 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
-                {#if reviewed}{copy.campus.summary} · {/if}{summary}
+                {summary}
               </p>
             {/if}
           </li>

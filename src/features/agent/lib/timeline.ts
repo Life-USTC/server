@@ -50,6 +50,13 @@ export type CampusEntry = CampusPeriod & {
   imageId: string | null;
   action: string | null;
   youngId: string | null;
+  youngEvent?: {
+    name: string;
+    startAt: Date | null;
+    endAt: Date | null;
+    location: string | null;
+    imageUrl: string | null;
+  } | null;
 };
 export type Brief = {
   revisionId: string;

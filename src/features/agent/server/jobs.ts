@@ -3,6 +3,7 @@ import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { BudgetExceeded, expireUsage, measured } from "./accounting";
 import { ANALYSIS_VERSION } from "./analysis";
 import { analysisProblem } from "./analysis-problem";
+import { automaticItems } from "./automatic-links";
 import { type CampusData, campus } from "./campus";
 
 export const controlKey = `publication-v${ANALYSIS_VERSION}`;
@@ -15,6 +16,7 @@ type Job = {
   attempts: number;
   runId: string;
   dailyLimit: number;
+  live: boolean;
 };
 const fromSource = Prisma.sql`
  FROM "Publication" p JOIN "PublicationRevision" cr ON cr.id=p."currentRevisionId"
@@ -94,12 +96,12 @@ export async function claimJob(db: PrismaClient, now: Date) {
   UPDATE "PublicationAgentJob" j
   SET status='running',attempts=j.attempts+1,"runId"=${runId},"nextAt"=${new Date(+now + 120000)},"updatedAt"=${now}
   FROM candidate c WHERE j."revisionId"=c."revisionId" AND j.version=${ANALYSIS_VERSION}
-  RETURNING j."revisionId",c."publicationId",j.attempts,j."runId",c."dailyLimit"`;
+  RETURNING j."revisionId",c."publicationId",j.attempts,j."runId",c."dailyLimit",j.live`;
   return claim;
 }
 
 export async function settleJob(
-  db: PrismaClient,
+  db: Prisma.TransactionClient,
   claim: Job,
   patch: Prisma.PublicationAgentJobUpdateManyMutationInput,
 ) {
@@ -164,19 +166,55 @@ export async function processJob(
       await finish({ status: "missing", problem: "source" });
       return "missing";
     }
-    const [current] = await db.$queryRaw<
-      { id: string }[]
-    >`SELECT cr.id ${fromSource} WHERE ${visibility} AND cr.id=${claim.revisionId}`;
-    if (!current) {
-      await finish({ status: "stale" });
-      return "stale";
-    }
-    const applied = await finish({
-      status: "review",
-      proposal: result.proposal,
-      problem: null,
+    // Recheck visibility and the lease in the same transaction as the
+    // projection. A late answer cannot resurrect a withdrawn association.
+    return await db.$transaction(async (tx) => {
+      const [current] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT cr.id ${fromSource} WHERE ${visibility} AND cr.id=${claim.revisionId}
+        FOR SHARE OF p,cr`;
+      if (!current) {
+        await settleJob(tx, claim, { status: "stale" });
+        return "stale";
+      }
+      const draft = result.proposal;
+      const items = await automaticItems(tx, article, draft);
+      const complete = items.length > 0 && items.length === draft.items.length;
+      const status = complete ? "approved" : "review";
+      const applied = await settleJob(tx, claim, {
+        status,
+        problem: null,
+        proposal: {
+          ...draft,
+          eventChoices: result.eventChoices,
+          automaticLinks: items.map((item) => item.youngId),
+        },
+      });
+      if (!applied) return "stale";
+      if (items.length) {
+        // For a mixed article expose only the independently verified cards.
+        // Hold the rest of the draft, including its summary, for review.
+        await tx.campusBrief.create({
+          data: {
+            revisionId: claim.revisionId,
+            version: ANALYSIS_VERSION,
+            intent: draft.intent,
+            summary: complete ? draft.summary : "",
+            tags: complete
+              ? draft.tags.filter(
+                  (tag) =>
+                    article.body.includes(tag) || article.title.includes(tag),
+                )
+              : [],
+            highlights: complete ? draft.highlights : [],
+            imageIds: [],
+            items: {
+              create: items.map((item) => ({ ...item, live: claim.live })),
+            },
+          },
+        });
+      }
+      return status;
     });
-    return applied ? "review" : "stale";
   } catch (error) {
     if (error instanceof BudgetExceeded) {
       await finish({

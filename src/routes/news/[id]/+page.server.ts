@@ -1,13 +1,16 @@
 import { error } from "@sveltejs/kit";
+import { itemState, sourceExcerpts } from "@/features/agent/lib/timeline";
 import { readBriefs } from "@/features/agent/server/timeline";
 import { publicationLocations } from "@/features/campus-map/server/publication-locations";
 import { publicationPoster } from "@/features/publications/lib/publication-image-metadata";
+import { highlightPublicationBody } from "@/features/publications/server/publication-body-highlights";
 import { findCampusReport } from "@/features/publications/server/publication-campus-report";
 import { publicationTextHash } from "@/features/publications/server/publication-ingestion-keys";
 import { getPublicationPageCopy } from "@/features/publications/server/publication-page-copy";
 import { getPublicPublicationById } from "@/features/publications/server/publication-public-read-service";
 import { publicationDetailSummary } from "@/features/publications/server/publication-summary";
 import { publicationOrganizerHrefs } from "@/features/young/server/organizer-profile";
+import { youngEventImageUrl } from "@/features/young/server/young-event-image-service";
 import { recordPublicDataDeadline } from "@/lib/cache/public-data-freshness";
 import { prisma } from "@/lib/db/prisma";
 import { updateSocialMetadata } from "@/lib/social-metadata";
@@ -28,12 +31,61 @@ export const load: PageServerLoad = async (event) => {
   const { revision } = publication;
   const candidate = briefs.get(publication.id);
   const brief = candidate?.revisionId === revision.id ? candidate : undefined;
-  if (brief?.items.some((item) => item.youngId))
+  const sessionIds =
+    brief?.items.flatMap((item) => (item.youngId ? [item.youngId] : [])) ?? [];
+  if (brief && sessionIds.length) {
     recordPublicDataDeadline(Date.now());
+    const events = await prisma.youngEvent.findMany({
+      where: { youngId: { in: sessionIds }, sourceMissing: false },
+      select: {
+        youngId: true,
+        name: true,
+        startAt: true,
+        endAt: true,
+        location: true,
+        imageUrl: true,
+      },
+    });
+    for (const item of brief.items) {
+      if (!item.youngId) continue;
+      const event = events.find((event) => event.youngId === item.youngId);
+      if (!event) {
+        item.youngId = null;
+        continue;
+      }
+      item.youngEvent = {
+        ...event,
+        imageUrl: event.imageUrl ? youngEventImageUrl(event.imageUrl) : null,
+      };
+      if (item.change === "announcement")
+        item.state = itemState(
+          {
+            change: item.change,
+            startsAt: event.startAt,
+            endsAt: event.endAt,
+            startDay: false,
+            endDay: false,
+          },
+          new Date(),
+        );
+    }
+  }
   const poster = publicationPoster(
     publication,
     copy.openImage,
     publicationTextHash,
+  );
+  // A correction belongs to its own source. Never mark its text on an older article.
+  const excerpts =
+    brief?.items.every((i) => i.publicationId === publication.id)
+      ? sourceExcerpts(
+          brief.highlights,
+          brief.items.filter((i) => !i.imageId),
+        )
+      : [];
+  const highlighted = highlightPublicationBody(
+    poster.renderedBodyHtml,
+    excerpts,
   );
   const wechatMetadata =
     publication.source.organizationLevel === "wechat" &&
@@ -57,6 +109,9 @@ export const load: PageServerLoad = async (event) => {
         await publicationOrganizerHrefs([publication.source.id])
       ).get(publication.source.id),
       ...poster,
+      renderedBodyHtml: highlighted.html,
+      inlineExcerpts:
+        highlighted.matched > 0 && highlighted.matched === excerpts.length,
       wechatMetadata,
       campusReport:
         wechatMetadata && revision.sourcePageUrl

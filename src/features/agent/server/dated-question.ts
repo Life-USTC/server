@@ -12,6 +12,20 @@ import { parseDateInput } from "@/lib/time/parse-date-input";
 
 const calendarDay =
   /(?<!\d)(?:(?:(\d{4})年)?(\d{1,2})月(\d{1,2})[日号]|(\d{4})-(\d{2})-(\d{2})(?!\d))/gu;
+// A date quoted as event evidence can constrain a match even without a
+// searchable topic. Keep it on the same calendar grammar as dated questions.
+export function quotedSchedule(quote: string) {
+  const text = quote.normalize("NFKC");
+  const [date, another] = text.matchAll(calendarDay);
+  const clock = /(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?!\d)/u.exec(text);
+  return {
+    year: date && (date[1] || date[4]),
+    month: date && (date[2] ?? date[5]).padStart(2, "0"),
+    day: date && (date[3] ?? date[6]).padStart(2, "0"),
+    multiple: Boolean(another),
+    time: clock && `${clock[1].padStart(2, "0")}:${clock[2]}`,
+  };
+}
 const segmenter = new Intl.Segmenter("zh", { granularity: "word" });
 const dayParts = new Map([
   ["凌晨", [0, 6]],

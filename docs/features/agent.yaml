@@ -18,13 +18,16 @@ access:
 requirements:
 - id: agent.source
   category: behavior
-  rule: Keep the immutable source revision, model proposal and reviewed projection distinct. A public projection requires approval and a still-current public revision.
+  rule: Keep the immutable source revision, model proposal and reviewed projection distinct. Publish only from a still-current public revision. Automatically link independently corroborated Young announcements. Require review for ambiguous links and other proposed actions.
   acceptance:
     given: An article contains announcements, a recap or only a poster.
     when: A configured administrator enables processing or requests a retry.
     then:
     - Analyze bounded current text or registered images. Mark unavailable sources for attention without fabricating facts from the title.
     - Require literal text evidence or a reference to an actual processed image. Require tool results for any linked event or earlier item.
+    - For articles and recaps, lead with concrete findings and methods. For announcements and interruptions, lead with relevant details and explicit requirements. Omit inferred status and unsupported claims about participation.
+    - Verify a proposed event against tool results, quoted subject and schedule, competing sessions and current catalog facts. Keep official title, venue and times. Do not copy inferred signup requirements or audiences. Hold uncertain matches, poster-only claims and changes for review.
+    - Reviewers may choose a different session returned by the lookup or remove a link. Retrying or rejecting a mixed proposal withdraws its automatic links.
     - Keep up to four distinct literal body highlights in model order. Discard single-character fragments, invalid or extra highlights without relaxing item evidence or event checks.
     - Preserve activity, deadline and service impact as distinct items with Shanghai date precision. A recap alone creates no upcoming event.
     - Present the selected article, its proposed content and supporting evidence together. Let reviewers switch queues or open processing settings and run statistics on demand.
@@ -51,7 +54,7 @@ requirements:
     - Enforce channel limits, report unavailable evidence and avoid any public cache.
 - id: agent.discovery
   category: behavior
-  rule: Readers and assistant tools resolve an occurrence against its latest visible statement.
+  rule: Readers and assistant tools resolve corrections against the latest visible statement of each occurrence.
   acceptance:
     given: A published activity, deadline or interruption has changed.
     when: Someone opens the original article, searches or browses the campus timeline.

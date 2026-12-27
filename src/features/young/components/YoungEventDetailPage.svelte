@@ -12,6 +12,7 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
+import type { EventPublication } from "@/features/agent/server/items";
 import PlaceLink from "@/features/campus-map/PlaceLink.svelte";
 import type { eventDestinations } from "@/features/campus-map/server/locations";
 import { UNION_TICKETING_LINK } from "@/features/catalog-links/lib/catalog-link-catalog-official-services";
@@ -28,6 +29,7 @@ import type {
 } from "@/features/young/server/young-event-service";
 import type { AppLocale } from "@/i18n/config";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
+import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 import {
   youngCategories,
   youngCategoryLabel,
@@ -59,13 +61,14 @@ type Props = {
     youngEvents: AppPageCopy["youngEvents"];
   };
   event: YoungWebEventDetail;
-  publications: { id: string; title: string }[];
+  publications: EventPublication[];
   locations: ReturnType<typeof eventDestinations>["entries"];
   locale: AppLocale;
   source: YoungSourceFreshness;
 };
 
 let { copy, event, locale, source, locations, publications }: Props = $props();
+const relatedNoticesId = $props.id();
 
 let CommentsPanel = $state<
   | typeof import("@/features/comments/components/CommentsPanel.svelte").default
@@ -227,14 +230,6 @@ const showTicketing = $derived(
         {#if event.hours != null}
           <dt>{youngCopy.hours}</dt><dd>{event.hours}</dd>
         {/if}
-        {#if publications.length}
-          <dt>{youngCopy.relatedPublications}</dt>
-          <dd class="grid gap-1">
-            {#each publications as publication (publication.id)}
-              <a class="w-fit text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={`/news/${encodeURIComponent(publication.id)}`}>{publication.title}</a>
-            {/each}
-          </dd>
-        {/if}
       </dl>
       <YoungSourceNotice {source} labels={youngCopy} />
       <div class="flex flex-wrap items-center gap-2 [&>.subscription-facts]:basis-full">
@@ -269,6 +264,37 @@ const showTicketing = $derived(
         {/if}
       </div>
       <YoungReminderSettings id={event.youngId} copy={youngCopy.workspace} />
+      {#if publications.length}
+        <section class="grid min-w-0 gap-2" aria-labelledby={relatedNoticesId}>
+          <h2 id={relatedNoticesId} class="section-heading">{youngCopy.relatedPublications}</h2>
+          <ul class="min-w-0 divide-y rounded-lg border bg-card">
+            {#each publications as publication (publication.id)}
+              {@const titleId = `${relatedNoticesId}-${publication.id}`}
+              <li>
+                <a
+                  class="group flex min-h-12 min-w-0 items-center gap-3 rounded-md px-3 py-2 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  href={`/news/${encodeURIComponent(publication.id)}`}
+                  aria-labelledby={titleId}
+                >
+                  <span class="grid min-w-0 flex-1 gap-1 wrap-anywhere">
+                    <span id={titleId} class="text-sm font-medium text-primary-text underline-offset-4 group-hover:underline">{publication.title}</span>
+                    <span class="record-meta flex flex-wrap items-baseline gap-x-2">
+                      <span>{publication.source}</span>
+                      {#if publication.publishedAt}
+                        <span class="inline-flex items-baseline gap-x-2">
+                          <span aria-hidden="true">·</span>
+                          <time datetime={publication.publishedAt.toISOString()}>{formatShanghaiDate(publication.publishedAt)}</time>
+                        </span>
+                      {/if}
+                    </span>
+                  </span>
+                  <ChevronRightIcon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </a>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
       <YoungEventTimeline {event} now={now()} copy={youngCopy} />
       <dl class="grid empty:hidden grid-cols-[fit-content(40%)_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm wrap-anywhere [&>dt]:text-muted-foreground">
         {#if event.department && !event.departmentId}

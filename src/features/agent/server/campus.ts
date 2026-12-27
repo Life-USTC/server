@@ -286,5 +286,11 @@ export async function campus(
     related,
     tools: meta.trace,
   });
-  return { ...meta, revisionId, status: "candidate" as const, proposal };
+  return {
+    ...meta,
+    revisionId,
+    status: "candidate" as const,
+    proposal,
+    eventChoices: [...eventsSeen],
+  };
 }

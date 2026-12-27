@@ -10,17 +10,22 @@ import {
   sourceExcerpts,
 } from "@/features/agent/lib/timeline";
 import { publicationListHref } from "../lib/publication-page-navigation";
+import PublicationActivityCard from "./PublicationActivityCard.svelte";
 import type { PublicationPageCopy } from "./publication-component-types";
 
 let {
   brief,
   articleId,
   from,
+  inlineExcerpts = false,
+  fallbackSummary,
   c,
 }: {
   brief: Brief;
   articleId: string;
   from: string;
+  inlineExcerpts?: boolean;
+  fallbackSummary: string;
   c: PublicationPageCopy["campus"];
 } = $props();
 
@@ -31,22 +36,44 @@ const updated = $derived(
 const excerpts = $derived(
   sourceExcerpts(updated ? [] : brief.highlights, brief.items),
 );
+const showExcerpts = $derived(
+  (excerpts.length > 0 || brief.items.length > 0) &&
+    (!inlineExcerpts ||
+      updated ||
+      brief.items.some(
+        (item) =>
+          !item.youngId ||
+          !item.youngEvent ||
+          item.change !== "announcement" ||
+          item.imageId,
+      )),
+);
 </script>
 
-<section class="grid min-w-0 gap-3 border-y py-4 [overflow-wrap:anywhere]" aria-label={updated ? c.updated : c.summary}>
+<div class="grid min-w-0 gap-3 [overflow-wrap:anywhere]">
+  {#each brief.items as item (item.occurrence)}
+    {#if item.youngId && item.youngEvent}
+      <PublicationActivityCard
+        {item}
+        event={item.youngEvent}
+        youngId={item.youngId}
+        {articleId}
+        {from}
+        {c}
+      />
+    {/if}
+  {/each}
   {#if updated}
     <p class="text-sm font-medium">{c.superseded}</p>
-  {:else}
-    <div class="flex items-baseline gap-2">
-      <h2 class="font-medium">{c.summary}</h2>
-      <span class="record-meta">{c.review}</span>
-    </div>
-    <p class="leading-relaxed">{brief.summary}</p>
+  {:else if brief.summary || fallbackSummary}
+    <p class="text-sm leading-relaxed">{brief.summary || fallbackSummary}</p>
   {/if}
   {#each brief.items as item (item.occurrence)}
-    <CampusEntry {item} {c} {articleId} {from} showTitle={brief.items.length > 1} />
+    {#if !item.youngId || !item.youngEvent}
+      <CampusEntry {item} {c} {articleId} {from} showTitle={brief.items.length > 1} />
+    {/if}
   {/each}
-  {#if excerpts.length || brief.items.length}
+  {#if showExcerpts}
     <details class="text-sm">
       <summary class="cursor-pointer text-muted-foreground hover:text-foreground">{c.highlights}</summary>
       <div class="mt-3 grid min-w-0 gap-3 leading-relaxed">
@@ -94,4 +121,4 @@ const excerpts = $derived(
       </div>
     </details>
   {/if}
-</section>
+</div>

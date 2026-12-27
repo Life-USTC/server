@@ -125,12 +125,17 @@ export async function reviewPage(db: PrismaClient, query: URLSearchParams) {
   const [events, related] = await Promise.all([
     db.youngEvent.findMany({
       where: {
+        sourceMissing: false,
         youngId: {
-          in:
-            candidate?.items.flatMap((i) => (i.youngId ? [i.youngId] : [])) ??
-            [],
+          in: [
+            ...(candidate?.items.flatMap((i) =>
+              i.youngId ? [i.youngId] : [],
+            ) ?? []),
+            ...(filter === "review" ? (candidate?.eventChoices ?? []) : []),
+          ],
         },
       },
+      orderBy: [{ startAt: "asc" }, { youngId: "asc" }],
       select: { youngId: true, name: true, startAt: true, location: true },
     }),
     candidate?.items.some((i) => i.related)
@@ -264,7 +269,8 @@ export async function reviewAction(
         });
         const draft = proposal.parse(job.proposal);
         await approve(tx, revisionId, draft, job.live, form, now);
-      } else if (operation === "retract") {
+      } else {
+        // Retry and rejection also withdraw any partial automatic links.
         await tx.campusBrief.deleteMany({ where: { revisionId, version } });
       }
     }
@@ -337,7 +343,18 @@ async function approve(
     }
 
     const unlink = form.has(`unlink-${position}`);
+    const choice = field("youngId");
     if (unlink) it.youngId = null;
+    else if (choice !== null && choice !== it.youngId) {
+      if (
+        it.kind !== "activity" ||
+        it.change !== "announcement" ||
+        typeof choice !== "string" ||
+        (choice && !draft.eventChoices?.includes(choice))
+      )
+        throw new ReviewConflict();
+      it.youngId = choice || null;
+    }
     if (it.change !== "announcement" && !it.related) throw new ReviewConflict();
     if (it.related) {
       const [earlier] = await tx.$queryRaw<
