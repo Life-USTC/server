@@ -1,6 +1,7 @@
 <script lang="ts">
 import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
 import {
+  activityNavigationPath,
   type Directory,
   type DirectoryList,
   directoryHref,
@@ -27,13 +28,14 @@ function href(value: DirectoryList | null) {
     changes.kind = null;
     if (url.searchParams.get("groupBy") === "flat") changes.groupBy = null;
   }
-  if (pathname === "/catalog/young-events") changes.include = null;
+  if (activityNavigationPath(pathname) === "/activities")
+    changes.include = null;
   if (pathname === "/search") {
     changes.type = null;
     changes.scope = null;
   }
   if (pathname === "/catalog/links") changes.isPinned = null;
-  if (pathname === "/news") {
+  if (pathname === "/news" || pathname === "/notices") {
     const q = url.searchParams;
     changes[value ? "search" : "query"] = q.get(value ? "query" : "search");
     changes[value ? "query" : "search"] = null;

@@ -16,8 +16,8 @@ import {
   searchTeachersForGlobal,
 } from "@/features/search/server/global-search-catalog-queries";
 import {
+  searchActivityDirectory,
   searchRooms,
-  searchYoungEvents,
   searchYoungOrganizers,
 } from "@/features/search/server/global-search-directories";
 import { searchLinksForGlobal } from "@/features/search/server/global-search-link-queries";
@@ -167,10 +167,21 @@ async function searchPublicationGroups(
     if (updated) return [labels.updated, state].join(" · ");
     return [state, periodText(item, labels)].join(" · ");
   }
-  const from = publicationListHref({ query, fold: true });
+  const hrefs = {
+    news: publicationListHref({ type: "news", query, fold: true }),
+    notice: publicationListHref({ type: "notice", query, fold: true }),
+  };
+  const matchedTypes = new Set(rows.map((row) => row.publicationType));
+  const publicationRoutes = (["news", "notice"] as const)
+    .filter((type) => matchedTypes.has(type))
+    .map((type) => ({ type, href: hrefs[type] }));
   return [
     {
       type: "publications",
+      publicationRoutes,
+      ...(publicationRoutes.length === 1 && {
+        viewAllHref: publicationRoutes[0].href,
+      }),
       items: rows.map((row) => ({
         id: `publication:${row.id}`,
         title: row.title,
@@ -182,7 +193,11 @@ async function searchPublicationGroups(
         ]
           .filter(Boolean)
           .join(" · "),
-        href: publicationDetailHref(row.id, from),
+        href: publicationDetailHref(
+          row.id,
+          hrefs[row.publicationType],
+          row.publicationType,
+        ),
       })),
     },
   ];
@@ -217,15 +232,10 @@ function directoryHref(
     case "rooms":
       return `/campus/map?${new URLSearchParams({ q: query })}`;
     case "youngEvents":
-    case "youngOrganizers": {
-      const paths = {
-        youngEvents: "young-events",
-        youngOrganizers: "young-organizers",
-      };
-      return `/catalog/${paths[type]}?${new URLSearchParams({ search: query })}`;
-    }
+      return `/activities?${new URLSearchParams({ search: query })}`;
+    case "youngOrganizers":
+      return `/catalog/young-organizers?${new URLSearchParams({ search: query })}`;
     case "publications":
-      return publicationListHref({ query, fold: true });
     case "homeworks":
     case "todos":
       return undefined;
@@ -238,15 +248,7 @@ function orderSearchGroups(
   subject: string,
   publicationsFirst: boolean,
 ): GlobalSearchResultGroup[] {
-  const itemsByType = new Map<
-    GlobalSearchResultGroupType,
-    GlobalSearchResultItem[]
-  >();
-  for (const group of groups) {
-    const items = itemsByType.get(group.type) ?? [];
-    items.push(...group.items);
-    itemsByType.set(group.type, items);
-  }
+  const groupsByType = new Map(groups.map((group) => [group.type, group]));
 
   const order = publicationsFirst
     ? [
@@ -255,10 +257,11 @@ function orderSearchGroups(
       ]
     : GLOBAL_SEARCH_GROUP_ORDER;
   return order.flatMap((type) => {
-    const items = itemsByType.get(type);
-    if (!items?.length) return [];
-    const viewAllHref = directoryHref(type, query, subject);
-    return [{ type, items, ...(viewAllHref && { viewAllHref }) }];
+    const group = groupsByType.get(type);
+    if (!group?.items.length) return [];
+    const viewAllHref =
+      group.viewAllHref ?? directoryHref(type, query, subject);
+    return [{ ...group, ...(viewAllHref && { viewAllHref }) }];
   });
 }
 
@@ -445,9 +448,9 @@ export async function searchGlobally(input: {
     catalogGroupsPromise,
     workspaceGroupsPromise,
     runCloudflareTraceSpan(
-      "search.young-events",
-      { "search.scope": "young-events" },
-      () => searchYoungEvents(query, input.locale, limit),
+      "search.activities",
+      { "search.scope": "activities" },
+      () => searchActivityDirectory(query, input.locale, limit),
     ),
     runCloudflareTraceSpan(
       "search.young-organizers",

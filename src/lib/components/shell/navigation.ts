@@ -23,6 +23,8 @@ import type { Component } from "svelte";
 import { modelIcons } from "#lib/model-icons.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import type { WorkspaceNavigationSummary } from "#lib/shell/shell-bootstrap.js";
+import { activityHref } from "@/features/activities/lib/activity";
+import { activityNavigationPath } from "@/lib/navigation/directory";
 import { activeDetailTab } from "./detail-navigation";
 import {
   currentCatalogDetailItem,
@@ -144,19 +146,19 @@ const GROUPS: ReadonlyArray<{
     id: "activities",
     features: [
       {
-        href: "/catalog/young-events",
+        href: "/activities",
         icon: modelIcons.activity,
         id: "youngEvents",
         label: (nav) => nav.youngEvents,
       },
       {
-        href: "/news?type=news",
+        href: "/news",
         icon: modelIcons.news,
         id: "news",
         label: (nav) => nav.news,
       },
       {
-        href: "/news?type=notice",
+        href: "/notices",
         icon: modelIcons.notification,
         id: "notices",
         label: (nav) => nav.notices,
@@ -421,28 +423,26 @@ export function buildShellNavGroups(
   );
 }
 
-function youngEventSidebarItem(
+function activitySidebarItem(
   pathname: string,
   pageData: Record<string, unknown>,
 ) {
-  const match = pathname.match(/^\/catalog\/young-events\/([^/]+)$/);
-  if (!match || match[1] === "calendar" || match[1] === "organizers")
-    return null;
-  const event = pageData.event;
-  if (!event || typeof event !== "object") return null;
-  const record = event as {
-    name?: unknown;
-    youngId?: unknown;
+  const activity = pageData.activity;
+  if (!activity || typeof activity !== "object") return null;
+  const { activityId, title } = activity as {
+    activityId?: unknown;
+    title?: unknown;
   };
-  if (typeof record.name !== "string" || record.name.trim() === "") return null;
   if (
-    typeof record.youngId === "string" &&
-    encodeURIComponent(record.youngId) !== match[1]
+    typeof activityId !== "string" ||
+    typeof title !== "string" ||
+    !title.trim() ||
+    activityNavigationPath(pathname) !== activityHref(activityId)
   )
     return null;
   return {
-    href: pathname,
-    label: record.name.trim(),
+    href: activityHref(activityId),
+    label: title.trim(),
     icon: modelIcons.activity,
   };
 }
@@ -473,7 +473,7 @@ export function buildYoungNavGroups(
   pathname: string,
   pageData: Record<string, unknown>,
 ): ShellNavGroup[] {
-  const currentEvent = youngEventSidebarItem(pathname, pageData);
+  const currentEvent = activitySidebarItem(pathname, pageData);
   const currentOrganizer = youngOrganizerSidebarItem(pathname, pageData);
   return [
     {
@@ -482,14 +482,14 @@ export function buildYoungNavGroups(
       label: copy.nav.youngEvents,
       links: [
         {
-          href: "/catalog/young-events",
+          href: "/activities",
           id: "youngActivities",
           icon: modelIcons.activity,
           items: currentEvent ? [currentEvent] : undefined,
           label: copy.nav.youngActivities,
         },
         {
-          href: "/catalog/young-events/calendar",
+          href: "/activities/calendar",
           id: "youngCalendar",
           icon: modelIcons.calendar,
           label: copy.nav.youngCalendar,
@@ -552,9 +552,20 @@ type NavigationUrl = Pick<URL, "origin" | "pathname" | "hash"> & {
   searchParams: Pick<URLSearchParams, "get">;
 };
 
+export function shellNavigationPath(current: NavigationUrl) {
+  const pathname = activityNavigationPath(current.pathname);
+  if (pathname === "/news/campus") return "/notices/updates";
+  if (pathname === "/news" || pathname === "/news/sources") {
+    if (current.searchParams.get("type") === "notice")
+      return `/notices${pathname.slice("/news".length)}`;
+  }
+  return pathname;
+}
+
 function queryLinkMatches(target: URL, current: NavigationUrl) {
   if (target.searchParams.size === 0) return false;
-  if (current.pathname !== target.pathname) return false;
+  if (shellNavigationPath(current) !== shellNavigationPath(target))
+    return false;
   for (const [key, value] of target.searchParams) {
     const actual = current.searchParams.get(key);
     if (actual === value) continue;
@@ -574,7 +585,8 @@ function queryLinkMatches(target: URL, current: NavigationUrl) {
 export function isShellLinkActive(link: ShellLink, current: NavigationUrl) {
   if (!link.href.startsWith("/")) return false;
   const target = new URL(link.href, current.origin);
-  const pathname = current.pathname;
+  const targetPath = shellNavigationPath(target);
+  const pathname = shellNavigationPath(current);
 
   if (link.detail)
     return (
@@ -598,21 +610,19 @@ export function isShellLinkActive(link: ShellLink, current: NavigationUrl) {
   if (target.pathname.startsWith("/workspace/")) {
     return pathname === target.pathname;
   }
-  if (target.pathname === "/catalog/young-events") {
+  if (targetPath === "/activities") {
     return (
-      pathname === "/catalog/young-events" ||
-      pathname.startsWith("/catalog/young-events/") ||
+      pathname === "/activities" ||
+      pathname.startsWith("/activities/") ||
       pathname === "/catalog/young-organizers" ||
       pathname.startsWith("/catalog/young-organizers/")
     );
   }
   if (
-    target.pathname === "/catalog/young-events/calendar" ||
-    target.pathname === "/catalog/young-organizers"
+    targetPath === "/activities/calendar" ||
+    targetPath === "/catalog/young-organizers"
   ) {
-    return (
-      pathname === target.pathname || pathname.startsWith(`${target.pathname}/`)
-    );
+    return pathname === targetPath || pathname.startsWith(`${targetPath}/`);
   }
   if (target.pathname === "/account/settings/profile") {
     return (
@@ -628,7 +638,7 @@ export function isShellLinkActive(link: ShellLink, current: NavigationUrl) {
       pathname === target.pathname || pathname.startsWith(`${target.pathname}/`)
     );
   }
-  return pathname === target.pathname;
+  return pathname === targetPath;
 }
 
 /** The closest navigation owner stays highlighted on its local pages. */
@@ -638,7 +648,7 @@ export function isShellLinkAncestor(link: ShellLink, current: NavigationUrl) {
   return (
     !target.search &&
     !isShellLinkActive(link, current) &&
-    current.pathname.startsWith(`${target.pathname}/`)
+    shellNavigationPath(current).startsWith(`${shellNavigationPath(target)}/`)
   );
 }
 
@@ -655,9 +665,7 @@ export function keepCurrentModule(
     !event.altKey &&
     !event.shiftKey &&
     link.pathname === window.location.pathname &&
-    (!link.search ||
-      (link.pathname === "/news" &&
-        queryLinkMatches(new URL(link.href), new URL(window.location.href)))) &&
+    !link.search &&
     !link.hash
   ) {
     event.preventDefault();

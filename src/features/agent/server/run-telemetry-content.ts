@@ -1,6 +1,7 @@
 import type { AgentStep } from "./meter";
 
 const publicTools = new Set([
+  "search_activities",
   "search_events",
   "search_items",
   "submit_analysis",

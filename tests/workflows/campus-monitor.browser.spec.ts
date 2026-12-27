@@ -201,15 +201,13 @@ test("only administrators see published Agent outcomes and their source links", 
     await expect(links).toContainText(/\b2\b/);
     await expect(activities).toContainText(/\b1\b/);
     await expect(notices).toContainText(/\b2\b/);
-    const eventLink = main.locator(
-      `a[href="/catalog/young-events/${youngId}"]`,
-    );
+    const eventLink = main.locator(`a[href="/activities/${youngId}"]`);
     await expect(eventLink).toHaveCount(1);
     await expect(eventLink).toContainText(officialTitle);
     for (const { id, title } of [first, second])
       await expect(main.getByRole("link", { name: title })).toHaveAttribute(
         "href",
-        `/news/${id}`,
+        `/notices/${id}`,
       );
     await expect(main.getByText(activity, { exact: true })).toHaveCount(0);
     await expect(main.getByText(outage, { exact: true })).toHaveCount(0);
@@ -221,7 +219,7 @@ test("only administrators see published Agent outcomes and their source links", 
     await expect(main.getByText(activity, { exact: true })).toBeVisible();
     await expect(
       main.getByRole("link", { name: activitySource.title }),
-    ).toHaveAttribute("href", `/news/${activitySource.id}`);
+    ).toHaveAttribute("href", `/notices/${activitySource.id}`);
     await expect(eventLink).toHaveCount(0);
     await expect(main.getByText(outage, { exact: true })).toHaveCount(0);
     await expect(main.getByText(draftTitle, { exact: true })).toHaveCount(0);
@@ -236,11 +234,11 @@ test("only administrators see published Agent outcomes and their source links", 
     await expect(noticeLinks).toHaveCount(2);
     await expect(noticeLinks.first()).toHaveAttribute(
       "href",
-      `/news/${noticeSource.id}`,
+      `/notices/${noticeSource.id}`,
     );
     await expect(noticeLinks.last()).toHaveAttribute(
       "href",
-      `/news/${noticeSource.id}`,
+      `/notices/${noticeSource.id}`,
     );
     await expect(main.getByText(activity, { exact: true })).toHaveCount(0);
     await expect(

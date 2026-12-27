@@ -1,6 +1,11 @@
 import { error, redirect } from "@sveltejs/kit";
 import { buildSignInPageUrl } from "#lib/auth/auth-routing.js";
-import { type Directory, directoryLists, hasPersonalList } from "./directory";
+import {
+  activityNavigationPath,
+  type Directory,
+  directoryLists,
+  hasPersonalList,
+} from "./directory";
 
 /** Only private selections receive an owner, even on signed-in public pages. */
 export function directoryViewer({
@@ -12,17 +17,18 @@ export function directoryViewer({
 }) {
   const query = url.searchParams;
   if (!hasPersonalList(query)) return undefined;
+  const activities = activityNavigationPath(url.pathname) === "/activities";
   const paths: readonly string[] =
     directoryLists[url.pathname as Directory] ?? [];
   const lists = query.getAll("list");
   const sections = query.getAll("sections.list");
   const legacy =
     (url.pathname === "/catalog/sections" && lists[0] === "joined") ||
-    (url.pathname === "/catalog/young-events" && lists[0] === "tracked") ||
+    (activities && lists[0] === "tracked") ||
     (url.pathname === "/catalog/young-organizers" && lists[0] === "following");
   if (
     (query.has("include") &&
-      (url.pathname !== "/catalog/young-events" ||
+      (!activities ||
         !["saved", "tracked"].includes(lists[0]) ||
         query.getAll("include").length !== 1 ||
         query.get("include") !== "organizers")) ||

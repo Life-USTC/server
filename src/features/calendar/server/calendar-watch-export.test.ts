@@ -59,3 +59,23 @@ test("a deadline marks only the inclusive last campus date and never supplies a 
   const midnight = { ...item, endsAt: new Date("2026-12-31T16:00:00Z") };
   assert.deepEqual(watchesOnDay([midnight], "2027-01-01", copy), []);
 });
+
+test("followed activities open the same detail from the workspace and ICS", () => {
+  const notice = { ...item, kind: "activity", occurrence: "source-id" };
+  const official = { ...notice, youngId: "official-id" };
+  for (const [entry, path] of [
+    [notice, "/activities/notice-source-id"],
+    [official, "/activities/official-id"],
+  ] as const) {
+    assert.equal(watchesOnDay([entry], "2026-12-31", copy)[0].href, path);
+    assert.ok(appendCalendarWatches(base, [entry]).includes(path));
+  }
+  assert.equal(
+    watchesOnDay(
+      [{ ...item, publicationType: "notice" }],
+      "2026-12-31",
+      copy,
+    )[0].href,
+    "/notices/doc",
+  );
+});

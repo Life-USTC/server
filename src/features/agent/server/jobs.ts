@@ -133,7 +133,7 @@ type Article = NonNullable<Awaited<ReturnType<CampusData["article"]>>>;
 async function publish(
   tx: Prisma.TransactionClient,
   claim: Job,
-  article: Article,
+  article: Article & { sourceId: string },
   draft: Proposal,
 ) {
   const { revisionId, live } = claim;
@@ -215,14 +215,19 @@ async function commitProjection(
   // A late answer cannot resurrect a withdrawn article or replace a newer
   // worker's result. Verify both revision and lease inside this transaction.
   return db.$transaction(async (tx) => {
-    const [current] = await tx.$queryRaw<{ id: string }[]>`
-      SELECT cr.id ${fromSource} WHERE ${visibility} AND cr.id=${claim.revisionId}
+    const [current] = await tx.$queryRaw<{ id: string; sourceId: string }[]>`
+      SELECT cr.id,p."sourceId" ${fromSource} WHERE ${visibility} AND cr.id=${claim.revisionId}
       FOR SHARE OF p,cr`;
     if (!current) {
       await settleJob(tx, claim, { status: "stale" });
       return "stale";
     }
-    return publish(tx, claim, article, draft);
+    return publish(
+      tx,
+      claim,
+      { ...article, sourceId: current.sourceId },
+      draft,
+    );
   });
 }
 

@@ -142,23 +142,23 @@ export const analysisTask = [
   "逐篇分析公开原文。summary 是读者直接阅读的导语，用一两句话概括最有信息量的具体事实，力求不超过 100 字。新闻和回顾直接从有用的结论、做法、成果或发现写起，省略出席人数、流程和主办单位罗列。预告突出本场特色与参与条件。通知交代受影响的人、时间、范围和明确要求。摘要中的资格、费用和报名要求必须直接引用原文中的表述，不要推论。不要重复标题、宣传套话或泛泛表态。不要根据当前日期补充活动状态，也不要写原文未提及哪些后续安排。原文明示取消、延期或截止时间的须保留。",
   "关联二课活动的预告，卡片会列出时间地点。其 summary 请直接摘取原文中最有信息量、可独立阅读的完整分句，按原意用标点连接成自然的一两句话，保留原词和限定条件，不换词或添加解释。不要重复卡片信息。",
   "提取用途、多维标签和一至三处逐字连续的原文高亮，优先选择有用的做法、独特信息、关键条件或时间地点。每处只取最关键的短语或短句，力求 8 至 25 字，避免连续整段、宣传语、名单和单字，不够精彩时可以少选。时间使用上海本地 ISO 8601，精确到天时只写 YYYY-MM-DD，依据发布时间理解相对日期，未知填 null。不要用发布日期、届别或历史节点代替有效时间。",
-  "按独立时间、地点和人群拆分事项。activity 为可参加的活动，service_change 为服务影响，deadline 为可行动的机会及申请窗口。原文同时明确报名窗口和实际参加日期时，两段时间分别建立 deadline 和 activity，各自引用对应原文。仅提及或回顾不建立事项。action 仅限原文写明的行动。tags 是本事项的主题词。不要推断未给出的报名资格。",
-  "每个 activity 先查 search_events，优先用标题中的专有名称短词检索。核对主题、主办方、时间、地点和参加者身份。相同主题的不同任务或分场不等同。只为同一场次填工具返回的 youngId，找不到填 null。start 和 end 只用原文的时间精度，不要从检索结果反填时间、受众和报名要求。费用不代表是否需要报名。",
-  "有关联时必须给出 linkEvidence。subject 是文章标题或正文和活动名称共同包含的最有辨识度的连续短语，when 是逐字摘自正文的活动日期短句，优先包含明确的月日和时间，优先选数字日期或英文日期。没有关联填 null。",
+  "按独立时间、地点和场次拆分事项。同一活动在同一时间与地点提供多种参与方式时，只提取一个 activity，保留原文明确的人群与参与条件。原文明示分场、不同地点或不同可参加时间时分别提取。activity 为可参加的活动，service_change 为服务影响，deadline 为可行动的机会及申请窗口。原文同时明确报名窗口和实际参加日期时，两段时间分别建立 deadline 和 activity，各自引用对应原文。仅提及或回顾不建立事项。action 仅限原文写明的行动。tags 是本事项的主题词。不要推断未给出的报名资格。",
+  "每个 activity 先查 search_activities。优先用专有名称，并传入原文明示的日期、时刻。核对主题、主办方、时间、地点和参与身份。相同主题的不同任务或分场不等同。确认匹配二课场次且只是预告时，填实际返回的 youngId，related 为 null。确认匹配通知活动时，youngId 为 null，related 填该活动返回的 occurrence。同一条不同时填写两者。新活动两个字段都填 null。start 和 end 只用原文的时间精度，不从检索结果反填时间、受众和报名要求。",
+  "有关联时必须给出 linkEvidence。subject 是文章标题或正文和活动名称共同包含的最有辨识度的连续短语，when 是逐字摘自正文的活动日期短句，优先包含明确的月日和时间。核实变更时引述原场次的日期，而 start 和 end 填更新后的日期。没有关联填 null。",
   "判断 unique 时，先排除不同日期、不同用途或面向不同参与身份的记录，再比较剩余候选。原文精确到天，且该日只有一个与原文主题、主办方、参与身份相符的场次，可以确定关联，start 仍然只填日期。若同日还有其他符合的场次且无法区分，或证据不足、资料冲突，则不确定。",
-  "新事项 change 为 announcement，related 为 null。变更、取消、恢复先查 search_items，related 仅限同一事项的 occurrence，查不到填 null。不要因地点相同就合并。",
+  "新事项的 change 为 announcement。非活动事项的变更、取消、恢复先查 search_items，related 仅限同一事项的 occurrence。活动变更使用 search_activities 的 occurrence。取消没有另给日期时，start 和 end 填 null。查不到填 null。地点相同不足以合并。",
   "evidence 必须逐字复制支持该事项的一段连续正文，尽量包含该事项的起止时间和影响范围。使用海报时 imageId 填图像对应的编号，evidence 抄录海报关键文字，highlights 仍只取文字正文，无正文时必须为空数组。其余 imageId 为 null。不要包含私人联系方式、会议口令等敏感值。",
 ].join("\n");
 
 function missingLookup(items: Statement[], tools: string[]) {
   if (
-    !tools.includes("search_events") &&
+    !tools.includes("search_activities") &&
     items.some((i) => i.kind === "activity")
   )
-    return "search_events";
+    return "search_activities";
   if (
     !tools.includes("search_items") &&
-    items.some((i) => i.change !== "announcement")
+    items.some((i) => i.kind !== "activity" && i.change !== "announcement")
   )
     return "search_items";
 }
@@ -188,7 +188,11 @@ export function verifyProposal(
     }
   }
   for (const item of result.items) {
-    if (item.change === "announcement" && item.related)
+    if (
+      item.related &&
+      (item.youngId ||
+        (item.kind !== "activity" && item.change === "announcement"))
+    )
       throw Error("unexpected relation");
     itemInterval(item);
     if (
@@ -206,7 +210,7 @@ export function verifyProposal(
       throw Error("unverified relation");
   }
   const required = missingLookup(result.items, source.tools);
-  if (required === "search_events") throw Error("missing lookup");
+  if (required === "search_activities") throw Error("missing lookup");
   if (required === "search_items") throw Error("missing related lookup");
   return { ...result, highlights: [...highlights], imageIds: source.imageIds };
 }

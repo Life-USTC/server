@@ -1,10 +1,18 @@
 import { loadPersonalDirectory } from "@/features/saved-items/server/directory-page";
 import { loadYoungEventsPage } from "@/features/young/server/young-page-load";
+import { getMessages } from "@/i18n/messages.server";
 import { directoryViewer } from "@/lib/navigation/directory-viewer.server";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async (event) => {
   const directoryOwner = directoryViewer(event);
+  const { shell } = getMessages(event.locals.locale);
+  const metadata = event.parent().then(({ socialMetadata }) => ({
+    ...socialMetadata,
+    canonicalUrl: new URL("/activities", socialMetadata.canonicalUrl).href,
+    description: shell.hub.descriptions.youngEvents,
+    title: `${directoryOwner ? shell.destinations.activityFavorites : shell.destinations.youngEvents} - Life@USTC`,
+  }));
   if (directoryOwner)
     return {
       directoryOwner,
@@ -14,6 +22,7 @@ export const load: PageServerLoad = async (event) => {
         event.locals.locale,
         "event",
       ),
+      socialMetadata: await metadata,
     };
   const data = await loadYoungEventsPage({
     locals: event.locals,
@@ -24,5 +33,6 @@ export const load: PageServerLoad = async (event) => {
   return {
     selection: null,
     ...data,
+    socialMetadata: await metadata,
   };
 };

@@ -15,7 +15,6 @@ import { publicationListHref } from "@/features/publications/lib/publication-pag
 import { publicationSourceLastPublishedLabel } from "@/features/publications/lib/publication-source-last-published";
 import type { PublicationSourceOrganizationLevel } from "@/features/publications/lib/publication-source-levels";
 import { matchTableFilter, type TableFilterField } from "@/lib/table-filters";
-import { page } from "$app/state";
 import type {
   PublicationPageCopy,
   PublicationSourceDirectoryPageData,
@@ -66,10 +65,7 @@ function levelLabel(level: PublicationSourceOrganizationLevel) {
   return copy.organizationLevelLabels[level] ?? level;
 }
 
-const publicationType = $derived.by(() => {
-  const type = page.url.searchParams.get("type");
-  return type === "news" || type === "notice" ? type : undefined;
-});
+const publicationType = $derived(data.publicationType);
 
 function levelHref(level: PublicationSourceOrganizationLevel) {
   return publicationListHref({

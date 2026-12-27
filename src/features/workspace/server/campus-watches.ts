@@ -1,5 +1,9 @@
 import { z } from "zod";
 import {
+  activityHref,
+  noticeActivityId,
+} from "@/features/activities/lib/activity";
+import {
   currentItemsSql,
   type PublicItem,
 } from "@/features/agent/server/items";
@@ -9,27 +13,28 @@ import { withUserDbContext } from "@/lib/db/prisma";
 import { ReminderError } from "./reminder-settings";
 
 const occurrenceId = z.string().min(1).max(100);
-const operation = z.strictObject({
+export const activityWatchChange = z.strictObject({
   action: z.enum(["follow", "unfollow", "remind", "mute"]),
-  occurrence: occurrenceId,
   version: z.string().max(256).optional(),
 });
+const operation = activityWatchChange.extend({ occurrence: occurrenceId });
 const watchLimit = 100;
 // UTC storage. A date-only start is Shanghai midnight, an inclusive end
 // is the following midnight. The reminder is at 09:00 on the named day.
 
 // The approved statement is selected before time or state filtering. A
 // cancellation with no dates must still displace the earlier dated notice.
-function watched(userId: string, preview?: string) {
+function watched(userId: string, include: string[] = [], onlyIncluded = false) {
   return Prisma.sql`
     WITH watches AS MATERIALIZED (
       SELECT occurrence, "createdAt" AS since, "remindFrom"
       FROM "UserCampusWatch" WHERE "userId"=${userId}
+      ${onlyIncluded ? Prisma.sql`AND occurrence=ANY(${include}::text[])` : Prisma.empty}
     ), selected AS (
       SELECT occurrence FROM watches
-      ${preview ? Prisma.sql`UNION SELECT ${preview}::text` : Prisma.empty}
+      ${include.length ? Prisma.sql`UNION SELECT unnest(${include}::text[])` : Prisma.empty}
     ), latest AS (${currentItemsSql(Prisma.sql`ci.occurrence IN (SELECT occurrence FROM selected)`)})
-    SELECT l.*,s.occurrence AS key,w.since,w."remindFrom",
+    SELECT l.*,p."publicationType",s.occurrence AS key,w.since,w."remindFrom",
       CASE WHEN l.kind='deadline' THEN
         CASE WHEN l."endDay" THEN l."endsAt"-interval '15 hours' ELSE l."endsAt"-interval '1 hour' END
       WHEN l."startDay" THEN l."startsAt"+interval '9 hours' ELSE l."startsAt"-interval '1 hour' END AS due,
@@ -37,9 +42,11 @@ function watched(userId: string, preview?: string) {
         WHEN l."startDay" THEN least(l."endsAt",l."startsAt"+interval '1 day')
         ELSE l."startsAt" END AS cutoff
     FROM selected s LEFT JOIN watches w USING (occurrence) LEFT JOIN latest l USING (occurrence)
+    LEFT JOIN "Publication" p ON p.id=l."publicationId"
   `;
 }
 type Watched = PublicItem & {
+  publicationType: "news" | "notice" | null;
   key: string;
   since: Date | null;
   remindFrom: Date | null;
@@ -55,6 +62,61 @@ function closed(row: PublicItem) {
   return row.change === "cancelled" || row.change === "resolved";
 }
 
+function reminderAvailable(row: Watched, now: Date) {
+  return (
+    row.due &&
+    row.cutoff &&
+    row.due < row.cutoff &&
+    row.due > now &&
+    !closed(row)
+  );
+}
+
+function isNoticeActivity(row: Watched | undefined): row is Watched {
+  return !!row?.revisionId && row.kind === "activity" && !row.youngId;
+}
+
+function watchDetails(row: Watched, now: Date) {
+  return {
+    following: !!row.since,
+    reminder: !!row.remindFrom,
+    closed: closed(row),
+    version: version(row),
+    reminderAt: reminderAvailable(row, now) ? row.due : null,
+  };
+}
+
+function readWatch(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  occurrence: string,
+) {
+  return tx.$queryRaw<Watched[]>(
+    Prisma.sql`SELECT * FROM (${watched(userId, [occurrence], true)}) i`,
+  );
+}
+
+export function activityWatchStates(
+  userId: string,
+  occurrences: string[],
+  now = new Date(),
+) {
+  return withUserDbContext(userId, async (tx) => {
+    const rows = await tx.$queryRaw<Watched[]>(
+      watched(userId, occurrences, true),
+    );
+    return rows.filter(isNoticeActivity).map((row) => ({
+      occurrence: row.key,
+      watch: watchDetails(row, now),
+    }));
+  });
+}
+
+export async function activityWatchState(userId: string, occurrence: string) {
+  const [row] = await activityWatchStates(userId, [occurrence]);
+  return row?.watch ?? null;
+}
+
 export function watchList(
   userId: string,
   requested: string | null,
@@ -63,7 +125,7 @@ export function watchList(
   const preview = occurrenceId.safeParse(requested).data;
   return withUserDbContext(userId, async (tx) => {
     const results = await tx.$queryRaw<Watched[]>`
-      SELECT * FROM (${watched(userId, preview)}) w
+      SELECT * FROM (${watched(userId, preview ? [preview] : [])}) w
       WHERE since IS NOT NULL OR "revisionId" IS NOT NULL
       ORDER BY (key=${preview ?? ""}) DESC, since DESC,key`;
     return {
@@ -81,6 +143,7 @@ export function watchList(
               title: row.title,
               source: row.source,
               publicationId: row.publicationId,
+              publicationType: row.publicationType,
               version: version(row),
               startsAt: row.startsAt,
               endsAt: row.endsAt,
@@ -89,28 +152,31 @@ export function watchList(
               locations: row.locations,
               change: row.change,
               kind: row.kind,
+              youngId: row.youngId,
               closed: closed(row),
-              reminderAt:
-                !closed(row) &&
-                row.due &&
-                row.cutoff &&
-                row.due < row.cutoff &&
-                row.due > now
-                  ? row.due
-                  : null,
+              reminderAt: reminderAvailable(row, now) ? row.due : null,
             },
       })),
     };
   });
 }
 
-export async function updateWatch(userId: string, input: unknown) {
+export async function updateWatch(
+  userId: string,
+  input: unknown,
+  scope?: "notice-activity",
+) {
   const data = operation.safeParse(input);
   if (!data.success) throw new ReminderError(400, "Invalid watch");
   const { action, occurrence, version: expected } = data.data;
   return withUserDbContext(userId, async (tx) => {
     await lockYoungSubscriptionUser(tx, userId);
     const where = { userId, occurrence };
+    const scoped = scope
+      ? (await readWatch(tx, userId, occurrence))[0]
+      : undefined;
+    if (scope && !isNoticeActivity(scoped))
+      throw new ReminderError(404, "Activity not found");
     if (action === "unfollow") {
       await tx.userCampusWatch.deleteMany({ where });
       return;
@@ -122,25 +188,20 @@ export async function updateWatch(userId: string, input: unknown) {
       });
       return;
     }
-    const [row] = await tx.$queryRaw<Watched[]>`
-      SELECT * FROM (${watched(userId, occurrence)}) i WHERE key=${occurrence}`;
+    const row = scoped ?? (await readWatch(tx, userId, occurrence))[0];
     if (!row?.revisionId || version(row) !== expected || closed(row))
       throw new ReminderError(409, "Statement changed");
     if (action === "follow") {
       if (row.since) return;
+      if (row.kind === "activity" && row.youngId)
+        throw new ReminderError(409, "Use the official activity subscription");
       if ((await tx.userCampusWatch.count({ where: { userId } })) >= watchLimit)
         throw new ReminderError(400, "Watch limit");
       await tx.userCampusWatch.create({ data: where });
       return;
     }
     const now = new Date();
-    if (
-      !row.since ||
-      !row.due ||
-      !row.cutoff ||
-      row.due >= row.cutoff ||
-      row.due <= now
-    )
+    if (!row.since || !reminderAvailable(row, now))
       throw new ReminderError(409, "Reminder unavailable");
     if (!row.remindFrom)
       await tx.userCampusWatch.updateMany({ where, data: { remindFrom: now } });
@@ -153,7 +214,7 @@ export function watchedCalendar(userId: string) {
   return withUserDbContext(
     userId,
     (tx) => tx.$queryRaw<
-      Pick<
+      (Pick<
         PublicItem,
         | "occurrence"
         | "title"
@@ -164,10 +225,12 @@ export function watchedCalendar(userId: string) {
         | "startDay"
         | "endDay"
         | "locations"
+        | "youngId"
         | "approvedAt"
-      >[]
+      > &
+        Pick<Watched, "publicationType">)[]
     >`
-    SELECT occurrence,title,kind,"publicationId","startsAt","endsAt","startDay","endDay",locations,"approvedAt"
+    SELECT occurrence,title,kind,"publicationId","publicationType","startsAt","endsAt","startDay","endDay",locations,"youngId","approvedAt"
     FROM (${watched(userId)}) i WHERE change NOT IN ('cancelled','resolved') AND
       (CASE WHEN kind='deadline' THEN "endsAt" ELSE "startsAt" END) IS NOT NULL
       AND NOT EXISTS (SELECT FROM "UserYoungEventSubscription" saved JOIN "YoungEvent" e USING ("youngId")
@@ -187,10 +250,14 @@ export function visibleWatchNotices(userId: string, now: Date) {
       SELECT c.*, 'watch_reminder',due,cutoff,jsonb_build_array('remind',occurrence,due)
       FROM current c WHERE change NOT IN ('cancelled','resolved') AND due>"remindFrom"
         AND due<=${now} AND "approvedAt"<=due AND cutoff>${now}
+        AND NOT EXISTS (
+          SELECT FROM "UserYoungEventSubscription" s
+          WHERE s."userId"=${userId} AND s."youngId"=c."youngId"
+        )
     ), named AS (
       SELECT *,encode(sha256(convert_to(identity::text,'UTF8')),'hex') AS digest FROM due WHERE expires>${now}
     )
-    SELECT n.digest AS key,n.notification,n.title,n.source,n.change,n."publicationId",n.locations,n.kind,
+    SELECT n.digest AS key,n.notification,n.title,n.source,n.change,n."publicationId",n."publicationType",n.locations,n.kind,n.occurrence,n."youngId",
       CASE WHEN n.change IN ('cancelled','resolved') THEN NULL
         WHEN n.kind='deadline' AND n."endDay" THEN to_char(n."endsAt"+interval '8 hours'-interval '1 second','YYYY-MM-DD')
         WHEN n.kind='deadline' THEN to_char(n."endsAt"+interval '8 hours','YYYY-MM-DD HH24:MI')
@@ -209,7 +276,10 @@ export function watchFeedSql(userId: string, now: Date, unread: boolean) {
         WHEN n.change='cancelled' THEN '已取消' WHEN n.change='resolved' THEN '已恢复' ELSE '已变更' END,n.target,nullif(array_to_string(n.locations,'、'),'')),
       concat_ws(' · ',n.source,CASE WHEN n.notification='watch_reminder' THEN CASE WHEN n.kind='deadline' THEN 'Due' ELSE 'Starts' END
         WHEN n.change='cancelled' THEN 'Cancelled' WHEN n.change='resolved' THEN 'Restored' ELSE 'Updated' END,n.target,nullif(array_to_string(n.locations,', '),'')),
-      '/news/'||n."publicationId",NULL,NULL,n."publicationId",NULL,NULL,NULL,NULL,NULL,
+      CASE WHEN n.kind='activity' AND (n."youngId" IS NOT NULL OR n.occurrence NOT LIKE 'young:%') THEN
+        ${activityHref("")}||coalesce(n."youngId",${noticeActivityId("")}||n.occurrence)
+        WHEN n."publicationType"='notice' THEN '/notices/'||n."publicationId"
+        ELSE '/news/'||n."publicationId" END,NULL,NULL,n."publicationId",NULL,NULL,NULL,NULL,NULL,
       n."createdAt",n."readAt",n."expiresAt",NULL
     FROM (${visibleWatchNotices(userId, now)}) n
     ${unread ? Prisma.sql`WHERE n."readAt" IS NULL` : Prisma.empty}

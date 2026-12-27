@@ -1,6 +1,6 @@
 <script lang="ts">
 import { page } from "$app/state";
-import { isShellLinkActive } from "./navigation";
+import { isShellLinkActive, shellNavigationPath } from "./navigation";
 import { revealNavigationLink } from "./reveal-navigation-link";
 import type { ShellLink } from "./types";
 
@@ -13,7 +13,7 @@ let {
 function active(link: ShellLink) {
   if (currentId) return currentId === link.id;
   if (link.detail) return isShellLinkActive(link, page.url);
-  const path = page.url.pathname;
+  const path = shellNavigationPath(page.url);
   const target = link.href.split("?")[0];
   return (
     !links.some((other) => {

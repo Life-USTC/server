@@ -144,15 +144,23 @@ export async function timeline(
         : view === "archive"
           ? Prisma.sql`(${open}) IS NOT TRUE`
           : Prisma.sql`true`;
-  const rows = await db.$queryRaw<PublicItem[]>`
- SELECT * FROM (${currentItemsSql()}) AS i
- WHERE ${scope} ${kind === "all" ? Prisma.empty : Prisma.sql`AND kind=${kind}`}
+  const rows = await db.$queryRaw<(PublicItem & { visibleYoung: boolean })[]>`
+ SELECT i.*, EXISTS (
+   SELECT 1 FROM "YoungEvent" e WHERE e."youngId"=i."youngId" AND NOT e."sourceMissing"
+ ) AS "visibleYoung"
+ FROM (${currentItemsSql()}) AS i
+ WHERE (kind<>'activity' OR change<>'announcement') AND ${scope}
+ ${kind === "all" ? Prisma.empty : Prisma.sql`AND kind=${kind}`}
  ${query ? Prisma.sql`AND ${itemSearch(query, view !== "upcoming")}` : Prisma.empty}
  ORDER BY ${view === "upcoming" ? Prisma.sql`CASE WHEN "startsAt"<=${now} OR "startsAt" IS NULL THEN COALESCE("endsAt","startsAt") ELSE "startsAt" END ASC NULLS LAST,` : Prisma.empty}
  COALESCE("publishedAt","announcedAt") DESC,occurrence
  LIMIT ${limit + 1} OFFSET ${(page - 1) * limit}`;
   return {
-    items: rows.slice(0, limit).map((row) => present(row, now)),
+    items: rows
+      .slice(0, limit)
+      .map((row) =>
+        present(row.visibleYoung ? row : { ...row, youngId: null }, now),
+      ),
     next: rows.length > limit,
   };
 }

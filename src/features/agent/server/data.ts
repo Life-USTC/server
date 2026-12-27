@@ -4,7 +4,7 @@ import {
 } from "@/features/publications/server/publication-public-read-service";
 import { prisma } from "@/lib/db/prisma";
 import type { CampusData } from "./campus";
-import { searchEvents } from "./event-search";
+import { searchActivities } from "./event-search";
 import { readPosters } from "./posters";
 import { relatedItems } from "./reviewed-search";
 import { readBriefs } from "./timeline";
@@ -19,6 +19,7 @@ export const campusData: CampusData = {
     const r = row.revision;
     return {
       title: r.title,
+      publicationType: row.publicationType,
       imageIds: r.images.map((i) => i.id),
       body:
         r.bodyText?.trim() ||
@@ -32,12 +33,13 @@ export const campusData: CampusData = {
     const rows = await searchPublicationHeadlines(query, 7, {
       includeSummary: true,
     });
-    return rows.map(({ id, title, publishedAt, summary }) => ({
+    return rows.map(({ id, title, publicationType, publishedAt, summary }) => ({
       id,
       title,
+      publicationType,
       publishedAt,
       summary: summary ?? undefined,
     }));
   },
-  events: (args) => searchEvents(prisma, args),
+  activities: (args) => searchActivities(prisma, args),
 };

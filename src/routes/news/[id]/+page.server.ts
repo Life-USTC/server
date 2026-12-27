@@ -1,8 +1,12 @@
-import { error } from "@sveltejs/kit";
+import { error, redirect } from "@sveltejs/kit";
 import { itemState, sourceExcerpts } from "@/features/agent/lib/timeline";
 import { readBriefs } from "@/features/agent/server/timeline";
 import { publicationLocations } from "@/features/campus-map/server/publication-locations";
 import { publicationPoster } from "@/features/publications/lib/publication-image-metadata";
+import {
+  publicationDetailHref,
+  publicationScene,
+} from "@/features/publications/lib/publication-page-navigation";
 import { highlightPublicationBody } from "@/features/publications/server/publication-body-highlights";
 import { findCampusReport } from "@/features/publications/server/publication-campus-report";
 import { publicationTextHash } from "@/features/publications/server/publication-ingestion-keys";
@@ -23,10 +27,24 @@ export const load: PageServerLoad = async (event) => {
     getPublicPublicationById(event.params.id),
     readBriefs(prisma, [event.params.id]),
   ]);
-  const copy = getPublicationPageCopy(event.locals.locale);
   if (!publication) {
+    const copy = getPublicationPageCopy(event.locals.locale);
     throw error(404, copy.notFoundDescription);
   }
+  if (publicationScene(event.url.pathname) !== publication.publicationType) {
+    redirect(
+      307,
+      publicationDetailHref(
+        publication.id,
+        event.url.searchParams.get("from"),
+        publication.publicationType,
+      ),
+    );
+  }
+  const copy = getPublicationPageCopy(
+    event.locals.locale,
+    publication.publicationType,
+  );
 
   const { revision } = publication;
   const candidate = briefs.get(publication.id);

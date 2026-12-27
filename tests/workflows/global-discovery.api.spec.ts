@@ -44,7 +44,7 @@ test("both search scopes use the activity directory's terms, priority and per-gr
     expect(groups).toEqual([
       {
         type: "youngEvents",
-        viewAllHref: `/catalog/young-events?search=${encodeURIComponent(query)}`,
+        viewAllHref: `/activities?search=${encodeURIComponent(query)}`,
         items: [
           {
             id: "youngEvent:dev-scenario-young-event",
@@ -52,7 +52,7 @@ test("both search scopes use the activity directory's terms, priority and per-gr
             description: expect.stringMatching(
               /2026-05-10 14:00–16:00.*东区图书馆/,
             ),
-            href: "/catalog/young-events/dev-scenario-young-event",
+            href: "/activities/dev-scenario-young-event",
           },
         ],
       },

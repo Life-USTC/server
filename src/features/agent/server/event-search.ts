@@ -1,17 +1,49 @@
+import { activityHref } from "@/features/activities/lib/activity";
+import { standaloneActivitiesSql } from "@/features/activities/server/activity";
 import { publicSearchTerms } from "@/features/search/lib/public-search";
 import { Prisma } from "@/generated/prisma/client";
 import { parseDateInput } from "@/lib/time/parse-date-input";
 import {
   formatShanghaiTimestamp,
   nextShanghaiMidnightMs,
+  startOfShanghaiDay,
 } from "@/lib/time/shanghai-format";
-import { agentSearchEmbeddingVersion } from "./search-index";
-import { agentNeighbors } from "./search-vectors";
+import { type ItemState, itemState } from "../lib/timeline";
+import {
+  activitySearchEmbeddingVersion,
+  agentSearchEmbeddingVersion,
+} from "./search-index";
+import { agentNeighborhoods, type Neighbor } from "./search-vectors";
 import { campusNames, searchWords } from "./search-words";
 
-type EventSearchInput = { date?: string; time?: string; keyword?: string };
+type ActivitySearchInput = {
+  date?: string;
+  time?: string;
+  keyword?: string;
+  limit?: number;
+  excludeRevisionId?: string;
+};
+export type ActivitySearchResult = {
+  activityId: string;
+  youngId: string | null;
+  occurrence: string | null;
+  href: string;
+  name: string;
+  startAt: string | null;
+  endAt: string | null;
+  startDay: boolean;
+  endDay: boolean;
+  applyEndAt: string | null;
+  location: string | null;
+  organizer: string | null;
+  category: string | null;
+  isActive: boolean;
+  state?: ItemState;
+};
 type EventRow = {
-  youngId: string;
+  activityId: string;
+  youngId: string | null;
+  occurrence: string | null;
   name: string;
   startAt: Date | null;
   endAt: Date | null;
@@ -19,25 +51,62 @@ type EventRow = {
   organizer: string | null;
   applyEndAt: Date | null;
   active: boolean;
+  category: string | null;
+  change: string | null;
+  startDay: boolean;
+  endDay: boolean;
   exactTime: boolean;
   lexical: number;
 };
 
 const resultWindow = 7;
-const lexicalWindow = 24;
+const lexicalWindow = 25;
 const minVectorScore = 0.6;
 const minUndatedVectorScore = 0.64;
 
-const eventFields = Prisma.sql`
-  e."youngId",e.name,e."startAt",e."endAt",e.location,e."applyEndAt",
-  coalesce(o.name,e.organizer,e.department) AS organizer,e."isActive" AS active`;
-const eventSource = Prisma.sql`
-  FROM "YoungEvent" e
-  LEFT JOIN "YoungEventOrganizationMember" m ON m."eventId"=e.id AND m.role='organizing_unit'
-  LEFT JOIN "YoungOrganization" o ON o."sourceId"=m."organizationSourceId"`;
-const title = Prisma.sql`lower(normalize(e.name,NFKC))`;
-const organizer = Prisma.sql`lower(normalize(coalesce(o.name,e.organizer,e.department,''),NFKC))`;
-const location = Prisma.sql`lower(normalize(coalesce(e.location,''),NFKC))`;
+function activityRows(
+  now: Date,
+  excludeRevisionId?: string,
+  officialIds?: string[],
+  occurrences?: string[],
+) {
+  const official =
+    officialIds?.length === 0
+      ? Prisma.sql`false`
+      : officialIds
+        ? Prisma.sql`e."youngId"=ANY(${officialIds}::text[]) AND
+        e."searchEmbeddingVersion"=${agentSearchEmbeddingVersion}`
+        : Prisma.sql`true`;
+  const standalone = standaloneActivitiesSql(Prisma.sql`
+    ${occurrences ? Prisma.sql`ci.occurrence=ANY(${occurrences}::text[])` : Prisma.sql`true`} AND
+    ${excludeRevisionId ? Prisma.sql`ci."revisionId"<>${excludeRevisionId}` : Prisma.sql`true`}`);
+  const checkpoint = occurrences
+    ? Prisma.sql`i."searchEmbeddingVersion"=${activitySearchEmbeddingVersion}`
+    : Prisma.sql`true`;
+  return Prisma.sql`
+    SELECT e."youngId" AS "activityId",e."youngId",NULL::text AS occurrence,
+      e.name,e."startAt",e."endAt",e.location,e."applyEndAt",e.category,
+      coalesce(o.name,e.organizer,e.department) AS organizer,e."isActive" AS active,
+      NULL::text AS change,false AS "startDay",false AS "endDay",NULL::text AS details
+    FROM "YoungEvent" e
+    LEFT JOIN "YoungEventOrganizationMember" m ON m."eventId"=e.id AND m.role='organizing_unit'
+    LEFT JOIN "YoungOrganization" o ON o."sourceId"=m."organizationSourceId"
+    WHERE NOT e."sourceMissing" AND ${official}
+    UNION ALL
+    SELECT i."activityId",NULL::text AS "youngId",i.occurrence,
+      i.title,i."startsAt",i."endsAt",array_to_string(i.locations,' · '),
+      NULL::timestamp,NULL::text,NULL::text,
+      i.change NOT IN ('cancelled','resolved') AND coalesce(
+        i."endsAt" > ${now}, i."startsAt" >= ${startOfShanghaiDay(now)}, false
+      ),
+      i.change,i."startDay",i."endDay",concat_ws(' ',array_to_string(i.tags,' '),array_to_string(i.audiences,' '),i.action)
+    FROM (${standalone}) i
+    WHERE ${checkpoint}`;
+}
+const title = Prisma.sql`lower(normalize(a.name,NFKC))`;
+const organizer = Prisma.sql`lower(normalize(coalesce(a.organizer,''),NFKC))`;
+const location = Prisma.sql`lower(normalize(coalesce(a.location,''),NFKC))`;
+const details = Prisma.sql`lower(normalize(coalesce(a.details,''),NFKC))`;
 
 function contains(field: Prisma.Sql, word: string) {
   return Prisma.sql`strpos(${field},${word})>0`;
@@ -75,14 +144,14 @@ function lexicalScore(phrase: string, words: string[]) {
     WHEN ${title}=${phrase} THEN 4
     WHEN ${contains(title, phrase)} THEN 3
     WHEN ${allWords(groups, [title])} THEN 2
-    WHEN ${allWords(groups, [title, location, organizer])} THEN 1
+    WHEN ${allWords(groups, [title, location, organizer, details])} THEN 1
     ELSE 0 END`;
 }
 
 function eventScope(date?: string, time?: string) {
   if (!date)
     return {
-      eligible: Prisma.sql`NOT e."sourceMissing"`,
+      eligible: Prisma.sql`true`,
       exactTime: Prisma.sql`false`,
     };
   const day = parseDateInput(`${date}T00:00`);
@@ -90,12 +159,11 @@ function eventScope(date?: string, time?: string) {
   if (!day || (time && !minute)) throw new RangeError("Invalid event date");
   const nextDay = new Date(nextShanghaiMidnightMs(day));
   return {
-    eligible: Prisma.sql`NOT e."sourceMissing"
-      AND e."startAt">=${day.toISOString()}::timestamp
-      AND e."startAt"<${nextDay.toISOString()}::timestamp`,
+    eligible: Prisma.sql`a."startAt">=${day.toISOString()}::timestamp
+      AND a."startAt"<${nextDay.toISOString()}::timestamp`,
     exactTime: minute
-      ? Prisma.sql`coalesce(e."startAt">=${minute.toISOString()}::timestamp
-          AND e."startAt"<${minute.toISOString()}::timestamp+interval '1 minute',false)`
+      ? Prisma.sql`coalesce(NOT a."startDay" AND a."startAt">=${minute.toISOString()}::timestamp
+          AND a."startAt"<${minute.toISOString()}::timestamp+interval '1 minute',false)`
       : Prisma.sql`false`,
   };
 }
@@ -112,13 +180,29 @@ function combinedScore(row: EventRow, similarity?: number) {
   return row.lexical + semantic;
 }
 
-export async function searchEvents(
+function positiveScores(neighbors: Neighbor[]) {
+  return new Map(
+    neighbors
+      .filter(({ score }) => score > 0.5)
+      .map(({ id, score }) => [id, score]),
+  );
+}
+
+export async function searchActivities(
   db: Prisma.TransactionClient,
-  { date, time, keyword }: EventSearchInput,
-) {
+  {
+    date,
+    time,
+    keyword,
+    limit = resultWindow,
+    excludeRevisionId,
+  }: ActivitySearchInput,
+): Promise<ActivitySearchResult[]> {
   const phrase = keyword?.normalize("NFKC").trim().toLowerCase() ?? "";
   if (!date && !phrase) return [];
   const { eligible: scope, exactTime } = eventScope(date, time);
+  const count = Math.min(25, Math.max(1, Math.floor(limit)));
+  const now = new Date();
   const campuses = campusNames(phrase);
   const eligible = campuses.length
     ? Prisma.sql`${scope} AND ${allWords([campuses], [title, location])}`
@@ -133,33 +217,31 @@ export async function searchEvents(
     const scores = new Map<string, number>();
     const threshold = date ? minVectorScore : minUndatedVectorScore;
     if (!phrase) return { rows: [], scores };
-    const nearest = await agentNeighbors("event", phrase);
-    const proposed = new Map(
-      nearest
-        .filter(({ score }) => Number.isFinite(score) && score > 0.5)
-        .map(({ id, score }) => [id, score]),
-    );
-    if (!proposed.size) return { rows: [], scores };
+    const neighbors = await agentNeighborhoods(["event", "activity"], phrase);
+    const official = positiveScores(neighbors.get("event") ?? []);
+    const extracted = positiveScores(neighbors.get("activity") ?? []);
+    if (!official.size && !extracted.size) return { rows: [], scores };
+    const similarity = (row: EventRow) =>
+      row.youngId
+        ? official.get(row.youngId)
+        : row.occurrence
+          ? extracted.get(row.occurrence)
+          : undefined;
 
-    // A stale index row may still be queryable during the next backfill.
-    // Hydrate and verify its checkpoint before using its cosine score.
     const current = await db.$queryRaw<
       (EventRow & { eligible: boolean })[]
     >(Prisma.sql`
-        SELECT ${eventFields},${exactTime} AS "exactTime",${lexical} AS lexical,(${eligible}) AS eligible
-        ${eventSource}
-        WHERE e."youngId"=ANY(${[...proposed.keys()]}::text[]) AND NOT e."sourceMissing"
-          AND e."searchEmbeddingVersion"=${agentSearchEmbeddingVersion}`);
+      SELECT a.*,${exactTime} AS "exactTime",${lexical} AS lexical,(${eligible}) AS eligible
+      FROM (${activityRows(now, excludeRevisionId, [...official.keys()], [...extracted.keys()])}) a`);
     // A date can exclude the strongest match. Do not turn the tail of the
     // neighborhood into a high-confidence result just because it survived.
     const floor =
-      0.9 *
-      Math.max(0, ...current.map((row) => proposed.get(row.youngId) ?? 0));
+      0.9 * Math.max(0, ...current.map((row) => similarity(row) ?? 0));
     const rows = current.filter((row) => {
       if (!row.eligible) return false;
-      const score = proposed.get(row.youngId);
+      const score = similarity(row);
       if (score === undefined) return false;
-      scores.set(row.youngId, score);
+      scores.set(row.activityId, score);
       if (row.lexical > 0) return true;
       if (score < floor) return false;
       if (score >= threshold) return true;
@@ -171,13 +253,13 @@ export async function searchEvents(
   };
   const keywords = db.$queryRaw<EventRow[]>(Prisma.sql`
       SELECT * FROM (
-        SELECT ${eventFields},${exactTime} AS "exactTime",${lexical} AS lexical
-        ${eventSource}
+        SELECT a.*,${exactTime} AS "exactTime",${lexical} AS lexical
+        FROM (${activityRows(now, excludeRevisionId)}) a
         WHERE ${eligible}
       ) candidates
       WHERE ${phrase ? Prisma.sql`lexical>0` : Prisma.sql`true`}
-      ORDER BY "exactTime" DESC,lexical DESC,${chronology},"youngId"
-      LIMIT ${phrase ? lexicalWindow : resultWindow}`);
+      ORDER BY "exactTime" DESC,lexical DESC,${chronology},"activityId"
+      LIMIT ${phrase ? lexicalWindow : count}`);
   // A bounded day lookup is cheap. An exact title on that day already
   // identifies every literal showing, including competing sessions.
   const literalDay = date ? await keywords : undefined;
@@ -193,13 +275,13 @@ export async function searchEvents(
   const { scores } = semantic;
   const candidates = [
     ...new Map(
-      [...semantic.rows, ...literal].map((row) => [row.youngId, row]),
+      [...semantic.rows, ...literal].map((row) => [row.activityId, row]),
     ).values(),
   ];
   candidates.sort((a, b) => {
     const relevance =
-      combinedScore(b, scores.get(b.youngId)) -
-      combinedScore(a, scores.get(a.youngId));
+      combinedScore(b, scores.get(b.activityId)) -
+      combinedScore(a, scores.get(a.activityId));
     const chronological = date
       ? +(a.startAt ?? 0) - +(b.startAt ?? 0)
       : Number(b.active) - Number(a.active) ||
@@ -208,16 +290,35 @@ export async function searchEvents(
       Number(b.exactTime) - Number(a.exactTime) ||
       relevance ||
       chronological ||
-      a.youngId.localeCompare(b.youngId)
+      a.activityId.localeCompare(b.activityId)
     );
   });
-  return candidates.slice(0, resultWindow).map((row) => ({
+  return candidates.slice(0, count).map((row) => ({
+    activityId: row.activityId,
     youngId: row.youngId,
+    occurrence: row.occurrence,
+    href: activityHref(row.activityId),
     name: row.name,
     startAt: timestamp(row.startAt),
     endAt: timestamp(row.endAt),
+    startDay: row.startDay,
+    endDay: row.endDay,
     applyEndAt: timestamp(row.applyEndAt),
     location: row.location?.slice(0, 160) ?? null,
     organizer: row.organizer?.slice(0, 160) ?? null,
+    category: row.category,
+    isActive: row.active,
+    state: row.change
+      ? itemState(
+          {
+            startsAt: row.startAt,
+            endsAt: row.endAt,
+            startDay: row.startDay,
+            endDay: row.endDay,
+            change: row.change,
+          },
+          now,
+        )
+      : undefined,
   }));
 }

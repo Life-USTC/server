@@ -235,7 +235,7 @@ test("the model cannot mark its own links as automatically published", () => {
   const source = {
     body: article.body,
     imageIds,
-    tools: ["search_events"],
+    tools: ["search_activities"],
     events: new Set([session.youngId]),
     related: new Map<string, string>(),
   };

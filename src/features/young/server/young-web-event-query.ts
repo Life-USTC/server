@@ -173,13 +173,13 @@ export async function readYoungStatusPage(
   status: YoungStatusFilter,
   skip: number,
   take: number,
+  now = Date.now(),
 ) {
   const { text, copy } = status;
   const matcher = youngStatusMatcher(text, copy);
   const groups = preferred
     ? [preferred, { AND: [where, { NOT: preferred }] }]
     : [where];
-  const now = Date.now();
   const candidates: Prisma.YoungEventWhereInput = status.text
     ? statusCandidates(db, status, matcher, now)
     : {};

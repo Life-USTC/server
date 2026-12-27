@@ -294,6 +294,7 @@ test("notice search resets filters without leaving notices", async ({
   page,
 }) => {
   await page.goto("/news?type=notice");
+  await expect(page).toHaveURL("/notices");
   const main = page.getByRole("main");
   const search = main.getByRole("searchbox", { name: "Search", exact: true });
   await search.fill("2027 保研");
@@ -309,7 +310,7 @@ test("notice search resets filters without leaving notices", async ({
   await fold.click();
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
-  await expect(page).toHaveURL(/\/news\?type=notice$/);
+  await expect(page).toHaveURL("/notices");
   await expect(search).toHaveValue("2027 保研");
   await more.click();
   await expect(fold).toBeChecked();
@@ -319,11 +320,13 @@ test("notice search resets filters without leaving notices", async ({
   ).toBeVisible();
   expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({
     query: "2027 保研",
-    type: "notice",
     fold: "1",
   });
+  await expect(
+    main.getByRole("link", { name: "Search news", exact: true }),
+  ).toHaveAttribute("href", "/news?query=2027+%E4%BF%9D%E7%A0%94&fold=1");
   await main.getByRole("button", { name: "Reset" }).click();
-  await expect(page).toHaveURL(/\/news\?type=notice$/);
+  await expect(page).toHaveURL("/notices");
   await expect(search).toHaveValue("");
   await expect(
     main.getByRole("heading", { name: "Notices", exact: true }),

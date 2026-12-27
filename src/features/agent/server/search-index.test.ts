@@ -15,6 +15,16 @@ const event = {
   organizer: "图书馆",
   location: " 西区礼堂 ",
 };
+const activity = {
+  occurrence: "z".repeat(64),
+  revisionId: "revision-activity",
+  position: 1,
+  title: " 交流活动 ",
+  tags: ["交流"],
+  locations: ["西区"],
+  audiences: ["师生"],
+  action: null,
+};
 const item = {
   revisionId: "revision-id",
   position: 2,
@@ -31,8 +41,10 @@ function ledger() {
     async $queryRaw(query: Prisma.Sql) {
       queries.push(query);
       const sql = query.sql.trimStart();
-      if (sql.startsWith("SELECT"))
-        return sql.includes('FROM "YoungEvent"') ? [event] : [item];
+      if (sql.startsWith("SELECT")) {
+        if (sql.includes('FROM "YoungEvent"')) return [event];
+        return sql.startsWith("SELECT occurrence,") ? [activity] : [item];
+      }
       return [{ indexed: 1 }];
     },
   } as unknown as PrismaClient;
@@ -82,12 +94,17 @@ test("index eligible events and current public statements with conditional check
   const result = await runWithCloudflareRuntimeEnv(env, () =>
     indexAgentSearch(db),
   );
-  assert.deepEqual(result, { events: 1, items: 1 });
+  assert.deepEqual(result, { events: 1, items: 1, activities: 1 });
   assert.deepEqual(
     inputs.sort(),
-    [eventVectorText(event), itemVectorText(item)].sort(),
+    [
+      eventVectorText(event),
+      itemVectorText(item),
+      itemVectorText(activity),
+    ].sort(),
   );
   assert.deepEqual(upserts.map(([doc]) => [doc.namespace, doc.id]).sort(), [
+    ["activity", activity.occurrence],
     ["event", "event-id"],
     ["item", "revision-id:2"],
   ]);
@@ -96,7 +113,9 @@ test("index eligible events and current public statements with conditional check
   );
   assert.match(queries[0].sql, /WHERE NOT "sourceMissing"/u);
   assert.match(queries[1].sql, /p\."deletedAt" IS NULL/u);
-  for (const query of queries.slice(2)) {
+  assert.match(queries[1].sql, /i.kind <> 'activity'/u);
+  assert.match(queries[2].sql, /i.kind='activity' AND i."youngId" IS NULL/u);
+  for (const query of queries.slice(3)) {
     assert.match(query.sql, /IS NOT DISTINCT FROM ROW/u);
     assert.match(query.sql, /THEN .*::smallint ELSE NULL END/u);
   }
@@ -111,6 +130,6 @@ test("skip database work without Vectorize and preserve pending rows on upsert f
     runWithCloudflareRuntimeEnv(env, () => indexAgentSearch(db)),
     /Missing agent vector mutation ID/u,
   );
-  assert.equal(queries.length, 2);
+  assert.equal(queries.length, 3);
   assert.ok(queries.every((query) => !query.sql.includes("UPDATE")));
 });

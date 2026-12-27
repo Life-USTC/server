@@ -21,9 +21,11 @@ import {
   publicationFilterValues,
 } from "@/features/publications/lib/publication-filter-view";
 import {
+  noticeFollowHref,
   noticeHistoryHref,
   publicationDetailHref,
   publicationListHref,
+  publicationScenePath,
 } from "@/features/publications/lib/publication-page-navigation";
 import {
   publicationQuery,
@@ -38,7 +40,6 @@ import {
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
 import { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
 import { goto } from "$app/navigation";
-import PublicationTypeBadge from "./PublicationTypeBadge.svelte";
 import type {
   PublicationListPageData,
   PublicationPageCopy,
@@ -59,6 +60,16 @@ onMount(() => {
   ready = true;
 });
 const appliedFilters = $derived(data.filters);
+const isNotice = $derived(appliedFilters.type === "notice");
+const scenePath = $derived(publicationScenePath(appliedFilters.type));
+const otherSceneHref = $derived(
+  appliedFilters.query &&
+    publicationListHref({
+      ...appliedFilters,
+      type: isNotice ? "news" : "notice",
+      keyword: undefined,
+    }),
+);
 const interpretation = $derived(
   publicationQuery(appliedFilters.query ?? "", appliedFilters.type),
 );
@@ -66,9 +77,6 @@ const searchLabels = $derived(
   interpretation
     ? [
         interpretation.period && copy.searchPeriods[interpretation.period],
-        !appliedFilters.type &&
-          interpretation.type &&
-          copy[interpretation.type],
         ...interpretation.topics.filter(
           (topic) => !interpretation?.text.includes(topic),
         ),
@@ -78,16 +86,12 @@ const searchLabels = $derived(
     : [],
 );
 const suggestedKeyword = $derived(
-  appliedFilters.keyword ??
-    noticeKeyword.safeParse(
-      subscriptionSubject(appliedFilters.query ?? "", interpretation),
-    ).data,
-);
-const subscriptionHref = $derived(
-  "/workspace/notice-keywords" +
-    (suggestedKeyword
-      ? `?keyword=${encodeURIComponent(suggestedKeyword)}`
-      : ""),
+  isNotice
+    ? (appliedFilters.keyword ??
+        noticeKeyword.safeParse(
+          subscriptionSubject(appliedFilters.query ?? "", interpretation),
+        ).data)
+    : undefined,
 );
 const aliases = $derived(
   publicSearchAliases(
@@ -215,8 +219,9 @@ function removeFilter(event: MouseEvent, href: string) {
 <CollectionPage footer={endless.hasMore ? pagination : undefined} title={copy.pageTitle} actionsClass="w-auto max-w-full">
   {#snippet before()}<DirectoryTabs />{/snippet}
   {#snippet actions()}
+    {#if isNotice}
     <Button
-      href={subscriptionHref}
+      href={noticeFollowHref(suggestedKeyword)}
       title={suggestedKeyword ? (isNoticeTopic(suggestedKeyword) ? copy.topicScope : copy.phraseScope) : undefined}
       class="max-w-full text-balance whitespace-normal [overflow-wrap:anywhere] max-md:px-[min(1.25rem,20px)]"
       variant="outline"
@@ -224,11 +229,11 @@ function removeFilter(event: MouseEvent, href: string) {
     >
       <BellPlus aria-hidden="true" />{copy.follow}
     </Button>
+    {/if}
   {/snippet}
   {#snippet toolbar()}
     <div class="grid min-w-0 gap-3">
-      <form id="publication-filters" class="min-w-0" method="get" action="/news" onsubmit={apply}>
-        {#if draft.values.type}<input type="hidden" name="type" value={draft.values.type} />{/if}
+      <form id="publication-filters" class="min-w-0" method="get" action={scenePath} onsubmit={apply}>
         {#if draft.values.keyword}<input type="hidden" name="keyword" value={draft.values.keyword} />{/if}
         {#each publicationFilterIds(draft.values.source) as source (source)}<input type="hidden" name="source" value={source} />{/each}
         {#each publicationFilterLevels(draft.values.organizationLevel) as level (level)}<input type="hidden" name="organizationLevel" value={level} />{/each}
@@ -281,6 +286,11 @@ function removeFilter(event: MouseEvent, href: string) {
             <span>{copy.searchInterpretation} {searchLabels.join(" · ")}</span>
           {/if}
           {#if aliases.length}<span>{copy.alsoSearch} {aliases.join(" · ")}</span>{/if}
+          {#if otherSceneHref && copy.otherSceneSearch}
+            <a class="text-primary-text underline-offset-4 hover:underline" href={otherSceneHref} data-sveltekit-preload-data={false}>
+              {copy.otherSceneSearch}
+            </a>
+          {/if}
           {#if suggestedKeyword}
             {@const historyHref = noticeHistoryHref(suggestedKeyword)}
             {#if historyHref !== publicationListHref(appliedFilters)}
@@ -307,13 +317,12 @@ function removeFilter(event: MouseEvent, href: string) {
           <li class="record-row relative gap-1.5 py-4">
             <div class="absolute top-2 end-0"><SaveButton compact type="publication" id={item.id} name={item.revision.title} /></div>
             <h2 class="record-title min-w-0 pe-11 text-pretty text-base leading-6">
-              {#if status}
+              {#if isNotice && status}
                 <span class={["me-1 text-sm", state === "cancelled" ? "text-destructive-text" : isPast(state) ? "text-muted-foreground" : "text-primary-text"]}>{status}</span>
               {/if}
-              <a class="hover:underline" href={publicationDetailHref(item.id, returnHref)}>{item.revision.title}</a>
+              <a class="hover:underline" href={publicationDetailHref(item.id, returnHref, item.publicationType)}>{item.revision.title}</a>
             </h2>
             <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 record-meta md:gap-x-3">
-              {#if !data.filters.type}<PublicationTypeBadge type={item.publicationType} {copy} />{/if}
               <a class="min-w-0 hover:underline [overflow-wrap:anywhere]" title={copy.organizationLevelLabels[item.source.organizationLevel]} href={item.organizerHref ?? publicationListHref({ type: data.filters.type, source: [item.source.id] })}>{item.source.name}</a>
               {#if item.revision.publishedAt}<span>{formatShanghaiDate(item.revision.publishedAt)}</span>{/if}
               {#if item.revision.updatedAtSource && (!item.revision.publishedAt || formatShanghaiDate(item.revision.updatedAtSource) !== formatShanghaiDate(item.revision.publishedAt))}
@@ -324,7 +333,7 @@ function removeFilter(event: MouseEvent, href: string) {
                   <summary class="cursor-pointer hover:text-foreground">{copy.topics}</summary>
                   <div class="mt-1 flex flex-wrap gap-x-3 text-sm text-primary-text [overflow-wrap:anywhere]">
                     {#each topics as keyword (keyword)}
-                      <a class="py-0.5 hover:underline underline-offset-4" href={publicationListHref(item.topics.includes(keyword)?{...data.filters,keyword}:{query:keyword,fold:true})}>#{keyword}</a>
+                      <a class="py-0.5 hover:underline underline-offset-4" href={publicationListHref(item.topics.includes(keyword) ? {...data.filters, keyword} : {type: item.publicationType, query: keyword, fold:true})}>#{keyword}</a>
                     {/each}
                   </div>
                 </details>

@@ -17,7 +17,7 @@ const data: CampusData = {
     revisionId: "rev",
     publishedAt: null,
   }),
-  events: async () => [],
+  activities: async () => [],
   news: async () => [{ id: "p1", title: "报名" }],
 };
 const personal = {
@@ -116,7 +116,13 @@ test("a follow-up rechecks the last article, refreshes changes and sends only fo
     ],
   };
   const q = ask([{ ...result, answer: "已暂停", sources: ["p2"] }], {
-    history: [{ ...first, question: "oldest" }, first, first, first, first],
+    history: [
+      { ...first, question: "oldest" },
+      first,
+      first,
+      first,
+      { ...first, sources: [{ href: "/notices/p1", label: "报名" }] },
+    ],
     data: { ...data, briefs: async () => new Map([["p1", brief]]) },
   });
   assert.deepEqual((await q.value).sources, [

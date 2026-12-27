@@ -35,11 +35,12 @@ requirements:
   rule: News and notices have separate navigation entries on desktop and mobile.
   acceptance:
     given: Both publication types have public and saved items.
-    when: A reader opens /news?type=news or /news?type=notice and searches, resets filters or changes lists.
+    when: A reader opens /news or /notices and searches, resets filters or changes lists.
     then:
     - Match the heading, active destination, results and pagination to the selected type.
-    - Keep the type when opening the source directory and returning to the list.
-    - Direct /news links without a type still show the combined list.
+    - Keep the publication type in source counts, links and return navigation.
+    - Keep legacy type query links and detail URLs functional through redirects.
+    - Show keyword subscriptions in the notice scene and let readers carry a search to the other scene.
 - id: publications.organizer-links
   category: presentation
   rule: Web list and detail source names link to a school organizer with a detail page when a reviewed link or an unambiguous exact directory match exists. A reviewed exclusion suppresses matching. Unresolved sources retain the source filter.

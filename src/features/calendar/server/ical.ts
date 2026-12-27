@@ -1,4 +1,5 @@
 import { formatDate, ICalCalendar } from "ical-generator";
+import { activityHref } from "@/features/activities/lib/activity";
 import type { PublicCalendarSection } from "@/features/calendar/server/calendar-export-data";
 import {
   appendSectionEvents,
@@ -159,7 +160,7 @@ export async function createUserCalendar({
         : {}),
       summary: event.name,
       location: event.location ?? undefined,
-      url: `${ICAL_SITE_URL}/catalog/young-events/${encodeURIComponent(event.youngId)}`,
+      url: ICAL_SITE_URL + activityHref(event.youngId),
       description: event.sourceMissing
         ? "来源暂缺，请核实校方信息 / Source unavailable; verify official details."
         : "收藏活动不会代为报名 / Saving an activity does not register you for it.",

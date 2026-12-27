@@ -1,6 +1,11 @@
 import * as z from "zod";
 import { getOptionalTrimmedEnv } from "@/app-env";
-import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
+import { activityHref } from "@/features/activities/lib/activity";
+import { publicationDetailHref } from "@/features/publications/lib/publication-page-navigation";
+import {
+  formatShanghaiDate,
+  formatShanghaiTimestamp,
+} from "@/lib/time/shanghai-format";
 import type { Brief } from "../lib/timeline";
 import { periodText } from "../lib/timeline";
 import {
@@ -9,6 +14,7 @@ import {
   missingAnalysisLookup,
   verifyProposal,
 } from "./analysis";
+import type { ActivitySearchResult } from "./event-search";
 import { type AgentMeter, createMeter } from "./meter";
 import type { Poster } from "./posters";
 import { runAgent, type Tool, tool } from "./runtime";
@@ -21,10 +27,12 @@ const answer = z.strictObject({
   answer: z.string().trim().min(1).max(2000),
   sources: z.array(z.string()).max(8),
 });
+type PublicationType = "news" | "notice";
 type SearchItem = {
   occurrence: string;
   kind: string;
   publicationId: string;
+  publicationType?: PublicationType;
   title?: string;
   state?: string;
   change?: string;
@@ -37,22 +45,20 @@ type SearchItem = {
 type SearchArticle = {
   id: string;
   title: string;
+  publicationType?: PublicationType;
   publishedAt?: Date | null;
   summary?: string | null;
 };
-type SearchEvent = {
-  youngId: string;
-  name: string;
-  startAt?: string | null;
-  endAt?: string | null;
-  location?: string | null;
-  applyEndAt?: string | null;
-  organizer?: string | null;
-};
+type SearchActivity = Pick<
+  ActivitySearchResult,
+  "activityId" | "youngId" | "name"
+> &
+  Partial<Omit<ActivitySearchResult, "activityId" | "youngId" | "name">>;
 export type CampusData = {
   briefs?: (ids: string[]) => Promise<Map<string, Brief>>;
   article: (id: string) => Promise<{
     revisionId: string;
+    publicationType?: PublicationType;
     imageIds?: string[];
     title: string;
     body: string;
@@ -61,11 +67,12 @@ export type CampusData = {
   posters?: (ids: string[], signal: AbortSignal) => Promise<Poster[]>;
   related?: (query: string) => Promise<SearchItem[]>;
   news: (q: string) => Promise<SearchArticle[]>;
-  events: (args: {
+  activities: (args: {
     keyword?: string;
     date?: string;
     time?: string;
-  }) => Promise<SearchEvent[]>;
+    excludeRevisionId?: string;
+  }) => Promise<SearchActivity[]>;
 };
 // Date.toJSON() sends UTC. Before 08:00 the calendar day in that string
 // differs from the published day used by the reader and relative dates.
@@ -116,6 +123,8 @@ export function campusTools(
   }
   const known = new Map<string, string>();
   const eventsSeen = new Set<string>();
+  const activitiesSeen = new Set<string>();
+  const articlesSeen = new Set<string>();
   const related = new Map<string, string>();
   const tools = new Map<string, Tool>();
   // Show the same correction or withdrawal as the reader. Keep the original
@@ -160,16 +169,18 @@ export function campusTools(
         for (const item of items.slice(0, latest.length)) {
           const { publicationId, title, occurrence, state } = item;
           recordItem(publicationId, occurrence, state);
-          known.set(publicationId, `/news/${publicationId}`);
+          articlesSeen.add(publicationId);
+          if (!known.has(publicationId))
+            known.set(publicationId, publicationDetailHref(publicationId));
           if (!titles.has(publicationId)) titles.set(publicationId, title);
         }
       },
     };
   }
   tools.set(
-    "search_events",
+    "search_activities",
     tool(
-      "查询第二课堂。优先使用活动专名，并传入已知的上海开始日期和时刻。more 为真且缺少足够证据时，用更具体的关键词或日期缩小范围。",
+      "查询公开活动，包括二课场次和通知中的活动。优先使用活动专名，并传入已知的上海开始日期和时刻。more 为真且缺少足够证据时，用更具体的关键词或日期缩小范围。",
       z.strictObject({
         keyword: z.string().trim().min(1).max(60).nullish(),
         date: z.iso.date().describe("YYYY-MM-DD").nullish(),
@@ -177,22 +188,34 @@ export function campusTools(
       }),
       async (args) => {
         if (!args.date && !args.keyword) throw Error("empty query");
-        const events = await data.events({
+        const activities = await data.activities({
           ...(args.keyword && { keyword: args.keyword }),
           ...(args.date && { date: args.date }),
           ...(args.time && { time: args.time }),
         });
-        return searchPage(events, (e) => ({
+        return searchPage(activities, (e) => ({
           row: {
-            ...e,
+            activityId: e.activityId,
+            youngId: e.youngId,
+            occurrence: e.occurrence,
             name: e.name.slice(0, 180),
+            startAt: e.startAt?.slice(0, e.startDay ? 10 : undefined),
+            endAt:
+              e.endAt && e.endDay
+                ? formatShanghaiDate(new Date(+new Date(e.endAt) - 1))
+                : e.endAt,
+            applyEndAt: e.applyEndAt,
+            state: e.state,
             location: e.location?.slice(0, 160) ?? e.location,
             organizer: e.organizer?.slice(0, 160) ?? e.organizer,
           },
           record() {
-            titles.set(e.youngId, e.name);
-            known.set(e.youngId, `/catalog/young-events/${e.youngId}`);
-            eventsSeen.add(e.youngId);
+            titles.set(e.activityId, e.name);
+            known.set(e.activityId, activityHref(e.activityId));
+            activitiesSeen.add(e.activityId);
+            if (e.youngId) eventsSeen.add(e.youngId);
+            if (!e.youngId && e.occurrence)
+              related.set(e.occurrence, "activity");
           },
         }));
       },
@@ -202,7 +225,7 @@ export function campusTools(
     tools.set(
       "search_items",
       tool(
-        "查找已发布的活动、服务变化和申请事项，返回原通知与最新状态。more 为真且缺少足够证据时，在查询中加上有区分度的主题词或明确日期。",
+        "查找已发布的服务变化和申请事项，返回原通知与最新状态。more 为真且缺少足够证据时，在查询中加上有区分度的主题词或明确日期。",
         z.strictObject({ query: z.string().trim().min(1).max(80) }),
         async ({ query }) => {
           const rows = (await data.related?.(query)) ?? [];
@@ -216,7 +239,11 @@ export function campusTools(
               related.set(r.occurrence, r.kind);
               recordItem(r.publicationId, r.occurrence, r.state);
               titles.set(r.publicationId, r.title ?? r.kind);
-              known.set(r.publicationId, `/news/${r.publicationId}`);
+              articlesSeen.add(r.publicationId);
+              known.set(
+                r.publicationId,
+                publicationDetailHref(r.publicationId, null, r.publicationType),
+              );
             },
           }));
         },
@@ -246,7 +273,11 @@ export function campusTools(
               },
               record() {
                 titles.set(r.id, r.title);
-                known.set(r.id, `/news/${r.id}`);
+                articlesSeen.add(r.id);
+                known.set(
+                  r.id,
+                  publicationDetailHref(r.id, null, r.publicationType),
+                );
                 latest.record?.();
               },
             };
@@ -260,11 +291,11 @@ export function campusTools(
         "阅读本轮查询或历史来源给出的公开文章 id。追问时优先核实上一轮引用的文章。",
         z.strictObject({ id: z.string().min(1).max(64) }),
         async ({ id }) => {
-          if (known.get(id) !== `/news/${id}` && !previous.has(id))
+          if (!articlesSeen.has(id) && !previous.has(id))
             throw Error("unknown article");
           const row = await data.article(id);
           if (row) {
-            known.set(id, `/news/${id}`);
+            known.set(id, publicationDetailHref(id, null, row.publicationType));
             titles.set(id, row.title);
           } else {
             known.delete(id);
@@ -288,7 +319,15 @@ export function campusTools(
       ),
     );
   }
-  return { tools, known, titles, eventsSeen, related, followable };
+  return {
+    tools,
+    known,
+    titles,
+    eventsSeen,
+    activitiesSeen,
+    related,
+    followable,
+  };
 }
 
 export async function campus(
@@ -299,14 +338,21 @@ export async function campus(
   transport?: typeof fetch,
   meter: AgentMeter = createMeter(),
 ) {
-  const { tools, known, eventsSeen, related } = campusTools(
-    data,
+  let revisionId: string | undefined;
+  const { tools, known, eventsSeen, activitiesSeen, related } = campusTools(
+    {
+      ...data,
+      activities: (args) =>
+        data.activities({
+          ...args,
+          ...(revisionId && { excludeRevisionId: revisionId }),
+        }),
+    },
     "question" in input,
   );
   let posters: Poster[] = [];
   let source = "";
   let body = "";
-  let revisionId: string | undefined;
   if ("publicationId" in input) {
     const article = await data.article(input.publicationId);
     if (!article) return null;
@@ -349,14 +395,14 @@ export async function campus(
         analysisTask
       : "最终只输出符合下列 schema 的 JSON，不加代码围栏。\n" +
         JSON.stringify(z.toJSONSchema(answer)) +
-        "\n先查询工具。仅根据查询结果作答，不要提供链接。latest 是当前已发布事项，优先于原文。引用变更后的 publicationId。sources 填实际引用的 id、publicationId 或 youngId。无依据时返回空数组。",
+        "\n先查询工具。仅根据查询结果作答，不要提供链接。latest 是当前已发布事项，优先于原文。引用变更后的 publicationId。sources 填实际引用的 id、publicationId 或 activityId。无依据时返回空数组。",
   ].join("\n");
   const { value, ...meta } = await runAgent({
     output: revisionId
       ? {
           name: "submit_analysis",
           description:
-            "单独提交完整文章分析。有 activity 必须先查询 search_events，即使没有二课关联。更新既有事项必须先查询 search_items。其他情况直接提交。",
+            "单独提交完整文章分析。有 activity 必须先查询 search_activities。更新既有非活动事项必须先查询 search_items。其他情况直接提交。",
           parameters: analysis,
           missingLookup: missingAnalysisLookup,
         }
@@ -394,6 +440,6 @@ export async function campus(
     revisionId,
     status: "candidate" as const,
     proposal,
-    eventChoices: [...eventsSeen],
+    eventChoices: [...activitiesSeen],
   };
 }

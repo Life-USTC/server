@@ -1,10 +1,11 @@
 import { redirect } from "@sveltejs/kit";
 import { readBriefs } from "@/features/agent/server/timeline";
+import { publicationScene } from "@/features/publications/lib/publication-page-navigation";
 import { collapsePublicationListSearchParams } from "@/features/publications/lib/publication-read-request-schemas";
 import { getPublicationPageCopy } from "@/features/publications/server/publication-page-copy";
 import {
-  hasPublicPublications,
   listPublicationPreviews,
+  publicPublicationWhere,
 } from "@/features/publications/server/publication-public-read-service";
 import { listPublicationSourceOptions } from "@/features/publications/server/publication-source-directory-service";
 import { publicationOrganizerHrefs } from "@/features/young/server/organizer-profile";
@@ -14,7 +15,6 @@ import { prisma } from "@/lib/db/prisma";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 
 const FILTER_PARAMS = [
-  "type",
   "keyword",
   "source",
   "organizationLevel",
@@ -41,7 +41,8 @@ export async function loadPublicationListPage(url: URL, locale: AppLocale) {
     }),
   );
   const parsedQuery = publicationsQuerySchema.safeParse(rawQuery);
-  const filters = parsedQuery.success ? parsedQuery.data : {};
+  const type = publicationScene(url.pathname) ?? "news";
+  const filters = { ...(parsedQuery.success ? parsedQuery.data : {}), type };
   const requestedPage = parsePage(url.searchParams.get("page"));
   const [{ redirectPage, ...publications }, sourceOptions] = await Promise.all([
     runCloudflareTraceSpan(
@@ -72,7 +73,13 @@ export async function loadPublicationListPage(url: URL, locale: AppLocale) {
     ),
   ]);
   const hasPublications =
-    publications.data.length > 0 || (await hasPublicPublications());
+    publications.data.length > 0 ||
+    Boolean(
+      await prisma.publication.findFirst({
+        where: { ...publicPublicationWhere(), publicationType: type },
+        select: { id: true },
+      }),
+    );
   return {
     hasPublications,
     publications: {

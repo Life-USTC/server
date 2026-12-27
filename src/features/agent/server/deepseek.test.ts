@@ -9,7 +9,11 @@ const signal = new AbortController().signal;
 const publicationId = "concert-preview";
 const revisionId = "revision-1";
 const runId = "183de2bf-0ed0-4869-a4cb-0e41192c62fe";
-const event = { name: "新年音乐会", youngId: "young-event-1" };
+const event = {
+  activityId: "young-event-1",
+  youngId: "young-event-1",
+  name: "新年音乐会",
+};
 const body = "2027年1月1日举办新年音乐会，合唱团演出。";
 const publicData: CampusData = {
   article: async () => ({
@@ -18,8 +22,9 @@ const publicData: CampusData = {
     publishedAt: null,
     revisionId,
   }),
-  events: async (args) => {
+  activities: async (args) => {
     assert.equal(args.keyword, event.name);
+    assert.equal(args.excludeRevisionId, revisionId);
     return [event];
   },
   news: async () => [],
@@ -126,7 +131,7 @@ test("public article Gateway requests share the trace ID and capture model and t
   t.mock.method(globalThis, "fetch", async () =>
     assert.fail("unexpected direct request"),
   );
-  const call = lookup("search_events", {
+  const call = lookup("search_activities", {
     keyword: event.name,
     date: null,
     time: null,
@@ -178,7 +183,7 @@ test("public article Gateway requests share the trace ID and capture model and t
     assert.equal(request.body.tool_choice, "required");
     assert.deepEqual(
       request.body.tools?.map(({ function: fn }) => fn.name).sort(),
-      ["search_events", "submit_analysis"],
+      ["search_activities", "submit_analysis"],
     );
     for (const { function: fn } of request.body.tools ?? []) {
       assert.equal(fn.strict, true);
@@ -238,7 +243,7 @@ test("reject free-form answers and submissions mixed with a lookup", async () =>
     reply("mixed", "tool_calls", {
       content: null,
       tool_calls: [
-        lookup("search_events", { keyword: event.name }),
+        lookup("search_activities", { keyword: event.name }),
         lookup("submit_analysis", articleResult),
       ],
     }),
@@ -261,7 +266,11 @@ test("after three public lookups the only remaining choice is strict submission"
     assert.fail("unexpected direct request"),
   );
   const lookups = [1, 2, 3].map((index) => ({
-    ...lookup("search_events", { keyword: event.name, date: null, time: null }),
+    ...lookup("search_activities", {
+      keyword: event.name,
+      date: null,
+      time: null,
+    }),
     id: `lookup-${index}`,
   }));
   const { env, requests } = fakeGateway(
@@ -278,7 +287,7 @@ test("after three public lookups the only remaining choice is strict submission"
   );
 
   assert.ok(result && "proposal" in result);
-  assert.deepEqual(meter.trace, Array(3).fill("search_events"));
+  assert.deepEqual(meter.trace, Array(3).fill("search_activities"));
   assert.equal(requests.length, 2);
   assert.equal(requests[1].body.tool_choice, "required");
   assert.deepEqual(

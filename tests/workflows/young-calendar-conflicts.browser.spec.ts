@@ -65,7 +65,7 @@ test("retry a personal conflict check without reloading the activity calendar", 
     const main = page.getByRole("main");
     const photo = main
       .getByRole("link", { name: /Photo workshop/ })
-      .and(page.locator(`a[href="/catalog/young-events/${ids[1]}"]`));
+      .and(page.locator(`a[href="/activities/${ids[1]}"]`));
     const warning = "Time conflict";
     const retry = main.getByRole("button", { name: "Retry", exact: true });
     const hold = Promise.withResolvers<void>();

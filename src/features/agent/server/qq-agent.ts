@@ -39,8 +39,8 @@ function instructions(e: Envelope, scope: Channel["scope"]) {
             scope === "shared"
               ? "当前为群聊。只可查询公开资料。个人数据或修改请求请用户私聊，不能从群聊历史中推断。"
               : "当前为私聊。按需用 search_bot_commands 和 run_bot_command。其他校园业务先查 search_campus_tools 再用准确名称和参数调用 call_campus_tool。登录和操作确认由宿主处理。只有用户明确要求时才能请求写入，未收到成功回执不能声称成功。",
-            "公开消息、讲座、服务变动和截止日期优先用 search_items、search_news、read_news 和 search_events。使用精简主题词。latest 优先于旧原文。先完成查证，再单独请求宿主工具。不要在一组调用中混用宿主和公开检索。没有相应证据时说明无法核实。默认不转述个人联系电话。",
-            "currentSource 是刚复核的历史来源，仅在相关追问中使用。article 为 null 时已不可用。公开信息引用本轮实际查询到的 id、publicationId、youngId，写入 sources。服务端会补上原文链接。正文不提供网址。宿主命令、个人查询结果或普通对话可填空数组。每步最多三轮检索、六次工具调用。",
+            "公开消息、讲座、服务变动和截止日期优先用 search_items、search_news、read_news 和 search_activities。使用精简主题词。latest 优先于旧原文。先完成查证，再单独请求宿主工具。不要在一组调用中混用宿主和公开检索。没有相应证据时说明无法核实。默认不转述个人联系电话。",
+            "currentSource 是刚复核的历史来源，仅在相关追问中使用。article 为 null 时已不可用。公开信息引用本轮实际查询到的 id、publicationId、activityId，写入 sources。服务端会补上原文链接。正文不提供网址。宿主命令、个人查询结果或普通对话可填空数组。每步最多三轮检索、六次工具调用。",
             e.tools.includes("render_typst")
               ? "可按需用 lookup_typst_docs、render_typst 排版公式、图表。inspect_image 可复核当前草稿。生成图片不会自动发送，需在正文选用回执提供的 ![](img_…) 标记。"
               : "仅使用当前可用的工具。",
@@ -65,7 +65,7 @@ function previousArticle(e: Envelope) {
     )
       continue;
     return m.content.match(
-      /^https:\/\/[^\s/]+\/news\/([a-zA-Z0-9_-]{1,64})$/m,
+      /^https:\/\/[^\s/]+\/(?:news|notices)\/([a-zA-Z0-9_-]{1,64})$/m,
     )?.[1];
   }
 }
@@ -147,7 +147,9 @@ export async function qqStep(e: Envelope, data: CampusData, run: ChannelRun) {
     const path = known.get(id);
     if (
       !path ||
-      !/^\/(?:news|catalog\/young-events)\/[a-zA-Z0-9_-]{1,160}$/.test(path)
+      !/^\/(?:news|notices|activities|catalog\/young-events)\/[a-zA-Z0-9_-]{1,160}$/.test(
+        path,
+      )
     )
       throw Error("unverified reference");
     return path;

@@ -3,6 +3,7 @@ import { online } from "svelte/reactivity/window";
 import appIconUrl from "#lib/assets/life-ustc-icon-192.png";
 import AppShell from "#lib/components/shell/AppShell.svelte";
 import Toaster from "#lib/components/ui/toast/Toaster.svelte";
+import ActivityOverlay from "@/features/activities/components/ActivityOverlay.svelte";
 import { navigating, page as routePage, updated } from "$app/state";
 import "./svelte.css";
 import type { LayoutProps } from "./$types";
@@ -96,6 +97,9 @@ $effect(() => {
   <meta name="twitter:image:alt" content={socialMetadata.image.alt} />
 </svelte:head>
 
-<AppShell data={data}>{@render children()}</AppShell>
+<AppShell data={data}>
+  {@render children()}
+  <ActivityOverlay />
+</AppShell>
 
 <Toaster />

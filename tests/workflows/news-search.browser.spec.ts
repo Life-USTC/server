@@ -51,7 +51,7 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
     const main = page.getByRole("main");
     const awardLink = main.getByRole("link", { name: award, exact: true });
     const search = new URLSearchParams({ query: phrase, source: sourceId });
-    await page.goto(`/news?${search}`);
+    await page.goto(`/notices?${search}`);
     await expect(main.getByText("没有匹配的内容")).toBeVisible();
     const preview = main.getByRole("link", {
       name: `查看「${phrase}」的往期通知`,
@@ -63,23 +63,22 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
     await query.fill(phrase);
     await preview.press("Enter");
     const history = new URLSearchParams({
-      type: "notice",
       keyword: phrase,
       fold: "1",
     });
-    await expect(page).toHaveURL(`/news?${history}`);
+    await expect(page).toHaveURL(`/notices?${history}`);
     await expect(awardLink).toBeVisible();
     await expect(preview).toHaveCount(0);
     await page.goBack();
-    await expect(page).toHaveURL(`/news?${search}`);
+    await expect(page).toHaveURL(`/notices?${search}`);
     await expect(query).toHaveValue(phrase);
 
-    await page.goto("/news?query=教学楼在哪里？");
+    await page.goto("/notices?query=教学楼在哪里？");
     await expect(main.getByRole("link", { name: /的往期通知/ })).toHaveCount(0);
     await expect(
       main.getByRole("link", { name: "订阅关键词" }),
     ).toHaveAttribute("href", "/workspace/notice-keywords");
-    await page.goto("/news?query=明天高新校区的校车几点发车？");
+    await page.goto("/notices?query=明天高新校区的校车几点发车？");
     await expect(
       main.getByRole("link", { name: "查看「校车」的往期通知" }),
     ).toBeVisible();
@@ -94,7 +93,7 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
     const input = dialog.getByRole("combobox");
     await expect(input).toHaveValue("高新校区班车");
     const bus = dialog
-      .getByRole("group", { name: "新闻与通知" })
+      .getByRole("group", { name: "新闻与公告", exact: true })
       .getByRole("option");
     await expect(bus).toContainText(shuttle);
     await expect(bus).toContainText(name);
@@ -113,8 +112,8 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
       dialog.getByRole("link", { name: "查看校车时刻表" }),
     ).toHaveAttribute("href", "/catalog/bus");
     await expect(
-      dialog.getByRole("link", { name: "在新闻页筛选和订阅" }),
-    ).toHaveAttribute("href", /\/news\?query=.+&fold=1/);
+      dialog.getByRole("link", { name: "浏览公告" }),
+    ).toHaveAttribute("href", /\/notices\?query=.+&fold=1/);
     await input.fill(timetable);
     await expect(bus).toContainText(shuttle);
     await expect(
@@ -125,9 +124,10 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
     await page.keyboard.press("Enter");
     await expect(dialog).toBeHidden();
     await expect(main.getByRole("heading", { name: shuttle })).toBeVisible();
+    await expect(page).toHaveURL((url) => url.pathname.startsWith("/notices/"));
     const from = new URL(page.url()).searchParams.get("from");
     expect(from).toBe(
-      `/news?${new URLSearchParams({ query: timetable, fold: "1" })}`,
+      `/notices?${new URLSearchParams({ query: timetable, fold: "1" })}`,
     );
 
     await expect(
@@ -142,19 +142,19 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
     ).toBeOK();
     await page.goto(`/search?q=${encodeURIComponent(question)}`);
     const result = main
-      .getByRole("group", { name: "新闻与通知" })
+      .getByRole("group", { name: "新闻与公告", exact: true })
       .getByRole("option");
     await expect(result).toContainText(award);
     await expect(result).toContainText("公告 · ");
-    await main.getByRole("link", { name: "在新闻页筛选和订阅" }).click();
+    await main.getByRole("link", { name: "浏览公告" }).click();
     await expect(page).toHaveURL(
       (url) =>
-        url.pathname === "/news" &&
+        url.pathname === "/notices" &&
         url.searchParams.get("query") === question &&
         url.searchParams.get("fold") === "1",
     );
     await expect(
-      main.getByText(/按以下条件搜索.*公告.*本科生.*奖学金.*优先显示申请/),
+      main.getByText(/按以下条件搜索.*本科生.*奖学金.*优先显示申请/),
     ).toBeVisible();
     await expect(awardLink).toBeVisible();
     await expect(
@@ -166,7 +166,7 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
     );
     const named = "有没有面向本科生的国家奖学金申请通知";
     await page.goto(
-      `/news?${new URLSearchParams({ query: named, fold: "1" })}`,
+      `/notices?${new URLSearchParams({ query: named, fold: "1" })}`,
     );
     await expect(awardLink).toBeVisible();
     await main
@@ -182,7 +182,7 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
     );
     const event = "高新校区的科技活动周邀请函";
     await page.goto(`/search?q=${encodeURIComponent(event)}`);
-    await main.getByRole("link", { name: "在新闻页筛选和订阅" }).click();
+    await main.getByRole("link", { name: "浏览公告" }).click();
     await expect(
       main.getByText(/按以下条件搜索.*高新校区.*科技活动周.*邀请函/),
     ).toBeVisible();
@@ -191,7 +191,7 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
       "科技活动周",
     );
     await page.goto(`/search?q=${encodeURIComponent("东校区的讲座预告")}`);
-    await main.getByRole("link", { name: "在新闻页筛选和订阅" }).click();
+    await main.getByRole("link", { name: "浏览公告" }).click();
     await expect(
       main.getByText(/按以下条件搜索.*东校区.*讲座.*预告/),
     ).toBeVisible();
@@ -205,10 +205,10 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
 
     await page.getByRole("button", { name: "打开搜索", exact: true }).click();
     await input.fill("最近高新校区的班车怎么安排");
-    await dialog.getByRole("link", { name: "在新闻页筛选和订阅" }).click();
+    await dialog.getByRole("link", { name: "浏览公告" }).click();
     await expect(dialog).toBeHidden();
     await expect(
-      main.getByText(/按以下条件搜索.*近 30 天.*公告.*高新校区.*校车/),
+      main.getByText(/按以下条件搜索.*近 30 天.*高新校区.*校车/),
     ).toBeVisible();
     if (isMobile) {
       await page.setViewportSize({ width: 320, height: 680 });

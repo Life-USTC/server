@@ -9,8 +9,16 @@ import CalendarNavigation from "#lib/components/calendar/CalendarNavigation.svel
 import ModelLabel from "#lib/components/ModelLabel.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { buttonVariants } from "#lib/components/ui/button/index.js";
+import { activityDirectoryCopy } from "@/features/activities/lib/directory-copy";
+import {
+  activityRowId,
+  noticeActivityDays,
+  noticeActivityTime,
+} from "@/features/activities/lib/directory-display";
+import type { ActivityCalendarEvent } from "@/features/activities/server/directory";
 import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
 import {
+  type YoungCalendarDay,
   type YoungCalendarRange,
   type YoungCalendarView,
   youngCalendarAgenda,
@@ -23,10 +31,7 @@ import {
 } from "../lib/young-calendar";
 import type { YoungCalendarConflicts } from "../lib/young-calendar-conflicts";
 import { youngDateRange } from "../lib/young-event-display";
-import type {
-  YoungCalendarEvent,
-  YoungEventTimeBasis,
-} from "../server/young-event-service";
+import type { YoungEventTimeBasis } from "../server/young-event-service";
 import YoungMonthAgenda from "./YoungMonthAgenda.svelte";
 
 type Labels = {
@@ -61,7 +66,7 @@ let {
   eventHref,
 }: {
   anchorDate: string;
-  events: YoungCalendarEvent[];
+  events: ActivityCalendarEvent[];
   locale: string;
   today: string;
   timeBasis: YoungEventTimeBasis;
@@ -71,7 +76,7 @@ let {
   conflictLabel: string;
   labels: Labels;
   hrefFor: (view: YoungCalendarView, date: string) => string;
-  eventHref: (event: YoungCalendarEvent) => string;
+  eventHref: (event: ActivityCalendarEvent) => string;
 } = $props();
 
 const heading = $derived(youngCalendarHeading(view, anchorDate, locale));
@@ -79,6 +84,7 @@ const days = $derived(
   youngCalendarDays(view, range, events, today, timeBasis, anchorDate),
 );
 const agenda = $derived(youngCalendarAgenda(days, anchorDate));
+const activityCopy = $derived(activityDirectoryCopy(locale));
 const dayFormatter = $derived(
   createShanghaiDateTimeFormatter(locale, { day: "numeric" }),
 );
@@ -104,7 +110,7 @@ const weeks = $derived(
       label: dayFormatter.format(day.date),
       isToday: day.isToday,
       isMuted: day.isMuted,
-      events: day.startingEvents.map((event) => ({
+      events: weekEvents(day).map((event) => ({
         href: eventHref(event),
         label: event.name,
         meta: formatClock(event),
@@ -112,28 +118,52 @@ const weeks = $derived(
           event.name,
           formatTime(event),
           event.location,
-          conflicts.has(event.youngId) ? conflictLabel : null,
+          conflicts.has(activityRowId(event)) ? conflictLabel : null,
         ]
           .filter(Boolean)
           .join(" · "),
-        badge: conflicts.has(event.youngId) ? conflictLabel : undefined,
-        tone: event.sourceMissing ? ("neutral" as const) : ("primary" as const),
+        badge: cancelled(event)
+          ? activityCopy.state.cancelled
+          : conflicts.has(activityRowId(event))
+            ? conflictLabel
+            : undefined,
+        tone:
+          event.sourceMissing || cancelled(event)
+            ? ("neutral" as const)
+            : ("primary" as const),
       })),
     })),
   })),
 );
 
-function formatClock(event: YoungCalendarEvent) {
+function weekEvents(day: YoungCalendarDay) {
+  return [
+    ...day.startingEvents,
+    ...day.events
+      .slice(day.startingEvents.length)
+      .filter((event) => "activityId" in event),
+  ];
+}
+
+function cancelled(event: ActivityCalendarEvent) {
+  return "activityId" in event && event.change === "cancelled";
+}
+
+function formatClock(event: ActivityCalendarEvent) {
+  if ("activityId" in event && event.startDay)
+    return activityCopy.timeUnspecified;
   const { startAt } = youngEventTimes(event, timeBasis);
   return startAt ? clock.format(new Date(startAt)) : "";
 }
 
-function formatTime(event: YoungCalendarEvent) {
+function formatTime(event: ActivityCalendarEvent) {
+  if ("activityId" in event) return noticeActivityTime(event, locale);
   const { startAt: start, endAt: end } = youngEventTimes(event, timeBasis);
   return youngDateRange(start, end, labels, locale) ?? "";
 }
 
-function crossesDate(event: YoungCalendarEvent) {
+function crossesDate(event: ActivityCalendarEvent) {
+  if ("activityId" in event) return noticeActivityDays(event).crossesDay;
   const { startAt: start, endAt: end } = youngEventTimes(event, timeBasis);
   // Calendar timestamps are serialized in the campus time zone.
   return Boolean(start && end && start.slice(0, 10) !== end.slice(0, 10));
@@ -142,13 +172,16 @@ function crossesDate(event: YoungCalendarEvent) {
 
 {#snippet eventRows(items: typeof events)}
   <ul class="record-list">
-    {#each items as event (event.youngId)}
+    {#each items as event (activityRowId(event))}
       <li>
         <a class="record-row [overflow-wrap:anywhere] hover:bg-muted/60" href={eventHref(event)}>
           <span class="record-title" data-slot="item-title"><ModelLabel model="activity">{event.name}</ModelLabel></span>
           <span class="record-meta tabular-nums" data-slot="item-description">{formatTime(event)}</span>
           {#if event.location}<span class="record-meta" data-slot="item-description">{event.location}</span>{/if}
-          {#if conflicts.has(event.youngId)}
+          {#if cancelled(event)}
+            <Badge variant="destructive">{activityCopy.state.cancelled}</Badge>
+          {/if}
+          {#if conflicts.has(activityRowId(event))}
             <Badge variant="secondary" class="h-auto max-w-full justify-self-start whitespace-normal text-start">
               {conflictLabel}
             </Badge>
@@ -162,15 +195,16 @@ function crossesDate(event: YoungCalendarEvent) {
 {#snippet agendaRows(agendaDays: typeof days)}
   {#each agendaDays as day (day.key)}
     {@const limit = view === "week" ? 6 : 3}
+    {@const eventsForDay = weekEvents(day)}
     <section aria-labelledby={`young-agenda-${day.key}`} class="grid min-w-0 gap-2">
       <h3 id={`young-agenda-${day.key}`} class="text-sm font-medium">
         <a class="hover:underline" href={hrefFor("day", day.key)}>{agendaDate.format(day.date)}</a>
         {#if day.isToday}<Badge variant="secondary">{labels.today}</Badge>{/if}
       </h3>
-      {@render eventRows(day.startingEvents.slice(0, limit))}
-      {#if day.startingEvents.length > limit}
+      {@render eventRows(eventsForDay.slice(0, limit))}
+      {#if eventsForDay.length > limit}
         <a class="record-meta underline" href={hrefFor("day", day.key)}>
-          {labels.moreEvents.replace("{count}", String(day.startingEvents.length - limit))}
+          {labels.moreEvents.replace("{count}", String(eventsForDay.length - limit))}
         </a>
       {/if}
     </section>

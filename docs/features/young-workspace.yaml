@@ -41,6 +41,9 @@ requirements:
     then:
     - Only the owner subscription row is created/deleted.
     - The full official source record remains unchanged and no outgoing registration request occurs.
+    - The saved activities directory includes both saved official sessions and followed standalone activities from current public notices, with one entry per activity.
+    - Notice activities share the same save control and detail links. Their start reminders are opt-in and their calendar times preserve the precision published in the notice.
+    - A notice linked to an official session uses the official session's reminder settings. Earlier notice watches remain manageable, and a direct session subscription prevents duplicate start reminders.
 - id: young-workspace.ownership
   category: authorization
   rule: User identity for activity subscriptions, organizer follows and notifications comes only from

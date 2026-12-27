@@ -6,7 +6,7 @@ import SearchField from "#lib/components/SearchField.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { NativeSelect } from "#lib/components/ui/native-select/index.js";
 import CampusEntry from "@/features/agent/components/CampusEntry.svelte";
-import { kinds, timelineHref, views } from "@/features/agent/lib/timeline";
+import { timelineHref, views } from "@/features/agent/lib/timeline";
 import type { PageProps } from "./$types";
 
 let { data }: PageProps = $props();
@@ -15,7 +15,9 @@ const filters = $derived(data.filters);
 const from = $derived(timelineHref(filters));
 const options = $derived([
   { value: "all", label: c.kind.all },
-  ...kinds.map((value) => ({ value, label: c.kind[value] })),
+  { value: "service_change", label: c.kind.service_change },
+  { value: "deadline", label: c.kind.deadline },
+  { value: "activity", label: c.activityChanges },
 ]);
 </script>
 
@@ -23,6 +25,9 @@ const options = $derived([
 <CollectionPage title={c.title} width="content">
   {#snippet titleExtra()}
     <span class="ms-3 inline-block text-sm font-normal tracking-normal text-muted-foreground">{c.description}</span>
+  {/snippet}
+  {#snippet actions()}
+    <Button href="/activities" variant="outline" size="sm">{c.browseActivities}</Button>
   {/snippet}
   {#snippet toolbar()}
     <div class="grid min-w-0 items-center gap-2 lg:flex lg:justify-between lg:gap-6">
@@ -39,7 +44,7 @@ const options = $derived([
           </Button>
         {/each}
       </nav>
-      <form class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-1 lg:justify-end" action="/news/campus" method="GET">
+      <form class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-1 lg:justify-end" action={timelineHref()} method="GET">
         <input type="hidden" name="view" value={filters.view} />
         <div class="min-w-0 grow basis-32 lg:max-w-sm">
           <SearchField
@@ -77,7 +82,7 @@ const options = $derived([
         >
           {c.more}
         </Button>{/if}
-      <Button href="/news" variant="outline">{c.news}</Button>
+      <Button href="/notices" variant="outline">{c.news}</Button>
     </CollectionEmpty>
   {/if}
   {#snippet footer()}

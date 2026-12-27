@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { Client } from "pg";
 
 const catalog = "/catalog/young-events";
+const activities = "/activities";
 
 test.describe("Young series and standalone events", () => {
   test.use({ locale: "zh-CN", timezoneId: "America/Los_Angeles" });
@@ -45,7 +46,7 @@ test.describe("Young series and standalone events", () => {
       const main = page.getByRole("main");
       const rows = main.getByRole("row").or(main.getByRole("listitem"));
       const [overview, early, late, single] = ids.map((id) =>
-        rows.filter({ has: page.locator(`a[href="${catalog}/${id}"]`) }),
+        rows.filter({ has: page.locator(`a[href="${activities}/${id}"]`) }),
       );
       await expect(overview).toContainText("系列活动 · 2 场");
       await expect(overview).toContainText("进行中");
@@ -63,6 +64,9 @@ test.describe("Young series and standalone events", () => {
       await overview
         .getByRole("link", { name: new RegExp(`^${name}`) })
         .click();
+      const detail = page.getByRole("dialog").locator("a[data-activity-page]");
+      await expect(detail).toHaveAttribute("href", `${activities}/${series}`);
+      await detail.click();
       await expect(
         main.getByRole("figure", { name: "系列时间线" }),
       ).toContainText("系列开始");
@@ -89,19 +93,22 @@ test.describe("Young series and standalone events", () => {
       );
 
       await sessions.last().click();
-      await expect(page).toHaveURL(`${catalog}/${evening}`);
+      await detail.click();
+      await expect(page).toHaveURL(`${activities}/${evening}`);
       await expect(main.getByText("系列场次", { exact: true })).toBeVisible();
       await expect(
         main.getByRole("figure", { name: "本场时间线" }),
       ).toContainText("本场开始");
       await expect(main.getByRole("link", { name: "前往报名" })).toBeVisible();
       await main.getByRole("link", { name, exact: true }).click();
-      await expect(page).toHaveURL(`${catalog}/${series}`);
+      await detail.click();
+      await expect(page).toHaveURL(`${activities}/${series}`);
       await page.clock.fastForward(25 * 60_000);
       await expect(sessions.last()).toContainText("报名已结束");
       await expect(sessions.last()).not.toContainText("报名截止");
       await sessions.first().click();
-      await expect(page).toHaveURL(`${catalog}/${morning}`);
+      await detail.click();
+      await expect(page).toHaveURL(`${activities}/${morning}`);
       await expect(main.getByText("公示已结束", { exact: true })).toBeVisible();
 
       await page.goto(`${list}&category=系列场次`);
@@ -118,7 +125,8 @@ test.describe("Young series and standalone events", () => {
       await single
         .getByRole("link", { name: new RegExp(`^${sameTitle}`) })
         .click();
-      await expect(page).toHaveURL(`${catalog}/${standalone}`);
+      await detail.click();
+      await expect(page).toHaveURL(`${activities}/${standalone}`);
       await expect(
         main.getByRole("figure", { name: "活动时间线" }),
       ).toBeVisible();

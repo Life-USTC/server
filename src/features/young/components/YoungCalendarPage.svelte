@@ -1,32 +1,44 @@
 <script lang="ts">
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
+import ActivitySourceLinks from "@/features/activities/components/ActivitySourceLinks.svelte";
+import { activityHref } from "@/features/activities/lib/activity";
+import { activityRowId } from "@/features/activities/lib/directory-display";
+import type {
+  ActivityCalendarEvent,
+  ActivitySourceFilter,
+} from "@/features/activities/server/directory";
 import { personalCalendar } from "@/features/calendar/lib/personal-calendar.svelte";
 import YoungCalendar from "@/features/young/components/YoungCalendar.svelte";
 import { youngCalendarConflicts } from "@/features/young/lib/young-calendar-conflicts";
-import type {
-  YoungCalendarEvent,
-  YoungSourceFreshness,
-} from "@/features/young/server/young-event-service";
 import type { YoungCalendarPageFilters } from "@/features/young/server/young-page-load";
 import type { getYoungCalendarPageCopy } from "@/lib/shell/page-copy";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
-import { youngDetailHref } from "../lib/young-navigation";
+import { page } from "$app/state";
 
 type Props = {
   today: string;
   anchorDate: string;
   copy: ReturnType<typeof getYoungCalendarPageCopy>;
-  data: YoungCalendarEvent[];
+  data: ActivityCalendarEvent[];
   filters: YoungCalendarPageFilters;
   locale: string;
   range: { start: string; end: string };
-  source: YoungSourceFreshness;
+  activitySource?: ActivitySourceFilter;
   view: "day" | "week" | "month";
 };
 
-let { today, anchorDate, copy, data, filters, locale, range, view }: Props =
-  $props();
+let {
+  today,
+  anchorDate,
+  copy,
+  data,
+  filters,
+  locale,
+  range,
+  view,
+  activitySource = "all",
+}: Props = $props();
 
 const youngCopy = $derived(copy.youngEvents);
 const shellViewer = getShellViewer();
@@ -80,7 +92,8 @@ const calendarHref = $derived.by(() => {
       params.set("active", String(currentFilters.active));
     if (currentFilters.timeBasis !== "activity")
       params.set("timeBasis", currentFilters.timeBasis);
-    return `/catalog/young-events/calendar?${params.toString()}`;
+    if (activitySource !== "all") params.set("source", activitySource);
+    return `${page.url.pathname}?${params}`;
   };
 });
 
@@ -114,6 +127,7 @@ const calendarLabels = $derived({
 </script>
 
 <CollectionPage title={youngCopy.calendarTitle}>
+  {#snippet toolbar()}<ActivitySourceLinks source={activitySource} {locale} />{/snippet}
   {#snippet belowTitle()}
     {#if filters.timeBasis === "activity" && conflictStatus !== "signin"}
       <div
@@ -144,7 +158,7 @@ const calendarLabels = $derived({
       {range}
       conflictLabel={youngCopy.workspace.conflict}
       {anchorDate}
-      eventHref={(event) => youngDetailHref(event.youngId)}
+      eventHref={(event) => activityHref(activityRowId(event))}
       events={data}
       hrefFor={calendarHref}
       labels={calendarLabels}

@@ -1,4 +1,6 @@
-import type { Prisma } from "@/generated/prisma/client";
+import { activityOccurrence } from "@/features/activities/lib/activity";
+import { standaloneActivitiesSql } from "@/features/activities/server/activity";
+import { Prisma } from "@/generated/prisma/client";
 import {
   formatShanghaiTimestamp,
   nextShanghaiMidnightMs,
@@ -12,8 +14,14 @@ import {
 } from "./analysis";
 import { automaticItems, automaticSummary } from "./automatic-links";
 import { quotedSchedule } from "./dated-question";
+import { visibleStatementsSql } from "./items";
 
-type Source = { title: string; body: string; publishedAt?: Date | null };
+type Source = {
+  title: string;
+  body: string;
+  publishedAt?: Date | null;
+  sourceId?: string;
+};
 type Item = Prisma.CampusItemCreateManyInput;
 type Interval = ReturnType<typeof itemInterval>;
 type SkipReason =
@@ -196,12 +204,172 @@ function supportedText(item: Statement, article: Source) {
 }
 
 async function eventChoiceStarts(tx: Prisma.TransactionClient, ids: string[]) {
-  const events = await tx.youngEvent.findMany({
-    where: { youngId: { in: ids }, sourceMissing: false },
-    select: { youngId: true, startAt: true },
-  });
-  const starts = new Map(events.map((event) => [event.youngId, event.startAt]));
-  return ids.map((id) => starts.get(id) ?? null);
+  const official: string[] = [];
+  const extracted: string[] = [];
+  for (const id of ids) {
+    const occurrence = activityOccurrence(id);
+    if (occurrence) extracted.push(occurrence);
+    else official.push(id);
+  }
+  const [events, activities] = await Promise.all([
+    official.length
+      ? tx.youngEvent.findMany({
+          where: { youngId: { in: official }, sourceMissing: false },
+          select: { youngId: true, startAt: true },
+        })
+      : [],
+    extracted.length
+      ? tx.$queryRaw<
+          { occurrence: string; startsAt: Date | null }[]
+        >(Prisma.sql`
+        SELECT occurrence,"startsAt"
+        FROM (${standaloneActivitiesSql(Prisma.sql`ci.occurrence=ANY(${extracted}::text[])`)}) a`)
+      : [],
+  ]);
+  const eventStarts = new Map(
+    events.map((event) => [event.youngId, event.startAt]),
+  );
+  const activityStarts = new Map(
+    activities.map((item) => [item.occurrence, item.startsAt]),
+  );
+  return [
+    ...official.map((id) => eventStarts.get(id) ?? null),
+    ...extracted.map((id) => activityStarts.get(id) ?? null),
+  ];
+}
+
+type PublishedActivity = {
+  occurrence: string;
+  title: string;
+  change: string;
+  sourceId: string;
+  locations: string[];
+  startsAt: Date;
+  endsAt: Date | null;
+  startDay: boolean;
+  endDay: boolean;
+};
+
+function normalized(text: string) {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\p{P}\s]+/gu, "");
+}
+
+async function verifyStandaloneActivity(
+  tx: Prisma.TransactionClient,
+  item: Statement,
+  article: Source,
+  interval: Interval,
+) {
+  const { related, linkEvidence: proof } = item;
+  if (!related || !proof?.unique || !article.body.includes(proof.when)) return;
+  const source = normalized(`${article.title}\n${article.body}`);
+  const subject = normalized(proof.subject);
+  if (subject.length < 2 || !source.includes(subject)) return;
+  const [prior] = await tx.$queryRaw<PublishedActivity[]>(Prisma.sql`
+    SELECT i.occurrence,i.title,i.change,i.locations,
+      (
+        SELECT p."sourceId"
+        FROM (${visibleStatementsSql()}) s JOIN "Publication" p ON p.id=s."publicationId"
+        WHERE s.occurrence=i.occurrence AND s.kind='activity' AND s.change='announcement'
+        ORDER BY s."approvedAt",s."announcedAt",s."revisionId",s.position
+        LIMIT 1
+      ) AS "sourceId",
+      i."startsAt",i."endsAt",i."startDay",i."endDay"
+    FROM (${standaloneActivitiesSql(Prisma.sql`ci.occurrence=${related}`)}) i
+    WHERE i."startsAt" IS NOT NULL`);
+  if (!prior) return;
+  const title = normalized(prior.title);
+  if (!title.includes(subject) || !source.includes(title)) return;
+  // Use the quoted old date to validate the reference. A correction may
+  // replace the schedule, but only the original publisher can change it.
+  const { dates } = sourceDates(proof.when);
+  if (
+    dates.length !== 1 ||
+    !matchesDate(dates[0], prior.startsAt, prior.startDay, article)
+  )
+    return;
+  if (item.change === "announcement") {
+    if (prior.change !== "announcement" || !interval.startsAt) return;
+    if (
+      startOfShanghaiDayMs(interval.startsAt) !==
+      startOfShanghaiDayMs(prior.startsAt)
+    )
+      return;
+    if (
+      !prior.startDay &&
+      !interval.startDay &&
+      +interval.startsAt !== +prior.startsAt
+    )
+      return;
+    if (interval.endsAt && prior.endsAt && +interval.endsAt !== +prior.endsAt)
+      return;
+    const places = item.locations.map(normalized).filter(Boolean);
+    if (
+      prior.locations.length &&
+      places.length &&
+      !prior.locations.some((place) =>
+        places.some((other) => {
+          const name = normalized(place);
+          return name.includes(other) || other.includes(name);
+        }),
+      )
+    )
+      return;
+  } else {
+    if (
+      !article.sourceId ||
+      article.sourceId !== prior.sourceId ||
+      !normalized(item.evidence).includes(subject)
+    )
+      return;
+    // A changed time is verifiable independently of the model's
+    // classification. A cancellation also needs an explicit source phrase.
+    if (item.change === "update") {
+      const sameSchedule =
+        interval.startsAt?.getTime() === prior.startsAt.getTime() &&
+        interval.endsAt?.getTime() === prior.endsAt?.getTime();
+      if (!interval.startsAt || sameSchedule) return;
+    } else if (item.change === "cancelled") {
+      const cancelled = item.evidence
+        .split(/[，。！？；,!;\n]+/u)
+        .some((clause) => {
+          const compact = normalized(clause);
+          return (
+            ["取消", "取消举办", "已取消", "不再举办"].some((suffix) =>
+              compact.endsWith(`${title}${suffix}`),
+            ) ||
+            (/\s(?:is|was|has been)\s+(?:called off|cancell?ed)[.\s]*$/iu.test(
+              clause,
+            ) &&
+              compact.includes(title))
+          );
+        });
+      if (!cancelled) return;
+    } else return;
+  }
+  const day = new Date(startOfShanghaiDayMs(prior.startsAt));
+  const competing = await tx.$queryRaw<
+    Pick<PublishedActivity, "title" | "startsAt" | "startDay">[]
+  >(Prisma.sql`
+    SELECT a.title,a."startsAt",a."startDay" FROM (${standaloneActivitiesSql()}) a
+    WHERE a.occurrence <> ${related} AND a."startsAt" >= ${day}
+      AND a."startsAt" < ${new Date(nextShanghaiMidnightMs(day))}
+    LIMIT 501`);
+  if (
+    competing.length > 500 ||
+    competing.some(
+      (other) =>
+        normalized(other.title).includes(subject) &&
+        (prior.startDay ||
+          other.startDay ||
+          +other.startsAt === +prior.startsAt),
+    )
+  )
+    return;
+  return prior;
 }
 
 function couldShareEventDate(
@@ -214,6 +382,84 @@ function couldShareEventDate(
   return (
     +choice >= startOfShanghaiDayMs(startsAt) &&
     +choice < nextShanghaiMidnightMs(lastDay)
+  );
+}
+
+function exactText(text: string) {
+  return text.normalize("NFKC").trim().replace(/\s+/gu, " ");
+}
+
+function activitySlot(item: Item) {
+  if (
+    item.kind !== "activity" ||
+    item.change !== "announcement" ||
+    item.youngId ||
+    item.occurrence.startsWith("young:") ||
+    !(item.startsAt instanceof Date) ||
+    item.startDay ||
+    !Array.isArray(item.locations) ||
+    !item.locations.length
+  )
+    return;
+  return JSON.stringify([
+    exactText(item.title),
+    item.startsAt,
+    item.endsAt,
+    item.endDay,
+    [...new Set(item.locations.map(exactText))].sort(),
+  ]);
+}
+
+function mergeSameActivitySlots(candidates: Item[]) {
+  const slots = new Map<string, Item[]>();
+  for (const item of candidates) {
+    const key = activitySlot(item);
+    if (!key) continue;
+    const group = slots.get(key) ?? [];
+    group.push(item);
+    slots.set(key, group);
+  }
+  const removed = new Set<number>();
+  const replacements = new Map<number, Item>();
+  for (const group of slots.values()) {
+    if (group.length < 2) continue;
+    const scopes = group.map((item) =>
+      Array.isArray(item.audiences) ? item.audiences.map(exactText) : [],
+    );
+    const distinctScopes = scopes.some(
+      (scope, i) =>
+        scope.length &&
+        scopes
+          .slice(i + 1)
+          .some(
+            (another) =>
+              another.length &&
+              another.every((value) => !scope.includes(value)),
+          ),
+    );
+    if (distinctScopes) continue;
+    const unrestricted = scopes.findIndex((scope) => !scope.length);
+    const broadest =
+      unrestricted >= 0
+        ? unrestricted
+        : scopes.findIndex((scope) =>
+            scopes.every((another) =>
+              another.every((value) => scope.includes(value)),
+            ),
+          );
+    if (broadest < 0) continue;
+    const selected = group[broadest];
+    for (const item of group) {
+      if (item !== selected) removed.add(item.position);
+    }
+    // An action stated for only one mode may impose a narrower requirement.
+    const action = group.every((item) => item.action === selected.action)
+      ? selected.action
+      : null;
+    replacements.set(selected.position, { ...selected, action });
+  }
+  return candidates.flatMap((item) =>
+    removed.has(item.position) ? [] : [replacements.get(item.position) ?? item],
   );
 }
 
@@ -255,18 +501,33 @@ export async function automaticProjection(
       skip("ambiguous_event");
       continue;
     }
-    // An extracted change must not alter another publication without an
-    // independently verified link to the earlier statement.
-    if (item.change !== "announcement") {
-      skip("unverified_change");
+    const interval = itemInterval(item);
+    const original =
+      item.kind === "activity" && !item.youngId && item.related
+        ? await verifyStandaloneActivity(tx, item, article, interval)
+        : undefined;
+    if (!original && (item.related || item.change !== "announcement")) {
+      skip(
+        item.change === "announcement"
+          ? "ambiguous_event"
+          : "unverified_change",
+      );
       continue;
     }
-    const interval = itemInterval(item);
-    if (item.kind === "deadline" ? !interval.endsAt : !interval.startsAt) {
+    const inheritedSchedule =
+      original &&
+      (item.change === "announcement" || item.change === "cancelled");
+    if (
+      !inheritedSchedule &&
+      (item.kind === "deadline" ? !interval.endsAt : !interval.startsAt)
+    ) {
       skip("missing_schedule");
       continue;
     }
-    if (!groundedInterval(interval, article, item.evidence)) {
+    if (
+      !inheritedSchedule &&
+      !groundedInterval(interval, article, item.evidence)
+    ) {
       skip("conflicting_schedule");
       continue;
     }
@@ -300,12 +561,25 @@ export async function automaticProjection(
       ...interval,
       occurrence,
       evidence: item.evidence,
+      ...(original && {
+        title: original.title,
+        ...(item.change === "announcement" && {
+          locations: original.locations,
+        }),
+        ...(inheritedSchedule && {
+          startsAt: original.startsAt,
+          endsAt: original.endsAt,
+          startDay: original.startDay,
+          endDay: original.endDay,
+        }),
+      }),
     });
   }
+  const grounded = mergeSameActivitySlots(candidates);
   const occurrences = new Map<string, number>();
-  for (const { occurrence } of candidates)
+  for (const { occurrence } of grounded)
     occurrences.set(occurrence, (occurrences.get(occurrence) ?? 0) + 1);
-  const items = candidates.filter(({ occurrence, position }) => {
+  const items = grounded.filter(({ occurrence, position }) => {
     if (occurrences.get(occurrence) === 1) return true;
     skipped.push({ position, reason: "duplicate_occurrence" });
     return false;

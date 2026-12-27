@@ -64,13 +64,26 @@ const shortcut = $derived(campusShortcut(question));
 const showTimetable = $derived(
   !shortcut && asksForShuttleTimetable(question, intent),
 );
-const newsGroup = $derived(
+const publicationGroup = $derived(
   search.groups.find((group) => group.type === "publications"),
 );
-const showNews = $derived(
-  !newsGroup?.viewAllHref &&
-    (newsGroup || intent?.type || intent?.topics.length),
-);
+const publicationBrowse = $derived.by(() => {
+  const types = intent?.type
+    ? [intent.type]
+    : intent?.topics.length || intent?.eventName || intent?.award
+      ? (["news", "notice"] as const)
+      : [];
+  return types.filter(
+    (type) =>
+      !publicationGroup?.publicationRoutes?.some(
+        (route) => route.type === type,
+      ),
+  );
+});
+
+function browsePublicationLabel(type: "news" | "notice") {
+  return type === "notice" ? copy.browseNotices : copy.browseNews;
+}
 </script>
 
 {#if shortcut}
@@ -151,12 +164,20 @@ const showNews = $derived(
           <p class="py-1 text-xs font-medium text-muted-foreground uppercase tracking-wide" id={headingId}>
             {heading}
           </p>
-          {#if group.viewAllHref}
+          {#if group.publicationRoutes?.length}
+            <div class="flex flex-wrap items-center gap-x-4">
+              {#each group.publicationRoutes as route (route.type)}
+                <a
+                  href={route.href}
+                  class="inline-flex min-h-10 items-center py-1 text-sm font-medium text-primary-text underline-offset-4 hover:underline"
+                >{browsePublicationLabel(route.type)}</a>
+              {/each}
+            </div>
+          {:else if group.viewAllHref}
             <a
               href={group.viewAllHref}
               class="inline-flex min-h-10 items-center py-1 text-sm font-medium text-primary-text underline-offset-4 hover:underline"
-              aria-label={group.type === "publications" ? `${allLabel} · ${copy.browsePublications}` : allLabel}
-              title={group.type === "publications" ? copy.browsePublications : undefined}
+              aria-label={allLabel}
             >
               {copy.allResults}
             </a>
@@ -219,14 +240,14 @@ const showNews = $derived(
   </div>
 {/if}
 
-{#if (search.phase === "ready" || search.phase === "empty") && (showNews || showTimetable)}
+{#if (search.phase === "ready" || search.phase === "empty") && (publicationBrowse.length || showTimetable)}
   <div class="flex flex-wrap items-center gap-x-5 px-4 text-sm font-medium text-primary-text">
-    {#if showNews}
+    {#each publicationBrowse as type (type)}
       <a
         class="inline-flex min-h-11 items-center py-2 underline-offset-4 hover:underline"
-        href={publicationListHref({ query: question, fold: true })}
-      >{copy.browsePublications}</a>
-    {/if}
+        href={publicationListHref({ type, query: question, fold: true })}
+      >{browsePublicationLabel(type)}</a>
+    {/each}
     {#if showTimetable}
       <a
         class="inline-flex min-h-11 items-center py-2 underline-offset-4 hover:underline"

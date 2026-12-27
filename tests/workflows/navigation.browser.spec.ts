@@ -228,9 +228,7 @@ test("saved events and classes open within their own directories", async ({
     }),
   ).toBeOK();
   await page.goto("/workspace/subscriptions/activities");
-  await expect(page).toHaveURL(
-    "/catalog/young-events?list=saved&include=organizers",
-  );
+  await expect(page).toHaveURL("/activities?list=saved&include=organizers");
   const selection = page.locator(
     '[data-directory-lists] [aria-current="page"]',
   );
@@ -239,7 +237,7 @@ test("saved events and classes open within their own directories", async ({
     await page.getByRole("button", { name: "Menu", exact: true }).tap();
   const nav = page.locator("[data-shell-navigation]");
   await expect(nav.locator('a[href="/workspace/calendar"]')).toBeVisible();
-  await expect(nav.locator('a[href="/catalog/young-events"]')).toHaveAttribute(
+  await expect(nav.locator('a[href="/activities"]')).toHaveAttribute(
     "aria-current",
     "page",
   );
@@ -289,7 +287,7 @@ test("daily destinations stay one sidebar click away across modules", async ({
     "/workspace/homeworks",
     "/workspace/todos",
     "/workspace/exams",
-    "/catalog/young-events",
+    "/activities",
     "/catalog/sections?list=saved",
   ];
   const documents: string[] = [];
@@ -377,8 +375,8 @@ test.describe("local views", () => {
     for (const [href, label] of [
       ["/campus/map", "地图"],
       ["/catalog/links", "网站"],
-      ["/news?type=news", "新闻"],
-      ["/news?type=notice", "公告"],
+      ["/news", "新闻"],
+      ["/notices", "公告"],
     ]) {
       await expect(nav.locator(`a[href="${href}"]`)).toHaveText(label);
     }
@@ -388,10 +386,9 @@ test.describe("local views", () => {
   }) => {
     const nav = page.locator("[data-local-navigation]");
     for (const [path, query, other, list] of [
-      ["/catalog/young-events", "search=read", "活动日历", "活动列表"],
+      ["/activities", "search=read", "活动日历", "活动列表"],
       ["/news", "query=exam", "来源目录", "列表"],
-      ["/news", "type=news&query=exam", "来源目录", "列表"],
-      ["/news", "type=notice&query=exam", "来源目录", "列表"],
+      ["/notices", "query=exam", "来源目录", "列表"],
     ]) {
       await page.goto(`${path}?${query}`);
       await nav.getByRole("link", { name: other, exact: true }).click();
@@ -400,22 +397,45 @@ test.describe("local views", () => {
       await expect(page).toHaveURL(`${path}?${query}`);
     }
   });
+
+  test("notices expose the updates view and retain the list search", async ({
+    page,
+  }) => {
+    await page.goto("/notices?query=exam");
+    const nav = page.locator("[data-local-navigation]");
+    const updates = nav.getByRole("link", { name: "公告事项", exact: true });
+    await expect(updates).toHaveAttribute(
+      "href",
+      "/notices/updates?query=exam",
+    );
+    await updates.click();
+    await expect(nav.locator('[aria-current="page"]')).toHaveAttribute(
+      "href",
+      "/notices/updates?query=exam",
+    );
+    await nav.getByRole("link", { name: "列表", exact: true }).click();
+    await expect(page).toHaveURL("/notices?query=exam");
+    await page.goto("/news");
+    await expect(
+      nav.getByRole("link", { name: "公告事项", exact: true }),
+    ).toHaveCount(0);
+  });
 });
 
 test("news and notices are separate destinations in the publication navigation", async ({
   page,
   isMobile,
 }) => {
-  await page.goto("/news?type=news");
+  await page.goto("/news");
   const nav = page.locator(
     isMobile ? "[data-mobile-peers]" : "[data-shell-navigation]",
   );
-  const news = nav.locator('a[href="/news?type=news"]');
-  const notices = nav.locator('a[href="/news?type=notice"]');
+  const news = nav.locator('a[href="/news"]');
+  const notices = nav.locator('a[href="/notices"]');
   await expect(news).toHaveAttribute("aria-current", "page");
   await expect(notices).not.toHaveAttribute("aria-current");
   await notices.click();
-  await expect(page).toHaveURL("/news?type=notice");
+  await expect(page).toHaveURL("/notices");
   await expect(notices).toHaveAttribute("aria-current", "page");
   await expect(news).not.toHaveAttribute("aria-current");
   await page.reload();

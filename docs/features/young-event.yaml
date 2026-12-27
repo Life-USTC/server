@@ -16,6 +16,17 @@ access:
   admin: Can browse second-classroom (第二课堂) signup events from young.ustc.edu.cn.
   agent: Can read second-classroom (第二课堂) signup events from young.ustc.edu.cn.
 requirements:
+- id: young-event.unified-activities
+  category: behavior
+  rule: The activity directory combines Young sessions and public activities extracted from articles.
+  acceptance:
+    given: An article can point to an official session or describe an independent activity.
+    when: A visitor opens /activities, /activities/calendar, search or a related activity.
+    then:
+    - Merge public activities before pagination. Present one entry per session with links to the supporting articles.
+    - Preserve date precision and reserve credits, quotas and signup controls for the catalog.
+    - Open the same activity dialog and linkable detail page from both sources.
+    - Keep each subscription on the session identity and include scheduled saved activities in calendar exports.
 - id: young-event.related-notices
   category: behavior
   rule: An event detail links back to the reviewed public sources for that exact session. Young controls the schedule, registration and credits.

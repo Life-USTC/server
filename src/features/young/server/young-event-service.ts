@@ -549,6 +549,7 @@ async function readYoungEventRows(
   skip: number,
   take: number,
   status?: YoungStatusFilter,
+  now = Date.now(),
 ) {
   const { dateOrderBy } = query;
   const select = {
@@ -575,7 +576,7 @@ async function readYoungEventRows(
     });
 
   if (status) {
-    const ids = await readYoungStatusPage(db, query, status, skip, take);
+    const ids = await readYoungStatusPage(db, query, status, skip, take, now);
     if (!ids.length) return [];
     const rows = await read({ youngId: { in: ids } }, 0, ids.length);
     const byId = new Map(rows.map((row) => [row.youngId, row]));
@@ -610,6 +611,60 @@ async function readRankedEvents<T>(
     take - first.length,
   );
   return [...first, ...rest];
+}
+
+/** The web directory needs ordered windows before combining sources. */
+export function youngDirectoryReader(
+  db: Prisma.TransactionClient,
+  input: YoungEventListInput,
+  now: Date,
+) {
+  const query = buildYoungEventListQuery(input, now);
+  const order = input.tableFilters?.order;
+  const text = input.tableFilters?.status?.trim() ?? "";
+  const status =
+    input.tableStatusLabels && (text || order === "closing" || order === "soon")
+      ? { ...input.tableStatusLabels, order, text }
+      : undefined;
+  return async (skip: number, take: number, hydrate: boolean) => {
+    const records = await readYoungEventRows(
+      db,
+      query,
+      true,
+      skip,
+      take,
+      status,
+      +now,
+    );
+    if (!records.length) return [];
+
+    const [context, preferred] = await Promise.all([
+      hydrate ? readWebEventContext(db, records) : null,
+      query.preferred
+        ? db.youngEvent.findMany({
+            where: {
+              AND: [
+                query.preferred,
+                { youngId: { in: records.map((row) => row.youngId) } },
+              ],
+            },
+            select: { youngId: true },
+          })
+        : [],
+    ]);
+    const preferredIds = new Set(preferred.map((r) => r.youngId));
+    return records.map((record) => {
+      const members = record.organizationMembers ?? [];
+      return {
+        preferred: preferredIds.has(record.youngId),
+        row: {
+          ...toYoungWebEventSummary(record, members),
+          ...context?.get(record.youngId),
+          organizers: organizationsInRole(members, "organizer"),
+        },
+      };
+    });
+  };
 }
 
 /** Same predicates and phrase priority as the directory, without totals,

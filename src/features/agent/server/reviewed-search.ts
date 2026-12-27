@@ -138,7 +138,8 @@ export async function relatedItems(
   const phrase = (dated?.topic ?? query).trim();
   if (!phrase) return [];
   const campuses = campusNames(phrase);
-  const scope = Prisma.sql`${dated ? itemDate(dated) : Prisma.sql`true`} AND
+  const scope = Prisma.sql`i.kind <> 'activity' AND
+    ${dated ? itemDate(dated) : Prisma.sql`true`} AND
     ${campuses.length ? requireTerms(itemDocument, [campuses]) : Prisma.sql`true`}`;
   const [keywords, neighbors] = await Promise.all([
     itemKeywordCandidates(db, phrase, scope),
@@ -170,7 +171,9 @@ export async function relatedItems(
   // A vector is a reference to one statement, not the current state of the
   // occurrence. Match against visible revisions, then resolve both result
   // sets to their current statement, including later cancellations.
-  const rows = await db.$queryRaw<PublicItem[]>(Prisma.sql`
+  const rows = await db.$queryRaw<
+    (PublicItem & { publicationType: "news" | "notice" })[]
+  >(Prisma.sql`
     WITH keyword AS (
       SELECT * FROM jsonb_to_recordset(${JSON.stringify(keywords)}::jsonb)
         AS k(occurrence text, score double precision)
@@ -179,9 +182,11 @@ export async function relatedItems(
       FROM (SELECT * FROM keyword UNION ALL SELECT * FROM semantic) AS hits
       GROUP BY occurrence
     )
-    SELECT i.* FROM (
+    SELECT i.*, p."publicationType" FROM (
       ${currentItemsSql(Prisma.sql`ci.occurrence IN (SELECT occurrence FROM ranked)`)}
     ) i JOIN ranked USING (occurrence)
+    JOIN "Publication" p ON p.id=i."publicationId"
+    WHERE i.kind <> 'activity'
     ORDER BY ranked.score DESC,coalesce(i."publishedAt",i."announcedAt") DESC,i.occurrence
     LIMIT 7`);
   const now = new Date();
@@ -192,7 +197,6 @@ export async function relatedItems(
     title: i.title,
     change: i.change,
     locations: i.locations,
-    youngId: i.youngId,
     start:
       i.startsAt &&
       (i.startDay
@@ -204,6 +208,7 @@ export async function relatedItems(
         ? formatShanghaiDate(new Date(+i.endsAt - 1))
         : formatShanghaiTimestamp(i.endsAt)),
     publicationId: i.publicationId,
+    publicationType: i.publicationType,
     publishedAt: i.publishedAt && formatShanghaiTimestamp(i.publishedAt),
   }));
 }

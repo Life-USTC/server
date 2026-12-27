@@ -2,11 +2,18 @@
 import MonthGrid from "#lib/components/calendar/MonthGrid.svelte";
 import ModelLabel from "#lib/components/ModelLabel.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
+import { activityDirectoryCopy } from "@/features/activities/lib/directory-copy";
+import {
+  activityRowId,
+  noticeActivityDays,
+  noticeActivityTime,
+  noticeClockLabel,
+} from "@/features/activities/lib/directory-display";
+import type { ActivityCalendarEvent } from "@/features/activities/server/directory";
 import type { YoungCalendarDay } from "@/features/young/lib/young-calendar";
 import type { YoungCalendarConflicts } from "@/features/young/lib/young-calendar-conflicts";
 import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
 import { campusDateRange } from "@/shared/lib/campus-range";
-import type { YoungCalendarEvent } from "../server/young-event-service";
 
 let {
   labels,
@@ -23,7 +30,7 @@ let {
   selected: YoungCalendarDay;
   locale: string;
   hrefFor: (day: string) => string;
-  eventHref: (event: YoungCalendarEvent) => string;
+  eventHref: (event: ActivityCalendarEvent) => string;
   conflicts: YoungCalendarConflicts;
   conflictLabel: string;
 } = $props();
@@ -35,6 +42,7 @@ const palette = new Map([
   ["劳育", "#a46518"],
 ]);
 const en = $derived(locale === "en-us");
+const activityCopy = $derived(activityDirectoryCopy(locale));
 
 const monthDays = $derived(
   days.filter((day) => day.key.slice(0, 7) <= selected.key.slice(0, 7)),
@@ -56,8 +64,12 @@ const clock = $derived(
 
 type Slot = { startAt: string; endAt: string | null };
 
-function sessionsOn(event: YoungCalendarEvent, day: Date): Slot[] {
+function sessionsOn(event: ActivityCalendarEvent, day: Date): Slot[] {
   const { conflictIntervals, startAt, endAt } = event;
+  if ("activityId" in event)
+    return startAt && !noticeActivityDays(event).crossesDay
+      ? [{ startAt, endAt }]
+      : [];
   if (!conflictIntervals?.length) {
     // The parent already grouped events by day. A multi-day window alone
     // cannot tell us when a particular session takes place.
@@ -84,7 +96,10 @@ const grid = $derived(
     events: day.isMuted
       ? []
       : day.events
-          .filter((event) => sessionsOn(event, day.date).length)
+          .filter(
+            (event) =>
+              "activityId" in event || sessionsOn(event, day.date).length,
+          )
           .map((event) => ({
             title: event.name,
             color: palette.get(event.module ?? "") ?? "var(--muted-foreground)",
@@ -99,12 +114,13 @@ const sessions = $derived(
     .sort((a, b) => Date.parse(a.slot.startAt) - Date.parse(b.slot.startAt)),
 );
 const ongoing = $derived(
-  selected.events.filter(
-    (event) =>
-      !event.conflictIntervals?.length &&
-      event.startAt &&
-      event.endAt &&
-      event.startAt.slice(0, 10) !== event.endAt.slice(0, 10),
+  selected.events.filter((event) =>
+    "activityId" in event
+      ? noticeActivityDays(event).crossesDay
+      : !event.conflictIntervals?.length &&
+        event.startAt &&
+        event.endAt &&
+        event.startAt.slice(0, 10) !== event.endAt.slice(0, 10),
   ),
 );
 
@@ -115,17 +131,32 @@ function overlaps(id: string, slot: Slot) {
       (other) => other.startAt === slot.startAt && other.endAt === slot.endAt,
     );
 }
+
+function rangeLabel(event: ActivityCalendarEvent) {
+  if ("activityId" in event) {
+    const { start, end } = noticeActivityDays(event);
+    if (event.startDay && event.endDay && start && end)
+      return campusDateRange(start, end, locale);
+    return noticeActivityTime(event, locale);
+  }
+  return event.startAt && event.endAt
+    ? campusDateRange(event.startAt, event.endAt, locale)
+    : "";
+}
 </script>
 
-{#snippet eventInfo(event: YoungCalendarEvent, slot?: Slot)}
+{#snippet eventInfo(event: ActivityCalendarEvent, slot?: Slot)}
   {@const color = palette.get(event.module ?? "")}
   <span class="tag" class:standard={!!color} style:--tag-color={color}>
-    {event.module || labels.otherModule}
+    {event.module || ("activityId" in event ? activityCopy.notice : labels.otherModule)}
   </span>
   <span class="event-copy">
     <span class="title"><ModelLabel model="activity">{event.name}</ModelLabel></span>
-    {#if slot && event.location}<small>{event.location}</small>{/if}
-    {#if slot && overlaps(event.youngId, slot)}
+    {#if (slot || "activityId" in event) && event.location}<small>{event.location}</small>{/if}
+    {#if "activityId" in event && event.change === "cancelled"}
+      <Badge variant="destructive">{activityCopy.state.cancelled}</Badge>
+    {/if}
+    {#if slot && overlaps(activityRowId(event), slot)}
       <Badge variant="secondary" class="h-auto max-w-full justify-self-start whitespace-normal">
         {conflictLabel}
       </Badge>
@@ -148,22 +179,26 @@ function overlaps(id: string, slot: Slot) {
         {dayLabel.format(selected.date)}
       </h3>
     </header>
-    {#each sessions as { event, slot } (slot)}
+    {#each sessions as { event, slot } (`${activityRowId(event)}:${slot.startAt}:${slot.endAt ?? ""}`)}
       <a class="row" href={eventHref(event)}>
         <span class="time">
-          <time datetime={slot.startAt}>{clock.format(new Date(slot.startAt))}</time>{#if slot.endAt}–<time datetime={slot.endAt}>{clock.format(new Date(slot.endAt))}</time>{/if}
+          {#if "activityId" in event && (event.startDay || event.endDay)}
+            {noticeClockLabel(event, locale)}
+          {:else}
+            <time datetime={slot.startAt}>{clock.format(new Date(slot.startAt))}</time>{#if slot.endAt}–<time datetime={slot.endAt}>{clock.format(new Date(slot.endAt))}</time>{/if}
+          {/if}
         </span>
         <span class="event-info">{@render eventInfo(event, slot)}</span>
       </a>
     {:else}
-      <p class="record-meta py-4">{labels.noSessions}</p>
+      {#if !ongoing.length}<p class="record-meta py-4">{labels.noSessions}</p>{/if}
     {/each}
     {#if ongoing.length}
-      <details>
+      <details open={ongoing.some((event) => "activityId" in event)}>
         <summary>{labels.ongoing} · {ongoing.length}</summary>
-        {#each ongoing as event (event.youngId)}
+        {#each ongoing as event (activityRowId(event))}
           <a class="row" href={eventHref(event)}>
-            <span class="time">{event.startAt && event.endAt ? campusDateRange(event.startAt,event.endAt,locale) : ""}</span>
+            <span class="time">{rangeLabel(event)}</span>
             <span class="event-info">{@render eventInfo(event)}</span>
           </a>
         {/each}

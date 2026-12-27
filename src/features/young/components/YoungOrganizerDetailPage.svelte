@@ -3,6 +3,7 @@ import CollectionPage from "#lib/components/CollectionPage.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import PlaceLink from "@/features/campus-map/PlaceLink.svelte";
+import { publicationDetailHref } from "@/features/publications/lib/publication-page-navigation";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import type {
   YoungEventPage,
@@ -84,7 +85,7 @@ const youngCopy = $derived(copy.youngEvents);
           <h2 class="pb-2 text-lg font-semibold">{publicationTitle}</h2>
           {#each profile.stories as story (story.id)}
             <article class="grid gap-1 border-t py-3 wrap-anywhere">
-              <a class="record-title hover:underline" href={`/news/${encodeURIComponent(story.id)}`}>{story.revision.title}</a>
+              <a class="record-title hover:underline" href={publicationDetailHref(story.id,null,story.publicationType)}>{story.revision.title}</a>
               {#if story.revision.publishedAt}
                 <p class="record-meta">{formatShanghaiDate(story.revision.publishedAt)}</p>
               {/if}

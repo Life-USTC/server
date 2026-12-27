@@ -120,25 +120,28 @@ test("only the owner follows the current statement, opts in and sees a corrected
     await page.getByRole("link", { name: "关注事项", exact: true }).click();
     await expect(page).toHaveURL(new URL(path, baseURL).href);
     const main = page.getByRole("main");
-    await expect(main.getByText(title, { exact: true })).toBeVisible();
+    const watch = main.getByRole("listitem").filter({
+      has: page.locator(`input[name="occurrence"][value="${occurrence}"]`),
+    });
+    await expect(watch.getByText(title, { exact: true })).toBeVisible();
     const schedule = main.getByText(/到点提醒仅发送到消息中心/);
     await expect(schedule).toBeHidden();
     await main.getByText("关注和提醒规则", { exact: true }).click();
     await expect(schedule).toBeVisible();
-    const version = await main.locator('input[name="version"]').inputValue();
+    const version = await watch.locator('input[name="version"]').inputValue();
     expect((await post("follow", version, "stale-owner")).status()).toBe(409);
     expect((await post("follow", "older")).status()).toBe(409);
-    await main.getByRole("button", { name: "关注此事项" }).click();
-    await expect(main.getByRole("button", { name: "开启提醒" })).toBeVisible();
+    await watch.getByRole("button", { name: "关注此事项" }).click();
+    await expect(watch.getByRole("button", { name: "开启提醒" })).toBeVisible();
     expect(await feed()).toHaveLength(0);
     const repeat = await Promise.all([
       post("follow", version),
       post("follow", version),
     ]);
     expect(repeat.map((r) => r.status())).toEqual([303, 303]);
-    await expect(main.getByText(`可选提醒 · ${date} 09:00`)).toBeVisible();
-    await main.getByRole("button", { name: "开启提醒" }).click();
-    await expect(main.getByRole("button", { name: "关闭提醒" })).toBeVisible();
+    await expect(watch.getByText(`可选提醒 · ${date} 09:00`)).toBeVisible();
+    await watch.getByRole("button", { name: "开启提醒" }).click();
+    await expect(watch.getByRole("button", { name: "关闭提醒" })).toBeVisible();
     const hidden = await other.get(dashboard);
     expect(await hidden.text()).not.toContain(title);
     expect((await other.get(ics)).status()).toBe(403);
@@ -152,7 +155,7 @@ test("only the owner follows the current statement, opts in and sees a corrected
     expect(
       (await user.get(ics, { headers: { "If-None-Match": tag } })).status(),
     ).toBe(304);
-    await main.getByRole("link", { name: "在日历查看" }).click();
+    await watch.getByRole("link", { name: "在日历查看" }).click();
     await expect(page).toHaveURL(new RegExp(`calendarDay=${date}`));
     await expect(
       main.locator('[data-agenda-view="timeline"]').getByText(title).first(),
@@ -196,7 +199,7 @@ test("only the owner follows the current statement, opts in and sees a corrected
       change,
     ]);
     expect(await feed()).toMatchObject([
-      { kind: "watch_change", href: `/news/${change}`, readAt: null },
+      { kind: "watch_change", href: `/notices/${change}`, readAt: null },
     ]);
     await expect(await user.post(read)).not.toBeOK();
     const removed = await user.get(ics, { headers: { "If-None-Match": tag } });
@@ -211,8 +214,8 @@ test("only the owner follows the current statement, opts in and sees a corrected
     expect(await feed()).toHaveLength(0);
     await page.goto(dashboard);
     await expect(main.getByText(title)).toHaveCount(0);
-    await main.getByRole("button", { name: "取消关注" }).first().click();
-    await expect(main.getByText("来源已撤回或暂不可见")).toHaveCount(0);
+    await watch.getByRole("button", { name: "取消关注" }).click();
+    await expect(watch).toHaveCount(0);
   } finally {
     await db.query('DELETE FROM "UserCampusWatch" WHERE occurrence=$1', [
       occurrence,

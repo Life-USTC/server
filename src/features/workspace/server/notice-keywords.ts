@@ -106,7 +106,7 @@ export function keywordFeedSql(userId: string, now: Date, unread: boolean) {
     UNION ALL
     SELECT 'notice:'||n.key,'keyword_notice',n.title,
       n.name||' · 匹配关键词「'||matches.words||'」', n.name||' · Matched “'||matches.words||'”',
-      '/news/'||n.id, NULL,NULL,n.id,NULL,NULL,NULL,NULL,NULL,
+      '/notices/'||n.id, NULL,NULL,n.id,NULL,NULL,NULL,NULL,NULL,
       n."createdAt",n."readAt",n."publishedAt"+interval '30 days',NULL
     FROM (${visibleKeywordNotices(userId, now)}) n
     CROSS JOIN LATERAL (

@@ -1,4 +1,7 @@
-import { hasPersonalList } from "@/lib/navigation/directory";
+import {
+  activityNavigationPath,
+  hasPersonalList,
+} from "@/lib/navigation/directory";
 import {
   isPublicNavigationPath,
   isSuccessfulPublicNavigationData,
@@ -19,9 +22,11 @@ function pagePath(pathname: string) {
 }
 
 function lifetime(pathname: string, now: number) {
+  const path = activityNavigationPath(pathname);
   if (
     pathname !== "/catalog/exams" &&
-    !pathname.startsWith("/catalog/young-events") &&
+    path !== "/activities" &&
+    !path.startsWith("/activities/") &&
     !pathname.startsWith("/catalog/young-organizers") &&
     !pathname.startsWith("/catalog/sections/")
   ) {

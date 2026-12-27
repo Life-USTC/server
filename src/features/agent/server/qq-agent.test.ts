@@ -21,12 +21,13 @@ const data: CampusData = {
       ? {
           revisionId: "v2",
           title: "调整",
+          publicationType: "notice",
           body: "地点变更为图书馆",
           publishedAt: null,
         }
       : null,
   news: async () => [{ id: "n1", title: "调整" }],
-  events: async () => [],
+  activities: async () => [],
 };
 const input: Envelope = {
   mode: "chat",
@@ -248,7 +249,10 @@ test("QQ refreshes the prior public source without turning a tool result or time
       ...input,
       messages: [
         ...input.messages,
-        { role: "assistant", content: "会场在东区\nhttps://life.test/news/n1" },
+        {
+          role: "assistant",
+          content: "会场在东区\nhttps://life.test/notices/n1",
+        },
         {
           role: "assistant",
           content:
@@ -269,7 +273,7 @@ test("QQ refreshes the prior public source without turning a tool result or time
   ctx.meter.steps = [];
   const result = await qqStep(e, data, ctx);
   assert.equal(result.kind, "reply");
-  assert.deepEqual(result.sources, ["/news/n1"]);
+  assert.deepEqual(result.sources, ["/notices/n1"]);
   const { messages: m } = JSON.parse(requests[0]);
   assert.deepEqual(
     m.map((v: { role: string }) => v.role),
@@ -522,5 +526,30 @@ test("QQ provider references stay in their lane and one missing-file retry repla
   await assert.rejects(
     qqStep(e, data, run(new Response("private text", { status: 500 })).ctx),
     /provider failure/,
+  );
+});
+
+test("QQ accepts only activity links returned by the unified directory", async () => {
+  const source = {
+    ...data,
+    activities: async () => [
+      { activityId: "s1", youngId: "s1", name: "首场" },
+      { activityId: "notice-standalone", youngId: null, name: "第二场" },
+    ],
+  };
+  const query = model(call("search_activities", { keyword: "音乐会" }));
+  const result = await qqStep(
+    input,
+    source,
+    run(query, answer("两场", ["s1", "notice-standalone"])).ctx,
+  );
+  assert.equal(result.kind, "reply");
+  assert.deepEqual(result.sources, [
+    "/activities/s1",
+    "/activities/notice-standalone",
+  ]);
+  await assert.rejects(
+    qqStep(input, source, run(query, answer("第三场", ["notice-hidden"])).ctx),
+    /unverified/,
   );
 });

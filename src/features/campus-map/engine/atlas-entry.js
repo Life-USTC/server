@@ -401,7 +401,7 @@ export function mountMap(db, history, signal, onRoomChange) {
     return true;
   }
   function openFeed(filter = "stories") {
-    location.assign(filter === "effects" ? "/news?kind=通知" : "/news");
+    location.assign(filter === "effects" ? "/notices" : "/news");
   }
   const view = new Viewer(
     db,
@@ -1660,7 +1660,7 @@ export function mountMap(db, history, signal, onRoomChange) {
   function openRelation(type, id, initial = false) {
     const path =
       type === "event" && Object.hasOwn(records.activities, id)
-        ? "/catalog/young-events/" + encodeURIComponent(id)
+        ? "/activities/" + encodeURIComponent(id)
         : type === "org" && Object.hasOwn(records.orgs, id)
           ? records.orgs[id].page
           : null;
@@ -3599,9 +3599,7 @@ export function mountMap(db, history, signal, onRoomChange) {
       return;
     }
     if (p.get("tab") === "news") {
-      location.replace(
-        p.get("feed") === "effects" ? "/news?kind=通知" : "/news",
-      );
+      location.replace(p.get("feed") === "effects" ? "/notices" : "/news");
       return;
     } else if (room) setPlace(room.fid, room.code);
     else if (fid) {

@@ -1,8 +1,40 @@
 import type { PublicationListFilters } from "../components/publication-component-types";
 
+type PublicationType = NonNullable<PublicationListFilters["type"]>;
+
+export function publicationScene(
+  pathname: string,
+): PublicationType | undefined {
+  if (pathname === "/notices" || pathname.startsWith("/notices/"))
+    return "notice";
+  if (pathname === "/news" || pathname.startsWith("/news/")) return "news";
+}
+
+export function publicationScenePath(type?: PublicationType) {
+  return type === "notice" ? "/notices" : "/news";
+}
+
+export function canonicalPublicationListPath(
+  url: Pick<URL, "pathname" | "search">,
+) {
+  const { pathname, search } = url;
+  if (pathname === "/news/campus" || pathname === "/notices/updates")
+    return `/notices/updates${search}`;
+  const type = publicationScene(pathname);
+  if (!type) return pathname + search;
+  const params = new URLSearchParams(search);
+  if (!params.has("type")) return pathname + search;
+  const legacy = params.get("type");
+  const base = publicationScenePath(
+    legacy === "news" || legacy === "notice" ? legacy : type,
+  );
+  const path = base + pathname.slice(publicationScenePath(type).length);
+  params.delete("type");
+  return params.size ? `${path}?${params}` : path;
+}
+
 export function publicationListHref(filters: PublicationListFilters, page = 1) {
   const params = new URLSearchParams();
-  if (filters.type) params.set("type", filters.type);
   if (filters.keyword) params.set("keyword", filters.keyword);
   if (filters.source?.length) params.set("source", filters.source.join(","));
   if (filters.organizationLevel?.length) {
@@ -11,28 +43,50 @@ export function publicationListHref(filters: PublicationListFilters, page = 1) {
   if (filters.query) params.set("query", filters.query);
   if (filters.fold) params.set("fold", "1");
   if (page > 1) params.set("page", String(page));
-  return params.size ? `/news?${params}` : "/news";
+  const path = publicationScenePath(filters.type);
+  return params.size ? `${path}?${params}` : path;
 }
 
 export function noticeHistoryHref(keyword: string) {
   return publicationListHref({ type: "notice", keyword, fold: true });
 }
 
-/** Only the public lists can be detail page return destinations. */
-export function publicationReturnHref(
-  from: string | null,
-  type?: PublicationListFilters["type"],
-) {
-  const fallback = publicationListHref({ type });
-  if (!from || !["/news", "/news/campus"].includes(from.split("?")[0]))
-    return fallback;
-  const target = new URL(from, "https://publication.invalid");
-  if (target.pathname !== "/news" && target.pathname !== "/news/campus")
-    return fallback;
-  return `${target.pathname}${target.search}`;
+export function noticeFollowHref(keyword?: string) {
+  const path = "/workspace/notice-keywords";
+  return keyword ? `${path}?keyword=${encodeURIComponent(keyword)}` : path;
 }
 
-export function publicationDetailHref(id: string, from: string) {
-  const params = new URLSearchParams({ from: publicationReturnHref(from) });
-  return `/news/${encodeURIComponent(id)}?${params}`;
+function publicationListReturn(from?: string | null) {
+  if (!from) return;
+  const path = from.split("?")[0];
+  if (
+    path !== "/news" &&
+    path !== "/notices" &&
+    path !== "/news/campus" &&
+    path !== "/notices/updates"
+  )
+    return;
+  const target = new URL(from, "https://publication.invalid");
+  return canonicalPublicationListPath(target);
+}
+
+/** Only the public lists can be detail page return destinations. */
+export function publicationReturnHref(
+  from?: string | null,
+  type?: PublicationType,
+) {
+  return publicationListReturn(from) ?? publicationScenePath(type);
+}
+
+export function publicationDetailHref(
+  id: string,
+  from?: string | null,
+  type?: PublicationType,
+) {
+  const back = publicationListReturn(from);
+  const path = publicationScenePath(
+    type ?? (back ? publicationScene(back.split("?")[0]) : undefined),
+  );
+  const detail = `${path}/${encodeURIComponent(id)}`;
+  return back ? `${detail}?${new URLSearchParams({ from: back })}` : detail;
 }

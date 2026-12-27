@@ -1,4 +1,9 @@
 import { error } from "@sveltejs/kit";
+import {
+  activitySourceFilter,
+  listActivityCalendar,
+  listActivityDirectory,
+} from "@/features/activities/server/directory";
 import { eventPublications } from "@/features/agent/server/items";
 import { CATALOG_PAGE_SIZE } from "@/features/catalog/server/catalog-page-constants";
 import {
@@ -14,7 +19,6 @@ import {
   getYoungEvent,
   getYoungOrganizer,
   getYoungSourceFreshness,
-  listYoungCalendarEvents,
   listYoungEventCategories,
   listYoungEvents,
   type YoungEventTimeBasis,
@@ -87,9 +91,11 @@ export async function loadYoungEventsPage({ locals, url }: AppPageLoadEvent) {
   };
   if (filters.organizerId) tableFilters.organizerId = filters.organizerId;
   const page = parsePositivePage(url.searchParams.get("page"));
+  const activitySource = activitySourceFilter(url.searchParams.get("source"));
+  if (activitySource !== "all") tableFilters.source = activitySource;
 
   const [result, categories, organizers] = await Promise.all([
-    listYoungEvents(
+    listActivityDirectory(
       {
         tableFilters,
         tableStatusLabels: { locale: locals.locale, copy: copy.youngEvents },
@@ -97,7 +103,7 @@ export async function loadYoungEventsPage({ locals, url }: AppPageLoadEvent) {
         page,
         pageSize: CATALOG_PAGE_SIZE,
       },
-      "window",
+      activitySource,
     ),
     listYoungEventCategories(),
     listYoungOrganizerOptions(),
@@ -107,6 +113,7 @@ export async function loadYoungEventsPage({ locals, url }: AppPageLoadEvent) {
     copy,
     locale: locals.locale,
     data: result.data,
+    activitySource,
     pagination: result.pagination,
     filters,
     // A URL with both scopes narrows the result to their intersection.
@@ -138,12 +145,16 @@ export async function loadYoungCalendarPage({ locals, url }: AppPageLoadEvent) {
   );
   const range = youngCalendarRange(view, anchorDate);
   const filters = eventPageFilters(url.searchParams);
-  const result = await listYoungCalendarEvents({
-    ...filters,
-    organizerId: tableFilterValues(filters.organizerId),
-    dateFrom: range.start,
-    dateTo: range.end,
-  });
+  const activitySource = activitySourceFilter(url.searchParams.get("source"));
+  const result = await listActivityCalendar(
+    {
+      ...filters,
+      organizerId: tableFilterValues(filters.organizerId),
+      dateFrom: range.start,
+      dateTo: range.end,
+    },
+    activitySource,
+  );
 
   return {
     copy: getYoungCalendarPageCopy(locals.locale),
@@ -152,6 +163,7 @@ export async function loadYoungCalendarPage({ locals, url }: AppPageLoadEvent) {
     anchorDate,
     today,
     range,
+    activitySource,
     filters,
     data: result.data,
     source: result.source,

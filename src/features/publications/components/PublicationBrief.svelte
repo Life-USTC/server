@@ -1,5 +1,6 @@
 <script lang="ts">
 import { formatShanghaiDate } from "#lib/time/shanghai-format.js";
+import { entryActivityId } from "@/features/activities/lib/activity";
 import CampusEntry from "@/features/agent/components/CampusEntry.svelte";
 import {
   activeDeadline,
@@ -21,6 +22,7 @@ let {
   summaryPrefix,
   fallbackSummary,
   c,
+  type,
 }: {
   brief: Brief;
   articleId: string;
@@ -29,8 +31,23 @@ let {
   summaryPrefix: string;
   fallbackSummary: string;
   c: PublicationPageCopy["campus"];
+  type: "news" | "notice";
 } = $props();
 
+const entries = $derived(
+  brief.items.map((item) => ({
+    item,
+    activityId: item.kind === "activity" ? entryActivityId(item) : null,
+  })),
+);
+const activities = $derived.by(() => {
+  const cards: { activityId: string; item: Brief["items"][number] }[] = [];
+  for (const { item, activityId } of entries) {
+    if (activityId && !cards.some((card) => card.activityId === activityId))
+      cards.push({ activityId, item });
+  }
+  return cards;
+});
 const updated = $derived(
   brief.items.some((i) => i.publicationId !== articleId),
 );
@@ -42,36 +59,24 @@ const showExcerpts = $derived(
   (excerpts.length > 0 || brief.items.length > 0) &&
     (!inlineExcerpts ||
       updated ||
-      brief.items.some(
-        (item) =>
-          !item.youngId ||
-          !item.youngEvent ||
-          item.change !== "announcement" ||
-          item.imageId,
+      entries.some(
+        ({ item, activityId }) =>
+          !activityId || item.change !== "announcement" || item.imageId,
       )),
 );
 </script>
 
 <div class="grid min-w-0 gap-3 [overflow-wrap:anywhere]">
-  {#each brief.items as item (item.occurrence)}
-    {#if item.youngId && item.youngEvent}
-      <PublicationActivityCard
-        {item}
-        event={item.youngEvent}
-        youngId={item.youngId}
-        {articleId}
-        {from}
-        {c}
-      />
-    {/if}
+  {#each activities as { activityId, item } (activityId)}
+    <PublicationActivityCard {item} {activityId} {articleId} {from} {c} />
   {/each}
   {#if updated}
     <p class="text-sm font-medium">{c.superseded}</p>
   {:else if brief.summary || fallbackSummary}
     <p class="text-pretty text-sm leading-relaxed">{summaryPrefix}{brief.summary || fallbackSummary}</p>
   {/if}
-  {#each brief.items as item (item.occurrence)}
-    {#if !item.youngId || !item.youngEvent}
+  {#each entries as { item, activityId } (item.occurrence)}
+    {#if !activityId}
       <CampusEntry {item} {c} {articleId} {from} showTitle={brief.items.length > 1} />
     {/if}
   {/each}
@@ -99,7 +104,7 @@ const showExcerpts = $derived(
             {#if tags.length}
               <div class="flex flex-wrap gap-x-3 text-primary-text">
                 {#each tags as tag (tag)}
-                  <a class="hover:underline" href={publicationListHref({ query: tag, fold: true })}>#{tag}</a>
+                  <a class="hover:underline" href={publicationListHref({ type, query: tag, fold: true })}>#{tag}</a>
                 {/each}
               </div>
             {/if}

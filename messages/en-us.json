@@ -276,14 +276,16 @@
       "courses": "Courses",
       "sections": "Sections",
       "teachers": "Teachers",
-      "youngEvents": "Second Classroom events",
+      "youngEvents": "Activities",
       "youngOrganizers": "Organizers",
       "rooms": "Rooms",
       "links": "Links",
-      "publications": "News & notices",
+      "publications": "News and notices",
       "homeworks": "Homework",
       "todos": "Todos"
-    }
+    },
+    "browseNews": "Browse news",
+    "browseNotices": "Browse notices"
   },
   "CalendarEventCard": {
     "session": "Class",
@@ -604,7 +606,7 @@
       },
       "notices": {
         "title": "Latest notices",
-        "viewAll": "All news and notices",
+        "viewAll": "All notices",
         "unavailable": "Notices are unavailable right now",
         "empty": "No notices yet",
         "retry": "Retry notices"
@@ -1308,7 +1310,7 @@
     "openMeteo": "Open-Meteo"
   },
   "youngEvents": {
-    "title": "Second Classroom",
+    "title": "Activities",
     "activitiesTitle": "Activity list",
     "calendarTitle": "Event calendar",
     "organizersTitle": "Organizers",
@@ -1319,7 +1321,7 @@
     "conflictScope": "We check confirmed times for synced classes, exams and saved events. Check your other plans and the organizer’s signup rules too.",
     "organizersDescription": "Organizers with activities in the current signup list appear first. Search by organizer name.",
     "organizerDetailDescription": "Browse activities and history from this organizer.",
-    "description": "Activities and registration dates from the USTC second classroom platform.",
+    "description": "Explore campus events, lectures, exhibitions and Second Classroom registration.",
     "platformName": "USTC second classroom platform",
     "sourceStaleNotice": "Activity data may be out of date. Check Second Classroom for current registration details.",
     "sourceLastSync": "Last synced (Shanghai time)",
@@ -1553,7 +1555,7 @@
     "dateKnownAny": "Either date known"
   },
   "campusUpdates": {
-    "title": "Campus updates",
+    "title": "Notice updates",
     "description": "Beijing time",
     "view": {
       "upcoming": "Upcoming",
@@ -1591,9 +1593,9 @@
     "reset": "Reset",
     "filter": "Filter by type",
     "when": "Date range",
-    "empty": "No matching campus updates",
+    "empty": "No matching updates",
     "more": "Show all dates",
-    "news": "Browse news and notices",
+    "news": "Browse notices",
     "summary": "Summary",
     "changed": "Updated",
     "superseded": "Check the later notice for changes to the information below.",
@@ -1613,7 +1615,9 @@
     "previous": "Previous",
     "follow": "Follow item",
     "updated": "Later notice available",
-    "all": "All updates"
+    "all": "All updates",
+    "activityChanges": "Activity changes",
+    "browseActivities": "Browse activities"
   },
   "publications": {
     "follow": "Follow keywords",
@@ -3635,7 +3639,7 @@
         "campusMap": "Find buildings, classrooms, AEDs and transit stops",
         "bus": "Next departures and timetables between campuses",
         "weather": "Current conditions and forecasts for each campus",
-        "youngEvents": "Second Classroom events, calendar, and organizers",
+        "youngEvents": "Campus activities, calendar, and organizers",
         "news": "News from university sources",
         "notices": "Notices from university sources",
         "links": "Frequently used campus websites, searchable and pinnable",

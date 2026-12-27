@@ -38,7 +38,7 @@ test("legacy navigation preserves filters for guests and signed-in readers", asy
     ],
     [
       "/workspace/subscriptions/activities?view=events&page=2",
-      "/catalog/young-events?list=saved&page=2&include=organizers",
+      "/activities?list=saved&page=2&include=organizers",
     ],
     [
       "/workspace/subscriptions/activities?manage=organizers&page=9&organizerPage=3",
@@ -123,11 +123,13 @@ test("private directories require sign-in, skip shared caches and reject ambiguo
     "/catalog/teachers?list=saved",
     "/catalog/courses?list=saved",
     "/catalog/young-events?list=saved&include=organizers",
-    "/catalog/young-events?list=saved",
+    "/activities?list=saved",
+    "/activities?list=saved&include=organizers",
     "/catalog/young-organizers?list=saved",
     "/search?list=saved&type=room",
     "/catalog/links?list=pinned",
     "/news?list=saved",
+    "/notices?list=saved",
     "/search?list=saved&q=IS3003&type=section",
   ];
   for (const path of directories) {

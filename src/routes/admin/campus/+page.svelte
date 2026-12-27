@@ -6,9 +6,13 @@ import Settings2 from "@lucide/svelte/icons/settings-2";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Input } from "#lib/components/ui/input/index.js";
+import {
+  activityHref,
+  entryActivityId,
+} from "@/features/activities/lib/activity";
 import AdminWorkspace from "@/features/admin/components/AdminWorkspace.svelte";
 import { periodText } from "@/features/agent/lib/timeline";
-import { youngDetailHref } from "@/features/young/lib/young-navigation";
+import { publicationDetailHref } from "@/features/publications/lib/publication-page-navigation";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 import type { PageProps } from "./$types";
 
@@ -77,10 +81,11 @@ let settingsOpen = $state(false);
 
     <ul class="-mt-4 min-w-0 divide-y">
       {#each data.rows as row (row.id)}
+        {@const activityId = row.kind === "activity" ? entryActivityId({occurrence: row.id, youngId: row.youngId}) : null}
         <li class="grid min-w-0 grid-cols-1 gap-2 py-5">
           <h2 class="record-title text-base leading-6 text-pretty md:text-lg">
-            {#if row.youngId}
-              <a class="underline-offset-4 hover:text-primary-text hover:underline" href={youngDetailHref(row.youngId)}>{row.title}</a>
+            {#if activityId}
+              <a class="underline-offset-4 hover:text-primary-text hover:underline" href={activityHref(activityId)}>{row.title}</a>
             {:else}
               {row.title}
             {/if}
@@ -108,7 +113,7 @@ let settingsOpen = $state(false);
           <ul class="mt-1 grid min-w-0 grid-cols-1 gap-1 border-l-2 ps-3">
             {#each row.sources as source (source.id)}
               <li class="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-1">
-                <a href={`/news/${encodeURIComponent(source.id)}`} class="inline-flex min-w-0 items-start gap-1.5 text-sm leading-5 text-primary-text underline-offset-4 hover:underline">
+                <a href={publicationDetailHref(source.id, null, source.publicationType)} class="inline-flex min-w-0 items-start gap-1.5 text-sm leading-5 text-primary-text underline-offset-4 hover:underline">
                   <FileText class="mt-0.5 size-3.5 shrink-0" aria-hidden="true"/>
                   <span>{source.title}</span>
                 </a>

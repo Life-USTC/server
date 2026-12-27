@@ -1,4 +1,9 @@
+import {
+  activityHref,
+  entryActivityId,
+} from "@/features/activities/lib/activity";
 import type { CampusPeriod } from "@/features/agent/lib/timeline";
+import { publicationDetailHref } from "@/features/publications/lib/publication-page-navigation";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
 import {
   formatShanghaiDate,
@@ -9,11 +14,34 @@ import type { WorkspaceTimelineItem } from "./workspace-agenda";
 export type CalendarWatch = CampusPeriod & {
   occurrence: string;
   publicationId: string;
+  publicationType?: "news" | "notice" | null;
   title: string;
   kind: string;
+  youngId?: string | null;
   locations: string[];
   approvedAt: Date;
 };
+
+export function watchedItemHref({
+  kind,
+  occurrence,
+  youngId = null,
+  publicationId,
+  publicationType,
+}: Pick<
+  CalendarWatch,
+  "kind" | "occurrence" | "youngId" | "publicationId" | "publicationType"
+>) {
+  const id =
+    kind === "activity" ? entryActivityId({ occurrence, youngId }) : null;
+  return id
+    ? activityHref(id)
+    : publicationDetailHref(
+        publicationId,
+        undefined,
+        publicationType ?? undefined,
+      );
+}
 
 // The calendar marks the due date, not each day the application form is open.
 // A day-only end is stored as the *following* midnight in Shanghai.
@@ -63,7 +91,7 @@ export function watchesOnDay(
       place,
       detail: place,
       sort: from ? Number(from.replace(":", "")) : -1,
-      href: `/news/${encodeURIComponent(row.publicationId)}`,
+      href: watchedItemHref(row),
     });
   }
   return result;

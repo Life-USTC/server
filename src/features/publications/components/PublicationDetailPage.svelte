@@ -9,6 +9,7 @@ import { formatShanghaiDate } from "#lib/time/shanghai-format.js";
 import PlaceLink from "@/features/campus-map/PlaceLink.svelte";
 import { publicationAttributionValue } from "@/features/publications/lib/publication-attribution";
 import {
+  noticeFollowHref,
   publicationDetailHref,
   publicationListHref,
   publicationReturnHref,
@@ -36,6 +37,7 @@ const brief = $derived(publication.brief);
 const topics = $derived([
   ...new Set([...publication.topics, ...(brief?.tags ?? [])]),
 ]);
+const isNotice = $derived(publication.publicationType === "notice");
 const summary = $derived.by(() => {
   if (publication.wechatMetadata) return revision.summary.trim();
   const characters = Array.from(revision.summary.trim());
@@ -68,7 +70,7 @@ const articleInformation = $derived(
 );
 </script>
 
-<svelte:head><title>{revision.title} · {copy.title} - Life@USTC</title></svelte:head>
+<svelte:head><title>{revision.title} · {copy.pageTitle} - Life@USTC</title></svelte:head>
 
 {#if publication.cover}
   {#key publication.cover}
@@ -88,7 +90,7 @@ const articleInformation = $derived(
   {#snippet actions()}<SaveButton type="publication" id={publication.id} name={revision.title} />{/snippet}
   {#snippet after()}
     <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-      <a class="min-w-0 hover:underline" href={publication.organizerHref ?? `/news?source=${encodeURIComponent(publication.source.id)}`}>{publication.source.name}</a>
+      <a class="min-w-0 hover:underline" href={publication.organizerHref ?? publicationListHref({type: publication.publicationType, source: [publication.source.id]})}>{publication.source.name}</a>
       {#each publication.mapLinks as target (target.href)}<PlaceLink {target}/>{/each}
       {#if revision.publishedAt}<time datetime={new Date(revision.publishedAt).toISOString()}>{formatShanghaiDate(revision.publishedAt)}</time>{/if}
       {#if revision.updatedAtSource && (!revision.publishedAt || formatShanghaiDate(revision.updatedAtSource) !== formatShanghaiDate(revision.publishedAt))}
@@ -98,7 +100,9 @@ const articleInformation = $derived(
     {#if topics.length}
       <div class="mt-2 flex min-w-0 flex-wrap gap-x-3 text-sm text-primary-text [overflow-wrap:anywhere]">
         {#each topics as keyword (keyword)}
-          <a class="py-1 hover:underline underline-offset-4" href={publicationListHref(publication.topics.includes(keyword) ? { keyword } : { query: keyword, fold: true })}>#{keyword}</a>
+          <a class="py-1 hover:underline underline-offset-4" href={publicationListHref(publication.topics.includes(keyword)
+            ? {type: publication.publicationType, keyword}
+            : {type: publication.publicationType, query: keyword, fold: true})}>#{keyword}</a>
         {/each}
       </div>
     {/if}
@@ -111,6 +115,7 @@ const articleInformation = $derived(
       {#if brief}
         <PublicationBrief
           {brief}
+          type={publication.publicationType}
           summaryPrefix={copy.summaryPrefix}
           fallbackSummary={summary}
           inlineExcerpts={publication.inlineExcerpts}
@@ -119,7 +124,14 @@ const articleInformation = $derived(
           from={returnHref}
         />
       {/if}
-      <div class="empty:hidden"><AddSourceTodo label={copy.addTodo} title={revision.title} {body} /></div>
+        <div class="flex flex-wrap items-center gap-3 empty:hidden">
+          <AddSourceTodo label={copy.addTodo} title={revision.title} {body} />
+          {#if isNotice}
+          <Button variant="link" class="px-0 text-primary-text" href={noticeFollowHref(topics.length === 1 ? topics[0] : undefined)}>
+            {copy.follow}
+          </Button>
+          {/if}
+        </div>
       {#if !publication.cover || publication.wechatMetadata || publication.renderedBodyHtml.trim()}
         {#key publication}
           <div bind:this={body}><PublicationBody html={publication.renderedBodyHtml} inlineImageUrls={publication.inlineImageUrls} emptyLabel={publication.wechatMetadata && revision.sourcePageUrl ? copy.wechatMetadata : copy.noBody} {copy} /></div>
@@ -177,7 +189,7 @@ const articleInformation = $derived(
         <h2 class="section-heading">{copy.alsoPublishedIn}</h2>
         <ul class="grid min-w-0 gap-2">
           {#each publication.alsoPublishedIn as sibling (sibling.id)}
-              <li class="min-w-0"><a class="text-sm text-primary-text hover:underline [overflow-wrap:anywhere]" href={publicationDetailHref(sibling.id, returnHref)}>{sibling.source.name}</a></li>
+              <li class="min-w-0"><a class="text-sm text-primary-text hover:underline [overflow-wrap:anywhere]" href={publicationDetailHref(sibling.id, returnHref, publication.publicationType)}>{sibling.source.name}</a></li>
           {/each}
         </ul>
       </section>

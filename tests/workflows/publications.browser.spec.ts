@@ -12,7 +12,8 @@ test("news and REST keep tied and undated rows on the same visible pages", async
   if (!connectionString) throw new Error("Missing isolated workflow database");
   const db = new Client({ connectionString });
   const source = `pages-${randomUUID()}`;
-  const filters = `source=${source}&organizationLevel=office&type=news`;
+  const filters = `source=${source}&organizationLevel=office`;
+  const apiFilters = filters + "&type=news";
   await db.connect();
   try {
     await db.query(
@@ -55,18 +56,43 @@ test("news and REST keep tied and undated rows on the same visible pages", async
       54,
     ];
     for (const number of [1, 2, 3]) {
-      const params = `${filters}&page=${number}`;
       const ids = expected.slice(20 * (number - 1), 20 * number);
-      const response = await request.get(`/api/publications?${params}`);
+      const response = await request.get(
+        `/api/publications?${apiFilters}&page=${number}`,
+      );
       await expect(response).toBeOK();
       expect(await response.json()).toMatchObject({
         data: ids.map((id) => ({ id: source + id })),
         pagination: { page: number, pageSize: 20, total: 43, totalPages: 3 },
       });
-      await page.goto(`/news?${params}`);
+      await page.goto(`/news?${filters}&page=${number}`);
       const stories = page.getByRole("heading", { name: /^Story / });
       await expect(stories).toHaveText(ids.map((id) => `Story ${id}`));
     }
+    const sourceEntry = (href: string) =>
+      page
+        .locator(`[data-publication-source="${source}"]`)
+        .or(
+          page
+            .getByRole("listitem")
+            .filter({ has: page.locator(`a[href="${href}"]`) }),
+        )
+        .filter({ visible: true });
+    await page.goto("/news/sources");
+    const newsSource = sourceEntry(`/news?source=${source}`);
+    await expect(newsSource).toContainText("43");
+    await expect(newsSource).toContainText("2026-01-01");
+    await expect(
+      newsSource.getByRole("link", { name: "Page order" }),
+    ).toHaveAttribute("href", `/news?source=${source}`);
+    await page.goto("/news/sources?type=notice");
+    await expect(page).toHaveURL("/notices/sources");
+    const noticeSource = sourceEntry(`/notices?source=${source}`);
+    await expect(noticeSource).toContainText("0");
+    await expect(noticeSource).toContainText("Nothing published yet");
+    await expect(
+      noticeSource.getByRole("link", { name: "Page order" }),
+    ).toHaveAttribute("href", `/notices?source=${source}`);
     const huge = "100000000000000000000";
     for (const [number, extra, last] of [
       ["5000", "", "3"],
@@ -100,7 +126,7 @@ test("news and REST keep tied and undated rows on the same visible pages", async
       [50, 2],
     ]) {
       const result = await request.get(
-        `/api/publications?${filters}&pageSize=${size}&page=${number}`,
+        `/api/publications?${apiFilters}&pageSize=${size}&page=${number}`,
       );
       await expect(result).toBeOK();
       const { data, pagination } = await result.json();
@@ -121,7 +147,7 @@ test("news and REST keep tied and undated rows on the same visible pages", async
   }
 });
 
-test("news omits archived site labels without hiding an article or changing the archive", async ({
+test("notices omit archived site labels without hiding a notice or changing the archive", async ({
   page,
   request,
 }) => {
@@ -169,7 +195,7 @@ test("news omits archived site labels without hiding an article or changing the 
 
       const main = page.getByRole("main");
       for (const suffix of ["", "&fold=1", "&query=冬季课程"]) {
-        await page.goto(`/news?source=teaching${suffix}`);
+        await page.goto(`/notices?source=teaching${suffix}`);
         await expect(
           main.getByRole("heading", { name: label.title }),
         ).toBeVisible();
@@ -220,6 +246,7 @@ test("news omits archived site labels without hiding an article or changing the 
         main.getByRole("heading", { name: label.title }),
       ).toBeVisible();
       await page.goto(`/news/${notice.id}`);
+      await expect(page).toHaveURL(`/notices/${notice.id}`);
       await expect(
         main.getByText(`Summary: ${notice.summary}`, { exact: true }),
       ).toBeVisible();
@@ -283,7 +310,7 @@ test("an article can open an editable todo without saving on cancel", async ({
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(id);
     await expect(dialog.locator('[name="content"]')).toHaveValue(
-      new RegExp("/news/" + id),
+      new RegExp("/notices/" + id),
     );
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(dialog).toHaveCount(0);

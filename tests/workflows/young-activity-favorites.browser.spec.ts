@@ -141,7 +141,7 @@ test("saved events combine direct and organizer reasons and keep empty organizer
     if (isMobile) await page.setViewportSize({ width: 320, height: 850 });
     await page.goto(favoritesPage);
     const main = page.getByRole("main");
-    const tracked = "/catalog/young-events?list=saved&include=organizers";
+    const tracked = "/activities?list=saved&include=organizers";
     const following = "/catalog/young-organizers?list=saved";
     await expect(page).toHaveURL(tracked);
     await expect(
@@ -178,7 +178,7 @@ test("saved events combine direct and organizer reasons and keep empty organizer
     await expect(record(ids.protectedDepartment)).toHaveCount(0);
 
     await main.getByRole("link", { name: "Show only events I saved" }).click();
-    await expect(page).toHaveURL("/catalog/young-events?list=saved");
+    await expect(page).toHaveURL("/activities?list=saved");
     await expect(record(ids.organizer)).toHaveCount(0);
     await expect(record(ids.both)).toHaveCount(1);
     await expect(record(ids.direct)).toHaveCount(1);
@@ -342,7 +342,7 @@ test("each activity and organizer page keeps a consistent snapshot across a with
   );
   const other = `${prefix}-other`;
   const label = 'Shared, "school"';
-  const events = "/catalog/young-events?list=saved&include=organizers";
+  const events = "/activities?list=saved&include=organizers";
   const followed = "/catalog/young-organizers?list=saved";
   await db.connect();
   try {
@@ -414,7 +414,7 @@ test("each activity and organizer page keeps a consistent snapshot across a with
     await db.query('BEGIN; LOCK TABLE "YoungEvent" IN ACCESS EXCLUSIVE MODE');
     const pending = Promise.all([
       page.request.get(
-        "/catalog/young-events/__data.json?list=saved&include=organizers&page=2",
+        "/activities/__data.json?list=saved&include=organizers&page=2",
       ),
       page.request.get(
         "/catalog/young-organizers/__data.json?list=saved&page=2",

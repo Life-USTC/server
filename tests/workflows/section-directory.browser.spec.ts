@@ -97,11 +97,7 @@ test("catalog model icons identify the same destinations in cards and tables", a
       "book-open",
     ],
     ["/catalog/teachers?search=T2401001", "/catalog/teachers/1", "user-round"],
-    [
-      "/catalog/young-events",
-      "/catalog/young-events/dev-scenario-young-event",
-      "ticket",
-    ],
+    ["/catalog/young-events", "/activities/dev-scenario-young-event", "ticket"],
     [
       "/catalog/young-events/organizers",
       "/catalog/young-organizers/school%3Afixture-young-unit",

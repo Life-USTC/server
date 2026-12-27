@@ -7,6 +7,11 @@ import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as NativeSelect from "#lib/components/ui/native-select/index.js";
 import { getShellViewer } from "#lib/shell/shell-viewer.js";
+import ActivityFollow from "@/features/activities/components/ActivityFollow.svelte";
+import { activityHref } from "@/features/activities/lib/activity";
+import { activityDirectoryCopy } from "@/features/activities/lib/directory-copy";
+import { periodText } from "@/features/agent/lib/timeline";
+import { publicationDetailHref } from "@/features/publications/lib/publication-page-navigation";
 import YoungReminderSettings from "@/features/young/components/YoungReminderSettings.svelte";
 import { youngDateTime } from "@/features/young/lib/young-event-display";
 import { directoryHref, savedOrganizersPath } from "@/lib/navigation/directory";
@@ -49,7 +54,6 @@ const browseHref = $derived(
       : "/campus"
     : publicationType
       ? directoryHref(page.url, {
-          type: publicationType,
           list: null,
           search: null,
         })
@@ -64,9 +68,6 @@ const browseHref = $derived(
     {#snippet toolbar()}
       <form method="GET" action={page.url.pathname} class="flex min-w-0 flex-wrap items-center gap-2" role="search" aria-label={placeholder}>
         <input type="hidden" name="list" value="saved" />
-        {#if publicationType}
-          <input type="hidden" name="type" value={publicationType} />
-        {/if}
         {#if selection.layout === "events" && selection.includeOrganizers}
           <input type="hidden" name="include" value="organizers" />
         {/if}
@@ -108,7 +109,10 @@ const browseHref = $derived(
         {#if selection.layout === "records"}
           {#each selection.data as item (item.type + "/" + item.id)}
             <li class="flex min-w-0 items-center gap-3 py-3" data-record-id={item.id}>
-              <a class="grid min-h-11 min-w-0 flex-1 grid-cols-1 content-center gap-1 hover:text-primary-text [overflow-wrap:anywhere]" href={item.path}>
+              <a class="grid min-h-11 min-w-0 flex-1 grid-cols-1 content-center gap-1 hover:text-primary-text [overflow-wrap:anywhere]"
+                href={publicationType && item.type === "publication"
+                  ? publicationDetailHref(item.id, page.url.pathname + page.url.search, publicationType)
+                  : item.path}>
                 {#if selection.global}<span class="flex items-center gap-1.5 text-xs text-muted-foreground">{labels.types[item.type]}</span>{/if}
                 <span class="font-medium">{item.title}</span>
                 {#if item.subtitle}<span class="text-sm text-muted-foreground">{item.subtitle}</span>{/if}
@@ -118,21 +122,25 @@ const browseHref = $derived(
           {/each}
         {:else if selection.layout === "events"}
           {@const copy = selection.copy}
-          {#each selection.data as row (row.youngId)}
-            <li class="flex min-w-0 items-start gap-3 py-4 @max-[19rem]/personal:flex-col" data-record-id={row.youngId}>
+          {#each selection.data as row (row.activityId)}
+            <li class="flex min-w-0 items-start gap-3 py-4 @max-[19rem]/personal:flex-col" data-record-id={row.activityId}>
               <div class="grid min-w-0 flex-1 grid-cols-1 gap-2 @max-[19rem]/personal:w-full">
-                <a class="font-medium hover:underline [overflow-wrap:anywhere]" href={`/catalog/young-events/${encodeURIComponent(row.youngId)}`}>{row.name}</a>
-                <p class="text-sm text-muted-foreground [overflow-wrap:anywhere]">{youngDateTime(row.startAt) ?? copy.unknown}{row.location ? ` · ${row.location}` : ""}</p>
-                {#if row.organizerNames.length}
-                  <p class="text-sm text-muted-foreground [overflow-wrap:anywhere]">{formatMessage(copy.organizerFavoriteReason,{names:names.format(row.organizerNames)})}
-                    {#if row.directFavorite}<span class="block">{copy.directFavoriteReason}</span>{/if}
-                  </p>
-                {/if}
-                {#if row.directFavorite}
-                  <YoungReminderSettings id={row.youngId} {copy} />
+                <a class="font-medium hover:underline [overflow-wrap:anywhere]" href={activityHref(row.activityId)}>{row.name}</a>
+                <p class="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                  {row.source === "notice" ? periodText(row, activityDirectoryCopy(page.data.locale).period) : youngDateTime(row.startAt) ?? copy.unknown}{row.location ? ` · ${row.location}` : ""}
+                </p>
+                {#if row.source === "young"}
+                  {#if row.organizerNames.length}
+                    <p class="text-sm text-muted-foreground [overflow-wrap:anywhere]">{formatMessage(copy.organizerFavoriteReason,{names:names.format(row.organizerNames)})}
+                      {#if row.directFavorite}<span class="block">{copy.directFavoriteReason}</span>{/if}
+                    </p>
+                  {/if}
+                  {#if row.directFavorite}
+                    <YoungReminderSettings id={row.youngId} {copy} />
+                  {/if}
                 {/if}
               </div>
-              <SaveButton compact type="event" id={row.youngId} name={row.name} />
+              <ActivityFollow compact activityId={row.activityId} locale={page.data.locale} title={row.name} />
             </li>
           {/each}
         {:else}

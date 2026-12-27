@@ -38,6 +38,7 @@ test("a live activity keeps one badge while registration and the timeline advanc
     await page.clock.fastForward(65 * 60_000);
     await expect(rowStatus).toHaveText(["进行中"]);
     await link.click();
+    await page.getByRole("dialog").locator("a[data-activity-page]").click();
     const timeline = main.getByRole("figure", { name: "活动时间线" });
     const steps = timeline.getByRole("listitem");
     await expect(steps).toHaveText([

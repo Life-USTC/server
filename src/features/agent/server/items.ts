@@ -29,6 +29,7 @@ export function visibleStatementsSql() {
 // The timeline instead collapses these to the latest state of the occurrence.
 export type EventPublication = {
   id: string;
+  publicationType: "news" | "notice";
   title: string;
   source: string;
   publishedAt: Date | null;
@@ -39,7 +40,7 @@ export function eventPublications(
   youngId: string,
 ) {
   return db.$queryRaw<EventPublication[]>`
-    SELECT p.id, COALESCE(cr.title,p.title) AS title, s.name AS source, cr."publishedAt"
+    SELECT p.id, p."publicationType", COALESCE(cr.title,p.title) AS title, s.name AS source, cr."publishedAt"
     ${visibleSourcesSql()}
     AND ci."youngId"=${youngId} AND ci.kind='activity'
     GROUP BY p.id, cr.id, s.name

@@ -4,6 +4,7 @@ import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 type View = "links" | "activities" | "notices";
 type Counts = Record<View, number>;
 type Source = {
+  publicationType: "news" | "notice";
   id: string;
   title: string;
   source: string;
@@ -48,7 +49,7 @@ export async function monitorPage(db: PrismaClient, query: URLSearchParams) {
       SELECT COALESCE('young:' || ci."youngId", ci.occurrence) AS id,
         ci.title, ci.kind, ci.change, ci."youngId", ci."startsAt", ci."endsAt",
         ci."startDay", ci."endDay", ci.locations, ci."revisionId", ci.position,
-        p.id AS "publicationId", COALESCE(cr.title, p.title) AS "articleTitle",
+        p.id AS "publicationId", p."publicationType", COALESCE(cr.title, p.title) AS "articleTitle",
         cr."publishedAt", s.name AS source, p."createdAt" AS "announcedAt",
         COALESCE(cr."publishedAt", p."publishedAt", p."createdAt") AS "sourceTime"
       FROM "CampusItem" ci
@@ -120,12 +121,13 @@ export async function monitorPage(db: PrismaClient, query: URLSearchParams) {
       SELECT json_agg(json_build_object(
         'id', s."publicationId",
         'title', s."articleTitle",
+        'publicationType', s."publicationType",
         'source', s.source,
         'publishedAt', s."publishedAt" AT TIME ZONE 'UTC'
       ) ORDER BY s."sourceTime" DESC, s."publicationId") AS items
       FROM (
         SELECT DISTINCT ON ("publicationId")
-          "publicationId", "articleTitle", source, "publishedAt", "sourceTime"
+          "publicationId", "publicationType", "articleTitle", source, "publishedAt", "sourceTime"
         FROM published WHERE id=o.id
         ORDER BY "publicationId", "sourceTime" DESC, position DESC
       ) s

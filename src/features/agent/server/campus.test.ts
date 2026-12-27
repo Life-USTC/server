@@ -10,7 +10,7 @@ const data: CampusData = {
     publishedAt: null,
     revisionId: "rev",
   }),
-  events: async () => [{ youngId: "e1", name: "讲座" }],
+  activities: async () => [{ activityId: "e1", youngId: "e1", name: "讲座" }],
   news: async () => [{ id: "n1", title: "停水" }],
 };
 function run(
@@ -35,7 +35,7 @@ function run(
                 arguments: JSON.stringify(
                   name === "submit_analysis"
                     ? value
-                    : name === "search_events"
+                    : name === "search_activities"
                       ? { keyword: "讲座" }
                       : { query: "停水" },
                 ),
@@ -86,7 +86,10 @@ test("answers use actual tool receipts and cumulative usage", async () => {
       usage: { input: 40, cached: 0, output: 4 },
     },
   );
-  await assert.rejects(run(input, answer, ["search_events"]), /unknown source/);
+  await assert.rejects(
+    run(input, answer, ["search_activities"]),
+    /unknown source/,
+  );
   await assert.rejects(run(input, answer, ["write"]), /unavailable tool/);
   await assert.rejects(
     run(input, answer, Array(4).fill("search_news")),
@@ -98,12 +101,17 @@ test("search tools only register the six visible results as evidence", async () 
   const { tools, known, titles, eventsSeen, related, followable } = campusTools(
     {
       ...data,
-      events: async () => ids.map((i) => ({ youngId: `e${i}`, name: "讲座" })),
+      activities: async () =>
+        ids.map((i) => ({
+          activityId: `e${i}`,
+          youngId: `e${i}`,
+          name: "讲座",
+        })),
       related: async () =>
         ids.map((i) => ({
           occurrence: `o${i}`,
           publicationId: `s${i}`,
-          kind: "activity",
+          kind: "service_change",
           state: "upcoming",
         })),
       news: async () => ids.map((i) => ({ id: `n${i}`, title: "讲座" })),
@@ -117,7 +125,7 @@ test("search tools only register the six visible results as evidence", async () 
     },
   );
   for (const [name, args] of [
-    ["search_events", { keyword: "讲座" }],
+    ["search_activities", { keyword: "讲座" }],
     ["search_items", { query: "讲座" }],
     ["search_news", { query: "讲座" }],
   ] as const) {
@@ -207,7 +215,7 @@ test("service changes must quote the actual revision and cannot link events", as
   );
   await assert.rejects(
     run(input, { ...analysis, items: [{ ...item, youngId: "e1" }] }, [
-      "search_events",
+      "search_activities",
     ]),
     /evidence/,
   );
@@ -230,7 +238,7 @@ test("a lecture proposal can only link a Young session returned by its lookup", 
     start: "2027-01-06T19:00",
     evidence: body,
   };
-  const suggest = (youngId: string | null, tools = ["search_events"]) =>
+  const suggest = (youngId: string | null, tools = ["search_activities"]) =>
     run(
       { publicationId: "lecture" },
       {
@@ -248,13 +256,16 @@ test("a lecture proposal can only link a Young session returned by its lookup", 
   assert.equal(result.proposal.items[0].youngId, "e1");
   await assert.rejects(suggest("e2"), /unverified event evidence/);
   await assert.rejects(suggest(null, []), /missing lookup/);
-  const recovered = await suggest("e1", ["submit_analysis", "search_events"]);
+  const recovered = await suggest("e1", [
+    "submit_analysis",
+    "search_activities",
+  ]);
   assert.ok(recovered && "proposal" in recovered);
-  assert.deepEqual(recovered.trace, ["search_events"]);
+  assert.deepEqual(recovered.trace, ["search_activities"]);
   assert.equal(recovered.usage.input, 60);
   assert.equal(recovered.proposal.items[0].youngId, "e1");
   await assert.rejects(
-    suggest("e2", ["submit_analysis", "search_events"]),
+    suggest("e2", ["submit_analysis", "search_activities"]),
     /unverified event evidence/,
   );
 });

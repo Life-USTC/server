@@ -61,6 +61,7 @@ const STATIC_PUBLIC_PATHS = new Set([
   "/campus",
   "/campus/map",
   "/news",
+  "/notices",
   "/account/sign-in",
   "/guides/markdown-support",
   "/api-docs",
@@ -94,7 +95,7 @@ const PUBLIC_CATALOG_PATHS = new Set([
   "/catalog/links",
 ]);
 const YOUNG_PUBLIC_PATH =
-  /^\/catalog\/(?:young-events|young-organizers)(?:\/[^/]+)?$/;
+  /^\/(?:activities|catalog\/(?:young-events|young-organizers))(?:\/[^/]+)?$/;
 
 /**
  * `/` is excluded alongside `/account/sign-in` even though both are in
@@ -122,6 +123,7 @@ export function isViewerIndependentPublicPath(pathname: string) {
 /** Pages whose imported facts follow the shared five-minute freshness budget. */
 export const usesImportedCatalogData = (pathname: string) =>
   pathname === "/" ||
+  YOUNG_PUBLIC_PATH.test(pathname) ||
   /^\/catalog\/(?:courses|sections|teachers|young-events|young-organizers)(?:\/|$)/.test(
     pathname,
   );
@@ -143,7 +145,7 @@ export function publicSsrCacheHeaders(
    * cannot outlive the day its activities were selected for.
    */
   const dayScopedPage = pathname === "/" || youngPage;
-  if (pathname === "/news") {
+  if (pathname === "/news" || pathname === "/notices") {
     return {
       "Cache-Control": "public, max-age=0, s-maxage=60",
       "Cloudflare-CDN-Cache-Control": "public, max-age=60",
@@ -192,6 +194,7 @@ export function publicSsrCacheHeaders(
 const DYNAMIC_OR_PRIVATE_ROOTS = [
   INTERNAL_ROUTE_PREFIX,
   "/account",
+  "/activities",
   "/admin",
   "/api",
   "/assistant",
@@ -199,6 +202,7 @@ const DYNAMIC_OR_PRIVATE_ROOTS = [
   "/community",
   "/media/avatars",
   "/news",
+  "/notices",
   "/oauth",
   "/search",
   "/workspace",

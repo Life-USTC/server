@@ -21,6 +21,7 @@ import {
   localizeCatalogLink,
 } from "@/features/catalog-links/lib/catalog-links";
 import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-links";
+import { publicationDetailHref } from "@/features/publications/lib/publication-page-navigation";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import AddSourceTodo from "@/features/todos/AddSourceTodo.svelte";
 import type {
@@ -273,7 +274,7 @@ const showTicketing = $derived(
               <li>
                 <a
                   class="group flex min-h-12 min-w-0 items-center gap-3 rounded-md px-3 py-2 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                  href={`/news/${encodeURIComponent(publication.id)}`}
+                  href={publicationDetailHref(publication.id,undefined,publication.publicationType)}
                   aria-labelledby={titleId}
                 >
                   <span class="grid min-w-0 flex-1 gap-1 wrap-anywhere">

@@ -64,7 +64,9 @@ requirements:
     when: Someone opens the original article, searches or browses the campus timeline.
     then:
     - Link to the current source, retain day precision and surface cancellation or restoration.
-    - Provide the same published Young session link in the article and campus timeline. Leave unlinked activities and service notices without a session link.
+    - Use the same activity link in articles, the directory and search. A catalog match uses the Young ID. A standalone activity uses its public occurrence. Service changes and deadlines stay in notice updates.
+    - Search activities in one tool across both sources. Exclude the current article’s own evidence when finding candidates. Keep activity records out of the general item tool.
+    - Coalesce matching sessions in one article only with evidence for the same title, place and schedule. Preserve separate audience requirements and avoid presenting one group’s instructions as universal.
     - Keep each independent announcement’s own summary and evidence when multiple articles link to one Young session. List that session once on the timeline and retain explicit corrections.
     - Exclude ended, cancelled, resolved and undated items from upcoming results. Keep history accessible.
     - Use the same search terms in published news, campus discovery and the related-item tool.

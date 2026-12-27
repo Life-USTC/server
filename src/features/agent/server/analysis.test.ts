@@ -110,7 +110,7 @@ test("keep the first four distinct literal highlights without losing a verified 
   const context = {
     ...source,
     events: new Set([youngId]),
-    tools: ["search_events"],
+    tools: ["search_activities"],
     body: "暂停 预告 在 🎶 礼堂 免票入场 节目单 演出当天",
   };
   const generated = {

@@ -201,27 +201,39 @@ async function queryPublicationPage(
 }
 
 /** Latest public headlines without the full list's count and attachment reads. */
-export function listPublicationHeadlines(limit: number, source?: string[]) {
+export function listPublicationHeadlines(
+  limit: number,
+  source?: string[],
+  type?: PublicationReadFilters["type"],
+) {
   return observeDatabaseOperation("publications.headlines", () =>
-    queryLatestHeadlines(limit, source),
+    queryLatestHeadlines(limit, source, type),
   );
 }
 
-async function queryLatestHeadlines(limit: number, source?: string[]) {
+async function queryLatestHeadlines(
+  limit: number,
+  source?: string[],
+  type?: PublicationReadFilters["type"],
+) {
   if (source?.length === 0) return [];
   const rows = await prisma.$queryRaw<
     {
       id: string;
+      publicationType: "news" | "notice";
       sourceName: string;
       title: string | null;
       publishedAt: Date | null;
     }[]
-  >(latestHeadlineQuery(limit, source));
-  return rows.map(({ id, sourceName, title, publishedAt }) => ({
-    id,
-    source: { name: sourceName },
-    revision: { title: title ?? "", publishedAt },
-  }));
+  >(latestHeadlineQuery(limit, source, type));
+  return rows.map(
+    ({ id, publicationType, sourceName, title, publishedAt }) => ({
+      id,
+      publicationType,
+      source: { name: sourceName },
+      revision: { title: title ?? "", publishedAt },
+    }),
+  );
 }
 
 /** A bounded public-only existence read for the page's no-data/no-match copy. */

@@ -32,6 +32,7 @@ const tools = new Set([
   "deepseek-ocr",
   "deepseek-asr",
   "deepseek-file",
+  "search_activities",
   "search_events",
   "search_items",
   "search_news",

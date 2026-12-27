@@ -3,6 +3,7 @@ import { fromStore } from "svelte/store";
 import { latestRead } from "#lib/browser/latest-read.svelte.js";
 import { getWebAnalytics } from "#lib/metrics/google-analytics.js";
 import { getShellViewer } from "#lib/shell/shell-viewer.js";
+import { openActivityDetail } from "@/features/activities/lib/open-detail";
 import type { GlobalSearchResultItem } from "@/features/search/server/global-search-types";
 import type { AppLocale } from "@/i18n/config";
 import { goto } from "$app/navigation";
@@ -114,7 +115,7 @@ export function createGlobalSearch(options: Options) {
     }
     options.onNavigate?.();
     if (item.external) window.open(item.href, "_blank", "noopener,noreferrer");
-    else void goto(item.href);
+    else if (!openActivityDetail(item.href)) void goto(item.href);
   }
 
   function itemId(item: GlobalSearchResultItem) {

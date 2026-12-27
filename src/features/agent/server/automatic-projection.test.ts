@@ -37,6 +37,150 @@ const draft: Proposal = {
 
 const noEvents = {} as Prisma.TransactionClient;
 
+test("recognize a republished notice activity only with independent date and topic evidence", async () => {
+  const previous = {
+    occurrence: "a".repeat(64),
+    title: "新生交流会",
+    startsAt: new Date("2027-01-10T02:00:00Z"),
+    endsAt: null,
+    startDay: false,
+    endDay: false,
+    sourceId: "publisher",
+    locations: ["学生活动中心"],
+    change: "announcement",
+  };
+  const announcement = "2027年1月10日 10:00 新生活动中心举行新生交流会。";
+  const activity: Statement = {
+    ...item,
+    title: previous.title,
+    kind: "activity",
+    related: previous.occurrence,
+    start: "2027-01-10T10:00:00+08:00",
+    end: null,
+    evidence: announcement,
+    locations: [],
+    linkEvidence: {
+      subject: previous.title,
+      when: "2027年1月10日 10:00",
+      unique: true,
+    },
+  };
+  const article = {
+    title: previous.title,
+    body: announcement,
+    sourceId: "another-publisher",
+  };
+  function catalog(competing: boolean) {
+    let query = 0;
+    return {
+      $queryRaw: async () => (query++ === 0 || competing ? [previous] : []),
+    } as unknown as Prisma.TransactionClient;
+  }
+  const result = await automaticProjection(
+    catalog(false),
+    article,
+    { ...draft, items: [activity] },
+    "second",
+  );
+  assert.equal(result.items[0]?.occurrence, previous.occurrence);
+  assert.equal(result.items[0]?.youngId ?? null, null);
+  assert.equal(
+    (
+      await automaticProjection(
+        catalog(true),
+        article,
+        { ...draft, items: [activity] },
+        "second",
+      )
+    ).items.length,
+    0,
+  );
+
+  const cancellation = "原定 2027年1月10日 10:00 的新生交流会取消举办。";
+  const proposal = {
+    ...draft,
+    items: [
+      {
+        ...activity,
+        change: "cancelled" as const,
+        start: null,
+        evidence: cancellation,
+      },
+    ],
+  };
+  const rejected = await automaticProjection(
+    catalog(false),
+    { ...article, body: cancellation },
+    proposal,
+    "third",
+  );
+  assert.deepEqual(rejected.skipped, [
+    { position: 0, reason: "unverified_change" },
+  ]);
+  const accepted = await automaticProjection(
+    catalog(false),
+    { ...article, body: cancellation, sourceId: "publisher" },
+    proposal,
+    "third",
+  );
+  assert.equal(accepted.items[0]?.occurrence, previous.occurrence);
+  assert.equal(accepted.items[0]?.change, "cancelled");
+  assert.deepEqual(accepted.items[0]?.startsAt, previous.startsAt);
+});
+
+test("keep one verified slot when a notice describes multiple participation modes", async () => {
+  const timing = "2027年1月6日 15:00–16:00";
+  const place = "读者服务中心";
+  const publicQuote = `${timing}在${place}举行。`;
+  const restrictedQuote = `${timing}在${place}举行。特邀嘉宾提前登记。`;
+  const otherQuote = `${timing}在${place}举行。志愿服务队请签到。`;
+  const source = {
+    title: "校园见面会",
+    body: [publicQuote, restrictedQuote, otherQuote].join("\n"),
+  };
+  const publicSlot: Statement = {
+    ...item,
+    title: source.title,
+    kind: "activity",
+    start: "2027-01-06T15:00:00+08:00",
+    end: "2027-01-06T16:00:00+08:00",
+    locations: [place],
+    audiences: [],
+    action: null,
+    evidence: publicQuote,
+  };
+  const restrictedSlot = {
+    ...publicSlot,
+    audiences: ["特邀嘉宾"],
+    action: "特邀嘉宾提前登记",
+    evidence: restrictedQuote,
+  };
+  const run = (items: Statement[]) =>
+    automaticProjection(noEvents, source, { ...draft, items }, "revision");
+  const merged = await run([restrictedSlot, publicSlot]);
+  assert.deepEqual(merged.skipped, []);
+  assert.equal(merged.items.length, 1);
+  assert.deepEqual(merged.items[0].audiences, []);
+  assert.equal(merged.items[0].action, null);
+  assert.equal(merged.items[0].evidence, publicQuote);
+  const separate = await run([
+    restrictedSlot,
+    { ...publicSlot, audiences: ["志愿服务队"], evidence: otherQuote },
+  ]);
+  assert.equal(separate.items.length, 2);
+  for (const difference of [
+    { locations: [] },
+    { title: "特邀嘉宾" },
+    { end: null },
+  ]) {
+    const distinct = await run([
+      restrictedSlot,
+      { ...publicSlot, ...difference },
+    ]);
+    assert.equal(distinct.items.length, 2);
+  }
+});
+
 function catalog(events: { youngId: string; startAt: Date | null }[]) {
   return {
     youngEvent: { findMany: async () => events },
