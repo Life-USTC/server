@@ -164,3 +164,125 @@ test("an unknown stop is removed without closing the schedule or changing the tr
   await expect(page.getByRole("dialog", { name: "校车时刻表" })).toBeVisible();
   await expect(page.locator("#atlas")).toHaveAttribute("data-stop", "no");
 });
+
+test("a small wheel movement zooms the map and a larger one keeps the current campus", async ({
+  page,
+}) => {
+  await page.goto("/campus/map?campus=east&mode=2d&date=2026-12-23");
+  const map = page.getByRole("application", { name: /校园地图/ });
+  await expect(map).toHaveAttribute("data-zoom", /\d+\.\d+/);
+  await expect(map).toHaveAttribute("data-scope", "east");
+  await expect(map.getByRole("button", { name: "第一教学楼" })).toBeVisible();
+  await expect(map.getByRole("button", { name: "东区图书馆" })).toBeVisible();
+  const url = page.url();
+  const zoom = () => map.evaluate((element) => Number(element.dataset.zoom));
+  const initial = await zoom();
+  await map.hover();
+  await page.mouse.wheel(0, -8);
+  await expect.poll(zoom).toBeGreaterThan(initial);
+
+  await page.mouse.wheel(0, 180);
+  await expect.poll(zoom).toBeLessThan(initial * 0.95);
+  await expect(map.locator("#paper")).toBeVisible();
+  await expect(map).toHaveAttribute("data-scope", "east");
+  await expect(page).toHaveURL(url);
+
+  await page.getByRole("button", { name: "全校概览", exact: true }).click();
+  await expect(map).toHaveAttribute("data-scope", "all");
+  await page.goBack();
+  await expect(map).toHaveAttribute("data-scope", "east");
+});
+
+test("pinch keeps the classroom under the fingers and continues dragging after one lifts", async ({
+  page,
+  isMobile,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/campus/map/lite?room=3A103&mode=2d&date=2026-12-23");
+  const map = page.getByRole("application", { name: /校园地图/ });
+  const room = page.locator("#room-layer .current polygon");
+  await expect(room).toBeVisible();
+  await expect(page.locator("#content .room-agenda")).toContainText(
+    "当天无已公布课程",
+  );
+  const url = page.url();
+  const frame = await map.boundingBox();
+  if (!frame) throw new Error("The campus map has no visible area");
+  const center = {
+    x: Math.round(frame.x + frame.width * 0.4),
+    y: Math.round(frame.y + frame.height * 0.65),
+  };
+  const roomRect = () =>
+    room.evaluate((polygon) => {
+      const { x, y, width, height } = polygon.getBoundingClientRect();
+      return { x, y, width, height };
+    });
+  const before = await roomRect();
+  const session = await page.context().newCDPSession(page);
+  if (!isMobile)
+    await session.send("Emulation.setTouchEmulationEnabled", {
+      enabled: true,
+      maxTouchPoints: 2,
+    });
+  const spread = (x: number, y: number, halfSpan: number) => [
+    { id: 1, x: x - halfSpan, y },
+    { id: 2, x: x + halfSpan, y },
+  ];
+  const moved = { x: center.x + 24, y: center.y - 12 };
+  const [left, right] = spread(moved.x, moved.y, 48);
+  const factor = 48 / 36;
+  const expected = {
+    x: moved.x + (before.x - center.x) * factor,
+    y: moved.y + (before.y - center.y) * factor,
+    width: before.width * factor,
+    height: before.height * factor,
+  };
+  const geometryError = async (dx = 0, dy = 0) => {
+    const box = await roomRect();
+    return Math.max(
+      Math.abs(box.x - expected.x - dx),
+      Math.abs(box.y - expected.y - dy),
+      Math.abs(box.width - expected.width),
+      Math.abs(box.height - expected.height),
+    );
+  };
+  try {
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: spread(center.x, center.y, 36),
+    });
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [left, right],
+    });
+    await expect.poll(() => geometryError()).toBeLessThan(2);
+
+    // Chromium keeps the other contact active when ending only this ID.
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [right],
+    });
+    for (const [dx, dy] of [
+      [-4, 0],
+      [-8, 0],
+      [-30, 14],
+    ]) {
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ ...left, x: left.x + dx, y: left.y + dy }],
+      });
+    }
+    await expect.poll(() => geometryError(-30, 14)).toBeLessThan(2);
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect(page.locator("#room-layer .current")).toHaveAttribute(
+      "data-v",
+      "3A103",
+    );
+    await expect(page).toHaveURL(url);
+  } finally {
+    await session.detach();
+  }
+});

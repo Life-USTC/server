@@ -412,8 +412,11 @@
       gap: 6px;
     }
     #mapview .tool {
-      height: 33px;
-      width: 33px;
+      height: 44px;
+      width: 44px;
+    }
+    #mapview .overview-tool {
+      width: auto;
     }
     #mapview .compass small {
       font-size: 10px;
@@ -630,9 +633,6 @@
     }
     #mapview[data-route="overlay"] #navtools .tool-stack .tool {
       border-block: none;
-      min-height: 32px;
-      height: 32px;
-      width: 33px;
     }
   }
   #mapview .map-place::before,

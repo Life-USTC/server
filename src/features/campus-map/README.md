@@ -6,6 +6,12 @@ The public directory links to `/campus/map`. The optional `place`, `room`, and
 The browser owns camera and floor transitions. SvelteKit shallow history keeps
 Back on the map until the visitor leaves the first selection.
 
+Dragging and zooming move the camera independently of navigation history.
+During motion the viewer reuses a padded canvas at a fixed tilt. Small pans
+also move the label layers together. Changing the map state or receiving new
+geometry invalidates this image. At rest, redraw at display resolution and
+update the picking camera before handling the next tap.
+
 ## Data ownership
 
 - The engine joins the features in `public/atlas/campuses.json` to

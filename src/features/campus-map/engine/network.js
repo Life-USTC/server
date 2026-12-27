@@ -415,11 +415,11 @@ export class TransitLayer {
       350,
     );
   }
-  paintTracks(view, c, overlay = false) {
+  paintTracks(camera, c, overlay = false) {
     if (this.feeder) return;
-    const { w, h, zoom } = view.v,
+    const { w, h, zoom } = camera,
       normal = !this.active;
-    const { cx, cy, tilt } = view.v,
+    const { cx, cy, tilt } = camera,
       zy = zoom * Math.cos(tilt);
     c.save();
     c.translate(w / 2, h / 2);
@@ -585,11 +585,11 @@ export class TransitLayer {
         place(...view.proj(e.p), e.ref, e.facility, e.closed);
     }
   }
-  paint(view, moving, exclude, surface) {
+  paint(view, moving, exclude) {
     const { w, h, zoom } = view.v,
-      cv = surface || this.canvas,
+      cv = this.canvas,
       c = cv.getContext("2d"),
-      d = surface ? 1 : Math.min(2, devicePixelRatio || 1);
+      d = moving ? 1 : Math.min(2, devicePixelRatio || 1);
     const normal = !this.active;
     this.dots = [];
     if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) {
@@ -597,14 +597,14 @@ export class TransitLayer {
       cv.height = Math.round(h * d);
     }
     c.setTransform(d, 0, 0, d, 0, 0);
-    if (!surface) c.clearRect(0, 0, w, h);
+    c.clearRect(0, 0, w, h);
 
     this.view = view;
     if (this.feeder) {
       this.dots = paintFeeder(c, view, this.feeder);
       return;
     }
-    if (this.name) this.paintTracks(view, c, true);
+    if (this.name) this.paintTracks(view.v, c, true);
     if (normal && (view.route || view.searchPins.length || view.showNews))
       return;
     const nearby = view.nearRail[view.scope] || [];

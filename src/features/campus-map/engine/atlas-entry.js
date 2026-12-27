@@ -416,22 +416,9 @@ export function mountMap(db, history, signal, onRoomChange) {
       else pick(id);
     },
     setFallback,
-    (key) => {
-      if (st.tab !== "places" || st.query) return;
-      st.scope = key;
-      if (areaOrder.includes(key)) st.campus = key;
-      else if (view.nearRail[key]) st.campus = view.groups[key][0];
-      if (st.selected) {
-        st.selected = "";
-        st.room = "";
-        st.floor = "";
-        st.filter = "all";
-      }
-      replaceNext = true;
-      render("keep");
-    },
     (key) => browse(key),
   );
+  const overviewTool = $("#overview-tool");
   view.transit = new TransitLayer(
     $("#mapview"),
     (name) => routeAction("station", name),
@@ -2634,6 +2621,8 @@ export function mountMap(db, history, signal, onRoomChange) {
           .join(""),
     );
     $("#ranges").replaceChildren();
+    overviewTool.hidden =
+      st.tab !== "places" || st.scope === "all" || !!st.query || !!st.story;
 
     const lens =
       st.tab === "bus" || st.tab === "feeder"
@@ -2994,6 +2983,7 @@ export function mountMap(db, history, signal, onRoomChange) {
           st.scope = v;
           render("reset");
         } else panorama(v);
+        if (el === overviewTool) view.frame.focus({ preventScroll: true });
         break;
       case "map":
         view.ctrl(v);
@@ -3716,7 +3706,7 @@ export function mountMap(db, history, signal, onRoomChange) {
     view.resize.disconnect();
     cancelAnimationFrame(view.raf);
     cancelAnimationFrame(view.transition);
-    clearTimeout(view.snapTimer);
+    clearTimeout(view.wheelTimer);
     view.gpu?.r.dispose();
     view.gpu?.r.forceContextLoss();
   };

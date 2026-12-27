@@ -641,16 +641,19 @@
   }
   #mapview .motion-map {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
+    top: 0;
+    left: 0;
+    max-width: none;
+    transform-origin: 0 0;
     pointer-events: none;
   }
-  #mapview.motion-render :is(#surround, #paper, #scene, .city-transport) {
+  #mapview.motion-render #labels {
+    overflow: visible;
+  }
+  #mapview.motion-render :is(#surround, #paper, #scene) {
     visibility: hidden;
   }
-  #mapview.motion-detail #scene,
-  #mapview.motion-detail canvas.city-transport {
+  #mapview.motion-detail #scene {
     visibility: visible;
   }
   #mapview #scene {

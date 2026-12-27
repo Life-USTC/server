@@ -30,6 +30,10 @@ requirements:
     descending ramps. Classroom schedules contain only public sessions, with no viewer timetable,
     signup or contact data. Count explicit interactions by action, omitting background loads, query
     text, destinations and credentials. Honor DNT and GPC.
+    Wheel and pinch zoom follow the pointer or moving fingers. After lifting one finger, keep
+    panning with the other. Preserve the campus, place and room during gestures. Provide a control
+    to return to the all-campus overview. Mark teaching buildings and libraries where labels fit
+    at campus scale.
   surfaces:
   - web
 - id: room-map.record-destinations

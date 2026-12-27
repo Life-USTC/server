@@ -211,6 +211,7 @@
   .map-switch,
   .layer-btn,
   .tool-stack,
+  .overview-tool,
   .city-north,
   #map-callout,
   #legendbox {
@@ -279,6 +280,13 @@
     position: relative;
     border-radius: 8px;
     gap: 0;
+  }
+  .tool.overview-tool {
+    align-self: stretch;
+    width: auto;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 650;
   }
   .tool + .tool::before {
     content: "";

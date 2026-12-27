@@ -29,7 +29,7 @@ export function bindPreview(view, placeSummary, signal) {
     if (
       view.inputs.size ||
       view.destination ||
-      view.zoomOrigin ||
+      view.wheelTimer ||
       !view.visible ||
       !target.isConnected
     )
