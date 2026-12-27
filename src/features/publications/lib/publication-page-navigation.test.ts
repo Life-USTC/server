@@ -33,6 +33,10 @@ test("publication scenes use typed paths through pagination and keyword history"
 });
 
 test("legacy list and source URLs preserve every filter while migrating scene", () => {
+  assert.equal(
+    canonicalPublicationListPath(url("/news?kind=通知&source=office&page=2")),
+    "/notices?source=office&page=2",
+  );
   assert.equal(canonicalPublicationListPath(url("/news?type=news")), "/news");
   assert.equal(
     canonicalPublicationListPath(

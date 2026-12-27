@@ -434,9 +434,8 @@ test("the activity directory and calendar share sessions and notice activities",
       "href",
       `/activities/${noticeId}`,
     );
-    await expect(
-      detail.getByRole("link", { name: new RegExp(keyword) }),
-    ).toHaveAttribute("href", `/notices/${publicationId}`);
+    const article = detail.locator(`a[href="/notices/${publicationId}"]`);
+    await expect(article).toHaveAccessibleName(new RegExp(keyword));
     await page.keyboard.press("Escape");
     await expect(detail).toBeHidden();
     await expect(notices).toBeFocused();

@@ -157,7 +157,8 @@ test("saved official and notice activities share a list, with owner-only reminde
     await expect(directoryStar).toHaveAttribute("aria-pressed", "true");
     await page
       .getByRole("main")
-      .getByRole("link", { name: title, exact: true })
+      .getByRole("link", { name: title })
+      .and(page.locator(`a[href="${path}"]`))
       .click();
     const modalStar = page
       .getByRole("dialog")

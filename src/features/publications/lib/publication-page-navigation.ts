@@ -23,8 +23,11 @@ export function canonicalPublicationListPath(
   const type = publicationScene(pathname);
   if (!type) return pathname + search;
   const params = new URLSearchParams(search);
-  if (!params.has("type")) return pathname + search;
-  const legacy = params.get("type");
+  // The previous campus map linked to the notice list using its localized tab name.
+  const mapNotice = pathname === "/news" && params.get("kind") === "通知";
+  if (!params.has("type") && !mapNotice) return pathname + search;
+  if (mapNotice) params.delete("kind");
+  const legacy = params.get("type") ?? (mapNotice ? "notice" : type);
   const base = publicationScenePath(
     legacy === "news" || legacy === "notice" ? legacy : type,
   );
