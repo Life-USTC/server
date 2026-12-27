@@ -37,10 +37,34 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=6144
     outputs:
       shards: ${{ steps.matrix.outputs.shards }}
+      docs: ${{ steps.changes.outputs.docs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
       - uses: ./.github/actions/setup-bun-env
+      - name: Identify documentation-only changes
+        id: changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          bun - <<'JS'
+          const base = await Bun.$`git rev-parse --verify HEAD^1`.quiet().nothrow();
+          if (process.env.GITHUB_BASE_REF !== "dev" || base.exitCode || base.text().trim() !== process.env.BASE_SHA) process.exit(0);
+          // Only regular additions and edits. Keep both sides of renames visible.
+          const diff = await Bun.$`git diff --no-renames --raw HEAD^1 HEAD`.quiet().nothrow();
+          if (diff.exitCode) process.exit(0);
+          const doc = /^:(?:000000|100644) 100644 [a-f0-9]+ [a-f0-9]+ [AM]\t(docs\/(?:[\w./-]+\.md|(?:features|policies)\/[\w.-]+\.yaml))$/;
+          const paths = diff.text().split("\n").filter(Boolean).map(line => doc.exec(line)?.[1]);
+          if (!paths.length || paths.some(path => !path)) process.exit(0);
+          for (const path of paths) {
+            if (path.endsWith(".yaml")) Bun.YAML.parse(await Bun.file(path).text());
+          }
+          await Bun.$`echo docs=true >> ${process.env.GITHUB_OUTPUT}`;
+          JS
       - name: Distribute native Playwright shards
+        if: steps.changes.outputs.docs != 'true'
         id: matrix
         run: |
           bun run test --list --fully-parallel --reporter=json > "$RUNNER_TEMP/workflows.json"
@@ -62,13 +86,16 @@ jobs:
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
 
       - name: Build Playwright preview
+        if: steps.changes.outputs.docs != 'true'
         run: bun run build
       - name: Pack Playwright preview
+        if: steps.changes.outputs.docs != 'true'
         run: |
           tar -I 'zstd -12 --long=26' -cf "$RUNNER_TEMP/playwright-preview.tar.zst" \
             .svelte-kit/cloudflare/workers/default \
             src/generated/prisma src/generated/prisma-node
       - name: Publish Playwright preview
+        if: steps.changes.outputs.docs != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-preview
@@ -81,6 +108,7 @@ jobs:
   workflows:
     name: Business workflows / group ${{ matrix.group }} of ${{ matrix.groups }}
     needs: prepare-workflows
+    if: needs.prepare-workflows.outputs.docs != 'true'
     runs-on: linux-cpu
     timeout-minutes: 20
     strategy:
@@ -293,5 +321,8 @@ jobs:
     permissions: {}
     steps:
       - name: Require successful checks
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+        if: >-
+          needs.check-static.result != 'success' ||
+          needs.prepare-workflows.result != 'success' ||
+          needs.workflows.result != (needs.prepare-workflows.outputs.docs == 'true' && 'skipped' || 'success')
         run: exit 1
