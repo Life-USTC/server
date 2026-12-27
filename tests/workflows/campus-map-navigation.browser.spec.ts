@@ -2,6 +2,51 @@ import { expect, test } from "@playwright/test";
 
 test.use({ locale: "zh-CN" });
 
+test("the map date picker follows leap days and restores focus to the clock", async ({
+  page,
+}) => {
+  await page.goto("/campus/map?mode=2d&campus=east&date=2028-02-28&time=10:51");
+  const clock = page.getByRole("button", { name: /^日期与时间 / });
+  await clock.click();
+  const picker = page.getByRole("group", { name: "日期与时间" });
+  const day = (date: string) =>
+    picker.getByRole("button", { name: new RegExp(`^${date} `) });
+  await expect(day("2028-02-28")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(day("2028-02-29")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(day("2028-03-01")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(clock).toBeFocused();
+  await expect(clock).toHaveAccessibleName("日期与时间 2028-03-01 10:51");
+  await page.reload();
+  await expect(clock).toHaveAccessibleName("日期与时间 2028-03-01 10:51");
+  await expect(page.getByRole("application")).toHaveAttribute(
+    "data-campus",
+    "east",
+  );
+});
+
+test("an unknown place opens the campus map and announces the fallback", async ({
+  page,
+}) => {
+  await page.goto("/campus/map?mode=2d&place=unlisted-place");
+  await expect(
+    page
+      .getByText("没有找到这个地点，已显示校区地图。", { exact: true })
+      .first(),
+  ).toBeVisible();
+  await expect(page.getByRole("application")).toHaveAttribute(
+    "data-scope",
+    "all",
+  );
+  await page.getByRole("button", { name: "筛选地点" }).click();
+  await expect(
+    page.getByRole("button", { name: "图书馆", exact: true }),
+  ).toBeVisible();
+});
+
 const timetable = {
   dates: { "2026-12-23": [0, "winter", "normal"] },
   patterns: [["11", "22"]],

@@ -1,24 +1,32 @@
 <script lang="ts">
 import { onMount } from "svelte";
-import { mountMap } from "@/features/campus-map/engine/atlas-entry.js";
+import { mountMap } from "@/features/campus-map/engine/atlas-entry";
+import type {
+  MapAssets,
+  MapData,
+} from "@/features/campus-map/engine/atlas-types";
 import { pushState, replaceState } from "$app/navigation";
 import { page } from "$app/state";
 import "@/features/campus-map/engine/map.css";
-import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
+import { toast } from "@ui-sdk/svelte/toast";
+import MapSearchDock from "@/features/campus-map/MapSearchDock.svelte";
 import type { PageData } from "./$types";
 
 let { data }: { data: PageData } = $props();
 const copy = $derived(data.mapCopy);
 
-const preloadFiles = ["campuses", "district"];
-const files = [
-  ...preloadFiles,
+const preloadFiles = [
+  "campuses",
+  "district",
   "rooms",
   "style",
   "sources",
   "profiles",
   "contained",
-];
+] satisfies (keyof MapAssets)[];
+type AtlasFiles = MapAssets & {
+  nearby: Awaited<ReturnType<MapData["loadNearby"]>>;
+};
 
 let failed = $state(false);
 let ready = $state(false);
@@ -27,38 +35,56 @@ onMount(() => {
   const controller = new AbortController();
   const { signal } = controller;
   let destroy: (() => void) | undefined;
-  async function loadAsset(key: string) {
+  async function loadAsset<K extends keyof AtlasFiles>(
+    key: K,
+  ): Promise<AtlasFiles[K]> {
     const res = await fetch(`/atlas/${key}.json`, { signal });
     if (!res.ok) throw new Error(key);
-    return res.json();
+    // The site serves these versioned map files from the checked atlas inventory.
+    return (await res.json()) as AtlasFiles[K];
   }
   async function start() {
     const lite = page.url.searchParams.get("mode") === "2d";
-    const entries = await Promise.all(
-      files.map(async (key) => [key, await loadAsset(key)]),
-    );
+    const [campuses, district, rooms, style, sources, profiles, contained] =
+      await Promise.all([
+        loadAsset("campuses"),
+        loadAsset("district"),
+        loadAsset("rooms"),
+        loadAsset("style"),
+        loadAsset("sources"),
+        loadAsset("profiles"),
+        loadAsset("contained"),
+      ]);
     if (signal.aborted) return;
     destroy = mountMap(
       {
-        ...Object.fromEntries(entries),
+        campuses,
+        district,
+        rooms,
+        style,
+        sources,
+        profiles,
+        contained,
         loadNearby: () => loadAsset("nearby"),
         lite,
-        transit: { dates: {}, patterns: [], trips: {}, routes: {}, meta: {} },
-        news: [],
       },
       {
-        get state() {
-          return page.state;
+        history: {
+          get state() {
+            return page.state;
+          },
+          back: () => history.back(),
+          pushState: (state, _title, url) => pushState(url, state),
+          replaceState: (state, _title, url) => replaceState(url ?? "", state),
         },
-        back: () => history.back(),
-        pushState: (state: App.PageState, _title: string, url: URL) =>
-          pushState(url, state),
-        replaceState: (state: App.PageState, _title: string, url?: URL) =>
-          replaceState(url ?? "", state),
-      },
-      signal,
-      (room: string) => {
-        selectedRoom = room;
+        signal,
+        onRoomChange: (room) => {
+          selectedRoom = room;
+        },
+        toast(message) {
+          if (!signal.aborted)
+            toast(message, { id: "campus-map", duration: 3800 });
+        },
       },
     );
     ready = true;
@@ -71,6 +97,7 @@ onMount(() => {
   });
   return () => {
     controller.abort();
+    toast.dismiss("campus-map");
     destroy?.();
   };
 });
@@ -81,42 +108,65 @@ onMount(() => {
   {/each}
 </svelte:head>
 <div class="atlas-frame">
- {#if failed}
- <p role="alert">{copy.loadFailed} <a href={page.url.href} data-sveltekit-reload>{copy.reload}</a></p>
- {:else}
-<div id="atlas">
-<div id="map-menu" popover="auto"><h3>{copy.campuses}</h3><nav aria-label={copy.chooseCampus} id="campuses"></nav><h3>{copy.metro}</h3><nav aria-label={copy.chooseMetroLine} id="rail-picker"></nav></div><div id="shell">
-<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div aria-label={copy.mapKeyboardHelp} id="mapview" role="application" tabindex="0">
-<canvas aria-hidden="true" id="surround"></canvas><canvas aria-hidden="true" id="paper"></canvas><canvas aria-hidden="true" hidden="" id="scene"></canvas>
-<div hidden="" id="ride-layer"></div><svg aria-hidden="true" id="streettrace"><path fill="none" stroke="var(--map-trace-stroke)" stroke-dasharray="9 6" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></path></svg><div id="campus-labels"></div><div id="labels"></div><nav aria-label={copy.mapArea} id="ranges"></nav>
-<button aria-label={copy.nearbyCampuses} class="float-panel" data-do="range" data-v="core" hidden="" id="inset" type="button"><canvas aria-hidden="true"></canvas><span aria-hidden="true" class="inset-tags"></span><span class="inset-bottom"></span></button>
-<div class="floatbar"><button type="button" aria-controls="map-calendar" aria-label={copy.dateAndTime} data-do="time" id="when"></button><button type="button" aria-controls="map-menu" aria-label={copy.campusesAndMetro} data-do="choose-map" id="layer-tool"></button></div>
-<div id="navtools"></div>
-<div hidden="" id="legendbox"></div>
-<div class="attribution"><span id="scale"></span><div class="fineprint">© <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap</a> · <a href="https://map.ustc.edu.cn/" rel="noopener noreferrer" target="_blank">{copy.virtualCampus}</a></div></div>
-<div aria-hidden="true" class="loading-mark">{copy.loadingModels}</div>
-<aside aria-label={copy.placeHours} class="float-panel" hidden="" id="venue-pin"></aside><button aria-label={copy.searchOtherPlaces} class="float-panel" data-do="venue-search" hidden="" id="venue-search" type="button"></button></div>
-<aside aria-label={copy.searchAndDetails} id="panel">
-<button aria-label={copy.resizePanel} class="handle" data-do="expand" id="handle" type="button"><span></span></button>
-<div class="panel-top">
-<div class="search-box"><span aria-hidden="true" id="search-glyph"></span><input aria-label={copy.searchLabel} autocapitalize="characters" autocomplete="off" id="search" disabled={!ready} placeholder={copy.searchPlaceholder} spellcheck="false" type="search"/><button aria-label={copy.clearSearch} class="clear" data-do="clear" hidden="" id="clear" title={copy.clearSearch} type="button"></button><kbd id="slash">/</kbd></div>
-{#if selectedRoom}
-  <SaveButton type="room" id={selectedRoom} name={selectedRoom} compact />
-{/if}
-<nav aria-label={copy.mapFeatures} id="tabs"></nav><button aria-label={copy.collapsePanel} data-do="fold" id="fold-panel" type="button"></button>
-</div>
-<div id="content" tabindex="-1"></div>
-</aside>
-</div>
-<dialog aria-labelledby="modal-title" id="modal"><div id="modal-inner"></div></dialog>
-<div aria-live="polite" hidden="" id="toast" role="status"></div>
-
-
-
-
-</div>
- {/if}
+  {#if failed}
+    <p role="alert">{copy.loadFailed} <a href={page.url.href} data-sveltekit-reload>{copy.reload}</a></p>
+  {:else}
+    <div id="atlas">
+      <div id="map-menu" popover="manual">
+        <h3>{copy.campuses}</h3>
+        <nav aria-label={copy.chooseCampus} id="campuses"></nav>
+        <h3>{copy.metro}</h3>
+        <nav aria-label={copy.chooseMetroLine} id="rail-picker"></nav>
+        <nav aria-label={copy.mapFeatures} id="tabs"></nav>
+      </div>
+      <div id="shell">
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <div aria-label={copy.mapKeyboardHelp} id="mapview" role="application" tabindex="0">
+          <canvas aria-hidden="true" id="surround"></canvas>
+          <canvas aria-hidden="true" id="paper"></canvas>
+          <canvas aria-hidden="true" hidden id="scene"></canvas>
+          <div hidden id="ride-layer"></div>
+          <svg aria-hidden="true" id="streettrace">
+            <path fill="none" stroke="var(--map-trace-stroke)" stroke-dasharray="9 6"
+              stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></path>
+          </svg>
+          <div id="campus-labels"></div>
+          <div id="labels"></div>
+          <nav aria-label={copy.mapArea} id="ranges"></nav>
+          <button aria-label={copy.nearbyCampuses} class="float-panel" data-do="range" data-v="core"
+            hidden id="inset" type="button">
+            <canvas aria-hidden="true"></canvas>
+            <span aria-hidden="true" class="inset-tags"></span>
+            <span class="inset-bottom"></span>
+          </button>
+          <div class="floatbar">
+            <button type="button" aria-label={copy.showAllAed} title={copy.showAllAed} data-do="aed" disabled={!ready} id="aed-tool">AED</button>
+            <button type="button" aria-controls="map-calendar" aria-label={copy.dateAndTime} data-do="time" disabled={!ready} id="when"></button>
+            <button type="button" aria-controls="map-menu" aria-label={copy.campusesAndMetro} data-do="choose-map" disabled={!ready} id="layer-tool"></button>
+          </div>
+          <div id="navtools"></div>
+          <div hidden id="legendbox"></div>
+          <div class="attribution">
+            <span id="scale"></span>
+            <div class="fineprint">
+              © <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap</a>
+              · <a href="https://map.ustc.edu.cn/" rel="noopener noreferrer" target="_blank">{copy.virtualCampus}</a>
+            </div>
+          </div>
+          <div aria-hidden="true" class="loading-mark">{copy.loadingModels}</div>
+          <aside aria-label={copy.placeHours} class="float-panel" hidden id="venue-pin"></aside>
+          <button aria-label={copy.searchOtherPlaces} class="float-panel" data-do="venue-search" hidden id="venue-search" type="button"></button>
+        </div>
+        <aside aria-label={copy.searchAndDetails} id="panel">
+          <button aria-label={copy.resizePanel} class="handle" data-do="expand" disabled={!ready} id="handle" type="button"><span></span></button>
+          <div id="content" tabindex="-1"></div>
+        </aside>
+        <MapSearchDock {copy} {ready} {selectedRoom} />
+      </div>
+      <dialog aria-labelledby="modal-title" id="modal"><div id="modal-inner"></div></dialog>
+      <div aria-label={copy.dateAndTime} role="group" id="map-calendar" popover="manual"></div>
+    </div>
+  {/if}
 </div>
 <style>
 .atlas-frame {

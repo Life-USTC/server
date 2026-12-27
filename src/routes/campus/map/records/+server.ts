@@ -13,15 +13,13 @@ export const GET: RequestHandler = async ({ url }) => {
     offset > 2147483647 ||
     query.length > 90 ||
     places.length > 64 ||
-    (!query && !places.length) ||
-    places.some((id) => !destination(id))
+    (!query && !places.length)
   )
     error(400);
-  return json(
-    await mapRecords(
-      query,
-      places.map((id) => destination(id)!.id),
-      offset,
-    ),
-  );
+  const ids = places.map((id) => {
+    const place = destination(id);
+    if (!place) error(400);
+    return place.id;
+  });
+  return json(await mapRecords(query, ids, offset));
 };

@@ -158,22 +158,6 @@
     background: var(--pearl);
     border-radius: 7px;
   }
-  #toast {
-    position: fixed;
-    left: 50%;
-    bottom: max(32px, env(safe-area-inset-bottom));
-    transform: translateX(-50%);
-    padding: 11px 18px;
-    border-radius: 12px;
-    background: #193c36;
-    color: #fff;
-    box-shadow: 0 3px 13px #1a312528;
-    font-size: 13px;
-    z-index: 30;
-    width: max-content;
-    max-width: 90vw;
-    pointer-events: none;
-  }
   @media (min-width: 1550px) {
     :scope {
       --side: 402px;

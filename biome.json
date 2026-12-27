@@ -62,19 +62,6 @@
   },
   "overrides": [
     {
-      "includes": [
-        "src/features/campus-map/engine/**/*.js",
-        "packages/campus-map/src/**/*.js"
-      ],
-      "linter": {
-        "rules": {
-          "correctness": {
-            "noUndeclaredVariables": "error"
-          }
-        }
-      }
-    },
-    {
       "includes": ["**/*.svelte"],
       "linter": {
         "rules": {

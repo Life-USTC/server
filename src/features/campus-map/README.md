@@ -6,6 +6,28 @@ The public directory links to `/campus/map`. The optional `place`, `room`, and
 The browser owns camera and floor transitions. SvelteKit shallow history keeps
 Back on the map until the visitor leaves the first selection.
 
+## Map modules
+
+- The Svelte page owns asset loading, the search dock, saved-room control,
+  notifications and the lifetime of the map. Preload only the assets needed
+  by every initial view. Keep nearby streets, floors and 3D models on demand.
+- `engine/atlas-session.ts` joins the raw atlas with the place directory
+  before indexing buildings and rooms. `atlas-types.ts` distinguishes the
+  input assets, enriched features and selection state.
+- `atlas-entry.ts` wires the viewer to the page. `map-controls.ts` binds
+  input, `map-actions.ts` dispatches actions and `map-navigation.ts` restores
+  URLs and history. Keep normalized names and room ordering local to a
+  session. A new map or locale gets a new search index.
+- `render-map.ts` updates the panels and passes a view state to `map.ts`.
+  `map-toolbar.ts` keeps menu buttons mounted across query and data changes.
+  Use `content.ts` for HTML fragments containing catalog text.
+- The viewer owns the camera. Its gesture, geometry, 2D drawing, caption
+  and label modules share the rendering package's coordinate types.
+  Aborting the page stops requests and listeners. Destroying the viewer
+  also releases the WebGL scene.
+
+## Drawing during gestures
+
 Dragging and zooming move the camera independently of navigation history.
 During motion the viewer reuses a padded canvas at a fixed tilt. Small pans
 also move the label layers together. Changing the map state or receiving new
@@ -46,7 +68,7 @@ on mount and invalidates cached pixels when the theme changes.
 - Each optional `facilities` entry uses a campus-local point `p` in meters,
   a kind (`entry`, `stairs`, `lift`) and an optional orientation in radians.
   Cite supporting plans or photographs for each mapped level in
-  `engine/access.js`. Keep building-wide counts and directions in the notes
+  `engine/access.ts`. Keep building-wide counts and directions in the notes
   when a source cannot locate a facility. The reference plans differ in date
   and precision. Never infer an accessible path or a currently open entrance.
 - Organization addresses are explicit YoungOrganizationPlace rows. See
