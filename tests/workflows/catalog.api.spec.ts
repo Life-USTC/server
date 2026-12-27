@@ -7,6 +7,7 @@ import {
   SHELL_BOOTSTRAP_PATH,
   sectionViewerPath,
 } from "@/lib/navigation/internal-routes";
+import { signIn } from "./setup";
 
 test("public catalog details keep their anonymous state for signed-in visitors", async ({
   baseURL,
@@ -26,14 +27,7 @@ test("public catalog details keep their anonymous state for signed-in visitors",
     extraHTTPHeaders: { origin: baseURL, ...headers },
   });
   try {
-    await expect(
-      await signedIn.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-admin@debug.local",
-          password: "dev-admin-password",
-        },
-      }),
-    ).toBeOK();
+    await signIn(signedIn, "admin");
     const bootstrap = await signedIn.get(SHELL_BOOTSTRAP_PATH);
     await expect(bootstrap).toBeOK();
     expect(bootstrap.headers()["cache-control"]).toContain("no-store");

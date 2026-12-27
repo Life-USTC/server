@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 type Notice = {
   id: string;
@@ -15,9 +15,6 @@ test("Young reminders, read history and organizer follows stay with their owner"
   playwright,
   baseURL,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const youngId = randomUUID();
   const organizerId = randomUUID();
   const singleId = randomUUID();
@@ -39,21 +36,15 @@ test("Young reminders, read history and organizer follows stay with their owner"
   const unsubscribe = { data: { subscribed: false } };
 
   expect((await request.get(notices)).status()).toBe(401);
-  const owner = await request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(owner).toBeOK();
+  const owner = await signIn(request);
   const { user } = await owner.json();
   const other = await playwright.request.newContext({
     baseURL,
     extraHTTPHeaders: { origin: baseURL ?? "" },
   });
-  await db.connect();
+  const db = await openDatabase();
   try {
-    const login = await other.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    });
-    await expect(login).toBeOK();
+    const login = await signIn(other, "admin");
     const { user: peer } = await login.json();
 
     // Registration is already open. Both the deadline and start are still ahead.
@@ -355,9 +346,6 @@ test("Young reminders, read history and organizer follows stay with their owner"
 test("overlapping reads keep each activity's reminders and revisions separate", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const moved = randomUUID();
   const missing = randomUUID();
   const ids = [moved, missing];
@@ -369,11 +357,8 @@ test("overlapping reads keep each activity's reminders and revisions separate", 
       (row) => row.youngId === moved || row.youngId === missing,
     );
   };
-  const login = await request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(login).toBeOK();
-  await db.connect();
+  await signIn(request);
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "YoungEvent" ("youngId", name, "isActive", "rawJson", "startAt")
@@ -457,9 +442,6 @@ test("overlapping reads keep each activity's reminders and revisions separate", 
 test("closed or unnecessary registration withdraws only obsolete signup reminders", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const optional = randomUUID();
   const closed = randomUUID();
   const labeled = randomUUID();
@@ -472,12 +454,9 @@ test("closed or unnecessary registration withdraws only obsolete signup reminder
     const { data }: { data: Notice[] } = await response.json();
     return data.filter((row) => row.youngId && ids.includes(row.youngId));
   };
-  const login = await request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(login).toBeOK();
+  const login = await signIn(request);
   const { user } = await login.json();
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "YoungEvent" ("youngId", name, "isActive", "rawJson",
@@ -589,15 +568,9 @@ test("closed or unnecessary registration withdraws only obsolete signup reminder
 test("an acknowledgement during an unread activity page cannot split its total and rows", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const login = await request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(login).toBeOK();
+  const login = await signIn(request);
   const userId = (await login.json()).user.id;
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const id = randomUUID();
   const path = "/api/workspace/young-notifications";
   const unread = `${path}?unread=true&pageSize=10`;

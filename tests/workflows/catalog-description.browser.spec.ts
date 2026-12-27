@@ -1,14 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 test("a catalog introduction stays with its editor across a lost connection and account switch", async ({
   page,
   request,
   isMobile,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const owner = {
     email: "dev-user@debug.local",
     password: "dev-debug-password",
@@ -16,7 +13,7 @@ test("a catalog introduction stays with its editor across a lost connection and 
   const draft = "Bring **two questions** to the discussion.";
   const jwId =
     Number.parseInt(crypto.randomUUID().slice(0, 7), 16) + 100_000_000;
-  await db.connect();
+  const db = await openDatabase();
   let teacherId: number | undefined;
   try {
     const teacher = await db.query(
@@ -68,14 +65,7 @@ test("a catalog introduction stays with its editor across a lost connection and 
     ).toBeOK();
     await save.click();
     await expect(alert).toContainText("Signed out.");
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-admin@debug.local",
-          password: "dev-admin-password",
-        },
-      }),
-    ).toBeOK();
+    await signIn(page.request, "admin");
     await save.click();
     await expect(alert).toContainText("Account changed.");
     await expect(save).toBeFocused();

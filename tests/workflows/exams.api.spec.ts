@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 type ExamFact = {
   id: number;
@@ -12,18 +12,11 @@ test("opening signed exams leaves personal calendar links to the pages that offe
   request,
 }) => {
   const email = "dev-user@debug.local";
-  await expect(
-    await request.post("/api/auth/sign-in/email", {
-      data: { email, password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
+  await signIn(request);
   const read =
     'SELECT "calendarFeedToken" AS token FROM "User" WHERE email = $1';
   const restore = 'UPDATE "User" SET "calendarFeedToken" = $2 WHERE email = $1';
-  await db.connect();
+  const db = await openDatabase();
   try {
     const initial = (await db.query(read, [email])).rows[0].token;
     try {
@@ -61,11 +54,7 @@ test("read the complete owned exam collection through signed REST and GraphQL", 
   const subscriptions = "/api/workspace/subscriptions";
   const owned = [772120261206561, 9904004, 9904001, 9904003];
 
-  await expect(
-    await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(request);
   const offering = await request.get("/api/catalog/sections/9902002");
   await expect(offering).toBeOK();
   const { id } = await offering.json();
@@ -76,14 +65,7 @@ test("read the complete owned exam collection through signed REST and GraphQL", 
   });
 
   try {
-    await expect(
-      await administrator.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-admin@debug.local",
-          password: "dev-admin-password",
-        },
-      }),
-    ).toBeOK();
+    await signIn(administrator, "admin");
     await expect(
       await request.delete(subscriptions, { data: subscription }),
     ).toBeOK();
@@ -316,16 +298,8 @@ test("read the complete owned exam collection through signed REST and GraphQL", 
 test("exam overviews, calendar overlaps and feeds respect published Shanghai times", async ({
   request,
 }) => {
-  await expect(
-    await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString)
-    throw new Error("A private workflow database is required");
-  const db = new Client({ connectionString });
-  await db.connect();
+  await signIn(request);
+  const db = await openDatabase();
   try {
     const { rows } = await db.query<{ id: number }>(`
       INSERT INTO "Exam" ("jwId", "sectionId", "examDate", "startTime", "endTime")

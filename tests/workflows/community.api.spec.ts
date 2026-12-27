@@ -1,12 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 test.beforeEach(async ({ request }) => {
-  await expect(
-    await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(request);
 });
 
 test("publish homework, discuss it, mark it completed, edit and remove it", async ({
@@ -288,14 +284,7 @@ test("publish homework, discuss it, mark it completed, edit and remove it", asyn
     extraHTTPHeaders: { origin: baseURL ?? "" },
   });
   try {
-    await expect(
-      await admin.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-admin@debug.local",
-          password: "dev-admin-password",
-        },
-      }),
-    ).toBeOK();
+    await signIn(admin, "admin");
     const historyResponse = await admin.post("/api/graphql", {
       data: {
         query: `query History($id: ID!, $comment: ID!) {
@@ -488,10 +477,7 @@ test("moderation that commits first prevents queued reactions and their audits",
   playwright,
   baseURL,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const other = await playwright.request.newContext({
     baseURL,
     extraHTTPHeaders: { origin: baseURL ?? "" },
@@ -500,14 +486,7 @@ test("moderation that commits first prevents queued reactions and their audits",
   const ids: string[] = [];
   const heart = { data: { type: "heart" } };
   try {
-    await expect(
-      await other.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-admin@debug.local",
-          password: "dev-admin-password",
-        },
-      }),
-    ).toBeOK();
+    await signIn(other, "admin");
     for (const author of [request, other]) {
       const created = await author.post(path, {
         data: {
@@ -574,13 +553,10 @@ test("moderation that commits first prevents queued reactions and their audits",
 test("comment deletion distinguishes missing, foreign and locked targets and audits only the winner", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const ids = Array.from({ length: 4 }, () => crypto.randomUUID());
   const [missing, foreign, locked, own] = ids;
   const path = "/api/community/comments";
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "Comment"(id,"rootId",body,"sectionId","userId",status,"updatedAt")
@@ -628,12 +604,9 @@ test("comment deletion distinguishes missing, foreign and locked targets and aud
 test("overlapping comment batches commit one set of attributed audits or roll back together", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const ids = Array.from({ length: 50 }, () => crypto.randomUUID());
   const path = "/api/community/comments/batch";
-  await db.connect();
+  const db = await openDatabase();
   try {
     const {
       rows: [owner],
@@ -715,12 +688,9 @@ test("overlapping comment batches commit one set of attributed audits or roll ba
 test("a suspension that wins the account lock stops a pending comment deletion", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const comment = crypto.randomUUID();
   const suspension = crypto.randomUUID();
-  await db.connect();
+  const db = await openDatabase();
   try {
     const {
       rows: [owner],

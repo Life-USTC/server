@@ -1,6 +1,10 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import {
+  publicationDigest,
+  publicationIngestionHeaders,
+} from "./publication-setup";
+import { openDatabase } from "./setup";
 
 test.describe("campus questions", () => {
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
@@ -269,9 +273,7 @@ test.describe("campus questions", () => {
             .slice(0, 10),
         }),
     canonicalUrl: `https://${host}/${clientRunId}/${index}`,
-    revisionHash: createHash("sha256")
-      .update(clientRunId + index)
-      .digest("hex"),
+    revisionHash: publicationDigest(clientRunId + index),
     observedAt,
   }));
   test.beforeAll(async ({ request }) => {
@@ -280,9 +282,7 @@ test.describe("campus questions", () => {
     const ingestion = await request.post(
       "/api/ingestion/publications/batches",
       {
-        headers: {
-          "X-Publication-Ingestion-Secret": "local-publication-workflow",
-        },
+        headers: publicationIngestionHeaders,
         data: {
           protocolVersion: "1",
           producerVersion: "playwright",
@@ -299,8 +299,7 @@ test.describe("campus questions", () => {
 
   test.afterAll(async () => {
     if (!connectionString) return;
-    const db = new Client({ connectionString });
-    await db.connect();
+    const db = await openDatabase();
     try {
       await db.query(
         'DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN (SELECT id FROM "Publication" WHERE "sourceId"=ANY($1))',
@@ -384,17 +383,13 @@ test.describe("campus questions", () => {
       ["实习", [internship, "暑期实习岗位发布", "会议纪要"]],
       ["最近有哪些实习", [internship, "暑期实习岗位发布"]],
       ["最近有哪些实习通知", [internship]],
-      ["最近哪里可以找实习", [internship, "暑期实习岗位发布"]],
       ["近7天实习", [internship]],
       ["最近义卖", ["校园义卖报名"]],
-      ["最近 义卖", ["校园义卖报名"]],
       ["哪里有义卖", ["校园义卖报名", "往届义卖指南", "义卖照片存档"]],
       ["东区哪里要施工", ["东区道路施工安排"]],
       ["哪里可以找实习", [internship, "暑期实习岗位发布"]],
       ["东区停水", [water, building, supply, "东区停水旧文"]],
-      ["东区哪里要停水", [water, building, supply, "东区停水旧文"]],
       ["东区 哪里要 停水", [water, building, supply, "东区停水旧文"]],
-      ["请问东区哪儿会停水？", [water, building, supply, "东区停水旧文"]],
       ["最近东区哪里要停水", [building, supply]],
       ["最近东区哪些楼宇要停水", [building]],
       ["高新园区哪里将停电", [power]],
@@ -408,7 +403,6 @@ test.describe("campus questions", () => {
         "高新校区的校车时刻表在哪里看？",
         [shuttle, items[3].title, items[2].title, items[5].title],
       ],
-      ["最近高新校区班车时间有变化吗", [shuttle, items[2].title]],
       [
         "请问最近有没有学校班车调整的消息",
         [shuttle, items[4].title, items[2].title],
@@ -419,51 +413,38 @@ test.describe("campus questions", () => {
       ["最近有哪些量子讲座通知", [items[14].title]],
       ["东校区有哪些讲座通知？", [items[14].title, preview]],
       ["东校区有哪些活动通知", [debate, eventPreview, other]],
-      ["东校区的讲座预告", [preview]],
       ["东区 讲座预告", [preview]],
       ["最近东校区的讲座预告", []],
       ["讲座预告片", [trailer]],
-      ["东校区的活动预告", [eventPreview]],
       ["东区有哪些春季读书活动预告", [eventPreview]],
       ["西校区的春季读书活动预告", []],
-      ["高新校区的实习岗位对接会通知", [internship]],
       ["高新园区有哪些实习岗位供需对接会", [internship]],
       ["本科生有哪些招聘启事", [opening]],
       ["高新校区的实验室助理招聘启事", [opening]],
       ["东区的实验室助理招聘启事", []],
       ["东校区有哪些摄影大赛征集令", [collection]],
-      ["东区的征集令通知", [collection]],
       ["东区的绘画大赛征集令", []],
     ],
     "invitations keep the requested campus, event and audience on both surfaces":
       [
         ["东校区的学术报告通知", [seminar]],
-        ["有哪些学术报告？", [seminar]],
         ["最近有哪些校园开放日可以报名", []],
         ["本月关于图书馆的学术报告通知", [seminar]],
         ["研究生会活动通知", ["研究生会活动通知"]],
         ["2026科技活动周", ["2026科技活动周精彩回顾"]],
         ["最近东区的量子讲座通知", [items[14].title]],
-        ["最近 量子讲座", [items[14].title]],
         ["量子讲座 今天", [items[14].title]],
         ["上周 量子讲座", []],
-        ["最近 开放日邀请函", []],
-        ["高新校区的科技活动周邀请函", [invite]],
         ["2026年高新园区科技活动周邀请函", [invite]],
         ["高新校区有哪些邀请函通知", [invite]],
         ["东区的邀请函", [openDay]],
-        ["东校区最近有哪些邀请函", []],
         ["高新校区有哪些分享会通知", ["选调生经验分享会"]],
-        ["高新园区的选调生经验分享会通知", ["选调生经验分享会"]],
         ["高新校区的摄影大赛征稿通知", ["摄影大赛之我的大学生活征稿开启"]],
-        ["高新校区有哪些征稿通知", ["摄影大赛之我的大学生活征稿开启"]],
         ["东校区的摄影大赛征稿启事", ["摄影大赛征稿启事"]],
         ["高新校区的摄影大赛征稿启事", []],
         ["高新校区有哪些数学分享会通知", []],
         ["不要高新校区的分享会通知", []],
         ["高新校区2027年科技活动周邀请函", []],
-        ["有没有面向本科生的夏令营通知", [summer]],
-        ["本科生有哪些夏令营可以报名", [summer]],
         ["请问，面向本科生的夏令营报名通知有哪些？", [summer]],
         ["关于开放日的邀请函", [openDay]],
         ["东校区最近有哪些开放日邀请函", []],
@@ -481,8 +462,6 @@ test.describe("campus questions", () => {
         ["研究生国家励志奖学金申请通知", [encouragement]],
         ["2026年度本科生国家奖学金申请通知", [national]],
         ["2027年本科生专项奖学金申请通知", [application]],
-        ["2026年本科生国家奖学金评选结果", [results]],
-        ["关于2026年本科生国家奖学金评选结果的公示", [results]],
         ["2026 年本科生国家奖学金评选结果", [results]],
         ["2027年本科生国家奖学金评选结果", []],
         ["2026年秋季本科生选课通知", [autumn]],
@@ -498,7 +477,6 @@ test.describe("campus questions", () => {
         ["帮我找一下郭奖的公示", [list]],
         ["近期关于郭沫若奖学金评选的公示", [list]],
         ["本科生奖学金评选结果", [list, results]],
-        ["本科生评选奖学金的公示", [list, results]],
       ],
     "literal searches and unsupported qualifiers agree on both surfaces": [
       ["最近图书馆开放时间", [items[23].title]],

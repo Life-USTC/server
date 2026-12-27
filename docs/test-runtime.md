@@ -3,9 +3,14 @@
 Use [Playwright Test](https://playwright.dev/docs/writing-tests) directly in
 [tests/workflows/](../tests/workflows/), with native `page`, `request`, `expect`
 and hooks. Workflows verify saved state, subsequent reads, permissions and cleanup
-through real HTTP/browser entrypoints. Use accessible roles, names and labels;
-`page.request` shares the browser session. Do not add custom fixtures, wrappers,
-source-text assertions, mocks or production test hooks.
+through real HTTP/browser entrypoints. Use accessible roles, names and labels.
+`page.request` shares the browser session. Use [shared setup](../tests/workflows/setup.ts)
+for seeded accounts and the isolated database. Keep the operation under test and its
+expected result in the workflow. Share repeated data preparation when it
+makes the scenario easier to read. Avoid custom runners, source-text
+assertions, mocks and production test hooks. Keep workflow helpers under
+`tests/workflows/`. The production stylesheet and release fingerprint ignore
+these test inputs.
 
 [Configuration](../playwright.config.ts) runs one worker against a disposable
 seeded database with restricted application roles: API journeys plus desktop and

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase } from "./setup";
 
 test.use({ locale: "zh-CN" });
 
@@ -8,9 +8,6 @@ test("WeChat accounts keep separate news pages and counts on one host", async ({
   page,
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const clientRunId = randomUUID();
   const headers = {
     "X-Publication-Ingestion-Secret": "local-publication-workflow",
@@ -48,7 +45,7 @@ test("WeChat accounts keep separate news pages and counts on one host", async ({
     sources,
     items,
   };
-  await db.connect();
+  const db = await openDatabase();
   try {
     const response = await request.post(batches, { headers, data });
     await expect(response).toBeOK();
@@ -166,9 +163,6 @@ test("a missing WeChat body can point to one independent campus report", async (
   page,
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const clientRunId = randomUUID();
   const headers = {
     "X-Publication-Ingestion-Secret": "local-publication-workflow",
@@ -281,7 +275,7 @@ test("a missing WeChat body can point to one independent campus report", async (
     ],
   };
 
-  await db.connect();
+  const db = await openDatabase();
   try {
     const response = await request.post(batches, { headers, data });
     await expect(response).toBeOK();

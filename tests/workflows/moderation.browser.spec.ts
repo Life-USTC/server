@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { signIn } from "./setup";
 
 test.use({ locale: "en-US" });
 
@@ -10,14 +11,7 @@ test.describe("Chinese moderation", () => {
     page,
     isMobile,
   }) => {
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-admin@debug.local",
-          password: "dev-admin-password",
-        },
-      }),
-    ).toBeOK();
+    await signIn(page.request, "admin");
     const queue = "/admin/moderation?tab=descriptions";
     await page.goto(`${queue}&descriptionTarget=teacher`);
     await expect(
@@ -66,10 +60,7 @@ test("a moderator cancels, then deletes only the named homework once", async ({
 }, testInfo) => {
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
   if (!connectionString) throw new Error("Missing isolated workflow database");
-  const login = await page.request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-  });
-  await expect(login).toBeOK();
+  const login = await signIn(page.request, "admin");
   const { user } = await login.json();
   const id = crypto.randomUUID();
   const title = `Review $& ${id.slice(0, 8)}`;
@@ -145,11 +136,7 @@ test("an administrator can replace and lift a suspension without losing a profil
 }) => {
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
   if (!connectionString) throw new Error("Missing isolated workflow database");
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request, "admin");
   const db = new Client({ connectionString });
   const id = crypto.randomUUID();
   const username = `reader${id.slice(0, 8)}`;
@@ -206,11 +193,7 @@ test("an administrator can replace and lift a suspension without losing a profil
 test("a rejected self-demotion explains the reason in the active confirmation", async ({
   page,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request, "admin");
   await page.goto("/admin/users?search=dev-admin");
   await page.getByRole("button", { name: "Manage User" }).click();
   const editor = page.getByRole("dialog", { name: "Manage User" });
@@ -309,11 +292,7 @@ test("moderation excludes the entire selected Shanghai day without matching unda
 }) => {
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
   if (!connectionString) throw new Error("Missing isolated workflow database");
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request, "admin");
   const db = new Client({ connectionString });
   await db.connect();
   const prefix = crypto.randomUUID().slice(0, 8);
@@ -373,14 +352,7 @@ test("suspending a comment author confirms once while the queue refreshes", asyn
        SELECT $1, $2, $3, id, now() FROM "Course" LIMIT 1`,
       [comment, `Review ${comment}`, author],
     );
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-admin@debug.local",
-          password: "dev-admin-password",
-        },
-      }),
-    ).toBeOK();
+    await signIn(page.request, "admin");
     await page.goto(`/admin/moderation?search=${comment}`);
     await page.getByRole("button", { name: "Manage Comment" }).click();
     const dialog = page.getByRole("dialog");

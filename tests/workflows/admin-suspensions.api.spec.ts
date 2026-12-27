@@ -1,21 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 const endpoint = "/api/admin/suspensions";
-const login = {
-  data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-};
 
 test("competing suspension decisions retain history and only committed transitions have audits", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
-    const authenticated = await request.post("/api/auth/sign-in/email", login);
-    await expect(authenticated).toBeOK();
+    const authenticated = await signIn(request, "admin");
     const actor = (await authenticated.json()).user.id;
     const userId = (
       await db.query(`SELECT id FROM "User" WHERE email='dev-user@debug.local'`)
@@ -145,13 +138,9 @@ test("competing suspension decisions retain history and only committed transitio
 test("an administrator suspended while waiting cannot finalize a pending decision", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
-    const authenticated = await request.post("/api/auth/sign-in/email", login);
-    await expect(authenticated).toBeOK();
+    const authenticated = await signIn(request, "admin");
     const admin = (await authenticated.json()).user.id;
     await db.query("BEGIN");
     const userId = (

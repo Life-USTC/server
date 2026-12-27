@@ -1,13 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 test("readers can preview a news topic, follow new notices and remove the subscription", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const clientRunId = randomUUID();
   const sourceId = `topic-${clientRunId}`;
   const host = "notice-browser.example";
@@ -33,17 +30,14 @@ test("readers can preview a news topic, follow new notices and remove the subscr
     observedAt,
     publishedAt: observedAt,
   };
-  const signed = await page.request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(signed).toBeOK();
+  const signed = await signIn(page.request);
   const { user } = await signed.json();
   await expect(
     await page.request.post("/api/account/preferences", {
       data: { locale: "zh-cn" },
     }),
   ).toBeOK();
-  await db.connect();
+  const db = await openDatabase();
   try {
     await expect(
       await page.request.post(path, {

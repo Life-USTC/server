@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 test.use({ locale: "en-US" });
 
@@ -187,9 +187,6 @@ test("Young search keeps independent organization scopes and repeated categories
 test("a visible legacy organizer counts all its activities, including school assignments", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const youngId = randomUUID();
   const organizer = "dev-scenario-young-organizer";
   const path = "/catalog/young-events";
@@ -207,7 +204,7 @@ test("a visible legacy organizer counts all its activities, including school ass
     main.getByText("No organizers found").filter({ visible: true }),
   ).toBeVisible();
 
-  await db.connect();
+  const db = await openDatabase();
   try {
     // One unassigned activity makes the original label eligible for the directory.
     await db.query(
@@ -255,11 +252,7 @@ test("a visible legacy organizer counts all its activities, including school ass
 test("an administrator can inspect a filtered account and return to the same results", async ({
   page,
 }, testInfo) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request, "admin");
   await page.goto("/admin/users");
   const main = page.getByRole("main");
   const search = main.getByRole("searchbox");

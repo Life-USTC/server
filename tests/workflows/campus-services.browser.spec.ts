@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { signIn } from "./setup";
 
 test.use({ locale: "en-US" });
 
@@ -232,11 +233,7 @@ test("a website pinned in cards can be unpinned in the list", async ({
   context,
   page,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request, "admin");
   await expect(
     await page.request.post("/api/account/preferences", {
       data: { locale: "en-us" },
@@ -319,11 +316,7 @@ test("an open website directory cannot pin a shortcut for a different account", 
 }) => {
   const pins = "/api/workspace/link-pins";
   const preferences = "/_internal/catalog/links/viewer";
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
   await expect(
     await page.request.post("/api/account/preferences", {
       data: { locale: "en-us" },
@@ -346,11 +339,7 @@ test("an open website directory cannot pin a shortcut for a different account", 
   await expect(action).toBeVisible();
 
   await context.clearCookies();
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request, "admin");
   const before = await page.request.get(pins);
   await expect(before).toBeOK();
   const save = page.waitForResponse(`**${pins}`);
@@ -783,11 +772,7 @@ test.describe("shuttle preferences", () => {
 
   test.beforeEach(async ({ page }) => {
     await page.clock.setFixedTime(new Date("2026-12-15T11:00:00+08:00"));
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", {
-        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-      }),
-    ).toBeOK();
+    await signIn(page.request);
     await expect(
       await page.request.post("/api/account/preferences", {
         data: { locale: "en-us" },
@@ -936,14 +921,7 @@ test.describe("shuttle preferences", () => {
     await expect(save).toBeEnabled();
 
     await context.clearCookies();
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-admin@debug.local",
-          password: "dev-admin-password",
-        },
-      }),
-    ).toBeOK();
+    await signIn(page.request, "admin");
     const original = await page.request.get(api);
     await expect(original).toBeOK();
     const staleRead = await page.request.get(api, {
@@ -1021,11 +999,7 @@ test("saved departure campuses stay with the current browser profile and viewer"
   await page.goto("/catalog/bus?from=2");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request, "admin");
   await page.reload();
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await page.goto("/catalog/bus?from=6");

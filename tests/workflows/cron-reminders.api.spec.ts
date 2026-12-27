@@ -1,17 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
 import { parseReminderCron } from "../../src/features/workspace/lib/reminder-cron";
+import { openDatabase, signIn } from "./setup";
 
 const rules = "/api/workspace/reminders";
 const variant = "application/vnd.life-ustc.reminders+json";
 const headers = { Accept: variant, "Content-Type": variant };
 
 test("cron selects calendar slots in the rule zone and recovers only the latest valid minute", async () => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query("BEGIN");
     await db.query(
@@ -139,27 +136,13 @@ test("the owner manages cron rules without changing legacy lists or schedules", 
     paused: false,
   };
   const input = { ...spec, requestId: randomUUID() };
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     expect((await request.post(rules, { headers, data: input })).status()).toBe(
       401,
     );
-    await expect(
-      await request.post("/api/auth/sign-in/email", {
-        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-      }),
-    ).toBeOK();
-    await expect(
-      await other.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-admin@debug.local",
-          password: "dev-admin-password",
-        },
-      }),
-    ).toBeOK();
+    await signIn(request);
+    await signIn(other, "admin");
     for (const expr of [
       "* * * *",
       "0 0 9 * * *",

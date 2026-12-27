@@ -1,13 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 test("published service is live without importing, enabling or replacing any archived rows", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     const versions =
       'SELECT id, key, "isEnabled", checksum FROM "BusScheduleVersion" ORDER BY id';
@@ -50,14 +47,7 @@ test("published service is live without importing, enabling or replacing any arc
     });
     expect(unknown.status()).toBe(404);
 
-    await expect(
-      await request.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-admin@debug.local",
-          password: "dev-admin-password",
-        },
-      }),
-    ).toBeOK();
+    await signIn(request, "admin");
     expect((await request.get("/admin/bus")).status()).toBe(404);
     for (const action of ["importStatic", "activateVersion", "deleteVersion"]) {
       const response = await request.post(`/admin/bus?/${action}`, {
@@ -85,11 +75,7 @@ test("a rider can save newly published stops, but cannot register arbitrary IDs"
     preferredDestinationCampusId: 8,
     showDepartedTrips: false,
   };
-  await expect(
-    await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(request, "admin");
   const previous = (await (await request.get(url)).json()).preference;
   try {
     const saved = await request.post(url, { data: preference });

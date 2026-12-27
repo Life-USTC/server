@@ -1,12 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { Client as PgClient } from "pg";
+import { signIn } from "./setup";
 
 test.beforeEach(async ({ request }) => {
-  await expect(
-    await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(request);
 });
 
 test("upload bytes to local R2, complete, download, rename and delete", async ({
@@ -63,14 +60,7 @@ test("upload bytes to local R2, complete, download, rename and delete", async ({
       expect((await other.delete(path)).status()).toBe(401);
     });
     await test.step("reject access from a different signed-in account", async () => {
-      await expect(
-        await other.post("/api/auth/sign-in/email", {
-          data: {
-            email: "dev-admin@debug.local",
-            password: "dev-admin-password",
-          },
-        }),
-      ).toBeOK();
+      await signIn(other, "admin");
       const list = await other.get("/api/workspace/uploads");
       await expect(list).toBeOK();
       expect((await list.json()).data).not.toContainEqual(
@@ -131,14 +121,7 @@ test("a posted comment grants attachment access until the comment is removed", a
   let commentId: string | undefined;
   const cleanupErrors: unknown[] = [];
   try {
-    await expect(
-      await owner.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-admin@debug.local",
-          password: "dev-admin-password",
-        },
-      }),
-    ).toBeOK();
+    await signIn(owner, "admin");
     const reservation = await owner.post(uploads, {
       data: { filename, contentType, size: Buffer.byteLength(contents) },
     });
@@ -600,14 +583,7 @@ test("only one concurrent upload can reserve the owner's last two bytes", async 
       meta.quotaBytes,
     );
 
-    await expect(
-      await other.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-admin@debug.local",
-          password: "dev-admin-password",
-        },
-      }),
-    ).toBeOK();
+    await signIn(other, "admin");
     const otherBefore = (await (await other.get(root)).json()).meta.usedBytes;
     const foreign = await other.post(root, input);
     await expect(foreign).toBeOK();

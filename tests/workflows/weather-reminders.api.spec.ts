@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 const settings = "/api/workspace/weather-reminders";
 const inbox = "/api/workspace/notifications";
@@ -13,24 +13,14 @@ test("one platform forecast and observed transitions feed the inbox and only the
   baseURL,
   playwright,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   expect((await request.get(settings)).status()).toBe(401);
-  const signed = await request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(signed).toBeOK();
+  const signed = await signIn(request);
   const { user } = await signed.json();
   const other = await playwright.request.newContext({
     baseURL,
     extraHTTPHeaders: { origin: baseURL ?? "" },
   });
-  await expect(
-    await other.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(other, "admin");
   const { getPlatformProxy } = await import("wrangler");
   const worker = await getPlatformProxy<Cloudflare.Env>({
     configPath: "wrangler.dev.jsonc",
@@ -69,7 +59,7 @@ test("one platform forecast and observed transitions feed the inbox and only the
       item.kind.startsWith("weather_"),
     );
   };
-  await db.connect();
+  const db = await openDatabase();
   try {
     const response = await request.get(settings);
     await expect(response).toBeOK();

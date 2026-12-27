@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 const favorites = "/api/workspace/young-organizer-subscriptions";
 const notices = "/api/workspace/young-notifications";
@@ -12,9 +12,6 @@ test("school organizer favorites deduplicate co-hosted activity notices and keep
   playwright,
   baseURL,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const [first, legacy, youngId, historyId] = Array.from({ length: 4 }, () =>
     randomUUID(),
   );
@@ -30,25 +27,15 @@ test("school organizer favorites deduplicate co-hosted activity notices and keep
     dateTo: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
   };
   expect((await request.get(a)).status()).toBe(401);
-  const login = await request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(login).toBeOK();
+  const login = await signIn(request);
   const { user } = await login.json();
   const other = await playwright.request.newContext({
     baseURL,
     extraHTTPHeaders: { origin: baseURL ?? "" },
   });
-  await db.connect();
+  const db = await openDatabase();
   try {
-    await expect(
-      await other.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-admin@debug.local",
-          password: "dev-admin-password",
-        },
-      }),
-    ).toBeOK();
+    await signIn(other, "admin");
     expect((await request.put(a, subscribe)).status()).toBe(404);
     await db.query(
       `INSERT INTO "YoungOrganization" ("sourceId", name, "nameObservedAt", "nameSourceSha256")
@@ -264,18 +251,12 @@ test("school organizer favorites deduplicate co-hosted activity notices and keep
 test("removing a favorite cannot split a page from its total or event details", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  const login = await request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(login).toBeOK();
+  const login = await signIn(request);
   const { user } = await login.json();
   const eventId = randomUUID();
   const organizerId = randomUUID();
   const events = "/api/workspace/young-event-subscriptions";
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "YoungEvent" ("youngId",name,"isActive","rawJson") VALUES ($1,'Owner snapshot',true,'{}')`,

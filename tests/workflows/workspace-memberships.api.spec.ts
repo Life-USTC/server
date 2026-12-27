@@ -1,21 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import type { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 const subscriptions = "/api/workspace/subscriptions";
-const login = {
-  data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-};
-
 test("signed workspace reads membership once for the page, homework and navigation", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const signed = await request.post("/api/auth/sign-in/email", login);
-  await expect(signed).toBeOK();
+  const signed = await signIn(request);
   const userId = (await signed.json()).user.id;
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     const token = crypto.randomUUID();
     await db.query('UPDATE "User" SET "calendarFeedToken"=$1 WHERE id=$2', [
@@ -217,13 +210,9 @@ test("signed workspace reads membership once for the page, homework and navigati
 test("one overview keeps the same role across a concurrent change and the next sees it", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const signed = await request.post("/api/auth/sign-in/email", login);
-  await expect(signed).toBeOK();
+  const signed = await signIn(request);
   const userId = (await signed.json()).user.id;
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     const {
       rows: [section],
@@ -312,24 +301,14 @@ test("calendar and overview isolate simultaneous viewers and exclude retired eve
   playwright,
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const other = await playwright.request.newContext({
     baseURL,
     extraHTTPHeaders: { origin: baseURL ?? "" },
   });
   try {
-    await expect(await request.post("/api/auth/sign-in/email", login)).toBeOK();
-    await expect(
-      await other.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-admin@debug.local",
-          password: "dev-admin-password",
-        },
-      }),
-    ).toBeOK();
+    await signIn(request);
+    await signIn(other, "admin");
     const { rows } = await db.query(`
       INSERT INTO "Homework"(id,title,"updatedAt","sectionId","submissionDueAt")
       SELECT 'member-'||"jwId",code,now(),id,now()+interval '2 days'
@@ -407,13 +386,9 @@ test("calendar and overview isolate simultaneous viewers and exclude retired eve
 test("an overview keeps homework roles, visible comments and tasks together across a concurrent commit", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const signed = await request.post("/api/auth/sign-in/email", login);
-  await expect(signed).toBeOK();
+  const signed = await signIn(request);
   const userId = (await signed.json()).user.id;
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const atTime = "2034-02-03T08:00:00.000Z";
   const homework = crypto.randomUUID();
   const other = crypto.randomUUID();
@@ -574,13 +549,9 @@ async function commitDuringRead<T>(
 test("subscribed lists never show catalog edits committed after an unsubscribe", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const signed = await request.post("/api/auth/sign-in/email", login);
-  await expect(signed).toBeOK();
+  const signed = await signIn(request);
   const userId = (await signed.json()).user.id;
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     // Delay the first owner read after it takes a snapshot. Commit both
     // changes together so no valid view can show the renamed course here.
@@ -666,12 +637,8 @@ test("subscribed lists never show catalog edits committed after an unsubscribe",
 test("calendar cannot show a title committed with homework completion as pending", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const signed = await request.post("/api/auth/sign-in/email", login);
-  await expect(signed).toBeOK();
+  const signed = await signIn(request);
   const userId = (await signed.json()).user.id;
-  const db = new Client({ connectionString });
   const id = crypto.randomUUID();
   const finished = crypto.randomUUID();
   const read = async () => {
@@ -683,7 +650,7 @@ test("calendar cannot show a title committed with homework completion as pending
       (event: { id: string }) => event.id === `homework-${id}`,
     );
   };
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "Homework" (id, title, "updatedAt", "sectionId", "submissionDueAt")
@@ -736,14 +703,10 @@ test("calendar cannot show a title committed with homework completion as pending
 test("calendar and actionable overview keep homework details with the original membership", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const signed = await request.post("/api/auth/sign-in/email", login);
-  await expect(signed).toBeOK();
+  const signed = await signIn(request);
   const userId = (await signed.json()).user.id;
-  const db = new Client({ connectionString });
   const id = crypto.randomUUID();
-  await db.connect();
+  const db = await openDatabase();
   try {
     const {
       rows: [membership],
@@ -809,15 +772,11 @@ test("calendar and actionable overview keep homework details with the original m
 test("community homework and the section viewer keep the title, role and completion together", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const signed = await request.post("/api/auth/sign-in/email", login);
-  await expect(signed).toBeOK();
+  const signed = await signIn(request);
   const userId = (await signed.json()).user.id;
   const id = crypto.randomUUID();
   const base = "/api/community/section-homeworks";
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     const {
       rows: [section],

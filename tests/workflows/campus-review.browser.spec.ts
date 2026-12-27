@@ -1,20 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
-import { Client } from "pg";
+import type { Client } from "pg";
 import {
   ANALYSIS_VERSION,
   type Statement,
 } from "../../src/features/agent/server/analysis";
+import { openDatabase, signIn } from "./setup";
 
 test.use({ locale: "zh-CN" });
 test("private review publishes reversible links to a Young session only for the current run", async ({
   page,
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const id = randomUUID(),
     revision = randomUUID(),
     runId = randomUUID();
@@ -82,14 +80,7 @@ test("private review publishes reversible links to a Young session only for the 
     );
     const path = "/admin/campus";
     expect((await request.get(path, { maxRedirects: 0 })).status()).toBe(303);
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-admin@debug.local",
-          password: "dev-admin-password",
-        },
-      }),
-    ).toBeOK();
+    await signIn(page.request, "admin");
     await page.goto(path);
     await page.getByText("处理设置", { exact: true }).click();
     await page.getByLabel("指定文章 ID").fill(id);

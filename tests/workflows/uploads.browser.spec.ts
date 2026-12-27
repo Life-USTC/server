@@ -1,15 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import type { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 test.use({ locale: "en-US" });
 
 let db: Client;
 
 test.beforeAll(async () => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  db = new Client({ connectionString });
-  await db.connect();
+  db = await openDatabase();
 });
 
 test.afterAll(async () => {
@@ -21,10 +19,7 @@ test("manage a real comment attachment through rejection, retry and reload", asy
 }) => {
   const api = "/api/workspace/uploads";
   const request = page.request;
-  const login = await request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-  });
-  await expect(login).toBeOK();
+  const login = await signIn(request, "admin");
   const { user } = await login.json();
   const before = await request.get(api);
   await expect(before).toBeOK();
@@ -151,10 +146,7 @@ test("filter before paging while preserving drafts and total storage", async ({
     "/account/sign-in?callbackUrl=",
   );
 
-  const login = await page.request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-  });
-  await expect(login).toBeOK();
+  const login = await signIn(page.request, "admin");
   const { user } = await login.json();
   const prefix = crypto.randomUUID();
   const scope = `uploads/${user.id}/${prefix}/`;

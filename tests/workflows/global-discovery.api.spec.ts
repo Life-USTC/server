@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase } from "./setup";
 
 test("both search scopes use the activity directory's terms, priority and per-group limit", async ({
   request,
@@ -95,13 +95,10 @@ test("academic and link questions continue with their resolved directory terms",
 test("live activities distinguish registration windows, public school names and legacy targets", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const id = randomUUID();
   const sourceId = `${id}+%`;
   const name = `Workshop ${id} & A+B`;
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       'INSERT INTO "YoungOrganizer" (id, name, "normalizedName") VALUES ($1, $2, lower($2))',
@@ -248,14 +245,11 @@ test("room results require a campus classroom and support normalized codes and b
 test("room names in either language can locate a campus room but cannot create a map", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const key = randomUUID().slice(0, 7);
   const jwId = Number.parseInt(key, 16) + 500_000_000;
   const nameCn = `制图室${key}`;
   const nameEn = `Design Lab ${key}`;
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "Room" ("jwId", code, "nameCn", "nameEn", virtual, "seatsForSection", seats)

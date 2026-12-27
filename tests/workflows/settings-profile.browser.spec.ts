@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { z } from "zod";
+import { signIn } from "./setup";
 
 test("reload the current account before editing a stale profile draft", async ({
   page,
@@ -49,11 +50,7 @@ test("reload the current account before editing a stale profile draft", async ({
   await expect(
     await page.request.post("/api/auth/sign-out", { data: {} }),
   ).toBeOK();
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request, "admin");
   const current = await readProfile();
   expect(current.id).not.toBe(original.id);
   await save.click();

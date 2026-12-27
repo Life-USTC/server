@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { signIn } from "./setup";
 
 const meetings = [
   {
@@ -131,11 +132,7 @@ test("show stored teaching weeks in the section and open lectures on their publi
       "6",
     );
 
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", {
-        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-      }),
-    ).toBeOK();
+    await signIn(page.request);
     await page.goto(
       "/workspace/calendar?calendarSemester=1&calendarView=week&calendarWeek=2026-04-29",
     );

@@ -5,6 +5,7 @@ import {
 } from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
 import { Client as PgClient } from "pg";
+import { signIn } from "./setup";
 
 test("preview shared section codes in the selected term, then add and remove the matches", async ({
   request,
@@ -94,11 +95,7 @@ test("preview shared section codes in the selected term, then add and remove the
       });
     }
 
-    await expect(
-      await request.post("/api/auth/sign-in/email", {
-        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-      }),
-    ).toBeOK();
+    await signIn(request);
     const query = await request.post("/api/workspace/subscriptions/query", {
       data: { codes, semesterId },
     });

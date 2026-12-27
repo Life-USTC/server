@@ -1,21 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 const subscriptions = "/api/workspace/subscriptions";
-const login = {
-  data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-};
 
 test("subscription counts follow committed retirement and preserve existing teaching roles", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
-    const response = await request.post("/api/auth/sign-in/email", login);
-    await expect(response).toBeOK();
+    const response = await signIn(request);
     const userId = (await response.json()).user.id;
     await db.query(`INSERT INTO "Section"(id,"jwId",code,"courseId","semesterId")
       VALUES (95821,950821,'FLOW-1',1,1),(95822,950822,'FLOW-2',1,1),(95823,950823,'FLOW-3',1,1)`);
@@ -129,13 +122,9 @@ test("subscription counts follow committed retirement and preserve existing teac
 test("overlapping subscription retries count each addition once and roll back failed sets", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
-    const response = await request.post("/api/auth/sign-in/email", login);
-    await expect(response).toBeOK();
+    const response = await signIn(request);
     const userId = (await response.json()).user.id;
     await db.query(`
       INSERT INTO "Section"(id,"jwId",code,"courseId","semesterId")
@@ -196,13 +185,9 @@ test("overlapping subscription retries count each addition once and roll back fa
 test("a batch reports accepted and changed sections in first-request order", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  const signed = await request.post("/api/auth/sign-in/email", login);
-  await expect(signed).toBeOK();
+  const signed = await signIn(request);
   const userId = (await signed.json()).user.id;
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query("BEGIN");
     await db.query(`INSERT INTO "Section"(id,"jwId",code,"courseId","semesterId")
