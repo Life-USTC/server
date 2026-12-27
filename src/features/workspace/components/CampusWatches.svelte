@@ -20,10 +20,10 @@ let {
 } = $props();
 </script>
 
-<section class="grid min-w-0 gap-3" aria-labelledby="campus-watches">
+<section class="grid min-w-0 grid-cols-1 gap-3 wrap-anywhere [&_button]:max-w-full [&_button]:whitespace-normal" aria-labelledby="campus-watches">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <h2 class="section-heading" id="campus-watches">{copy.heading}</h2>
-    <Button variant="outline" href="/news/campus">{copy.browse}</Button>
+    <Button class="max-w-full whitespace-normal" variant="outline" href="/news/campus">{copy.browse}</Button>
   </div>
   {#if watches.missing}<p role="status">{copy.unavailable}</p>{:else if !watches.rows.length}<p
       class="py-6 text-center text-muted-foreground"
@@ -77,6 +77,7 @@ let {
             {#if period}
               <Button
                 variant="outline"
+                class="max-w-full whitespace-normal"
                 href={`/workspace/calendar?calendarView=day&calendarDay=${formatShanghaiDate(period.start)}`}
               >
                 {copy.calendar}

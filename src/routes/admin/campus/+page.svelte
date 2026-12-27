@@ -61,7 +61,7 @@ function dateLabel(input: string | null) {
       {#snippet actions()}<Badge variant="outline">{started ? c.active : c.paused}</Badge>{/snippet}
     </PageHeader>
   {/snippet}
-  <div class="grid min-w-0 gap-5">
+  <div class="grid min-w-0 grid-cols-1 gap-5 wrap-anywhere [&_button]:max-w-full [&_button]:whitespace-normal">
     {#if form}<p
         class={form.saved ? "text-primary-text" : "text-destructive-text"}
         aria-live="polite"
@@ -116,10 +116,10 @@ function dateLabel(input: string | null) {
           {data.control?.scanFinished ? c.archiveDone : ""}
         </p>
         <form method="POST" class="flex flex-wrap items-end gap-3 text-sm">
-          <label class="grid gap-1">
+          <label class="grid min-w-0 grid-cols-1 gap-1">
             {c.days}<Input
               type="number"
-              class="w-36"
+              class="w-36 max-w-full"
               required
               name="archiveDays"
               min="0"
@@ -127,10 +127,10 @@ function dateLabel(input: string | null) {
               value={data.control?.archiveDays ?? 30}
             />
           </label>
-          <label class="grid gap-1">
+          <label class="grid min-w-0 grid-cols-1 gap-1">
             {c.daily}<Input
               type="number"
-              class="w-36"
+              class="w-36 max-w-full"
               required
               name="dailyLimit"
               min="1"

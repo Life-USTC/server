@@ -98,7 +98,7 @@ async function useExample(value: string) {
     {#if form?.error}<p role="alert" class="text-destructive-text">{form.error}</p>{/if}
     {#if !data.available}<p role="status" class="text-muted-foreground">{c.off}</p>{/if}
     {#if !thread && data.available}
-      <form method="POST" use:enhance={submit} class="grid gap-5 text-sm leading-relaxed">
+      <form method="POST" use:enhance={submit} class="grid min-w-0 grid-cols-1 gap-5 text-sm leading-relaxed wrap-anywhere">
         {@render actor()}
         <input type="hidden" name="action" value="start" />
         <div class="grid gap-1 border-t pt-5">
@@ -118,7 +118,7 @@ async function useExample(value: string) {
           </label>
           <p id="assistant-personal" class="ps-7 text-muted-foreground">{c.details}</p>
         </div>
-        <div><Button type="submit" disabled={!agree || processing}>{c.open}</Button></div>
+        <Button class="max-w-full justify-self-start whitespace-normal" type="submit" disabled={!agree || processing}>{c.open}</Button>
       </form>
     {:else if thread}
       <div class="flex flex-wrap items-center justify-between gap-2 text-sm">

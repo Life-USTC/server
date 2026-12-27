@@ -22,7 +22,7 @@ const options = $derived([
 <svelte:head><title>{c.title} · Life@USTC</title></svelte:head>
 <CollectionPage title={c.title} width="content">
   {#snippet titleExtra()}
-    <span class="ms-3 text-sm font-normal tracking-normal text-muted-foreground">{c.description}</span>
+    <span class="ms-3 inline-block text-sm font-normal tracking-normal text-muted-foreground">{c.description}</span>
   {/snippet}
   {#snippet toolbar()}
     <div class="grid min-w-0 items-center gap-2 lg:flex lg:justify-between lg:gap-6">
