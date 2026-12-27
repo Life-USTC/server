@@ -38,9 +38,6 @@ requirements:
   - web
 - id: room-map.record-destinations
   category: behavior
-  rule: >-
-    Normalized codes from notices and events can resolve to the same map room. Show one link per
-    destination and omit a room link when the campus qualifier conflicts.
   expectation:
     kind: map_destinations
     publications:
@@ -53,11 +50,9 @@ requirements:
     duplicate_destinations: collapse
     ambiguous_room: omit_room_link
     preserve_detail_pages: true
+  acceptance: Normalize classroom codes across notices and events. Omit links with conflicting campus qualifiers.
 - id: room-map.normalization
   category: consistency
-  rule: >-
-    Apply the length limit before NFKC, so a valid input that expands past 64 characters can still
-    be looked up. An unknown expanded code returns unavailable without a validation or server error.
   expectation:
     kind: input_constraints
     surface: service
@@ -70,6 +65,7 @@ requirements:
         length_check: after_trim_before_normalization
         normalize: [NFKC, uppercase]
         pattern: '^[A-Z0-9]+(-[A-Z0-9]+)*$'
+  acceptance: Look up valid inputs that expand past 64 normalized characters. Unknown codes return unavailable.
 - id: room-map.coverage
   category: behavior
   rule: >-

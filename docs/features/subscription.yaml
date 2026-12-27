@@ -19,7 +19,6 @@ access:
     and MCP both support the same semantic operations.
 requirements:
 - id: subscription.request-membership-reuse
-  category: consistency
   rule: Signed workspace pages share the viewer's membership data across navigation and the
     overview, calendar, homework, exam or subscription tab. Personal calendar events and both
     overview APIs also reuse the viewer's roles within each request. Standalone reads and
@@ -40,7 +39,6 @@ requirements:
     - The snapshot stays on the server for that request. Independent workspace queries retain their own database contexts.
     - Navigation and the active tab use the same ordered semester list for that request.
 - id: subscription.calendar-link-recovery
-  category: presentation
   rule: Personal calendar links remain discoverable in subscriptions and calendar, including empty
     workspaces. An authoritative non-recent session offers reauthentication with a return URL; a recent
     session whose link is unavailable offers retry. Recovery never bypasses recent-session checks.
@@ -53,7 +51,6 @@ requirements:
       reload opens the existing private-link dialog.
     - Empty subscriptions and the subscribed calendar mobile menu retain the personal-calendar entry.
 - id: subscription.subscription-language
-  category: presentation
   rule: User-facing copy uses 'section subscription', 'subscribe', and 'unsubscribe' consistently; it
     must not use 'follow' or describe the action as course enrollment.
   acceptance:
@@ -64,7 +61,6 @@ requirements:
       to subscribe.
     - Subscription action buttons do not use follow or course-enrollment wording.
 - id: subscription.web-quick-add-selection
-  category: presentation
   rule: A new quick-add search clears earlier manual selection. Exactly one unsubscribed result is selected
     automatically; multiple results begin unselected. Already subscribed results remain checked and disabled
     and do not count toward the submittable selection.
@@ -78,7 +74,6 @@ requirements:
       enable submission by themselves.
     - Changing the search clears earlier manual selection.
 - id: subscription.schedule-preview
-  category: presentation
   rule: Each matched section links to its schedule without leaving the subscription draft.
   acceptance:
     given: A student reviews matches in Welcome, quick search or bulk import.
@@ -90,7 +85,6 @@ requirements:
       during matching and sends no subscription changes when a schedule opens.
     - At enlarged text sizes the schedule link and full subscription action remain reachable and legible.
 - id: subscription.import-review
-  category: presentation
   rule: The welcome importer and each add dialog own a fresh draft. Leaving the step, closing the dialog
     or changing the input or semester cancels pending searches and clears obsolete results.
     An import keeps the pasted codes and semester available for correction during review.
@@ -111,7 +105,6 @@ requirements:
     - While a save is pending the dialog or welcome step prevents duplicate submissions. An unconfirmed
       save leaves the selection available to retry. A failed refresh after success offers a reload.
 - id: subscription.list-filters
-  category: presentation
   rule: A subscription search is local to the owner's list. Applying the draft filters every semester
     at once. An empty result preserves the filters and the owner's memberships.
   acceptance:
@@ -126,7 +119,6 @@ requirements:
     - A search with no matches offers a way to clear the filters. Only an owner who has no sections
       sees the getting-started guidance.
 - id: subscription.user-scoped
-  category: authorization
   rule: Only the authenticated owner may read or change their section subscriptions. Personal academic
     homework, exam and schedule scope is derived from those subscriptions; personal todos and independently
     subscribed activities do not require section subscriptions.
@@ -142,7 +134,6 @@ requirements:
     - Anonymous personal reads require authentication. Administrator status does not confer another
       user's private subscription authority.
 - id: subscription.mutation-state-isolation
-  category: consistency
   rule: Every supported subscription mutation entrypoint changes only the authenticated owner's
     membership. Adding a membership, changing its personal kind and removing it preserve unrelated
     members and the other owner's complete membership records. A rejected write makes no changes.
@@ -160,7 +151,6 @@ requirements:
     - Anonymous, insufficient-scope and missing-membership writes return their native rejection and
       preserve state.
 - id: subscription.cross-surface-refresh
-  category: consistency
   rule: A successful subscription change is visible after the consumer's supported navigation or
     explicit refresh. Unsubscribing removes academic projections without deleting personal todos or
     independent activity subscriptions; subscribing restores the corresponding academic projections.
@@ -178,7 +168,6 @@ requirements:
       sections; personal todos and independently subscribed activities remain available.
     - Reload preserves the resulting subscription state.
 - id: subscription.calendar-export-membership
-  category: consistency
   rule: A committed section unsubscribe requests an asynchronous rebuild of the owner's stored iCalendar
     export. The real consumer removes that section's academic events without requiring a calendar-feed
     read to repair the cache. Failed transactions and missing owners do not request a rebuild.
@@ -194,7 +183,6 @@ requirements:
     - A second native delivery completes without retry and stores an export without the removed event.
     - No calendar-feed read or direct exporter invocation repairs the cache during verification.
 - id: subscription.bounded-batch-input
-  category: validation
   expectation:
     kind: input_constraints
     surface: all
@@ -213,7 +201,6 @@ requirements:
     - 501 entries are rejected before changing any persisted membership, even when the extra entry duplicates
       an earlier one.
 - id: subscription.literal-code-matching
-  category: validation
   rule: Subscription lookup matches complete section or course codes after trimming whitespace,
     without case sensitivity. Percent signs and underscores are literal code characters, not wildcards.
     A course code matches its sections within the selected semester.
@@ -229,7 +216,6 @@ requirements:
       sections share a code. A change of case alone produces no unmatched code or suggestion.
     - Course-code expansion remains specific to subscription lookup and import.
 - id: subscription.per-user-rate-limit
-  category: validation
   rule: Subscription batch writes enforce the configured per-user request budget. Exhausting one owner’s
     budget does not block another owner or read-only queries.
   acceptance:
@@ -241,7 +227,6 @@ requirements:
     - The over-budget write returns 429 with Retry-After and does not change membership.
     - Another owner’s write and the first owner’s read query still succeed.
 - id: subscription.duplicate-input-semantics
-  category: validation
   rule: REST subscription query, append/remove, batch and code import deduplicate repeated section IDs
     and trimmed case-insensitive codes. MCP code import has the same deduplication behavior. GraphQL
     import rejects repeated case-insensitive codes with BAD_USER_INPUT before changing membership.
@@ -254,7 +239,6 @@ requirements:
     - REST and MCP resolve one target, count it once and preserve complete existing membership rows on retry.
     - GraphQL rejects duplicates without a membership change and accepts unique add and remove requests.
 - id: subscription.membership-atomicity
-  category: consistency
   rule: Each subscription membership mutation commits all of its matched additions or removals in one
     transaction. A database failure rolls back every membership change in that mutation. Responses read
     the subscription after commit; their membership snapshot can include other concurrent committed
@@ -274,7 +258,6 @@ requirements:
       importer. A committed retirement excludes the new match from counts and receipts, and rollback lets
       it through. Existing subscriptions keep their personal kind and remain removable after retirement.
 - id: subscription.personal-kind
-  category: behavior
   applies_to:
   - subscribe-from-section
   expectation:
@@ -293,7 +276,6 @@ requirements:
     then:
     - Both stored and serialized kind default to regular.
 - id: subscription.ta-calendar
-  category: consistency
   rule: Personal iCalendar course event names for teaching_assistant subscriptions use the [TA] prefix.
     Public calendar exports and persisted course names remain unpersonalized, and the role does not change
     calendar event IDs.
@@ -305,7 +287,6 @@ requirements:
     - Personal course events gain the [TA] prefix while public names and persisted names remain unchanged.
     - Nonempty course event ID sets remain identical across the change.
 - id: subscription.quick-add-result-bound
-  category: presentation
   rule: Quick-add explains its 20-section result limit and asks the user to narrow the search.
   acceptance:
     given: A course has more than twenty matching active offerings and the owner opens quick-add.
@@ -314,7 +295,6 @@ requirements:
     - Exactly twenty selection controls are shown.
     - The localized explanation states the twenty-result limit and asks for a narrower search.
 - id: subscription.kind-owner-existing-only
-  category: behavior
   rule: Only the authenticated owner of an existing subscription may change its kind to regular,
     auditor or teaching_assistant. This private setting remains available during suspension and never
     creates an absent membership or changes another owner's row.
@@ -330,7 +310,6 @@ requirements:
       error meaning; the service returns null for missing ownership and rejects an invalid kind.
     - Anonymous and insufficient-scope writes are rejected without persistence.
 - id: subscription.import-preserves-kind
-  category: behavior
   applies_to:
   - subscribe-from-section
   - batch-subscribe-by-codes
@@ -360,7 +339,6 @@ requirements:
     then:
     - Every path preserves the existing kind and avoids duplicate memberships.
 - id: subscription.kind-web-editor-location
-  category: behavior
   rule: Web subscription-kind editing is available in workspace subscriptions.
   acceptance:
     given: An isolated owner has a real section subscription.
@@ -377,7 +355,6 @@ requirements:
     - Saving locks the choices and dismissal until the request settles. A failure keeps the selection
       and shows a localized error so the owner can retry or cancel.
 - id: subscription.cancel-confirmation
-  category: behavior
   rule: Section detail and subscription management share cancellation impact copy, explicit confirmation, pending controls and recoverable failures. Opening or cancelling the confirmation does not write a subscription; only confirmation invokes the existing authorized mutation.
   surfaces:
   - web
@@ -392,7 +369,6 @@ requirements:
     - Pending confirmation disables repeated actions and cannot be dismissed with Escape.
     - A failed result retains the confirmation with a retryable error and unchanged membership.
 - id: subscription.section-viewer-kind
-  category: presentation
   rule: A section detail shows the signed-in viewers current regular, auditor or teaching-assistant subscription kind separately from catalog facts and links to existing subscription management. This relation is read only through the private session projection and never enters public HTML or shared caches.
   surfaces:
   - web
@@ -404,14 +380,7 @@ requirements:
     - The existing membership remains unchanged; public HTML remains anonymous and Bearer cannot access the private projection.
 capabilities:
   subscribe-from-section:
-    title: Subscribe from Section Detail
     auth: user
-    links:
-      models:
-      - User
-      - Section
-      ui:
-      - Detail Hero
     web:
       pages:
       - /catalog/sections/[jwId]
@@ -420,14 +389,12 @@ capabilities:
       - name: subscriptionAdd
         identifier_inputs:
           jwId: Section.jwId
-        auth: user
         required_scopes:
         - workspace.subscription:write
         mcp_equivalent: workspace_subscription_add
       - name: subscriptionRemove
         identifier_inputs:
           jwId: Section.jwId
-        auth: user
         required_scopes:
         - workspace.subscription:write
         mcp_equivalent: workspace_subscription_remove
@@ -456,12 +423,7 @@ capabilities:
       - Subscribe/unsubscribe icon button state
       - Subscription disclaimer copy
   batch-subscribe-by-codes:
-    title: Batch Subscribe by Course Codes
     auth: user
-    links:
-      models:
-      - Section
-      - User
     web:
       pages:
       - /catalog/sections
@@ -471,7 +433,6 @@ capabilities:
       - name: subscriptionsImport
         identifier_inputs:
           input.semesterId: Semester.id
-        auth: user
         required_scopes:
         - workspace.subscription:write
         rest_equivalent: POST /api/workspace/subscriptions/batch
@@ -553,7 +514,6 @@ capabilities:
           the entire subscribed section list.
         - Request full mode only when the caller explicitly needs the full CalendarSubscription with sections[].
     presentation:
-      kind: fields
       views:
         web-quick-add:
           primary:
@@ -564,7 +524,6 @@ capabilities:
           - semester.nameCn
           - section.campus.namePrimary
           - section.isSubscribed
-          tertiary: []
         # Confirmation identifies the matched course; the pasted code and semester
         # distinguish the match without making users decode a code as its title.
         web-import:
@@ -575,7 +534,6 @@ capabilities:
           - semester.nameCn
           - section.teachers.namePrimary
           - unmatched.code
-          tertiary: []
         mcp-catalog-section-match-preview:
           primary:
           - sections.course.nameCn
@@ -585,7 +543,6 @@ capabilities:
           - sections.semester.nameCn
           - matchedCodes
           - unmatchedCodes
-          tertiary: []
         mcp-workspace-subscription-import:
           primary:
           - addedCount
@@ -593,7 +550,6 @@ capabilities:
           - alreadySubscribedCount
           - matchedCodes
           - unmatchedCodes
-          tertiary: []
       items:
       - A standalone quick-add dialog searches section codes, course codes, localized course names, and localized teacher
         names within one semester, shows matching sections as checkbox options, and subscribes the selected sections
@@ -616,7 +572,6 @@ capabilities:
         teachers and a link to its schedule. Existing subscriptions cannot be selected again.
       - Unmatched codes
   update-kind:
-    title: Update personal subscription kind
     auth: user
     web:
       pages:
@@ -632,7 +587,6 @@ capabilities:
       - name: subscriptionKindUpdate
         identifier_inputs:
           jwId: Section.jwId
-        auth: user
         required_scopes:
         - workspace.subscription:write
         rest_equivalent: PATCH /api/workspace/subscriptions/{jwId}
@@ -643,7 +597,6 @@ capabilities:
         identifier_inputs:
           jwId: Section.jwId
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -651,13 +604,11 @@ capabilities:
           secondary:
           - section.course.namePrimary
           - section.code
-          tertiary: []
         mcp-workspace-subscription-kind-update:
           primary:
           - kind
           secondary:
           - sectionJwId
-          tertiary: []
       items:
       - Auditor/teaching-assistant badge on subscribed sections; regular has no badge
       - Subscription kind editor in workspace subscriptions only

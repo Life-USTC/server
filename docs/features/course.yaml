@@ -16,7 +16,6 @@ access:
   agent: Can read course search and detail capabilities.
 requirements:
 - id: course.web-table-filters
-  category: behavior
   rule: >-
     Match course names and codes case-insensitively. REST, GraphQL and MCP accept name, code,
     categoryIds, classTypeIds and educationLevelIds. Each metadata field accepts up to 100 positive
@@ -25,19 +24,16 @@ requirements:
     before stable database pagination, preserving the localized projection, exact totals and empty
     terminal pages. Bind text filters as SQL values.
 - id: course.jwid-url-only
-  category: presentation
   rule: >-
     Course discovery and detail show the course name and public code in desktop and mobile layouts.
     Use the exact upstream jwId for links, API and MCP lookups and backend logic. Omit it from
     ordinary course UI.
 - id: course.education-level-display-casing
-  category: presentation
   rule: >-
     Capitalize the initial letter of English prose in education-level labels. Preserve acronym
     casing, including PhD, MBA and MSc inside longer labels. Keep non-English labels and option
     identifiers unchanged.
 - id: course.public-list-cache
-  category: consistency
   rule: >-
     URL locale, filters and page determine the public REST representation and its cache policy for
     anonymous and signed-in callers. Omission selects zh-cn and locale=en-us selects English. Cookie
@@ -46,20 +42,17 @@ requirements:
   rationale: Revision-scoped caches may share these viewer-independent reads across transports. Cache
     topology is an architecture choice; revision freshness and locale separation remain required.
 - id: course.mobile-detail-hierarchy
-  category: presentation
   rule: >-
     At 320 and 390 pixels in Chinese and English, show the localized name as a wrapping heading and
     the monospace public code in the initial viewport. Make offering details directly reachable,
     with localized semester and Teacher labels and a link to the exact Section. Avoid document
     horizontal overflow.
 - id: course.detail-canonical-url
-  category: behavior
   rule: >-
     Use /catalog/courses/[jwId] for the course overview and show the course name. Give each sidebar
     tab its own child page and resolve legacy fragments to the matching page. The overview canonical
     URL omits query and fragment.
 - id: course.bounded-detail-history
-  category: consistency
   rule: >-
     Show all Section offerings, including retired offerings, in stable 20-row batches. Append each
     batch once on scroll, preserving the rows already visible and the sections page canonical URL.
@@ -69,10 +62,6 @@ requirements:
   surfaces:
   - web
 - id: course.chronological-history
-  category: consistency
-  rule: >-
-    Show newest semesters first even when upstream semester IDs have a different order. Anonymous
-    desktop and mobile history reads leave the offerings unchanged.
   expectation:
     kind: ordered_page
     operation: historical_offerings
@@ -82,8 +71,10 @@ requirements:
     tie_breakers: [semester, section]
   surfaces:
   - web
+  acceptance: >-
+    Show newest semesters first even when upstream semester IDs have a different order. Anonymous
+    desktop and mobile history reads leave the offerings unchanged.
 - id: course.history-page-validation
-  category: validation
   requirement_refs: [course.history-page-default]
   rule: >-
     Reject leading zeros, signs, fractions, exponents, whitespace and unsafe offsets in sectionsPage
@@ -91,13 +82,11 @@ requirements:
   surfaces:
   - web
 - id: course.public-detail-fields
-  category: privacy
   rule: >-
     Public course detail includes only public identity and localized names in nested Teacher
     references. Exclude contact fields and private source fields, including age, postcode, QQ and
     WeChat.
 - id: course.public-detail-cache
-  category: consistency
   rule: >-
     Keep entity IDs, locales, include shapes and import revisions separate. A cached representation
     stays stable until the new generation is published or its own freshness deadline passes.
@@ -106,16 +95,11 @@ requirements:
   rationale: A shared runtime cache is an implementation option; this requirement constrains observable
     identity, shape and freshness.
 - id: course.history-cache-page-isolation
-  category: consistency
   rule: >-
     Key course history cores by page. Each query applies a 20-row limit with a page-specific offset
     and ordering ending in unique jwId. Include retired offerings in the rows and the complete
     relation count.
 - id: course.history-page-default
-  category: validation
-  rule: >-
-    Pass a supplied valid page unchanged to the reader. Compute a safe row offset even at the
-    maximum page.
   expectation:
     kind: input_constraints
     surface: web
@@ -123,8 +107,10 @@ requirements:
     inputs:
       sectionsPage: {type: integer, format: positive_decimal, minimum: 1, maximum: 450359962737050, default: 1}
     invalid_status: 400
+  acceptance: >-
+    Pass supplied valid pages unchanged to the reader, including the largest value with a safe
+    offset.
 - id: course.section-entry-consistency
-  category: consistency
   applies_to:
   - course-detail
   surfaces:
@@ -138,7 +124,6 @@ requirements:
     Section.teachers relation unchanged. They create no User, Session, UserSectionSubscription or
     AuditLog rows.
 - id: course.section-history-pagination
-  category: consistency
   rule: >-
     REST, GraphQL and MCP course history pages return each related active or retired offering once
     in stable newest-semester order with exact totals, localized public identity and explicit
@@ -149,13 +134,7 @@ requirements:
     modes include retiredAtMs and full mode adds retiredAt.
 capabilities:
   course-list:
-    title: Course List & Filter
     auth: anon
-    links:
-      models:
-      - Course
-      ui:
-      - List Table
     web:
       pages:
       - /catalog/courses
@@ -173,7 +152,6 @@ capabilities:
       - name: catalog_course_search
         rest_equivalent: GET /api/catalog/courses
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -195,7 +173,6 @@ capabilities:
           - data.code
           - data.id
           - data.jwId
-          tertiary: []
       filters:
       - search
       - educationLevelId
@@ -209,15 +186,7 @@ capabilities:
     - graphql.search-boundary
     - section.retired-read-semantics
   course-detail:
-    title: Course Detail
     auth: anon
-    links:
-      models:
-      - Course
-      ui:
-      - Detail Hero
-      - Detail Two-Column Stream
-      - Basic Info Card
     web:
       pages:
       - /catalog/courses/[jwId]
@@ -249,7 +218,6 @@ capabilities:
       - name: catalog_course_section_list
         rest_equivalent: GET /api/catalog/courses/[jwId]/sections
     presentation:
-      kind: fields
       views:
         web:
           primary:

@@ -3,13 +3,10 @@ id: rendering-and-cache
 title: Public rendering, viewer overlays, and cache invalidation
 requirements:
 - id: rendering-and-cache.markdown-line-breaks
-  category: presentation
   rule: >-
     The shared Markdown renderer turns a single newline within a paragraph into a line break. Blank
     lines separate paragraphs.
 - id: rendering-and-cache.web-rendering-and-cache-1
-  category: consistency
-  topic: web-rendering-and-cache
   rule: >-
     Shared public course, section and teacher lists and details contain only viewer-independent
     facts in HTML and SvelteKit page data. Locale may change the representation. Identity,
@@ -18,8 +15,6 @@ requirements:
     directs the browser to the private shell for viewer state, and navigation from workspace to
     catalog preserves the authenticated shell.
 - id: rendering-and-cache.web-rendering-and-cache-2
-  category: consistency
-  topic: web-rendering-and-cache
   rule: >-
     For each locale and URL admitted for both anonymous and signed-in visitors, academic catalog,
     campus links and Young list, detail, calendar and organizer HTML have equivalent public content,
@@ -27,8 +22,6 @@ requirements:
     one-to-one renamings of generated accessibility IDs and their references may differ. Load
     personal state through private endpoints with the correct viewer and no-store headers.
 - id: rendering-and-cache.personal-directory
-  category: consistency
-  topic: cacheable-public-pages
   rule: >-
     Reserve list and sections.list for private directory selections. Bypass shared HTML, page-data
     and browser list caches before interpreting them, including unknown or repeated values. Private
@@ -36,49 +29,33 @@ requirements:
     navigation must never recover another owner's records, counts or stars. Preserve the separate
     viewer-independent list and resolve owner state on public details through the private path.
 - id: rendering-and-cache.cacheable-public-pages-1
-  category: consistency
-  topic: cacheable-public-pages
   rule: >-
     Only the canonical query forms declared by the course, section and teacher list capabilities
     qualify for shared HTML. Reject invalid and unsupported filters from cache admission.
 - id: rendering-and-cache.cacheable-public-pages-2
-  category: consistency
-  topic: cacheable-public-pages
   rule: >-
     Admit canonical catalog detail roots with positive IDs at
     /catalog/{courses|sections|teachers}/:id. Zero IDs and paginated offering queries bypass the
     shared HTML cache.
 - id: rendering-and-cache.cacheable-public-pages-3
-  category: consistency
-  topic: cacheable-public-pages
   rule: >-
     Campus links use the same shared public HTML admission class for anonymous and session visitors.
 - id: rendering-and-cache.cacheable-public-pages-4
-  category: consistency
-  topic: cacheable-public-pages
   rule: >-
     Query-free second-classroom event lists, details, calendars and organizer pages qualify for
     shared HTML. Query-bearing variants render dynamically.
 - id: rendering-and-cache.cacheable-public-pages-5
-  category: consistency
-  topic: cacheable-public-pages
   rule: >-
     Usage guides, privacy, terms, the Markdown guide and API docs qualify for shared anonymous HTML.
 - id: rendering-and-cache.cacheable-public-pages-6
-  category: consistency
-  topic: cacheable-public-pages
   rule: >-
     Sign-in qualifies for shared HTML only for anonymous requests without query parameters.
 - id: rendering-and-cache.cacheable-public-pages-7
-  category: consistency
-  topic: cacheable-public-pages
   rule: >-
     Workspace, admin, OAuth and private account pages use dynamic SSR. An Authorization request
     header bypasses shared HTML caching. Query-free anonymous sign-in is the account-route
     exception.
 - id: rendering-and-cache.cacheable-public-pages-9
-  category: consistency
-  topic: cacheable-public-pages
   rule: >-
     SvelteKit __data.json never uses the HTML cache. Only complete server-attested public Young
     event list navigation payloads may use the colo navigation cache, for up to 60 seconds from
@@ -89,21 +66,15 @@ requirements:
     tag. Hits resolve the current generation and skip loaders, data caches and database queries.
     Misses still use revision-scoped public data caches.
 - id: rendering-and-cache.cacheable-public-pages-10
-  category: consistency
-  topic: cacheable-public-pages
   rule: >-
     Filtered Young event lists, dated calendars and paginated organizer histories render dynamic
     HTML while reusing public event rows and totals. Scope cached facts to the filters and imported
     revision.
 - id: rendering-and-cache.cacheable-public-pages-11
-  category: consistency
-  topic: cacheable-public-pages
   rule: >-
     Render bus timetable and map pages dynamically for anonymous and session visitors. Compute next
     departures and map positions from the request clock.
 - id: rendering-and-cache.cacheable-public-pages-12
-  category: consistency
-  topic: cacheable-public-pages
   rule: >-
     Reuse public timetable and topology facts for every viewer of the same release, loading trips
     once. Static results omit preferences. Anonymous results have null preferences and signed-in
@@ -112,14 +83,10 @@ requirements:
   rationale: Private HTTP delivery is owned by bus.cache-boundaries and bus.preference-hydration-write-gate.
     This requirement owns service/cache separation, including callers that read timetable facts directly.
 - id: rendering-and-cache.cacheable-public-pages-13
-  category: consistency
-  topic: cacheable-public-pages
   rule: >-
     News, source directories and global search, including query-bearing URLs, stay outside shared
     HTML caching.
 - id: rendering-and-cache.cacheable-public-pages-14
-  category: consistency
-  topic: cacheable-public-pages
   rule: >-
     The home page serves anonymous visitors and signed-in users with complete profiles. A session
     request bypasses anonymous cached HTML. If the name or username is missing, HTML responds with a
@@ -128,8 +95,6 @@ requirements:
     lands on the intended page and subsequent anonymous home renders contain no session identity in
     either locale.
 - id: rendering-and-cache.cacheable-public-pages-15
-  category: consistency
-  topic: cacheable-public-pages
   rule: >-
     A tab may retain only server-attested public SvelteKit __data.json responses. They must set no
     cookies and contain a nonstreaming application/json data envelope with null, skip or successful
@@ -145,8 +110,6 @@ requirements:
     Sign-out and pagehide clear the tab cache. Responses begun before a clear or full invalidation
     cannot restore removed entries. HTTP responses stay private, no-store.
 - id: rendering-and-cache.cacheable-public-pages-16
-  category: consistency
-  topic: cacheable-public-pages
   rule: >-
     Anonymous query-free home HTML qualifies for caching until the next Shanghai midnight. Shared
     HTML contains no viewer identity and its clock-dependent facts are day-scoped. Clients read the
@@ -155,8 +118,6 @@ requirements:
     requests remain dynamic so profile and legacy tab redirects work. /catalog/features redirects
     permanently to / with status 301.
 - id: rendering-and-cache.personal-overlays-4
-  category: privacy
-  topic: personal-overlays
   rule: >-
     Pages without workspace SSR use same-origin /_internal/shell-bootstrap with session cookies. The
     endpoint returns only viewer id, name, username, image and isAdmin, plus matching navigation
@@ -168,48 +129,34 @@ requirements:
     Cloudflare-CDN-Cache-Control no-store and Vary Cookie. Bearer credentials receive 401 even
     alongside a session cookie.
 - id: rendering-and-cache.personal-overlays-5
-  category: privacy
-  topic: personal-overlays
   rule: >-
     Workspace SSR directly seeds the viewer and every navigation badge from the private projection.
     The values match before and after hydration, which makes no shell bootstrap request.
 - id: rendering-and-cache.personal-overlays-7
-  category: privacy
-  topic: personal-overlays
   rule: >-
     Shell viewer and navigation state stay out of localStorage and shared caches. Sign-out shows the
     anonymous shell. Account changes clear old identity, tasks and counts before the next owner's
     state is shown. Private shell responses must always match the active session.
 - id: rendering-and-cache.personal-overlays-8
-  category: privacy
-  topic: personal-overlays
   rule: >-
     JSON success, creation and error responses default to private, no-store. This includes
     validation, authentication, authorization, not-found, rate-limit and server errors.
 - id: rendering-and-cache.personal-overlays-9
-  category: privacy
-  topic: personal-overlays
   rule: >-
     Public course, section, teacher, schedule, semester, metadata, link, Young event, organizer and
     bus-route REST representations explicitly opt in to both browser and CDN caching. For the same
     URL, valid session and resource-bound bearer requests return the same body and cache headers as
     anonymous requests. They set no session cookie and expose no private viewer identity or content.
 - id: rendering-and-cache.personal-overlays-10
-  category: privacy
-  topic: personal-overlays
   rule: >-
     The HTTP boundary enforces CDN no-store for private account, workspace, community and
     shell-bootstrap responses. A positive browser or CDN lifetime cannot override it on 200, 400,
     401, 403, 404 or 500 responses.
 - id: rendering-and-cache.personal-overlays-11
-  category: privacy
-  topic: personal-overlays
   rule: >-
     All /_internal endpoints bypass shared HTML admission, including shell bootstrap and requests
     with a query.
 - id: rendering-and-cache.personal-overlays-12
-  category: privacy
-  topic: personal-overlays
   rule: >-
     Outside the home page, link and history navigations reuse a resolved shell, including an
     anonymous null viewer. First loads, failed bootstrap and programmatic navigations request
@@ -218,31 +165,20 @@ requirements:
     refresh after identity changes. Home navigation refreshes session identity for its private
     overview under overview.activity-owner-transition.
 - id: rendering-and-cache.cache-layers-and-invalidation-1
-  category: consistency
-  topic: cache-layers-and-invalidation
   rule: >-
     Delivered HTML uses private, no-store for browser and zone CDN, including anonymous and session
     requests for the same URL. Only the internal anonymous entrypoint representation uses shared
     storage.
 - id: rendering-and-cache.cache-layers-and-invalidation-2
-  category: consistency
-  topic: cache-layers-and-invalidation
   rule: >-
     Stored anonymous HTML uses max-age=0 and positive s-maxage at the internal entrypoint. Final
     delivered-response privacy is governed separately.
 - id: rendering-and-cache.cache-layers-and-invalidation-3
-  category: consistency
-  topic: cache-layers-and-invalidation
   rule: >-
     Imported HTML is fresh for at most 300 seconds, capped by its earliest data deadline. Static
     HTML keeps 86400 seconds. Apply the shorter Young event and calendar limits and the required
     write invalidations.
 - id: rendering-and-cache.cache-layers-and-invalidation-4
-  category: consistency
-  topic: cache-layers-and-invalidation
-  rule: >-
-    Shanghai midnight bounds freshness with no stale reuse at that boundary. A render crossing
-    midnight is private and no-store.
   expectation:
     kind: cache_policy
     scope:
@@ -258,9 +194,10 @@ requirements:
         expire_by: next_midnight
         timezone: Asia/Shanghai
         stale_while_revalidate: false
+  acceptance: >-
+    Shanghai midnight bounds freshness without stale reuse. A render crossing midnight is private
+    and no-store.
 - id: rendering-and-cache.cache-layers-and-invalidation-7
-  category: consistency
-  topic: cache-layers-and-invalidation
   rule: >-
     Obtain the opaque catalog generation from a regional Durable Object replica. Only replica choice
     is reused by the isolate. Nested request hooks share the generation and track the earliest data
@@ -274,8 +211,6 @@ requirements:
     HTML caches. Facts expire within five minutes of the original read and derived HTML cannot
     extend that deadline.
 - id: rendering-and-cache.shared-kv-boundary
-  category: consistency
-  topic: cache-layers-and-invalidation
   rule: Catalog, weather and private ICS storage use a shared KV read/write boundary with explicit business
     freshness, retention and edge-read lifetimes. Web, REST, GraphQL and MCP call the shared catalog read layer.
     Equivalent normalized inputs reuse keys. Locale, pagination, ordered sorting and projection shapes remain
@@ -288,13 +223,9 @@ requirements:
     export. Calendar stale rebuilds remain Queue jobs. An unavailable generation bypasses reusable
     catalog caches and serves origin-fresh HTML without storing it.
 - id: rendering-and-cache.cache-layers-and-invalidation-9
-  category: consistency
-  topic: cache-layers-and-invalidation
   rule: Deployments do not reuse HTML cached by a previous Worker version; cache.cross_version_cache remains
     disabled.
 - id: rendering-and-cache.cache-layers-and-invalidation-10
-  category: consistency
-  topic: cache-layers-and-invalidation
   rule: >-
     Catalog KV keys use the life-ustc:cache:v1 prefix, generation, locale where applicable, entity
     kind, ID or canonical filters and payload shape. Equivalent reordered filters share keys. List
@@ -303,50 +234,36 @@ requirements:
     jobs fill the public namespace independently of catalog imports. Compatible Worker versions
     invalidate the same private exports.
 - id: rendering-and-cache.catalog-filter-options-cache
-  category: consistency
-  topic: cache-layers-and-invalidation
   rule: >-
     Read invariant list options once per imported generation, list kind and locale, independent of
     search and pagination. Locale or generation changes read fresh options. Keep distinct
     eligibility predicates for course, active section and teacher options.
 - id: rendering-and-cache.cache-recency
-  category: consistency
-  topic: cache-layers-and-invalidation
   rule: >-
     When the bounded public data cache is full, evict least recently accessed entries first. Reading
     an entry does not extend its original freshness deadline.
 - id: rendering-and-cache.cache-layers-and-invalidation-11
-  category: consistency
-  topic: cache-layers-and-invalidation
   rule: >-
     Null catalog details and values rejected by the configured domain validator, including
     private-field contamination, do not populate isolate memory, colo Cache API or KV. Repeat reads
     invoke the loader. A subsequent valid core may populate the configured caches and serve the next
     read from memory.
 - id: rendering-and-cache.bounded-detail-history-cache
-  category: consistency
-  topic: cache-layers-and-invalidation
   rule: >-
     Course and teacher history pages beyond their relation count reload on repeated reads. Keep them
     out of isolate memory, colo Cache API and KV and do not promote empty cores left by prior
     deployments. An empty first page and an in-range final page can populate the caches, with
     distinct page keys and repeat reads eligible for memory hits.
 - id: rendering-and-cache.cache-layers-and-invalidation-13
-  category: behavior
-  topic: cache-layers-and-invalidation
   rule: >-
     The public SSR entrypoint uses its own execution context to schedule deferred work with
     waitUntil. A separate invocation cannot rely on a parent's runtime context or the SvelteKit
     adapter to supply one. Deferred public cache writes depend on this scheduler.
 - id: rendering-and-cache.cache-origin-recovery
-  category: consistency
-  topic: cache-layers-and-invalidation
   rule: >-
     A failed colo or KV read still invokes the original loader on every attempt. Propagate its exact
     rejection without caching. A later valid result succeeds and can populate the cache normally.
 - id: rendering-and-cache.contributor-notes-1
-  category: consistency
-  topic: contributor-notes
   rule: Shared academic, Young, bus and campus-link public fact reader interfaces exclude viewer identity,
     authentication context and saved preferences. Separate private projection or composition functions take
     explicit user identity; public readers do not directly call those private readers.
@@ -354,8 +271,6 @@ requirements:
     authorization remain independently verified by the feature-specific public/private boundary requirements.
     Page loaders may receive a framework request context; the shared fact reader beneath them must not.
 - id: rendering-and-cache.global-search-freshness
-  category: consistency
-  topic: cache-layers-and-invalidation
   rule: >-
     Academic search groups retain their facts for 300000 milliseconds in memory, colo and KV,
     expiring at that boundary. A changed catalog generation refreshes them immediately. Keys include
@@ -368,16 +283,12 @@ requirements:
     always omits private groups, carries the catalog purge tag and declares independent browser and
     CDN lifetimes with at most 120 seconds of shared freshness.
 - id: rendering-and-cache.global-search-viewer
-  category: privacy
-  topic: personal-overlays
   rule: >-
     Before the shell resolves a viewer, or if it fails, use public search only. Once resolved,
     repeat the current query, including an initial URL query, for that viewer. Switching owners or
     signing out removes the old results and cancels old requests. Delayed responses cannot restore a
     preceding viewer's results. Anonymous requests omit workspace scope.
 - id: rendering-and-cache.sitemap-freshness
-  category: consistency
-  topic: cache-layers-and-invalidation
   rule: >-
     Reuse public sitemap XML and ETag within a generation for five minutes in memory, colo and KV. A
     matching weak ETag returns an empty 304. A new import generation refreshes XML and ETag and
@@ -385,15 +296,11 @@ requirements:
     without a generation change. Require browser revalidation, cap CDN freshness at the data
     deadline, omit stale reuse and send the catalog purge tag.
 - id: rendering-and-cache.static-location-freshness
-  category: consistency
-  topic: cache-layers-and-invalidation
   rule: >-
     Cache room-map manifests, building image rules and location coordinates in the serving process
     for 300000 milliseconds from one fetch. Refresh at that boundary with a new fetch even when the
     database revision is unchanged. Downstream HTTP lifetimes are separate.
 - id: rendering-and-cache.contributor-notes-4
-  category: consistency
-  topic: contributor-notes
   rule: >-
     Hover preloads route code and taps or clicks preload page data while online. The section
     schedule shortcut may preload data after a sustained mouse hover with data saving off. Check
@@ -401,36 +308,24 @@ requirements:
     requests without navigation errors and keep links usable, including keyboard activation.
     Reconnect restores preloading without a reload.
 - id: rendering-and-cache.client-history
-  category: consistency
-  topic: cacheable-public-pages
   rule: >-
     Back and Forward restore the selected URLs, including a missing course page with its fragment
     and recovery link. A same-build response cannot trigger an application update or a new document.
     After a build change, returning across pages to a bookmark with a fragment loads its document
     even when the address already matches. In-page anchors stay within the document.
+# A contract covers the representations declared by its layers. Omitted clock boundaries
+# and key dimensions are empty. Lifetimes apply to the specified layer.
 cache_contracts:
 - id: public-html
-  representations:
-    [
-      academic_list_and_course_teacher_html,
-      campus_links_html,
-      static_guides_html,
-      sign_in_html,
-      young_html,
-      young_calendar_html,
-      section_detail_html
-    ]
   layers:
   - kind: workers_entrypoint
     representations: [academic_list_and_course_teacher_html]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [build, cache_generation, url, locale]
-    clock_boundaries: []
   - kind: workers_entrypoint
     representations: [campus_links_html, static_guides_html, sign_in_html]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 300, stale_use: while_revalidate, age_from: cache_entry, expires_when: gte}
     key_dimensions: [build, url, locale]
-    clock_boundaries: []
   - kind: workers_entrypoint
     representations: [young_html, young_calendar_html]
     freshness: {kind: ttl, fresh_seconds: 60, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
@@ -457,8 +352,6 @@ cache_contracts:
         section_detail_html
       ]
     freshness: {kind: no_store}
-    key_dimensions: []
-    clock_boundaries: []
   - kind: zone_cdn
     representations:
       [
@@ -471,8 +364,6 @@ cache_contracts:
         section_detail_html
       ]
     freshness: {kind: no_store}
-    key_dimensions: []
-    clock_boundaries: []
   invalidators:
   - trigger: static_import_commit
     effect: purge
@@ -510,67 +401,47 @@ cache_contracts:
   rationale: Only admitted routes and query forms share HTML; delivered responses remain private. Build is the entrypoint deployment
     partition, not a client query parameter.
 - id: imported-public-facts
-  representations:
-    [
-      academic_list_facts,
-      academic_detail_cores,
-      schedule_facts,
-      young_event_facts,
-      young_organizer_facts,
-      bus_timetable_facts,
-      young_clock_projection
-    ]
   layers:
   - kind: isolate_memory
     representations: [academic_list_facts, schedule_facts]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [cache_generation, locale, filters, page, shape]
-    clock_boundaries: []
   - kind: colo_cache_api
     representations: [academic_list_facts, schedule_facts]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [cache_generation, locale, filters, page, shape, origin]
-    clock_boundaries: []
   - kind: isolate_memory
     representations: [academic_detail_cores]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [cache_generation, locale, entity, shape]
-    clock_boundaries: []
   - kind: colo_cache_api
     representations: [academic_detail_cores]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [cache_generation, locale, entity, shape, origin]
-    clock_boundaries: []
   - kind: catalog_kv
     representations: [academic_detail_cores]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [cache_generation, locale, entity, shape]
-    clock_boundaries: []
   - kind: isolate_memory
     representations: [young_event_facts, young_organizer_facts]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [cache_generation, entity, filters, page, shape]
-    clock_boundaries: []
   - kind: colo_cache_api
     representations: [young_event_facts, young_organizer_facts]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [cache_generation, entity, filters, page, shape, origin]
-    clock_boundaries: []
   - kind: catalog_kv
     representations: [young_event_facts, young_organizer_facts]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [cache_generation, entity, filters, page, shape]
-    clock_boundaries: []
   - kind: isolate_memory
     representations: [bus_timetable_facts]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [cache_generation, locale, source, shape]
-    clock_boundaries: []
   - kind: colo_cache_api
     representations: [bus_timetable_facts]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [cache_generation, locale, source, shape, origin]
-    clock_boundaries: []
   - kind: request_projection
     representations: [young_clock_projection]
     freshness: {kind: request}
@@ -616,23 +487,19 @@ cache_contracts:
     Shared values exclude viewer identity. These data tiers serve API readers and response-cache misses.
     Catalog import invalidation tags imported catalog HTML, navigation responses and the imported landing-page seed.
 - id: public-catalog-http
-  representations: [academic_json, academic_metadata_json, semester_list_json, young_json, bus_route_search_json]
   layers:
   - kind: browser
     representations: [academic_json, academic_metadata_json, semester_list_json, young_json, bus_route_search_json]
     freshness: {kind: ttl, fresh_seconds: 0, stale_seconds: 0, stale_use: none, age_from: http_response, expires_when: gte}
     key_dimensions: [url, locale]
-    clock_boundaries: []
   - kind: zone_cdn
     representations: [academic_json, academic_metadata_json, semester_list_json, young_json]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: http_response, expires_when: gte}
     key_dimensions: [url, locale]
-    clock_boundaries: []
   - kind: zone_cdn
     representations: [bus_route_search_json]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: http_response, expires_when: gte}
     key_dimensions: [url, locale, accept_language, cookie]
-    clock_boundaries: []
   invalidators:
   - trigger: static_import_commit
     effect: purge
@@ -647,23 +514,17 @@ cache_contracts:
   rationale: A cached Young JSON response retains its origin-time projection. Current-clock evaluation in the service does not imply an
     uncached REST response. Catalog HTTP entries carry the catalog purge tag.
 - id: public-description-and-community
-  representations: [descriptions, description_history, comments, reactions, attachment_metadata, shared_homework, public_contributions]
   layers:
   - kind: request_database
     representations: [descriptions, description_history, comments, reactions, attachment_metadata, shared_homework, public_contributions]
     freshness: {kind: request}
     key_dimensions: [entity, viewer, filters, page]
-    clock_boundaries: []
   - kind: browser
     representations: [descriptions, description_history, comments, reactions, attachment_metadata, shared_homework, public_contributions]
     freshness: {kind: no_store}
-    key_dimensions: []
-    clock_boundaries: []
   - kind: zone_cdn
     representations: [descriptions, description_history, comments, reactions, attachment_metadata, shared_homework, public_contributions]
     freshness: {kind: no_store}
-    key_dimensions: []
-    clock_boundaries: []
   invalidators:
   - trigger: description_commit
     effect: next_request
@@ -694,48 +555,37 @@ cache_contracts:
   rationale: Mutable descriptions are excluded from academic detail cores. Their embedded HTML policy is indexed separately by public-html;
     these request reads enforce current visibility and authorization.
 - id: global-search
-  representations: [public_search_groups, private_todo_search, private_subscribed_homework_search]
   layers:
   - kind: isolate_memory
     representations: [public_search_groups]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [cache_generation, locale, normalized_query, limit, shape]
-    clock_boundaries: []
   - kind: colo_cache_api
     representations: [public_search_groups]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [cache_generation, locale, normalized_query, limit, shape, origin]
-    clock_boundaries: []
   - kind: catalog_kv
     representations: [public_search_groups]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [cache_generation, locale, normalized_query, limit, shape]
-    clock_boundaries: []
   - kind: browser
     representations: [public_search_groups]
     freshness: {kind: ttl, fresh_seconds: 0, stale_seconds: 300, stale_use: while_revalidate, age_from: http_response, expires_when: gte}
     key_dimensions: [url, locale]
-    clock_boundaries: []
   - kind: zone_cdn
     representations: [public_search_groups]
     freshness: {kind: ttl, fresh_seconds: 120, stale_seconds: 300, stale_use: while_revalidate, age_from: http_response, expires_when: gte}
     key_dimensions: [url, locale]
-    clock_boundaries: []
   - kind: request_database
     representations: [private_todo_search, private_subscribed_homework_search]
     freshness: {kind: request}
     key_dimensions: [owner, normalized_query, limit]
-    clock_boundaries: []
   - kind: browser
     representations: [private_todo_search, private_subscribed_homework_search]
     freshness: {kind: no_store}
-    key_dimensions: []
-    clock_boundaries: []
   - kind: zone_cdn
     representations: [private_todo_search, private_subscribed_homework_search]
     freshness: {kind: no_store}
-    key_dimensions: []
-    clock_boundaries: []
   invalidators:
   - trigger: static_import_commit
     effect: key_change
@@ -755,33 +605,27 @@ cache_contracts:
     representations: [private_subscribed_homework_search]
   requirement_refs: [rendering-and-cache.global-search-freshness, rendering-and-cache.cacheable-public-pages-13]
 - id: sitemap
-  representations: [sitemap_xml]
   layers:
   - kind: isolate_memory
     representations: [sitemap_xml]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [cache_generation, shape]
-    clock_boundaries: []
   - kind: colo_cache_api
     representations: [sitemap_xml]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [cache_generation, shape, origin]
-    clock_boundaries: []
   - kind: catalog_kv
     representations: [sitemap_xml]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [cache_generation, shape]
-    clock_boundaries: []
   - kind: browser
     representations: [sitemap_xml]
     freshness: {kind: must_revalidate}
     key_dimensions: [url]
-    clock_boundaries: []
   - kind: zone_cdn
     representations: [sitemap_xml]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: http_response, expires_when: gte}
     key_dimensions: [url]
-    clock_boundaries: []
   invalidators:
   - trigger: static_import_commit
     effect: key_change
@@ -795,7 +639,6 @@ cache_contracts:
   rationale: The ETag identifies XML content; matching conditional requests return an empty 304. Retired sections and inactive Young events
     are excluded on regeneration.
 - id: current-semester
-  representations: [current_semester]
   layers:
   - kind: isolate_memory
     representations: [current_semester]
@@ -819,7 +662,6 @@ cache_contracts:
     representations: [current_semester]
     freshness: {kind: ttl, fresh_seconds: 0, stale_seconds: 0, stale_use: none, age_from: http_response, expires_when: gte}
     key_dimensions: [url]
-    clock_boundaries: []
   - kind: zone_cdn
     representations: [current_semester]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: http_response, expires_when: gte}
@@ -838,7 +680,6 @@ cache_contracts:
   requirement_refs: [semester.current-semester-cache-invalidation]
   rationale: A null selection is cacheable.
 - id: bus-clock-projections
-  representations: [next_departures, timetable_date_projection, bus_page_departures]
   layers:
   - kind: request_projection
     representations: [next_departures, timetable_date_projection, bus_page_departures]
@@ -849,13 +690,9 @@ cache_contracts:
   - kind: browser
     representations: [next_departures, timetable_date_projection, bus_page_departures]
     freshness: {kind: no_store}
-    key_dimensions: []
-    clock_boundaries: []
   - kind: zone_cdn
     representations: [next_departures, timetable_date_projection, bus_page_departures]
     freshness: {kind: no_store}
-    key_dimensions: []
-    clock_boundaries: []
   invalidators:
   - trigger: static_import_commit
     effect: next_request
@@ -874,23 +711,19 @@ cache_contracts:
     ]
   rationale: The projection reads separately cached timetable facts and composes current owner preferences.
 - id: external-location-assets
-  representations: [room_map_manifest, building_image_rules, location_coordinates, room_map_json]
   layers:
   - kind: serving_process
     representations: [room_map_manifest, building_image_rules, location_coordinates]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [asset_url]
-    clock_boundaries: []
   - kind: browser
     representations: [room_map_json]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: http_response, expires_when: gte}
     key_dimensions: [url, room_code]
-    clock_boundaries: []
   - kind: zone_cdn
     representations: [room_map_json]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: http_response, expires_when: gte}
     key_dimensions: [url, room_code]
-    clock_boundaries: []
   invalidators:
   - trigger: external_asset_update
     effect: refetch_after_expiry
@@ -900,7 +733,6 @@ cache_contracts:
   rationale: Provider files are mutable stable URLs. HTTP room-map age can add to loader age; these lifetimes are not an end-to-end freshness
     guarantee.
 - id: weather
-  representations: [weather_snapshot, weather_hourly_projection]
   layers:
   - kind: weather_kv
     representations: [weather_snapshot]
@@ -930,18 +762,15 @@ cache_contracts:
   rationale: Expired, invalid or future-dated snapshots trigger provider refresh. A failed refresh cannot revive an expired snapshot. Hourly
     output uses the current request window.
 - id: publication-metadata
-  representations: [publication_list_json, publication_detail_json]
   layers:
   - kind: browser
     representations: [publication_list_json, publication_detail_json]
     freshness: {kind: ttl, fresh_seconds: 0, stale_seconds: 300, stale_use: while_revalidate, age_from: http_response, expires_when: gte}
     key_dimensions: [url]
-    clock_boundaries: []
   - kind: zone_cdn
     representations: [publication_list_json, publication_detail_json]
     freshness: {kind: ttl, fresh_seconds: 120, stale_seconds: 300, stale_use: while_revalidate, age_from: http_response, expires_when: gte}
     key_dimensions: [url]
-    clock_boundaries: []
   invalidators:
   - trigger: publication_ingest
     effect: refetch_after_expiry
@@ -954,38 +783,30 @@ cache_contracts:
   requirement_refs: [publications.public-cache, publications.tombstones]
   rationale: Missing and error responses use no-store; success lifetimes do not apply to them.
 - id: publication-objects-and-media
-  representations: [publication_object, publication_image]
   layers:
   - kind: object_storage
     representations: [publication_object, publication_image]
     freshness: {kind: retained}
     key_dimensions: [object_key]
-    clock_boundaries: []
   - kind: request_database
     representations: [publication_object]
     freshness: {kind: request}
     key_dimensions: [publication, revision, object_key]
-    clock_boundaries: []
   - kind: browser
     representations: [publication_object]
     freshness: {kind: must_revalidate}
     key_dimensions: [url]
-    clock_boundaries: []
   - kind: zone_cdn
     representations: [publication_object]
     freshness: {kind: no_store}
-    key_dimensions: []
-    clock_boundaries: []
   - kind: browser
     representations: [publication_image]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 604800, stale_use: while_revalidate, age_from: http_response, expires_when: gte}
     key_dimensions: [url, media_url_hash]
-    clock_boundaries: []
   - kind: zone_cdn
     representations: [publication_image]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 604800, stale_use: while_revalidate, age_from: http_response, expires_when: gte}
     key_dimensions: [url, media_url_hash]
-    clock_boundaries: []
   invalidators:
   - trigger: publication_withdrawal
     effect: deny_before_cache
@@ -999,28 +820,21 @@ cache_contracts:
   rationale: Stored bytes do not grant public access. Object eligibility is checked before ETag/304 handling. Image archives retain validated
     bytes under URL-hash identities.
 - id: public-profile-and-avatar
-  representations: [public_profile, profile_contributions, avatar_bytes]
   layers:
   - kind: request_database
     representations: [public_profile, profile_contributions, avatar_bytes]
     freshness: {kind: request}
     key_dimensions: [owner, entity]
-    clock_boundaries: []
   - kind: object_storage
     representations: [avatar_bytes]
     freshness: {kind: retained}
     key_dimensions: [owner, avatar_id]
-    clock_boundaries: []
   - kind: browser
     representations: [public_profile, profile_contributions, avatar_bytes]
     freshness: {kind: no_store}
-    key_dimensions: []
-    clock_boundaries: []
   - kind: zone_cdn
     representations: [public_profile, profile_contributions, avatar_bytes]
     freshness: {kind: no_store}
-    key_dimensions: []
-    clock_boundaries: []
   invalidators:
   - trigger: profile_update
     effect: next_request
@@ -1043,38 +857,29 @@ cache_contracts:
     ]
   rationale: Avatar delivery checks the current image or available-picture reference before reading object bytes.
 - id: young-posters
-  representations: [young_poster_redirect, young_poster_bytes]
   layers:
   - kind: request_projection
     representations: [young_poster_redirect]
     freshness: {kind: request}
     key_dimensions: [entity]
-    clock_boundaries: []
   - kind: browser
     representations: [young_poster_redirect]
     freshness: {kind: no_store}
-    key_dimensions: []
-    clock_boundaries: []
   - kind: zone_cdn
     representations: [young_poster_redirect]
     freshness: {kind: no_store}
-    key_dimensions: []
-    clock_boundaries: []
   - kind: object_storage
     representations: [young_poster_bytes]
     freshness: {kind: retained}
     key_dimensions: [poster_path]
-    clock_boundaries: []
   - kind: browser
     representations: [young_poster_bytes]
     freshness: {kind: immutable, fresh_seconds: 31536000}
     key_dimensions: [url, poster_path]
-    clock_boundaries: []
   - kind: zone_cdn
     representations: [young_poster_bytes]
     freshness: {kind: immutable, fresh_seconds: 31536000}
     key_dimensions: [url, poster_path]
-    clock_boundaries: []
   invalidators:
   - trigger: poster_path_change
     effect: key_change
@@ -1084,28 +889,21 @@ cache_contracts:
   rationale: Immutable representation URLs identify poster bytes; the mutable event image route redirects without caching. Missing-image and
     origin-error responses have separate finite policies.
 - id: private-workspace
-  representations: [owner_workspace, shell_identity_counts, graphql_entities]
   layers:
   - kind: request_database
     representations: [owner_workspace, shell_identity_counts]
     freshness: {kind: request}
     key_dimensions: [owner, entity, filters, page]
-    clock_boundaries: []
   - kind: graphql_dataloader
     representations: [graphql_entities]
     freshness: {kind: request}
     key_dimensions: [request, entity]
-    clock_boundaries: []
   - kind: browser
     representations: [owner_workspace, shell_identity_counts, graphql_entities]
     freshness: {kind: no_store}
-    key_dimensions: []
-    clock_boundaries: []
   - kind: zone_cdn
     representations: [owner_workspace, shell_identity_counts, graphql_entities]
     freshness: {kind: no_store}
-    key_dimensions: []
-    clock_boundaries: []
   invalidators:
   - trigger: owner_state_commit
     effect: next_request
@@ -1122,7 +920,6 @@ cache_contracts:
     ]
   rationale: Identity and current authorization are resolved per request. Each GraphQL request receives new DataLoaders.
 - id: personal-calendar
-  representations: [personal_ics]
   layers:
   - kind: isolate_memory
     representations: [personal_ics]
@@ -1142,17 +939,12 @@ cache_contracts:
     representations: [personal_ics]
     freshness: {kind: request}
     key_dimensions: [owner, feed_credential]
-    clock_boundaries: []
   - kind: browser
     representations: [personal_ics]
     freshness: {kind: no_store}
-    key_dimensions: []
-    clock_boundaries: []
   - kind: zone_cdn
     representations: [personal_ics]
     freshness: {kind: no_store}
-    key_dimensions: []
-    clock_boundaries: []
   invalidators:
   - trigger: calendar_source_commit
     effect: enqueue_rebuild
@@ -1175,23 +967,19 @@ cache_contracts:
   rationale: Total allowed export age is fresh_seconds plus stale_seconds. Credential authorization precedes internal cache and ETag reads
     despite no-store HTTP delivery. A failed enqueue remains retryable; committed source writes bypass stale-read coalescing.
 - id: operational-and-build-representations
-  representations: [openapi_document, campus_link_definitions, static_guide_content]
   layers:
   - kind: browser
     representations: [openapi_document]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: http_response, expires_when: gte}
     key_dimensions: [url]
-    clock_boundaries: []
   - kind: zone_cdn
     representations: [openapi_document]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: http_response, expires_when: gte}
     key_dimensions: [url]
-    clock_boundaries: []
   - kind: application_build
     representations: [openapi_document, campus_link_definitions, static_guide_content]
     freshness: {kind: build}
     key_dimensions: [build]
-    clock_boundaries: []
   invalidators:
   - trigger: deployment
     effect: key_change
@@ -1205,88 +993,26 @@ cache_contracts:
   rationale: HTTP document lifetime is separate from build identity.
 policy_refs:
 - interface-hierarchy
-topics:
-- id: web-rendering-and-cache
-  title: Web rendering and cache
-- id: cacheable-public-pages
-  title: Cacheable public pages
-- id: personal-overlays
-  title: Personal overlays
-  requirement_refs:
-  - comment.public-permission-recovery
-  - comment.interaction-gate
-  - description.editor-authorization
-  - section.personal-deep-link-gate
-  - subscription.user-scoped
-  - homework.completion-owner
-  - catalog-link.pin-write-gate
-  - catalog-link.pin-owner-state
-  - bus.preference-hydration-write-gate
-  - bus.preference-owner-state
-  - young-event.subscription-write-gate
-  - young-workspace.ownership
-  - user.shell-viewer
-  - section.private-section-projection
-  - description.public-web-personal-overlay
-  - catalog-link.public-web-personal-overlay
-  - bus.public-web-personal-overlay
-- id: cache-layers-and-invalidation
-  title: Cache layers and invalidation
-- id: contributor-notes
-  title: Contributor notes
+requirement_refs:
+- comment.public-permission-recovery
+- comment.interaction-gate
+- description.editor-authorization
+- section.personal-deep-link-gate
+- subscription.user-scoped
+- homework.completion-owner
+- catalog-link.pin-write-gate
+- catalog-link.pin-owner-state
+- bus.preference-hydration-write-gate
+- bus.preference-owner-state
+- young-event.subscription-write-gate
+- young-workspace.ownership
+- user.shell-viewer
+- section.private-section-projection
+- description.public-web-personal-overlay
+- catalog-link.public-web-personal-overlay
+- bus.public-web-personal-overlay
 rationale:
-- The former contributor-notes-3 is the finite cache_contracts inventory above. Mutable imported facts,
-  community text, search, discovery XML, external location files, publications, profiles, private overlays
-  and exports have distinct invalidators; clock projections have independent expiry. Each entry indexes
-  existing behavioral owners, not a second test that merely checks whether bindings exist. Global search,
-  sitemap and external location freshness have their own newly exercised atomic contracts.
-- Lifetime values describe each stated layer. A CDN response may be filled from an already aged origin
-  cache; independent layer lifetimes are not an end-to-end freshness guarantee. Immutable media identifiers
-  describe bytes, while mutable access or mapping rules retain their own current-read requirements.
-- Separating public facts from private overlays is a prerequisite for sharing an anonymous representation safely.
-- Authentication variants, write/read invalidation, purge failure recovery, and revision changes are separate
-  sources of cache regressions; their acceptance evidence belongs to the corresponding behavioral requirements.
-- Description commit ordering, moderation and failed-purge retry are owned by description.public-cache-invalidation.
-- The former course.public-web-personal-overlay and teacher.public-web-personal-overlay are owned by
-  rendering-and-cache.web-rendering-and-cache-1 for shared HTML and page-data privacy,
-  rendering-and-cache.web-rendering-and-cache-2 for equivalent anonymous and signed-in HTML,
-  description.public-web-personal-overlay for description SSR and private permissions, and
-  ui.detail-two-column-stream-6 for privately loaded comments. These remain separate acceptance obligations.
-- The former rendering-and-cache.personal-overlays-3 duplicates description.public-web-personal-overlay,
-  which retains public description text and structured data in SSR and privately resolves editing permissions.
-- The former overview.workspace-shell-navigation.internal-endpoint and
-  overview.workspace-shell-navigation.private-cache-boundary are owned by rendering-and-cache.personal-overlays-4.
-  Its explicit projection includes the unread activity notification count required by ui.navigation-landmarks-6
-  alongside the five workspace counts; email and other user fields remain excluded.
-- The former overview.workspace-shell-navigation.ssr-csr-hydration is owned by
-  rendering-and-cache.personal-overlays-5 for direct workspace SSR seeding and
-  rendering-and-cache.personal-overlays-4 for client hydration and anonymous results. user.shell-viewer
-  independently owns reuse of that state without duplicate identity requests.
-- rendering-and-cache.web-rendering-and-cache-2 concerns catalog URLs admitted for both anonymous and
-  session visitors. The signed-in landing-page redirect remains owned by rendering-and-cache.cacheable-public-pages-14, and
-  anonymous-only sign-in cache admission remains owned by rendering-and-cache.cacheable-public-pages-6.
-- Viewer-independent HTML means equivalent content and DOM relationships, not byte-identical generated
-  accessibility identifiers. A one-to-one rename preserves every ID/reference relationship; text, ordinary
-  attributes and user-bearing data cannot be removed or ignored when comparing those representations.
-- Cache-result eligibility and loader-error propagation are separate from transport and domain authority.
-  The original cache-11 authorization clause is owned by openapi.session-and-bearer,
-  graphql.scoped-query-auth, graphql.session-query-authority, mcp.public-catalog-access and
-  mcp.privacy-safe-default. Their real transport/database tests retain credential and ownership checks;
-  cache-origin-recovery only proves that the cache does not replace the loader or swallow its rejection.
-- The former rendering-and-cache.personal-overlays-6 repeats user.shell-viewer. Its representative acceptance scenario
-  exercises all current feature-specific viewer consumers and retained-root navigation; sidebar badge counts
-  retain their additional browser regression without a duplicate requirement.
-- The former personal-overlays-1 is an index of four concrete public/private boundaries. Section subscription
-  and homework completion are owned by section.private-section-projection, whose acceptance now reads public
-  HTML and decoded page data before private hydration. Description editing authority is owned by
-  description.public-web-personal-overlay across course, teacher and section; link pins and visits by
-  catalog-link.public-web-personal-overlay; saved bus preferences by bus.public-web-personal-overlay.
-  Each owner retains its actual session and anonymous HTTP/browser assertions; these references add no execution evidence.
-- The former personal-overlays-2 repeats concrete permission-loading and server-write contracts. Catalog
-  comment recovery is owned by comment.public-permission-recovery and server interaction-gate; description
-  recovery by public-web-personal-overlay and editor-authorization; section deep-link and ordinary projection
-  by personal-deep-link-gate and private-section-projection, with subscription.user-scoped and
-  homework.completion-owner enforcing writes. Campus links, bus preferences and Young follow/subscription
-  controls each retain their explicit loading gates and independent real transport owner-state tests.
-  Private workspace pages begin with an authenticated SSR projection under personal-overlays-5;
-  topic references do not establish test coverage; reviewers assess the actual assertions.
+- Lifetime values describe each layer. A CDN entry may receive data already aged at the origin.
+- Immutable media identifiers describe bytes. Mutable access and mapping rules still require current reads.
+- The owning feature requirements define authorization and public/private projections. Cache retention and
+  recovery follow those requirements and do not replace loader errors or authorization checks.
