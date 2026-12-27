@@ -1,7 +1,9 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import { getCloudflareOtlp } from "@/lib/ports/runtime";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 import { analysisProblem } from "./analysis-problem";
 import { type AgentMeter, createMeter } from "./meter";
+import { recordAgentRun } from "./run-telemetry";
 
 export class BudgetExceeded extends Error {}
 export type Budget = { bucket: string; limit: number };
@@ -51,6 +53,7 @@ export async function measured<T>(
   const id = options.id ?? crypto.randomUUID();
   const now = new Date();
   const meter = createMeter(options.model);
+  if (getCloudflareOtlp()) meter.steps = [];
   const diagnostics = await db.$transaction(async (tx) => {
     for (const budget of options.budgets) await reserve(tx, budget, now);
     const available =
@@ -69,7 +72,7 @@ export async function measured<T>(
     });
     return available;
   });
-  let status = "failed";
+  let status: "complete" | "failed" = "failed";
   let problem: string | undefined;
   try {
     const result = await execute(meter);
@@ -79,6 +82,17 @@ export async function measured<T>(
     problem = analysisProblem(error);
     throw error;
   } finally {
+    const finishedAt = new Date();
+    recordAgentRun({
+      id,
+      purpose,
+      version,
+      start: now,
+      end: finishedAt,
+      status,
+      problem,
+      meter,
+    });
     const diagnostic =
       problem !== undefined && (diagnostics ?? (await hasRunDiagnostics(db)))
         ? { problem }
@@ -90,8 +104,8 @@ export async function measured<T>(
         ...diagnostic,
         status,
         tools: meter.trace,
-        elapsedMs: Math.max(0, Date.now() - now.getTime()),
-        finishedAt: new Date(),
+        elapsedMs: Math.max(0, +finishedAt - +now),
+        finishedAt,
         inputTokens: meter.usage.input,
         cachedTokens: meter.usage.cached,
         outputTokens: meter.usage.output,

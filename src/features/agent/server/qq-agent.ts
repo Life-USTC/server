@@ -2,6 +2,7 @@ import { z } from "zod";
 import { readJsonBodyWithinLimit } from "@/lib/api/route-body-limit";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 import { type CampusData, campusTools } from "./campus";
+import { measureTool } from "./meter";
 import type { Channel, ChannelRun } from "./qq-channel";
 import {
   channelTools,
@@ -98,10 +99,11 @@ export async function qqStep(e: Envelope, data: CampusData, run: ChannelRun) {
   let current: unknown;
   if (prior) {
     run.signal.throwIfAborted();
-    meter.trace.push("read_news");
     current = {
       id: prior,
-      article: await tools.get("read_news")?.execute({ id: prior }),
+      article: await measureTool(meter, "read_news", async () =>
+        tools.get("read_news")?.execute({ id: prior }),
+      ),
     };
   }
   const host = channelTools(e);

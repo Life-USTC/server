@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import { runWithCloudflareRuntimeEnv } from "@/lib/adapters/cloudflare-runtime";
 import { expireUsage, measured } from "./accounting";
+import { measureTool } from "./meter";
 
 function ledger(available: boolean) {
   let reads = 0;
@@ -105,4 +107,42 @@ test("record a generic failure for private content and abandon expired runs", as
     problem: "abandoned",
     finishedAt: now,
   });
+});
+
+test("collect timed steps only with the Cloudflare tracing binding", async () => {
+  const { db } = ledger(true);
+  const options = { ...run, id: crypto.randomUUID() };
+  const events: object[] = [];
+  const tasks: Promise<unknown>[] = [];
+  const env = {
+    LOG_LEVEL: "error",
+    OTLP: {
+      async ingest(payload: object) {
+        events.push(payload);
+        return new Response(null, { status: 202 });
+      },
+    },
+  };
+  await measured(db, run, async (meter) => {
+    assert.equal(meter.steps, undefined);
+  });
+  const result = await runWithCloudflareRuntimeEnv(
+    env,
+    () =>
+      measured(db, options, async (meter) => {
+        assert.equal(meter.steps?.length, 0);
+        return measureTool(
+          meter,
+          "search_events",
+          async () => "result stays private",
+        );
+      }),
+    { waitUntil: (task: Promise<unknown>) => tasks.push(task) },
+  );
+  await Promise.all(tasks);
+  assert.equal(result, "result stays private");
+  assert.equal(events.length, 1);
+  const payload = JSON.stringify(events[0]);
+  assert.match(payload, /execute_tool search_events/u);
+  assert.doesNotMatch(payload, /result stays private|revision-1/u);
 });

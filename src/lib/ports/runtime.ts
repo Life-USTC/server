@@ -14,6 +14,7 @@ export {
   getCloudflareCalendarExportsNamespace,
   getCloudflareCatalogGenerationNamespace,
   getCloudflareNamedCache,
+  getCloudflareOtlp,
   getCloudflarePublicCacheNamespace,
   getCloudflareR2PublicationsBucket,
   getCloudflareRuntimeContext,

@@ -158,6 +158,7 @@ type CloudflareRuntimeEnv = Record<string, unknown> & {
       input: { text: string[] },
     ): Promise<{ data?: number[][] }>;
   };
+  OTLP?: { ingest(payload: Record<string, unknown>): Promise<Response> };
   PUBLICATION_VECTORS?: {
     upsert(
       rows: { id: string; values: number[] }[],
@@ -552,6 +553,10 @@ export function getCloudflareCatalogGenerationNamespace() {
 
 export function getCloudflareNamedCache(name: string) {
   return cloudflareRuntimeStorage.getStore()?.cacheStorage?.open(name);
+}
+
+export function getCloudflareOtlp() {
+  return getCurrentCloudflareRuntimeEnv()?.OTLP;
 }
 
 export function getCloudflareRuntimeTaskScheduler() {

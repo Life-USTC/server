@@ -1,7 +1,7 @@
 import * as z from "zod";
 import { readBodyWithinLimit } from "@/lib/api/route-body-limit";
-
-import { type AgentMeter, createMeter } from "./meter";
+import { analysisProblem } from "./analysis-problem";
+import { type AgentMeter, createMeter, measureTool } from "./meter";
 import type { Poster } from "./posters";
 
 const call = z.object({
@@ -86,7 +86,8 @@ export async function runAgent(options: {
     contextLimit: 48000 + bytes,
   });
   if (turn.kind !== "reply") throw Error("unexpected channel request");
-  return { value: JSON.parse(turn.content) as unknown, ...meter };
+  const { model, trace, usage } = meter;
+  return { value: JSON.parse(turn.content) as unknown, model, trace, usage };
 }
 
 // Keep model transport, evidence reads, usage, and the loop bound common to
@@ -106,7 +107,7 @@ export async function runSteps(options: {
   recoverFiles?: (diagnostic: string) => unknown[] | undefined;
 }) {
   const { tools, signal, meter, toolLimit, host } = options;
-  const { model, trace, usage } = meter;
+  const { model, trace, usage, steps } = meter;
   let messages = options.messages;
   const definitions = new Map<string, Pick<Tool, "description" | "parameters">>(
     tools,
@@ -150,42 +151,69 @@ export async function runSteps(options: {
     if (body.length > options.contextLimit) throw Error("context limit");
     await options.guard?.();
     signal.throwIfAborted();
-    const res = await (options.transport ?? fetch)(
-      "https://api.deepseek.com/chat/completions",
-      {
-        method: "POST",
-        // Workers supports manual mode. A redirect fails the status check below.
-        redirect: "manual",
-        signal,
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${options.key}`,
-        },
-        body,
-      },
-    );
-    if (!res.ok && !(res.status === 400 && round === 0 && options.recoverFiles))
-      throw Error("provider failure");
-    const payload = new TextDecoder().decode(
-      await readBodyWithinLimit(
+    const requestStart = steps ? Date.now() : 0;
+    let requestError: string | undefined;
+    let requestUsage: AgentMeter["usage"] | undefined;
+    let result: z.infer<typeof response>;
+    try {
+      const res = await (options.transport ?? fetch)(
+        "https://api.deepseek.com/chat/completions",
         {
-          body: res.body,
-          headers: res.headers,
+          method: "POST",
+          // Workers supports manual mode. A redirect fails the status check below.
+          redirect: "manual",
           signal,
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${options.key}`,
+          },
+          body,
         },
-        res.ok ? 512 * 1024 : 16384,
-      ),
-    );
-    if (!res.ok) {
-      const replacement = options.recoverFiles?.(payload);
-      if (!replacement) throw Error("provider failure");
-      messages = replacement;
-      continue;
+      );
+      if (
+        !res.ok &&
+        !(res.status === 400 && round === 0 && options.recoverFiles)
+      )
+        throw Error("provider failure");
+      const payload = new TextDecoder().decode(
+        await readBodyWithinLimit(
+          {
+            body: res.body,
+            headers: res.headers,
+            signal,
+          },
+          res.ok ? 512 * 1024 : 16384,
+        ),
+      );
+      if (!res.ok) {
+        requestError = "provider";
+        const replacement = options.recoverFiles?.(payload);
+        if (!replacement) throw Error("provider failure");
+        messages = replacement;
+        continue;
+      }
+      result = response.parse(JSON.parse(payload));
+      requestUsage = {
+        input: result.usage.prompt_tokens,
+        cached: result.usage.prompt_cache_hit_tokens ?? 0,
+        output: result.usage.completion_tokens,
+      };
+      usage.input += requestUsage.input;
+      usage.cached += requestUsage.cached;
+      usage.output += requestUsage.output;
+    } catch (error) {
+      if (steps) requestError = analysisProblem(error);
+      throw error;
+    } finally {
+      steps?.push({
+        operation: "chat",
+        name: model,
+        start: requestStart,
+        end: Math.max(requestStart, Date.now()),
+        ...(requestUsage && { usage: requestUsage }),
+        ...(requestError && { error: requestError }),
+      });
     }
-    const result = response.parse(JSON.parse(payload));
-    usage.cached += result.usage.prompt_cache_hit_tokens ?? 0;
-    usage.input += result.usage.prompt_tokens;
-    usage.output += result.usage.completion_tokens;
     const { message, finish_reason } = result.choices[0];
     const calls = message.tool_calls ?? [];
     if (finish_reason === "stop" && !calls.length && message.content) {
@@ -236,12 +264,13 @@ export async function runSteps(options: {
         });
         continue;
       }
-      trace.push(c.function.name);
-      const content = JSON.stringify(
-        await t.execute(JSON.parse(c.function.arguments)),
-      );
-      if (content.length > 7000) throw Error("result limit");
-      messages.push({ role: "tool", tool_call_id: c.id, content });
+      await measureTool(meter, c.function.name, async () => {
+        const content = JSON.stringify(
+          await t.execute(JSON.parse(c.function.arguments)),
+        );
+        if (content.length > 7000) throw Error("result limit");
+        messages.push({ role: "tool", tool_call_id: c.id, content });
+      });
     }
   }
   throw Error("step limit");

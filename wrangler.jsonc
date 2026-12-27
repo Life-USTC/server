@@ -10,6 +10,7 @@
   "compatibility_date": "2026-07-23",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "ai": { "binding": "AI" },
+  "otlp": { "binding": "OTLP" },
   "vectorize": [
     {
       "binding": "PUBLICATION_VECTORS",

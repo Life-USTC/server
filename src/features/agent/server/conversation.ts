@@ -3,7 +3,7 @@ import { noticeKeyword } from "@/lib/api/schemas/notice-keywords";
 import { parseDateInput } from "@/lib/time/parse-date-input";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 import { type CampusData, campusTools } from "./campus";
-import type { AgentMeter } from "./meter";
+import { type AgentMeter, measureTool } from "./meter";
 import { runAgent, tool } from "./runtime";
 
 export const question = z.string().trim().min(1).max(1200);
@@ -185,8 +185,9 @@ export async function conversation(input: {
     if (read && previous.has(id)) {
       input.signal.throwIfAborted();
       await guard();
-      input.meter.trace.push("read_news");
-      const article = await read.execute({ id });
+      const article = await measureTool(input.meter, "read_news", () =>
+        read.execute({ id }),
+      );
       prompt = JSON.stringify({
         question: prompt,
         currentSource: { id, article },

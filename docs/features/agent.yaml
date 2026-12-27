@@ -1,6 +1,6 @@
 kind: feature
 id: agent
-name: Campus assistant and agent monitoring
+name: Campus assistant and published agent results
 areas:
 - platform
 - catalog
@@ -13,7 +13,7 @@ policy_refs:
 access:
   anon: May only read published material.
   user: A signed-in reader can consent to a personal assistant thread.
-  admin: May inspect runtime metrics and article outcomes. Changes to processing settings require a recent active session.
+  admin: May inspect published links, activities and notice items. Changes to processing settings require a recent active session.
   agent: A trusted channel may ask about public data. Only the scheduled Worker can publish verified results.
 requirements:
 - id: agent.source
@@ -40,8 +40,9 @@ requirements:
     then:
     - Prefer new work over archive work, bound retries, recover expired leases and ignore late completions.
     - Count attempts against an atomic daily allowance and retain operational metadata for 30 days.
-    - Let administrators inspect success rate, failures, latency, token usage and trends by source and time window. Show paginated runs with tools and recorded failure categories.
-    - Show article outcomes separately from run status, with the queue, allowance and skip reasons. Reject per-article decisions and expose only links to current visible articles.
+    - Show administrators only published results and their visible source links. Count article links individually, group them by official Young session and count standalone activities, service notices and deadlines by occurrence. Exclude withdrawn revisions, private drafts and manual reassignment of a proposed session.
+    - Keep global processing settings separate from the results. Reject per-article decisions.
+    - Send run metrics to Workers Logs. Use the Cloudflare OTLP binding to trace model requests and tool calls without recording content. Export each completed or failed run in the background. A monitoring failure must never interrupt inference or trigger a retry.
     - Classify known analysis failures with bounded reason codes. Do not record prompts, tool arguments, private text or secrets in operational metrics.
 - id: agent.trusted-channel
   category: behavior

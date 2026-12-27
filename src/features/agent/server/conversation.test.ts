@@ -48,6 +48,7 @@ type Input = Parameters<typeof conversation>[0];
 function ask(responses: (Call[] | object)[], extra: Partial<Input> = {}) {
   const bodies: string[] = [];
   const meter = createMeter();
+  meter.steps = [];
   const transport = async (_: unknown, init?: RequestInit) => {
     bodies.push(String(init?.body));
     const reply = responses.shift();
@@ -122,6 +123,10 @@ test("a follow-up rechecks the last article, refreshes changes and sends only fo
     { href: "/news/p2", label: "暂停报名" },
   ]);
   assert.deepEqual(q.meter.trace, ["read_news"]);
+  assert.deepEqual(
+    q.meter.steps?.map((step) => step.name),
+    ["read_news", q.meter.model],
+  );
   assert.match(q.bodies[0], /请去教务系统/);
   assert.match(q.bodies[0], /cancelled/);
   assert.doesNotMatch(q.bodies[0], /oldest/);

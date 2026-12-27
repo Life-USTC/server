@@ -16,7 +16,7 @@ access:
     or inspect crawler ingestion data.
   user: May use the same anonymous public read surface. Crawler writes use a dedicated Worker secret and
     are not user-authenticated.
-  admin: May monitor publication processing under agent.queue. The publication crawler is a machine principal authenticated by
+  admin: May view published results under agent.queue. The publication crawler is a machine principal authenticated by
     a dedicated Worker secret.
   agent: A crawler submits REST ingestion requests with the X-Publication-Ingestion-Secret header. Public
     reads are anonymous REST/Web capabilities; ingestion remains a REST-only crawler exception and is

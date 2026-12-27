@@ -65,7 +65,7 @@ function createLayoutCopy(locale: AppLocale) {
         title: messages.admin.title,
         moderation: messages.admin.moderationTitle,
         users: messages.admin.usersTitle,
-        campus: messages.agentMonitor.title,
+        campus: messages.agentResults.title,
         oauth: messages.admin.oauthTitle,
         queues: messages.admin.queues,
       },

@@ -168,12 +168,28 @@ links, while preserving independently supported content. Old pending proposals
 go through the same checks without new inference or alerts. No article requires
 an administrator decision. Official Young records remain unchanged.
 
-At `/admin/campus`, filter runs by source, time and status. Expand a row
-to see the model, tools, token usage and available failure reason. A successful
-run can still produce a partial result. Check the Articles tab for publication
-outcomes, skipped items, queue progress and today's allowance. Runtime records
-expire after 30 days. The channel limit is 500 runs per Shanghai day.
-Article processing has its own adjustable allowance of 200 by default.
+The results at `/admin/campus` group linked articles by official Young session.
+Each article-to-session link counts once. Standalone activities, service notices
+and application deadlines count once per occurrence. Each result links back to
+its current public sources. The settings button controls article processing.
+
+### Agent observability
+
+Filter [Cloudflare Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
+for `agent.run.finish` to inspect runs from scheduled article analysis, the web
+assistant, the channel endpoint and QQ. The log includes a run ID, model, tool
+names, duration, token counts and a bounded failure category when available.
+Retries have separate IDs. The local accounting ledger expires after 30 days.
+The channel limit is 500 runs per Shanghai day. Article processing has its
+own adjustable allowance of 200 by default.
+
+For per-step traces, enable [Cloudflare Agent tracing](https://developers.cloudflare.com/agents/runtime/observability/tracing/)
+in the account's Observability settings. The deployed Worker uses its `OTLP`
+binding to send an agent span and spans for model requests and tool executions.
+Find them under Observability → Agents. Each run uses an opaque ID. Prompts,
+article text, replies, tool arguments and results are omitted. Export runs in
+the background and cannot trigger another inference. The local configuration
+omits the binding to keep development data local.
 See [campus agent requirements](docs/features/agent.yaml).
 
 ### Web assistant

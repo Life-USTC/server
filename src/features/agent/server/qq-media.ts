@@ -4,6 +4,7 @@ import {
   RouteBodyTooLargeError,
   readBodyWithinLimit,
 } from "@/lib/api/route-body-limit";
+import { measureTool } from "./meter";
 import { type ChannelRun, InvalidEnvelope } from "./qq-channel";
 
 const MiB = 1024 * 1024;
@@ -144,34 +145,39 @@ export function mediaTask(request: Request) {
   const path = kind === "file" ? "/files" : `/v1/tools/${kind}`;
   return {
     purpose: kind,
-    async run(input: ChannelRun) {
-      const { key, signal, transport = fetch } = input;
-      const form = upload(stream, size, ext, kind === "asr" ? "" : purpose);
-      const response = await transport(`https://api.deepseek.com${path}`, {
-        method: "POST",
-        redirect: "manual",
-        signal,
-        headers: { authorization: `Bearer ${key}`, "content-type": form.type },
-        body: form.body,
+    run(input: ChannelRun) {
+      return measureTool(input.meter, `deepseek-${kind}`, async () => {
+        const { key, signal, transport = fetch } = input;
+        const form = upload(stream, size, ext, kind === "asr" ? "" : purpose);
+        const response = await transport(`https://api.deepseek.com${path}`, {
+          method: "POST",
+          redirect: "manual",
+          signal,
+          headers: {
+            authorization: `Bearer ${key}`,
+            "content-type": form.type,
+          },
+          body: form.body,
+        });
+        if (!response.ok) throw Error("media unavailable");
+        const bytes = await readBodyWithinLimit(
+          { body: response.body, headers: response.headers, signal },
+          kind === "ocr" ? 4 * MiB : 128 * 1024,
+        );
+        const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
+        if (kind === "asr") return audio.parse(parsed);
+        if (kind === "ocr") {
+          const doc = document.parse(parsed);
+          if (
+            doc.pages.length !== doc.page_count ||
+            doc.pages.some((p, i) => p.index !== i)
+          )
+            throw Error("incomplete recognition");
+          return doc;
+        }
+        const item = file.parse(parsed);
+        return { ...item, id: `${item.id}.${seal(item.id, input)}` };
       });
-      if (!response.ok) throw Error("media unavailable");
-      const bytes = await readBodyWithinLimit(
-        { body: response.body, headers: response.headers, signal },
-        kind === "ocr" ? 4 * MiB : 128 * 1024,
-      );
-      const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
-      if (kind === "asr") return audio.parse(parsed);
-      if (kind === "ocr") {
-        const doc = document.parse(parsed);
-        if (
-          doc.pages.length !== doc.page_count ||
-          doc.pages.some((p, i) => p.index !== i)
-        )
-          throw Error("incomplete recognition");
-        return doc;
-      }
-      const item = file.parse(parsed);
-      return { ...item, id: `${item.id}.${seal(item.id, input)}` };
     },
   };
 }

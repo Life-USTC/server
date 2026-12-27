@@ -266,6 +266,7 @@ test("QQ refreshes the prior public source without turning a tool result or time
     scope,
   );
   const { ctx, requests } = run(answer("图书馆", ["n1", "n1"]));
+  ctx.meter.steps = [];
   const result = await qqStep(e, data, ctx);
   assert.equal(result.kind, "reply");
   assert.deepEqual(result.sources, ["/news/n1"]);
@@ -282,6 +283,10 @@ test("QQ refreshes the prior public source without turning a tool result or time
   assert.match(m[3].content[0].text, /地点变更为图书馆/);
   assert.equal(m[3].content[1].text, "那是在哪里？");
   assert.deepEqual(ctx.meter.trace, ["read_news"]);
+  assert.deepEqual(
+    ctx.meter.steps.map((step) => step.name),
+    ["read_news", ctx.meter.model],
+  );
   await assert.rejects(
     qqStep(
       e,
@@ -431,7 +436,13 @@ test("QQ media caps authenticated byte streams and requires complete provider re
     media("asr", { "Content-Length": String(9 * 1024 * 1024) }),
   );
   const asr = { text: "校车", duration_ms: 900 };
-  assert.deepEqual(await media("asr").run(mediaRun("/v1/tools/asr", asr)), asr);
+  const mediaContext = mediaRun("/v1/tools/asr", asr);
+  mediaContext.meter.steps = [];
+  assert.deepEqual(await media("asr").run(mediaContext), asr);
+  assert.deepEqual(
+    mediaContext.meter.steps.map((step) => step.name),
+    ["deepseek-asr"],
+  );
   await assert.rejects(
     media("asr").run(
       mediaRun("/v1/tools/asr", { ...asr, duration_ms: 120001 }),
