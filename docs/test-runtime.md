@@ -27,7 +27,13 @@ Two runs in one worktree can still overwrite each other’s build, local binding
 and Playwright traces.
 
 [CI](../.github/workflows/ci.yml) builds one preview in parallel with static
-checks. Each shard runs one case and loads its project and file through a
+checks. Pull requests into `dev` that only add or edit regular Markdown guides
+under `docs/` or feature and policy YAML skip the build and Playwright matrix.
+CI parses the changed YAML and keeps the static and API checks. The database
+checks in the first group run with the full matrix. Renames,
+deletions, GraphQL SDL and mixed changes run the full suite.
+
+Each shard runs one case and loads its project and file through a
 native test list. The job log gives the arguments for reproducing that selection.
 
 ```sh
