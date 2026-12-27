@@ -1,5 +1,7 @@
 import {
+  Box3,
   BufferGeometry,
+  Color,
   DirectionalLight,
   DoubleSide,
   ExtrudeGeometry,
@@ -22,12 +24,15 @@ import {
   Shape,
   SRGBColorSpace,
   Vector2,
+  Vector3,
   WebGLRenderer,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { structures } from "./architecture.js";
 import { CoachFleet } from "./coach.js";
+import { IndoorSection } from "./indoor-section.js";
+import { floorStep } from "./world.js";
 
 function groupLines(items, height, color, opacity = 1) {
   const a = [];
@@ -84,6 +89,76 @@ function free(node) {
   for (const m of materials) m.dispose();
   node.removeFromParent();
 }
+// Scene colors are authored in the model's material names. The dark palette
+// uses the same land, path and building roles as the canvas map.
+const nightColors = {
+  ground: 0x25383d,
+  grass: 0x2e453b,
+  paved: 0x38494e,
+  water: 0x315468,
+  pitch: 0x345047,
+  track: 0x75594d,
+  line: 0x9bb7ac,
+  walk: 0x3b4d50,
+  road: 0x405155,
+  building: 0x52636c,
+  home: 0x52636c,
+  class: 0x4a7274,
+  library: 0x4c6879,
+  service: 0x536764,
+  culture: 0x67647b,
+  food: 0x756852,
+  sport: 0x4e6976,
+  clinic: 0x775f62,
+};
+
+function capturePalette(root, { tint, localMaterials = false } = {}) {
+  const materials = new Map();
+  const clones = new Map();
+  root.traverse((object) => {
+    if (!object.material) return;
+    if (localMaterials && object.material.vertexColors) {
+      // The architecture builder shares the tunnel material between renderers.
+      const shared = object.material;
+      if (!clones.has(shared)) clones.set(shared, shared.clone());
+      object.material = clones.get(shared);
+    }
+    const uses = Array.isArray(object.material)
+      ? object.material
+      : [object.material];
+    for (const material of uses) {
+      if (!material.color || materials.has(material)) continue;
+      const light = material.color.clone();
+      const night = nightColors[material.name];
+      const dark = tint
+        ? light.clone().multiply(new Color(tint))
+        : night !== undefined
+          ? new Color(night)
+          : new Color(0x52636c).lerp(light, 0.065);
+      materials.set(material, { light, dark });
+    }
+  });
+  return materials;
+}
+
+function stylePalette(materials, dark) {
+  if (!materials) return;
+  for (const [material, colors] of materials) {
+    material.color.copy(dark ? colors.dark : colors.light);
+  }
+}
+
+function cutawayBounds(owner, level) {
+  if (!owner?.indoor?.[level]) return null;
+  const bounds = new Box3();
+  const cap = 0.25 + floorStep(owner) * level;
+  for (const [x, y] of owner.indoor[level].outline) {
+    bounds.expandByPoint(new Vector3(x, cap, -y));
+  }
+  bounds.max.y = Infinity;
+  return bounds;
+}
+
 export class CampusRenderer {
   constructor(canvas, onLost) {
     this.canvas = canvas;
@@ -109,8 +184,12 @@ export class CampusRenderer {
     this.camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 6500);
     this.scene = new Scene();
     this.fleet = new CoachFleet();
+    this.fleetPalette = capturePalette(this.fleet.prototypeBus, {
+      tint: 0xacb6bc,
+    });
     this.scene.add(this.fleet);
-    this.scene.add(new HemisphereLight(0xfffefc, 0xbacbdb, 1.66));
+    this.sky = new HemisphereLight(0xfffefc, 0xbacbdb, 1.66);
+    this.scene.add(this.sky);
     const key = new DirectionalLight(0xfffbef, 1.69);
     key.position.set(-490, 870, 365);
     key.castShadow = true;
@@ -132,6 +211,7 @@ export class CampusRenderer {
     const fill = new DirectionalLight(0xe0f4ff, 0.29);
     fill.position.set(180, 170, -310);
     this.scene.add(fill);
+    this.fill = fill;
     const floor = new Mesh(
       new PlaneGeometry(5400, 5400),
       new ShadowMaterial({ opacity: 0.085 }),
@@ -162,10 +242,27 @@ export class CampusRenderer {
     this.world = new Group();
     this.scene.add(this.world);
     this.focusId = "";
+    this.dark = false;
     canvas.addEventListener("webglcontextlost", (e) => {
       e.preventDefault();
       onLost();
     });
+  }
+  setDark(dark) {
+    if (this.dark === dark) return;
+    this.dark = dark;
+    this.sky.intensity = dark ? 0.69 : 1.66;
+    this.sun.intensity = dark ? 1.02 : 1.69;
+    this.fill.intensity = dark ? 0.33 : 0.29;
+    this.section?.setDark(dark);
+    this.selectedMat.color.setHex(dark ? 0xbb773d : 0xf58e43);
+    this.hoverMaterial?.color.setHex(dark ? 0x48aeaa : 0x39b9a9);
+    stylePalette(this.fleetPalette, dark);
+    stylePalette(this.overlayPalette, dark);
+    for (const part of this.parts) {
+      stylePalette(part.palette, dark);
+      stylePalette(part.structurePalette, dark);
+    }
   }
   async loadSite(site, bytes) {
     const b = await bytes(site.id);
@@ -311,6 +408,13 @@ export class CampusRenderer {
     frame.add(guesses);
     guesses.visible = false;
     const { group, detail } = structures(site);
+    const structurePalette = capturePalette(group, {
+      tint: 0x657782,
+      localMaterials: true,
+    });
+    const palette = capturePalette(frame);
+    stylePalette(palette, this.dark);
+    stylePalette(structurePalette, this.dark);
     frame.add(group);
     this.parts.push({
       frame,
@@ -321,6 +425,11 @@ export class CampusRenderer {
       guesses,
       group,
       detail,
+      palette,
+      structurePalette,
+      elevated: new Set(
+        site.features.filter((f) => f.paths?.length).map((f) => f.id),
+      ),
     });
     this.world.add(frame);
     this.focusId = "";
@@ -341,7 +450,7 @@ export class CampusRenderer {
     this.hoverGroup = null;
     if (!f) return;
     this.hoverMaterial ??= new MeshStandardMaterial({
-      color: 0x39b9a9,
+      color: this.dark ? 0x48aeaa : 0x39b9a9,
       transparent: true,
       opacity: 0.53,
       depthWrite: false,
@@ -375,38 +484,26 @@ export class CampusRenderer {
     this.world.add(group);
     return true;
   }
-  moveFloor(end, room) {
-    const s = this.section,
-      start = s.progress;
-    if (s.end !== end) {
-      const distance = Math.abs(end - start);
-      const duration = matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? 0
-        : distance * Math.max(215, 415 - 50 * (distance - 1));
-      Object.assign(s, { start, end, duration, at: null });
-    }
-    for (const layer of this.overlay.children) {
-      for (const m of layer.children) {
-        const { code, base, highlight } = m.userData;
-        m.material.color.set(code && code === room ? highlight : base);
-      }
-    }
-  }
   setSelected(f, guesses, site, floor, room, indoor) {
     if (!this.world) return;
     for (const p of this.parts) p.guesses.visible = !!guesses;
     const key = [f?.id, floor, room, indoor].join("/");
     if (this.focusId === key) return;
-    if (indoor && this.section?.id === f?.id) {
+    if (indoor && this.section?.buildingId === f?.id && this.focusId) {
       this.focusId = key;
-      this.moveFloor(+floor, room);
+      if (this.section.end !== +floor) this.cutStructures(site, f, +floor);
+      this.section.select(+floor, room);
       return;
     }
+    if (this.section) {
+      this.section.dispose();
+      this.r.shadowMap.needsUpdate = true;
+    } else free(this.overlay);
     this.section = null;
     this.transitioning = false;
     this.focusId = key;
-    free(this.overlay);
     this.overlay = null;
+    this.overlayPalette = null;
     const ids = f?.parent ? [f.parent] : f?.parts || [f?.id];
     const owner =
       f?.kind === "counter" ? site.features.find((x) => x.id === f.parent) : f;
@@ -425,67 +522,26 @@ export class CampusRenderer {
       else if (!m.userData.candidate) m.visible = !(slice && selected);
       m.material = selected ? this.selectedMat : m.userData.baseMaterial;
     }
-    if (f?.how === "landmark" || ((f?.openSpace || f?.model) && f.poly))
+    if (
+      !slice &&
+      (f?.how === "landmark" || ((f?.openSpace || f?.model) && f.poly))
+    )
       this.overlay = groupLines([f], 0.6, 0xd75a0d, 1);
     const a = site.surfaces.find((s) => s.id === f?.id);
-    if (a && !this.overlay) this.overlay = groupLines([a], 0.52, 0xe46410, 1);
-    for (const part of this.parts) {
-      part.roofs.visible = !slice || part.site !== site;
-      part.group.traverse((m) => {
-        if (!m.isInstancedMesh) return;
-        if (m.userData.restored) {
-          for (const [i, matrix] of m.userData.restored)
-            m.setMatrixAt(i, matrix);
-          delete m.userData.restored;
-          m.instanceMatrix.needsUpdate = true;
-        }
-        if (!slice || part.site !== site) return;
-        m.userData.owners?.forEach((id, i) => {
-          if (id !== owner.id) return;
-          const original = new Matrix4();
-          m.getMatrixAt(i, original);
-          m.userData.restored ??= [];
-          m.userData.restored.push([i, original]);
-          m.setMatrixAt(i, new Matrix4().makeScale(0, 0, 0));
-          m.instanceMatrix.needsUpdate = true;
-        });
-      });
-    }
+    if (!slice && a && !this.overlay)
+      this.overlay = groupLines([a], 0.52, 0xe46410, 1);
+    this.cutStructures(site, slice ? owner : null, indoor ? +floor : null);
     if (slice && indoor) {
-      const step = owner.h / owner.lv,
-        [ox, oy] = site.origin;
-      this.overlay = new Group();
-      this.section = {
-        id: f.id,
-        progress: Math.max(...Object.keys(f.indoor).map(Number)),
-        step,
-      };
-      for (const [k, plan] of Object.entries(f.indoor)) {
-        const layer = new Group();
-        layer.userData = { level: +k, originZ: -oy };
-        layer.renderOrder = +k;
-        layer.position.set(ox, 0.25 + (k - 1) * step, -oy);
-        const shape = (ring, z, h, base, code, highlight, holes = []) => {
-          const material = new MeshStandardMaterial({
-            color: base,
-            roughness: 1,
-            transparent: true,
-          });
-          const mesh = guessMesh({ poly: [[ring, ...holes]], h }, material);
-          mesh.userData = { base, code, highlight };
-          mesh.position.y = z;
-          mesh.renderOrder = layer.children.length;
-          layer.add(mesh);
-        };
-        shape(plan.outline, 0, step - 0.32, 0xece2cf, null, null, plan.holes);
-        for (const ring of plan.extra) shape(ring, step - 0.31, 0.31, 0xb1c9c8);
-        for (const [code, r] of Object.entries(plan.rooms)) {
-          shape(r.ring, step - 0.31, 0.29, 0x739ca0, code, 0x006773);
-          shape(r.inset, step - 0.02, 0.05, 0xc5e8e7, code, 0x00767c);
-        }
-        this.overlay.add(layer);
-      }
-      this.moveFloor(+floor, room);
+      this.section = new IndoorSection(
+        owner,
+        site.origin,
+        +floor,
+        room,
+        matchMedia("(prefers-reduced-motion: reduce)").matches,
+        this.dark,
+      );
+      this.overlay = this.section;
+      this.r.shadowMap.needsUpdate = true;
     } else if (slice) {
       this.overlay = new Group();
       const step = owner.h / owner.lv;
@@ -501,15 +557,59 @@ export class CampusRenderer {
       }
       this.overlay.add(floorMarker(owner, +floor));
     }
-    if (this.overlay) this.world.add(this.overlay);
+    if (this.overlay) {
+      if (!this.section) {
+        this.overlayPalette = capturePalette(this.overlay, { tint: 0xd8dfe4 });
+        stylePalette(this.overlayPalette, this.dark);
+      }
+      this.world.add(this.overlay);
+    }
   }
-  draw(v, visible, moving) {
+  cutStructures(site, owner, level) {
+    const bounds = cutawayBounds(owner, level);
+    const hidden = new Matrix4().makeScale(0, 0, 0);
+    const box = new Box3();
+    let changed = false;
+    for (const part of this.parts) {
+      part.roofs.visible = !owner || part.site !== site;
+      part.group.traverse((mesh) => {
+        if (!mesh.isInstancedMesh) return;
+        const restored = mesh.userData.restored;
+        if (restored?.length) {
+          for (const [i, matrix] of restored) mesh.setMatrixAt(i, matrix);
+          mesh.instanceMatrix.needsUpdate = true;
+          changed = true;
+        }
+        delete mesh.userData.restored;
+        if (!owner || part.site !== site) return;
+        mesh.userData.owners?.forEach((id, i) => {
+          if (id !== owner.id && !(bounds && part.elevated.has(id))) return;
+          const original = new Matrix4();
+          mesh.getMatrixAt(i, original);
+          if (id !== owner.id) {
+            // Roof paths may span several wings. Suppress only the elevated
+            // pieces that would cross this wing's current cutaway.
+            if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+            box.copy(mesh.geometry.boundingBox).applyMatrix4(original);
+            if (box.min.y < bounds.min.y || !box.intersectsBox(bounds)) return;
+          }
+          mesh.userData.restored ??= [];
+          mesh.userData.restored.push([i, original]);
+          mesh.setMatrixAt(i, hidden);
+          mesh.instanceMatrix.needsUpdate = true;
+          changed = true;
+        });
+      });
+    }
+    if (changed) this.r.shadowMap.needsUpdate = true;
+  }
+  draw(v, visible, moving, viewport = v) {
     const { w, h, zoom, theta, tilt, cx, cy } = v;
     if (!this.world || !w || !h) return;
-    if (w !== this.width || h !== this.height) {
-      this.width = w;
-      this.height = h;
-      this.r.setSize(w, h, false);
+    if (viewport.w !== this.width || viewport.h !== this.height) {
+      this.width = viewport.w;
+      this.height = viewport.h;
+      this.r.setSize(this.width, this.height, false);
     }
     const camera = this.camera;
     Object.assign(camera, {
@@ -558,33 +658,7 @@ export class CampusRenderer {
     camera.lookAt(cx, 0, -cy);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
-    if (this.section) {
-      const s = this.section,
-        now = performance.now();
-      s.at ??= now;
-      const t = s.duration ? Math.min(1, (now - s.at) / s.duration) : 1;
-      // Ease the individual slab, keeping the timeline reversible between taps.
-      s.progress = s.start + (s.end - s.start) * t;
-      this.transitioning = t < 1;
-      const ease = (x) => x * x * (3 - 2 * x);
-      this.overlay.children.forEach((layer) => {
-        const { level, originZ } = layer.userData;
-        const phase = Math.max(0, Math.min(1, s.progress - level + 1));
-        layer.visible = phase > 0;
-        if (!layer.visible) return;
-        const lift = 1 - ease(phase),
-          alpha = ease(Math.min(1, phase * 1.22));
-        layer.position.y = 0.25 + (level - 1 + lift * 1.75) * s.step;
-        layer.position.z = originZ - (lift * 32) / zoom;
-        const cover = ease(Math.max(0, Math.min(1, s.progress - level)));
-        for (const [j, mesh] of layer.children.entries()) {
-          mesh.visible = !j || cover < 1;
-          mesh.material.opacity = j ? alpha * (1 - cover) : alpha;
-          if (!j)
-            mesh.material.color.set(0xece2cf).multiplyScalar(1 - 0.21 * cover);
-        }
-      });
-    }
+    this.transitioning = this.section?.draw(performance.now(), zoom) ?? false;
     this.r.render(this.scene, camera);
   }
   pick(x, y) {

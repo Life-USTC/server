@@ -34,6 +34,12 @@ requirements:
     panning with the other. Preserve the campus, place and room during gestures. Provide a control
     to return to the all-campus overview. Mark teaching buildings and libraries where labels fit
     at campus scale.
+    Traced teaching floors open as 3D cutaways with selectable classrooms. Visitors can frame the
+    whole floor or look straight down. Lightweight mode keeps the same rooms in 2D. Cite sources
+    for entrances, stairs and elevators. Plot only locations supported by these references.
+    Treat layouts as schematic and leave routes and step-free access unconfirmed.
+    Map controls and labels follow the site language and theme. Chinese and English names lead
+    to the same destination. Theme changes preserve the camera and selection.
   surfaces:
   - web
 - id: room-map.record-destinations

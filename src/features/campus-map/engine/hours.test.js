@@ -1,6 +1,24 @@
 import { expect, test } from "bun:test";
+import { englishHours } from "./hours-copy.js";
 import { availability } from "./rules.js";
 import schedule from "./services.js";
+
+test("English library hours retain the published periods and source", () => {
+  const row = {
+    title: "五楼东、西自习室",
+    periods: [["07:00", "23:00"]],
+    state: "部分开放",
+    detail: "07:00–23:00 · 按周末安排",
+    source: 12,
+  };
+  expect(englishHours(row)).toEqual({
+    ...row,
+    title: "East and West Study Rooms, 5F",
+    state: "Partially open",
+    detail: "07:00–23:00 · Weekend hours",
+  });
+  expect(row.title).toBe("五楼东、西自习室");
+});
 
 test("a later publication can extend hours without extending the semester", () => {
   const id = "test-site";

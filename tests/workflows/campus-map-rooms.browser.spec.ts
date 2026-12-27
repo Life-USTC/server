@@ -1,5 +1,30 @@
 import { expect, test } from "@playwright/test";
 
+test.use({ locale: "zh-CN" });
+
+test("a teaching building notice can open before related records arrive", async ({
+  page,
+}) => {
+  const release = Promise.withResolvers<void>();
+  await page.route("**/campus/map/records?**", async (route) => {
+    await release.promise;
+    await route.continue();
+  });
+  const response = page.waitForResponse("**/campus/map/records?**");
+  try {
+    await page.goto(
+      "/campus/map?place=west.teaching-3-ab&date=2026-12-19&time=06:15&panel=place&section=notices&mode=2d",
+    );
+    const dialog = page.getByRole("dialog");
+    await expect(
+      dialog.getByRole("button", { name: "三教 A、B、C 楼研考封闭" }),
+    ).toBeVisible();
+  } finally {
+    release.resolve();
+  }
+  expect((await response).ok()).toBe(true);
+});
+
 test("the same-floor classroom picker stays open when records finish loading", async ({
   page,
 }) => {

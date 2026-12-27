@@ -93,6 +93,13 @@ import {
   ZoomIn,
 } from "lucide";
 import services from "../data/services.json";
+import { english, t } from "./language.js";
+import {
+  englishCampuses,
+  englishName,
+  englishPlace,
+  shortEnglishPlace,
+} from "./names.js";
 import policy from "./venue-data.js";
 
 const glyphs = {
@@ -284,7 +291,31 @@ export const matchesCategory = (f, cat) =>
           f.name,
         ))
     : f.cat === cat;
-export const catName = (cat) => categories[cat]?.[0] || "地点";
+const englishCategories = {
+  all: "All",
+  class: "Classrooms",
+  library: "Libraries",
+  food: "Dining",
+  gate: "Entrances",
+  publicStop: "City Bus Stops",
+  bus: "Shuttle Stops",
+  sport: "Sports",
+  clinic: "Health",
+  shop: "Shops",
+  service: "Services",
+  culture: "Exhibits",
+  home: "Housing",
+  building: "Buildings",
+  landmark: "Landmarks",
+  road: "Roads",
+  guess: "Estimated Footprints",
+  other: "Facilities",
+};
+export const categoryNames = (cat) => [
+  categories[cat]?.[0] || "地点",
+  englishCategories[cat] || "Places",
+];
+export const catName = (cat) => t(...categoryNames(cat));
 export const catIcon = (cat) => categories[cat]?.[1] || "MapPin";
 export const catColor = (cat) => categories[cat]?.[2] || "#4d665f";
 export const placeGlyph = (cat, cls = "") =>
@@ -296,20 +327,23 @@ export const placeGlyph = (cat, cls = "") =>
   icon(catIcon(cat), 19) +
   "</span>";
 const { areas } = services;
+export const campusNames = (key) => {
+  const area = areas[key];
+  return area ? [area.short, area.name, ...(englishCampuses[key] || [])] : [];
+};
 export const shortName = Object.fromEntries(
-  Object.entries(areas).map(([k, a]) => [k, a.short]),
+  Object.entries(areas).map(([k, a]) => [
+    k,
+    t(a.short, englishCampuses[k]?.[1] ?? a.short),
+  ]),
 );
 export const areaOrder = Object.keys(areas).filter((k) => areas[k].map);
 export const campusFull = Object.fromEntries(
-  Object.entries(areas).map(([k, a]) => [k, a.name]),
+  Object.entries(areas).map(([k, a]) => [
+    k,
+    t(a.name, englishCampuses[k]?.[0] ?? a.name),
+  ]),
 );
-export const osmUrl = (f) => {
-  const k = f.osm || f.id;
-  const what = { w: "way", n: "node", r: "relation" }[k[0]];
-  return what && /^[wnr][0-9]+$/.test(k)
-    ? "https://www.openstreetmap.org/" + what + "/" + k.slice(1)
-    : "";
-};
 export const fmtBytes = (n) =>
   n < 1024
     ? Math.round(n) + " B"
@@ -317,12 +351,24 @@ export const fmtBytes = (n) =>
       ? Math.ceil(n / 1024) + " KB"
       : (n / 1e6).toFixed(1) + " MB";
 export function placeTitle(f) {
+  if (english) return englishPlace(f);
   const number = f.kind === "building" && f.name.match(/^(\d+)#$/);
   return number
     ? [shortName[f.campus], number[1] + " 号楼"].filter(Boolean).join(" ")
     : f.name;
 }
+const englishLabels = new WeakMap();
 export function labelOf(f) {
+  if (!english) return chineseLabel(f);
+  const cached = englishLabels.get(f);
+  if (cached !== undefined) return cached;
+  const label = f.publicStop
+    ? englishName(f.name)
+    : shortEnglishPlace(f, policy.shortLabels[f.id] || f.name);
+  englishLabels.set(f, label);
+  return label;
+}
+export function chineseLabel(f) {
   if (f.publicStop) return f.name;
   return (
     policy.shortLabels[f.id] ||
@@ -335,7 +381,7 @@ export function labelOf(f) {
 export const snapshot = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Asia/Shanghai",
 }).format(new Date());
-export const scopeKey = (k) => shortName[k] || "校区";
+export const scopeKey = (k) => shortName[k] || t("校区", "Campus");
 export function linkBlock(href, label) {
   return url(href, label, "plain-link", "ExternalLink");
 }

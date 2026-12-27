@@ -1,3 +1,4 @@
+import { english, t } from "./language.js";
 import { clean } from "./room-code.js";
 import { btn, esc, icon, url } from "./ui.js";
 
@@ -26,8 +27,19 @@ export function classroomSchedules(entries, signal, onChange) {
       const rows = await response.json();
       if (signal.aborted) return;
       const sessions = [];
-      for (const [code, start, end, title, section, jwId, , name] of rows) {
+      for (const [
+        code,
+        start,
+        end,
+        nameCn,
+        section,
+        jwId,
+        ,
+        name,
+        nameEn,
+      ] of rows) {
         const room = rooms.get(clean(code)) ?? rooms.get(clean(name));
+        const title = (english && nameEn) || nameCn;
         if (room) sessions.push({ room, start, end, title, section, jwId });
       }
       cache.set(id, { status: "ready", sessions });
@@ -47,16 +59,25 @@ export function classroomSchedules(entries, signal, onChange) {
 
 export function classroomLessons(schedule, selectedRoom, hasPlan) {
   if (!schedule || schedule.status === "loading")
-    return '<p role="status">正在加载课程…</p>';
+    return (
+      '<p role="status">' + t("正在加载课程…", "Loading classes…") + "</p>"
+    );
   if (schedule.status === "error")
     return (
-      '<p role="status">课程加载失败</p>' +
-      btn("retry-lessons", "", "重试", "inline-action")
+      '<p role="status">' +
+      t("课程加载失败", "Could not load classes") +
+      "</p>" +
+      btn("retry-lessons", "", t("重试", "Retry"), "inline-action")
     );
   const sessions = selectedRoom
     ? schedule.sessions.filter(({ room }) => room === selectedRoom)
     : schedule.sessions;
-  if (!sessions.length) return '<p role="status">当天无已公布课程</p>';
+  if (!sessions.length)
+    return (
+      '<p role="status">' +
+      t("当天无已公布课程", "No classes published for this date") +
+      "</p>"
+    );
   return sessions
     .map(
       ({ start, end, title, room, section, jwId }) =>
@@ -80,7 +101,7 @@ export function classroomLessons(schedule, selectedRoom, hasPlan) {
               room,
               esc(room) + icon("ChevronRight", 13),
               "lesson-room",
-              `选中教室 ${room}`,
+              t(`选中教室 ${room}`, `Select classroom ${room}`),
             )) +
         "</div>",
     )

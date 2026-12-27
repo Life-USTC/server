@@ -1,10 +1,17 @@
 import {
+  buildingEnglishNames,
+  englishName,
+  englishPlace,
+  shortEnglishPlace,
+} from "./names.js";
+import { roomChoice } from "./room-code.js";
+import catalog from "./search-data.js";
+import {
   areaOrder,
-  campusFull,
-  catName,
+  campusNames,
+  categoryNames,
+  chineseLabel,
   clean,
-  labelOf,
-  shortName,
 } from "./ui.js";
 import policy from "./venue-data.js";
 
@@ -33,38 +40,118 @@ export function priority(f) {
             : 94;
 }
 
+const prefixes = areaOrder
+  .flatMap((key) => campusNames(key).map((name) => [key, clean(name)]))
+  .sort((a, b) => b[1].length - a[1].length);
+const directionWords = new Set(["EAST", "WEST", "NORTH", "SOUTH", "CENTRAL"]);
+
+function withoutCampus(name, campus) {
+  const prefix = prefixes.find(
+    ([key, label]) => key === campus && name.startsWith(label),
+  );
+  return prefix ? name.slice(prefix[1].length) : name;
+}
+
+// Translate only the address prefix, then use the canonical room index. A
+// shared name (for instance Teaching 3) must still match all of its wings.
+function roomAliases() {
+  const groups = new Map();
+  for (const building of catalog.buildings) {
+    const labels = [
+      ...buildingEnglishNames(building.siteKey),
+      ...building.names
+        .map(englishName)
+        .filter((name, i) => name !== building.names[i]),
+    ];
+    // Some names already include the campus consumed by the query parser,
+    // for example East Campus New Mathematics Building.
+    for (const name of labels.map(clean)) {
+      for (const alias of [name, withoutCampus(name, building.campus)]) {
+        if (!alias) continue;
+        if (!groups.has(alias)) groups.set(alias, new Set());
+        groups.get(alias).add(building);
+      }
+    }
+  }
+  const aliases = new Map();
+  for (const [label, group] of groups) {
+    const [first] = group;
+    const qualifier = first.names.find((name) =>
+      catalog.buildings.every((b) => b.names.includes(name) === group.has(b)),
+    );
+    if (qualifier) aliases.set(label, qualifier);
+  }
+  return [...aliases].sort(([a], [b]) => b.length - a.length);
+}
+const buildingAliases = roomAliases();
+
+export function mapRoomChoice(raw, index) {
+  const original = roomChoice(raw, index);
+  if (
+    original.options.length ||
+    original.site ||
+    original.prefixes.length ||
+    !/[a-z]/i.test(raw) ||
+    !/\d/.test(raw)
+  )
+    return original;
+  const term = clean(String(raw).replace(/\brooms?\s+(?=[a-z\d])/gi, ""));
+  const campus = prefixes.find(
+    ([key, label]) => catalog.campuses[key] && term.startsWith(label),
+  );
+  const prefix = campus ? catalog.campuses[campus[0]][0] : "";
+  const rest = campus ? term.slice(campus[1].length) : term;
+  const match = buildingAliases.find(([alias]) => rest.startsWith(alias));
+  const translated = match ? match[1] + rest.slice(match[0].length) : rest;
+  return roomChoice(prefix + translated, index);
+}
+
 export function matchPlaces(all, term, site, hasRooms, showCandidates) {
-  const scoped = areaOrder
-    .flatMap((k) =>
-      [campusFull[k], shortName[k]].map((name) => [k, clean(name)]),
-    )
-    .sort((a, b) => b[1].length - a[1].length)
-    .find(([, name]) => term.startsWith(name) && term.length > name.length);
+  const scoped = prefixes.find(
+    ([, name]) =>
+      term.startsWith(name) &&
+      (term === name ? /^[A-Z]/.test(term) : !directionWords.has(name)),
+  );
+  const stem = scoped ? term.slice(scoped[1].length) : term;
   const exactAliases = new Set();
+  const exactNames = new Set();
   const candidates = all
     .filter((f) => {
       if (site && f.key === site) return true;
       if (scoped && f.campus !== scoped[0]) return false;
       if (f.kind === "candidate" && !showCandidates) return false;
-      const names = [f.name, ...(f.alias || "").split(/\s+/), labelOf(f)].map(
-        clean,
-      );
-      const words = [...names, clean(catName(f.cat))];
-      const prefix = [campusFull[f.campus], shortName[f.campus]]
-        .map(clean)
-        .find((s) => term.startsWith(s));
-      const stem = prefix ? term.slice(prefix.length) : term;
-      if (names.includes(term) || (prefix && names.includes(stem)))
+      if (!stem) return true;
+      const chinese = chineseLabel(f);
+      const english = englishPlace(f);
+      const names = [
+        f.name,
+        ...(f.alias || "").split(/\s+/),
+        chinese,
+        english,
+        englishName(chinese),
+        shortEnglishPlace(f, chinese),
+        ...buildingEnglishNames(f.key),
+      ].map(clean);
+      if (clean(f.name) === term || clean(english) === term)
+        exactNames.add(f.id);
+      const localNames = scoped
+        ? names.map((name) => withoutCampus(name, f.campus))
+        : names;
+      if (names.includes(term) || localNames.includes(stem))
         exactAliases.add(f.id);
-      return words.some((s) => s.includes(stem));
+      return (
+        names.some((name) => name.includes(term)) ||
+        localNames.some((name) => name.includes(stem)) ||
+        categoryNames(f.cat).some((name) => clean(name).includes(stem))
+      );
     })
     .sort(
       (a, b) =>
-        Number(clean(b.name) === term) - Number(clean(a.name) === term) ||
+        Number(exactNames.has(b.id)) - Number(exactNames.has(a.id)) ||
         Number(!!a.restaurants) - Number(!!b.restaurants) ||
         priority(b) - priority(a),
     );
-  const named = candidates.filter((f) => clean(f.name) === term);
+  const named = candidates.filter((f) => exactNames.has(f.id));
   const exactPlaces = named.length
     ? named
     : candidates.filter((f) => exactAliases.has(f.id) && !f.restaurants);

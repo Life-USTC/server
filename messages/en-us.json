@@ -3635,6 +3635,30 @@
       ]
     }
   },
+  "campusMap": {
+    "loadFailed": "The map could not load.",
+    "reload": "Reload map",
+    "campuses": "Campuses",
+    "chooseCampus": "Choose a campus",
+    "metro": "Hefei Metro",
+    "chooseMetroLine": "Choose a metro line",
+    "mapKeyboardHelp": "Campus map. Use the arrow keys to pan, plus and minus to zoom, and Home to reset the view.",
+    "mapArea": "Map area",
+    "nearbyCampuses": "Zoom in to nearby campuses",
+    "dateAndTime": "Date and time",
+    "campusesAndMetro": "Campuses and metro",
+    "virtualCampus": "USTC Virtual Campus",
+    "loadingModels": "Loading campus models",
+    "placeHours": "Place and opening hours",
+    "searchOtherPlaces": "Search for other places",
+    "searchAndDetails": "Map search and details",
+    "resizePanel": "Resize map panel",
+    "searchLabel": "Search classrooms, places, organizations, or events",
+    "searchPlaceholder": "Search map",
+    "clearSearch": "Clear search",
+    "mapFeatures": "Map features",
+    "collapsePanel": "Collapse map panel"
+  },
   "shell": {
     "campusMap": "Campus map",
     "primaryDestinations": {

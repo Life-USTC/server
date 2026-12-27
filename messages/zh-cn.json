@@ -3635,6 +3635,30 @@
     "publicationCountOther": "{count} 篇内容",
     "topics": "标签"
   },
+  "campusMap": {
+    "loadFailed": "地图加载失败",
+    "reload": "重新加载",
+    "campuses": "校区",
+    "chooseCampus": "选择校区",
+    "metro": "合肥地铁",
+    "chooseMetroLine": "选择地铁线路",
+    "mapKeyboardHelp": "校园地图，可用方向键平移，加减键缩放，Home 键重置视角",
+    "mapArea": "地图范围",
+    "nearbyCampuses": "放大查看相邻校区",
+    "dateAndTime": "日期与时间",
+    "campusesAndMetro": "校区与地铁",
+    "virtualCampus": "中国科大虚拟校园",
+    "loadingModels": "正在载入校区模型",
+    "placeHours": "地点与开放时间",
+    "searchOtherPlaces": "搜索其他地点",
+    "searchAndDetails": "地图搜索与详情",
+    "resizePanel": "调整面板高度",
+    "searchLabel": "搜索教室、地点、机构或活动",
+    "searchPlaceholder": "搜教室、地点、机构或活动",
+    "clearSearch": "清空搜索",
+    "mapFeatures": "地图功能",
+    "collapsePanel": "收起地图面板"
+  },
   "shell": {
     "campusMap": "地图",
     "primaryDestinations": {

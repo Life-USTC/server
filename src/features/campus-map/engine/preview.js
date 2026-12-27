@@ -1,4 +1,7 @@
 import { setContent } from "./content.js";
+import { t } from "./language.js";
+import { busStopName } from "./rules.js";
+import { lineName, stationExit, stationName } from "./stations.js";
 import { campusFull, esc } from "./ui.js";
 
 export function bindPreview(view, placeSummary, signal) {
@@ -52,30 +55,42 @@ export function bindPreview(view, placeSummary, signal) {
       z = 0;
     if (campus) {
       text =
-        "<b>" + esc(campusFull[campus.id]) + "</b><span>点击查看校区</span>";
+        "<b>" +
+        esc(campusFull[campus.id]) +
+        "</b><span>" +
+        t("点击查看校区", "View campus") +
+        "</span>";
       shape = campus.border;
     } else if (station) {
       text =
         "<b>" +
         esc(
-          station.name +
+          stationName(station.name) +
             (station.exit
               ? " · " +
-                station.exit +
-                (station.exit === "出入口" ? "" : " 口") +
-                (station.approx ? "（方位示意）" : "")
+                stationExit(station.exit) +
+                (station.exit === "出入口" ? "" : t(" 口", "")) +
+                (station.approx ? t("（方位示意）", " (approximate)") : "")
               : ""),
         ) +
         "</b><span>" +
         esc(
-          station.closed ? "未开放" : Object.keys(station.s.tables).join(" · "),
+          station.closed
+            ? t("未开放", "Closed")
+            : Object.keys(station.s.tables).map(lineName).join(" · "),
         ) +
         "</span>";
     } else {
       const id = tag ? tag.dataset.v : area.pixels < 80 ? view.hit(x, y) : null;
       if (id?.key)
         text =
-          "<b>" + esc(id.dest) + "</b><span>" + esc(id.depart) + " 发车</span>";
+          "<b>" +
+          esc(busStopName(id.dest)) +
+          "</b><span>" +
+          t("", "Departs ") +
+          esc(id.depart) +
+          t(" 发车", "") +
+          "</span>";
       else {
         const f = view.world.byId.get(id);
         if (!f || f.anonymous || f.hidden || f.id === view.f?.id) return;

@@ -1,3 +1,4 @@
+import { t } from "./language.js";
 import schedule from "./services.js";
 
 const resolved = new WeakMap();
@@ -18,7 +19,7 @@ export function journeyLeg({ route, table }, i) {
 }
 
 import { bounds, combine, origin } from "@life-ustc/campus-map";
-import { campusForStop, rideStop } from "./rules.js";
+import { busStopName, campusForStop, rideStop } from "./rules.js";
 import { btn, esc } from "./ui.js";
 // A campus centroid is an area reference only. A building used as a landmark
 // must not be presented as a surveyed platform or a driving position.
@@ -68,6 +69,8 @@ export function routeExtent(data, trip) {
 
 export function cityMap(data, w, h, trip, px, occupied, near = false) {
   if (w < 64 || h < 64) return "";
+  const dark = document.documentElement.dataset.theme === "dark";
+  const halo = dark ? "#142631" : "white";
   const events = stopLocations(data, trip),
     small = w < 540;
   const fmt = (p) => p.map((q) => Number(q.toFixed(1))).join(",");
@@ -188,7 +191,9 @@ export function cityMap(data, w, h, trip, px, occupied, near = false) {
         "</strong>" +
         (sub ? "<small>" + esc(sub) + "</small>" : ""),
       "city-label " + kind,
-      sub ? label + " " + sub + "，查看位置" : label + "，查看校区",
+      sub
+        ? t(label + " " + sub + "，查看位置", "View " + label + " · " + sub)
+        : t(label + "，查看校区", "View " + label),
       'style="width:' +
         width +
         "px;height:" +
@@ -211,7 +216,9 @@ export function cityMap(data, w, h, trip, px, occupied, near = false) {
     paths +=
       '<path d="' +
       d +
-      '" stroke="white" stroke-width="7" fill="none" stroke-linejoin="round"/><path d="' +
+      '" stroke="' +
+      halo +
+      '" stroke-width="7" fill="none" stroke-linejoin="round"/><path d="' +
       d +
       '" stroke="' +
       color +
@@ -233,7 +240,9 @@ export function cityMap(data, w, h, trip, px, occupied, near = false) {
           fmt([a, b]) +
           ") rotate(" +
           (Math.atan2(dy, dx) * 180) / Math.PI +
-          ')" d="M-5 -5L3 0L-5 5Z" stroke="white" fill="' +
+          ')" d="M-5 -5L3 0L-5 5Z" stroke="' +
+          halo +
+          '" fill="' +
           color +
           '" stroke-width="1.4" stroke-linejoin="round"/>';
       }
@@ -279,13 +288,17 @@ export function cityMap(data, w, h, trip, px, occupied, near = false) {
     }
     if (near) continue;
     if (x < 0 || y < 0 || x > w || y > h) continue;
-    const label = row.label;
+    const label = busStopName(row.label);
     const note =
-      (row.boarding ? "上车 " : row.alighting ? "下车 " : "") +
+      (row.boarding
+        ? t("上车 ", "Board ")
+        : row.alighting
+          ? t("下车 ", "Alight ")
+          : "") +
       (row.time
-        ? (row.estimated ? "约 " : "") + row.time
+        ? (row.estimated ? t("约 ", "About ") : "") + row.time
         : row.alighting && trip?.platformArrival
-          ? "约 " + trip.platformArrival
+          ? t("约 ", "About ") + trip.platformArrival
           : "");
     place(
       x,

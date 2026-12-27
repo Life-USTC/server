@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.use({ locale: "zh-CN" });
+
 const timetable = {
   dates: { "2026-12-23": [0, "winter", "normal"] },
   patterns: [["11", "22"]],

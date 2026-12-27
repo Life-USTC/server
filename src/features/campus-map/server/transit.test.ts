@@ -37,6 +37,10 @@ function release(title: string): BusRelease {
         tables: {
           winter: {
             title: { "zh-cn": title, "en-us": "Shuttle" },
+            boarding: {
+              "zh-cn": "教学楼旁上车",
+              "en-us": "Board by the teaching building",
+            },
             from: "2026-12-25",
             until: "2026-12-26",
             url: "https://example.test/timetable",
@@ -70,12 +74,14 @@ test("map transit reuses UTF-8 bytes for the same published release", () => {
     meta: {
       winter: {
         name: "假期班车",
+        nameEn: "Shuttle",
         url: "https://example.test/timetable",
         from: "2026-12-25",
         until: "2026-12-26",
         extra: false,
         estimated: false,
-        boarding: null,
+        boarding: "教学楼旁上车",
+        boardingEn: "Board by the teaching building",
       },
     },
   });

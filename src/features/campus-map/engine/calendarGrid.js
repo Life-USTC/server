@@ -1,7 +1,15 @@
 import { setContent } from "./content.js";
+import { english, t as translate } from "./language.js";
 import { projectDate } from "./places.js";
 import { compactDate, weekText } from "./rules.js";
 import { btn, icon } from "./ui.js";
+
+const monthYear = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export function calendarGrid({ st, picker }) {
   const iso = (d) => d.toISOString().slice(0, 10);
   function paintMonth(month) {
@@ -36,19 +44,36 @@ export function calendarGrid({ st, picker }) {
     setContent(
       picker,
       '<div class="month-title">' +
-        btn("month", "-1", icon("ChevronLeft", 18), "", "上个月") +
+        btn(
+          "month",
+          "-1",
+          icon("ChevronLeft", 18),
+          "",
+          translate("上个月", "Previous month"),
+        ) +
         "<b>" +
-        month.slice(0, 4) +
-        " 年 " +
-        Number(month.slice(-2)) +
-        " 月</b>" +
-        btn("month", "1", icon("ChevronRight", 18), "", "下个月") +
-        btn("now", "", "现在", "now") +
+        translate(
+          month.slice(0, 4) + " 年 " + Number(month.slice(-2)) + " 月",
+          monthYear.format(first),
+        ) +
+        "</b>" +
+        btn(
+          "month",
+          "1",
+          icon("ChevronRight", 18),
+          "",
+          translate("下个月", "Next month"),
+        ) +
+        btn("now", "", translate("现在", "Now"), "now") +
         '</div><div class="month-board" data-slot="month-grid">' +
-        [..."一二三四五六日"].map((d) => "<span>" + d + "</span>").join("") +
+        (english ? weekdays : [..."一二三四五六日"])
+          .map((d) => "<span>" + d + "</span>")
+          .join("") +
         "<i></i>".repeat(start) +
         days +
-        '</div><div class="time-title">北京时间 <b>' +
+        '</div><div class="time-title">' +
+        translate("北京时间", "China Standard Time") +
+        " <b>" +
         compactDate(st.date) +
         " " +
         weekText(st.date) +
