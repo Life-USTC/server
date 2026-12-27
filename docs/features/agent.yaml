@@ -1,6 +1,6 @@
 kind: feature
 id: agent
-name: Campus assistant and publication review
+name: Campus assistant and agent monitoring
 areas:
 - platform
 - catalog
@@ -12,27 +12,25 @@ policy_refs:
 - ui
 access:
   anon: May only read published material.
-  user: A signed-in reader can consent to a personal assistant thread. Publication review still requires administrator access.
-  admin: May review, queue, publish and withdraw material with a recent active session.
-  agent: A trusted channel may ask about public data. The model cannot approve a publication or fetch arbitrary URLs.
+  user: A signed-in reader can consent to a personal assistant thread.
+  admin: May inspect runtime metrics and article outcomes. Changes to processing settings require a recent active session.
+  agent: A trusted channel may ask about public data. Only the scheduled Worker can publish verified results.
 requirements:
 - id: agent.source
   category: behavior
-  rule: Keep the immutable source revision, model proposal and reviewed projection distinct. Publish only from a still-current public revision. Automatically link independently corroborated Young announcements. Require review for ambiguous links and other proposed actions.
+  rule: Keep the immutable source revision, model proposal and published projection distinct. Automatically publish only supported facts from the current public revision. Skip uncertain items without creating review tasks.
   acceptance:
     given: An article contains announcements, a recap or only a poster.
-    when: A configured administrator enables processing or requests a retry.
+    when: The Worker processes the article or a pending proposal from a prior deployment.
     then:
-    - Analyze bounded current text or registered images. Mark unavailable sources for attention without fabricating facts from the title.
+    - Analyze bounded current text or registered images. Skip unavailable sources without fabricating facts from the title.
     - Require literal text evidence or a reference to an actual processed image. Require tool results for any linked event or earlier item.
-    - For articles and recaps, lead with concrete findings and methods. For announcements and interruptions, lead with relevant details and explicit requirements. Omit inferred status and unsupported claims about participation. Check automatically published summary clauses against the source separately from the session link. Fall back to complete original sentences containing verified highlights.
-    - Verify a proposed event against tool results, quoted subject and schedule, competing sessions and current catalog facts. Keep official title, venue and times. Do not copy inferred signup requirements or audiences. Hold uncertain matches, poster-only claims and changes for review.
-    - Reviewers may choose a different session returned by the lookup or remove a link. Retrying or rejecting a mixed proposal withdraws its automatic links.
+    - For articles and recaps, lead with concrete findings and methods. For announcements and interruptions, lead with relevant details and explicit requirements. Omit inferred status and unsupported claims about participation. Check summary clauses separately from the session link. Fall back to complete original sentences containing verified highlights.
+    - Verify a proposed event against tool results, quoted subject and schedule, competing sessions and current catalog facts. Keep official title, venue and times. Do not copy inferred signup requirements or audiences.
+    - Reject malformed proposals and invalid tool references before publishing. Within a valid proposal, skip ambiguous links, poster-only items, unverified changes and unsupported times. Publish independently supported content and record why an item was skipped.
     - Keep up to four distinct literal body highlights in model order. Discard single-character fragments, invalid or extra highlights without relaxing item evidence or event checks.
     - Preserve activity, deadline and service impact as distinct items with Shanghai date precision. A recap alone creates no upcoming event.
-    - Present the selected article, its proposed content and supporting evidence together. Let reviewers switch queues or open processing settings and run statistics on demand.
-    - Permit a reviewer to correct the projection, exclude an item or revoke approval. Reject stale decisions.
-    - Respect an explicit decision to unlink a session even when an earlier announcement carries the same session.
+    - Process legacy pending proposals without a new model run, budget charge or reminder. Never replace a newer result with a stale one.
 - id: agent.queue
   category: behavior
   rule: The existing Worker may run independently leased jobs only after explicit activation. A historical scan never initiates reminders for old posts.
@@ -41,7 +39,9 @@ requirements:
     when: They discover, claim, retry or finish the same version and revision.
     then:
     - Prefer new work over archive work, bound retries, recover expired leases and ignore late completions.
-    - Show progress, usage and failures to the administrator. Count attempts against an atomic daily allowance and retain operational metadata for 30 days.
+    - Count attempts against an atomic daily allowance and retain operational metadata for 30 days.
+    - Let administrators inspect success rate, failures, latency, token usage and trends by source and time window. Show paginated runs with tools and recorded failure categories.
+    - Show article outcomes separately from run status, with the queue, allowance and skip reasons. Reject per-article decisions and expose only links to current visible articles.
     - Classify known analysis failures with bounded reason codes. Do not record prompts, tool arguments, private text or secrets in operational metrics.
 - id: agent.trusted-channel
   category: behavior
@@ -60,11 +60,11 @@ requirements:
     when: Someone opens the original article, searches or browses the campus timeline.
     then:
     - Link to the current source, retain day precision and surface cancellation or restoration.
-    - Provide the same reviewed Young session link in the article and campus timeline. Leave unlinked activities and service notices without a session link.
+    - Provide the same published Young session link in the article and campus timeline. Leave unlinked activities and service notices without a session link.
     - Keep each independent announcement’s own summary and evidence when multiple articles link to one Young session. List that session once on the timeline and retain explicit corrections.
     - Exclude ended, cancelled, resolved and undated items from upcoming results. Keep history accessible.
-    - Use the same search terms in reviewed news, campus discovery and the related-item tool.
-    - Match an explicit Shanghai day and optional time against one reviewed statement, with all supplied subjects and locations on that statement. Keep literal article matches. A day-only time cannot establish a specific hour.
+    - Use the same search terms in published news, campus discovery and the related-item tool.
+    - Match an explicit Shanghai day and optional time against one published statement, with all supplied subjects and locations on that statement. Keep literal article matches. A day-only time cannot establish a specific hour.
     - Give analysis and conversation tools the Shanghai publication timestamp, including for an updated source, so relative dates share the reader's calendar day.
     - A still-visible earlier date can lead to the current correction through search or history. Only the current schedule can enter upcoming results.
 - id: agent.web
@@ -75,7 +75,7 @@ requirements:
     when: They consent, ask questions or confirm an action.
     then:
     - Keep a search draft local until submission. Require separate workspace opt-in for calendar and open to-do reads.
-    - Check current authorization before sending data. Revalidate previous article citations and resolve changes against reviewed items.
+    - Check current authorization before sending data. Revalidate previous article citations and resolve changes against published items.
     - Show a preview of a proposed to-do or keyword subscription. Bind confirmation to the current user, thread and version and consume it at most once within ten minutes.
     - Keep ten exchanges, send at most four earlier exchanges as context and expire a thread after seven days of inactivity. Erasure revokes access without deleting saved objects.
     - Reject stale completions. Allow a retry after a failed or abandoned turn and limit calls per user and across the site.

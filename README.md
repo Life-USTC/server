@@ -138,7 +138,7 @@ a browser or mobile client. There is no user session or workspace access.
   The answer includes paths derived from actual tool results.
 - Send `{"publicationId":"<public ID>"}` for candidate summaries, tags and
   campus items with revision evidence under `proposal`. This preview records
-  usage only. It does not approve items or notify readers.
+  usage only. It leaves published items and alerts unchanged.
 
 The Worker sends the question or public source material and relevant tool results to
 DeepSeek Flash. Limit access to trusted operators and apply channel quotas.
@@ -151,24 +151,29 @@ Apply the database migration and runtime grants first. Set the model key as a
 Worker secret. The channel secret is only needed for trusted channel requests.
 The existing ten-minute schedule checks the database control for this version.
 A recent, active administrator starts or pauses it at `/admin/campus`.
-Start with a small daily allowance and zero archive days. Select an article ID
-to queue a sample or specify how many days to backfill. Manual and archive work
-are ineligible for alerts. Pausing stops claims and lets in-flight work finish.
+Start with a small daily allowance and zero archive days. Increase the
+backfill window to process older articles without triggering alerts. Pausing
+stops new claims and lets in-flight work finish.
 
 Each revision and version has one job. New work has priority. A two-minute
-lease guards the final write. At most three attempts run before manual retry.
-Each invocation handles at most 24 claims and stops starting work after two
-minutes. Text over 16,000 characters waits for review. For sparse text, the
-Worker can send up to eight registered images totaling 5 MiB to the same
-[vision model](https://api-docs.deepseek.com/guides/vision/). Read the poster
-when reviewing OCR. A valid image reference alone cannot guarantee accuracy.
+lease guards the final write. The queue stops retrying after three attempts.
+Each invocation handles up to 24 claims and stops starting work after two
+minutes. The Worker skips text over 16,000 characters. For sparse text, it
+can send up to eight registered images totaling 5 MiB to the same
+[vision model](https://api-docs.deepseek.com/guides/vision/).
 
-Check the original article, dates, audience and event match, correct fields,
-then approve or reject. A later revision needs fresh review. Approved items
-are distinct from official Young records. Withdrawing a brief removes its
-items. The dashboard shows counts, recent tool names and token use. The
-operational ledger expires after 30 days. The channel limit is 500 runs per
-Shanghai day. Processing has its own adjustable allowance of 200 by default.
+The Worker checks the public revision and source evidence before publishing.
+It skips unsupported items, including poster-only dates and ambiguous Young
+links, while preserving independently supported content. Old pending proposals
+go through the same checks without new inference or alerts. No article requires
+an administrator decision. Official Young records remain unchanged.
+
+At `/admin/campus`, filter runs by source, time and status. Expand a row
+to see the model, tools, token usage and available failure reason. A successful
+run can still produce a partial result. Check the Articles tab for publication
+outcomes, skipped items, queue progress and today's allowance. Runtime records
+expire after 30 days. The channel limit is 500 runs per Shanghai day.
+Article processing has its own adjustable allowance of 200 by default.
 See [campus agent requirements](docs/features/agent.yaml).
 
 ### Web assistant

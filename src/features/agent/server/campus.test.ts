@@ -189,7 +189,7 @@ test("skip empty bodies without inference", async () => {
       "",
       new AbortController().signal,
     ),
-    { status: "needs_review", revisionId: "r" },
+    { status: "missing_source", revisionId: "r" },
   );
 });
 

@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
+import { analysisProblem } from "./analysis-problem";
 import { type AgentMeter, createMeter } from "./meter";
 
 export class BudgetExceeded extends Error {}
@@ -21,6 +22,19 @@ export async function reserve(
   if (!reserved) throw new BudgetExceeded();
 }
 
+// Both optional columns are installed in the same transaction. This check lets
+// the ledger keep recording runs if the Worker starts before the migration.
+export async function hasRunDiagnostics(db: Prisma.TransactionClient) {
+  const [row] = await db.$queryRaw<{ available: boolean }[]>`
+    SELECT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_attribute
+      WHERE attrelid = 'public."AgentRun"'::regclass
+        AND attname = 'problem' AND attnum > 0 AND NOT attisdropped
+    ) AS available
+  `;
+  return row?.available === true;
+}
+
 export async function measured<T>(
   db: PrismaClient,
   options: {
@@ -29,16 +43,20 @@ export async function measured<T>(
     version: number;
     budgets: Budget[];
     model?: string;
+    revisionId?: string;
   },
   execute: (meter: AgentMeter) => Promise<T>,
 ) {
-  const { purpose, version } = options;
+  const { purpose, version, revisionId } = options;
   const id = options.id ?? crypto.randomUUID();
   const now = new Date();
   const meter = createMeter(options.model);
-  await db.$transaction(async (tx) => {
+  const diagnostics = await db.$transaction(async (tx) => {
     for (const budget of options.budgets) await reserve(tx, budget, now);
+    const available =
+      revisionId === undefined ? null : await hasRunDiagnostics(tx);
     await tx.agentRun.create({
+      select: { id: true },
       data: {
         id,
         purpose,
@@ -46,18 +64,30 @@ export async function measured<T>(
         model: meter.model,
         status: "running",
         tools: [],
+        ...(available ? { revisionId } : {}),
       },
     });
+    return available;
   });
   let status = "failed";
+  let problem: string | undefined;
   try {
     const result = await execute(meter);
     status = "complete";
     return result;
+  } catch (error) {
+    problem = analysisProblem(error);
+    throw error;
   } finally {
+    const diagnostic =
+      problem !== undefined && (diagnostics ?? (await hasRunDiagnostics(db)))
+        ? { problem }
+        : {};
     await db.agentRun.update({
+      select: { id: true },
       where: { id },
       data: {
+        ...diagnostic,
         status,
         tools: meter.trace,
         elapsedMs: Math.max(0, Date.now() - now.getTime()),
@@ -74,7 +104,11 @@ export async function expireUsage(db: PrismaClient, now = new Date()) {
   const before = new Date(+now - 30 * 86400000);
   await db.agentRun.updateMany({
     where: { status: "running", startedAt: { lt: new Date(+now - 600000) } },
-    data: { status: "abandoned", finishedAt: now },
+    data: {
+      status: "abandoned",
+      finishedAt: now,
+      ...((await hasRunDiagnostics(db)) ? { problem: "abandoned" } : {}),
+    },
   });
   await db.agentRun.deleteMany({
     where: { startedAt: { lt: before } },

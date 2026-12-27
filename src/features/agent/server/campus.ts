@@ -134,7 +134,7 @@ export function campusTools(
     tools.set(
       "search_items",
       tool(
-        "按简短主题词找已审核的活动、服务变化和申请事项，查询原通知与最新状态。",
+        "按简短主题词找已发布的活动、服务变化和申请事项，查询原通知与最新状态。",
         z.strictObject({ query: z.string().trim().min(1).max(80) }),
         async ({ query }) => {
           const rows = (await data.related?.(query)) ?? [];
@@ -234,7 +234,7 @@ export async function campus(
       article.body.length > 16000
     )
       return {
-        status: "needs_review" as const,
+        status: "missing_source" as const,
         revisionId: article.revisionId,
       };
     revisionId = article.revisionId;
@@ -255,7 +255,7 @@ export async function campus(
     JSON.stringify(z.toJSONSchema(schema)),
     revisionId
       ? analysisTask
-      : "先查询工具。仅根据查询结果作答，不要提供链接。latest 是当前已审核事项，优先于原文。引用变更后的 publicationId。sources 填实际引用的 id、publicationId 或 youngId。无依据时返回空数组。",
+      : "先查询工具。仅根据查询结果作答，不要提供链接。latest 是当前已发布事项，优先于原文。引用变更后的 publicationId。sources 填实际引用的 id、publicationId 或 youngId。无依据时返回空数组。",
   ].join("\n");
   const { value, ...meta } = await runAgent({
     system,

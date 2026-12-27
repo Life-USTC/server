@@ -63,7 +63,7 @@ export const analysis = z.strictObject({
 // Optional generated fields may need cleaning before a strict proposal is stored.
 const generatedAnalysis = analysis.extend({
   highlights: z.unknown(),
-  // An incomplete rationale requires review, not another paid analysis.
+  // Skip an unsupported link without repeating a paid analysis.
   items: z
     .array(statement.extend({ linkEvidence: linkEvidence.catch(null) }))
     .max(12),
@@ -71,6 +71,15 @@ const generatedAnalysis = analysis.extend({
 export const proposal = analysis.extend({
   // Written by the queue after checking the catalog, never by the model.
   automaticLinks: z.array(term).max(12).optional(),
+  skipped: z
+    .array(
+      z.strictObject({
+        position: z.number().int().min(0).max(11),
+        reason: term,
+      }),
+    )
+    .max(12)
+    .optional(),
   eventChoices: z.array(term).max(18).optional(),
   imageIds: z.array(evidenceImage).max(8),
 });
@@ -138,7 +147,7 @@ export const analysisTask = [
   "有关联时必须给出 linkEvidence。subject 是文章标题或正文和活动名称共同包含的最有辨识度的连续短语，when 是逐字摘自正文的活动日期短句，优先包含明确的月日和时间，优先选数字日期或英文日期。没有关联填 null。",
   "判断 unique 时，先排除不同日期、不同用途或面向不同参与身份的记录，再比较剩余候选。原文精确到天，且该日只有一个与原文主题、主办方、参与身份相符的场次，可以确定关联，start 仍然只填日期。若同日还有其他符合的场次且无法区分，或证据不足、资料冲突，则不确定。",
   "新事项 change 为 announcement，related 为 null。变更、取消、恢复先查 search_items，related 仅限同一事项的 occurrence，查不到填 null。不要因地点相同就合并。",
-  "evidence 必须逐字复制支持该事项的一段连续正文。使用海报时 imageId 填图像对应的编号，evidence 抄录海报关键文字，highlights 仍只取文字正文，无正文时必须为空数组。其余 imageId 为 null。不要包含私人联系方式、会议口令等敏感值。",
+  "evidence 必须逐字复制支持该事项的一段连续正文，尽量包含该事项的起止时间和影响范围。使用海报时 imageId 填图像对应的编号，evidence 抄录海报关键文字，highlights 仍只取文字正文，无正文时必须为空数组。其余 imageId 为 null。不要包含私人联系方式、会议口令等敏感值。",
 ].join("\n");
 
 export function verifyProposal(

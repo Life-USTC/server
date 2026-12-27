@@ -2560,9 +2560,12 @@ model AgentRun {
   elapsedMs     Int?
   startedAt     DateTime @default(now())
   finishedAt    DateTime?
+  problem       String?
+  revisionId    String?
 
   @@index([startedAt])
   @@index([purpose, startedAt])
+  @@index([revisionId, startedAt])
 }
 
 /// An atomic, pre-inference daily reservation, including failed attempts.
@@ -2603,6 +2606,7 @@ model PublicationAgentJob {
   @@id([revisionId, version])
   @@index([version, status, nextAt])
   @@index([status, updatedAt(sort: Desc)])
+  @@index([runId])
 }
 
 /// Only accepted facts are projected here. Re-running a model cannot publish changes.

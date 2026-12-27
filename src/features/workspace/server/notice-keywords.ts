@@ -71,8 +71,8 @@ export function visibleKeywordNotices(userId: string, now: Date) {
         AND (CASE WHEN k.topic THEN k.keyword=ANY(a.topics)
           ELSE strpos(a."keywordText",k.keyword)>0 END OR EXISTS (
           SELECT 1 FROM "CampusBrief" b JOIN "PublicationAgentJob" j USING ("revisionId",version)
-          WHERE b."revisionId"=cr.id AND j.live AND b."approvedAt"<=${now}
-            AND (${approvedTagSql(Prisma.sql`b.tags`, Prisma.sql`k.keyword`)} OR EXISTS (
+          WHERE b."revisionId"=cr.id AND b."approvedAt"<=${now}
+            AND ((j.live AND ${approvedTagSql(Prisma.sql`b.tags`, Prisma.sql`k.keyword`)}) OR EXISTS (
               SELECT 1 FROM "CampusItem" ci WHERE ci."revisionId"=cr.id AND ci.live
               AND ${approvedTagSql(Prisma.sql`ci.tags`, Prisma.sql`k.keyword`)}
             ))

@@ -96,6 +96,16 @@ test("only the owner follows the current statement, opts in and sees a corrected
     );
     // Archive labels are discoverable but cannot send a new keyword alert.
     expect(await feed()).toHaveLength(0);
+    // A historical replay must preserve an earlier live item's match.
+    await db.query(
+      'UPDATE "CampusItem" SET live=true, tags=ARRAY[$2] WHERE "revisionId"=$1',
+      [id, word],
+    );
+    expect(await feed()).toMatchObject([{ kind: "keyword_notice" }]);
+    await db.query('UPDATE "CampusItem" SET live=false WHERE "revisionId"=$1', [
+      id,
+    ]);
+    expect(await feed()).toHaveLength(0);
     await db.query(
       'UPDATE "PublicationAgentJob" SET live=true WHERE "revisionId"=$1',
       [id],

@@ -1,427 +1,301 @@
 <script lang="ts">
-import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
+import ChevronDown from "@lucide/svelte/icons/chevron-down";
+import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+import Settings2 from "@lucide/svelte/icons/settings-2";
+import { onMount } from "svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
-import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
-import { Checkbox } from "#lib/components/ui/checkbox/index.js";
 import { Input } from "#lib/components/ui/input/index.js";
 import { NativeSelect } from "#lib/components/ui/native-select/index.js";
-import { Textarea } from "#lib/components/ui/textarea/index.js";
 import AdminWorkspace from "@/features/admin/components/AdminWorkspace.svelte";
-import { sourceExcerpts } from "@/features/agent/lib/timeline";
-import { parseDateInput } from "@/lib/time/parse-date-input";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
+import { invalidateAll } from "$app/navigation";
 import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
 const c = $derived(data.copy);
-const selected = $derived(data.selected);
-const candidate = $derived(data.candidate);
-const started = $derived(Boolean(data.control?.enabledAt));
-const tokens = $derived(
-  data.usage.reduce(
-    (n, row) => n + (row._sum.inputTokens ?? 0) + (row._sum.outputTokens ?? 0),
-    0,
-  ),
+const running = $derived(Boolean(data.control?.enabledAt));
+const daily = $derived(data.control?.dailyLimit ?? 200);
+const jobs = $derived(data.view === "jobs");
+const stats = $derived(data.summary);
+const finished = $derived(stats.complete + stats.failed);
+const pages = $derived(Math.ceil(data.total / data.limit));
+const maximum = $derived(Math.max(1, ...data.trend.map((t) => t.calls)));
+const statuses = $derived(
+  jobs
+    ? ["all", "published", "partial", "skipped", "failed", "queued", "running"]
+    : ["all", "complete", "failed", "running"],
 );
-const runs = $derived(data.usage.reduce((n, row) => n + row._count, 0));
-const failures = $derived(
-  data.usage.reduce(
-    (n, row) => n + (row.status === "failed" ? row._count : 0),
-    0,
-  ),
-);
-const stats = $derived([
-  [c.today, runs],
-  [c.tokens, tokens.toLocaleString(data.locale)],
-  [c.todayFailures, failures],
-]);
-const options = $derived(
-  data.states.map((state) => ({
-    value: state,
-    label: `${c.state[state]} (${data.totals[state] ?? 0})`,
-  })),
-);
-const excerpts = $derived(
-  candidate ? sourceExcerpts(candidate.highlights, candidate.items) : [],
-);
+const number = (n: number) => n.toLocaleString(data.locale);
+const duration = (ms: number | null) =>
+  ms === null ? "—" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(2)} s`;
 const stamp = (value: Date) =>
-  formatShanghaiTimestamp(value).slice(0, 16).replace("T", " ");
-const eventOptions = $derived([
-  { value: "", label: c.linkNone },
-  ...data.events.map((event) => ({
-    value: event.youngId,
-    label: [
-      event.name,
-      event.startAt ? stamp(event.startAt) : c.unknown,
-      event.location,
-    ]
-      .filter(Boolean)
-      .join(" · "),
-  })),
+  formatShanghaiTimestamp(value).slice(5, 16).replace("T", " ");
+const label = (strings: Record<string, string>, key: string | null) =>
+  key && Object.hasOwn(strings, key) ? strings[key] : c.unknown;
+const purpose = (key: string) =>
+  label(c.purposes, key.startsWith("qq_") ? "qq" : key);
+const url = (state: string, page = 1) =>
+  `?${new URLSearchParams({ view: data.view, range: data.range, purpose: data.purpose, state, page: String(page) })}`;
+const metrics = $derived([
+  { name: c.calls, value: number(stats.calls) },
+  {
+    name: c.success,
+    value: finished
+      ? `${((100 * stats.complete) / finished).toFixed(1)}%`
+      : "—",
+  },
+  { name: c.failures, value: number(stats.failed), alert: stats.failed > 0 },
+  { name: c.latency, value: duration(stats.p95), hint: c.latencyHint },
+  { name: c.tokens, value: number(stats.input + stats.output) },
 ]);
-function dateLabel(input: string | null) {
-  if (!input || input.length === 10) return input ?? c.unknown;
-  const value = parseDateInput(input);
-  return value ? stamp(value) : input;
+let loading = $state(false);
+let settingsOpen = $state(false);
+async function refresh() {
+  if (loading) return;
+  loading = true;
+  try {
+    await invalidateAll();
+  } finally {
+    loading = false;
+  }
 }
+onMount(() => {
+  const timer = setInterval(() => {
+    if (!document.hidden && !settingsOpen) void refresh();
+  }, 60000);
+  return () => clearInterval(timer);
+});
 </script>
 
 <svelte:head><title>{c.title} - Life@USTC</title></svelte:head>
+
+{#snippet status(value:string)}
+  <span class="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium"
+    class:text-destructive-text={value==="failed"||value==="abandoned"}
+    class:text-muted-foreground={value==="skipped"||value==="queued"}
+    class:text-primary-text={value==="complete"||value==="published"}>
+    <span class="size-1.5 rounded-full bg-current"></span>
+    {label(c.statuses,value)}
+  </span>
+{/snippet}
+
+{#snippet usage(input:number,cached:number,output:number)}
+  <span>{c.input} {number(input)}</span>
+  <span>{c.cached} {number(cached)}</span>
+  <span>{c.output} {number(output)}</span>
+{/snippet}
+
 <AdminWorkspace>
   {#snippet header()}
-    <PageHeader title={c.title} inlineActions>
-      {#snippet actions()}<Badge variant="outline">{started ? c.active : c.paused}</Badge>{/snippet}
+    <PageHeader title={c.title} inlineActions actionsClass="w-auto">
+      {#snippet actions()}
+        <span class="text-xs text-muted-foreground tabular-nums hidden sm:inline">{c.refreshed} {stamp(data.asOf)} · {c.zone}</span>
+        <Button variant="outline" size="sm" onclick={refresh} disabled={loading}>
+          <RefreshCw class={loading?"animate-spin":""} aria-hidden="true" />{c.update}
+        </Button>
+      {/snippet}
     </PageHeader>
   {/snippet}
-  <div class="grid min-w-0 grid-cols-1 gap-5 wrap-anywhere [&_button]:max-w-full [&_button]:whitespace-normal">
-    {#if form}<p
-        class={form.saved ? "text-primary-text" : "text-destructive-text"}
-        aria-live="polite"
-      >
-        {form.saved ? c.saved : c.conflict}
-      </p>{/if}
-    {#if !data.configured}<p class="text-muted-foreground text-sm">{c.notConfigured}</p>{/if}
-    <div class="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3 border-b pb-4">
+  <div class="grid min-w-0 grid-cols-1 gap-5 wrap-anywhere">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b">
+      <nav class="flex gap-6 text-sm font-medium">
+        {#each ["runs","jobs"] as tab (tab)}
+          <a class="border-b-2 border-transparent pb-3 pt-2 text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-primary-text"
+            href={tab==="runs"?"?view=runs":"?view=jobs"} aria-current={data.view===tab?"page":undefined}>{tab==="runs"?c.runs:c.jobs}</a>
+        {/each}
+      </nav>
+      <div class="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
+        <span>{c.automation}</span>
+        <span class="inline-flex items-center gap-1.5 text-xs"><span class="size-1.5 rounded-full" class:bg-primary={running} class:bg-muted-foreground={!running}></span>{running?c.active:c.paused}</span>
+        <Button aria-label={c.settings} title={c.settings} aria-expanded={settingsOpen} variant="ghost" size="icon" class="size-8" onclick={()=>settingsOpen=!settingsOpen}>
+          <Settings2 aria-hidden="true" />
+        </Button>
+      </div>
+    </div>
+    {#if form}
+      <p role="status" class="text-sm" class:text-destructive-text={!form.saved}>{form.saved?c.saved:c.conflict}</p>
+    {/if}
+    {#if !data.configured}
+      <p class="text-sm text-muted-foreground">{c.unconfigured}</p>
+    {:else if running && data.usedToday>=daily}
+      <p class="text-sm text-muted-foreground">{c.limit}</p>
+    {/if}
+    {#if settingsOpen}
+      <section class="grid gap-3 rounded-xl border p-4">
+        <h2 class="font-semibold">{c.settings}</h2>
+        <p class="text-sm text-muted-foreground">{c.hint}</p>
+        <div class="flex flex-wrap items-end gap-3">
+          <form method="POST" class="flex min-w-0 flex-wrap items-end gap-3 text-sm">
+            <input type="hidden" name="operation" value="start"/>
+            <label class="grid gap-1">{c.daily}<Input type="number" required name="dailyLimit" min="1" max="10000" value={daily}/></label>
+            <label class="grid gap-1">{c.days}<Input type="number" required name="archiveDays" min="0" max="36500" value={data.control?.archiveDays??0}/></label>
+            <Button type="submit" disabled={!data.configured}>{running?c.save:c.start}</Button>
+          </form>
+          {#if running}
+            <form method="POST">
+              <Button variant="outline" type="submit" name="operation" value="pause">{c.pause}</Button>
+            </form>
+          {/if}
+        </div>
+      </section>
+    {/if}
+    {#if !jobs}
       <form method="GET" class="flex min-w-0 flex-wrap items-center gap-2">
-        <NativeSelect name="state" aria-label={c.waiting} value={data.filter} {options} />
-        <Button type="submit">{c.view}</Button>
+        <input type="hidden" name="view" value="runs"/>
+        <NativeSelect name="range" aria-label={c.period} value={data.range} options={Object.entries(c.windows).map(([value,label])=>({value,label}))}/>
+        <NativeSelect name="purpose" aria-label={c.scope} value={data.purpose} options={Object.entries(c.purposes).map(([value,label])=>({value,label}))}/>
+        <Button type="submit" variant="outline">{c.filter}</Button>
       </form>
-      {#if data.rows.length > 1 || data.page > 1}
-        <details class="min-w-0 open:basis-full">
-          <summary class="cursor-pointer text-sm font-medium">{c.switchArticle}</summary>
-          <ul class="record-list max-h-64 overflow-y-auto">
-            {#each data.rows as row (row.revisionId)}
-              <li>
-                <a
-                  href={`?state=${data.filter}&page=${data.page}&revision=${encodeURIComponent(row.revisionId)}#review`}
-                  class="grid gap-1 py-3 text-sm hover:text-primary-text aria-[current=page]:text-primary-text"
-                  aria-current={selected?.revisionId === row.revisionId ? "page" : undefined}
-                >
-                  <span class="font-medium break-words">{row.title}</span>
-                  <span class="text-muted-foreground text-xs">
-                    {row.source} · {stamp(row.updatedAt)}
-                  </span>
-                </a>
-              </li>
-            {/each}
-          </ul>
-          <div class="flex flex-wrap gap-2">
-            {#if data.page > 1}<Button
-                href={`?state=${data.filter}&page=${data.page - 1}`}
-                variant="outline"
-              >
-                {c.previous}
-              </Button>{/if}
-            {#if data.page * data.limit < data.totals[data.filter]}<Button
-                href={`?state=${data.filter}&page=${data.page + 1}`}
-                variant="outline"
-              >
-                {c.next}
-              </Button>{/if}
-          </div>
-        </details>
-      {/if}
-      <details class="min-w-0 open:basis-full">
-        <summary class="cursor-pointer text-sm font-medium">{c.settings}</summary>
-        <p class="text-muted-foreground my-3 text-sm">
-          {c.settingsHint}
-          {data.control?.scanFinished ? c.archiveDone : ""}
-        </p>
-        <form method="POST" class="flex flex-wrap items-end gap-3 text-sm">
-          <label class="grid min-w-0 grid-cols-1 gap-1">
-            {c.days}<Input
-              type="number"
-              class="w-36 max-w-full"
-              required
-              name="archiveDays"
-              min="0"
-              max="36500"
-              value={data.control?.archiveDays ?? 30}
-            />
-          </label>
-          <label class="grid min-w-0 grid-cols-1 gap-1">
-            {c.daily}<Input
-              type="number"
-              class="w-36 max-w-full"
-              required
-              name="dailyLimit"
-              min="1"
-              max="10000"
-              value={data.control?.dailyLimit ?? 200}
-            />
-          </label>
-          <Button type="submit" name="operation" value="start" disabled={!data.configured}>
-            {started ? c.save : c.start}
-          </Button>
-          {#if started}<Button type="submit" variant="outline" name="operation" value="pause">
-              {c.pause}
-            </Button>{/if}
-        </form>
-        <form method="POST" class="mt-4 flex flex-wrap items-end gap-3 text-sm">
-          <label class="grid min-w-0 gap-1">
-            {c.manual}<Input name="target" maxlength={80} required />
-          </label>
-          <Button type="submit" name="operation" variant="outline" value="queue">{c.queue}</Button>
-        </form>
-      </details>
-      <details class="min-w-0 open:basis-full">
-        <summary class="cursor-pointer text-sm font-medium">{c.runDetails}</summary>
-        <dl class="my-3 grid gap-3 sm:grid-cols-3">
-          {#each stats as [label, value] (label)}
-            <div>
-              <dt class="text-muted-foreground text-sm">{label}</dt>
-              <dd class="mt-1 text-lg font-semibold tabular-nums">{value}</dd>
+      <section class="grid min-w-0 gap-5 rounded-xl border px-4 py-4 sm:p-5" aria-label={c.trend}>
+        <dl class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          {#each metrics as metric (metric.name)}
+            <div title={metric.hint}>
+              <dt class="text-sm text-muted-foreground">{metric.name}</dt>
+              <dd class="mt-1 text-xl font-semibold tabular-nums sm:text-2xl" class:text-destructive-text={metric.alert}>
+                {#if metric.alert}
+                  <a class="hover:underline" href={url("failed")}>{metric.value}</a>
+                {:else}
+                  {metric.value}
+                {/if}
+              </dd>
             </div>
           {/each}
         </dl>
-        <p class="text-muted-foreground my-2 text-sm">{c.privacy}</p>
-        <ul class="divide-y text-sm">
-          {#each data.latest as run (run.id)}
-            <li class="flex flex-wrap gap-x-3 gap-y-1 py-2 tabular-nums">
-              <time>{stamp(run.startedAt)}</time><strong>{run.purpose}</strong>
-              <span>{run.model} · v{run.version}</span><span>{run.status}</span>
-              <span>{run.elapsedMs ?? "—"} ms</span><span>
-                {c.input}
-                {run.inputTokens} · {c.output}
-                {run.outputTokens}
-              </span>
-              <span class="text-muted-foreground break-all">
-                {run.tools.join(" → ") || c.noTools}
-              </span>
-            </li>
-          {:else}<li>{c.noData}</li>{/each}
-        </ul>
-      </details>
-    </div>
-    {#if selected}
-      {#key selected.revisionId}
-        <form
-          method="POST"
-          id="review"
-          class="grid min-w-0 scroll-mt-20 items-start gap-5 [overflow-wrap:anywhere] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-x-10"
-        >
-          <input type="hidden" name="target" value={selected.revisionId} />
-          <input type="hidden" name="runId" value={selected.runId ?? ""} />
-          <header class="grid min-w-0 gap-1.5 lg:col-span-2">
-            <h2 class="text-xl font-semibold">{selected.title}</h2>
-            <div class="record-meta flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span>{selected.source}</span>
-              <time datetime={selected.updatedAt.toISOString()}>{stamp(selected.updatedAt)}</time>
-              <span>{selected.live ? c.live : c.history}</span>
-              <a class="text-primary-text underline-offset-4 hover:underline" href={`/news/${encodeURIComponent(selected.publicationId)}`} target="_blank" rel="noreferrer">
-                {c.source} ↗
-              </a>
-            </div>
-          </header>
-          {#if candidate}
-            <div class="grid min-w-0 gap-3">
-              <label class="grid gap-2 text-sm font-medium">
-                {c.summary}<Textarea
-                  class="font-normal leading-6"
-                  name="summary"
-                  required
-                  maxlength={400}
-                  value={candidate.summary}
-                  readonly={data.filter !== "review"}
-                />
-              </label>
-              {#if data.filter === "review"}
-                <details class="text-sm">
-                  <summary class="cursor-pointer text-muted-foreground hover:text-foreground">{c.editTags}</summary>
-                  <label class="mt-2 grid gap-1">
-                    {c.onePerLine}<Textarea name="tags" value={candidate.tags.join("\n")} />
-                  </label>
-                </details>
-              {:else if candidate.tags.length}
-                <p class="record-meta">{candidate.tags.join(" · ")}</p>
-              {/if}
-              {#each candidate.items as item, position (item)}
-                {@const event = data.events.find((e) => e.youngId === item.youngId)}
-                {@const prior = data.related.find((r) => r.occurrence === item.related)}
-                {@const canChooseEvent =
-                  data.filter === "review" &&
-                  item.kind === "activity" &&
-                  item.change === "announcement" &&
-                  data.events.length > (event ? 1 : 0)}
-                <section class="grid min-w-0 gap-2 border-t pt-4 text-sm">
-                  <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <h3 class="font-medium text-base">{item.title}</h3>
-                    <span class="record-meta">{c.kind[item.kind]}</span>
-                    {#if item.change !== "announcement"}
-                      <strong class="font-medium text-primary-text">{c.change[item.change]}</strong>
-                    {/if}
-                  </div>
-                  <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-muted-foreground">
-                    <span class="tabular-nums text-foreground">{dateLabel(item.start)} – {dateLabel(item.end)}</span>
-                    {#if item.locations.length}<span>{item.locations.join("、")}</span>{/if}
-                    {#if item.audiences.length}<span>{item.audiences.join("、")}</span>{/if}
-                    {#if candidate.items.length > 1}
-                      {@const number = excerpts.indexOf(item.evidence) + 1}
-                      <a class="text-primary-text hover:underline" href={`#excerpt-${number}`}>{c.evidence} {number}</a>
-                    {/if}
-                  </div>
-                  {#if item.action}<p class="leading-relaxed">{item.action}</p>{/if}
-                  {#if event}
-                    <div class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-                      <a
-                        class="text-primary-text underline"
-                        href={`/catalog/young-events/${event.youngId}`}
-                      >
-                        {event.name} · {event.startAt ? stamp(event.startAt) : c.unknown}
-                      </a>
-                      {#if candidate.automaticLinks?.includes(event.youngId)}
-                        <span class="record-meta">{c.linkAutomatic}</span>
-                      {:else if data.filter === "review"}
-                        <span class="record-meta">{c.linkPending}</span>
-                      {/if}
-                    </div>
-                  {:else if canChooseEvent}
-                    <p class="record-meta">{c.linkPending}</p>
-                  {/if}
-                  {#if prior}<a
-                      class="text-primary-text underline"
-                      href={`/news/${prior.publicationId}`}
-                    >
-                      {c.related} · {prior.title}
-                    </a>
-                  {:else if item.change !== "announcement"}<p class="text-destructive-text">
-                      {c.linkMissing}
-                    </p>{/if}
-                  {#if data.filter === "review"}
-                    <details>
-                      <summary class="cursor-pointer">{c.edit}</summary>
-                      <div class="mt-3 grid gap-3">
-                        <label class="grid gap-1">
-                          {c.itemTitle}<Input
-                            name={`title-${position}`}
-                            value={item.title}
-                            maxlength={160}
-                          />
-                        </label>
-                        {#if canChooseEvent}
-                          <label class="grid min-w-0 gap-1">
-                            {c.linkSelect}<NativeSelect
-                              class="w-full min-w-0"
-                              name={`youngId-${position}`}
-                              value={item.youngId ?? ""}
-                              options={eventOptions}
-                            />
-                          </label>
-                        {/if}
-                        <p class="text-muted-foreground">{c.precision}</p>
-                        <div class="grid min-w-0 gap-2 md:grid-cols-2">
-                          {#each ["start", "end"] as field (field)}
-                            <label class="grid min-w-0 gap-1">
-                              {field === "start" ? c.begins : c.ends}<Input
-                                name={`${field}-${position}`}
-                                maxlength={35}
-                                value={(field === "start" ? item.start : item.end) ?? ""}
-                              />
-                            </label>
-                          {/each}
-                        </div>
-                        <p class="text-muted-foreground">{c.onePerLine}</p>
-                        <div class="grid min-w-0 gap-2 md:grid-cols-3">
-                          <label class="grid gap-1">
-                            {c.place}<Textarea
-                              name={`locations-${position}`}
-                              value={item.locations.join("\n")}
-                            />
-                          </label>
-                          <label class="grid gap-1">
-                            {c.audience}<Textarea
-                              name={`audiences-${position}`}
-                              value={item.audiences.join("\n")}
-                            />
-                          </label>
-                          <label class="grid gap-1">
-                            {c.tags}<Textarea
-                              name={`tags-${position}`}
-                              value={item.tags.join("\n")}
-                            />
-                          </label>
-                        </div>
-                        <label class="grid gap-1">
-                          {c.action}<Textarea
-                            name={`action-${position}`}
-                            value={item.action ?? ""}
-                            maxlength={300}
-                          />
-                        </label>
-                      </div>
-                    </details>
-                    <div class="flex flex-wrap gap-3">
-                      {#if item.youngId}<label class="flex items-center gap-2">
-                          <Checkbox name={`unlink-${position}`} />{c.unlink}
-                        </label>{/if}
-                      <label class="flex items-center gap-2">
-                        <Checkbox name={`skip-${position}`} />{c.skip}
-                      </label>
-                    </div>
-                  {/if}
-                </section>
-              {/each}
-            </div>
-            {#if excerpts.length || candidate.imageIds.length}
-              <aside class="grid min-w-0 gap-3 border-t pt-4 lg:border-t-0 lg:pt-0" aria-label={c.highlight}>
-                <h3 class="font-medium text-sm">{c.highlight}</h3>
-                {#each excerpts as quote, index (quote)}
-                  <div id={`excerpt-${index + 1}`} class="grid scroll-mt-20 gap-1 border-l-2 pl-3 target:border-primary">
-                    {#if candidate.items.length > 1}<span class="record-meta">{c.evidence} {index + 1}</span>{/if}
-                    <blockquote class="text-sm leading-relaxed whitespace-pre-line">{quote}</blockquote>
-                  </div>
-                {/each}
-                {#each candidate.imageIds as id (id)}
-                  <a href={`/api/publications/images/${id}`} target="_blank" rel="noopener" class="text-primary-text text-sm underline">
-                    {c.poster} ↗
-                  </a>
-                {/each}
-              </aside>
-            {/if}
-          {:else}<p class="text-sm text-muted-foreground">{c.loading}</p>{/if}
-          <div class="flex min-w-0 flex-wrap gap-2 border-t pt-4 lg:col-span-2">
-            {#if data.filter === "review"}
-              <Button
-                type="submit"
-                name="operation"
-                value="approve"
-                variant="primary"
-                disabled={!candidate}
-              >
-                {c.approve}
-              </Button>
-              <Button
-                type="submit"
-                name="operation"
-                value="reject"
-                variant="outline"
-                formnovalidate
-              >
-                {c.reject}
-              </Button>
-            {/if}
-            {#if data.filter === "approved"}
-              <Button type="submit" name="operation" value="retract" variant="destructive">
-                {c.retract}
-              </Button>
-            {:else if data.filter !== "queued" && data.filter !== "running"}
-              <Button
-                type="submit"
-                name="operation"
-                value="retry"
-                variant="outline"
-                formnovalidate
-              >
-                {c.retry}
-              </Button>
-            {/if}
+        <div>
+          <div class="flex justify-between gap-2 text-xs text-muted-foreground">
+            <span>{c.trend}</span><span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-sm bg-destructive"></span>{c.statuses.failed}</span>
           </div>
-        </form>
-      {/key}
+          <div class="mt-2 flex h-20 items-end gap-1 border-b">
+            {#each data.trend as bucket (+bucket.at)}
+              {@const tooltip = `${stamp(bucket.at)} · ${c.calls} ${bucket.calls} · ${c.statuses.failed} ${bucket.failed}`}
+              <div class="flex h-full flex-1 flex-col justify-end rounded-t-sm bg-muted/30" role="img" aria-label={tooltip} title={tooltip}>
+                <span class="rounded-t-sm bg-primary/75" style:height={`${100*(bucket.calls-bucket.failed)/maximum}%`}></span>
+                <span class="bg-destructive" style:height={`${100*bucket.failed/maximum}%`}></span>
+              </div>
+            {/each}
+          </div>
+          <div class="mt-1.5 flex justify-between text-xs tabular-nums text-muted-foreground">
+            {#each [0,0.25,0.5,0.75,1] as tick (tick)}
+              {@const t = data.trend[Math.round((data.trend.length-1)*tick)].at}
+              <span>{data.range==="24h"?stamp(t).slice(-5):stamp(t).slice(0,5)}</span>
+            {/each}
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums">
+          {@render usage(stats.input,stats.cached,stats.output)}
+        </div>
+      </section>
     {:else}
-      <CollectionEmpty variant="quiet" title={c.noData} />
-      {#if data.page > 1}<Button href={`?state=${data.filter}`}>{c.previous}</Button>{/if}
+      <div class="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+        <span>{c.today} <strong class="tabular-nums">{data.usedToday} / {daily}</strong></span>
+        <span>{c.queue} <strong>{data.queue.queued}</strong></span>
+        <span>{c.statuses.running} <strong>{data.queue.running}</strong></span>
+        {#if data.control?.scanFinished}<span class="text-muted-foreground">{c.backfill}</span>{/if}
+      </div>
     {/if}
+    <section class="min-w-0">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-semibold">{jobs?c.jobDetails:c.runDetails} <span class="text-sm font-normal tabular-nums text-muted-foreground">{number(data.total)}</span></h2>
+        <div class="flex flex-wrap gap-1 text-sm">
+          {#each statuses as state (state)}
+            <a class="rounded-lg px-2.5 py-1.5 text-muted-foreground hover:bg-muted aria-[current=page]:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-foreground"
+              href={url(state)} aria-current={state===data.state?"page":undefined}>
+              {label(c.statuses,state)}
+              {#if jobs && state!=="all"}{data.queue[state as keyof typeof data.queue]}{/if}
+            </a>
+          {/each}
+        </div>
+      </div>
+      <p class="mt-2 text-xs leading-relaxed text-muted-foreground">{jobs?c.jobHint:c.runHint}</p>
+      <div class="mt-3 divide-y border-y text-sm">
+        {#each data.runs as run (run.id)}
+          <details class="group min-w-0">
+            <summary class="flex cursor-pointer list-none items-center gap-3 py-3.5 hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
+              <span class="grid min-w-0 flex-1 items-center gap-1 md:grid-cols-[9rem_minmax(0,1fr)_7rem_6rem] md:gap-4">
+                <span class="text-xs text-muted-foreground tabular-nums">{stamp(run.startedAt)}</span>
+                <span class="grid min-w-0 gap-1">
+                  {#if run.publicationId && run.title}
+                    <a class="truncate font-medium hover:text-primary-text hover:underline" href={`/news/${run.publicationId}`}>{run.title}</a>
+                  {:else}
+                    <span class="font-medium">{purpose(run.purpose)}</span>
+                  {/if}
+                  <span class="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                    {#if run.title}<span>{purpose(run.purpose)}</span>{/if}
+                    <span>{run.model}</span>
+                    {#if run.problem}<span class="text-destructive-text">{label(c.reasons,run.problem)}</span>{/if}
+                  </span>
+                </span>
+                <span class="hidden text-right tabular-nums md:block">{number(run.inputTokens+run.outputTokens)} <span class="text-xs text-muted-foreground">Token</span></span>
+                <span class="text-xs tabular-nums text-muted-foreground md:text-right md:text-sm">{duration(run.elapsedMs)}</span>
+              </span>
+              <span class="w-16 text-right">{@render status(run.status)}</span>
+              <ChevronDown class="size-4 text-muted-foreground group-open:rotate-180" aria-hidden="true"/>
+            </summary>
+            <div class="grid min-w-0 gap-2 rounded-lg bg-muted/50 p-3 mb-3 text-xs leading-relaxed">
+              {#if run.status==="failed"||run.status==="abandoned"}
+                <div>{c.error} · {run.problem?label(c.reasons,run.problem):c.unrecorded}</div>
+              {/if}
+              <div class="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">{@render usage(run.inputTokens,run.cachedTokens,run.outputTokens)}</div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span>{c.tools}</span>
+                {#each run.tools as tool, i (i)}<code>{tool}</code>{:else}<span>{c.noTools}</span>{/each}
+              </div>
+              <div class="flex flex-wrap gap-x-4 text-muted-foreground">
+                <span>{c.runId} · {run.id}</span>
+                <span>{c.version} · {run.version}</span>
+                {#if run.purpose.startsWith("qq_")}<span>{run.purpose}</span>{/if}
+              </div>
+            </div>
+          </details>
+        {/each}
+        {#each data.jobs as job (job.publicationId)}
+          <details class="group min-w-0">
+            <summary class="flex cursor-pointer list-none items-center gap-3 py-3.5 hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
+              <span class="grid min-w-0 flex-1 gap-1">
+                <a class="truncate font-medium hover:text-primary-text hover:underline" href={`/news/${job.publicationId}`}>{job.title}</a>
+                <span class="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                  <span>{job.source}</span>
+                  <span>{stamp(job.updatedAt)}</span>
+                  {#if job.linkCount}<span>{c.links} {job.linkCount}</span>{/if}
+                  {#if job.problem && job.status==="failed"}<span class="text-destructive-text">{label(c.reasons,job.problem)}</span>{/if}
+                </span>
+              </span>
+              {@render status(job.status)}
+              <ChevronDown class="size-4 text-muted-foreground group-open:rotate-180" aria-hidden="true"/>
+            </summary>
+            <div class="mb-3 grid min-w-0 gap-2 rounded-lg bg-muted/50 p-3 text-xs leading-relaxed">
+              <div class="flex flex-wrap gap-x-4 gap-y-1">
+                {#if job.summary}<span>{c.summary}</span>{/if}
+                {#if job.tagCount}<span>{c.tags} {job.tagCount}</span>{/if}
+                {#if job.highlightCount}<span>{c.highlights} {job.highlightCount}</span>{/if}
+                {#if job.itemCount}<span>{c.items} {job.itemCount}</span>{/if}
+                {#if job.linkCount}<span>{c.links} {job.linkCount}</span>{/if}
+                {#if !job.itemCount&&!job.tagCount&&!job.summary&&!job.highlightCount}<span>{c.noOutput}</span>{/if}
+              </div>
+              {#each job.skipped as entry (entry.position)}
+                <div>{c.items} {entry.position+1} · {c.skipped} <span>{label(c.reasons,entry.reason)}</span></div>
+              {:else}
+                {#if job.problem}
+                <div>{job.status==="skipped"?c.skipped:c.error} · {label(c.reasons,job.problem)}</div>{/if}
+              {/each}
+              <div class="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
+                <span>{job.live?c.live:c.archive}</span><span>{c.attempts} {job.attempts}</span>
+                {#if job.status==="queued" && job.problem}<span>{c.retry} {stamp(job.nextAt)}</span>{/if}
+                {#if job.runId}<span>{c.runId} · {job.runId}</span>{/if}
+              </div>
+            </div>
+          </details>
+        {/each}
+        {#if !data.total}<p class="py-12 text-center text-muted-foreground">{c.empty}</p>{/if}
+      </div>
+      {#if pages>1}
+        <div class="mt-4 flex items-center justify-center gap-3 text-sm">
+          {#if data.page>1}<Button size="sm" variant="outline" href={url(data.state,data.page-1)}>{c.previous}</Button>{/if}
+          <span class="tabular-nums">{data.page} / {pages}</span>
+          {#if data.page<pages}<Button size="sm" variant="outline" href={url(data.state,data.page+1)}>{c.next}</Button>{/if}
+        </div>
+      {/if}
+    </section>
   </div>
 </AdminWorkspace>

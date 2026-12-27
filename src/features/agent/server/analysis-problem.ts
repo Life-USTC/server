@@ -5,6 +5,9 @@ const problems = new Map([
   ["unverified evidence", "unverified_evidence"],
   ["unverified event evidence", "unverified_event"],
   ["unverified relation", "unverified_relation"],
+  ["unexpected relation", "unverified_relation"],
+  ["Invalid campus date", "invalid_schedule"],
+  ["Invalid campus interval", "invalid_schedule"],
   ["missing lookup", "missing_lookup"],
   ["missing related lookup", "missing_lookup"],
   ["empty query", "tool_arguments"],
@@ -27,8 +30,10 @@ export function analysisProblem(error: unknown) {
       return "tool_arguments";
     return "invalid_schema";
   }
-  if (error instanceof DOMException && error.name === "TimeoutError")
-    return "timeout";
+  if (error instanceof Error || error instanceof DOMException) {
+    if (error.name === "TimeoutError") return "timeout";
+    if (error.name === "AbortError") return "aborted";
+  }
   if (error instanceof SyntaxError) return "invalid_json";
   if (error instanceof Error) return problems.get(error.message) ?? "analysis";
   return "analysis";

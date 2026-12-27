@@ -16,7 +16,7 @@ access:
     or inspect crawler ingestion data.
   user: May use the same anonymous public read surface. Crawler writes use a dedicated Worker secret and
     are not user-authenticated.
-  admin: May review publication proposals under agent.source. The publication crawler is a machine principal authenticated by
+  admin: May monitor publication processing under agent.queue. The publication crawler is a machine principal authenticated by
     a dedicated Worker secret.
   agent: A crawler submits REST ingestion requests with the X-Publication-Ingestion-Secret header. Public
     reads are anonymous REST/Web capabilities; ingestion remains a REST-only crawler exception and is
@@ -87,7 +87,7 @@ requirements:
   category: behavior
   rule: Show accepted information for visible current revisions. Keep the original article intact and use the official Young record for each linked session.
   acceptance:
-    given: A reviewed article contains service impacts, dates, actions, or references to an earlier notice.
+    given: A processed article contains service impacts, dates, actions, or references to an earlier notice.
     when: A visitor opens the article, the campus timeline, the news list or site search.
     then:
     - Link to the current statement and show the original evidence, known time precision, locations and audiences. A later cancellation or restoration takes precedence over a still-open original date.
@@ -96,8 +96,8 @@ requirements:
     - Highlight short excerpts in the original article in yellow. Use item evidence as a fallback when no highlights were chosen. Keep links and formatting intact. Never highlight a different article’s correction or a poster quote in the text.
     - Offer tags and unmatched source excerpts on demand. Tie each item to its own evidence. Suppress outdated summaries and directions after a correction and retain a direct link to the later notice.
     - Show active and upcoming items by default. Offer changes, history, kind and topic filters. Date-only deadlines stay open through their Shanghai date. Leave unknown times unspecified.
-    - The archived publication API keeps its existing shape. The review does not replace missing Markdown, introduce a public draft or modify a Young record.
-    - Add matching reviewed metadata to the same lexical candidate set before fusion, folding and pagination. Use exact approved tags in keyword history. An unavailable Vectorize binding never hides an approved match.
+    - The archived publication API keeps its existing shape. Agent processing does not replace missing Markdown, introduce a public draft or modify a Young record.
+    - Add matching published metadata to the same lexical candidate set before fusion, folding and pagination. Use exact published tags in keyword history. An unavailable Vectorize binding never hides a published match.
     - Without an explicit date range, prefer matching items during an active window and retain expired results lower down. Keep type, organization, source and publication date constraints.
 - id: publications.public-search
   category: behavior
@@ -1163,7 +1163,7 @@ capabilities:
           Optional keyword uses publications.notice-analysis.
         - Supports source, organizationLevel, query, page, and pageSize filters. source and organizationLevel
           accept a list in either the comma-separated or the repeated-parameter form (see source-filtering).
-          query searches the indexed canonical URL, title, summary, and approved campus details and understands campus
+          query searches the indexed canonical URL, title, summary, and published campus details and understands campus
           questions using current analysis. Raw crawler metadata and archive HTML are never exposed.
         - 'Optional fold=1 (issue #1068, opt-in, default off) groups reprints of the same article across
           sections by normalized title and published date, returning one representative row per group
