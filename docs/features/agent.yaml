@@ -42,7 +42,10 @@ requirements:
     - Count attempts against an atomic daily allowance and retain operational metadata for 30 days.
     - Show administrators only published results and their visible source links. Count article links individually, group them by official Young session and count standalone activities, service notices and deadlines by occurrence. Exclude withdrawn revisions, private drafts and manual reassignment of a proposed session.
     - Keep global processing settings separate from the results. Reject per-article decisions.
-    - Send run metrics to Workers Logs. Use the Cloudflare OTLP binding to trace model requests and tool calls without recording content. Export each completed or failed run in the background. A monitoring failure must never interrupt inference or trigger a retry.
+    - Request a strict structured article submission on every model round. Allow direct submission or up to three lookups. Keep submission separate from read tools. Validate the response, timestamps and source evidence independently before publishing.
+    - When configured, route public article requests through the authenticated AI Gateway using the Worker’s DeepSeek credential. Disable response caching and automatic retries. Link each model span to its Gateway log and tag each request with the trace, revision, article and round.
+    - Keep Workers Logs and the run ledger free of content. Export completed or failed runs through OTLP in the background. A monitoring failure must never interrupt inference or trigger a retry.
+    - Only an explicit content opt-in may record public text analysis inputs, outputs, tool arguments and results in Agent Activity and Gateway logs. Keep poster inputs, free-text questions, personal and channel conversations out of content logs.
     - Classify known analysis failures with bounded reason codes. Do not record prompts, tool arguments, private text or secrets in operational metrics.
 - id: agent.trusted-channel
   category: behavior

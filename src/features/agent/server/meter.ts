@@ -10,9 +10,24 @@ export type AgentStep = {
   end: number;
   error?: string;
   usage?: TokenUsage;
+  gatewayLogId?: string;
+  chat?: {
+    request: string;
+    message?: {
+      content: string | null;
+      tool_calls?: {
+        id: string;
+        function: { name: string; arguments: string };
+      }[];
+    };
+    finishReason?: string;
+  };
+  tool?: { id: string; arguments: string; result?: string };
 };
 
 export type AgentMeter = {
+  runId?: string;
+  publicArticle?: { id: string; revisionId: string; captureContent: boolean };
   model: string;
   trace: string[];
   usage: TokenUsage;
@@ -31,6 +46,7 @@ export async function measureTool<T>(
   meter: AgentMeter,
   name: string,
   execute: () => Promise<T>,
+  tool?: AgentStep["tool"],
 ) {
   meter.trace.push(name);
   if (!meter.steps) return execute();
@@ -48,6 +64,7 @@ export async function measureTool<T>(
       start,
       end: Math.max(start, Date.now()),
       ...(problem && { error: problem }),
+      ...(tool && { tool }),
     });
   }
 }

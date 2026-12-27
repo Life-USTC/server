@@ -12,6 +12,7 @@ const problems = new Map([
   ["missing related lookup", "missing_lookup"],
   ["empty query", "tool_arguments"],
   ["provider failure", "provider"],
+  ["invalid submission", "invalid_schema"],
 ]);
 
 // The job outlives this attempt. Error messages and validation paths can

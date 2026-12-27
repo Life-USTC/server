@@ -53,6 +53,7 @@ export async function measured<T>(
   const id = options.id ?? crypto.randomUUID();
   const now = new Date();
   const meter = createMeter(options.model);
+  meter.runId = id;
   if (getCloudflareOtlp()) meter.steps = [];
   const diagnostics = await db.$transaction(async (tx) => {
     for (const budget of options.budgets) await reserve(tx, budget, now);

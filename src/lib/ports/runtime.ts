@@ -9,6 +9,7 @@ export {
   type CloudflareQueue,
   type CloudflareR2Bucket,
   type CloudflareTraceSpan,
+  getCloudflareAiGatewayFetch,
   getCloudflareAnalyticsEngineDataset,
   getCloudflareCalendarExportRebuildQueue,
   getCloudflareCalendarExportsNamespace,

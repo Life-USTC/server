@@ -5,6 +5,11 @@ import {
 } from "@/lib/ports/runtime";
 import type { analysisProblem } from "./analysis-problem";
 import { type AgentMeter, FLASH } from "./meter";
+import {
+  chatContent,
+  toolContent,
+  traceIdentifier,
+} from "./run-telemetry-content";
 
 const purposes = new Set([
   "publication",
@@ -86,6 +91,13 @@ function safeProblem(problem?: string) {
 function tracePayload(run: Run, purpose: string) {
   const traceId = run.id.replaceAll("-", "").toLowerCase();
   const rootId = spanId();
+  const article =
+    purpose === "publication" || purpose === "channel"
+      ? run.meter.publicArticle
+      : undefined;
+  const articleId = traceIdentifier(article?.id);
+  const revisionId = traceIdentifier(article?.revisionId);
+  const captureContent = articleId && revisionId && article?.captureContent;
   const identity = {
     "gen_ai.agent.name": agentName,
     "gen_ai.agent.id": agentName,
@@ -104,6 +116,8 @@ function tracePayload(run: Run, purpose: string) {
       "gen_ai.operation.name": "invoke_agent",
       "gen_ai.agent.version": String(run.version),
       "life_ustc.agent.purpose": purpose,
+      "life_ustc.publication.id": articleId,
+      "life_ustc.publication.revision_id": revisionId,
       "error.type": safeProblem(run.problem),
       ...identity,
     }),
@@ -134,8 +148,19 @@ function tracePayload(run: Run, purpose: string) {
               "gen_ai.usage.input_tokens": step.usage?.input,
               "gen_ai.usage.cache_read.input_tokens": step.usage?.cached,
               "gen_ai.usage.output_tokens": step.usage?.output,
+              "cloudflare.ai_gateway.log.id": traceIdentifier(
+                step.gatewayLogId,
+              ),
+              ...(captureContent && name === FLASH && step.chat
+                ? chatContent(step.chat)
+                : {}),
             }
-          : { "gen_ai.tool.name": name }),
+          : {
+              "gen_ai.tool.name": name,
+              ...(captureContent && step.tool
+                ? toolContent(name, step.tool)
+                : {}),
+            }),
       }),
     };
   });
@@ -151,7 +176,8 @@ function tracePayload(run: Run, purpose: string) {
   };
 }
 
-// Only allowlisted metadata belongs in logs and the Cloudflare trace payload.
+// Console logs never contain Activity content. Agent Tracing can capture it
+// for an explicitly enabled public article run.
 export function recordAgentRun(run: Run) {
   const { id, meter, start, end, status, problem } = run;
   if (!uuid.test(id)) return;

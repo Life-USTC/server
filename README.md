@@ -183,13 +183,39 @@ Retries have separate IDs. The local accounting ledger expires after 30 days.
 The channel limit is 500 runs per Shanghai day. Article processing has its
 own adjustable allowance of 200 by default.
 
-For per-step traces, enable [Cloudflare Agent tracing](https://developers.cloudflare.com/agents/runtime/observability/tracing/)
-in the account's Observability settings. The deployed Worker uses its `OTLP`
-binding to send an agent span and spans for model requests and tool executions.
-Find them under Observability → Agents. Each run uses an opaque ID. Prompts,
-article text, replies, tool arguments and results are omitted. Export runs in
-the background and cannot trigger another inference. The local configuration
-omits the binding to keep development data local.
+Enable [Agent tracing](https://developers.cloudflare.com/agents/runtime/observability/tracing/)
+in Cloudflare Observability settings. Open Agents → `life-ustc` → Timeline to
+inspect model requests and tool calls. The trace ID is the run UUID without
+hyphens. The Worker exports spans through `OTLP` in the background. Export
+failure cannot trigger another inference.
+
+Public article analysis uses [DeepSeek strict function calls](https://api-docs.deepseek.com/guides/tool_calls/#strict-mode-beta).
+The model can submit a structured answer on the first round or after up to
+three lookups. The Server checks the answer against the original sources,
+including dates, quotes and event IDs, before applying publication rules.
+
+To route article analysis through [AI Gateway](https://developers.cloudflare.com/ai-gateway/usage/providers/deepseek/),
+set `PUBLICATION_AI_GATEWAY_ID` to an authenticated, BYOK-only gateway ID.
+The `AI` binding authenticates to Cloudflare and forwards the existing
+`DEEPSEEK_API_KEY` as the provider credential. Keep this key in the local
+secret file or Worker secrets. The Worker bypasses the response cache and
+never retries a Gateway failure against the direct provider endpoint.
+
+Content recording defaults off. Set `PUBLICATION_AI_LOG_CONTENT=true` to
+record public text articles, instructions, tool arguments, lookup results and
+model submissions. Open Activity for the conversation or use the model span's
+`cloudflare.ai_gateway.log.id` to find the full request and response under
+AI Gateway → Logs. Gateway metadata includes `trace_id`, `publication_id`,
+`revision_id` and the request round. Long Activity attributes are bounded.
+Poster inputs keep payload logging off. Private conversations, QQ and free-text
+questions bypass this Gateway and retain metadata-only traces. Workers Logs
+and the accounting ledger never receive conversation bodies.
+
+For a local integration test, copy the development Wrangler configuration,
+keep database bindings local and set both `ai` and `otlp` to remote bindings
+named `AI` and `OTLP`. Supply the two settings above to that configuration.
+Use `wrangler dev --config <local-config>` without `--local` or `--remote`.
+The ordinary local preview omits these remote bindings.
 See [campus agent requirements](docs/features/agent.yaml).
 
 ### Web assistant

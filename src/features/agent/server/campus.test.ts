@@ -20,7 +20,9 @@ function run(
   source = data,
 ) {
   const transport = async () => {
-    const name = names.shift();
+    const name =
+      names.shift() ??
+      ("publicationId" in input ? "submit_analysis" : undefined);
     const message = name
       ? {
           content: null,
@@ -31,9 +33,11 @@ function run(
               function: {
                 name,
                 arguments: JSON.stringify(
-                  name === "search_events"
-                    ? { keyword: "讲座" }
-                    : { query: "停水" },
+                  name === "submit_analysis"
+                    ? value
+                    : name === "search_events"
+                      ? { keyword: "讲座" }
+                      : { query: "停水" },
                 ),
               },
             },
@@ -229,7 +233,21 @@ test("news tools and publication analysis use the same local day across a UTC ye
       highlights: [],
     });
     return Response.json({
-      choices: [{ message: { content }, finish_reason: "stop" }],
+      choices: [
+        {
+          message: {
+            content: null,
+            tool_calls: [
+              {
+                id: "submit",
+                type: "function",
+                function: { name: "submit_analysis", arguments: content },
+              },
+            ],
+          },
+          finish_reason: "tool_calls",
+        },
+      ],
       usage: { prompt_tokens: 12, completion_tokens: 7 },
     });
   }) as typeof fetch;

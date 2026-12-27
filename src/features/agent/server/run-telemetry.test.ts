@@ -57,6 +57,38 @@ type Span = {
   }[];
 };
 
+function keys(span: Span) {
+  return Object.fromEntries(
+    span.attributes.map(({ key, value }) => [
+      key,
+      value.stringValue ?? Number(value.intValue),
+    ]),
+  );
+}
+
+async function exportedSpans(source: Parameters<typeof recordAgentRun>[0]) {
+  const waits: Promise<unknown>[] = [];
+  let payload:
+    | { resourceSpans: { scopeSpans: { spans: Span[] }[] }[] }
+    | undefined;
+  await runWithCloudflareRuntimeEnv(
+    {
+      LOG_LEVEL: "error",
+      OTLP: {
+        async ingest(request: Record<string, unknown>) {
+          payload = request as typeof payload;
+          return new Response(null, { status: 202 });
+        },
+      },
+    },
+    () => recordAgentRun(source),
+    { waitUntil: (task: Promise<unknown>) => waits.push(task) },
+  );
+  await Promise.all(waits);
+  assert.ok(payload);
+  return payload.resourceSpans[0].scopeSpans[0].spans;
+}
+
 test("export a metadata-only Agent trace with linked model and tool spans", async () => {
   const waits: Promise<unknown>[] = [];
   const { promise, resolve } = Promise.withResolvers<Response>();
@@ -87,13 +119,6 @@ test("export a metadata-only Agent trace with linked model and tool spans", asyn
   };
   const spans = payload.resourceSpans[0].scopeSpans[0].spans;
   const [root, model, tool, failed] = spans;
-  const keys = (span: Span) =>
-    Object.fromEntries(
-      span.attributes.map(({ key, value }) => [
-        key,
-        value.stringValue ?? Number(value.intValue),
-      ]),
-    );
   assert.deepEqual(
     spans.map((span) => [span.name, span.kind, span.status.code]),
     [
@@ -132,6 +157,252 @@ test("export a metadata-only Agent trace with linked model and tool spans", asyn
     JSON.stringify(payload),
     /private|input\.messages|output\.messages|tool\.call\.arguments|tool\.call\.result/u,
   );
+});
+
+const article = {
+  id: "notice-id",
+  revisionId: "revision-id",
+  captureContent: true,
+};
+const args = { keyword: "新年音乐会" };
+const events = [{ youngId: "concert-id", name: "2027 新年音乐会" }];
+const call = {
+  id: "call_music",
+  type: "function",
+  function: { name: "search_events", arguments: JSON.stringify(args) },
+};
+const tools = [
+  {
+    type: "function",
+    function: {
+      name: "search_events",
+      description: "查找活动",
+      parameters: {
+        type: "object",
+        properties: { keyword: { type: "string" } },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: { name: "my_calendar", description: "Private tool" },
+  },
+];
+const messages = [
+  { role: "system", content: "仅使用公开资料", authorization: "secret token" },
+  {
+    role: "user",
+    content: [
+      { type: "text", text: "2027 新年音乐会将举办。" },
+      {
+        type: "image_url",
+        image_url: { url: "data:image/png;base64,poster-data" },
+      },
+    ],
+  },
+];
+const firstReply = { content: null, tool_calls: [call] };
+const finalReply = { content: '{"summary":"找到音乐会。"}' };
+const articleRun = {
+  ...run,
+  purpose: "channel",
+  status: "complete" as const,
+  problem: undefined,
+  meter: {
+    ...run.meter,
+    publicArticle: article,
+    steps: [
+      {
+        operation: "chat",
+        name: "deepseek-flash",
+        start: +start,
+        end: +start + 80,
+        gatewayLogId: "gateway-log-id",
+        chat: {
+          request: JSON.stringify({ messages, tools, api_key: "secret token" }),
+          message: firstReply,
+          finishReason: "tool_calls",
+        },
+      },
+      {
+        operation: "execute_tool",
+        name: "search_events",
+        start: +start + 80,
+        end: +start + 120,
+        tool: {
+          id: call.id,
+          arguments: JSON.stringify(args),
+          result: JSON.stringify(events),
+        },
+      },
+      {
+        operation: "chat",
+        name: "deepseek-flash",
+        start: +start + 120,
+        end: +start + 240,
+        chat: {
+          request: JSON.stringify({
+            messages: [
+              ...messages,
+              { role: "assistant", ...firstReply },
+              {
+                role: "tool",
+                tool_call_id: call.id,
+                content: JSON.stringify(events),
+              },
+            ],
+          }),
+          message: finalReply,
+          finishReason: "stop",
+        },
+      },
+    ] satisfies AgentStep[],
+  },
+};
+
+test("export a public article replay with matching model, tool and gateway IDs", async () => {
+  const spans = await exportedSpans(articleRun);
+  const [root, first, lookup, last] = spans.map(keys);
+  const sentToolCall = {
+    type: "tool_call",
+    id: call.id,
+    name: "search_events",
+    arguments: args,
+  };
+  assert.equal(root["life_ustc.publication.id"], article.id);
+  assert.equal(root["life_ustc.publication.revision_id"], article.revisionId);
+  assert.equal(first["cloudflare.ai_gateway.log.id"], "gateway-log-id");
+  assert.deepEqual(JSON.parse(String(first["gen_ai.system_instructions"])), [
+    { type: "text", content: "仅使用公开资料" },
+  ]);
+  assert.deepEqual(JSON.parse(String(first["gen_ai.input.messages"])), [
+    {
+      role: "user",
+      parts: [{ type: "text", content: "2027 新年音乐会将举办。" }],
+    },
+  ]);
+  assert.deepEqual(JSON.parse(String(first["gen_ai.tool.definitions"])), [
+    { type: "function", ...tools[0].function },
+  ]);
+  assert.deepEqual(JSON.parse(String(first["gen_ai.output.messages"])), [
+    { role: "assistant", parts: [sentToolCall], finish_reason: "tool_call" },
+  ]);
+  assert.equal(lookup["gen_ai.tool.call.id"], call.id);
+  assert.deepEqual(
+    JSON.parse(String(lookup["gen_ai.tool.call.arguments"])),
+    args,
+  );
+  assert.deepEqual(
+    JSON.parse(String(lookup["gen_ai.tool.call.result"])),
+    events,
+  );
+  assert.deepEqual(JSON.parse(String(last["gen_ai.input.messages"])).slice(1), [
+    { role: "assistant", parts: [sentToolCall] },
+    {
+      role: "tool",
+      parts: [{ type: "tool_call_response", id: call.id, response: events }],
+    },
+  ]);
+  assert.deepEqual(JSON.parse(String(last["gen_ai.output.messages"])), [
+    {
+      role: "assistant",
+      parts: [{ type: "text", content: finalReply.content }],
+      finish_reason: "stop",
+    },
+  ]);
+  assert.doesNotMatch(
+    JSON.stringify(spans),
+    /poster-data|secret token|Private tool/u,
+  );
+});
+
+test("the structured article submission stays visible in the final model output", async () => {
+  const final = articleRun.meter.steps[2];
+  const content = { intent: "announcement", summary: "音乐会" };
+  const invocation = {
+    id: "submit_1",
+    function: { name: "submit_analysis", arguments: JSON.stringify(content) },
+  };
+  const spans = await exportedSpans({
+    ...articleRun,
+    meter: {
+      ...articleRun.meter,
+      steps: [
+        {
+          ...final,
+          chat: {
+            request: JSON.stringify({ messages: [] }),
+            finishReason: "tool_calls",
+            message: { content: null, tool_calls: [invocation] },
+          },
+        },
+      ],
+    },
+  });
+  const [output] = JSON.parse(String(keys(spans[1])["gen_ai.output.messages"]));
+  assert.deepEqual(output.parts[0].arguments, content);
+  assert.equal(output.parts[0].name, "submit_analysis");
+});
+
+test("only opted-in public article runs export Activity content", async () => {
+  for (const source of [
+    { ...articleRun, purpose: "web" },
+    { ...articleRun, meter: { ...articleRun.meter, publicArticle: undefined } },
+    {
+      ...articleRun,
+      meter: {
+        ...articleRun.meter,
+        publicArticle: { ...article, captureContent: false },
+      },
+    },
+  ]) {
+    const spans = await exportedSpans(source);
+    assert.equal(
+      keys(spans[1])["cloudflare.ai_gateway.log.id"],
+      "gateway-log-id",
+    );
+    assert.doesNotMatch(
+      JSON.stringify(spans),
+      /音乐会|input\.messages|output\.messages|system_instructions|tool\.definitions|tool\.call/u,
+    );
+  }
+});
+
+test("keep a large public article trace within the Activity attribute byte limit", async () => {
+  const step = articleRun.meter.steps[0];
+  const content = "中文内容".repeat(4_000);
+  const spans = await exportedSpans({
+    ...articleRun,
+    meter: {
+      ...articleRun.meter,
+      steps: [
+        {
+          ...step,
+          chat: {
+            request: JSON.stringify({
+              messages: [
+                { role: "user", content },
+                { role: "assistant", ...firstReply },
+                {
+                  role: "tool",
+                  tool_call_id: call.id,
+                  content: JSON.stringify([{ name: "活动".repeat(6_000) }]),
+                },
+                { role: "user", content: "核对活动" },
+              ],
+            }),
+          },
+        },
+      ],
+    },
+  });
+  const attributes = keys(spans[1]);
+  const raw = String(attributes["gen_ai.input.messages"]);
+  assert.ok(new TextEncoder().encode(raw).length <= 28 * 1024);
+  assert.equal(attributes["cloudflare.agents.input.messages.omitted_count"], 2);
+  const input = JSON.parse(raw);
+  assert.match(input[0].parts[0].content, /^中文内容.*text truncated\]$/u);
+  assert.equal(input[1].parts[0].content, "核对活动");
 });
 
 test("skip tracing without the binding and absorb ingest failure without retrying", async () => {

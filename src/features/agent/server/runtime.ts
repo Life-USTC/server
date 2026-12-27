@@ -1,7 +1,13 @@
 import * as z from "zod";
 import { readBodyWithinLimit } from "@/lib/api/route-body-limit";
 import { analysisProblem } from "./analysis-problem";
-import { type AgentMeter, createMeter, measureTool } from "./meter";
+import { requestCompletion, strictParameters } from "./deepseek";
+import {
+  type AgentMeter,
+  type AgentStep,
+  createMeter,
+  measureTool,
+} from "./meter";
 import type { Poster } from "./posters";
 
 const call = z.object({
@@ -32,6 +38,9 @@ export type Tool = {
   parameters: z.ZodObject;
   execute: (input: unknown) => Promise<unknown>;
 };
+type StructuredOutput = Pick<Tool, "description" | "parameters"> & {
+  name: string;
+};
 export function tool<T extends z.ZodObject>(
   description: string,
   parameters: T,
@@ -44,6 +53,7 @@ export function tool<T extends z.ZodObject>(
   };
 }
 export async function runAgent(options: {
+  output?: StructuredOutput;
   system: string;
   input: string;
   tools: Map<string, Tool>;
@@ -94,6 +104,7 @@ export async function runAgent(options: {
 // publication jobs, Web conversations and the channel bridge. Handoffs are
 // declarations only. This module cannot execute any host operation.
 export async function runSteps(options: {
+  output?: StructuredOutput;
   tools: Map<string, Tool>;
   host?: ReadonlyMap<string, Pick<Tool, "description" | "parameters">>;
   messages: unknown[];
@@ -108,6 +119,7 @@ export async function runSteps(options: {
 }) {
   const { tools, signal, meter, toolLimit, host } = options;
   const { model, trace, usage, steps } = meter;
+  const capture = steps && meter.publicArticle?.captureContent;
   let messages = options.messages;
   const definitions = new Map<string, Pick<Tool, "description" | "parameters">>(
     tools,
@@ -116,6 +128,28 @@ export async function runSteps(options: {
     if (definitions.has(name)) throw Error("ambiguous tool");
     definitions.set(name, def);
   }
+  const submit = options.output && {
+    type: "function",
+    function: {
+      name: options.output.name,
+      description: options.output.description,
+      strict: true,
+      parameters: strictParameters(options.output.parameters),
+    },
+  };
+  const lookups = Array.from(definitions, ([name, t]) => ({
+    type: "function",
+    function: {
+      name,
+      description: t.description,
+      strict: submit ? true : undefined,
+      parameters: submit
+        ? strictParameters(t.parameters)
+        : z.toJSONSchema(t.parameters),
+    },
+  }));
+  const available = submit ? [submit, ...lookups] : lookups;
+  const terminal = submit ? [submit] : undefined;
   for (let round = 0; round < 4; round++) {
     signal.throwIfAborted();
     const final =
@@ -123,7 +157,7 @@ export async function runSteps(options: {
     const body = JSON.stringify({
       model,
       messages:
-        final && definitions.size > 0
+        final && definitions.size > 0 && !submit
           ? [
               ...messages,
               {
@@ -133,20 +167,13 @@ export async function runSteps(options: {
               },
             ]
           : messages,
-      response_format: final || host ? { type: "json_object" } : undefined,
+      response_format:
+        !submit && (final || host) ? { type: "json_object" } : undefined,
       temperature: 0,
       max_tokens: host ? 4096 : 3200,
       thinking: { type: "disabled" },
-      tools: final
-        ? undefined
-        : Array.from(definitions, ([name, t]) => ({
-            type: "function",
-            function: {
-              name,
-              description: t.description,
-              parameters: z.toJSONSchema(t.parameters),
-            },
-          })),
+      tools: final ? terminal : available,
+      tool_choice: submit ? "required" : undefined,
     });
     if (body.length > options.contextLimit) throw Error("context limit");
     await options.guard?.();
@@ -154,22 +181,12 @@ export async function runSteps(options: {
     const requestStart = steps ? Date.now() : 0;
     let requestError: string | undefined;
     let requestUsage: AgentMeter["usage"] | undefined;
+    const chat: AgentStep["chat"] = capture ? { request: body } : undefined;
+    let gatewayLogId: string | null = null;
     let result: z.infer<typeof response>;
     try {
-      const res = await (options.transport ?? fetch)(
-        "https://api.deepseek.com/chat/completions",
-        {
-          method: "POST",
-          // Workers supports manual mode. A redirect fails the status check below.
-          redirect: "manual",
-          signal,
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${options.key}`,
-          },
-          body,
-        },
-      );
+      const res = await requestCompletion(options, body, round);
+      if (meter.publicArticle) gatewayLogId = res.headers.get("cf-aig-log-id");
       if (
         !res.ok &&
         !(res.status === 400 && round === 0 && options.recoverFiles)
@@ -193,6 +210,10 @@ export async function runSteps(options: {
         continue;
       }
       result = response.parse(JSON.parse(payload));
+      if (chat) {
+        chat.message = result.choices[0].message;
+        chat.finishReason = result.choices[0].finish_reason;
+      }
       requestUsage = {
         input: result.usage.prompt_tokens,
         cached: result.usage.prompt_cache_hit_tokens ?? 0,
@@ -212,11 +233,32 @@ export async function runSteps(options: {
         end: Math.max(requestStart, Date.now()),
         ...(requestUsage && { usage: requestUsage }),
         ...(requestError && { error: requestError }),
+        ...(gatewayLogId && { gatewayLogId }),
+        ...(chat && { chat }),
       });
     }
     const { message, finish_reason } = result.choices[0];
     const calls = message.tool_calls ?? [];
-    if (finish_reason === "stop" && !calls.length && message.content) {
+    // A structured submission ends the run without executing another tool.
+    if (
+      submit &&
+      (!calls.length ||
+        calls.some((c) => c.function.name === submit.function.name))
+    ) {
+      if (finish_reason !== "tool_calls" || calls.length !== 1)
+        throw Error("invalid submission");
+      return {
+        kind: "reply" as const,
+        content: calls[0].function.arguments,
+        requests: round + 1,
+      };
+    }
+    if (
+      !submit &&
+      finish_reason === "stop" &&
+      !calls.length &&
+      message.content
+    ) {
       return {
         kind: "reply" as const,
         content: message.content,
@@ -264,13 +306,22 @@ export async function runSteps(options: {
         });
         continue;
       }
-      await measureTool(meter, c.function.name, async () => {
-        const content = JSON.stringify(
-          await t.execute(JSON.parse(c.function.arguments)),
-        );
-        if (content.length > 7000) throw Error("result limit");
-        messages.push({ role: "tool", tool_call_id: c.id, content });
-      });
+      const detail: AgentStep["tool"] = capture
+        ? { id: c.id, arguments: c.function.arguments }
+        : undefined;
+      await measureTool(
+        meter,
+        c.function.name,
+        async () => {
+          const content = JSON.stringify(
+            await t.execute(JSON.parse(c.function.arguments)),
+          );
+          if (content.length > 7000) throw Error("result limit");
+          if (detail) detail.result = content;
+          messages.push({ role: "tool", tool_call_id: c.id, content });
+        },
+        detail,
+      );
     }
   }
   throw Error("step limit");

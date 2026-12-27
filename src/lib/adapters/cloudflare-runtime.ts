@@ -153,6 +153,7 @@ type CloudflareRuntimeEnv = Record<string, unknown> & {
   CALENDAR_EXPORT_REBUILD?: CloudflareQueue;
   CALENDAR_EXPORTS?: CloudflareKVNamespace;
   AI?: {
+    fetch?(url: string, init: RequestInit): Promise<Response>;
     run(
       model: "@cf/baai/bge-m3",
       input: { text: string[] },
@@ -557,6 +558,11 @@ export function getCloudflareNamedCache(name: string) {
 
 export function getCloudflareOtlp() {
   return getCurrentCloudflareRuntimeEnv()?.OTLP;
+}
+
+export function getCloudflareAiGatewayFetch() {
+  const ai = getCurrentCloudflareRuntimeEnv()?.AI;
+  return ai?.fetch?.bind(ai);
 }
 
 export function getCloudflareRuntimeTaskScheduler() {
