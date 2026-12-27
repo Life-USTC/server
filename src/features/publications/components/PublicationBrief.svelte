@@ -18,6 +18,7 @@ let {
   articleId,
   from,
   inlineExcerpts = false,
+  summaryPrefix,
   fallbackSummary,
   c,
 }: {
@@ -25,6 +26,7 @@ let {
   articleId: string;
   from: string;
   inlineExcerpts?: boolean;
+  summaryPrefix: string;
   fallbackSummary: string;
   c: PublicationPageCopy["campus"];
 } = $props();
@@ -66,7 +68,7 @@ const showExcerpts = $derived(
   {#if updated}
     <p class="text-sm font-medium">{c.superseded}</p>
   {:else if brief.summary || fallbackSummary}
-    <p class="text-sm leading-relaxed">{brief.summary || fallbackSummary}</p>
+    <p class="text-sm leading-relaxed">{summaryPrefix}{brief.summary || fallbackSummary}</p>
   {/if}
   {#each brief.items as item (item.occurrence)}
     {#if !item.youngId || !item.youngEvent}

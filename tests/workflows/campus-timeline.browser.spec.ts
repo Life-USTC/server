@@ -89,7 +89,18 @@ test("reviewed time, location and corrections reach the reader and both search s
     );
     await entry.getByRole("link", { name: item, exact: true }).click();
     await expect(main.getByRole("heading", { name: titles[0] })).toBeVisible();
-    await expect(main.getByText("招募志愿者", { exact: true })).toBeVisible();
+    const lead = main.getByText("摘要：招募志愿者", { exact: true });
+    await expect(lead).toBeVisible();
+    const topic = main.getByRole("link", { name: `#${keyword}`, exact: true });
+    await expect(topic).toHaveAttribute(
+      "href",
+      `/news?query=${encodeURIComponent(keyword)}&fold=1`,
+    );
+    const tagBox = await topic.boundingBox();
+    const leadBox = await lead.boundingBox();
+    expect(tagBox && leadBox && tagBox.y + tagBox.height <= leadBox.y).toBe(
+      true,
+    );
     await expect(main.getByText("AI 摘要", { exact: true })).toHaveCount(0);
     const excerpts = main.getByText("原文摘录", { exact: true });
     const audience = main.getByText(/适用.*本科生/);
@@ -109,7 +120,7 @@ test("reviewed time, location and corrections reach the reader and both search s
     );
     await page.reload();
     await expect(main.getByText("已取消", { exact: true })).toBeVisible();
-    await expect(main.getByText("招募志愿者", { exact: true })).toHaveCount(0);
+    await expect(lead).toHaveCount(0);
     await expect(follow).toHaveCount(0);
     await excerpts.click();
     await expect(main.getByRole("blockquote")).toHaveText(["本次活动已取消"]);
@@ -286,6 +297,7 @@ test("independent announcements keep their own evidence and share one Young sess
             {
               sourceId,
               canonicalUrl,
+              sourcePageUrl: canonicalUrl,
               title: noticeTitle,
               publicationType: "notice",
               revisionHash: sha256,
@@ -345,6 +357,7 @@ test("independent announcements keep their own evidence and share one Young sess
         publicationId,
         revisionId,
         title: noticeTitle,
+        canonicalUrl,
         summary,
         highlight,
         source,
@@ -370,7 +383,10 @@ test("independent announcements keep their own evidence and share one Young sess
     const related = main.getByRole("region", { name: "相关通知" });
     for (const notice of [first, second]) {
       await page.goto(`/news/${notice.publicationId}`);
-      const lead = main.getByText(notice.summary, { exact: true });
+      const lead = main.getByText(`摘要：${notice.summary}`, { exact: true });
+      await expect(
+        main.getByRole("link", { name: "查看原文", exact: true }),
+      ).toHaveAttribute("href", notice.canonicalUrl);
       await expect(lead).toBeVisible();
       await expect(main.getByText("AI 摘要", { exact: true })).toHaveCount(0);
       await expect(main.getByText("已人工审核", { exact: true })).toHaveCount(
@@ -413,11 +429,14 @@ test("independent announcements keep their own evidence and share one Young sess
     );
     await page.goto(`/news/${first.publicationId}`);
     await expect(main.getByText("已取消", { exact: true })).toBeVisible();
-    await expect(main.getByText(first.summary, { exact: true })).toHaveCount(0);
+    const originalLead = main.getByText(`摘要：${first.summary}`, {
+      exact: true,
+    });
+    await expect(originalLead).toHaveCount(0);
     await expect(marks.filter({ hasText: second.highlight })).toHaveCount(0);
     await publish("观测台", "恢复观测", "观测照常进行。", 0);
     await page.reload();
-    await expect(main.getByText(first.summary, { exact: true })).toBeVisible();
+    await expect(originalLead).toBeVisible();
     await expect(marks).toHaveText([first.highlight]);
     await expect(main.getByText("已取消", { exact: true })).toHaveCount(0);
   } finally {

@@ -93,6 +93,13 @@ const articleInformation = $derived(
         <span>{copy.updatedAt}: {formatShanghaiDate(revision.updatedAtSource)}</span>
       {/if}
     </div>
+    {#if topics.length}
+      <div class="mt-2 flex min-w-0 flex-wrap gap-x-3 text-sm text-primary-text [overflow-wrap:anywhere]">
+        {#each topics as keyword (keyword)}
+          <a class="py-1 hover:underline underline-offset-4" href={publicationListHref(publication.topics.includes(keyword) ? { keyword } : { query: keyword, fold: true })}>#{keyword}</a>
+        {/each}
+      </div>
+    {/if}
     {#if summary && !brief}
       <p class="mt-3 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]" class:line-clamp-2={!publication.wechatMetadata}>{copy.summaryPrefix}{summary}</p>
     {/if}
@@ -100,7 +107,15 @@ const articleInformation = $derived(
 
     <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       {#if brief}
-        <PublicationBrief {brief} fallbackSummary={summary} inlineExcerpts={publication.inlineExcerpts} c={copy.campus} articleId={publication.id} from={returnHref} />
+        <PublicationBrief
+          {brief}
+          summaryPrefix={copy.summaryPrefix}
+          fallbackSummary={summary}
+          inlineExcerpts={publication.inlineExcerpts}
+          c={copy.campus}
+          articleId={publication.id}
+          from={returnHref}
+        />
       {/if}
       <div class="empty:hidden"><AddSourceTodo label={copy.addTodo} title={revision.title} {body} /></div>
       {#if !publication.cover || publication.wechatMetadata || publication.renderedBodyHtml.trim()}
@@ -108,13 +123,6 @@ const articleInformation = $derived(
           <div bind:this={body}><PublicationBody html={publication.renderedBodyHtml} inlineImageUrls={publication.inlineImageUrls} emptyLabel={publication.wechatMetadata && revision.sourcePageUrl ? copy.wechatMetadata : copy.noBody} {copy} /></div>
         {/key}
       {/if}
-    {#if topics.length}
-      <div class="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-sm text-primary-text [overflow-wrap:anywhere]">
-        {#each topics as keyword (keyword)}
-          <a class="py-1 hover:underline underline-offset-4" href={publicationListHref(publication.topics.includes(keyword)?{keyword}:{query:keyword,fold:true})}>#{keyword}</a>
-        {/each}
-      </div>
-    {/if}
     {#if revision.sourcePageUrl}
       <footer class="flex flex-wrap items-center gap-x-5 gap-y-1 border-t pt-3">
         <Button href={revision.sourcePageUrl}
