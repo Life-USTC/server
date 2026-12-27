@@ -493,19 +493,21 @@ export const handle: Handle = async (input) => {
   return await runWithCloudflareRuntimeEnv(
     workers?.env,
     () =>
-      runWithObservability(() =>
-        observeUnmappedHttpActivity(
-          input.event.request,
-          input.event.route.id,
-          input.event.isDataRequest,
-          () =>
-            getCloudflareRequestContext() ||
-            getTrustedRequestId(input.event.request)
-              ? handleWithRuntimeEnv(input)
-              : observeHttpFeature(input.event.request, undefined, () =>
-                  handleWithRuntimeEnv(input),
-                ),
-        ),
+      runWithObservability(
+        () =>
+          observeUnmappedHttpActivity(
+            input.event.request,
+            input.event.route.id,
+            input.event.isDataRequest,
+            () =>
+              getCloudflareRequestContext() ||
+              getTrustedRequestId(input.event.request)
+                ? handleWithRuntimeEnv(input)
+                : observeHttpFeature(input.event.request, undefined, () =>
+                    handleWithRuntimeEnv(input),
+                  ),
+          ),
+        input.event.request,
       ),
     undefined,
   );

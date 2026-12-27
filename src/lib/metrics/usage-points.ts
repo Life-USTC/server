@@ -15,12 +15,12 @@ export function accountReachPoint(
 ) {
   const month = new Date(occurredAt + 8 * 3_600_000).toISOString().slice(0, 7);
   const tag = createHmac("sha256", secret)
-    .update(`life-ustc.reach.v1:${month}:${userId}`)
+    .update(`life-ustc.reach.v2:${month}:${userId}`)
     .digest("hex")
     .slice(0, 32);
   return {
     indexes: [`reach:${tag}`],
-    blobs: ["account_reach_v1", kind],
+    blobs: ["account_reach_v2", kind],
     doubles: [Math.floor(occurredAt / 1000)],
   };
 }

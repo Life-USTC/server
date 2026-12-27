@@ -3,6 +3,7 @@ import { onDestroy } from "svelte";
 import type { BusUserPreferenceSummary } from "@/features/bus/lib/bus-types";
 import { apiClient } from "@/lib/api/client";
 import { sessionChanged, viewerHeaders } from "@/lib/api/expected-viewer";
+import { ACTIVITY_HEADER } from "@/lib/metrics/activity-header";
 
 const preferenceToast = "bus-preferences-saved";
 const preferencePath = "/api/workspace/bus-preferences";
@@ -11,7 +12,7 @@ const timeoutMs = 15_000;
 export async function readBusPreference(viewer: string, signal: AbortSignal) {
   const response = await fetch(preferencePath, {
     cache: "no-store",
-    headers: viewerHeaders(viewer),
+    headers: { ...viewerHeaders(viewer), [ACTIVITY_HEADER]: "background" },
     credentials: "same-origin",
     signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
   });

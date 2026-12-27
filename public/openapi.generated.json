@@ -3,7 +3,7 @@
   "info": {
     "title": "Life@USTC API",
     "version": "1.0.0",
-    "description": "REST API for the course catalog, campus services and personal workspace."
+    "description": "REST API for the course catalog, campus services and personal workspace. Clients may send X-Life-Activity with interactive, background or development to distinguish deliberate use, automatic refreshes and tests in aggregate analytics. This hint does not grant access or change responses."
   },
   "servers": [
     {
