@@ -257,6 +257,7 @@ test("independent announcements keep their own evidence and share one Young sess
       summary: string,
       evidence: string,
       daysAgo: number,
+      highlight = evidence,
     ) {
       const sourceId = randomUUID();
       sources.push(sourceId);
@@ -332,7 +333,7 @@ test("independent announcements keep their own evidence and share one Young sess
       await db.query(
         `INSERT INTO "CampusBrief"("revisionId",version,intent,summary,tags,highlights,"imageIds")
          VALUES ($1,1,'announcement',$2,'{}',ARRAY[$3],'{}')`,
-        [revisionId, summary, evidence],
+        [revisionId, summary, highlight],
       );
       await db.query(
         `INSERT INTO "CampusItem"("revisionId",position,occurrence,kind,change,title,evidence,"youngId","startsAt","endsAt",locations,audiences,tags)
@@ -345,7 +346,7 @@ test("independent announcements keep their own evidence and share one Young sess
         revisionId,
         title: noticeTitle,
         summary,
-        evidence,
+        highlight,
         source,
         publishedAt,
       };
@@ -355,6 +356,7 @@ test("independent announcements keep their own evidence and share one Young sess
       "提供望远镜",
       "观测现场可借用天文望远镜。",
       2,
+      "可借用天文望远镜",
     );
     const second = await publish(
       "学生会",
@@ -383,7 +385,7 @@ test("independent announcements keep their own evidence and share one Young sess
         main.getByRole("link", { name: "查看后续通知" }),
       ).toHaveCount(0);
       await expect(main.getByText("原文摘录", { exact: true })).toHaveCount(0);
-      await expect(marks).toHaveText([notice.evidence]);
+      await expect(marks).toHaveText([notice.highlight]);
       await eventLink.click();
       await expect(page).toHaveURL(detail);
       await expect(related.getByRole("link")).toHaveCount(2);
@@ -412,11 +414,11 @@ test("independent announcements keep their own evidence and share one Young sess
     await page.goto(`/news/${first.publicationId}`);
     await expect(main.getByText("已取消", { exact: true })).toBeVisible();
     await expect(main.getByText(first.summary, { exact: true })).toHaveCount(0);
-    await expect(marks.filter({ hasText: second.evidence })).toHaveCount(0);
+    await expect(marks.filter({ hasText: second.highlight })).toHaveCount(0);
     await publish("观测台", "恢复观测", "观测照常进行。", 0);
     await page.reload();
     await expect(main.getByText(first.summary, { exact: true })).toBeVisible();
-    await expect(marks).toHaveText([first.evidence]);
+    await expect(marks).toHaveText([first.highlight]);
     await expect(main.getByText("已取消", { exact: true })).toHaveCount(0);
   } finally {
     await db.query('DELETE FROM "PublicationSource" WHERE id=ANY($1)', [

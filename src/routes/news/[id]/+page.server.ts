@@ -76,11 +76,14 @@ export const load: PageServerLoad = async (event) => {
     publicationTextHash,
   );
   // A correction belongs to its own source. Never mark its text on an older article.
+  // Prefer the short highlights. A supporting statement can span the whole paragraph.
   const excerpts = brief?.items.every((i) => i.publicationId === publication.id)
-    ? sourceExcerpts(
-        brief.highlights,
-        brief.items.filter((i) => !i.imageId),
-      )
+    ? brief.highlights.length
+      ? brief.highlights
+      : sourceExcerpts(
+          [],
+          brief.items.filter((i) => !i.imageId),
+        )
     : [];
   const highlighted = highlightPublicationBody(
     poster.renderedBodyHtml,

@@ -93,7 +93,7 @@ requirements:
     - Link to the current statement and show the original evidence, known time precision, locations and audiences. A later cancellation or restoration takes precedence over a still-open original date.
     - Lead with the title and relevant dates. For an open application, show the deadline and keep the full window with its evidence. Distinguish audiences before the reader follows one of several items.
     - Put a compact linked activity card above the ordinary summary. Show related articles with sources and dates on the event page.
-    - Highlight matched evidence and excerpts in the original article in yellow. Keep links and formatting intact. Never highlight a different article’s correction or a poster quote in the text.
+    - Highlight short excerpts in the original article in yellow. Use item evidence as a fallback when no highlights were chosen. Keep links and formatting intact. Never highlight a different article’s correction or a poster quote in the text.
     - Offer tags and unmatched source excerpts on demand. Tie each item to its own evidence. Suppress outdated summaries and directions after a correction and retain a direct link to the later notice.
     - Show active and upcoming items by default. Offer changes, history, kind and topic filters. Date-only deadlines stay open through their Shanghai date. Leave unknown times unspecified.
     - The archived publication API keeps its existing shape. The review does not replace missing Markdown, introduce a public draft or modify a Young record.
