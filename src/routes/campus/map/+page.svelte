@@ -140,9 +140,9 @@ onMount(() => {
             <span class="inset-bottom"></span>
           </button>
           <div class="floatbar">
-            <button type="button" aria-label={copy.showAllAed} title={copy.showAllAed} data-do="aed" id="aed-tool">AED</button>
-            <button type="button" aria-controls="map-calendar" aria-label={copy.dateAndTime} data-do="time" id="when"></button>
-            <button type="button" aria-controls="map-menu" aria-label={copy.campusesAndMetro} data-do="choose-map" id="layer-tool"></button>
+            <button type="button" aria-label={copy.showAllAed} title={copy.showAllAed} data-do="aed" disabled={!ready} id="aed-tool">AED</button>
+            <button type="button" aria-controls="map-calendar" aria-label={copy.dateAndTime} data-do="time" disabled={!ready} id="when"></button>
+            <button type="button" aria-controls="map-menu" aria-label={copy.campusesAndMetro} data-do="choose-map" disabled={!ready} id="layer-tool"></button>
           </div>
           <div id="navtools"></div>
           <div hidden id="legendbox"></div>
@@ -158,7 +158,7 @@ onMount(() => {
           <button aria-label={copy.searchOtherPlaces} class="float-panel" data-do="venue-search" hidden id="venue-search" type="button"></button>
         </div>
         <aside aria-label={copy.searchAndDetails} id="panel">
-          <button aria-label={copy.resizePanel} class="handle" data-do="expand" id="handle" type="button"><span></span></button>
+          <button aria-label={copy.resizePanel} class="handle" data-do="expand" disabled={!ready} id="handle" type="button"><span></span></button>
           <div id="content" tabindex="-1"></div>
         </aside>
         <MapSearchDock {copy} {ready} {selectedRoom} />

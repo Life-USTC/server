@@ -28,8 +28,8 @@ let {
   {#if selectedRoom}
     <SaveButton type="room" id={selectedRoom} name={selectedRoom} compact />
   {/if}
-  <button aria-label={copy.collapsePanel} data-do="fold" id="fold-panel" type="button"></button>
-  <button aria-label={copy.filterPlaces} id="place-filter" popovertarget="filter-menu" type="button">
+  <button aria-label={copy.collapsePanel} data-do="fold" disabled={!ready} id="fold-panel" type="button"></button>
+  <button aria-label={copy.filterPlaces} disabled={!ready} id="place-filter" popovertarget="filter-menu" type="button">
     <SlidersHorizontal class="ico" size={17} aria-hidden="true" strokeWidth={1.85} />
   </button>
   <div id="filter-menu" popover="auto"></div>
