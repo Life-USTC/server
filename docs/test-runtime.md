@@ -26,11 +26,9 @@ a separate Wrangler inspector port to each preview, so both can start at once.
 Two runs in one worktree can still overwrite each other’s build, local bindings
 and Playwright traces.
 
-[CI](../.github/workflows/ci.yml) groups native Playwright shards and builds the
-shared preview in one job, in parallel with static checks. It counts the cases in each project and
-file. Each shard uses that test-list entry so Playwright only loads the file
-it needs. For example, list the second desktop case in the directory workflow
-using the same arguments as the job log.
+[CI](../.github/workflows/ci.yml) builds one preview in parallel with static
+checks. Each shard runs one case and loads its project and file through a
+native test list. The job log gives the arguments for reproducing that selection.
 
 ```sh
 mkdir -p .agent-work
@@ -38,31 +36,16 @@ printf '%s\n' '[chromium] › directory.browser.spec.ts' > .agent-work/test-list
 bun run test --list --fully-parallel --test-list=.agent-work/test-list.txt --shard=2/7
 ```
 
-CI distributes shards across up to eight concurrent jobs. Each job runs at
-most 40 cases, so 320 executions fit in one wave. At 321 cases, CI schedules
-two waves of eight jobs.
+Up to eight jobs run concurrently, with at most 40 cases in each job. Each job
+uses the shared preview, installs Chromium once and prepares one PostgreSQL
+template with migrations, restricted roles and seeded data. The first group
+checks Prisma schema drift and TypedSQL against the migrated database before
+bootstrapping it.
 
-Every job installs Chromium once and shares its dependencies, PostgreSQL
-service and preview across its shards. After restoring the preview, the job
-regenerates SvelteKit's TypeScript configuration for its checkout. The matrix waits for
-a successful preview upload. A missing archive fails the affected job
-without triggering a second build. Playwright and Wrangler
-start fresh for every case. They reuse compiled Node modules from the runner’s
-temporary directory for that job only.
-
-Each job runs Prisma migrations once on an empty PostgreSQL database. The
-first group compares that database with `prisma/schema.prisma` before cloning.
-`prisma migrate diff` reports a mismatch without applying SQL. PostgreSQL
-functions, triggers and policies still need workflow coverage.
-
-Each shard clones the untouched schema with `createdb --template`, applies
-the restricted role grants to its own database and seeds fresh records. Its one
-case runs with a new Worker and separate local binding storage. The shard drops
-its own database on exit, including on failure, to keep database files within the
-tmpfs budget. Failed shards leave their reports and traces in numbered directories
-in the job artifact. Later shards still run, and any failed shard fails the job.
-The CI gate checks the static job, discovery and the full matrix on a
-GitHub-hosted runner.
+Each shard clones that fixture, copies its database-level grants and starts a
+fresh Worker with private binding storage. The template is closed to connections
+before cloning. Each shard drops its database on exit. Failed shards retain
+their reports and traces and fail the job after the remaining cases run.
 
 ## Local setup
 
@@ -144,10 +127,9 @@ application `DATABASE_URL` to measure a test snapshot. Compare the same
 data before and after changes. The read-only check reports execution time
 and rejects missing limits, oversized pages and temporary writes.
 
-CI measures the same workload regardless of which Playwright case runs
-first. It clones the seeded shard before that case, adds 64 publications
-to the copy, then drops it. To reproduce with the local URLs above, run
-the following in Bash after seeding and before starting the preview.
+CI clones the seeded template into a separate database for the plan check,
+adds 64 publications, then drops the clone. To reproduce with the local URLs
+above, run this in Bash after seeding and before starting the preview.
 
 ```bash
 (
