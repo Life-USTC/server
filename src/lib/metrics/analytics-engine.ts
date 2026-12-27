@@ -20,6 +20,7 @@ import type {
   PageSsrClass,
 } from "@/lib/metrics/page-request-attribution";
 import type { RouteId } from "$app/types";
+import type { AccountActivity } from "./account-activity";
 import { FEATURE_OPERATION_LABELS } from "./feature-operation-labels";
 import { scheduledTaskName } from "./scheduled-tasks";
 import {
@@ -968,19 +969,41 @@ function writeAnalyticsDataPoint(
 // lifecycle totals or favorite changes with it, even within the same request.
 export function getAccountReachWriter() {
   const dataset = getCloudflareAnalyticsEngineDataset();
-  const secret = getCloudflareRuntimeContext()?.env?.ACCOUNT_ACTIVITY_KEY;
+  const env = getCloudflareRuntimeContext()?.env;
+  const secret = env?.ACCOUNT_ACTIVITY_KEY;
   if (!dataset || typeof secret !== "string" || secret.trim().length < 64)
     return;
 
+  const development =
+    env?.NODE_ENV === "development" || env?.NODE_ENV === "test";
+  const testAccounts = env?.ACCOUNT_ACTIVITY_TEST_USER_IDS;
   // Capture the binding while the request is current. Streaming responses
   // may release their request scope before the cleanup callback runs.
   return (
     kind: "active" | "registered",
     userId: string,
     occurredAt: number,
+    activity: AccountActivity,
   ) => {
     if (!userId) return;
     try {
+      const excluded =
+        development ||
+        (typeof testAccounts === "string" &&
+          testAccounts.split(",").some((id) => id.trim() === userId))
+          ? "development"
+          : activity;
+      if (excluded !== "interactive") {
+        writeAnalyticsDataPoint(
+          {
+            indexes: [`account-excluded:${excluded}`],
+            blobs: ["account_activity_excluded_v1", excluded, kind],
+            doubles: [1],
+          },
+          dataset,
+        );
+        return;
+      }
       writeAnalyticsDataPoint(
         accountReachPoint(secret.trim(), kind, userId, occurredAt),
         dataset,
@@ -991,13 +1014,25 @@ export function getAccountReachWriter() {
   };
 }
 
-export function writeAccountCreatedAnalytics(userId: string) {
+export function writeAccountReachCoverage() {
+  if (!getAccountReachWriter()) return;
+  writeAnalyticsDataPoint({
+    indexes: ["account-coverage"],
+    blobs: ["account_reach_coverage_v2"],
+    doubles: [1],
+  });
+}
+
+export function writeAccountCreatedAnalytics(
+  userId: string,
+  activity: AccountActivity,
+) {
   writeAnalyticsDataPoint({
     indexes: ["account-lifecycle"],
     blobs: ["account_lifecycle_v1", "created"],
     doubles: [1],
   });
-  getAccountReachWriter()?.("registered", userId, Date.now());
+  getAccountReachWriter()?.("registered", userId, Date.now(), activity);
 }
 
 export function writeAccountDeletedAnalytics() {

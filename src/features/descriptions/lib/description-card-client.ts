@@ -5,6 +5,7 @@ import {
   rejected,
   runConfirmation,
 } from "@/lib/browser/confirmation";
+import { ACTIVITY_HEADER } from "@/lib/metrics/activity-header";
 import type {
   DescriptionPayload,
   DescriptionTargetType,
@@ -22,6 +23,7 @@ export async function fetchDescriptionPayload(
   signal: AbortSignal,
 ) {
   const { data } = await apiClient.GET<DescriptionPayload>(path, {
+    headers: { [ACTIVITY_HEADER]: "background" },
     params: { query: { ...target, includeHistory: false } },
     signal: AbortSignal.any([
       signal,
