@@ -1,4 +1,3 @@
-import { roomCodeFromLocation } from "@/features/rooms/lib/room-code";
 import { logAppEvent } from "@/lib/log/app-logger";
 import {
   fetchLifeUstcStaticJson,
@@ -8,101 +7,54 @@ import {
   loadBuildingImgRules,
   lookupBuildingImagePath,
 } from "@/shared/lib/location/static-building-images";
-import type { BuildingImgRule } from "@/shared/lib/location/static-location-types";
 import {
   type RoomMap,
   type RoomMapManifest,
   roomMapManifestSchema,
 } from "./room-map-schema";
 
-export interface RoomMapAssets {
-  manifest: RoomMapManifest;
-  rules: BuildingImgRule[];
-}
-let cached: { manifest: RoomMapManifest; expires: number } | undefined;
+type ManifestRoom = RoomMapManifest["rooms"][number];
+let cached: { rooms: Map<string, ManifestRoom>; expires: number } | undefined;
 
-function freshRoomMapManifest(): RoomMapManifest | undefined {
-  return cached && cached.expires > Date.now() ? cached.manifest : undefined;
+function freshRooms() {
+  return cached && cached.expires > Date.now() ? cached.rooms : undefined;
 }
 
-async function loadRoomMapManifest(): Promise<RoomMapManifest> {
-  const manifest = freshRoomMapManifest();
-  if (manifest) return manifest;
+async function loadRooms() {
+  const rooms = freshRooms();
+  if (rooms) return rooms;
   const raw = await fetchLifeUstcStaticJson<unknown>("room_maps.json", null);
   const parsed = roomMapManifestSchema.safeParse(raw);
+  const index = new Map<string, ManifestRoom>();
   if (!parsed.success) {
     if (raw !== null)
       logAppEvent("warn", "Invalid room map manifest", {
         source: "life-ustc-static",
         pathname: "room_maps.json",
       });
-    return { rooms: [] };
+    return index;
   }
-  cached = { manifest: parsed.data, expires: Date.now() + 300_000 };
-  return parsed.data;
-}
-
-export async function loadRoomMapAssets(): Promise<RoomMapAssets> {
-  const [manifest, rules] = await Promise.all([
-    loadRoomMapManifest(),
-    loadBuildingImgRules(),
-  ]);
-  return { manifest, rules };
-}
-
-export function lookupRoomMap(
-  location: string | null | undefined,
-  assets: RoomMapAssets,
-): RoomMap | null {
-  const code = roomCodeFromLocation(location);
-  return code ? lookupCanonicalRoomMap(code, assets) : null;
-}
-
-type ManifestRoom = RoomMapManifest["rooms"][number];
-const roomsByManifest = new WeakMap<
-  RoomMapManifest,
-  Map<string, ManifestRoom>
->();
-
-function roomsByCode(manifest: RoomMapManifest) {
-  let index = roomsByManifest.get(manifest);
-  if (!index) {
-    index = new Map();
-    for (const room of manifest.rooms) {
-      if (!index.has(room.code)) index.set(room.code, room);
-    }
-    roomsByManifest.set(manifest, index);
+  for (const room of parsed.data.rooms) {
+    if (!index.has(room.code)) index.set(room.code, room);
   }
+  cached = { rooms: index, expires: Date.now() + 300_000 };
   return index;
 }
 
-async function loadRoomMapLookupAssets(code: string): Promise<RoomMapAssets> {
-  const manifest = freshRoomMapManifest();
-  // The marked image is already known. Keep both reads parallel when it isn't.
-  if (manifest && roomsByCode(manifest).has(code))
-    return { manifest, rules: [] };
-  return loadRoomMapAssets();
-}
-
-function lookupCanonicalRoomMap(code: string, assets: RoomMapAssets): RoomMap {
-  const room = roomsByCode(assets.manifest).get(code);
-  if (room)
-    return {
-      code,
-      building: room.building,
-      floor: room.floor,
-      status: "highlighted",
-      imageUrl: getLifeUstcStaticUrl(room.imagePath),
-      sourceImageUrl: getLifeUstcStaticUrl(room.sourceImagePath),
-    };
-  const imageUrl = lookupBuildingImagePath(assets.rules, code);
+function highlightedRoom({
+  code,
+  building,
+  floor,
+  imagePath,
+  sourceImagePath,
+}: ManifestRoom): RoomMap {
   return {
     code,
-    building: null,
-    floor: null,
-    status: imageUrl ? "overview" : "unavailable",
-    imageUrl,
-    sourceImageUrl: imageUrl,
+    building,
+    floor,
+    status: "highlighted",
+    imageUrl: getLifeUstcStaticUrl(imagePath),
+    sourceImageUrl: getLifeUstcStaticUrl(sourceImagePath),
   };
 }
 
@@ -111,5 +63,23 @@ function lookupCanonicalRoomMap(code: string, assets: RoomMapAssets): RoomMap {
 export async function getRoomMapForValidatedCode(
   code: string,
 ): Promise<RoomMap> {
-  return lookupCanonicalRoomMap(code, await loadRoomMapLookupAssets(code));
+  // A cached marked image takes precedence. Otherwise keep both reads parallel.
+  const cachedRoom = freshRooms()?.get(code);
+  if (cachedRoom) return highlightedRoom(cachedRoom);
+  const [rooms, rules] = await Promise.all([
+    loadRooms(),
+    loadBuildingImgRules(),
+  ]);
+  const room = rooms.get(code);
+  if (room) return highlightedRoom(room);
+
+  const imageUrl = lookupBuildingImagePath(rules, code);
+  return {
+    code,
+    building: null,
+    floor: null,
+    status: imageUrl ? "overview" : "unavailable",
+    imageUrl,
+    sourceImageUrl: imageUrl,
+  };
 }

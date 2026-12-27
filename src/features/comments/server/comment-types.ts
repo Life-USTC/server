@@ -49,20 +49,3 @@ export type CommentNode = {
   canDelete: boolean;
   canModerate: boolean;
 };
-
-export type CommentTarget = {
-  type:
-    | "section"
-    | "course"
-    | "teacher"
-    | "section-teacher"
-    | "homework"
-    | "young-event";
-  targetId?: number | null;
-  sectionId?: number | null;
-  teacherId?: number | null;
-  sectionTeacherId?: number | null;
-  homeworkId?: string | null;
-  youngEventId?: number | null;
-  youngId?: string | null;
-};

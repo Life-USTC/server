@@ -59,6 +59,14 @@ test("preview shared section codes in the selected term, then add and remove the
       sections: [{ jwId: ids[2], code }],
     });
 
+    const typo = await request.post(path, {
+      data: { codes: ["PE_126w.02"], semesterId },
+    });
+    await expect(typo).toBeOK();
+    expect((await typo.json()).suggestions).toEqual({
+      "PE_126w.02": [code, "PEX126w.01"],
+    });
+
     const mixed = await request.post(path, {
       data: { codes: [...codes, "not-found.01"], semesterId },
     });

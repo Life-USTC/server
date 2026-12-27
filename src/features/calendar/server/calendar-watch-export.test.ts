@@ -3,7 +3,7 @@ import { test } from "node:test";
 import {
   type CalendarWatch,
   calendarPeriod,
-  watchesOnDay,
+  campusWatchesByDay,
 } from "@/features/workspace/lib/campus-calendar";
 import { appendCalendarWatches } from "./calendar-watch-export";
 
@@ -25,15 +25,20 @@ const copy = {
   kind: { deadline: "截止", service_change: "变动", activity: "活动" },
 };
 test("an overnight Shanghai service change spans only the affected dates, with a stable private feed", () => {
+  const days = campusWatchesByDay(
+    [item],
+    ["2026-12-31", "2027-01-01", "2027-01-02"],
+    copy,
+  );
   assert.deepEqual(
-    watchesOnDay([item], "2026-12-31", copy).map((r) => r.meta),
+    days.get("2026-12-31")?.map((row) => row.meta),
     ["23:00"],
   );
   assert.deepEqual(
-    watchesOnDay([item], "2027-01-01", copy).map((r) => r.meta),
+    days.get("2027-01-01")?.map((row) => row.meta),
     ["01:00"],
   );
-  assert.deepEqual(watchesOnDay([item], "2027-01-02", copy), []);
+  assert.deepEqual(days.get("2027-01-02"), []);
   const text = appendCalendarWatches(base, [item]);
   assert.equal(text, appendCalendarWatches(base, [item]));
   assert.equal(appendCalendarWatches(base, []), base);
@@ -51,11 +56,15 @@ test("a deadline marks only the inclusive last campus date and never supplies a 
     endDay: true,
   };
   assert.equal(calendarPeriod({ ...row, endsAt: null }), null);
-  assert.deepEqual(watchesOnDay([row], "2026-12-31", copy), []);
-  assert.equal(watchesOnDay([row], "2027-01-01", copy)[0].meta, copy.allDay);
+  const days = campusWatchesByDay([row], ["2026-12-31", "2027-01-01"], copy);
+  assert.deepEqual(days.get("2026-12-31"), []);
+  assert.equal(days.get("2027-01-01")?.[0].meta, copy.allDay);
   const text = appendCalendarWatches(base, [row]);
   assert.ok(text.includes("DTSTART;VALUE=DATE:20270101"));
   assert.ok(!text.includes("DTSTART;TZID="));
   const midnight = { ...item, endsAt: new Date("2026-12-31T16:00:00Z") };
-  assert.deepEqual(watchesOnDay([midnight], "2027-01-01", copy), []);
+  assert.deepEqual(
+    campusWatchesByDay([midnight], ["2027-01-01"], copy).get("2027-01-01"),
+    [],
+  );
 });

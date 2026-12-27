@@ -4,7 +4,7 @@ import {
   LOCALE_COOKIE,
   negotiateLocale,
 } from "@/i18n/config";
-import { jsonResponse } from "@/lib/api/helpers";
+import { jsonResponse } from "@/lib/api/responses";
 import {
   PRIVATE_LOCALE_CATALOG_HEADERS,
   PUBLIC_CATALOG_HEADERS,
@@ -32,28 +32,15 @@ export function getRequestLocale(request: Request) {
   );
 }
 
-export function resolvePublicCatalogLocale(request: Request) {
-  const explicitLocale = new URL(request.url).searchParams.get("locale");
-
-  if (explicitLocale !== null) {
-    if (!isAppLocale(explicitLocale)) {
-      return jsonResponse(
-        { error: "Invalid locale" },
-        {
-          status: 400,
-          headers: PRIVATE_LOCALE_CATALOG_HEADERS,
-        },
-      );
-    }
-
-    return {
-      cacheHeaders: PUBLIC_CATALOG_HEADERS,
-      locale: explicitLocale,
-    } as const;
+export function resolvePublicCatalogLocale(input: Request | URLSearchParams) {
+  const params =
+    input instanceof URLSearchParams ? input : new URL(input.url).searchParams;
+  const locale = params.get("locale") ?? DEFAULT_LOCALE;
+  if (!isAppLocale(locale)) {
+    return jsonResponse(
+      { error: "Invalid locale" },
+      { status: 400, headers: PRIVATE_LOCALE_CATALOG_HEADERS },
+    );
   }
-
-  return {
-    cacheHeaders: PUBLIC_CATALOG_HEADERS,
-    locale: DEFAULT_LOCALE,
-  } as const;
+  return { cacheHeaders: PUBLIC_CATALOG_HEADERS, locale };
 }

@@ -3,16 +3,6 @@ import type messages from "../../../../messages/en-us.json";
 
 export type CourseListLabels = typeof messages.courses;
 
-export type CourseListFilters = {
-  name?: string | null;
-  code?: string | null;
-
-  categoryId?: string | null;
-  classTypeId?: string | null;
-  educationLevelId?: string | null;
-  search?: string | null;
-};
-
 export type CourseListOptionSource = CatalogNamed & {
   id: string | number;
 };

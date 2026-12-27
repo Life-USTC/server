@@ -7,17 +7,11 @@ import {
 } from "@/lib/graphql/auth";
 import {
   GRAPHQL_LIMITS,
+  GRAPHQL_OPERATIONS_MANIFEST_VERSION,
   isWithinGraphqlBodyByteLimit,
 } from "@/lib/graphql/constants";
-import { runGraphqlDocument } from "@/lib/graphql/document-runner";
-import {
-  RegisteredGraphqlOperationError,
-  runRegisteredGraphqlOperation,
-} from "@/lib/graphql/operation-runner";
-import {
-  graphqlPersistedOperationRegistry,
-  publicGraphqlOperationsManifest,
-} from "@/lib/graphql/operations";
+import { persistedGraphqlOperationDefinitions } from "@/lib/graphql/operation-definitions/index";
+import { RegisteredGraphqlOperationError } from "@/lib/graphql/operation-error";
 import {
   buildBearerChallenge,
   INSUFFICIENT_SCOPE_ERROR,
@@ -28,7 +22,7 @@ import { getUserId, jsonToolResult } from "@/lib/mcp/tools/_shared/helpers";
 import { getOAuthMcpResourceUrl } from "@/lib/oauth/resource-urls";
 import { expandScopeClaim } from "@/lib/oauth/scope-registry";
 
-const operationIds = graphqlPersistedOperationRegistry.map(
+const operationIds = persistedGraphqlOperationDefinitions.map(
   (operation) => operation.id,
 );
 if (operationIds.length === 0) {
@@ -109,7 +103,7 @@ export function registerGraphqlOperationTool(server: McpServer) {
       _meta: {
         securitySchemes: graphqlRunnerSecuritySchemes,
         "life-ustc/graphqlOperationsManifest":
-          publicGraphqlOperationsManifest.schemaVersion,
+          GRAPHQL_OPERATIONS_MANIFEST_VERSION,
       },
     },
     async (
@@ -162,26 +156,27 @@ export function registerGraphqlOperationTool(server: McpServer) {
           requestId: getCloudflareRequestContext()?.requestId,
           url: extra.http?.req?.url,
         };
+        const input = {
+          variables,
+          confirmed,
+          locale,
+          principal,
+          signal: extra.mcpReq.signal,
+          requestInfo,
+        };
         const result = operationId
-          ? await runRegisteredGraphqlOperation({
-              operationId,
-              variables,
-              confirmed,
-              locale,
-              principal,
-              signal: extra.mcpReq.signal,
-              requestInfo,
-            })
-          : await runGraphqlDocument({
-              document: document as string,
-              operationName,
-              variables,
-              confirmed,
-              locale,
-              principal,
-              signal: extra.mcpReq.signal,
-              requestInfo,
-            });
+          ? await import("@/lib/graphql/operation-runner").then(
+              ({ runRegisteredGraphqlOperation }) =>
+                runRegisteredGraphqlOperation({ ...input, operationId }),
+            )
+          : await import("@/lib/graphql/document-runner").then(
+              ({ runGraphqlDocument }) =>
+                runGraphqlDocument({
+                  ...input,
+                  document: document as string,
+                  operationName,
+                }),
+            );
         const toolResult = jsonToolResult(result, { mode: "full" });
         await finishGraphqlPrincipalUsage(
           principal,

@@ -1,3 +1,4 @@
+import { listSemesterOptions } from "@/features/catalog/server/academic-metadata-read-model";
 import type { WorkspaceNavTabId } from "@/features/workspace/lib/workspace-nav";
 import type { WorkspaceUserContext } from "@/features/workspace/server/workspace-user-context";
 import type { AppLocale } from "@/i18n/config";
@@ -81,8 +82,8 @@ export async function loadSignedWorkspaceTabData(input: {
   tab: WorkspaceNavTabId;
 }) {
   const userId = input.context.user.id;
-  const [workspaceApi, workspaceTabs] = await Promise.all([
-    import("@/features/workspace/server/workspace-overview-data"),
+  const [workspaceNav, workspaceTabs] = await Promise.all([
+    import("./workspace-nav-stats"),
     import("@/features/workspace/server/workspace-tab-data"),
   ]);
   const stageContext = {
@@ -97,7 +98,7 @@ export async function loadSignedWorkspaceTabData(input: {
   // pool's bounded connections instead of queueing on one connection.
   const shouldLoadTodos = input.tab === "todos" || input.tab === "overview";
   const semestersPromise = timeWorkspaceStage("semesters", stageContext, () =>
-    workspaceApi.listSemesterOptions(),
+    listSemesterOptions(),
   );
   const todosPromise = shouldLoadTodos
     ? timeWorkspaceStage("todos", stageContext, () =>
@@ -106,12 +107,10 @@ export async function loadSignedWorkspaceTabData(input: {
           input.tab === "overview" ? "pending" : "all",
         ),
       )
-    : inactiveStage(null);
-  const pendingTodosCountPromise = shouldLoadTodos
-    ? todosPromise.then(
-        (items) => items?.filter((todo) => !todo.completed).length ?? 0,
-      )
-    : undefined;
+    : null;
+  const pendingTodosCountPromise = todosPromise?.then(
+    (items) => items.filter((todo) => !todo.completed).length,
+  );
   const navStatsCounter = createWorkspaceStageCounter({
     dbContext: "rls",
     dbLabel: "app",
@@ -120,7 +119,7 @@ export async function loadSignedWorkspaceTabData(input: {
     "nav_stats",
     stageContext,
     async () =>
-      workspaceApi.getWorkspaceNavStats(
+      workspaceNav.getWorkspaceNavStats(
         input.context.user,
         input.context.memberships,
         input.referenceNow,
@@ -132,35 +131,18 @@ export async function loadSignedWorkspaceTabData(input: {
   const overviewPromise =
     input.tab === "overview" || input.tab === "calendar"
       ? timeWorkspaceStage("overview", stageContext, async () => {
-          const [semesters, overviewTodos] = await Promise.all([
+          const [{ getWorkspaceOverviewData }, semesters] = await Promise.all([
+            import("./workspace-overview-data"),
             semestersPromise,
-            todosPromise,
           ]);
-          return workspaceApi.getWorkspaceOverviewData(userId, {
-            calendarMode: input.tab === "calendar" ? "semester" : "preview",
+          return getWorkspaceOverviewData(userId, {
             calendarSemesterId: input.calendarSemesterId,
-            calendarTodos:
-              overviewTodos?.flatMap((todo) =>
-                !todo.completed && todo.dueAt
-                  ? [
-                      {
-                        completed: false,
-                        content: todo.content,
-                        dueAt: todo.dueAt,
-                        id: todo.id,
-                        priority: todo.priority,
-                        title: todo.title,
-                      },
-                    ]
-                  : [],
-              ) ?? undefined,
+            overviewTodos: todosPromise,
             locale: input.locale,
             overviewWeek: input.overviewWeek,
             referenceNow: input.referenceNow,
             ...memberships,
             semesters,
-            skipLinks: input.tab === "calendar",
-            user: input.context.user,
           });
         })
       : inactiveStage(null);

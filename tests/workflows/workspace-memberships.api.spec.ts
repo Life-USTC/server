@@ -91,6 +91,13 @@ test("signed workspace reads membership once for the page, homework and navigati
         .toEqual([{ actor: userId, statements: 1, transactions: 1 }]);
     }
 
+    await db.query("TRUNCATE owner_reads");
+    const activities = await request.get(
+      "/api/workspace/calendar/events?activitiesOnly=true&dateFrom=2026-04-27&dateTo=2026-05-06",
+    );
+    await expect(activities).toBeOK();
+    expect((await db.query("SELECT source FROM owner_reads")).rows).toEqual([]);
+
     // Repeated sections in grouped directories keep their place. A star and
     // a membership may refer to different items, even for one viewer.
     const bookmark = "/api/workspace/saved-items/teacher/1";

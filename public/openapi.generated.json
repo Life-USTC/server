@@ -8631,6 +8631,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "activitiesOnly",
+            "description": "Return only subscribed Young activities. Omit or set to false for all personal events.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "schema": {
               "type": "integer",
