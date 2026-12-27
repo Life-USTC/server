@@ -28,6 +28,7 @@ requirements:
     - Preserve activity, deadline and service impact as distinct items with Shanghai date precision. A recap alone creates no upcoming event.
     - Present the selected article, its proposed content and supporting evidence together. Let reviewers switch queues or open processing settings and run statistics on demand.
     - Permit a reviewer to correct the projection, exclude an item or revoke approval. Reject stale decisions.
+    - Respect an explicit decision to unlink a session even when an earlier announcement carries the same session.
 - id: agent.queue
   category: behavior
   rule: The existing Worker may run independently leased jobs only after explicit activation. A historical scan never initiates reminders for old posts.

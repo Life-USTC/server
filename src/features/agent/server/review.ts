@@ -336,7 +336,8 @@ async function approve(
       throw new ReviewConflict();
     }
 
-    if (form.has(`unlink-${position}`)) it.youngId = null;
+    const unlink = form.has(`unlink-${position}`);
+    if (unlink) it.youngId = null;
     if (it.change !== "announcement" && !it.related) throw new ReviewConflict();
     if (it.related) {
       const [earlier] = await tx.$queryRaw<
@@ -348,7 +349,7 @@ async function approve(
         (earlier.youngId && it.youngId && earlier.youngId !== it.youngId)
       )
         throw new ReviewConflict();
-      it.youngId ??= earlier.youngId;
+      if (!unlink) it.youngId ??= earlier.youngId;
     }
     if (
       it.youngId &&
