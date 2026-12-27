@@ -127,6 +127,15 @@ test("English map search opens the teaching building and keeps its location in C
     atlas.getByRole("application", { name: /^校园地图/ }),
   ).toHaveAttribute("data-focus", "w265575551");
   await expect(atlas.locator("#content")).toContainText("第一教学楼");
+
+  // The same English query also finds Swan Lake East. Enter picks the exact
+  // station even when both results are displayed in Chinese.
+  const chineseSearch = atlas.getByRole("searchbox");
+  await chineseSearch.fill("Swan Lake");
+  await chineseSearch.press("Enter");
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get("station") === "天鹅湖",
+  );
 });
 
 test("panning an open floor keeps its room label under the pointer and preserves the selection", async ({

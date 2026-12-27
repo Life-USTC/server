@@ -45,6 +45,13 @@ const prefixes = areaOrder
   .sort((a, b) => b[1].length - a[1].length);
 const directionWords = new Set(["EAST", "WEST", "NORTH", "SOUTH", "CENTRAL"]);
 
+function withoutCampus(name, campus) {
+  const prefix = prefixes.find(
+    ([key, label]) => key === campus && name.startsWith(label),
+  );
+  return prefix ? name.slice(prefix[1].length) : name;
+}
+
 // Translate only the address prefix, then use the canonical room index. A
 // shared name (for instance Teaching 3) must still match all of its wings.
 function roomAliases() {
@@ -56,9 +63,14 @@ function roomAliases() {
         .map(englishName)
         .filter((name, i) => name !== building.names[i]),
     ];
-    for (const alias of labels.map(clean)) {
-      if (!groups.has(alias)) groups.set(alias, new Set());
-      groups.get(alias).add(building);
+    // Some names already include the campus consumed by the query parser,
+    // for example East Campus New Mathematics Building.
+    for (const name of labels.map(clean)) {
+      for (const alias of [name, withoutCampus(name, building.campus)]) {
+        if (!alias) continue;
+        if (!groups.has(alias)) groups.set(alias, new Set());
+        groups.get(alias).add(building);
+      }
     }
   }
   const aliases = new Map();
@@ -123,13 +135,7 @@ export function matchPlaces(all, term, site, hasRooms, showCandidates) {
       if (clean(f.name) === term || clean(english) === term)
         exactNames.add(f.id);
       const localNames = scoped
-        ? names.map((name) => {
-            const prefix = prefixes.find(
-              ([campus, label]) =>
-                campus === f.campus && name.startsWith(label),
-            );
-            return prefix ? name.slice(prefix[1].length) : name;
-          })
+        ? names.map((name) => withoutCampus(name, f.campus))
         : names;
       if (names.includes(term) || localNames.includes(stem))
         exactAliases.add(f.id);

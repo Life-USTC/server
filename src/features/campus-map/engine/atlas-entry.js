@@ -58,7 +58,7 @@ import {
 } from "./rules.js";
 import schedule from "./services.js";
 import { shuttlePanel } from "./shuttlePanel.js";
-import { stationName } from "./stations.js";
+import { englishStationName } from "./stations.js";
 import { stories } from "./stories.js";
 import { fetchTimetable } from "./transit-loader.js";
 import {
@@ -3695,7 +3695,7 @@ export function mountMap(db, history, signal, onRoomChange) {
       return;
     }
     const exactRail = $$(".transport-hits [data-do=station]").find((b) =>
-      [b.dataset.v, stationName(b.dataset.v)].some(
+      [b.dataset.v, englishStationName(b.dataset.v)].some(
         (name) => clean(name) === clean(st.query),
       ),
     );

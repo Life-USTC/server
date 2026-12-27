@@ -47,6 +47,15 @@ test("English map room qualifiers use the canonical classroom inventory", () => 
     null,
   );
   assert.equal(mapRoomChoice("一教1101").code, "1101");
+  assert.equal(
+    mapRoomChoice("East Campus New Mathematics Building Room MS308").code,
+    "MS308",
+  );
+  assert.equal(mapRoomChoice("New Mathematics Building MS308").code, "MS308");
+  assert.equal(
+    mapRoomChoice("West Campus New Mathematics Building MS308").code,
+    null,
+  );
   assert.equal(mapRoomChoice("Teaching Building 3 3C101").code, "3C101");
   assert.equal(mapRoomChoice("Third Teaching Building C 3A103").code, null);
   assert.equal(
