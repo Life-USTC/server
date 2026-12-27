@@ -1,6 +1,11 @@
 type Floor = {
   outline: number[][];
   rooms: Record<string, { ring: number[][]; center: number[] }>;
+  facilities?: {
+    kind: "entry" | "stairs" | "lift";
+    p: [east: number, north: number];
+    angle?: number;
+  }[];
 };
 
 const plans = new Map<string, Promise<Record<string, Floor>>>();

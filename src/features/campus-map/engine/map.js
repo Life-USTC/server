@@ -16,8 +16,10 @@ import network from "../data/network.json";
 import services from "../data/services.json";
 import { cityMap, routeExtent } from "./city.js";
 import { setContent } from "./content.js";
+import { districtName } from "./district-names.js";
 import { feederHubs } from "./feeders.js";
-import { deck } from "./indoor.js";
+import { deck, floorHeight } from "./indoor.js";
+import { english, t } from "./language.js";
 import {
   $,
   $$,
@@ -37,6 +39,43 @@ import policy from "./venue-data.js";
 
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
 const pt = (e, r) => [e.clientX - r.left, e.clientY - r.top];
+
+// Tint at native resolution once. A filter on the moving canvas would process
+// the scaled campus at every cache refill, including pixels outside the view.
+function nightTile(image) {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const c = canvas.getContext("2d");
+  c.drawImage(image, 0, 0);
+  c.globalCompositeOperation = "source-atop";
+  c.fillStyle = "rgba(12, 26, 32, 0.74)";
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+const nightStyle = {
+  grass: "294636",
+  paved: "35474c",
+  pitch: "335845",
+  court: "38584e",
+  track: "78554a",
+  water: "19374b",
+  road: "4b6166",
+  walk: "42565a",
+  line: "739487",
+  building: "46575f",
+  home: "45545d",
+  class: "336f71",
+  sport: "405e77",
+  library: "3f687d",
+  culture: "5e536d",
+  food: "795b3c",
+  clinic: "754d55",
+  service: "564f48",
+  other: "424e59",
+  landmark: "4b5b63",
+};
 const geometryRank = [
   "grass",
   "paved",
@@ -218,6 +257,26 @@ export class Viewer {
     this.frame.insertBefore(this.motion, this.paper);
     this.captions = $("#campus-labels");
     this.context = new ContextMap($("#surround"), db.district);
+    this.context.displayName = districtName;
+    const root = document.documentElement;
+    this.context.dark = root.dataset.theme === "dark";
+    this.themeObserver = new MutationObserver(() => {
+      const dark = root.dataset.theme === "dark";
+      if (this.context.dark === dark) return;
+      this.context.dark = dark;
+      this.gpu?.setDark(dark);
+      for (const site of this.world.sites) {
+        if (!site.tile) continue;
+        site.tile = null;
+        site.tileRequested = false;
+      }
+      this.raster = this.detail = null;
+      this.request();
+    });
+    this.themeObserver.observe(root, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
     this.ctx = this.paper.getContext("2d", { alpha: true });
     this.v = { w: 0, h: 0, cx: 0, cy: 0, zoom: 1, theta: 0, tilt: 0.58 };
     this.reset = true;
@@ -240,16 +299,16 @@ export class Viewer {
     setContent(
       $("#navtools"),
       '<div class="tool-stack">' +
-        iBtn("map", "plus", "Plus", "放大") +
-        iBtn("map", "minus", "Minus", "缩小") +
-        iBtn("map", "fit", "Scan", "回到当前范围") +
+        iBtn("map", "plus", "Plus", t("放大", "Zoom in")) +
+        iBtn("map", "minus", "Minus", t("缩小", "Zoom out")) +
+        iBtn("map", "fit", "Scan", t("回到当前范围", "Fit to current area")) +
         "</div>" +
         btn(
           "range",
           "all",
-          "全校",
+          t("全校", "All"),
           "tool overview-tool",
-          "全校概览",
+          t("全校概览", "All campuses"),
           'id="overview-tool" hidden',
         ),
     );
@@ -334,7 +393,9 @@ export class Viewer {
       wasCut = this.deck;
     const floorChanged =
       previous !== selected || priorLevel !== this.floor || roomChanged;
-    if (!cutting || !wasCut || floorChanged) {
+    if (cutting && wasCut && previous === selected) {
+      if (floorChanged) this.deck.select(this.floor, this.room);
+    } else if (cutting || wasCut) {
       this.deck?.group.remove();
       this.deck = null;
       if (cutting) {
@@ -373,50 +434,16 @@ export class Viewer {
       } else this.setRange();
     }
     if (cutting) {
-      const v = this.v,
-        pad = this.sidebarWidth(),
-        [l, b, r, t] = bounds(this.f.poly.flat(2));
-      const zoom = Math.min(
-        this.maxZoom,
-        (v.w - pad - 78) / (r - l),
-        (v.h - 155) / (t - b),
-      );
-      const room = this.f.indoor[this.floor].rooms[this.room],
-        tilt = mode === "3d" ? 0.001 : 0;
       if (
-        room &&
-        v.w < 570 &&
-        (!wasCut || floorChanged || reset || modeChange)
-      ) {
-        const [x, y] = site.origin,
-          k = Math.max(6, wasCut ? v.zoom : zoom);
-        this.moveTo(
-          {
-            cx: x + room.center[0] + 20 / k,
-            cy: y + room.center[1],
-            zoom: k,
-            tilt,
-          },
-          action !== "initial",
-          420,
-        );
-      } else if (
         !wasCut ||
         previous !== selected ||
         reset ||
-        (priorLevel !== this.floor && v.w < 570)
+        modeChange ||
+        priorLevel !== this.floor ||
+        (roomChanged && this.v.w < 570)
       ) {
-        this.moveTo(
-          {
-            cx: (l + r) / 2 - (pad - 42) / 2 / zoom,
-            cy: (t + b) / 2 + 16 / zoom,
-            zoom,
-            tilt,
-          },
-          action !== "initial",
-          520,
-        );
-      } else if (!this.destination) v.tilt = tilt;
+        this.fitFloor(action !== "initial", this.room);
+      }
     } else if (
       this.f &&
       (wasCut ||
@@ -430,6 +457,48 @@ export class Viewer {
     if (mode === "3d" && this.gpu) this.syncSelection();
     this.request();
   }
+  fitFloor(animate, code) {
+    const plan = this.f.indoor[this.floor];
+    const { w, h } = this.v;
+    const pad = this.sidebarWidth();
+    const [x, y] = this.site.origin;
+    const [left, bottom, right, top] = bounds(plan.outline);
+    const tilt =
+      this.mode === "3d" && !this.flatFloor
+        ? 0.68
+        : this.mode === "3d"
+          ? 0.001
+          : 0;
+    const room = w < 570 && plan.rooms[code];
+    const zoom = Math.min(
+      this.maxZoom,
+      room
+        ? Math.max(6, this.v.zoom)
+        : Math.min(
+            Math.max(100, w - pad - 90) / (right - left),
+            Math.max(80, h - 158) / ((top - bottom) * Math.cos(tilt)),
+          ),
+    );
+    // Anchor the occupied slab, including its projected elevation, above the
+    // surrounding terrain. All floor plan coordinates are campus-local.
+    const [u, v] = room
+      ? room.center
+      : [(left + right) / 2, (top + bottom) / 2];
+    this.moveTo(
+      {
+        cx: x + u - (pad - 48) / (2 * zoom),
+        cy:
+          y +
+          v +
+          floorHeight(this.f, this.floor) * Math.tan(tilt) +
+          (room ? 0 : 12) / (zoom * Math.cos(tilt)),
+        zoom,
+        tilt,
+      },
+      animate,
+      360,
+    );
+  }
   async startRenderer() {
     if (this.starting) return;
     this.starting = true;
@@ -439,6 +508,7 @@ export class Viewer {
       this.gpu = new CampusRenderer(this.gl, () => {
         if (!this.destroyed) this.fallback();
       });
+      this.gpu.setDark(this.context.dark);
       this.syncSelection();
       this.request();
     } catch (error) {
@@ -512,7 +582,11 @@ export class Viewer {
     image
       .decode()
       .then(() => {
-        site.tile = { ...tileFrame(site), image };
+        if (this.destroyed) return;
+        site.tile = {
+          ...tileFrame(site),
+          image: this.context.dark ? nightTile(image) : image,
+        };
         this.raster = null;
         if (this.dragging || this.wheelTimer) this.request();
       })
@@ -836,8 +910,11 @@ export class Viewer {
     if (key === "plus" || key === "minus")
       this.zoom(key === "plus" ? 1.46 : 1 / 1.46);
     if (key === "fit" || key === "focus") this.userMoved = true;
-    if (key === "fit")
-      this.transit?.active ? this.transit.fit(this) : this.fit();
+    if (key === "fit") {
+      if (this.deck) this.fitFloor(true);
+      else if (this.transit?.active) this.transit.fit(this);
+      else this.fit();
+    }
     if (key === "focus") this.focus(false);
     this.request();
   }
@@ -914,6 +991,12 @@ export class Viewer {
     for (const site of sites)
       if (flat || !site.loaded) this.drawPaper(site, c, camera);
     if (flat) return;
+    if (this.deck) {
+      // Campus previews contain a roof. Render the actual open floor across
+      // the padded camera instead, keeping the GPU buffer at viewport size.
+      this.gpu.draw(camera, sites, true, v);
+      return;
+    }
     // Fill only what the last full-detail WebGL image doesn't cover.
     if (detail) {
       const rect = placement(camera, detail);
@@ -987,10 +1070,16 @@ export class Viewer {
       this.startRenderer();
     let flat = this.mode === "2d" || overview || !this.gpu;
     if (!flat) {
+      // Queue low-priority previews after the visible models are ready. The
+      // overview, indoor camera and data saver don't need speculative tiles.
+      const previews =
+        !this.deck &&
+        !this.layers.candidates &&
+        (moving || !navigator.connection?.saveData);
       for (const site of visible) {
         if (!moving || this.deck || this.layers.candidates)
           this.loadVisible(site);
-        else if (site.loaded) this.loadTile(site);
+        if (site.loaded && previews) this.loadTile(site);
       }
       flat = !visible.some((site) => site.loaded);
     }
@@ -998,15 +1087,24 @@ export class Viewer {
     const paperSites = flat ? visible : visible.filter((site) => !site.loaded);
     if (this.paper.hidden !== !paperSites.length)
       this.paper.hidden = !paperSites.length;
+    const floorMotion =
+      this.deck &&
+      moving &&
+      !this.destination &&
+      (flat ||
+        (this.gpu.section?.buildingId === this.f.id &&
+          !this.gpu.transitioning &&
+          this.gpu.section.progress === +this.floor));
     const reusable =
       moving &&
-      !this.deck &&
+      (!this.deck || floorMotion) &&
       !this.layers.candidates &&
       !this.f?.rampLine &&
-      (flat || v.tilt === tiltAngle);
+      (flat || floorMotion || v.tilt === tiltAngle);
     const detail =
       reusable &&
       !flat &&
+      !this.deck &&
       this.detail &&
       this.detail.selection === this.gpu?.focusId &&
       this.detail.fleet === this.gpu.fleetKey &&
@@ -1020,16 +1118,29 @@ export class Viewer {
         : null;
     const cached =
       reusable &&
-      (flat || !!detail || visible.every((s) => !s.loaded || s.tile));
+      (flat ||
+        floorMotion ||
+        !!detail ||
+        visible.every((s) => !s.loaded || s.tile));
     if (this.motion.hidden === cached) {
       this.motion.hidden = !cached;
       this.frame.classList.toggle("motion-render", cached);
     }
-    this.frame.classList.toggle("motion-detail", !!detail);
-    this.gl.style.transform = detail ? transform(placement(v, detail)) : "";
     if (this.context.needsNearby(v.zoom)) void this.loadNearby();
     if (cached) this.drawMotion(flat, distant, detail);
     else this.raster = null;
+    const movingFloor = cached && !flat && floorMotion;
+    this.frame.classList.toggle("motion-detail", !!detail || !!movingFloor);
+    this.gl.style.transform = movingFloor
+      ? this.motion.style.transform +
+        " scale(" +
+        this.raster.w / v.w +
+        "," +
+        this.raster.h / v.h +
+        ")"
+      : detail
+        ? transform(placement(v, detail))
+        : "";
 
     // Move the label planes together for short pans. Periodically lay them
     // out again so newly exposed streets acquire labels. Always settle before a tap.
@@ -1047,6 +1158,7 @@ export class Viewer {
         Math.abs(rect.y) <= Math.min(128, v.h / 3)
       ) {
         this.shiftLabels(transform(rect));
+        if (this.deck) this.drawFloor(flat);
         return;
       }
     }
@@ -1106,7 +1218,7 @@ export class Viewer {
       c.save();
       c.beginPath();
       c.setLineDash([6, 4]);
-      c.strokeStyle = "#507779";
+      c.strokeStyle = this.context.dark ? "#88bcbb" : "#507779";
       c.lineWidth = 3;
       this.f.path[0].forEach((p, i) => {
         const [x, y] = this.proj(p);
@@ -1118,12 +1230,7 @@ export class Viewer {
     }
     const floorTransitioning = !flat && this.gpu?.transitioning;
     if (this.deck) {
-      const z = (this.f.h / this.f.lv) * +this.floor + 0.4;
-      this.deck.draw(
-        this,
-        z,
-        floorTransitioning ? this.gpu.section.progress : +this.floor,
-      );
+      const z = this.drawFloor(flat);
       const [a, b, r, t] = bounds(
         this.f.poly.flat(2).map((p) => this.proj(p, z)),
       );
@@ -1226,7 +1333,10 @@ export class Viewer {
         previous.pin = { ...previous.pin, group: key };
         previous.extra.push([x, y]);
         previous.label =
-          shortName[key] + " · " + (previous.extra.length + 1) + " 处";
+          shortName[key] +
+          " · " +
+          (previous.extra.length + 1) +
+          t(" 处", " stops");
         previous.width = small ? 85 : 101;
         continue;
       }
@@ -1385,7 +1495,9 @@ export class Viewer {
             : focus
               ? " hot"
               : ""),
-        pin ? "查看" + (pin.full || label) : campusFull[id] + "，放大查看",
+        pin
+          ? t("查看", "View ") + (pin.full || label)
+          : campusFull[id] + t("，放大查看", ", zoom in"),
         'style="left:' +
           rect[0] +
           "px;top:" +
@@ -1412,8 +1524,17 @@ export class Viewer {
     }
     return used;
   }
+  drawFloor(flat) {
+    const z = floorHeight(this.f, this.floor);
+    const section = flat ? null : this.gpu.section;
+    const ready = section?.buildingId === this.f.id;
+    this.deck.group.classList.toggle("paper-plan", !ready);
+    this.deck.draw(this, z, ready ? section.progress : +this.floor);
+    return z;
+  }
   drawPaper(s, c, v) {
-    const style = this.db.style;
+    const dark = this.context.dark;
+    const style = dark ? nightStyle : this.db.style;
     // Include the outline of a selected polygon even at the edge of a tilted view.
     const halfWidth = (v.w / 2 + 12) / v.zoom,
       halfHeight = (v.h / 2 + 12) / (v.zoom * Math.cos(v.tilt));
@@ -1461,7 +1582,12 @@ export class Viewer {
         }
       }
     };
-    shape(s.border, "#dfebe4", "#8bb4aa", 1.15);
+    shape(
+      s.border,
+      dark ? "#203237" : "#dfebe4",
+      dark ? "#4c7978" : "#8bb4aa",
+      1.15,
+    );
     s.paperSurfaces ??= geometryRank.flatMap((typ) =>
       s.surfaces.filter((f) => f.type === typ),
     );
@@ -1470,8 +1596,16 @@ export class Viewer {
       const selected = this.f?.id === f.id;
       shape(
         f.poly,
-        selected ? "#f9c38d" : "#" + style[typ],
-        selected ? "#cf6123" : typ === "pitch" ? "#edf8ef" : null,
+        selected ? (dark ? "#9c623c" : "#f9c38d") : "#" + style[typ],
+        selected
+          ? dark
+            ? "#ffbd84"
+            : "#cf6123"
+          : typ === "pitch"
+            ? dark
+              ? "#769787"
+              : "#edf8ef"
+            : null,
         selected ? 2 : 0.9,
       );
     }
@@ -1494,15 +1628,19 @@ export class Viewer {
       const path = pathOf(walk, [walk.points], false, (walk.width + 1) / 2);
       if (!path) continue;
       c.lineWidth = walk.width + 1;
-      c.strokeStyle = "#829994";
+      c.strokeStyle = dark ? "#597676" : "#829994";
       c.stroke(path);
       c.lineWidth = walk.width;
       c.strokeStyle =
         this.f?.id === walk.owner
           ? "#e89754"
           : walk.green
-            ? "#b4ce9d"
-            : "#f1e9d8";
+            ? dark
+              ? "#3c5a49"
+              : "#b4ce9d"
+            : dark
+              ? "#4b595d"
+              : "#f1e9d8";
       c.stroke(path);
     }
     for (const f of s.features) {
@@ -1516,13 +1654,27 @@ export class Viewer {
       shape(
         f.poly,
         selected
-          ? "#f7ac6b"
+          ? dark
+            ? "#a36036"
+            : "#f7ac6b"
           : f.kind === "candidate"
-            ? "#f3dfae"
+            ? dark
+              ? "#735e3b"
+              : "#f3dfae"
             : f.kind === "walkway"
-              ? "#92bdb3"
+              ? dark
+                ? "#46736e"
+                : "#92bdb3"
               : "#" + style[f.cat],
-        selected ? "#c85f1e" : f.kind === "candidate" ? "#b68c4c" : "#8caaa3",
+        selected
+          ? dark
+            ? "#ffaf74"
+            : "#c85f1e"
+          : f.kind === "candidate"
+            ? "#b68c4c"
+            : dark
+              ? "#719095"
+              : "#8caaa3",
         selected ? 2 : 1,
       );
       if (f.kind === "candidate") c.setLineDash([]);
@@ -1616,7 +1768,7 @@ export class Viewer {
       el.dataset.do = "place";
       el.dataset.v = f.id;
       el.textContent = label;
-      el.title = f.name;
+      el.title = placeTitle(f);
       this.buttons.set(f.id, el);
       this.labels.append(el);
     }
@@ -1928,8 +2080,10 @@ export class Viewer {
             : labelOf(f);
       if (chosen && !this.room && this.floor) label += " · " + this.floor + "F";
       if (f.kind === "door" && !chosen)
-        label = filter ? f.name.slice(0, 12) : "入口";
-      if (!rooftop && label.length > 14) label = label.slice(0, 13) + "…";
+        label = filter ? labelOf(f) : t("入口", "Entrance");
+      const maxLength = english ? 24 : 14;
+      if (!rooftop && label.length > maxLength)
+        label = label.slice(0, maxLength - 1) + "…";
       const detailed =
         chosen ||
         f.hasPlan ||
@@ -2057,9 +2211,15 @@ export class Viewer {
             : "place";
         button.dataset.v = f.id;
         button.title =
-          (riding ? label + " · 乘车位置参考" : placeTitle(f)) +
-          (this.alertIds.has(f.id) ? " · 有当期通知" : "") +
-          (f.kind === "passage" ? "（通道候选）" : "");
+          (riding
+            ? label + t(" · 乘车位置参考", " · Approximate boarding point")
+            : placeTitle(f)) +
+          (this.alertIds.has(f.id)
+            ? t(" · 有当期通知", " · Current notice")
+            : "") +
+          (f.kind === "passage"
+            ? t("（通道候选）", " (possible passage)")
+            : "");
         button.setAttribute("aria-label", button.title);
         button.style.setProperty("--tone", catColor(markerCat));
         this.labels.append(button);
@@ -2311,14 +2471,16 @@ export class Viewer {
     for (const n of ["pointerup", "pointercancel", "lostpointercapture"])
       el.addEventListener(n, done);
     el.addEventListener("dblclick", (e) => {
-      if (e.target.closest("button,a,.float-panel")) return;
+      if (e.target.closest("button,a,dialog,.float-panel")) return;
       const [x, y] = pt(e, el.getBoundingClientRect());
       this.zoom(2, x, y);
     });
     el.addEventListener(
       "wheel",
       (e) => {
-        if (e.target.closest(".floatbar,.float-panel,#navtools,a,#ranges"))
+        if (
+          e.target.closest(".floatbar,.float-panel,dialog,#navtools,a,#ranges")
+        )
           return;
         const [x, y] = pt(e, el.getBoundingClientRect());
         e.preventDefault();

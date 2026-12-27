@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.use({ locale: "zh-CN" });
+
 test("an event opens its own location and AED stays in the current campus", async ({
   page,
 }) => {

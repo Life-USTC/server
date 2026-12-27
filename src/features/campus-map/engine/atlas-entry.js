@@ -9,10 +9,12 @@ import { setContent } from "./content.js";
 import { catalogue, inScope } from "./discover.js";
 import { feederLinks, feederRoute, feederTitle } from "./feeders.js";
 import { floorControls } from "./floorControls.js";
+import { english, t } from "./language.js";
 import { mapLevel, planLevel, profileLevel } from "./levels.js";
 import { Viewer } from "./map.js";
 import { findMenus, menus } from "./meal-view.js";
 import { mealServices } from "./meals.js";
+import { displayName } from "./names.js";
 import {
   networkPanel,
   networkResults,
@@ -20,7 +22,7 @@ import {
   TransitLayer,
   validNetwork,
 } from "./network.js";
-import { matchPlaces, priority } from "./place-search.js";
+import { mapRoomChoice, matchPlaces, priority } from "./place-search.js";
 import {
   applyDirectory,
   cleanDate,
@@ -31,10 +33,12 @@ import {
 import { platformEstimate } from "./platform.js";
 import { bindPreview } from "./preview.js";
 import { recordLoader, recordStore } from "./records.js";
-import { roomAddress, roomChoice, roomKey } from "./room-code.js";
+import { roomAddress, roomKey } from "./room-code.js";
 import {
   availability,
   boardingReferences,
+  busStopDetail,
+  busStopName,
   campusForStop,
   compactDate,
   examDay,
@@ -54,6 +58,7 @@ import {
 } from "./rules.js";
 import schedule from "./services.js";
 import { shuttlePanel } from "./shuttlePanel.js";
+import { stationName } from "./stations.js";
 import { stories } from "./stories.js";
 import { fetchTimetable } from "./transit-loader.js";
 import {
@@ -63,6 +68,7 @@ import {
   attr,
   btn,
   campusFull,
+  campusNames,
   categories,
   catIcon,
   catName,
@@ -81,6 +87,14 @@ import {
 } from "./ui.js";
 import policy from "./venue-data.js";
 import { applyVenues, roomChoices, venueKind } from "./venue-model.js";
+
+const placeName = (feature) => (english ? placeTitle(feature) : feature.name);
+const joinNames = (names) => names.join(t("、", ", "));
+const floorLabel = (floor) => t(floor + " 层", "Floor " + floor);
+const countLabel = (count, zhUnit, enUnit, enPlural = enUnit + "s") =>
+  count + t(zhUnit, " " + (count === 1 ? enUnit : enPlural));
+const aedQuery =
+  /^(?:附近\s*|nearby\s+)?(?:AED|除颤器|急救设备|defibrillators?|emergency equipment)$/i;
 
 export function mountMap(db, history, signal, onRoomChange) {
   db.directory = structuredClone(mapDirectory);
@@ -218,10 +232,10 @@ export function mountMap(db, history, signal, onRoomChange) {
   const source = (id, title, kind = "source") => {
     const v = S[id];
     if (!v) return "";
-    return url(v[1], title || v[0], kind);
+    return url(v[1], title || displayName(v[0]), kind);
   };
   function osm(f) {
-    return url(osmUrl(f), "OSM 要素", "source");
+    return url(osmUrl(f), t("OSM 要素", "OSM feature"), "source");
   }
 
   function links(anchors) {
@@ -255,10 +269,15 @@ export function mountMap(db, history, signal, onRoomChange) {
   function timetableFeedback() {
     if (timetableStatus === "ready") return "";
     if (timetableStatus === "loading")
-      return `<div role="status">${note("正在加载校车时刻表…", "BusFront")}</div>`;
+      return `<div role="status">${note(t("正在加载校车时刻表…", "Loading shuttle schedules…"), "BusFront")}</div>`;
     return (
-      `<div role="status">${note("校车时刻表加载失败", "TriangleAlert")}</div>` +
-      btn("retry-timetable", "", "重试加载校车时刻表", "inline-action")
+      `<div role="status">${note(t("校车时刻表加载失败", "Could not load shuttle schedules"), "TriangleAlert")}</div>` +
+      btn(
+        "retry-timetable",
+        "",
+        t("重试加载校车时刻表", "Retry loading shuttle schedules"),
+        "inline-action",
+      )
     );
   }
   function dateBadge() {
@@ -267,7 +286,7 @@ export function mountMap(db, history, signal, onRoomChange) {
       "",
       "" + compactDate(st.date) + " · " + st.time + icon("ChevronDown", 13),
       "date-badge",
-      "切换查看时间",
+      t("切换查看时间", "Change date and time"),
     );
   }
   function hint(text, more = "") {
@@ -280,16 +299,16 @@ export function mountMap(db, history, signal, onRoomChange) {
   const dateType = () => {
     const d = B.dates[st.date];
     return !d
-      ? "日期未收录"
+      ? t("日期未收录", "Date unavailable")
       : examDay(st.date)
-        ? "研考期间"
+        ? t("研考期间", "Graduate entrance exam period")
         : d[1] === "summer"
-          ? "暑期"
+          ? t("暑期", "Summer break")
           : d[2] === "holiday"
-            ? "节假日"
+            ? t("节假日", "Holiday")
             : d[2] === "makeup"
-              ? "调休上课"
-              : "学期中";
+              ? t("调休上课", "Makeup class day")
+              : t("学期中", "During term");
   };
   function setPlace(fid, room = "", preserve = false) {
     const f = facets.get(fid);
@@ -390,7 +409,12 @@ export function mountMap(db, history, signal, onRoomChange) {
     st.mode = "2d";
     st.preferred = "2d";
     $("#atlas").classList.add("gpu-lost");
-    toast("当前环境无法显示 3D，已切换至平面地图。搜索、教室和校车仍可用。");
+    toast(
+      t(
+        "当前环境无法显示 3D，已切换至平面地图。搜索、教室和校车仍可用。",
+        "3D is unavailable on this device. The map switched to 2D. Search, classrooms, and shuttles are still available.",
+      ),
+    );
     render("reset");
   }
   const feed = stories(st, db, articleIndex, facets);
@@ -438,17 +462,20 @@ export function mountMap(db, history, signal, onRoomChange) {
         return (
           title +
           "<span>" +
-          esc(f.restaurants.map((k) => facets.get(k).name).join("、")) +
+          esc(joinNames(f.restaurants.map((k) => placeName(facets.get(k))))) +
           "</span>"
         );
       const mark = view.transitMarks?.get(id);
-      if (f.publicStop) return title + "<span>公交站</span>";
+      if (f.publicStop)
+        return title + t("<span>公交站</span>", "<span>Bus stop</span>");
       if (f.kind === "stop")
-        return "<b>" + esc(mark || shortName[f.campus]) + "</b>";
+        return (
+          "<b>" + esc(mark ? busStopName(mark) : shortName[f.campus]) + "</b>"
+        );
       const slots = availability(f, st.date, st.time);
       const row = slots.find((r) => r.periods?.length) || slots[0];
       const detail = f.external
-        ? esc(f.location)
+        ? esc(displayName(f.location))
         : outdoors(f)
           ? ""
           : row?.periods?.length
@@ -522,23 +549,44 @@ export function mountMap(db, history, signal, onRoomChange) {
     feed,
   });
   function describePlace(f) {
-    if (f.publicStop) return "公交站";
-    if (f.restaurants) return f.restaurants.length + " 个餐厅";
-    if (f.archived) return "历史资料 · 位置待核";
-    if (f.kind === "counter") return f.location;
-    if (f.referenceOnly) return "开放地图编号 · 用途待核实";
-    if (f.kind === "road") return "校园道路";
-    if (f.kind === "candidate") return "影像候选 · 待核实";
+    if (f.publicStop) return t("公交站", "Bus stop");
+    if (f.restaurants)
+      return countLabel(f.restaurants.length, " 个餐厅", "restaurant");
+    if (f.archived)
+      return t("历史资料 · 位置待核", "Archive record · Location unconfirmed");
+    if (f.kind === "counter") return displayName(f.location);
+    if (f.referenceOnly)
+      return t(
+        "开放地图编号 · 用途待核实",
+        "Open map feature · Use unconfirmed",
+      );
+    if (f.kind === "road") return t("校园道路", "Campus road");
+    if (f.kind === "candidate")
+      return t("影像候选 · 待核实", "Estimated from imagery · Unverified");
     if (f.kind === "passage")
-      return f.gateReported ? "门区方位 · 位置待复核" : "道路交界 · 待核实";
-    if (f.kind === "door") return f.limit ? "存在通行限制" : "建筑出入口标记";
+      return f.gateReported
+        ? t("门区方位 · 位置待复核", "Gate area · Location unconfirmed")
+        : t("道路交界 · 待核实", "Road junction · Unverified");
+    if (f.kind === "door")
+      return f.limit
+        ? t("存在通行限制", "Access restrictions apply")
+        : t("建筑出入口标记", "Building entrance marker");
     if (f.kind === "gate")
-      return f.limit ? "存在通行限制" : "门点 · 未核实通行条件";
-    if (f.kind === "stop") return "校车乘车点";
-    if (f.kind === "zone" || policy.unlocated[f.id]) return "片区定位";
+      return f.limit
+        ? t("存在通行限制", "Access restrictions apply")
+        : t("门点 · 未核实通行条件", "Gate marker · Access unconfirmed");
+    if (f.kind === "stop") return t("校车乘车点", "Campus shuttle stop");
+    if (f.kind === "zone" || policy.unlocated[f.id])
+      return t("片区定位", "Approximate area");
     if (R[f.id])
-      return entries.filter((r) => r.fid === f.id).length + " 间已标注教室";
-    return f.match === "reference" ? "名称待复核" : catName(f.cat);
+      return countLabel(
+        entries.filter((r) => r.fid === f.id).length,
+        " 间已标注教室",
+        "mapped classroom",
+      );
+    return f.match === "reference"
+      ? t("名称待复核", "Name unconfirmed")
+      : catName(f.cat);
   }
   function featureRow(f, extra = "") {
     const count = feed.tagged(f).length;
@@ -546,13 +594,13 @@ export function mountMap(db, history, signal, onRoomChange) {
     const sub =
       extra ||
       (f.external
-        ? f.location
+        ? displayName(f.location)
         : old
-          ? "原 " + old
+          ? t("原 " + old, "Formerly " + displayName(old))
           : [
               shortName[f.campus],
               describePlace(f),
-              count ? count + " 篇动态" : "",
+              count ? countLabel(count, " 篇动态", "update") : "",
             ]
               .filter(Boolean)
               .join(" · "));
@@ -561,13 +609,13 @@ export function mountMap(db, history, signal, onRoomChange) {
       f.id,
       placeGlyph(f.cat) +
         '<span class="grow"><strong>' +
-        esc(f.name) +
+        esc(placeName(f)) +
         "</strong><small>" +
         esc(sub) +
         "</small></span>" +
         icon("ChevronRight", 15),
       "result",
-      "查看" + f.name,
+      t("查看" + f.name, "View " + placeTitle(f)),
     );
   }
   function roomRow(e) {
@@ -582,25 +630,26 @@ export function mountMap(db, history, signal, onRoomChange) {
         " · " +
         esc(labelOf(facets.get(e.fid))) +
         " · " +
-        e.floor +
-        " 层" +
-        (e.scheduleOnly ? " · 仅课表" : "") +
+        floorLabel(e.floor) +
+        (e.scheduleOnly ? t(" · 仅课表", " · Schedule only") : "") +
         "</small></span>" +
         icon("ChevronRight", 15),
       "result",
-      "查看教室 " + e.code,
+      t("查看教室 ", "Open classroom ") + e.code,
     );
   }
   // A bus stop is a dated service reference. It may be a building or
   // just a description, and can change with the trip's source timetable.
   function datedStops(term) {
     const parts = term.match(
-      /^(.*?)(?:校车站点?|班车站点?|校车乘车点|班车乘车点|乘车点|校车|班车)$/,
+      /^(.*?)(?:校车站点?|班车站点?|校车乘车点|班车乘车点|乘车点|校车|班车|shuttle(?:bus)?(?:stops?)?|boardingstops?)$/i,
     );
     if (!parts) return null;
     const sites = Object.keys(schedule.areas);
     const scope = parts[1]
-      ? sites.find((k) => [shortName[k], campusFull[k]].includes(parts[1]))
+      ? sites.find((k) =>
+          campusNames(k).some((name) => clean(name) === parts[1]),
+        )
       : "all";
     if (!scope) return null;
     const groups = sites
@@ -610,7 +659,11 @@ export function mountMap(db, history, signal, onRoomChange) {
     const refs = selected.flatMap((g) => g.refs);
     const pins = refs
       .filter((r) => r.fid)
-      .map((r) => ({ fid: r.fid, label: facets.get(r.fid).name, board: true }));
+      .map((r) => ({
+        fid: r.fid,
+        label: placeName(facets.get(r.fid)),
+        board: true,
+      }));
     return { groups, scope, selected, refs, pins };
   }
   function stopDirectory(board) {
@@ -627,11 +680,13 @@ export function mountMap(db, history, signal, onRoomChange) {
     const list = groups.map(({ k }) => k);
     if (scope !== "all" && !list.includes(scope)) list.push(scope);
     const header =
-      '<div class="explore-title"><h2>当日乘车点</h2>' +
+      '<div class="explore-title"><h2>' +
+      t("当日乘车点", "Boarding stops for this date") +
+      "</h2>" +
       dateBadge() +
       "</div>" +
       '<div class="article-scopes">' +
-      select("all", "全部") +
+      select("all", t("全部", "All")) +
       list.map((k) => select(k, shortName[k])).join("") +
       "</div>";
     const feedback = timetableFeedback();
@@ -641,22 +696,42 @@ export function mountMap(db, history, signal, onRoomChange) {
       return (
         header +
         empty(
-          "当前快照无此日期",
+          t("当前快照无此日期", "Date unavailable"),
           dates.length
-            ? `校车日期覆盖 ${dates[0]} 至 ${dates.at(-1)}。请更改日期或查看平台时刻表。`
-            : "当前快照没有已公布的日期。",
+            ? t(
+                `校车日期覆盖 ${dates[0]} 至 ${dates.at(-1)}。请更改日期或查看平台时刻表。`,
+                `The shuttle schedule covers ${dates[0]} to ${dates.at(-1)}. Choose another date or check the university timetable.`,
+              )
+            : t(
+                "当前快照没有已公布的日期。",
+                "This timetable has no published dates.",
+              ),
         )
       );
     }
     if (!refs.length)
       return (
-        header + empty("当天时刻表未列该校区", "可切换日期，或查看全部校区。")
+        header +
+        empty(
+          t(
+            "当天时刻表未列该校区",
+            "No listed stops at this campus on this date",
+          ),
+          t(
+            "可切换日期，或查看全部校区。",
+            "Choose another date or view all campuses.",
+          ),
+        )
       );
     const text = pins.length
-      ? "已标出 " +
-        pins.length +
-        " 处位置参考。校门和楼栋只供辨认方位，乘车前请核对班次与站牌。"
-      : "只有文字说明，未标注具体上车位置。";
+      ? t(
+          `已标出 ${pins.length} 处位置参考。校门和楼栋只供辨认方位，乘车前请核对班次与站牌。`,
+          `The map shows ${countLabel(pins.length, "", "approximate stop")}. Use gates and buildings for orientation and confirm the trip and stop signs before boarding.`,
+        )
+      : t(
+          "只有文字说明，未标注具体上车位置。",
+          "Only a text description is available for this boarding stop.",
+        );
     return (
       header +
       note(text, "BusFront", "soft") +
@@ -666,7 +741,12 @@ export function mountMap(db, history, signal, onRoomChange) {
             campusFull[k],
             refs.map((x) => boardingRow(x)).join(""),
             scope === "all" && refs.some((r) => r.fid)
-              ? btn("board-area", k, icon("Scan", 14) + "放大", "inline-action")
+              ? btn(
+                  "board-area",
+                  k,
+                  icon("Scan", 14) + t("放大", "Zoom in"),
+                  "inline-action",
+                )
               : "",
           ),
         )
@@ -691,17 +771,28 @@ export function mountMap(db, history, signal, onRoomChange) {
   }
   $("#when").insertAdjacentHTML(
     "beforebegin",
-    '<button id="aed-tool" data-do="aed" aria-label="查看全部 AED" title="查看全部 AED">AED</button>',
+    btn(
+      "aed",
+      "",
+      "AED",
+      "",
+      t("查看全部 AED", "Show all AED locations"),
+      'id="aed-tool"',
+    ),
   );
   function searchResults(q) {
-    if (/^(?:附近\s*)?(?:AED|除颤器|急救设备)$/i.test(q)) {
+    if (aedQuery.test(q)) {
       const nearest = nearbyAED(all);
       return {
         places: nearest.map((a) => a.f),
         pins: nearest.map(({ f }, i) => ({
           fid: f.id,
-          label: [labelOf(f), policy.aed[f.id]].filter(Boolean).join(" · "),
-          full: f.name + " " + policy.aed[f.id] + " AED",
+          label: [labelOf(f), displayName(policy.aed[f.id])]
+            .filter(Boolean)
+            .join(" · "),
+          full: [placeTitle(f), displayName(policy.aed[f.id]), "AED"]
+            .filter(Boolean)
+            .join(" "),
           aed: true,
         })),
         matches: [],
@@ -714,7 +805,7 @@ export function mountMap(db, history, signal, onRoomChange) {
     q = roomAddress(q);
     const term = clean(q),
       rel = relationSearch(q);
-    const { key, options, ambiguous, prefixes, site, siteName } = roomChoice(
+    const { key, options, ambiguous, prefixes, site, siteName } = mapRoomChoice(
       q,
       byRoom,
     );
@@ -739,7 +830,16 @@ export function mountMap(db, history, signal, onRoomChange) {
       st.layers.candidates,
     );
     const stations = Object.keys(stops).filter((id) =>
-      clean(stops[id] + " " + stopName(id) + "校车站 班车站").includes(term),
+      [
+        stops[id],
+        stopName(id),
+        busStopName(stops[id]),
+        busStopName(stopName(id)),
+      ].some((name) =>
+        [name, name + "校车站", name + "班车站", name + " shuttle stop"].some(
+          (label) => clean(label).includes(term),
+        ),
+      ),
     );
     const stories =
       places === exactPlaces
@@ -762,13 +862,17 @@ export function mountMap(db, history, signal, onRoomChange) {
         label: shortName[r.campus] + " · " + r.code,
       }));
       const annex = site && places.find((f) => f.key === site);
-      if (annex) pins.push({ fid: annex.id, label: annex.name });
+      if (annex) pins.push({ fid: annex.id, label: placeName(annex) });
     } else if (
       places.length > 1 &&
       places.length <= 8 &&
       places.every((f) => f.campus === places[0].campus) &&
       (places === exactPlaces ||
-        places.every((f) => clean(f.name).includes(term)))
+        places.every((f) =>
+          [f.name, labelOf(f), placeTitle(f)].some((name) =>
+            clean(name).includes(term),
+          ),
+        ))
     ) {
       pins = places.map((f) => ({ fid: f.id, label: labelOf(f) }));
     } else if (
@@ -780,10 +884,10 @@ export function mountMap(db, history, signal, onRoomChange) {
       pins = places.map((f) => ({
         fid: f.id,
         label: f.external
-          ? "校外 · " + f.name
-          : f.name.includes(shortName[f.campus])
-            ? f.name
-            : shortName[f.campus] + " · " + f.name,
+          ? t("校外 · ", "Off campus · ") + placeName(f)
+          : placeName(f).includes(shortName[f.campus])
+            ? placeName(f)
+            : shortName[f.campus] + " · " + placeName(f),
       }));
     } else if (term.length >= 2) {
       const direct = places.filter(
@@ -795,7 +899,10 @@ export function mountMap(db, history, signal, onRoomChange) {
       ) {
         pins = direct.map((f) => ({
           fid: f.id,
-          label: f.name.replace(campusFull[f.campus], shortName[f.campus]),
+          label: placeName(f).replace(
+            campusFull[f.campus],
+            shortName[f.campus],
+          ),
         }));
       }
     }
@@ -839,18 +946,24 @@ export function mountMap(db, history, signal, onRoomChange) {
     } = searchResults(q),
   ) {
     if (board) return stopDirectory(board);
-    if (/^(?:附近\s*)?(?:AED|除颤器|急救设备)$/i.test(q)) {
+    if (aedQuery.test(q)) {
       const rows = nearbyAED(places).map(({ f, meters }, i) =>
         featureRow(
           f,
           shortName[f.campus] +
             (meters < 1
-              ? " · 本楼 · "
-              : " · 约 " + Math.round(meters) + " 米 · ") +
-            (policy.aed[f.id] || "AED"),
+              ? t(" · 本楼 · ", " · This building · ")
+              : t(" · 约 ", " · About ") +
+                Math.round(meters) +
+                t(" 米 · ", " m · ")) +
+            (displayName(policy.aed[f.id]) || "AED"),
         ),
       );
-      return section("全部 AED · " + rows.length + " 处场所", rows.join(""));
+      return section(
+        t("全部 AED · ", "All AEDs · ") +
+          countLabel(rows.length, " 处场所", "location"),
+        rows.join(""),
+      );
     }
     if (
       /aed|除颤器|急救设备/i.test(q) &&
@@ -864,12 +977,14 @@ export function mountMap(db, history, signal, onRoomChange) {
             a.campus.localeCompare(b.campus),
         );
       return section(
-        "AED · " + list.length + " 处场所",
+        "AED · " + countLabel(list.length, " 处场所", "location"),
         list
           .map((f) =>
             featureRow(
               f,
-              shortName[f.campus] + " · " + (policy.aed[f.id] || "AED"),
+              shortName[f.campus] +
+                " · " +
+                (displayName(policy.aed[f.id]) || "AED"),
             ),
           )
           .join(""),
@@ -885,20 +1000,25 @@ export function mountMap(db, history, signal, onRoomChange) {
       stories.length +
       menus.length;
     const title =
-      '<div class="result-title"><b>全部校区</b><span>' +
-      count +
-      " 项匹配</span></div>";
+      '<div class="result-title"><b>' +
+      t("全部校区", "All campuses") +
+      "</b><span>" +
+      countLabel(count, " 项匹配", "match", "matches") +
+      "</span></div>";
     if (!count)
       return (
         transport ||
         title +
           empty(
-            "暂时没有匹配",
-            "可以试试完整教室编号、楼名、机构或校门名称。",
+            t("暂时没有匹配", "No matches found"),
+            t(
+              "可以试试完整教室编号、楼名、机构或校门名称。",
+              "Try a full classroom code, building, organization, or campus gate name.",
+            ),
           ) +
           links([
-            source("school", "学校校园地图"),
-            source("catalog", "教务处楼层图"),
+            source("school", t("学校校园地图", "University campus map")),
+            source("catalog", t("教务处楼层图", "Registrar's floor plans")),
           ])
       );
     return (
@@ -907,46 +1027,60 @@ export function mountMap(db, history, signal, onRoomChange) {
       (ambiguous
         ? note(
             siteName
-              ? "其他楼里也有这个室号。" +
-                  esc(siteName) +
-                  "仅定位到楼栋，请确认完整楼名。"
-              : "这个简称对应多个校区，请在地图或列表中选择教室。",
+              ? t(
+                  `其他楼里也有这个室号。${esc(siteName)}仅定位到楼栋，请确认完整楼名。`,
+                  `That room number appears in more than one building. ${esc(displayName(siteName))} locates the building only. Check its full name.`,
+                )
+              : t(
+                  "这个简称对应多个校区，请在地图或列表中选择教室。",
+                  "That short code matches several campuses. Choose a room on the map or in the list.",
+                ),
             "Info",
             "soft",
           )
         : siteName
           ? note(
-              "已找到" + esc(siteName) + "，目前只定位到楼栋。",
+              t(
+                `已找到${esc(siteName)}，目前只定位到楼栋。`,
+                `Found ${esc(displayName(siteName))}. Only the building is mapped.`,
+              ),
               "MapPin",
               "soft",
             )
           : pins.length && !rel.pins.length
             ? note(
-                "地图上已标出 " +
-                  pins.length +
-                  " 处同类地点，点击名称查看详情。",
+                t(
+                  `地图上已标出 ${pins.length} 处同类地点，点击名称查看详情。`,
+                  `The map shows ${countLabel(pins.length, "", "related place")}. Select a name for details.`,
+                ),
                 "MapPin",
                 "soft",
               )
             : "") +
       (matches.length
-        ? section("教室 · " + matches.length, matches.map(roomRow).join(""))
+        ? section(
+            t("教室 · ", "Classrooms · ") + matches.length,
+            matches.map(roomRow).join(""),
+          )
         : "") +
       (places.length
         ? section(
-            "地点 · " + places.length,
+            t("地点 · ", "Places · ") + places.length,
             places.map((f) => featureRow(f)).join(""),
           )
         : "") +
       relationResults(rel) +
       (menus.length ? mealPanel(areaOrder, menus) : "") +
       (stations.length
-        ? section("校车目的地", stations.map((id) => stationRow(+id)).join(""))
+        ? section(
+            t("校车目的地", "Shuttle destinations"),
+            stations.map((id) => stationRow(+id)).join(""),
+          )
         : "") +
       relationResults(rel, true) +
       (stories.length
         ? section(
-            "相关动态 · " + stories.length,
+            t("相关动态 · ", "Related updates · ") + stories.length,
             stories.map((a) => feed.storySummary(a)).join(""),
           )
         : "")
@@ -964,14 +1098,16 @@ export function mountMap(db, history, signal, onRoomChange) {
     );
   }
   function stationRow(id) {
-    const n = stopName(id);
+    const n = busStopName(stopName(id));
     return btn(
       "bus-at",
       id,
       placeGlyph("bus") +
         '<span class="grow"><strong>' +
         esc(n) +
-        "</strong><small>按日期、方向查看班车</small></span>" +
+        "</strong><small>" +
+        t("按日期、方向查看班车", "Find shuttles by date and direction") +
+        "</small></span>" +
         icon("ChevronRight", 15),
       "result",
     );
@@ -982,7 +1118,12 @@ export function mountMap(db, history, signal, onRoomChange) {
     const [a, b] = start ? [x.id, start] : [x.in[0], x.id];
     const show =
       !inside && x.fid
-        ? btn("place", x.fid, icon("MapPin", 14) + "位置参考", "inline-action")
+        ? btn(
+            "place",
+            x.fid,
+            icon("MapPin", 14) + t("位置参考", "Approximate location"),
+            "inline-action",
+          )
         : "";
     const matching = rideOptions(B, st.date, a, b).filter(
       (r) => rideStop(r, r.route.indexOf(x.id))[0] === x.label,
@@ -992,26 +1133,28 @@ export function mountMap(db, history, signal, onRoomChange) {
       "boarding",
       JSON.stringify([a, b, chosen?.key || ""]),
       icon("BusFront", 14) +
-        (chosen?.depart && chosen.depart < st.time ? "查看早前班次" : "查班车"),
+        (chosen?.depart && chosen.depart < st.time
+          ? t("查看早前班次", "Earlier departures")
+          : t("查班车", "Find shuttles")),
       "inline-action",
     );
     return (
       '<article class="notice-card"><div class="status-line"><strong>' +
-      esc(x.label) +
+      esc(busStopName(x.label)) +
       "</strong>" +
       badge(
         x.fid
           ? facets.get(x.fid)?.kind === "stop"
-            ? "校车站"
-            : "位置参考"
-          : "仅文字",
+            ? t("校车站", "Shuttle stop")
+            : t("位置参考", "Approximate location")
+          : t("仅文字", "Text directions only"),
       ) +
       "</div><p>" +
-      esc(x.detail) +
+      esc(busStopDetail(x.detail)) +
       '</p><div class="notice-actions">' +
       show +
       find +
-      (x.source ? source(x.source, "出处") : "") +
+      (x.source ? source(x.source, t("出处", "Source")) : "") +
       "</div></article>"
     );
   }
@@ -1066,13 +1209,28 @@ export function mountMap(db, history, signal, onRoomChange) {
         ? ""
         : timetableFeedback() ||
           (!B.dates[st.date]
-            ? note("当前日期尚未收录。请切换日期或查校方时刻表。", "BusFront")
+            ? note(
+                t(
+                  "当前日期尚未收录。请切换日期或查校方时刻表。",
+                  "This date is unavailable. Choose another date or check the university timetable.",
+                ),
+                "BusFront",
+              )
             : extra.length
               ? note(
-                  "按当日班次显示站台、建筑和门区。只知道校区或文字方位时保留文字说明。",
+                  t(
+                    "按当日班次显示站台、建筑和门区。只知道校区或文字方位时保留文字说明。",
+                    "Stops, buildings, and gate areas reflect the timetable for the selected date. Text directions are shown when precise locations are unavailable.",
+                  ),
                   "BusFront",
                 )
-              : note("当日已发布的班车表没有本站。", "BusFront"));
+              : note(
+                  t(
+                    "当日已发布的班车表没有本站。",
+                    "The published schedule has no departures from this stop on that date.",
+                  ),
+                  "BusFront",
+                ));
     const nearby =
       fl === "bus"
         ? []
@@ -1080,14 +1238,20 @@ export function mountMap(db, history, signal, onRoomChange) {
     const other = fl === "bus" ? [] : places.filter((f) => !nearby.includes(f));
     return (
       '<div class="explore-title"><h2>' +
-      v.name +
+      esc(displayName(v.name)) +
       "</h2>" +
-      btn("range", "all", icon("Waypoints", 15) + "校区总览", "inline-action") +
+      btn(
+        "range",
+        "all",
+        icon("Waypoints", 15) + t("校区总览", "Campus overview"),
+        "inline-action",
+      ) +
       "</div>" +
       '<p class="eyebrow stats">' +
-      v.buildings +
-      " 个建筑轮廓" +
-      (rec ? " · " + rec + " 间教室已标注" : " · 教室标注待补充") +
+      countLabel(v.buildings, " 个建筑轮廓", "building outline") +
+      (rec
+        ? " · " + countLabel(rec, " 间教室已标注", "mapped classroom")
+        : t(" · 教室标注待补充", " · Classroom mapping pending")) +
       "</p>" +
       '<div class="choices' +
       (fl !== "all" ? " chosen-filter" : "") +
@@ -1097,37 +1261,56 @@ export function mountMap(db, history, signal, onRoomChange) {
       (fl === "food" ? mealPanel([st.campus]) : "") +
       (fl === "gate"
         ? note(
-            "门点仅作方向参考。道路交点、建筑入口与可通行的校门分开标注。",
+            t(
+              "门点仅作方向参考。道路交点、建筑入口与可通行的校门分开标注。",
+              "Gate markers are for orientation. Road junctions, building entrances, and confirmed campus gates are marked separately.",
+            ),
             "DoorOpen",
           )
         : "") +
       help +
       (extra.length
         ? section(
-            "当日乘车点",
+            t("当日乘车点", "Boarding stops for this date"),
             extra.map((x) => boardingRow(x)).join(""),
             dateBadge(),
           )
         : "") +
       (nearby.length
         ? section(
-            fl === "all" ? "校内地点" : catName(fl),
+            fl === "all" ? t("校内地点", "Campus places") : catName(fl),
             nearby.map((f) => featureRow(f)).join(""),
-            '<span class="small-count">' + nearby.length + " 项</span>",
+            '<span class="small-count">' +
+              countLabel(nearby.length, " 项", "place") +
+              "</span>",
           )
         : !extra.length &&
             fl !== "bus" &&
             !(fl === "food" && mealServices.some((s) => s.campus === st.campus))
           ? empty(
-              "本校区暂无这类标注",
-              "只表示当前数据没有收录，建议查询校方校园地图。",
-            ) + links([source("school", "学校三维地图")])
+              t(
+                "本校区暂无这类标注",
+                "No mapped places of this kind at this campus",
+              ),
+              t(
+                "只表示当前数据没有收录，建议查询校方校园地图。",
+                "Check the official campus map for more locations.",
+              ),
+            ) +
+            links([
+              source("school", t("学校三维地图", "University 3D campus map")),
+            ])
           : "") +
       (other.length
-        ? "<details><summary>未命名建筑 · " +
+        ? "<details><summary>" +
+          t("未命名建筑 · ", "Unnamed buildings · ") +
           other.length +
           "</summary>" +
-          other.map((f) => featureRow(f, "开放地图 " + f.id)).join("") +
+          other
+            .map((f) =>
+              featureRow(f, t("开放地图 ", "Open map feature ") + f.id),
+            )
+            .join("") +
           "</details>"
         : "")
     );
@@ -1171,19 +1354,19 @@ export function mountMap(db, history, signal, onRoomChange) {
     )[0];
     if (!choice) return "";
     const { from, to, rows, next } = choice;
-    const name = stopName(from) + " → " + stopName(to);
+    const name =
+      busStopName(stopName(from)) + " → " + busStopName(stopName(to));
     return btn(
       "alternative",
       from + "," + to,
       icon("BusFront", 16) +
-        "改查 " +
+        t("改查 ", "Try ") +
         esc(name) +
         " · " +
-        rows.length +
-        " 班" +
+        countLabel(rows.length, " 班", "trip") +
         (next?.depart ? " · " + next.depart : ""),
       "slim-action alternate",
-      "更换乘车点 " + name,
+      t("更换乘车点 ", "Change boarding stop to ") + name,
     );
   }
   const {
@@ -1227,7 +1410,7 @@ export function mountMap(db, history, signal, onRoomChange) {
       '<div class="modal-head"><h2 id="modal-title">' +
         esc(title) +
         "</h2>" +
-        iBtn("close", "", "X", "关闭", "circle-button") +
+        iBtn("close", "", "X", t("关闭", "Close"), "circle-button") +
         '</div><div class="modal-content">' +
         body +
         "</div>",
@@ -1236,7 +1419,7 @@ export function mountMap(db, history, signal, onRoomChange) {
     $("#modal-inner .modal-content").scrollTop = 0;
   }
   function scheduleModal() {
-    modal("校车时刻表", busTab());
+    modal(t("校车时刻表", "Shuttle timetable"), busTab());
     $("#modal .modal-content").dataset.timetablePanel = "";
   }
   function refreshScheduleModal() {
@@ -1266,7 +1449,7 @@ export function mountMap(db, history, signal, onRoomChange) {
   const picker = document.createElement("div");
   picker.id = "map-calendar";
   picker.popover = "manual";
-  picker.setAttribute("aria-label", "日期与时间");
+  picker.setAttribute("aria-label", t("日期与时间", "Date and time"));
   $("#atlas").append(picker);
   let month, anchor;
   const chooser = $("#map-menu");
@@ -1274,10 +1457,18 @@ export function mountMap(db, history, signal, onRoomChange) {
   dock.id = "search-dock";
   $("#shell").append(dock);
   chooser.append($("#tabs"));
-  $("#layer-tool").setAttribute("aria-label", "校区、地铁、教室、校车与动态");
+  $("#layer-tool").setAttribute(
+    "aria-label",
+    t(
+      "校区、地铁、教室、校车与动态",
+      "Campuses, metro, classrooms, shuttles, and updates",
+    ),
+  );
   dock.insertAdjacentHTML(
     "beforeend",
-    '<button type="button" id="place-filter" aria-label="筛选地点" popovertarget="filter-menu">' +
+    '<button type="button" id="place-filter" aria-label="' +
+      attr(t("筛选地点", "Filter places")) +
+      '" popovertarget="filter-menu">' +
       icon("SlidersHorizontal", 17) +
       '</button><div id="filter-menu" popover="auto"></div>',
   );
@@ -1363,14 +1554,14 @@ export function mountMap(db, history, signal, onRoomChange) {
       iso(new Date(Date.parse(e.target.dataset.v) + delta * 86400000)),
     );
   });
-  function applyTime(d, t) {
-    if (!cleanDate(d) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) {
-      toast("请填写完整日期和时间");
+  function applyTime(d, time) {
+    if (!cleanDate(d) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+      toast(t("请填写完整日期和时间", "Enter a complete date and time"));
       return;
     }
     st.tripReturn = null;
     st.date = d;
-    st.time = t;
+    st.time = time;
     st.stopIdx = null;
     st.rideKey = "";
     if (st.tab === "bus") {
@@ -1391,22 +1582,42 @@ export function mountMap(db, history, signal, onRoomChange) {
   }
   function about() {
     modal(
-      "关于地图",
-      hint("建筑高度与站点位置供参考。校车虚线仅表示停靠顺序。") +
+      t("关于地图", "About this map"),
+      hint(
+        t(
+          "建筑高度与站点位置供参考。校车虚线仅表示停靠顺序。",
+          "Building heights and stop locations are approximate. Dashed shuttle lines show the order of stops.",
+        ),
+      ) +
         links([
           source("osm", "OpenStreetMap"),
-          source("school", "校方地图"),
-          source("catalog", "教务楼层图"),
+          source("school", t("校方地图", "University map")),
+          source("catalog", t("教务楼层图", "Registrar's floor plans")),
         ]) +
-        hint("补充建筑数据 © Overture Maps Foundation、Shi 等。") +
+        hint(
+          t(
+            "补充建筑数据 © Overture Maps Foundation、Shi 等。",
+            "Supplementary building data © Overture Maps Foundation and Shi et al.",
+          ),
+        ) +
         links([source("ov"), source("shi")]),
     );
   }
-  const areaGuide = policy.campusSummaries;
+  const areaGuide = english
+    ? {
+        east: "Teaching Buildings 1, 2, and 5 · Main Auditorium",
+        west: "Teaching Building 3 · Library · Synchrotron",
+        middle: "Arts Education Center · Sports Hall",
+        north: "Fusion Building · Plasma Physics Building",
+        south: "Library and gym locations unconfirmed",
+        high: "Library and Education Center · Student and Staff Activity Center · Yonghuai Lake",
+        taihu: "Chemistry and Materials Building · Sports Field · Dining Hall",
+      }
+    : policy.campusSummaries;
   function overviewPanel() {
     if (st.filter !== "all") return directory.catalog();
     const keys = inScope(st.scope);
-    const title = "校区总览 · " + keys.length;
+    const title = t("校区总览 · ", "Campus overview · ") + keys.length;
     const list = keys
       .map((k) =>
         btn(
@@ -1425,20 +1636,25 @@ export function mountMap(db, history, signal, onRoomChange) {
       )
       .join("");
     const quick = [
-      ["filter", "class", "教室", "GraduationCap"],
-      ["filter", "library", "图书馆", "BookOpen"],
-      ["tab", "bus", "校车", "BusFront"],
-      ["filter", "food", "餐饮", "Utensils"],
-      ["filter", "sport", "运动", "Dumbbell"],
-      ["filter", "gate", "校门", "DoorOpen"],
-      ["filter", "landmark", "景观", "TreePine"],
-      ["filter", "culture", "展馆", "Landmark"],
+      ["filter", "class", t("教室", "Classrooms"), "GraduationCap"],
+      ["filter", "library", t("图书馆", "Libraries"), "BookOpen"],
+      ["tab", "bus", t("校车", "Shuttles"), "BusFront"],
+      ["filter", "food", t("餐饮", "Food and drink"), "Utensils"],
+      ["filter", "sport", t("运动", "Sports"), "Dumbbell"],
+      ["filter", "gate", t("校门", "Campus gates"), "DoorOpen"],
+      ["filter", "landmark", t("景观", "Landmarks"), "TreePine"],
+      ["filter", "culture", t("展馆", "Museums and galleries"), "Landmark"],
     ];
     return (
       '<div class="explore-title"><h2>' +
       title +
       "</h2>" +
-      btn("map", "fit", icon("Scan", 15) + "重置视角", "inline-action") +
+      btn(
+        "map",
+        "fit",
+        icon("Scan", 15) + t("重置视角", "Reset view"),
+        "inline-action",
+      ) +
       "</div>" +
       '<div class="quick">' +
       quick
@@ -1450,18 +1666,20 @@ export function mountMap(db, history, signal, onRoomChange) {
       '<div id="front-news">' +
       "</div>" +
       section(
-        "选择校区",
+        t("选择校区", "Choose a campus"),
         list,
         btn(
           "range",
           st.scope === "all" ? "core" : "all",
           icon("Locate", 14) +
-            (st.scope === "all" ? "查看相邻四区" : "回到全景"),
+            (st.scope === "all"
+              ? t("查看相邻四区", "View four neighboring campuses")
+              : t("回到全景", "Return to overview")),
           "inline-action",
         ),
       ) +
       section(
-        "校外班车目的地",
+        t("校外班车目的地", "Off-campus shuttle destinations"),
         stopOptions
           .filter((k) => !areaOrder.includes(campusForStop[k]))
           .map(stationRow)
@@ -1502,15 +1720,15 @@ export function mountMap(db, history, signal, onRoomChange) {
         body +
         "</div></div>"
       : "";
-  const slimHead = (t, s, kind = "MapPin", back = "reset-lens") =>
+  const slimHead = (title, s, kind = "MapPin", back = "reset-lens") =>
     '<div class="slim-title"><span class="slim-symbol">' +
     icon(kind, 19) +
     "</span><div><h2>" +
-    esc(t) +
+    esc(title) +
     "</h2>" +
     (s ? "<p>" + esc(s) + "</p>" : "") +
     "</div>" +
-    iBtn(back, "", "X", "清除选择", "slim-close") +
+    iBtn(back, "", "X", t("清除选择", "Clear selection"), "slim-close") +
     "</div>";
   const smallNote = (text, flag = false) =>
     '<p class="slim-note' +
@@ -1539,9 +1757,9 @@ export function mountMap(db, history, signal, onRoomChange) {
     const rows = new Map();
     for (const [, e] of events)
       for (const [col, title] of [
-        ["hosts", "主办"],
-        ["runners", "承办"],
-        ["units", "组织方"],
+        ["hosts", t("主办", "Host")],
+        ["runners", t("承办", "Co-host")],
+        ["units", t("组织方", "Organizer")],
       ]) {
         for (const id of e[col] || []) {
           if (!rows.has(id)) rows.set(id, new Set());
@@ -1555,7 +1773,7 @@ export function mountMap(db, history, signal, onRoomChange) {
           id,
           "University",
           records.orgs[id].name,
-          [...roles].join("、"),
+          joinNames([...roles]),
         ),
       )
       .join("");
@@ -1566,7 +1784,8 @@ export function mountMap(db, history, signal, onRoomChange) {
         .filter(([fid]) => fid === f.id)
         .map(([, room, level]) => ({ id, o, room, level })),
     );
-  const eventLabel = (e) => (e.online ? "线上活动" : e.label || e.room || "");
+  const eventLabel = (e) =>
+    e.online ? t("线上活动", "Online event") : e.label || e.room || "";
   const eventRow = ([id, e]) =>
     quickRow(
       "event",
@@ -1574,7 +1793,7 @@ export function mountMap(db, history, signal, onRoomChange) {
       "CalendarDays",
       e.title,
       [
-        e.date > st.date ? "即将举行" : null,
+        e.date > st.date ? t("即将举行", "Upcoming") : null,
         e.date,
 
         eventLabel(e),
@@ -1599,7 +1818,7 @@ export function mountMap(db, history, signal, onRoomChange) {
           o.glyph || "University",
           o.name + " · " + room,
           "",
-          "活动室",
+          t("活动室", "Activity room"),
         ),
       )
       .join("");
@@ -1618,18 +1837,21 @@ export function mountMap(db, history, signal, onRoomChange) {
     const pins = spaces.map(([fid, room]) => ({
       fid,
       label: shortName[facets.get(fid).campus] + " · " + room,
-      full: facets.get(fid).name + " " + room,
+      full: placeName(facets.get(fid)) + " " + room,
     }));
     return { org, events, pins };
   }
   function relationResults(r, last = false) {
     if (last)
       return r.events.length
-        ? section("相关活动", r.events.map(eventRow).join(""))
+        ? section(
+            t("相关活动", "Related events"),
+            r.events.map(eventRow).join(""),
+          )
         : "";
     return r.org.length
       ? section(
-          "机构",
+          t("机构", "Organizations"),
           r.org
             .map(([id, o]) =>
               quickRow(
@@ -1637,7 +1859,8 @@ export function mountMap(db, history, signal, onRoomChange) {
                 id,
                 o.glyph || "University",
                 o.name,
-                o.roomSummary || "查看相关活动和报道",
+                o.roomSummary ||
+                  t("查看相关活动和报道", "See related events and news"),
               ),
             )
             .join(""),
@@ -1670,20 +1893,20 @@ export function mountMap(db, history, signal, onRoomChange) {
     const chosen = st.scope === "all";
     const reset = chosen
       ? ""
-      : btn("all-classes", "", "全部校区", "inline-action");
+      : btn("all-classes", "", t("全部校区", "All campuses"), "inline-action");
     const extra = Array.from(
       new Set(policy.courseRooms.map((a) => a.fid)),
     ).filter((fid) => allSites.includes(facets.get(fid).campus));
     const courses = extra.length
       ? section(
-          "仅查课程",
+          t("仅查课程", "Schedule only"),
           extra
             .map((fid) =>
               quickRow(
                 "course-site",
                 fid,
                 "CalendarDays",
-                facets.get(fid).name,
+                placeName(facets.get(fid)),
                 shortName[facets.get(fid).campus],
               ),
             )
@@ -1700,9 +1923,13 @@ export function mountMap(db, history, signal, onRoomChange) {
                 "place",
                 f.id,
                 "Building2",
-                f.name,
+                placeName(f),
                 "",
-                entries.filter((r) => r.fid === f.id).length + " 间",
+                countLabel(
+                  entries.filter((r) => r.fid === f.id).length,
+                  " 间",
+                  "classroom",
+                ),
               ),
             )
             .join(""),
@@ -1710,18 +1937,28 @@ export function mountMap(db, history, signal, onRoomChange) {
       )
       .join("");
     return (
-      '<div class="slim-directory"><div class="slim-subhead"><strong>按教学楼找教室</strong>' +
+      '<div class="slim-directory"><div class="slim-subhead"><strong>' +
+      t("按教学楼找教室", "Find classrooms by building") +
+      "</strong>" +
       reset +
       "</div>" +
-      (rows || (!courses ? hint("该校区暂未收录楼层图。") : "")) +
+      (rows ||
+        (!courses
+          ? hint(
+              t(
+                "该校区暂未收录楼层图。",
+                "No floor plans are listed for this campus.",
+              ),
+            )
+          : "")) +
       courses +
       "</div>"
     );
   }
   function stopPlan(r, rows) {
     const title = r
-      ? r.route.map((k) => routeLabel(k, r.table)).join(" → ")
-      : stopName(st.from) + " → " + stopName(st.to);
+      ? r.route.map((k) => busStopName(routeLabel(k, r.table))).join(" → ")
+      : busStopName(stopName(st.from)) + " → " + busStopName(stopName(st.to));
     const header = slimHead(title, "", "BusFront");
     const feedback = timetableFeedback();
     if (feedback) return header + feedback;
@@ -1747,7 +1984,7 @@ export function mountMap(db, history, signal, onRoomChange) {
             btn(
               "trip",
               o.key,
-              esc(o.depart || o.times[0] + " 始发"),
+              esc(o.depart || o.times[0] + t(" 始发", " departure")),
               o.key === r.key ? "on" : "",
             ),
           )
@@ -1760,7 +1997,7 @@ export function mountMap(db, history, signal, onRoomChange) {
               "bus-location",
               i,
               "<b>" +
-                esc(routeLabel(id, r.table)) +
+                esc(busStopName(routeLabel(id, r.table))) +
                 "</b><span>" +
                 esc(r.times[i] || "") +
                 "</span>",
@@ -1775,19 +2012,34 @@ export function mountMap(db, history, signal, onRoomChange) {
         ? '<div class="inside-list">' +
           stations +
           "</div><h4>" +
-          esc(routeLabel(r.route[r.depart ? r.start : 0], r.table)) +
-          '发车</h4><div class="mini-rooms">' +
+          t(
+            esc(routeLabel(r.route[r.depart ? r.start : 0], r.table)) + "发车",
+            "Departures from " +
+              esc(
+                busStopName(
+                  routeLabel(r.route[r.depart ? r.start : 0], r.table),
+                ),
+              ),
+          ) +
+          '</h4><div class="mini-rooms">' +
           times +
           "</div>"
         : smallNote(
             !B.dates[st.date]
-              ? "当前快照无此日期"
+              ? t("当前快照无此日期", "Date unavailable")
               : rows.length
-                ? "今日班次已结束"
-                : "当天无直达班车",
+                ? t("今日班次已结束", "All departures have passed")
+                : t("当天无直达班车", "No direct shuttles on this date"),
           )) +
       (routes ? '<div class="board-routes">' + routes + "</div>" : "") +
-      (stop ? chipAction("trip-map", "", "ArrowLeft", "返回线路") : "") +
+      (stop
+        ? chipAction(
+            "trip-map",
+            "",
+            "ArrowLeft",
+            t("返回线路", "Back to route"),
+          )
+        : "") +
       (!rows.length ? alternate() : "")
     );
   }
@@ -1803,9 +2055,15 @@ export function mountMap(db, history, signal, onRoomChange) {
       ? btn(
           "venue-tab",
           "events",
-          icon("CalendarDays", 15) + "活动 " + count + icon("ChevronRight", 13),
+          icon("CalendarDays", 15) +
+            t("活动 ", "Events ") +
+            count +
+            icon("ChevronRight", 13),
           style,
-          "查看" + (st.room || f.name) + "的活动",
+          t(
+            "查看" + (st.room || f.name) + "的活动",
+            "Events at " + (st.room || placeTitle(f)),
+          ),
         )
       : "";
   }
@@ -1875,9 +2133,9 @@ export function mountMap(db, history, signal, onRoomChange) {
           btn(
             "place",
             a.id,
-            esc(a.name) +
+            esc(placeName(a)) +
               "<small>" +
-              esc((a.location || "").replace(f.name, "")) +
+              esc(displayName((a.location || "").replace(f.name, ""))) +
               "</small>",
             "board-choice",
           ),
@@ -1902,9 +2160,9 @@ export function mountMap(db, history, signal, onRoomChange) {
     if (!row) return "";
     return (
       "<span>" +
-      esc(row.title) +
+      esc(displayName(row.title)) +
       "</span><strong>" +
-      esc(row.periods.map((p) => p.join("–")).join("、")) +
+      esc(joinNames(row.periods.map((p) => p.join("–")))) +
       "</strong>"
     );
   }
@@ -1912,33 +2170,35 @@ export function mountMap(db, history, signal, onRoomChange) {
     const at = policy.aed[f.id];
     return at == null
       ? ""
-      : '<p class="aed-info"><b>AED</b> ' + esc(at || "") + "</p>";
+      : '<p class="aed-info"><b>AED</b> ' + esc(displayName(at) || "") + "</p>";
   }
   function venueMarker(f) {
     const title =
       f.kind === "stop"
-        ? view.transitMarks?.get(f.id) || f.name
+        ? busStopName(view.transitMarks?.get(f.id) || f.name)
         : st.room
-          ? st.room + " · " + f.name
+          ? st.room + " · " + placeName(f)
           : f.kind === "zone" && !f.name.includes("片区")
-            ? f.name + "（片区）"
+            ? placeName(f) + t("（片区）", " (area)")
             : placeTitle(f);
     const head =
       '<div class="pin-info"><b>' +
       esc(title) +
       "</b>" +
-      iBtn("release", "", "X", "取消选择", "pin-close") +
+      iBtn("release", "", "X", t("取消选择", "Clear selection"), "pin-close") +
       "</div>" +
       aedInfo(f);
     if (f.kind === "road") return head;
     if (!st.room && (f.kind === "stop" || view.transitMarks?.has(f.id)))
       return (
         head +
-        (f.boardingHint ? "<p>" + esc(f.boardingHint) + "</p>" : "") +
+        (f.boardingHint
+          ? "<p>" + esc(busStopDetail(f.boardingHint)) + "</p>"
+          : "") +
         feederLinks(f.id, facets) +
         boardingMenu(f.id) +
         (noticesOf(f.id).length
-          ? btn("venue-tab", "notices", "通知", "pin-open")
+          ? btn("venue-tab", "notices", t("通知", "Notices"), "pin-open")
           : "")
       );
     if (f.dropOnly) return head + feederLinks(f.id, facets);
@@ -1947,9 +2207,9 @@ export function mountMap(db, history, signal, onRoomChange) {
         head +
         '<div class="pin-row">' +
         (Object.values(schedule.feeders).some((r) => r.stops[0] === f.id)
-          ? "地铁接驳车始发站"
-          : "公交站") +
-        (f.approximate ? " · 位置示意" : "") +
+          ? t("地铁接驳车始发站", "Metro feeder shuttle origin")
+          : t("公交站", "Bus stop")) +
+        (f.approximate ? t(" · 位置示意", " · Approximate location") : "") +
         "</div>" +
         feederLinks(f.id, facets)
       );
@@ -1958,14 +2218,14 @@ export function mountMap(db, history, signal, onRoomChange) {
       btn(
         "place-details",
         "",
-        "详情" + icon("ChevronRight", 13),
+        t("详情", "Details") + icon("ChevronRight", 13),
         "pin-open",
-        "查看" + f.name + "详情",
+        t("查看" + f.name + "详情", "Details for " + placeTitle(f)),
       );
     if (f.restaurants) {
       const list = f.restaurants
         .map((id) =>
-          btn("place", id, esc(facets.get(id).name), "pin-restaurant"),
+          btn("place", id, esc(placeName(facets.get(id))), "pin-restaurant"),
         )
         .join("");
       return (
@@ -1981,7 +2241,7 @@ export function mountMap(db, history, signal, onRoomChange) {
     }
     const time = outdoors(f) ? "" : placeTime(f);
     const summary =
-      (f.location ? esc(f.location) : "") +
+      (f.location ? esc(displayName(f.location)) : "") +
       (time ? icon("Clock3", 14) + time : "");
     return (
       head +
@@ -2024,10 +2284,10 @@ export function mountMap(db, history, signal, onRoomChange) {
         current: st.floor,
         codes: [],
       };
-    const title = room || f.name;
+    const title = room || placeName(f);
     const sub = [
       shortName[f.campus],
-      room && f.name,
+      room && placeName(f),
       st.floor && st.floor + "F",
     ]
       .filter(Boolean)
@@ -2050,7 +2310,7 @@ export function mountMap(db, history, signal, onRoomChange) {
           k,
           k + "F",
           "floor-button" + (k === floor ? " on" : ""),
-          "查看 " + k + " 层",
+          t("查看 " + k + " 层", "View floor " + k),
           'aria-pressed="' + (k === floor) + '"',
         ),
       )
@@ -2069,11 +2329,11 @@ export function mountMap(db, history, signal, onRoomChange) {
       .join("");
     const header = slimHead(title, sub, "GraduationCap", "release");
     const roomList = codes.length
-      ? `<div class="mini-rooms" role="group" aria-label="${attr(floor + "F 教室")}">${options}</div>`
+      ? `<div class="mini-rooms" role="group" aria-label="${attr(t(floor + "F 教室", "Floor " + floor + " classrooms"))}">${options}</div>`
       : "";
     const roomPicker =
       room && roomList
-        ? `<details class="room-picker" data-room-picker="${attr(f.id + "/" + floor + "/" + room)}"><summary>同层教室</summary>` +
+        ? `<details class="room-picker" data-room-picker="${attr(f.id + "/" + floor + "/" + room)}"><summary>${t("同层教室", "Classrooms on this floor")}</summary>` +
           roomList +
           "</details>"
         : "";
@@ -2083,14 +2343,23 @@ export function mountMap(db, history, signal, onRoomChange) {
       aedInfo(f) +
       warning +
       (levels
-        ? '<nav class="floor-select" aria-label="切换楼层">' + levels + "</nav>"
+        ? '<nav class="floor-select" aria-label="' +
+          attr(t("切换楼层", "Choose a floor")) +
+          '">' +
+          levels +
+          "</nav>"
         : "") +
       (room ? "" : roomList) +
       eventAction(f) +
       recordsAction() +
       (room
         ? agenda(f) + roomPicker
-        : btn("place-details", "", "课程与动态", "class-more")) +
+        : btn(
+            "place-details",
+            "",
+            t("课程与动态", "Classes and updates"),
+            "class-more",
+          )) +
       "</div>"
     );
   }
@@ -2112,11 +2381,14 @@ export function mountMap(db, history, signal, onRoomChange) {
       "",
       icon("CalendarDays", 14) + niceDate(st.date) + " " + weekText(st.date),
       "inline-action",
-      "选择课程日期",
+      t("选择课程日期", "Choose a class date"),
     );
     return (
-      '<section class="room-agenda" aria-label="课程表">' +
-      '<div class="agenda-lead"><strong>课程表</strong>' +
+      '<section class="room-agenda" aria-label="' +
+      attr(t("课程表", "Class schedule")) +
+      '"><div class="agenda-lead"><strong>' +
+      t("课程表", "Class schedule") +
+      "</strong>" +
       head +
       "</div>" +
       `<div class="lesson-items" data-building="${attr(f.id)}" data-date="${attr(st.date)}" data-room="${attr(st.room)}">` +
@@ -2138,12 +2410,12 @@ export function mountMap(db, history, signal, onRoomChange) {
     )
       .map((x) => {
         const time = x.periods?.length
-          ? x.periods.map((p) => p.join("–")).join("、")
+          ? joinNames(x.periods.map((p) => p.join("–")))
           : x.state;
 
         return (
           '<div class="service-period"><div><b>' +
-          esc(x.title) +
+          esc(displayName(x.title)) +
           "</b><strong>" +
           esc(time) +
           "</strong></div>" +
@@ -2152,7 +2424,11 @@ export function mountMap(db, history, signal, onRoomChange) {
       })
       .join("");
     return (
-      '<div class="venue-summary"><p>' + esc(at) + "</p>" + schedule + "</div>"
+      '<div class="venue-summary"><p>' +
+      esc(displayName(at)) +
+      "</p>" +
+      schedule +
+      "</div>"
     );
   }
   function openVenue(key = "") {
@@ -2168,22 +2444,31 @@ export function mountMap(db, history, signal, onRoomChange) {
           (a) => a.parent === f.id && !a.hidden && !/卫生间|厕所/.test(a.name),
         );
     const related = room ? "" : placedSpaces(f);
-    if (related) choices.push(["org", "相关机构", () => related]);
-    if (lessons.has(f.id)) choices.push(["courses", "课程", () => agenda(f)]);
+    if (related)
+      choices.push([
+        "org",
+        t("相关机构", "Related organizations"),
+        () => related,
+      ]);
+    if (lessons.has(f.id))
+      choices.push(["courses", t("课程", "Classes"), () => agenda(f)]);
     if (events.length)
       choices.push([
         "events",
-        "活动",
+        t("活动", "Events"),
         () =>
           '<div class="venue-list">' +
           events.map((a) => eventRow(a, null, f.id)).join("") +
           "</div>" +
-          section("活动相关组织", activityOrganizations(events)),
+          section(
+            t("活动相关组织", "Participating organizations"),
+            activityOrganizations(events),
+          ),
       ]);
     if (stories.length)
       choices.push([
         "news",
-        "新闻",
+        t("新闻", "News"),
         () =>
           '<div class="venue-list">' +
           stories.map((a) => articleRow(a)).join("") +
@@ -2192,11 +2477,19 @@ export function mountMap(db, history, signal, onRoomChange) {
     if (spaces.length)
       choices.push([
         "spaces",
-        f.openSpace ? "场内地点" : "楼内场所",
+        f.openSpace
+          ? t("场内地点", "Places in this area")
+          : t("楼内场所", "Places in this building"),
         () =>
           spaces
             .map((a) =>
-              quickRow("place", a.id, catIcon(a.cat), a.name, a.location || ""),
+              quickRow(
+                "place",
+                a.id,
+                catIcon(a.cat),
+                placeTitle(a),
+                displayName(a.location) || "",
+              ),
             )
             .join(""),
       ]);
@@ -2204,7 +2497,11 @@ export function mountMap(db, history, signal, onRoomChange) {
       !plan ||
       availability(f, st.date, st.time).some((row) => row.periods?.length)
     )
-      choices.push(["info", "地点信息", () => venueInfo(f)]);
+      choices.push([
+        "info",
+        t("地点信息", "Place information"),
+        () => venueInfo(f),
+      ]);
     const updates = Object.entries(records.reading || {})
       .filter(
         ([, a]) =>
@@ -2220,7 +2517,7 @@ export function mountMap(db, history, signal, onRoomChange) {
     if (updates.length || currentNotices.length)
       choices.push([
         "notices",
-        "通知",
+        t("通知", "Notices"),
         () =>
           updates
             .map(([id, a]) =>
@@ -2243,7 +2540,9 @@ export function mountMap(db, history, signal, onRoomChange) {
       choices[0];
     const tabs =
       choices.length > 1
-        ? '<div class="venue-tabs" role="group" aria-label="地点详情">' +
+        ? '<div class="venue-tabs" role="group" aria-label="' +
+          attr(t("地点详情", "Place details")) +
+          '">' +
           choices
             .map(([k, name]) =>
               btn(
@@ -2258,7 +2557,10 @@ export function mountMap(db, history, signal, onRoomChange) {
             .join("") +
           "</div>"
         : "";
-    const subtitle = [room && f.name, room && st.floor && st.floor + " 层"]
+    const subtitle = [
+      room && placeName(f),
+      room && st.floor && floorLabel(st.floor),
+    ]
       .filter(Boolean)
       .join(" · ");
     const title = room || placeTitle(f);
@@ -2325,7 +2627,7 @@ export function mountMap(db, history, signal, onRoomChange) {
         '<div class="slim-subhead"><b>' +
         esc(catName(st.filter)) +
         "</b>" +
-        btn("reset-lens", "", "清除筛选", "inline-action") +
+        btn("reset-lens", "", t("清除筛选", "Clear filters"), "inline-action") +
         "</div>" +
         (g.length
           ? g
@@ -2338,7 +2640,12 @@ export function mountMap(db, history, signal, onRoomChange) {
               .join("")
           : meals
             ? ""
-            : hint("此范围暂未收录该类地点。")) +
+            : hint(
+                t(
+                  "此范围暂未收录该类地点。",
+                  "No mapped places of this kind in this area.",
+                ),
+              )) +
         meals
       );
     }
@@ -2449,7 +2756,10 @@ export function mountMap(db, history, signal, onRoomChange) {
         if (current()) void lessons.load(st.selected, st.date, true);
         break;
       case "more-places":
-        modal("浏览校园", panoramic() ? overviewPanel() : explore());
+        modal(
+          t("浏览校园", "Browse campus"),
+          panoramic() ? overviewPanel() : explore(),
+        );
         break;
       case "all-classes":
         st.scope = "all";
@@ -2475,17 +2785,31 @@ export function mountMap(db, history, signal, onRoomChange) {
         if (!space) break;
         const { o, level } = space;
         modal(
-          room + " · 活动室",
+          room + t(" · 活动室", " · Activity room"),
           infoLine(
-            "位置",
-            esc(building.name + " · " + (level ? level + " 层 · " : "") + room),
+            t("位置", "Location"),
+            esc(
+              placeTitle(building) +
+                " · " +
+                (level ? floorLabel(level) + " · " : "") +
+                room,
+            ),
           ) +
             section(
-              "关联机构",
+              t("关联机构", "Associated organization"),
               quickRow("org", id, o.glyph || "University", o.name),
             ) +
             (o.contact
-              ? links([url(o.contact, "查看活动室地址与联系方式", "source")])
+              ? links([
+                  url(
+                    o.contact,
+                    t(
+                      "查看活动室地址与联系方式",
+                      "Activity room address and contact details",
+                    ),
+                    "source",
+                  ),
+                ])
               : ""),
         );
         break;
@@ -2515,13 +2839,18 @@ export function mountMap(db, history, signal, onRoomChange) {
   }
   function updateFold(b) {
     const panel = $("#fold-panel");
-    panel.setAttribute("aria-label", b ? "展开地图面板" : "收起地图面板");
+    panel.setAttribute(
+      "aria-label",
+      b
+        ? t("展开地图面板", "Expand map panel")
+        : t("收起地图面板", "Collapse map panel"),
+    );
     panel.title = panel.getAttribute("aria-label");
     panel.setAttribute("aria-expanded", String(!b));
     setContent(panel, icon(b ? "ChevronDown" : "ChevronUp", 16));
   }
 
-  const { updateCutaway } = floorControls({ st, R });
+  const { updateCutaway } = floorControls({ st, R, view });
   const loader = recordLoader(
     signal,
     records.accept,
@@ -2535,7 +2864,17 @@ export function mountMap(db, history, signal, onRoomChange) {
   );
   function recordsAction() {
     return loader.action
-      ? btn("more-records", "", loader.action, "inline-action")
+      ? btn(
+          "more-records",
+          "",
+          t(
+            loader.action,
+            loader.action.startsWith("重试")
+              ? "Retry loading related content"
+              : "Load more related content",
+          ),
+          "inline-action",
+        )
       : "";
   }
   function render(action = "keep", keepScroll = false, writeAddress = true) {
@@ -2579,10 +2918,11 @@ export function mountMap(db, history, signal, onRoomChange) {
     syncSearch();
 
     setContent($("#when"), icon("Clock3", 19));
-    $("#when").title = st.date + " " + st.time + " · 北京时间";
+    $("#when").title =
+      st.date + " " + st.time + t(" · 北京时间", " · China Standard Time");
     $("#when").setAttribute(
       "aria-label",
-      "日期与时间 " + st.date + " " + st.time,
+      t("日期与时间 ", "Date and time ") + st.date + " " + st.time,
     );
     setContent($("#layer-tool"), icon("Layers", 19));
     setContent($("#rail-picker"), railPicker(st));
@@ -2599,8 +2939,8 @@ export function mountMap(db, history, signal, onRoomChange) {
       $("#campuses"),
       nav(
         "all",
-        "全校",
-        "查看所有校区",
+        t("全校", "All campuses"),
+        t("查看所有校区", "View all campuses"),
         searchPins || found?.board
           ? pinScope === "all"
           : panoramic() || st.spread === "all",
@@ -2650,9 +2990,9 @@ export function mountMap(db, history, signal, onRoomChange) {
     setContent(
       $("#tabs"),
       [
-        ["class", "教室", "GraduationCap"],
-        ["bus", "校车", "BusFront"],
-        ["news", "动态", "NotebookText"],
+        ["class", t("教室", "Classrooms"), "GraduationCap"],
+        ["bus", t("校车", "Shuttles"), "BusFront"],
+        ["news", t("动态", "Updates"), "NotebookText"],
       ]
         .map(([k, name, ic]) =>
           btn(
@@ -2700,18 +3040,26 @@ export function mountMap(db, history, signal, onRoomChange) {
     const f = current();
     if (searchPins || found?.board) {
       const fit = searchPins
-        ? "查看 " + searchPins.length + " 处位置"
+        ? t(
+            `查看 ${searchPins.length} 处位置`,
+            "Show " + countLabel(searchPins.length, "", "location"),
+          )
         : areaOrder.includes(pinScope)
-          ? "仅看校区"
+          ? t("仅看校区", "Only this campus")
           : timetableStatus === "ready"
-            ? "未标站台"
-            : "查看校区范围";
+            ? t("未标站台", "No mapped stops")
+            : t("查看校区范围", "Fit campus");
       setContent(
         $("#ranges"),
         btn("map", "fit", icon("Scan", 14) + fit, "range chosen") +
           (!found?.board || pinScope === "all"
-            ? btn("range", "all", "退出搜索", "range")
-            : btn("board-area", "all", "全部乘车点", "range")),
+            ? btn("range", "all", t("退出搜索", "Exit search"), "range")
+            : btn(
+                "board-area",
+                "all",
+                t("全部乘车点", "All boarding stops"),
+                "range",
+              )),
       );
     }
     const pin = atlas.dataset.card === "place";
@@ -2736,7 +3084,7 @@ export function mountMap(db, history, signal, onRoomChange) {
           "",
           icon("ChevronLeft", 15) + esc(st.tripReturn.text),
           "inline-action back-ride",
-          "返回校车站",
+          t("返回校车站", "Back to shuttle stop"),
         ),
       );
     }
@@ -2756,22 +3104,26 @@ export function mountMap(db, history, signal, onRoomChange) {
       }
     }
     $("#search").placeholder = media.matches
-      ? "搜索地点、教室"
+      ? t("搜索地点、教室", "Search map")
       : lens === "class"
-        ? "输入教室编号或教学楼"
-        : "搜地点、教室、活动或车站";
+        ? t("输入教室编号或教学楼", "Room or building")
+        : t("搜地点、教室、活动或车站", "Places, rooms, stops");
     list.scrollTop = keepScroll ? scroll : 0;
     $("#legendbox").hidden = !(
       st.layers.candidates &&
       C[st.campus].features.some((f) => f.kind === "candidate")
     );
     if (!$("#legendbox").hidden)
-      setContent($("#legendbox"), "<i></i>候选轮廓 · 待核实");
+      setContent(
+        $("#legendbox"),
+        "<i></i>" +
+          t("候选轮廓 · 待核实", "Estimated building outlines · Unverified"),
+      );
     const transitMarks = new Map(
       areaOrder
         .flatMap((k) => boardingReferences(B, st.date, k))
         .filter((x) => x.fid)
-        .map((x) => [x.fid, x.label]),
+        .map((x) => [x.fid, busStopName(x.label)]),
     );
     const mapState = {
       ...st,
@@ -2812,7 +3164,7 @@ export function mountMap(db, history, signal, onRoomChange) {
             },
             () => {
               if (!signal.aborted && st.selected === f.id)
-                toast("楼层图加载失败");
+                toast(t("楼层图加载失败", "Could not load the floor plan"));
             },
           )
           .finally(() => pendingFloors.delete(f.id));
@@ -2839,8 +3191,8 @@ export function mountMap(db, history, signal, onRoomChange) {
               {
                 fid,
                 aed: true,
-                label: at ? labelOf(f) + " · " + at : labelOf(f),
-                full: f.name + " " + (at || "AED"),
+                label: at ? labelOf(f) + " · " + displayName(at) : labelOf(f),
+                full: placeName(f) + " " + (displayName(at) || "AED"),
               },
             ]
           : [];
@@ -3009,9 +3361,12 @@ export function mountMap(db, history, signal, onRoomChange) {
         if (more) openVenue();
         if (st.floor)
           toast(
-            (st.mode === "3d" ? "已高亮 " : "楼层参考 · ") +
-              v +
-              " 层 · 整层示意",
+            st.mode === "3d"
+              ? t(
+                  `已高亮 ${v} 层 · 整层示意`,
+                  `Floor ${v} highlighted · Schematic`,
+                )
+              : t(`楼层参考 · ${v} 层 · 整层示意`, `Floor ${v} · Schematic`),
           );
         break;
       }
@@ -3121,7 +3476,9 @@ export function mountMap(db, history, signal, onRoomChange) {
         st.floor = "";
         st.stopIdx = null;
         resetQuery();
-        st.query = (v === "all" ? "" : shortName[v]) + "校车站";
+        st.query = english
+          ? (v === "all" ? "" : campusFull[v] + " ") + "shuttle stops"
+          : (v === "all" ? "" : schedule.areas[v].short) + "校车站";
         normalSheet();
         render("reset");
         break;
@@ -3301,10 +3658,14 @@ export function mountMap(db, history, signal, onRoomChange) {
         to: st.to,
         key: r.key,
         index: r.end,
-        text: routeLabel(st.to, r.table) + "下车 · " + end,
+        text: t(
+          routeLabel(st.to, r.table) + "下车 · " + end,
+          "Alight at " + busStopName(routeLabel(st.to, r.table)) + " · " + end,
+        ),
       };
     }
-    if (!/^附近/.test(st.query)) aedOrigin = { point: [view.v.cx, view.v.cy] };
+    if (!/^(附近|nearby\b)/i.test(st.query))
+      aedOrigin = { point: [view.v.cx, view.v.cy] };
     replaceNext = !!st.query;
     st.story = "";
     st.spread = "";
@@ -3333,8 +3694,10 @@ export function mountMap(db, history, signal, onRoomChange) {
       render("keep", true);
       return;
     }
-    const exactRail = $$(".transport-hits [data-do=station]").find(
-      (b) => b.dataset.v === st.query.trim(),
+    const exactRail = $$(".transport-hits [data-do=station]").find((b) =>
+      [b.dataset.v, stationName(b.dataset.v)].some(
+        (name) => clean(name) === clean(st.query),
+      ),
     );
     if (exactRail) {
       exactRail.click();
@@ -3377,11 +3740,21 @@ export function mountMap(db, history, signal, onRoomChange) {
     if (x.board || x.pins.length || x.ambiguous) {
       normalSheet();
       if (!x.pins.length && !x.board)
-        toast("有多个同名地点，请先选择校区和楼栋");
+        toast(
+          t(
+            "有多个同名地点，请先选择校区和楼栋",
+            "Several places share this name. Choose a campus and building.",
+          ),
+        );
       return;
     }
     if (!x.exact && x.matches.length > 1) {
-      toast("匹配到多间教室，请补全代码或从列表选择");
+      toast(
+        t(
+          "匹配到多间教室，请补全代码或从列表选择",
+          "Several classrooms match. Enter the full code or choose from the list.",
+        ),
+      );
       return;
     }
     if (x.exact) chooseRoom(x.exact.code);
@@ -3455,7 +3828,7 @@ export function mountMap(db, history, signal, onRoomChange) {
     }
     const fallback = () => {
       modal(
-        "分享位置",
+        t("分享位置", "Share location"),
 
         '<input id="share-link" readonly value="' + attr(u.href) + '">',
       );
@@ -3467,7 +3840,7 @@ export function mountMap(db, history, signal, onRoomChange) {
     }
     navigator.clipboard
       .writeText(u.href)
-      .then(() => toast("已复制位置链接"), fallback);
+      .then(() => toast(t("已复制位置链接", "Link copied")), fallback);
   }
   function goBack(fromStory) {
     if (stackLevel > 0 && history.state?.atlas) {
@@ -3572,7 +3945,12 @@ export function mountMap(db, history, signal, onRoomChange) {
         pick(e.venue);
         return;
       }
-      toast("此报道尚未核实地点，已回到地图。");
+      toast(
+        t(
+          "此报道尚未核实地点，已回到地图。",
+          "The location in this story is unconfirmed. Showing the campus map.",
+        ),
+      );
     }
     if (
       stopOptions.includes(+p.get("from")) &&
@@ -3603,7 +3981,13 @@ export function mountMap(db, history, signal, onRoomChange) {
         st.floor = p.get("floor");
     } else if (p.has("q") || p.has("room")) {
       st.query = (p.get("q") || p.get("room") || "").trim().slice(0, 90);
-    } else if (p.has("place")) toast("没有找到这个地点，已显示校区地图。");
+    } else if (p.has("place"))
+      toast(
+        t(
+          "没有找到这个地点，已显示校区地图。",
+          "Could not find that place. Showing the campus map.",
+        ),
+      );
     if (
       !st.selected &&
       Object.hasOwn(categories, p.get("filter")) &&
@@ -3704,6 +4088,7 @@ export function mountMap(db, history, signal, onRoomChange) {
   return () => {
     view.destroyed = true;
     view.resize.disconnect();
+    view.themeObserver?.disconnect();
     cancelAnimationFrame(view.raf);
     cancelAnimationFrame(view.transition);
     clearTimeout(view.wheelTimer);

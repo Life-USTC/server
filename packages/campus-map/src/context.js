@@ -2,6 +2,44 @@
 import { bounds, intersects } from "./world.js";
 
 const detailZoom = 0.1;
+const lightPalette = {
+  park: "#d4e7d1",
+  water: "#bcdce9",
+  river: "#c7dfea",
+  nearbyWater: "#c3dde8",
+  green: "#d7e8d4",
+  building: "#dce5df",
+  street: "#ffffff",
+  mainRoad: "#fbfaf3",
+  campusCasing: "#cad8d0",
+  cityCasing: "#dbe5dd",
+  labelHalo: "#f6faf5e6",
+  label: {
+    metro: "#547895",
+    road: "#788d83",
+    water: "#52819a",
+    park: "#598463",
+  },
+};
+const darkPalette = {
+  park: "#253932",
+  water: "#19374b",
+  river: "#254863",
+  nearbyWater: "#1b3a4e",
+  green: "#294037",
+  building: "#26363d",
+  street: "#3a4e54",
+  mainRoad: "#4f646b",
+  campusCasing: "#2b3d44",
+  cityCasing: "#23343c",
+  labelHalo: "#121e24e6",
+  label: {
+    metro: "#a4c3e0",
+    road: "#bbcacc",
+    water: "#a6cadf",
+    park: "#aecbb9",
+  },
+};
 
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export class ContextMap {
@@ -96,7 +134,8 @@ export class ContextMap {
   ) {
     const cn = surface || this.canvas,
       c = surface ? surface.getContext("2d") : this.c,
-      dpr = surface ? 1 : Math.min(devicePixelRatio || 1, 2);
+      dpr = surface ? 1 : Math.min(devicePixelRatio || 1, 2),
+      palette = this.dark ? darkPalette : lightPalette;
     if (cn.width !== Math.round(w * dpr) || cn.height !== Math.round(h * dpr)) {
       cn.width = Math.round(w * dpr);
       cn.height = Math.round(h * dpr);
@@ -133,20 +172,25 @@ export class ContextMap {
           c.stroke(path);
         }
       };
-      fill("zone-park", "#d4e7d1");
-      fill("zone-water", "#bcdce9");
+      fill("zone-park", palette.park);
+      fill("zone-water", palette.water);
       stroke(
         "river",
-        "#c7dfea",
+        palette.river,
         Math.min(campus ? 12 : 6, Math.max(1.1, scale * 16)),
       );
       if (scale > detailZoom) {
         c.globalAlpha = Math.min(1, (scale - detailZoom) * 5.1);
-        fill("water", "#c3dde8");
-        fill("green", "#d7e8d4");
-        fill("building", "#dce5df");
-        stroke("street", "#fff", Math.max(0.85, Math.min(14, 6 * scale)));
-        if (scale > 0.22) stroke("minor", "#fff", Math.min(14, 3 * scale));
+        fill("water", palette.nearbyWater);
+        fill("green", palette.green);
+        fill("building", palette.building);
+        stroke(
+          "street",
+          palette.street,
+          Math.max(0.85, Math.min(14, 6 * scale)),
+        );
+        if (scale > 0.22)
+          stroke("minor", palette.street, Math.min(14, 3 * scale));
       }
       c.globalAlpha = campus ? 0.8 : 1;
       for (let j = 4; j >= 0; j--) {
@@ -160,7 +204,7 @@ export class ContextMap {
                 scale * [28, 23, 19, 13, 9][j] + [2.1, 1.9, 1.5, 0.85, 0.5][j],
               ),
             );
-        stroke(j, j <= 1 ? "#fbfaf3" : "#fff", width);
+        stroke(j, j <= 1 ? palette.mainRoad : palette.street, width);
       }
       c.restore();
       return;
@@ -174,6 +218,8 @@ export class ContextMap {
       if (close) c.closePath();
     }
     const small = w < 520;
+    if (!moving)
+      c.font = `500 ${small ? 9 : 11}px "Noto Sans CJK SC",sans-serif`;
     const labels = [],
       blocked = [...excluded];
     c.lineCap = "round";
@@ -187,13 +233,14 @@ export class ContextMap {
       c.beginPath();
       strokePath(contour, true);
       for (const hole of g.slice(1)) strokePath(hole.map(p), true);
-      c.fillStyle = kind === "park" ? "#d4e7d1" : "#bcdce9";
+      c.fillStyle = kind === "park" ? palette.park : palette.water;
       c.fill("evenodd");
-      const idx = name ? 0 : -1;
-      if (idx >= 0 && !campus && u - x > 26)
-        labels.push([name, (x + u) / 2, (y + v) / 2, 0, kind, idx * 4]);
+      if (!moving && name && !campus && u - x > 26) {
+        const label = this.displayName?.(name) || name;
+        labels.push([label, (x + u) / 2, (y + v) / 2, 0, kind, 0]);
+      }
     }
-    c.strokeStyle = "#c7dfea";
+    c.strokeStyle = palette.river;
     c.lineWidth = Math.min(campus ? 12 : 6, Math.max(1.1, scale * 16));
     c.beginPath();
     for (const g of this.data.rivers) if (inView(g.rect)) strokePath(g.map(p));
@@ -209,9 +256,9 @@ export class ContextMap {
         c.fill();
       };
       for (const [, water, g] of detail.greens)
-        fillPoly(g, water ? "#c3dde8" : "#d7e8d4");
-      for (const [, g] of detail.buildings) fillPoly(g, "#dce5df");
-      c.strokeStyle = "#ffffff";
+        fillPoly(g, water ? palette.nearbyWater : palette.green);
+      for (const [, g] of detail.buildings) fillPoly(g, palette.building);
+      c.strokeStyle = palette.street;
       for (const [, minor, , g] of detail.streets) {
         if (!inView(g.rect) || (minor && scale < 0.22)) continue;
         c.beginPath();
@@ -226,25 +273,30 @@ export class ContextMap {
       if (!inView(g.rect) || (!campus && scale < 0.08 && type === 4)) continue;
       const line = g.map(p);
       roads[type].push(line);
-      const idx = name ? type : -1;
-      if (moving || idx < 0) continue;
+      if (moving || !name) continue;
+      const label = this.displayName?.(name) || name;
+      // Translated names use their measured width to fit along a segment.
+      const width =
+        label === name
+          ? name.length * (small ? 8.5 : 10)
+          : c.measureText(label).width;
       for (let i = 0; i < line.length - 1; i++) {
         const start = line[i],
           end = line[i + 1],
           d = distance(start, end);
-        if (d < name.length * (small ? 8.5 : 10) + 10) continue;
+        if (d < width + 10) continue;
         for (const ratio of d > 180 ? [0.5, 0.25, 0.75] : [0.5]) {
           const x = start[0] + ratio * (end[0] - start[0]),
             y = start[1] + ratio * (end[1] - start[1]);
           let a = Math.atan2(end[1] - start[1], end[0] - start[0]);
           if (Math.abs(a) > Math.PI / 2) a -= Math.sign(a) * Math.PI;
           labels.push([
-            name,
+            label,
             x,
             y,
             a,
             "road",
-            idx + 16 + Math.hypot(w * 0.5 - x, h * 0.5 - y) / 60,
+            type + 16 + Math.hypot(w * 0.5 - x, h * 0.5 - y) / 60,
           ]);
         }
       }
@@ -264,11 +316,11 @@ export class ContextMap {
         c.lineWidth = pass ? width : width + (campus ? 1.1 : 0.8);
         c.strokeStyle = pass
           ? j <= 1
-            ? "#fbfaf3"
-            : "#ffffff"
+            ? palette.mainRoad
+            : palette.street
           : campus
-            ? "#cad8d0"
-            : "#dbe5dd";
+            ? palette.campusCasing
+            : palette.cityCasing;
         c.beginPath();
         for (const line of roads[j]) strokePath(line);
         c.stroke();
@@ -277,7 +329,6 @@ export class ContextMap {
     c.globalAlpha = 1;
     if (moving) return;
 
-    c.font = "500 " + (small ? 9 : 11) + 'px "Noto Sans CJK SC",sans-serif';
     c.textAlign = "center";
     c.textBaseline = "middle";
     const placed = new Set();
@@ -301,17 +352,10 @@ export class ContextMap {
       c.save();
       c.translate(x, y);
       c.rotate(a);
-      c.strokeStyle = "#f6faf5e6";
+      c.strokeStyle = palette.labelHalo;
       c.lineWidth = 3;
       c.strokeText(name, 0, 0);
-      c.fillStyle =
-        type === "metro"
-          ? "#547895"
-          : type === "road"
-            ? "#788d83"
-            : type === "water"
-              ? "#52819a"
-              : "#598463";
+      c.fillStyle = palette.label[type] || palette.label.park;
       c.fillText(name, 0, 0);
       c.restore();
       placed.add(name);

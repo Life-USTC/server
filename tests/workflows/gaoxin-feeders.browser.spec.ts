@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.use({ locale: "zh-CN" });
+
 test("Gaoxin feeders appear among dated bus route choices with published service hours", async ({
   page,
 }) => {

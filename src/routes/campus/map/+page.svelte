@@ -5,6 +5,10 @@ import { pushState, replaceState } from "$app/navigation";
 import { page } from "$app/state";
 import "@/features/campus-map/engine/map.css";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
+import type { PageData } from "./$types";
+
+let { data }: { data: PageData } = $props();
+const copy = $derived(data.mapCopy);
 
 const preloadFiles = ["campuses", "district"];
 const files = [
@@ -78,29 +82,29 @@ onMount(() => {
 </svelte:head>
 <div class="atlas-frame">
  {#if failed}
- <p role="alert">地图加载失败，<a href={page.url.href} data-sveltekit-reload>重新加载</a></p>
+ <p role="alert">{copy.loadFailed} <a href={page.url.href} data-sveltekit-reload>{copy.reload}</a></p>
  {:else}
 <div id="atlas">
-<div id="map-menu" popover="auto"><h3>校区</h3><nav aria-label="选择校区" id="campuses"></nav><h3>合肥地铁</h3><nav aria-label="选择地铁线路" id="rail-picker"></nav></div><div id="shell">
+<div id="map-menu" popover="auto"><h3>{copy.campuses}</h3><nav aria-label={copy.chooseCampus} id="campuses"></nav><h3>{copy.metro}</h3><nav aria-label={copy.chooseMetroLine} id="rail-picker"></nav></div><div id="shell">
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div aria-label="校园地图，可用方向键平移，加减键缩放，Home 键重置视角" id="mapview" role="application" tabindex="0">
+<div aria-label={copy.mapKeyboardHelp} id="mapview" role="application" tabindex="0">
 <canvas aria-hidden="true" id="surround"></canvas><canvas aria-hidden="true" id="paper"></canvas><canvas aria-hidden="true" hidden="" id="scene"></canvas>
-<div hidden="" id="ride-layer"></div><svg aria-hidden="true" id="streettrace"><path fill="none" stroke="#106f65" stroke-dasharray="9 6" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></path></svg><div id="campus-labels"></div><div id="labels"></div><nav aria-label="地图范围" id="ranges"></nav>
-<button aria-label="放大查看相邻校区" class="float-panel" data-do="range" data-v="core" hidden="" id="inset" type="button"><canvas aria-hidden="true"></canvas><span aria-hidden="true" class="inset-tags"></span><span class="inset-bottom"></span></button>
-<div class="floatbar"><button type="button" aria-controls="map-calendar" aria-label="日期与时间" data-do="time" id="when"></button><button type="button" aria-controls="map-menu" aria-label="校区与地铁" data-do="choose-map" id="layer-tool"></button></div>
+<div hidden="" id="ride-layer"></div><svg aria-hidden="true" id="streettrace"><path fill="none" stroke="var(--map-trace-stroke)" stroke-dasharray="9 6" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></path></svg><div id="campus-labels"></div><div id="labels"></div><nav aria-label={copy.mapArea} id="ranges"></nav>
+<button aria-label={copy.nearbyCampuses} class="float-panel" data-do="range" data-v="core" hidden="" id="inset" type="button"><canvas aria-hidden="true"></canvas><span aria-hidden="true" class="inset-tags"></span><span class="inset-bottom"></span></button>
+<div class="floatbar"><button type="button" aria-controls="map-calendar" aria-label={copy.dateAndTime} data-do="time" id="when"></button><button type="button" aria-controls="map-menu" aria-label={copy.campusesAndMetro} data-do="choose-map" id="layer-tool"></button></div>
 <div id="navtools"></div>
 <div hidden="" id="legendbox"></div>
-<div class="attribution"><span id="scale"></span><div class="fineprint">© <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap</a> · <a href="https://map.ustc.edu.cn/" rel="noopener noreferrer" target="_blank">中国科大虚拟校园</a></div></div>
-<div aria-hidden="true" class="loading-mark">正在载入校区模型</div>
-<aside aria-label="地点与开放时间" class="float-panel" hidden="" id="venue-pin"></aside><button aria-label="搜索其他地点" class="float-panel" data-do="venue-search" hidden="" id="venue-search" type="button"></button></div>
-<aside aria-label="地图搜索与详情" id="panel">
-<button aria-label="调整面板高度" class="handle" data-do="expand" id="handle" type="button"><span></span></button>
+<div class="attribution"><span id="scale"></span><div class="fineprint">© <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap</a> · <a href="https://map.ustc.edu.cn/" rel="noopener noreferrer" target="_blank">{copy.virtualCampus}</a></div></div>
+<div aria-hidden="true" class="loading-mark">{copy.loadingModels}</div>
+<aside aria-label={copy.placeHours} class="float-panel" hidden="" id="venue-pin"></aside><button aria-label={copy.searchOtherPlaces} class="float-panel" data-do="venue-search" hidden="" id="venue-search" type="button"></button></div>
+<aside aria-label={copy.searchAndDetails} id="panel">
+<button aria-label={copy.resizePanel} class="handle" data-do="expand" id="handle" type="button"><span></span></button>
 <div class="panel-top">
-<div class="search-box"><span aria-hidden="true" id="search-glyph"></span><input aria-label="搜索教室、地点、机构或活动" autocapitalize="characters" autocomplete="off" id="search" disabled={!ready} placeholder="搜教室、地点、机构或活动" spellcheck="false" type="search"/><button aria-label="清空搜索" class="clear" data-do="clear" hidden="" id="clear" title="清空搜索" type="button"></button><kbd id="slash">/</kbd></div>
+<div class="search-box"><span aria-hidden="true" id="search-glyph"></span><input aria-label={copy.searchLabel} autocapitalize="characters" autocomplete="off" id="search" disabled={!ready} placeholder={copy.searchPlaceholder} spellcheck="false" type="search"/><button aria-label={copy.clearSearch} class="clear" data-do="clear" hidden="" id="clear" title={copy.clearSearch} type="button"></button><kbd id="slash">/</kbd></div>
 {#if selectedRoom}
   <SaveButton type="room" id={selectedRoom} name={selectedRoom} compact />
 {/if}
-<nav aria-label="地图功能" id="tabs"></nav><button aria-label="收起地图面板" data-do="fold" id="fold-panel" type="button"></button>
+<nav aria-label={copy.mapFeatures} id="tabs"></nav><button aria-label={copy.collapsePanel} data-do="fold" id="fold-panel" type="button"></button>
 </div>
 <div id="content" tabindex="-1"></div>
 </aside>
@@ -115,5 +119,24 @@ onMount(() => {
  {/if}
 </div>
 <style>
-.atlas-frame{display:flex;height:100%;min-height:0;--primary-text:#086269;--background:white}
+.atlas-frame {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  --primary-text: #086269;
+  --background: #fff;
+  --map-trace-stroke: #106f65;
+}
+:global(:root[data-theme="dark"]) .atlas-frame {
+  --primary-text: #8edcd3;
+  --background: #121e24;
+  --map-trace-stroke: #8edcd3;
+}
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme])) .atlas-frame {
+    --primary-text: #8edcd3;
+    --background: #121e24;
+    --map-trace-stroke: #8edcd3;
+  }
+}
 </style>

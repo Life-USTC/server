@@ -1,7 +1,10 @@
 import { feederOptions } from "./feeders.js";
+import { english, t as translate } from "./language.js";
 import { platformEstimate } from "./platform.js";
 import {
   boardingReferences,
+  busStopDetail,
+  busStopName,
   campusForStop,
   datedLabel,
   nextTrip,
@@ -14,6 +17,7 @@ import {
   weekText,
 } from "./rules.js";
 import schedule from "./services.js";
+import { stationName } from "./stations.js";
 import { btn, esc, iBtn, icon, labelOf, url } from "./ui.js";
 export function shuttlePanel({
   B,
@@ -42,7 +46,10 @@ export function shuttlePanel({
     const options = [
       ...stopOptions.map((k) => [k, stopName(k)]),
       ...(target === "from" || campusForStop[st.from] === "high"
-        ? feederOptions.map((name) => [name, name + "地铁站"])
+        ? feederOptions.map((name) => [
+            name,
+            translate(name + "地铁站", stationName(name) + " Metro"),
+          ])
         : []),
     ]
       .map(
@@ -58,11 +65,15 @@ export function shuttlePanel({
       .join("");
     return (
       '<label class="stop-select"><span>' +
-      (target === "from" ? "出发" : "到达") +
+      (target === "from"
+        ? translate("出发", "From")
+        : translate("到达", "To")) +
       '</span><select id="' +
       target +
       '" aria-label="' +
-      (target === "from" ? "出发校车站" : "到达校车站") +
+      (target === "from"
+        ? translate("出发校车站", "Departure shuttle stop")
+        : translate("到达校车站", "Arrival shuttle stop")) +
       '">' +
       options +
       "</select>" +
@@ -119,7 +130,7 @@ export function shuttlePanel({
       best?.b ?? stopOptions.find((k) => campusForStop[k] !== f.campus),
     );
   }
-  const stopName = (id) => datedLabel(B, st.date, id);
+  const stopName = (id) => busStopName(datedLabel(B, st.date, id));
   function departuresAt(fid) {
     const results = new Map();
     for (const key of B.patterns[B.dates[st.date]?.[0]] || []) {
@@ -146,7 +157,9 @@ export function shuttlePanel({
             key,
             depart,
             rank,
-            via: route.map((k) => routeLabel(k, t.table)).join(" → "),
+            via: route
+              .map((k) => busStopName(routeLabel(k, t.table)))
+              .join(" → "),
           });
       }
     }
@@ -160,8 +173,11 @@ export function shuttlePanel({
       const time = o.depart
         ? o.depart >= st.time
           ? o.depart
-          : "今日已结束"
-        : B.trips[o.key].times[0] + " 始发";
+          : translate("今日已结束", "Service ended today")
+        : translate(
+            B.trips[o.key].times[0] + " 始发",
+            "Leaves origin at " + B.trips[o.key].times[0],
+          );
       return btn(
         "scheduled-trip",
         o.key,
@@ -174,7 +190,12 @@ export function shuttlePanel({
     return (
       '<div class="inside-list destinations">' +
       (choices.join("") ||
-        (B.dates[st.date] ? "本站当日无出发班次" : "当天时刻表尚未收录")) +
+        (B.dates[st.date]
+          ? translate(
+              "本站当日无出发班次",
+              "No departures from this stop on this date",
+            )
+          : translate("当天时刻表尚未收录", "No timetable for this date"))) +
       "</div>"
     );
   }
@@ -200,19 +221,26 @@ export function shuttlePanel({
     } else {
       st.mode = st.preferred;
       st.stopIdx = null;
-      toast("仅标出园区方位，未收录校内三维建筑。");
+      toast(
+        translate(
+          "仅标出园区方位，未收录校内三维建筑。",
+          "The marker shows the campus area. A 3D model is unavailable here.",
+        ),
+      );
     }
     return ref ? "focus" : "reset";
   }
   function recordedTime(ride, index) {
     if (!ride.times[index] && index === ride.end) {
       const info = platformEstimate(ride);
-      if (info) return "约 " + info.value;
+      if (info) return translate("约 ", "About ") + info.value;
     }
     if (!ride.times[index])
-      return index === ride.route.length - 1 ? "未列到时" : "途经 · 未列时刻";
+      return index === ride.route.length - 1
+        ? translate("未列到时", "Arrival time unavailable")
+        : translate("途经 · 未列时刻", "Passes this stop · No posted time");
     if (index === ride.route.length - 1 && ride.meta.estimated)
-      return "约 " + ride.times[index];
+      return translate("约 ", "About ") + ride.times[index];
     return ride.times[index];
   }
   function tripSource(t) {
@@ -224,26 +252,33 @@ export function shuttlePanel({
       date: st.date,
     });
     return links([
-      url(sourceUrl, "当期时刻表", "source"),
-      url(`/catalog/bus?${q}`, "完整时刻表", "source"),
+      url(sourceUrl, translate("当期时刻表", "Current timetable"), "source"),
+      url(
+        `/catalog/bus?${q}`,
+        translate("完整时刻表", "Full timetable"),
+        "source",
+      ),
       schedule.adjustments[src]
-        ? source(schedule.adjustments[src], "调整通知")
+        ? source(
+            schedule.adjustments[src],
+            translate("调整通知", "Service update"),
+          )
         : "",
     ]);
   }
   function rideBody(ride) {
     const list = ride.route
       .map((id, i) => {
-        const name = routeLabel(id, ride.table);
+        const name = busStopName(routeLabel(id, ride.table));
         const on = i === ride.start,
           off = i === ride.end;
         const sel = i === st.stopIdx;
         const label = on
-          ? "上车"
+          ? translate("上车", "Board")
           : off
-            ? "下车"
+            ? translate("下车", "Alight")
             : i > ride.start && i < ride.end
-              ? "途经"
+              ? translate("途经", "Via")
               : "";
         return (
           '<li class="ride-node ' +
@@ -263,7 +298,7 @@ export function shuttlePanel({
               "</time>" +
               icon("ChevronRight", 13),
             "node-button",
-            name + "，查看位置",
+            translate(name + "，查看位置", "View " + name + " on the map"),
           ) +
           "</li>"
         );
@@ -277,45 +312,53 @@ export function shuttlePanel({
       : "";
     const pickName = ref[1] ? facets.get(ref[1])?.name : null;
     const full = st.stopIdx == null;
+    const boarding = english
+      ? ride.meta.boardingEn || ride.meta.boarding
+      : ride.meta.boarding;
     return (
       '<div class="ride-card"><div class="ride-title"><b>' +
-      esc(ride.meta.name) +
+      esc(english ? ride.meta.nameEn || ride.meta.name : ride.meta.name) +
       "</b>" +
       (ride.added
-        ? badge("新增试行", "ok")
+        ? badge(translate("新增试行", "New trial"), "ok")
         : ride.meta.extra
-          ? badge("研考增开", "warn")
-          : badge("时刻表")) +
+          ? badge(translate("研考增开", "Exam shuttle"), "warn")
+          : badge(translate("时刻表", "Scheduled"))) +
       "</div>" +
       '<ol class="route-stops">' +
       list +
       "</ol>" +
       detail +
-      (ride.meta.boarding
-        ? '<p class="boarding">' + esc(ride.meta.boarding) + "</p>"
-        : "") +
+      (boarding ? '<p class="boarding">' + esc(boarding) + "</p>" : "") +
       (ride.arrive === null && !platformEstimate(ride)
-        ? note("所选下车站没有公布到达时刻。", "Clock3", "soft")
+        ? note(
+            translate(
+              "所选下车站没有公布到达时刻。",
+              "No arrival time is published for the selected stop.",
+            ),
+            "Clock3",
+            "soft",
+          )
         : "") +
       '<div class="ride-buttons">' +
       (full
         ? btn(
             "bus-location",
             ride.start,
-            icon("MapPin", 16) + "上车点",
+            icon("MapPin", 16) + translate("上车点", "Boarding stop"),
             "secondary",
           ) +
           btn(
             "bus-location",
             ride.end,
-            icon("MapPin", 16) + "下车点",
+            icon("MapPin", 16) + translate("下车点", "Drop-off stop"),
             "secondary",
           )
         : pickName
           ? btn(
               "place",
               ref[1],
-              "查看地点" + icon("ArrowRight", 15),
+              translate("查看地点", "View place") + icon("ArrowRight", 15),
               "secondary",
             )
           : "") +
@@ -338,24 +381,34 @@ export function shuttlePanel({
           "saved",
           "",
           icon("ChevronLeft", 15) +
-            "返回 " +
+            translate("返回 ", "Back to ") +
             esc(st.savedPlace.room || labelOf(prev)),
           "back-btn",
         )
       : "";
     let header =
-      '<div class="explore-title"><h2>校车查询</h2>' +
+      '<div class="explore-title"><h2>' +
+      translate("校车查询", "Campus Shuttle") +
+      "</h2>" +
       dateBadge() +
       "</div>" +
       '<div class="planner">' +
       selectStops(st.from, "from") +
-      iBtn("swap", "", "ArrowLeftRight", "交换出发和到达站", "swap") +
+      iBtn(
+        "swap",
+        "",
+        "ArrowLeftRight",
+        translate("交换出发和到达站", "Swap departure and arrival stops"),
+        "swap",
+      ) +
       selectStops(st.to, "to") +
       "</div>";
     const boardLink = btn(
       "board-area",
       "all",
-      icon("MapPinned", 15) + "按校区看当日乘车点" + icon("ChevronRight", 15),
+      icon("MapPinned", 15) +
+        translate("按校区看当日乘车点", "Today's boarding stops by campus") +
+        icon("ChevronRight", 15),
       "plain-link journey-link",
     );
     if (back) header += '<div class="return-line">' + back + "</div>";
@@ -367,21 +420,39 @@ export function shuttlePanel({
       " · " +
       weekText(st.date) +
       "</span><span>" +
-      (B.dates[st.date] ? `同车可达 ${rows.length} 班` : "当前快照未覆盖") +
+      (B.dates[st.date]
+        ? translate(`同车可达 ${rows.length} 班`, `${rows.length} direct trips`)
+        : translate("当前快照未覆盖", "Date not covered")) +
       "</span></div>";
     if (!rows.length) {
       const noDate = !B.dates[st.date],
         same = campusForStop[st.from] === campusForStop[st.to];
       const h = noDate
-        ? "当前快照无此日期"
+        ? translate(
+            "当前快照无此日期",
+            "This date is outside the published timetable",
+          )
         : same
-          ? "请选择不同校区"
-          : "所选方向未列直达班车";
+          ? translate("请选择不同校区", "Choose different campuses")
+          : translate(
+              "所选方向未列直达班车",
+              "No direct shuttle in this direction",
+            );
       return (
         header +
         empty(
           h,
-          noDate ? "暂时没有这天的数据。" : same ? "请选择不同的校区。" : "",
+          noDate
+            ? translate(
+                "暂时没有这天的数据。",
+                "No timetable is available for this date.",
+              )
+            : same
+              ? translate(
+                  "请选择不同的校区。",
+                  "Choose stops on different campuses.",
+                )
+              : "",
         ) +
         alternate() +
         boardLink
@@ -391,54 +462,79 @@ export function shuttlePanel({
       btn(
         "trip",
         x.key,
-        esc(x.depart || "途经") +
-          (x.meta.extra ? "<sup>加</sup>" : x.added ? "<sup>新</sup>" : ""),
+        esc(x.depart || translate("途经", "Via")) +
+          (x.meta.extra
+            ? "<sup>" + translate("加", "+") + "</sup>"
+            : x.added
+              ? "<sup>" + translate("新", "New") + "</sup>"
+              : ""),
         "time-chip" + (r?.key === x.key ? " on" : ""),
-        "选择 " + (x.depart || "未列时刻") + " 班车",
+        translate(
+          "选择 " + (x.depart || "未列时刻") + " 班车",
+          x.depart
+            ? "Select the " + x.depart + " shuttle"
+            : "Select the shuttle with no posted time",
+        ),
       );
     const from = r
       ? r.depart
         ? r.depart < st.time
-          ? "已过表列发车时刻"
-          : "该站发车"
-        : "本站未列时刻"
+          ? translate("已过表列发车时刻", "Scheduled departure has passed")
+          : translate("该站发车", "Departs this stop")
+        : translate("本站未列时刻", "Departure time unavailable")
       : "";
     const info = r
       ? '<div class="trip-highlight"><div><small>' +
         from +
         "</small><b>" +
-        (r.depart || "途经") +
+        (r.depart || translate("途经", "Via")) +
         "</b></div><span>" +
         icon("ArrowRight", 21) +
         "</span><div><small>" +
         (r.arrive
           ? r.meta.estimated && r.end === r.route.length - 1
-            ? "预计到达"
-            : "表列时刻"
+            ? translate("预计到达", "Expected arrival")
+            : translate("表列时刻", "Scheduled arrival")
           : estimate
-            ? "平台估算到达"
-            : "到达时刻") +
+            ? translate("平台估算到达", "Estimated arrival")
+            : translate("到达时刻", "Arrival time")) +
         '</small><b class="' +
         (!r.arrive && !estimate ? "unknown-time" : "") +
         '">' +
-        (r.arrive || (estimate ? "约 " + esc(estimate.value) : "未公布")) +
+        (r.arrive ||
+          (estimate
+            ? translate("约 ", "About ") + esc(estimate.value)
+            : translate("未公布", "Unpublished"))) +
         "</b></div></div>"
       : "";
     const timeList = future.length
       ? '<div class="times">' + future.map(chip).join("") + "</div>"
       : !untimed.length
-        ? note("所选时刻后没有表列发车，可展开当天早些时候的班次。", "Clock3")
+        ? note(
+            translate(
+              "所选时刻后没有表列发车，可展开当天早些时候的班次。",
+              "No departures are scheduled after the selected time. Expand earlier trips below.",
+            ),
+            "Clock3",
+          )
         : "";
     const unknown = untimed.length
-      ? '<p class="description">有 ' +
-        untimed.length +
-        ' 班途经此站，表中未列本站时刻。下方按始发站发车时间排列。</p><div class="times">' +
+      ? '<p class="description">' +
+        translate(
+          `有 ${untimed.length} 班途经此站，表中未列本站时刻。下方按始发站发车时间排列。`,
+          `${untimed.length} shuttles pass this stop without a published departure time here. The times below are for the first stop.`,
+        ) +
+        '</p><div class="times">' +
         untimed
           .map((t) =>
             btn(
               "trip",
               t.key,
-              esc(t.times[0]) + " 始发",
+              esc(
+                english
+                  ? "Leaves origin at " + t.times[0]
+                  : t.times[0] + " 始发",
+              ),
               "time-chip unknown" + (r?.key === t.key ? " on" : ""),
             ),
           )
@@ -448,9 +544,12 @@ export function shuttlePanel({
     const ended = past.length
       ? '<details class="past" ' +
         (r?.depart && r.depart < st.time ? "open" : "") +
-        "><summary>早于所选时刻的 " +
-        past.length +
-        ' 班</summary><div class="times">' +
+        "><summary>" +
+        translate(
+          "早于所选时刻的 " + past.length + " 班",
+          past.length + " earlier trips",
+        ) +
+        '</summary><div class="times">' +
         past.map(chip).join("") +
         "</div></details>"
       : "";
@@ -459,22 +558,32 @@ export function shuttlePanel({
         btn(
           "bus-location",
           r.start,
-          icon("MapPin", 15) + "上车点",
+          icon("MapPin", 15) + translate("上车点", "Boarding stop"),
           "inline-action",
         ) +
         btn(
           "bus-location",
           r.end,
-          icon("MapPin", 15) + "下车点",
+          icon("MapPin", 15) + translate("下车点", "Drop-off stop"),
           "inline-action",
         ) +
-        btn("share", "", icon("ArrowUpRight", 15) + "分享", "inline-action") +
+        btn(
+          "share",
+          "",
+          icon("ArrowUpRight", 15) + translate("分享", "Share"),
+          "inline-action",
+        ) +
         "</div>"
       : "";
     const estimateNote = estimate
       ? '<div class="estimate">' +
         icon("Clock3", 14) +
-        "<p>校方未列本站到时，平台按班次估算。</p></div>"
+        "<p>" +
+        translate(
+          "校方未列本站到时，平台按班次估算。",
+          "This arrival time is estimated from other stops on the timetable.",
+        ) +
+        "</p></div>"
       : "";
     const stop = r && st.stopIdx != null ? rideStop(r, st.stopIdx) : null;
     const areaOnly =
@@ -485,13 +594,13 @@ export function shuttlePanel({
       ? '<div class="geo-stop-hint">' +
         icon("MapPin", 15) +
         "<span>" +
-        esc(stop[2]) +
+        esc(busStopDetail(stop[2])) +
         "</span></div>"
       : areaOnly
         ? '<div class="geo-stop-hint">' +
           icon("MapPin", 15) +
           "<span>" +
-          esc(areaOnly[2]) +
+          esc(busStopDetail(areaOnly[2])) +
           "</span></div>"
         : "";
 
@@ -501,7 +610,10 @@ export function shuttlePanel({
           "notice-detail",
           signing,
           icon("FileText", 15) +
-            "当期通知与署名单位" +
+            translate(
+              "当期通知与署名单位",
+              "Service notice and issuing department",
+            ) +
             icon("ChevronRight", 15),
           "plain-link journey-link",
         )
@@ -513,15 +625,25 @@ export function shuttlePanel({
       estimateNote +
       tools +
       section(
-        "选择发车时间",
+        translate("选择发车时间", "Choose a departure time"),
         timeList + unknown + ended,
-        '<span class="small-count">' + future.length + " 班在此后</span>",
+        '<span class="small-count">' +
+          translate(
+            future.length + " 班在此后",
+            future.length + " later trips",
+          ) +
+          "</span>",
         "time-section",
       ) +
       (r ? rideBody(r) : "") +
       dated +
       boardLink +
-      hint("此处为时刻表快照，不显示车辆实时位置。站序连线仅供了解行程。")
+      hint(
+        translate(
+          "此处为时刻表快照，不显示车辆实时位置。站序连线仅供了解行程。",
+          "Times come from the published timetable. Route lines show the order of stops. Live vehicle positions are unavailable.",
+        ),
+      )
     );
   }
 

@@ -12,6 +12,16 @@ also move the label layers together. Changing the map state or receiving new
 geometry invalidates this image. At rest, redraw at display resolution and
 update the picking camera before handling the next tap.
 
+As visible campus models become ready, queue their small WebP previews at low
+priority to fill newly exposed edges on the first drag. Tint each preview once
+for dark mode and drop it when the theme changes. Skip this prefetch in the
+overview, on indoor floors, in 2D and when the browser requests data saving.
+
+The map follows the page language and theme. Keep translated names in the
+display and search layers. Use stable place IDs, room codes, station keys
+and stop names for lookups and URLs. The engine reads the document language
+on mount and invalidates cached pixels when the theme changes.
+
 ## Data ownership
 
 - The engine joins the features in `public/atlas/campuses.json` to
@@ -27,6 +37,18 @@ update the picking camera before handling the next tap.
   `indoor/<building>.json` contains the corresponding projected rings and label centers
   in campus-local coordinates. Never infer floor geometry from a schedule.
   The location tests compare the room lists for every traced floor.
+  The 3D cutaway and 2D hit targets share those rings. Instantiate slabs as
+  they become visible, and build classroom walls and facilities on exposure.
+  An untraced storey can support a higher floor as an unlabelled shell.
+  During a pan or pinch, use a padded camera with the same GPU buffer size
+  to keep the open floor visible. Reproject room hit areas on every frame and
+  draw at full resolution when input stops. Floor transitions render live.
+- Each optional `facilities` entry uses a campus-local point `p` in meters,
+  a kind (`entry`, `stairs`, `lift`) and an optional orientation in radians.
+  Cite supporting plans or photographs for each mapped level in
+  `engine/access.js`. Keep building-wide counts and directions in the notes
+  when a source cannot locate a facility. The reference plans differ in date
+  and precision. Never infer an accessible path or a currently open entrance.
 - Organization addresses are explicit YoungOrganizationPlace rows. See
   [organizer imports](../../../prisma/organizers/README.md). Event and
   publication text supplies links to destinations without writing addresses.

@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { inflateSync } from "node:zlib";
 import campuses from "../../../../public/atlas/campuses.json";
 import rooms from "../../../../public/atlas/rooms.json";
+import { floorAccess } from "../engine/access.js";
 
 const atlas = new URL("../../../../public/atlas/", import.meta.url);
 
@@ -46,6 +47,29 @@ test("room links follow the actual traced floors", () => {
         Object.keys(building[floor].rooms).sort(),
         Object.keys(plan.rooms).sort(),
       );
+      const { facilities = [], outline } = building[floor];
+      if (!facilities.length) continue;
+      const { notes, sources } = floorAccess(fid, floor);
+      assert.ok(
+        notes.length && sources.length > 1,
+        `${fid} ${floor}F needs a facility source`,
+      );
+      const seen = new Set<string>();
+      for (const { kind, p, angle } of facilities) {
+        assert.ok(["stairs", "lift", "entry"].includes(kind));
+        assert.ok(angle === undefined || Number.isFinite(angle));
+        assert.equal(p.length, 2);
+        for (const axis of [0, 1]) {
+          const range = outline.map((point: number[]) => point[axis]);
+          assert.ok(Number.isFinite(p[axis]));
+          assert.ok(
+            p[axis] >= Math.min(...range) - 1 &&
+              p[axis] <= Math.max(...range) + 1,
+          );
+        }
+        assert.ok(!seen.has(p.join(",")));
+        seen.add(p.join(","));
+      }
     }
   }
 });

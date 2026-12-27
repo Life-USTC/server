@@ -1,17 +1,29 @@
+import { english, t } from "./language.js";
 import schedule from "./services.js";
+import { lineName, stationName } from "./stations.js";
 import { btn, esc, labelOf, url } from "./ui.js";
 
 const routes = Object.entries(schedule.feeders);
 export const feederOptions = routes.map(([name]) => name);
-export const feederTitle = (name) => schedule.feeders[name].title;
+const feederTitles = {
+  复兴集: "Fuxingji Metro Shuttle",
+  科大先研院: "USTC Gaoxin Campus Shuttle",
+};
+export const feederTitle = (name) =>
+  english
+    ? feederTitles[name] || schedule.feeders[name].title
+    : schedule.feeders[name].title;
 
 function routeChoice(name, id) {
   const route = schedule.feeders[name];
-  const subtitle = id === route.stops[0] ? route.hours : "本站时刻未公布";
+  const subtitle =
+    id === route.stops[0]
+      ? route.hours
+      : t("本站时刻未公布", "No published times at this stop");
   return btn(
     "feeder",
     name,
-    "<b>" + esc(route.title) + "</b><span>" + esc(subtitle) + "</span>",
+    "<b>" + esc(feederTitle(name)) + "</b><span>" + esc(subtitle) + "</span>",
     "board-choice",
     "",
     'data-boarding="' + esc(id) + '"',
@@ -21,10 +33,16 @@ export function feederLinks(id, places) {
   const returning = routes.find(([, r]) => r.drop === id);
   if (returning)
     return (
-      "<p>仅下车 · 乘车请到" +
+      "<p>" +
+      t("仅下车 · 乘车请到", "Drop-off only. Board at ") +
       esc(labelOf(places.get(returning[1].stops[0]))) +
       "</p>" +
-      btn("place", returning[1].stops[0], "查看校内上车点", "inline-action")
+      btn(
+        "place",
+        returning[1].stops[0],
+        t("查看校内上车点", "Show campus boarding stop"),
+        "inline-action",
+      )
     );
   const choices = routes
     .filter(([, route]) => route.stops.includes(id))
@@ -53,30 +71,48 @@ export function feederRoute(name, id, places) {
       fid,
       labelOf(places.get(fid)),
       fid === id
-        ? "上车"
+        ? t("上车", "Board")
         : fid === r.transfer
-          ? "换乘" + r.line
+          ? t("换乘" + r.line, "Transfer to " + lineName(r.line))
           : fid === hub
-            ? "始发"
+            ? t("始发", "Origin")
             : "",
     ),
   );
 
-  parts.push(row(end, labelOf(places.get(end)), "下车"));
+  parts.push(row(end, labelOf(places.get(end)), t("下车", "Alight")));
   return (
-    '<div class="ride-summary"><b>始发站首末班</b><span>' +
+    '<div class="ride-summary"><b>' +
+    t("始发站首末班", "First and last departures") +
+    "</b><span>" +
     esc(r.hours) +
     "</span></div>" +
-    '<p class="description">中途各站及其余班次的时刻未公布。</p>' +
-    (r.partial ? "<small>虚线为推定返程走向</small>" : "") +
+    '<p class="description">' +
+    t(
+      "中途各站及其余班次的时刻未公布。",
+      "Intermediate stops and other departures have no published times.",
+    ) +
+    "</p>" +
+    (r.partial
+      ? "<small>" +
+        t(
+          "虚线为推定返程走向",
+          "Dashed lines show the approximate return route",
+        ) +
+        "</small>"
+      : "") +
     '<div class="inside-list feeder-stops">' +
     parts.join("") +
     '</div><div class="ride-buttons">' +
-    url(r.source, "运营时间来源", "inline-action") +
+    url(
+      r.source,
+      t("运营时间来源", "Operating hours source"),
+      "inline-action",
+    ) +
     url(
       "/catalog/bus?" +
         new URLSearchParams({ view: "routes", route: name, boarding: id }),
-      "校车查询",
+      t("校车查询", "Campus shuttle schedules"),
       "inline-action",
     ) +
     "</div>"
@@ -103,13 +139,14 @@ export function paintFeeder(c, view, line) {
   const { color, indices, points, ids, turn, boarding } = line;
   const pts = points.map((p) => view.proj(p)),
     { w, h } = view.v;
+  const dark = document.documentElement.dataset.theme === "dark";
   c.save();
   c.lineCap = "round";
   c.lineJoin = "round";
   function stroke(path, dashed) {
     c.beginPath();
     for (const [x, y] of path) c.lineTo(x, y);
-    c.strokeStyle = "#fff";
+    c.strokeStyle = dark ? "#122631" : "#fff";
     c.lineWidth = 8;
     c.stroke();
     if (dashed) c.setLineDash([7, 6]);
@@ -180,12 +217,10 @@ export function paintFeeder(c, view, line) {
     c.stroke();
     const label =
       id === transfer
-        ? line.name + "站"
-        : id === hub
-          ? view.world.byId.get(hub).name
-          : id === end
-            ? view.world.byId.get(end).name
-            : view.world.byId.get(id).name;
+        ? t(line.name + "站", stationName(line.name))
+        : english
+          ? labelOf(view.world.byId.get(id))
+          : view.world.byId.get(id).name;
     const width = c.measureText(label).width + 14;
     for (const [dx, dy] of (id === end
       ? [24, 50, -49]
@@ -218,12 +253,12 @@ export function paintFeeder(c, view, line) {
       }
       c.beginPath();
       c.roundRect(a, b, width, 22, 6);
-      c.fillStyle = id === boarding ? color : "#fffffff5";
+      c.fillStyle = id === boarding ? color : dark ? "#182e37" : "#fffffff5";
       c.fill();
       c.strokeStyle = color;
       c.lineWidth = 1;
       c.stroke();
-      c.fillStyle = id === boarding ? "white" : "#163a3b";
+      c.fillStyle = id === boarding ? "white" : dark ? "#e5f0f3" : "#163a3b";
       c.fillText(label, a + width / 2, b + 11);
       dot.box = box;
       boxes.push(box);

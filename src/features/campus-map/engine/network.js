@@ -1,6 +1,15 @@
 import { bounds, fitView } from "@life-ustc/campus-map";
 import network from "../data/network.json";
 import { feederPanel, feederPath, paintFeeder } from "./feeders.js";
+import { english, t } from "./language.js";
+import { isHoliday, wd } from "./rules.js";
+import {
+  englishStationName,
+  lineName,
+  lineNumber,
+  stationExit,
+  stationName,
+} from "./stations.js";
 import { btn, clean, esc, icon, url } from "./ui.js";
 
 const { routes, stations } = network;
@@ -56,11 +65,18 @@ const tag = (l) =>
   '<b class="line-swatch" style="--line:' +
   swatches[l] +
   '">' +
-  esc(l) +
+  esc(lineName(l)) +
   "</b>";
 const mark = (name, el) =>
-  btn("station", name, el, "station-result", "查看" + name + "时刻");
-const routeButton = (l) => btn("line", l, tag(l), "line-select", "查看" + l);
+  btn(
+    "station",
+    name,
+    el,
+    "station-result",
+    t("查看" + name + "时刻", "Times for " + stationName(name)),
+  );
+const routeButton = (l) =>
+  btn("line", l, tag(l), "line-select", t("查看" + l, "View " + lineName(l)));
 const panelHeader = (title, back = "") =>
   '<div class="rail-title">' +
   (back
@@ -69,16 +85,20 @@ const panelHeader = (title, back = "") =>
         back === "all" ? "" : back,
         icon("ChevronLeft", 17),
         "",
-        "返回线路",
+        t("返回线路", "Back to lines"),
       )
     : "") +
   "<strong>" +
   esc(title) +
   "</strong>" +
-  btn("leave-network", "", icon("X", 17), "", "关闭地铁") +
+  btn(
+    "leave-network",
+    "",
+    icon("X", 17),
+    "",
+    t("关闭地铁", "Close metro panel"),
+  ) +
   "</div>";
-
-import { isHoliday, wd } from "./rules.js";
 
 const isCurrent = (mode, date) => {
   const day = wd(date),
@@ -89,22 +109,36 @@ const isCurrent = (mode, date) => {
     mode === "工作日" || (day === 5 ? mode === "周五" : mode.includes("周一"))
   );
 };
-const shortMode = (k) => k.replace("工作日(周一至周四)", "周一至周四");
+const englishModes = {
+  全日: "All days",
+  周五: "Fridays",
+  工作日: "Weekdays",
+  "工作日(周一至周四)": "Mon–Thu",
+  节假日: "Weekends and holidays",
+};
+const shortMode = (k) =>
+  english
+    ? englishModes[k] || k
+    : k.replace("工作日(周一至周四)", "周一至周四");
+const directionName = (direction) =>
+  english
+    ? "Towards " + stationName(direction.replace(/方向$/, ""))
+    : direction;
 function schedule(n, l, date, all = false) {
   const rows = Object.entries(stations[n].tables[l])
     .map(([dir, times]) => {
       const time = times.find(([mode]) => isCurrent(mode, date));
       const row = ([mode, a, b]) =>
         '<div class="rail-times"><span>' +
-        esc(all ? shortMode(mode) : dir) +
+        esc(all ? shortMode(mode) : directionName(dir)) +
         "</span><b>" +
         esc(a) +
         "</b><b>" +
-        (b < a ? "<small>次日</small>" : "") +
+        (b < a ? "<small>" + t("次日", "+1 day") + "</small>" : "") +
         esc(b) +
         "</b></div>";
       return all
-        ? "<h4>" + esc(dir) + "</h4>" + times.map(row).join("")
+        ? "<h4>" + esc(directionName(dir)) + "</h4>" + times.map(row).join("")
         : time
           ? row(time)
           : "";
@@ -113,7 +147,11 @@ function schedule(n, l, date, all = false) {
   return (
     '<section><div class="rail-times">' +
     routeButton(l) +
-    "<span>首班</span><span>末班</span></div>" +
+    "<span>" +
+    t("首班", "First") +
+    "</span><span>" +
+    t("末班", "Last") +
+    "</span></div>" +
     rows +
     "</section>"
   );
@@ -126,16 +164,23 @@ function entranceList(s) {
     .filter(Boolean)
     .sort();
   return (
-    "<h4>出入口" +
+    "<h4>" +
+    t("出入口", "Entrances and exits") +
     (s.exits.every((e) => e.walk)
       ? ""
       : s.exits.some((e) => e.walk)
-        ? " · 部分通道已标注"
+        ? t(" · 部分通道已标注", " · Some passages mapped")
         : "") +
     "</h4>" +
     [...new Set(refs)]
       .map((ref) =>
-        btn("rail-exit", ref, esc(ref), "exit-key", "定位" + ref + "口"),
+        btn(
+          "rail-exit",
+          ref,
+          esc(ref),
+          "exit-key",
+          t("定位" + ref + "口", "Locate " + stationExit(ref)),
+        ),
       )
       .join("")
   );
@@ -147,40 +192,58 @@ export function validNetwork(line, name) {
     (!line || !name || member(line, name))
   );
 }
+let searchNames;
 export function networkResults(query) {
-  const raw = clean(query).replace(/^(合肥)?(轨道交通|地铁)/, "");
+  const metroKeyword = /地铁|轨道交通|\bmetro\b/i;
+  const raw = clean(
+    query.replace(/^(合肥)?(轨道交通|地铁)|^(hefei\s+)?metro\b/i, ""),
+  );
   const q = entries.some(([n]) => clean(n) === raw)
     ? raw
     : raw.replace(/站$/, "");
   if (!q)
-    return /地铁|轨道交通/.test(query)
+    return metroKeyword.test(query)
       ? '<section class="transport-hits">' +
-          btn("network", "", "合肥地铁", "station-result") +
+          btn("network", "", t("合肥地铁", "Hefei Metro"), "station-result") +
           "</section>"
       : "";
   const match = lines.filter(
-    (l) => clean(l) === q || clean(l.replace(/号线|线/g, "")) === q,
+    (l) =>
+      clean(l) === q ||
+      clean(lineNumber(l)) === q ||
+      clean("Line " + lineNumber(l)) === q,
   );
+  searchNames ??= Object.fromEntries(
+    entries.map(([name]) => [name, clean(englishStationName(name))]),
+  );
+  const normalizedEnglish = (name) => searchNames[name];
+  const exact = (name) => clean(name) === q || normalizedEnglish(name) === q;
   const hits = entries
     .filter(
       ([n, s]) =>
         clean(n).includes(q) ||
-        (s.hub === "plane" && q.includes("机场")) ||
-        (s.hub === "train" && ["火车", "高铁", "火车站", "高铁站"].includes(q)),
+        normalizedEnglish(n).includes(q) ||
+        (s.hub === "plane" && (q.includes("机场") || q.includes("AIRPORT"))) ||
+        (s.hub === "train" &&
+          ["火车", "高铁", "火车站", "高铁站", "TRAIN", "RAILWAY"].includes(q)),
     )
-    .sort(([a], [b]) => Number(clean(b) === q) - Number(clean(a) === q))
+    .sort(([a], [b]) => Number(exact(b)) - Number(exact(a)))
     .slice(0, 6);
   if (!match.length && !hits.length) return "";
   return (
-    '<section class="transport-hits"><h3>地铁</h3>' +
+    '<section class="transport-hits"><h3>' +
+    t("地铁", "Metro") +
+    "</h3>" +
     match.map(routeButton).join("") +
     hits
       .map(([n, s]) =>
         mark(
           n,
-          esc(n) +
+          esc(stationName(n)) +
             "<small>" +
-            Object.keys(s.tables).map(esc).join(" · ") +
+            Object.keys(s.tables)
+              .map((line) => esc(lineName(line)))
+              .join(" · ") +
             "</small>",
         ),
       )
@@ -193,7 +256,7 @@ export function railPicker(st) {
     btn(
       "line",
       "",
-      "全线",
+      t("全线", "All lines"),
       "rail-all" + (st.tab === "network" && !st.line ? " active" : ""),
     ) +
     lines
@@ -221,7 +284,7 @@ export function networkPanel(st, places) {
       );
 
     return (
-      panelHeader(n, l || "all") +
+      panelHeader(stationName(n), l || "all") +
       '<div class="station-info">' +
       list.map((k) => schedule(n, k, st.date)).join("") +
       feederPanel(n, places) +
@@ -231,7 +294,7 @@ export function networkPanel(st, places) {
   }
   if (l)
     return (
-      panelHeader(l, "all") +
+      panelHeader(lineName(l), "all") +
       '<div class="rail-stops">' +
       routes[l].names
         .map((name, i) =>
@@ -241,7 +304,7 @@ export function networkPanel(st, places) {
               String(i + 1).padStart(2, "0") +
               "</span>" +
               hubGlyph(stations[name]) +
-              esc(name) +
+              esc(stationName(name)) +
               icon("ChevronRight", 14),
           ),
         )
@@ -249,15 +312,24 @@ export function networkPanel(st, places) {
       "</div>"
     );
   return (
-    panelHeader("合肥地铁") +
+    panelHeader(t("合肥地铁", "Hefei Metro")) +
     '<div class="rail-group">' +
     lines.map(routeButton).join("") +
     '</div><p class="transport-source">© ' +
-    url("https://www.openstreetmap.org/copyright", "OpenStreetMap 贡献者") +
+    url(
+      "https://www.openstreetmap.org/copyright",
+      t("OpenStreetMap 贡献者", "OpenStreetMap contributors"),
+    ) +
     " · " +
-    url("https://map.amap.com/subway/index.html?city=3401", "高德地铁") +
+    url(
+      "https://map.amap.com/subway/index.html?city=3401",
+      t("高德地铁", "Amap Metro"),
+    ) +
     " · " +
-    url("https://www.metroman.cn/cities/hefei/stations", "地铁通") +
+    url(
+      "https://www.metroman.cn/cities/hefei/stations",
+      t("地铁通", "MetroMan"),
+    ) +
     "</p>"
   );
 }
@@ -419,6 +491,7 @@ export class TransitLayer {
     if (this.feeder) return;
     const { w, h, zoom } = camera,
       normal = !this.active;
+    const dark = document.documentElement.dataset.theme === "dark";
     const { cx, cy, tilt } = camera,
       zy = zoom * Math.cos(tilt);
     c.save();
@@ -510,7 +583,7 @@ export class TransitLayer {
       const width = selected ? 5.8 : normal ? 3.6 : muted ? 2.8 : 3.8;
       c.globalAlpha = muted ? (normal ? 0.82 : 0.34) : 1;
 
-      c.strokeStyle = "#fff";
+      c.strokeStyle = dark ? "#0d2029" : "#fff";
       c.lineWidth = (width + 2) / zoom;
       c.stroke(path);
       c.strokeStyle = routes[line].color;
@@ -524,7 +597,7 @@ export class TransitLayer {
     if (this.feeder) return;
     this.stationSpace = (view.nearRail[view.scope] || []).map((name) => {
       const [x, y] = view.proj(stations[name].p),
-        half = 8 + name.length * 7;
+        half = 8 + (english ? stationName(name).length * 3.5 : name.length * 7);
       return [x - half, y - 35, x + half, y + 6];
     });
     const { zoom, w, h } = view.v;
@@ -541,7 +614,7 @@ export class TransitLayer {
       const [x, y] = view.proj(s.platforms[this.line] || s.p);
       const place = (a, b, ref, facility, closed) => {
         if (zoom < 0.8) facility = null;
-        const label = ref || "出",
+        const label = ref || t("出", "Exit"),
           width = Math.max(19, 8 + label.length * 7) + (facility ? 13 : 0);
         const box = [a - width / 2, b - 9, a + width / 2, b + 9];
         if (box[0] < 2 || box[1] < 2 || box[2] > w - 2 || box[3] > h - 2)
@@ -591,6 +664,7 @@ export class TransitLayer {
       c = cv.getContext("2d"),
       d = moving ? 1 : Math.min(2, devicePixelRatio || 1);
     const normal = !this.active;
+    const dark = document.documentElement.dataset.theme === "dark";
     this.dots = [];
     if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) {
       cv.width = Math.round(w * d);
@@ -697,12 +771,14 @@ export class TransitLayer {
             : 2.1;
       c.beginPath();
       c.arc(x, y, r, 0, 2 * Math.PI);
-      c.fillStyle = focus ? "#ea792b" : "#fff";
+      c.fillStyle = focus ? "#ea792b" : dark ? "#152b34" : "#fff";
       c.fill();
       c.strokeStyle = focus
         ? "#fff"
         : count > 1
-          ? "#263936"
+          ? dark
+            ? "#deefef"
+            : "#263936"
           : routes[key].color;
       c.lineWidth = focus ? 3 : 1.7;
       c.stroke();
@@ -779,6 +855,7 @@ export class TransitLayer {
     if (moving || (normal && zoom < 0.175 && !nearby.length)) return;
     c.font = '600 12px "Noto Sans CJK SC",sans-serif';
     c.textBaseline = "middle";
+    c.textAlign = "left";
     for (const dot of sorted) {
       const { name, x, y, s, count } = dot,
         focus = name === this.name;
@@ -793,10 +870,14 @@ export class TransitLayer {
       )
         continue;
       if (normal && zoom < 0.175 && !nearby.includes(name)) continue;
-      const title = name,
-        tw = focus
-          ? Math.max(22 * count, 14 * title.length + 12)
-          : c.measureText(title).width + 14;
+      const title = stationName(name);
+      c.font = focus
+        ? 'bold 14px "Noto Sans CJK SC",sans-serif'
+        : '600 12px "Noto Sans CJK SC",sans-serif';
+      const tw = Math.max(
+        focus ? 22 * count : 0,
+        c.measureText(title).width + 14,
+      );
       for (const [a, b] of focus
         ? [
             [x - tw / 2, y + 4],
@@ -834,10 +915,10 @@ export class TransitLayer {
           c.save();
           c.textAlign = "center";
           c.font = 'bold 14px "Noto Sans CJK SC",sans-serif';
-          c.strokeStyle = "white";
+          c.strokeStyle = dark ? "#122630" : "white";
           c.lineWidth = 4;
           c.strokeText(title, a + tw / 2, b + 9);
-          c.fillStyle = "#233244";
+          c.fillStyle = dark ? "#e1eaf0" : "#233244";
           c.fillText(title, a + tw / 2, b + 9);
           const badges = Object.keys(s.tables).sort(),
             start = a + tw / 2 - 11 * (badges.length - 1);
@@ -849,18 +930,18 @@ export class TransitLayer {
             c.roundRect(x - 10, b + 19, 20, 17, 5);
             c.fill();
             c.fillStyle = "#fff";
-            c.fillText(l.replace(/号?线$/, ""), x, b + 27.5);
+            c.fillText(lineNumber(l), x, b + 27.5);
           });
           c.restore();
           dot.box = box;
           boxes.push(box);
           break;
         }
-        c.fillStyle = s.hub ? "#172f46" : "#ffffffed";
+        c.fillStyle = s.hub || dark ? "#172f46" : "#ffffffed";
         c.beginPath();
         c.roundRect(a, b, tw, 23, 6);
         c.fill();
-        c.fillStyle = s.hub ? "white" : "#254b6e";
+        c.fillStyle = s.hub || dark ? "#eff7ff" : "#254b6e";
         c.fillText(title, a + 7, b + 11);
         dot.box = box;
         boxes.push(box);

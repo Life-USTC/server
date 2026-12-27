@@ -38,7 +38,7 @@ export const GET: RequestHandler = async ({ url }) => {
         select: {
           jwId: true,
           code: true,
-          course: { select: { nameCn: true } },
+          course: { select: { nameCn: true, nameEn: true } },
         },
       },
     },
@@ -53,6 +53,7 @@ export const GET: RequestHandler = async ({ url }) => {
       r.section.jwId,
       r.id,
       r.room?.nameCn,
+      ...(r.section.course.nameEn ? [r.section.course.nameEn] : []),
     ]),
     { headers: { "Cache-Control": "public, max-age=300" } },
   );

@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.use({ locale: "zh-CN" });
+
 test("the same-floor classroom picker stays open when records finish loading", async ({
   page,
 }) => {

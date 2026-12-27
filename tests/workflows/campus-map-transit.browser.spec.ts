@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.use({ locale: "zh-CN" });
+
 test("shuttle drop-off points appear on the trip map", async ({ page }) => {
   await page.route("**/campus/map/transit", (route) =>
     route.fulfill({
