@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectBlockedQuery } from "./database-locks";
 import { openDatabase, signIn } from "./setup";
 
 const moderation = "/admin/moderation";
@@ -182,14 +183,7 @@ test("an overlapping edit cannot mix a comment, author and total from different 
       SELECT pg_advisory_lock(2406)`);
     const pending = request.get(path);
     try {
-      await expect
-        .poll(async () => {
-          const { rows } = await db.query(`SELECT EXISTS(SELECT FROM pg_locks
-          WHERE locktype='advisory' AND NOT granted
-          AND pg_backend_pid()=ANY(pg_blocking_pids(pid))) AS waiting`);
-          return rows[0].waiting;
-        })
-        .toBe(true);
+      await expectBlockedQuery(db, "advisory");
       await db.query("BEGIN");
       try {
         await db.query(`UPDATE "Comment" SET body='New' WHERE id=$1`, [first]);

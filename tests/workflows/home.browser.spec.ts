@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { signIn } from "./setup";
+import { setLocale, signIn } from "./setup";
 
 async function expectLargeTextToFit(page: Page) {
   await page.setViewportSize({ width: 320, height: 740 });
@@ -29,11 +29,7 @@ async function expectLargeTextToFit(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await signIn(page.request, "admin");
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
 });
 
 test("today and the next seven days share one schedule across layout changes", async ({

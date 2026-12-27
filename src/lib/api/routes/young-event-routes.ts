@@ -13,11 +13,9 @@ import {
 } from "@/features/young/server/young-event-service";
 import {
   badRequest,
-  errorResponse,
   handleRouteError,
   notFound,
   parseRouteInput,
-  parseRouteQuery,
   schemaJsonResponse,
 } from "@/lib/api/helpers";
 import {
@@ -33,94 +31,95 @@ import {
   youngOrganizerSummarySchema,
   youngOrganizersQuerySchema,
 } from "@/lib/api/schemas/young-event-schemas";
-import { logRouteFailure } from "@/lib/log/app-logger";
 import { PUBLIC_CATALOG_HEADERS } from "@/lib/public-cache-control";
 
+import { readPage, readRoute } from "./read-route";
+import { imageOriginFailure, storageUnavailable } from "./read-route-media";
+
+function catalogJson(
+  schema: Parameters<typeof schemaJsonResponse>[0],
+  payload: unknown,
+) {
+  return schemaJsonResponse(schema, payload, {
+    headers: PUBLIC_CATALOG_HEADERS,
+  });
+}
+
 export async function getYoungEventsRoute(request: Request) {
-  const parsed = parseRouteQuery(
+  return readPage(
     new URL(request.url).searchParams,
     youngEventsQuerySchema,
-    "Invalid young events query",
-    { logErrors: true },
-  );
-  if (parsed instanceof Response) return parsed;
-
-  const { query, pagination } = parsed;
-  try {
-    const result = await listYoungEvents({
-      active: query.active,
-      category: query.category,
-      module: query.module,
-      activityLevel: query.activityLevel,
-      search: query.search,
-      organizerId: query.organizerId,
-      organizationId: query.organizationId,
-      dateFrom: query.dateFrom,
-      dateTo: query.dateTo,
-      timeBasis: query.timeBasis,
-      dateUnknown: query.dateUnknown,
-      page: pagination.page,
-      pageSize: pagination.pageSize,
-    });
-    const { unknownDateCount, source, ...page } = result;
-    return schemaJsonResponse(
-      paginatedYoungEventResponseSchema,
-      {
+    {
+      invalid: "Invalid young events query",
+      failed: (error) =>
+        error instanceof RangeError
+          ? badRequest(error.message)
+          : handleRouteError("Failed to fetch young events", error),
+    },
+    async ({ query, pagination }) => {
+      const result = await listYoungEvents({
+        active: query.active,
+        category: query.category,
+        module: query.module,
+        activityLevel: query.activityLevel,
+        search: query.search,
+        organizerId: query.organizerId,
+        organizationId: query.organizationId,
+        dateFrom: query.dateFrom,
+        dateTo: query.dateTo,
+        timeBasis: query.timeBasis,
+        dateUnknown: query.dateUnknown,
+        page: pagination.page,
+        pageSize: pagination.pageSize,
+      });
+      const { unknownDateCount, source, ...page } = result;
+      return catalogJson(paginatedYoungEventResponseSchema, {
         ...page,
         meta: { unknownDateCount, source },
-      },
-      { headers: PUBLIC_CATALOG_HEADERS },
-    );
-  } catch (error) {
-    if (error instanceof RangeError) return badRequest(error.message);
-    return handleRouteError("Failed to fetch young events", error);
-  }
+      });
+    },
+  );
 }
 
 export async function getYoungOrganizersRoute(request: Request) {
-  const parsed = parseRouteQuery(
+  return readPage(
     new URL(request.url).searchParams,
     youngOrganizersQuerySchema,
-    "Invalid young organizers query",
-    { logErrors: true },
+    {
+      invalid: "Invalid young organizers query",
+      failed: "Failed to fetch young organizers",
+    },
+    async ({ query, pagination }) =>
+      catalogJson(
+        paginatedYoungOrganizerResponseSchema,
+        await listYoungOrganizers({
+          search: query.search,
+          scope: query.scope,
+          page: pagination.page,
+          pageSize: pagination.pageSize,
+        }),
+      ),
   );
-  if (parsed instanceof Response) return parsed;
-
-  try {
-    const result = await listYoungOrganizers({
-      search: parsed.query.search,
-      scope: parsed.query.scope,
-      page: parsed.pagination.page,
-      pageSize: parsed.pagination.pageSize,
-    });
-    return schemaJsonResponse(paginatedYoungOrganizerResponseSchema, result, {
-      headers: PUBLIC_CATALOG_HEADERS,
-    });
-  } catch (error) {
-    return handleRouteError("Failed to fetch young organizers", error);
-  }
 }
 
 export async function getYoungOrganizerDetailRoute(
   _request: Request,
   params: { organizerId: string },
 ) {
-  const parsed = parseRouteInput(
-    params,
-    youngOrganizerIdPathParamsSchema,
-    "Invalid young organizer ID",
+  return readRoute(
+    parseRouteInput(
+      params,
+      youngOrganizerIdPathParamsSchema,
+      "Invalid young organizer ID",
+    ),
+    "Failed to fetch young organizer",
+    async ({ organizerId }) => {
+      const organizer = await getYoungOrganizer(organizerId);
+      return organizer
+        ? catalogJson(youngOrganizerSummarySchema, organizer)
+        : notFound("Young organizer not found");
+    },
   );
-  if (parsed instanceof Response) return parsed;
-
-  try {
-    const organizer = await getYoungOrganizer(parsed.organizerId);
-    if (organizer == null) return notFound("Young organizer not found");
-    return schemaJsonResponse(youngOrganizerSummarySchema, organizer, {
-      headers: PUBLIC_CATALOG_HEADERS,
-    });
-  } catch (error) {
-    return handleRouteError("Failed to fetch young organizer", error);
-  }
 }
 
 export async function getYoungEventDetailRoute(
@@ -137,9 +136,7 @@ export async function getYoungEventDetailRoute(
       return notFound("Young event not found");
     }
     if (projection === "structured") {
-      return schemaJsonResponse(youngEventStructuredDetailSchema, event, {
-        headers: PUBLIC_CATALOG_HEADERS,
-      });
+      return catalogJson(youngEventStructuredDetailSchema, event);
     }
     return schemaJsonResponse(youngEventDetailSchema, event, {
       headers: {
@@ -174,27 +171,15 @@ export async function getYoungEventImageByPathRoute(
     return result;
   } catch (error) {
     if (error instanceof YoungEventImageStorageUnavailableError) {
-      const response = handleRouteError(
-        "Young event image storage unavailable",
-        error,
-        503,
-      );
-      response.headers.set("Retry-After", "60");
-      return response;
+      return storageUnavailable("Young event image storage unavailable", error);
     }
     if (error instanceof YoungEventImageOriginError) {
-      const message = "Failed to fetch young event image from origin";
-      logRouteFailure(message, 502, error, {
-        source: "route-handler",
-        event: "young.image.origin-failure",
-        originFailureReason: error.reason,
-        ...(error.upstreamStatus === undefined
-          ? {}
-          : { upstreamStatus: error.upstreamStatus }),
-      });
-      const response = errorResponse(message, 502);
-      response.headers.set("Cache-Control", "public, max-age=60");
-      return response;
+      return imageOriginFailure(
+        "Failed to fetch young event image from origin",
+        "young.image.origin-failure",
+        error,
+        "public, max-age=60",
+      );
     }
     return handleRouteError("Failed to fetch young event image", error);
   }

@@ -21,7 +21,7 @@ import {
   hasMcpToolOutputSchema,
   type McpToolOutputSchema,
 } from "./tool-output-schemas";
-import { COMMON_OUTPUT_SHAPE } from "./tool-output-schemas/shared";
+import { COMMON_OUTPUT_SHAPE } from "./tool-output-schemas/builders";
 import {
   getExplicitMcpToolScopeNames,
   getRequiredMcpScopes,

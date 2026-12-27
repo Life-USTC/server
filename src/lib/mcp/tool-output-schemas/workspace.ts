@@ -3,35 +3,38 @@ import { subscriptionKindSchema } from "@/features/subscriptions/lib/subscriptio
 import { successResponseSchema } from "@/lib/api/schemas/misc-response-schema-core";
 import { paginationSchema } from "@/lib/api/schemas/response-schema-primitives";
 import {
+  uploadDeleteResponseSchema,
+  uploadRenameResponseSchema,
+} from "@/lib/api/schemas/uploads-response-schemas";
+import {
+  exactFailureOutputSchema,
+  exactSuccessOutput,
+  type McpToolOutputSchema,
+  objectOutputSchema,
+  objectOutputSchemaFromApi,
+} from "./builders";
+import { workspaceAggregateOutputSchemas } from "./workspace-aggregate-schemas";
+import {
   calendarFeedOutputSchema,
   calendarMutationOutputSchema,
   calendarSubscriptionBriefSchema,
   calendarSubscriptionReadSchema,
-  compactLocalizedSubscriptionSectionSchema,
+  compactSubscriptionWithKindSchema,
   compactTodoSchema,
   compactWorkspaceExamSchema,
   compactWorkspaceHomeworkSchema,
   compactWorkspaceScheduleSchema,
-  exactFailureOutputSchema,
-  exactSuccessOutput,
   fullCalendarSubscriptionMutationSchema,
   fullCalendarSubscriptionReadSchema,
+  fullSubscriptionWithKindSchema,
   importSemesterSummarySchema,
-  type McpToolOutputSchema,
-  objectOutputSchema,
-  objectOutputSchemaFromApi,
   subscribedExamMcpSchema,
   subscribedScheduleEntryMcpSchema,
-  subscriptionFullSectionSchema,
   subscriptionImportOutputSchema,
   todoListMcpSchema,
-  uploadDeleteResponseSchema,
   uploadListMcpSchema,
-  uploadRenameResponseSchema,
   workspaceHomeworkFullSchema,
-} from "./shared";
-
-import { workspaceAggregateOutputSchemas } from "./workspace-aggregate-schemas";
+} from "./workspace-schemas";
 
 export const workspaceAcademicModeOutputSchemas = {
   workspace_schedule_list: {
@@ -82,6 +85,22 @@ export const workspaceAdvertisedOutputSchemas: Record<
   }),
 };
 
+const calendarMutationModes = {
+  default: calendarMutationOutputSchema(calendarSubscriptionBriefSchema),
+  full: calendarMutationOutputSchema(fullCalendarSubscriptionMutationSchema),
+};
+
+const advertisedCalendarMutation = objectOutputSchema({
+  action: z.string(),
+  sectionJwId: z.number().int(),
+  subscription: z
+    .union([
+      calendarSubscriptionBriefSchema,
+      fullCalendarSubscriptionMutationSchema,
+    ])
+    .nullable(),
+});
+
 export const workspaceNonAcademicModeOutputSchemas = {
   workspace_homework_list: {
     default: exactSuccessOutput({
@@ -97,32 +116,20 @@ export const workspaceNonAcademicModeOutputSchemas = {
   },
   workspace_subscription_list: {
     default: exactSuccessOutput({
-      sections: z.array(
-        compactLocalizedSubscriptionSectionSchema.extend({
-          kind: subscriptionKindSchema,
-        }),
-      ),
+      sections: z.array(compactSubscriptionWithKindSchema),
       note: z.string(),
       pagination: paginationSchema,
       hint: z.string().optional(),
     }),
     full: exactSuccessOutput({
-      sections: z.array(
-        subscriptionFullSectionSchema.extend({ kind: subscriptionKindSchema }),
-      ),
+      sections: z.array(fullSubscriptionWithKindSchema),
       note: z.string(),
       pagination: paginationSchema,
       hint: z.string().optional(),
     }),
   },
-  workspace_subscription_add: {
-    default: calendarMutationOutputSchema(calendarSubscriptionBriefSchema),
-    full: calendarMutationOutputSchema(fullCalendarSubscriptionMutationSchema),
-  },
-  workspace_subscription_remove: {
-    default: calendarMutationOutputSchema(calendarSubscriptionBriefSchema),
-    full: calendarMutationOutputSchema(fullCalendarSubscriptionMutationSchema),
-  },
+  workspace_subscription_add: calendarMutationModes,
+  workspace_subscription_remove: calendarMutationModes,
   workspace_subscription_import: {
     default: subscriptionImportOutputSchema(calendarSubscriptionBriefSchema),
     full: subscriptionImportOutputSchema(
@@ -165,39 +172,19 @@ export const workspaceToolOutputSchemas: Record<string, McpToolOutputSchema> = {
   workspace_subscription_list: objectOutputSchema({
     sections: z.array(
       z.union([
-        compactLocalizedSubscriptionSectionSchema.extend({
-          kind: subscriptionKindSchema,
-        }),
-        subscriptionFullSectionSchema.extend({ kind: subscriptionKindSchema }),
+        compactSubscriptionWithKindSchema,
+        fullSubscriptionWithKindSchema,
       ]),
     ),
     note: z.string(),
     pagination: paginationSchema,
   }),
-  workspace_subscription_add: objectOutputSchema({
-    action: z.string(),
-    sectionJwId: z.number().int(),
-    subscription: z
-      .union([
-        calendarSubscriptionBriefSchema,
-        fullCalendarSubscriptionMutationSchema,
-      ])
-      .nullable(),
-  }),
+  workspace_subscription_add: advertisedCalendarMutation,
   workspace_subscription_kind_update: objectOutputSchema({
     sectionJwId: z.number().int(),
     kind: subscriptionKindSchema,
   }),
-  workspace_subscription_remove: objectOutputSchema({
-    action: z.string(),
-    sectionJwId: z.number().int(),
-    subscription: z
-      .union([
-        calendarSubscriptionBriefSchema,
-        fullCalendarSubscriptionMutationSchema,
-      ])
-      .nullable(),
-  }),
+  workspace_subscription_remove: advertisedCalendarMutation,
   workspace_subscription_import: objectOutputSchema({
     semester: importSemesterSummarySchema,
     matchedCodes: z.array(z.string()),

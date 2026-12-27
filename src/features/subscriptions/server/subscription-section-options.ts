@@ -6,62 +6,53 @@ import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 import {
   type SectionOption,
   sectionOptionFromRow,
-  withSubscribedSections,
 } from "./subscription-read-model-shared";
+import {
+  sectionIdentitySelect,
+  sectionOrder,
+} from "./subscription-section-projections";
 
 export async function listSubscribedSectionOptions(
-  userId: string,
+  sectionIds: readonly number[],
   locale = DEFAULT_LOCALE,
-  options: { sectionIds?: readonly number[] } = {},
 ): Promise<SectionOption[]> {
-  return withSubscribedSections(
-    userId,
-    async (ids) => {
-      const referenceNow = new Date();
-      const todayStart = parseDateInput(formatShanghaiDate(referenceNow));
-      if (!(todayStart instanceof Date)) {
-        throw new Error("Failed to derive homework schedule cutoff");
-      }
-      const tomorrowStart = new Date(
-        todayStart.getTime() + 24 * 60 * 60 * 1000,
-      );
-      const nowShanghai = shanghaiDayjs(referenceNow);
-      const nowHHmm = nowShanghai.hour() * 100 + nowShanghai.minute();
-      const sections = await getPrisma(locale).section.findMany({
-        where: { id: { in: ids } },
-        select: {
-          id: true,
-          jwId: true,
-          code: true,
-          course: { select: { namePrimary: true } },
-          semester: {
-            select: { nameCn: true, startDate: true, endDate: true },
-          },
-          schedules: {
-            where: {
-              OR: [
-                { date: { gte: tomorrowStart } },
-                {
-                  AND: [
-                    { date: { gte: todayStart, lt: tomorrowStart } },
-                    { startTime: { gt: nowHHmm } },
-                  ],
-                },
+  if (!sectionIds.length) return [];
+  const referenceNow = new Date();
+  const todayStart = parseDateInput(formatShanghaiDate(referenceNow));
+  if (!(todayStart instanceof Date)) {
+    throw new Error("Failed to derive homework schedule cutoff");
+  }
+  const tomorrowStart = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
+  const nowShanghai = shanghaiDayjs(referenceNow);
+  const nowHHmm = nowShanghai.hour() * 100 + nowShanghai.minute();
+  const sections = await getPrisma(locale).section.findMany({
+    where: { id: { in: [...sectionIds] } },
+    select: {
+      ...sectionIdentitySelect,
+      course: { select: { namePrimary: true } },
+      semester: {
+        select: { nameCn: true, startDate: true, endDate: true },
+      },
+      schedules: {
+        where: {
+          OR: [
+            { date: { gte: tomorrowStart } },
+            {
+              AND: [
+                { date: { gte: todayStart, lt: tomorrowStart } },
+                { startTime: { gt: nowHHmm } },
               ],
             },
-            orderBy: [{ date: "asc" }, { startTime: "asc" }, { id: "asc" }],
-            distinct: ["date", "startTime"],
-            take: 3,
-            select: { date: true, startTime: true },
-          },
-          teachers: { select: { namePrimary: true } },
+          ],
         },
-        orderBy: [{ semester: { jwId: "desc" } }, { code: "asc" }],
-      });
-      return sections.map((section) =>
-        sectionOptionFromRow(section, referenceNow),
-      );
+        orderBy: [{ date: "asc" }, { startTime: "asc" }, { id: "asc" }],
+        distinct: ["date", "startTime"],
+        take: 3,
+        select: { date: true, startTime: true },
+      },
+      teachers: { select: { namePrimary: true } },
     },
-    options.sectionIds,
-  );
+    orderBy: sectionOrder,
+  });
+  return sections.map((section) => sectionOptionFromRow(section, referenceNow));
 }

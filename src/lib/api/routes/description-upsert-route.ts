@@ -32,19 +32,8 @@ export async function postDescriptionRoute(request: Request) {
     return parsedBody;
   }
 
-  const targetType = parsedBody.targetType;
-  const content = parsedBody.content.trim();
-
   try {
-    const target = await resolveDescriptionTargetReference({
-      courseJwId: parsedBody.courseJwId,
-      homeworkId: parsedBody.homeworkId,
-      rawTargetId: parsedBody.targetId,
-      sectionJwId: parsedBody.sectionJwId,
-      targetType,
-      teacherId: parsedBody.teacherId,
-      verifyExistence: true,
-    });
+    const target = await resolveDescriptionTargetReference(parsedBody);
     if (!target.ok && target.error === "target_not_found") {
       return notFound("Target not found");
     }
@@ -57,14 +46,11 @@ export async function postDescriptionRoute(request: Request) {
         ...getAuditRequestMetadata(request),
         ...attributionFromApiPrincipal(auth),
       },
-      content,
-      targetId: target.targetId,
-      targetType,
+      content: parsedBody.content,
+      resolved: target,
       userId,
     });
     if (!result.ok) {
-      if (result.error === "invalid_target")
-        return badRequest("Invalid target");
       if (result.error === "not_found") return notFound("Target not found");
       if (result.error === "suspended")
         return suspensionForbidden("reason" in result ? result.reason : null);

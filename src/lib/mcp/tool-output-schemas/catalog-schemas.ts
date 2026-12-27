@@ -5,6 +5,7 @@ import {
 } from "@/lib/api/schemas/academic-course-response-schemas";
 import {
   examBatchSchema,
+  examRoomSchema,
   examSchema,
 } from "@/lib/api/schemas/academic-exam-response-schemas";
 import {
@@ -33,21 +34,26 @@ import {
   scheduleBuildingSchema,
   scheduleEntrySchema,
   scheduleRoomSchema,
+  scheduleTeacherParticipationSchema,
   scheduleTeacherSchema,
 } from "@/lib/api/schemas/schedule-response-schema-core";
 
 import {
-  collectionOutputSchema,
-  compactCampusSchema,
-  compactCourseReferenceSchema,
-  compactCourseSchema,
-  compactDepartmentSchema,
-  compactSemesterReferenceSchema,
-  compactSemesterSchema,
   exactFailureOutputSchema,
   exactSuccessOutput,
   objectOutputSchema,
 } from "./builders";
+import {
+  compactCampusSchema,
+  compactCourseReferenceSchema,
+  compactCourseSchema,
+  compactDepartmentSchema,
+  compactSectionIdentitySchema,
+  compactSectionWithCampusDepartmentSchema,
+  compactSemesterLabelSchema,
+  compactSemesterReferenceSchema,
+  compactSemesterSchema,
+} from "./catalog-context-schemas";
 
 export const compactTeacherTitleSchema = teacherTitleSchema
   .pick({
@@ -108,30 +114,18 @@ export const compactTeacherReferenceSchema =
     teacherTitle: compactTeacherTitleSchema.nullable(),
   });
 
-export const compactSectionContextSchema = z
-  .object({
-    id: z.number().int(),
-    jwId: z.number().int(),
-    code: z.string(),
+export const compactSectionContextSchema = compactSectionIdentitySchema
+  .pick({ id: true, jwId: true, code: true })
+  .extend({
     course: compactCourseReferenceSchema,
     semester: compactSemesterReferenceSchema.nullable(),
-  })
-  .strict();
+  });
 
-export const compactSectionFullSchema = z
-  .object({
-    id: z.number().int(),
-    jwId: z.number().int(),
-    code: z.string(),
-    campusId: z.number().int().nullable(),
-    openDepartmentId: z.number().int().nullable(),
-    course: compactCourseSchema,
-    semester: compactSemesterSchema.nullable(),
-    campus: compactCampusSchema.nullable().optional(),
-    openDepartment: compactDepartmentSchema.nullable().optional(),
-    teachers: z.array(compactTeacherIdentitySchema).optional(),
-  })
-  .strict();
+export const compactSectionFullSchema = compactSectionIdentitySchema.extend({
+  campus: compactCampusSchema.nullable().optional(),
+  openDepartment: compactDepartmentSchema.nullable().optional(),
+  teachers: z.array(compactTeacherIdentitySchema).optional(),
+});
 
 export const compactSectionSchema = z.union([
   compactSectionContextSchema,
@@ -155,10 +149,8 @@ export const compactScheduleSchema = scheduleEntrySchema
     section: compactSectionSchema.optional(),
     teachers: z.array(compactScheduleTeacherSchema),
     teacherParticipations: z.array(
-      z.strictObject({
+      scheduleTeacherParticipationSchema.extend({
         teacher: compactScheduleTeacherSchema,
-        periods: z.number().nullable(),
-        exerciseClass: z.boolean().nullable(),
       }),
     ),
     room: scheduleRoomSchema
@@ -204,13 +196,7 @@ export const compactExamSchema = examSchema
   .extend({
     section: compactSectionSchema.optional(),
     examBatch: compactExamBatchSchema.nullable().optional(),
-    examRooms: z.array(
-      z.strictObject({
-        id: z.number().int(),
-        room: z.string(),
-        count: z.number().int(),
-      }),
-    ),
+    examRooms: z.array(examRoomSchema.omit({ examId: true })),
   })
   .strict();
 
@@ -219,76 +205,31 @@ const localizedNameAliases = {
   nameSecondary: true,
 } as const;
 
-export const compactSectionSummarySchema = z.strictObject({
-  id: z.number().int(),
-  jwId: z.number().int(),
-  code: z.string(),
-  campusId: z.number().int().nullable(),
-  openDepartmentId: z.number().int().nullable(),
+export const compactSectionSummarySchema = compactSectionIdentitySchema.extend({
   course: compactCourseSchema.omit(localizedNameAliases),
-  semester: z
-    .strictObject({
-      id: z.number().int(),
-      jwId: z.number().int(),
-      code: z.string(),
-      nameCn: z.string(),
-    })
-    .nullable(),
+  semester: compactSemesterLabelSchema.nullable(),
   campus: compactCampusSchema
     .omit({ latitude: true, longitude: true, ...localizedNameAliases })
     .nullable(),
-  teachers: z.array(compactTeacherIdentitySchema.omit(localizedNameAliases)),
+  teachers: z.array(compactPersistedTeacherSchema),
 });
 
-export const compactSectionDetailSchema = z.strictObject({
-  id: z.number().int(),
-  jwId: z.number().int(),
-  code: z.string(),
-  campusId: z.number().int().nullable(),
-  openDepartmentId: z.number().int().nullable(),
-  course: compactCourseSchema,
-  semester: compactSemesterSchema.nullable(),
-  campus: compactCampusSchema
-    .omit({ latitude: true, longitude: true })
-    .nullable(),
-  openDepartment: compactDepartmentSchema.nullable(),
-  teachers: z.array(compactTeacherReferenceSchema),
-});
+export const compactSectionDetailSchema =
+  compactSectionWithCampusDepartmentSchema.extend({
+    teachers: z.array(compactTeacherReferenceSchema),
+  });
 
-export const compactMatchSectionSchema = compactSectionFullSchema.extend({
-  campus: compactCampusSchema
-    .omit({ latitude: true, longitude: true })
-    .nullable(),
-  openDepartment: compactDepartmentSchema.nullable(),
-  teachers: z.array(compactTeacherIdentitySchema),
-});
-
-export const compactTeacherDetailSectionSchema = z.strictObject({
-  id: z.number().int(),
-  jwId: z.number().int(),
-  code: z.string(),
-  campusId: z.number().int().nullable(),
-  openDepartmentId: z.number().int().nullable(),
-  course: compactCourseSchema,
-  semester: compactSemesterSchema.nullable(),
-});
+export const compactMatchSectionSchema =
+  compactSectionWithCampusDepartmentSchema.extend({
+    teachers: z.array(compactTeacherIdentitySchema),
+  });
 
 export const compactTeacherDetailSchema = compactCatalogTeacherSchema.extend({
-  sections: z.array(compactTeacherDetailSectionSchema),
-});
-
-export const compactScheduleSectionSchema = z.strictObject({
-  id: z.number().int(),
-  jwId: z.number().int(),
-  code: z.string(),
-  campusId: z.number().int().nullable(),
-  openDepartmentId: z.number().int().nullable(),
-  course: compactCourseSchema,
-  semester: compactSemesterSchema.nullable(),
+  sections: z.array(compactSectionIdentitySchema),
 });
 
 export const compactPublicScheduleSchema = compactScheduleSchema.extend({
-  section: compactScheduleSectionSchema,
+  section: compactSectionIdentitySchema,
 });
 
 export const compactScopedScheduleSchema = compactScheduleSchema.omit({
@@ -332,13 +273,8 @@ export const paginatedScheduleFullMcpSchema = exactSuccessOutput({
   pagination: paginatedScheduleResponseSchema.shape.pagination,
 });
 
-export const compactExamSectionSchema = z.strictObject({
-  id: z.number().int(),
-  jwId: z.number().int(),
-  code: z.string(),
-  campusId: z.number().int().nullable(),
-  openDepartmentId: z.number().int().nullable(),
-  course: compactCourseSchema,
+const compactExamSectionSchema = compactSectionIdentitySchema.omit({
+  semester: true,
 });
 
 export const compactCatalogExamSchema = compactExamSchema.extend({
@@ -346,13 +282,7 @@ export const compactCatalogExamSchema = compactExamSchema.extend({
   examBatch: compactExamBatchSchema.nullable(),
 });
 
-export const sectionContextFullSchema = z.strictObject({
-  id: z.number().int(),
-  jwId: z.number().int(),
-  code: z.string(),
-  course: compactCourseReferenceSchema,
-  semester: compactSemesterReferenceSchema.nullable(),
-});
+export const sectionContextFullSchema = compactSectionContextSchema;
 
 export const sectionGetDefaultSchema = z.union([
   exactSuccessOutput({
@@ -417,6 +347,6 @@ export const sectionCompactMcpSchema = sectionCompactSchema.extend({
 });
 
 export const paginatedSemesterMcpSchema = objectOutputSchema({
-  data: collectionOutputSchema(compactSemesterSchema),
+  data: z.array(compactSemesterSchema),
   pagination: paginatedSemesterResponseSchema.shape.pagination,
 });

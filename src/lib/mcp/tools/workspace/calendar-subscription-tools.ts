@@ -1,20 +1,70 @@
 import * as z from "zod";
 import { CATALOG_MAX_PAGE } from "@/features/catalog/lib/catalog-list-query";
 import { subscriptionKindSchema } from "@/features/subscriptions/lib/subscription-kind";
+import {
+  getUserCalendarSubscription,
+  setUserSectionSubscriptionByJwId,
+} from "@/features/subscriptions/server/subscriptions";
+import type { AppLocale } from "@/i18n/config";
 import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
+  getUserId,
+  jsonToolResult,
+  type McpModeInput,
   mcpLocaleInputSchema,
   mcpModeInputSchema,
+  resolveMcpMode,
 } from "@/lib/mcp/tools/_shared/helpers";
-import {
-  subscribeSectionByJwIdTool,
-  unsubscribeSectionByJwIdTool,
-} from "./calendar-subscription-mutation-tools";
+import { getCalendarSubscriptionMutationPayload } from "./calendar-subscription-payload";
 import {
   getMyCalendarSubscriptionTool,
   listMySubscribedSectionsTool,
 } from "./calendar-subscription-read-tools";
 import { updateSubscriptionKindTool } from "./subscription-kind-tool";
+
+const mutationInput = {
+  jwId: z.number().int().positive(),
+  locale: mcpLocaleInputSchema,
+  mode: mcpModeInputSchema,
+};
+
+async function changeSubscription(
+  userId: string,
+  subscribed: boolean,
+  {
+    jwId,
+    locale,
+    mode,
+  }: { jwId: number; locale: AppLocale; mode?: McpModeInput },
+) {
+  const change = await setUserSectionSubscriptionByJwId({
+    userId,
+    sectionJwId: jwId,
+    subscribed,
+  });
+  const subscription = change
+    ? await getUserCalendarSubscription(userId, locale)
+    : null;
+  const changed = subscribed ? "subscribed" : "unsubscribed";
+  const unchanged = subscribed ? "already_subscribed" : "not_subscribed";
+  const resolvedMode = resolveMcpMode(mode);
+  return jsonToolResult(
+    {
+      success: Boolean(subscription),
+      action:
+        change && subscription
+          ? change.changed
+            ? changed
+            : unchanged
+          : "not_found",
+      sectionJwId: jwId,
+      subscription: subscription
+        ? getCalendarSubscriptionMutationPayload(subscription, resolvedMode)
+        : null,
+    },
+    { mode: resolvedMode },
+  );
+}
 
 export function registerCalendarSubscriptionTools(server: McpToolRegistrar) {
   server.registerTool(
@@ -65,13 +115,10 @@ export function registerCalendarSubscriptionTools(server: McpToolRegistrar) {
       description:
         "Save a section by JW ID to add it to your timetable, exams and assignments. Official USTC enrollment is unchanged. " +
         "Use catalog_section_match_preview or catalog_section_search first to find the jwId.",
-      inputSchema: {
-        jwId: z.number().int().positive(),
-        locale: mcpLocaleInputSchema,
-        mode: mcpModeInputSchema,
-      },
+      inputSchema: mutationInput,
     },
-    subscribeSectionByJwIdTool,
+    (args, extra) =>
+      changeSubscription(getUserId(extra.http?.authInfo), true, args),
   );
 
   server.registerTool(
@@ -79,12 +126,9 @@ export function registerCalendarSubscriptionTools(server: McpToolRegistrar) {
     {
       description:
         "Remove a section from your favorites and personal schedule by JW ID.",
-      inputSchema: {
-        jwId: z.number().int().positive(),
-        locale: mcpLocaleInputSchema,
-        mode: mcpModeInputSchema,
-      },
+      inputSchema: mutationInput,
     },
-    unsubscribeSectionByJwIdTool,
+    (args, extra) =>
+      changeSubscription(getUserId(extra.http?.authInfo), false, args),
   );
 }

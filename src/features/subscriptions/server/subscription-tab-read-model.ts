@@ -25,10 +25,11 @@ export async function getSubscriptionsTabData(
     options,
   );
   const [sections, semesters] = await Promise.all([
-    listSubscribedSectionsForSubscriptionsTab(userId, locale, {
-      includeExams: options.includeExams,
+    listSubscribedSectionsForSubscriptionsTab(
       sectionIds,
-    }),
+      locale,
+      options.includeExams,
+    ),
     options.semesters ?? listSemesterOptions(),
   ]);
 

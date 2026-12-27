@@ -17,9 +17,10 @@ import {
   scheduleGroupsResponseSchema,
   sectionSchedulesResponseSchema,
 } from "@/lib/api/schemas/schedule-response-schema-core";
-import { academicListRoute } from "./academic-read-route";
+import { academicListRoute, catalogReadInput } from "./academic-read-route";
 import { parseAcademicRouteId } from "./academic-route-helpers";
 import { parseSectionMatchCodesRequest } from "./academic-section-route-request";
+import { readRoute } from "./read-route";
 import { getRequestLocale, resolvePublicCatalogLocale } from "./request-locale";
 
 type SectionParams = { jwId: string };
@@ -36,35 +37,33 @@ export const getSectionsRoute = academicListRoute({
   },
 });
 
-async function withSectionId(
+function withSectionId(
   params: SectionParams,
-  errorMessage: string,
+  failure: string,
   read: (jwId: number) => Promise<Response>,
 ) {
-  try {
-    const jwId = parseAcademicRouteId(params.jwId, "section ID");
-    return jwId instanceof Response ? jwId : await read(jwId);
-  } catch (error) {
-    return handleRouteError(errorMessage, error);
-  }
+  return readRoute(params, failure, ({ jwId }) => {
+    const id = parseAcademicRouteId(jwId, "section ID");
+    return id instanceof Response ? id : read(id);
+  });
 }
 
 export async function getSectionDetailRoute(
   request: Request,
   params: SectionParams,
 ) {
-  const { searchParams } = new URL(request.url);
-  const localeResolution = resolvePublicCatalogLocale(searchParams);
-  if (localeResolution instanceof Response) return localeResolution;
-
-  const query = parseRouteSearchParams(
-    searchParams,
-    sectionDetailQuerySchema,
-    "Invalid section detail query",
-    { logErrors: true },
+  const input = catalogReadInput(request, (params) =>
+    parseRouteSearchParams(
+      params,
+      sectionDetailQuerySchema,
+      "Invalid section detail query",
+      {
+        logErrors: true,
+      },
+    ),
   );
-  if (query instanceof Response) return query;
-  const { locale, cacheHeaders } = localeResolution;
+  if (input instanceof Response) return input;
+  const { locale, cacheHeaders, parsed: query } = input;
 
   return withSectionId(params, "Failed to fetch section", async (jwId) => {
     const { findSectionDetailByJwId } = await import(
@@ -84,18 +83,18 @@ export async function getSectionSchedulesRoute(
   request: Request,
   params: SectionParams,
 ) {
-  const { searchParams } = new URL(request.url);
-  const localeResolution = resolvePublicCatalogLocale(searchParams);
-  if (localeResolution instanceof Response) return localeResolution;
-
-  const query = parseRouteSearchParams(
-    searchParams,
-    sectionSchedulesQuerySchema,
-    "Invalid section schedule query",
-    { logErrors: true },
+  const input = catalogReadInput(request, (params) =>
+    parseRouteSearchParams(
+      params,
+      sectionSchedulesQuerySchema,
+      "Invalid section schedule query",
+      {
+        logErrors: true,
+      },
+    ),
   );
-  if (query instanceof Response) return query;
-  const { locale, cacheHeaders } = localeResolution;
+  if (input instanceof Response) return input;
+  const { locale, cacheHeaders, parsed: query } = input;
 
   return withSectionId(
     params,

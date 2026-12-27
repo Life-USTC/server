@@ -3,9 +3,10 @@ import {
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import type { Client } from "pg";
 import { paginatedSectionHistoryResponseSchema } from "@/features/catalog/lib/section-history-response-schemas";
 import { paginatedSectionResponseSchema } from "@/lib/api/schemas/academic-paginated-response-schemas";
+import { openDatabase } from "./setup";
 
 test.use({ locale: "en-US" });
 
@@ -94,10 +95,7 @@ test("course and teacher histories keep every offering in order across pages", a
   request,
   baseURL,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const client = new McpClient({ name: "catalog-history", version: "1.0.0" });
   let fixture: Awaited<ReturnType<typeof prepareHistory>> | undefined;
   try {

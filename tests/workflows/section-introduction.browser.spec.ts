@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { openDatabase, signIn } from "./setup";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test.use({ locale: "zh-CN" });
 
@@ -469,11 +469,7 @@ test("a section with no comments uses the same single line as an empty introduct
   for (const signedIn of [false, true]) {
     if (signedIn) {
       await signIn(page.request);
-      await expect(
-        await page.request.post("/api/account/preferences", {
-          data: { locale: "zh-cn" },
-        }),
-      ).toBeOK();
+      await setLocale(page.request, "zh-cn");
       await page.reload();
     } else {
       await page.goto("/catalog/sections/9902004#comments");

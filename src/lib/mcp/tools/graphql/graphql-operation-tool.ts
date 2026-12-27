@@ -37,8 +37,8 @@ const operationIdSchema = z
 
 const graphqlRunnerSecuritySchemes = [{ type: "oauth2", scopes: [] }] as const;
 
-function errorToolResult(
-  value: Record<string, unknown> & { success: false },
+function graphqlToolResult(
+  value: Record<string, unknown>,
   challenge?: { error: string; description: string; scopes?: string[] },
 ) {
   return {
@@ -50,6 +50,16 @@ function errorToolResult(
           },
         }
       : {}),
+  };
+}
+
+function insufficientScope(scopes: readonly string[] | undefined) {
+  if (!scopes?.length) return undefined;
+  return {
+    error: INSUFFICIENT_SCOPE_ERROR,
+    description:
+      "Additional OAuth scope is required for this GraphQL operation.",
+    scopes: [...new Set(scopes)],
   };
 }
 
@@ -111,34 +121,32 @@ export function registerGraphqlOperationTool(server: McpToolRegistrar) {
       extra,
     ) => {
       const operationLabel = operationId ?? "document";
-      if (!extra.http?.authInfo) {
-        return errorToolResult(
+      const auth = extra.http?.authInfo;
+      if (!auth) {
+        const message = "Authenticated MCP user context is required.";
+        return graphqlToolResult(
           {
             success: false,
             operationId: operationLabel,
             error: "UNAUTHENTICATED",
-            message: "Authenticated MCP user context is required.",
+            message,
           },
-          {
-            error: INVALID_TOKEN_ERROR,
-            description: "Authenticated MCP user context is required.",
-          },
+          { error: INVALID_TOKEN_ERROR, description: message },
         );
       }
 
       const principal: GraphqlPrincipal = {
         kind: "oauth",
-        userId: getUserId(extra.http?.authInfo),
-        scopes: expandScopeClaim(extra.http?.authInfo.scopes),
-        resource:
-          extra.http?.authInfo.resource?.href ?? getOAuthMcpResourceUrl(),
+        userId: getUserId(auth),
+        scopes: expandScopeClaim(auth.scopes),
+        resource: auth.resource?.href ?? getOAuthMcpResourceUrl(),
         channel: "mcp",
-        clientId: extra.http?.authInfo.clientId,
-        ...(typeof extra.http?.authInfo.extra?.grantId === "string"
-          ? { grantId: extra.http?.authInfo.extra.grantId }
+        clientId: auth.clientId,
+        ...(typeof auth.extra?.grantId === "string"
+          ? { grantId: auth.extra.grantId }
           : {}),
-        ...(typeof extra.http?.authInfo.extra?.sessionId === "string"
-          ? { sessionId: extra.http?.authInfo.extra.sessionId }
+        ...(typeof auth.extra?.sessionId === "string"
+          ? { sessionId: auth.extra.sessionId }
           : {}),
       };
 
@@ -177,12 +185,11 @@ export function registerGraphqlOperationTool(server: McpToolRegistrar) {
                   operationName,
                 }),
             );
-        const toolResult = jsonToolResult(result, { mode: "full" });
         await finishGraphqlPrincipalUsage(
           principal,
           result.success ? "success" : "error",
         );
-        if (result.success) return toolResult;
+        if (result.success) return graphqlToolResult(result);
         const requiredScopes = result.errors?.flatMap((error) => {
           const value = error.extensions?.requiredScopes;
           return Array.isArray(value)
@@ -191,27 +198,11 @@ export function registerGraphqlOperationTool(server: McpToolRegistrar) {
               )
             : [];
         });
-        return {
-          ...toolResult,
-          ...(requiredScopes?.length
-            ? {
-                _meta: {
-                  "mcp/www_authenticate": [
-                    buildBearerChallenge({
-                      error: INSUFFICIENT_SCOPE_ERROR,
-                      description:
-                        "Additional OAuth scope is required for this GraphQL operation.",
-                      scopes: [...new Set(requiredScopes)],
-                    }),
-                  ],
-                },
-              }
-            : {}),
-        };
+        return graphqlToolResult(result, insufficientScope(requiredScopes));
       } catch (error) {
         await finishGraphqlPrincipalUsage(principal, "error");
         if (error instanceof RegisteredGraphqlOperationError) {
-          return errorToolResult(
+          return graphqlToolResult(
             {
               success: false,
               operationId: operationLabel,
@@ -221,17 +212,12 @@ export function registerGraphqlOperationTool(server: McpToolRegistrar) {
                 ? { requiredScopes: error.requiredScopes }
                 : {}),
             },
-            error.code === "FORBIDDEN" && error.requiredScopes.length > 0
-              ? {
-                  error: INSUFFICIENT_SCOPE_ERROR,
-                  description:
-                    "Additional OAuth scope is required for this GraphQL operation.",
-                  scopes: [...error.requiredScopes],
-                }
+            error.code === "FORBIDDEN"
+              ? insufficientScope(error.requiredScopes)
               : undefined,
           );
         }
-        return errorToolResult({
+        return graphqlToolResult({
           success: false,
           operationId: operationLabel,
           error: "INTERNAL_SERVER_ERROR",

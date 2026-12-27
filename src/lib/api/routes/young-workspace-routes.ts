@@ -30,9 +30,16 @@ import {
   youngWorkspaceQuerySchema,
 } from "@/lib/api/schemas/young-workspace-schemas";
 import { requireAuth, requireExpectedViewer } from "@/lib/auth/api-auth";
+import { readRoute } from "./read-route";
 import { getRequestLocale } from "./request-locale";
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
+
+const workspaceReaders = {
+  events: listYoungEventSubscriptions,
+  organizers: listYoungOrganizerSubscriptions,
+  notifications: listYoungNotifications,
+};
 
 export async function getYoungWorkspaceRoute(
   request: Request,
@@ -48,41 +55,48 @@ export async function getYoungWorkspaceRoute(
     },
   });
   if (auth instanceof Response) return auth;
-  const query = parseRouteSearchParams(
-    new URL(request.url).searchParams,
-    youngWorkspaceQuerySchema,
-    "Invalid query",
+  return readRoute(
+    parseRouteSearchParams(
+      new URL(request.url).searchParams,
+      youngWorkspaceQuerySchema,
+      "Invalid query",
+    ),
+    "Unable to load Young workspace",
+    async (query) =>
+      jsonResponse(await workspaceReaders[kind](auth.userId, query)),
   );
-  if (query instanceof Response) return query;
-  try {
-    const result =
-      kind === "events"
-        ? await listYoungEventSubscriptions(auth.userId, query)
-        : kind === "organizers"
-          ? await listYoungOrganizerSubscriptions(auth.userId, query)
-          : await listYoungNotifications(auth.userId, query);
-    return jsonResponse(result, { headers: privateHeaders });
-  } catch (error) {
-    return handleRouteError("Unable to load Young workspace", error);
-  }
 }
 
-export async function getYoungSubscriptionStateRoute(
+async function getYoungSubscriptionState(
   request: Request,
-  youngId: string,
+  id: string,
+  kind: "events" | "organizers",
 ) {
   const auth = await requireExpectedViewer(request, {
     bearerScope: { feature: "workspace.young-subscription", action: "read" },
   });
-  if (auth instanceof Response) return auth;
-  try {
-    return jsonResponse(await getYoungEventSubscription(auth.userId, youngId), {
-      headers: privateHeaders,
-    });
-  } catch (error) {
-    return handleRouteError("Unable to load subscription", error);
-  }
+  return readRoute(auth, "Unable to load subscription", async ({ userId }) => {
+    if (kind === "events") {
+      return jsonResponse(await getYoungEventSubscription(userId, id));
+    }
+    const result = await getYoungOrganizerSubscription(userId, id);
+    return canonicalYoungOrganizationSourceId(id)
+      ? jsonResponse(result, {
+          headers: { "X-Life-USTC-School-Organizer-Favorites": "1" },
+        })
+      : jsonResponse(result);
+  });
 }
+
+export const getYoungSubscriptionStateRoute = (
+  request: Request,
+  youngId: string,
+) => getYoungSubscriptionState(request, youngId, "events");
+
+export const getYoungOrganizerStateRoute = (
+  request: Request,
+  organizerId: string,
+) => getYoungSubscriptionState(request, organizerId, "organizers");
 
 export async function putYoungSubscriptionRoute(
   request: Request,
@@ -155,45 +169,22 @@ export async function getPersonalCalendarRoute(request: Request) {
     bearerScope: { feature: "workspace.calendar", action: "read" },
   });
   if (auth instanceof Response) return auth;
-  const query = parseRouteSearchParams(
-    new URL(request.url).searchParams,
-    personalCalendarQuerySchema,
-    "Invalid calendar query",
+  return readRoute(
+    parseRouteSearchParams(
+      new URL(request.url).searchParams,
+      personalCalendarQuerySchema,
+      "Invalid calendar query",
+    ),
+    (error) =>
+      error instanceof InvalidCalendarRangeError
+        ? errorResponse(error.message, 400)
+        : handleRouteError("Unable to load calendar", error),
+    async (query) =>
+      jsonResponse(
+        await listPersonalCalendarPage(auth.userId, {
+          ...query,
+          locale: getRequestLocale(request),
+        }),
+      ),
   );
-  if (query instanceof Response) return query;
-  try {
-    return jsonResponse(
-      await listPersonalCalendarPage(auth.userId, {
-        ...query,
-        locale: getRequestLocale(request),
-      }),
-      { headers: privateHeaders },
-    );
-  } catch (error) {
-    if (error instanceof InvalidCalendarRangeError)
-      return errorResponse(error.message, 400);
-    return handleRouteError("Unable to load calendar", error);
-  }
-}
-
-export async function getYoungOrganizerStateRoute(
-  request: Request,
-  organizerId: string,
-) {
-  const auth = await requireExpectedViewer(request, {
-    bearerScope: { feature: "workspace.young-subscription", action: "read" },
-  });
-  if (auth instanceof Response) return auth;
-  try {
-    return jsonResponse(
-      await getYoungOrganizerSubscription(auth.userId, organizerId),
-      {
-        headers: canonicalYoungOrganizationSourceId(organizerId)
-          ? { ...privateHeaders, "X-Life-USTC-School-Organizer-Favorites": "1" }
-          : privateHeaders,
-      },
-    );
-  } catch (error) {
-    return handleRouteError("Unable to load subscription", error);
-  }
 }

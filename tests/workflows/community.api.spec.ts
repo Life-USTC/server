@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectBlockedQuery } from "./database-locks";
 import { openDatabase, signIn } from "./setup";
 
 test.beforeEach(async ({ request }) => {
@@ -711,16 +712,7 @@ test("a suspension that wins the account lock stops a pending comment deletion",
     const pending = request.delete("/api/community/comments/batch", {
       data: { ids: [comment] },
     });
-    await expect
-      .poll(
-        async () =>
-          (
-            await db.query(`SELECT EXISTS (
-        SELECT FROM pg_locks WHERE NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid))
-      ) AS waiting`)
-          ).rows[0].waiting,
-      )
-      .toBe(true);
+    await expectBlockedQuery(db);
     await db.query("COMMIT");
     const response = await pending;
     await expect(response).toBeOK();

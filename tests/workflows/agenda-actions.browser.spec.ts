@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./setup";
+import { setLocale, signIn } from "./setup";
 
 test("personal agenda URLs open the matching todo or homework when titles repeat", async ({
   baseURL,
@@ -8,11 +8,7 @@ test("personal agenda URLs open the matching todo or homework when titles repeat
 }) => {
   if (!baseURL) throw new Error("Missing workflow origin");
   await signIn(page.request);
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
   const jwId = 9902001;
   const section = await page.request.get(`/api/catalog/sections/${jwId}`);
   await expect(section).toBeOK();

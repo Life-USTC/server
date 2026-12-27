@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import type { Client } from "pg";
+import { expectBlockedQuery } from "./database-locks";
 import { openDatabase, signIn } from "./setup";
 
 type Notice = {
@@ -9,6 +11,17 @@ type Notice = {
   youngId: string | null;
   readAt: string | null;
 };
+
+async function removeYoungEvents(db: Client, ids: string[]) {
+  await db.query('DELETE FROM "YoungNotification" WHERE "youngId" = ANY($1)', [
+    ids,
+  ]);
+  await db.query(
+    'DELETE FROM "UserYoungEventSubscription" WHERE "youngId" = ANY($1)',
+    [ids],
+  );
+  await db.query('DELETE FROM "YoungEvent" WHERE "youngId" = ANY($1)', [ids]);
+}
 
 test("Young reminders, read history and organizer follows stay with their owner", async ({
   request,
@@ -422,17 +435,7 @@ test("overlapping reads keep each activity's reminders and revisions separate", 
     ]);
   } finally {
     try {
-      await db.query(
-        'DELETE FROM "YoungNotification" WHERE "youngId" = ANY($1)',
-        [ids],
-      );
-      await db.query(
-        'DELETE FROM "UserYoungEventSubscription" WHERE "youngId" = ANY($1)',
-        [ids],
-      );
-      await db.query('DELETE FROM "YoungEvent" WHERE "youngId" = ANY($1)', [
-        ids,
-      ]);
+      await removeYoungEvents(db, ids);
     } finally {
       await db.end();
     }
@@ -548,17 +551,7 @@ test("closed or unnecessary registration withdraws only obsolete signup reminder
     expect(await read()).not.toContainEqual(reopened[0]);
   } finally {
     try {
-      await db.query(
-        'DELETE FROM "YoungNotification" WHERE "youngId" = ANY($1)',
-        [ids],
-      );
-      await db.query(
-        'DELETE FROM "UserYoungEventSubscription" WHERE "youngId" = ANY($1)',
-        [ids],
-      );
-      await db.query('DELETE FROM "YoungEvent" WHERE "youngId" = ANY($1)', [
-        ids,
-      ]);
+      await removeYoungEvents(db, ids);
     } finally {
       await db.end();
     }
@@ -598,17 +591,7 @@ test("an acknowledgement during an unread activity page cannot split its total a
     `);
     const reading = request.get(unread);
     try {
-      await expect
-        .poll(
-          async () =>
-            (
-              await db.query(`SELECT EXISTS(
-          SELECT FROM pg_locks WHERE NOT granted AND locktype='advisory'
-            AND pg_backend_pid()=ANY(pg_blocking_pids(pid))
-        ) AS waiting`)
-            ).rows[0].waiting,
-        )
-        .toBe(true);
+      await expectBlockedQuery(db, "advisory");
       await expect(await request.post(`${path}/${id}/read`)).toBeOK();
     } finally {
       await db.query("SELECT pg_advisory_unlock(2380)");

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openDatabase, signIn } from "./setup";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test("a user can manage private reminders and opt in to QQ without changing the inbox", async ({
   page,
@@ -7,11 +7,7 @@ test("a user can manage private reminders and opt in to QQ without changing the 
 }) => {
   const login = await signIn(page.request);
   const { user } = await login.json();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
   const preferences = "/api/workspace/notification-preferences";
   const rules = "/api/workspace/reminders";
   const noOverflow = async () => {

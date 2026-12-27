@@ -4,18 +4,15 @@ import {
   publicationSourceOrganizationLevelSchema,
 } from "@/features/publications/lib/publication-source-levels";
 import {
+  publicationHashSchema,
+  publicationObjectReferenceSchema,
+} from "./publication-object-reference-schema";
+import {
   createPaginatedSchema,
   dateTimeSchema,
 } from "./response-schema-primitives";
 
 const publicationTypeSchema = z.enum(["news", "notice"]);
-const publicationObjectKindSchema = z.enum([
-  "body_html",
-  "body_markdown",
-  "media",
-  "asset",
-  "raw_page",
-]);
 
 /**
  * The source stamp carried by every list and detail row.
@@ -71,8 +68,7 @@ export const publicPublicationSourceDirectoryResponseSchema = z.strictObject({
 });
 
 export const publicPublicationObjectSchema = z.strictObject({
-  kind: publicationObjectKindSchema,
-  sha256: z.string().regex(/^[a-f0-9]{64}$/),
+  ...publicationObjectReferenceSchema.shape,
   size: z.number().int().nonnegative(),
   contentType: z.string(),
   status: z.enum(["verified", "linked"]),
@@ -85,7 +81,7 @@ export const publicPublicationObjectSchema = z.strictObject({
 
 const publicPublicationRevisionBaseSchema = {
   id: z.string(),
-  revisionHash: z.string().regex(/^[a-f0-9]{64}$/),
+  revisionHash: publicationHashSchema,
   observedAt: dateTimeSchema,
   title: z.string(),
   author: z.string().nullable(),

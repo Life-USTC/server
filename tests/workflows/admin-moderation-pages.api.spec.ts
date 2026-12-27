@@ -1,20 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { openDatabase } from "./setup";
-
-const login = {
-  data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-};
-
-async function workflowDb() {
-  const db = await openDatabase();
-  return db;
-}
+import { expectBlockedQuery } from "./database-locks";
+import { openDatabase, signIn } from "./setup";
 
 for (const queue of ["homeworks", "descriptions"] as const) {
   test(`${queue} keep the row, editor and total from the same snapshot`, async ({
     request,
   }) => {
-    const db = await workflowDb();
+    const db = await openDatabase();
     const first = crypto.randomUUID();
     const next = crypto.randomUUID();
     const user = crypto.randomUUID();
@@ -38,9 +30,7 @@ for (const queue of ["homeworks", "descriptions"] as const) {
         );
     }
     try {
-      await expect(
-        await request.post("/api/auth/sign-in/email", login),
-      ).toBeOK();
+      await signIn(request, "admin");
       await db.query(
         `INSERT INTO "User"(id,name,email,"updatedAt") VALUES ($1,'First',$2,now())`,
         [user, `${user}@example.invalid`],
@@ -64,14 +54,7 @@ for (const queue of ["homeworks", "descriptions"] as const) {
         SELECT pg_advisory_lock(2416)`);
       const pending = request.get(path);
       try {
-        await expect
-          .poll(async () => {
-            const { rows } = await db.query(`SELECT EXISTS(SELECT FROM pg_locks
-            WHERE locktype='advisory' AND NOT granted
-            AND pg_backend_pid()=ANY(pg_blocking_pids(pid))) AS waiting`);
-            return rows[0].waiting;
-          })
-          .toBe(true);
+        await expectBlockedQuery(db, "advisory");
         await db.query("BEGIN");
         try {
           await db.query(`UPDATE ${table} SET ${column}=$2 WHERE id=$1`, [
@@ -123,12 +106,11 @@ for (const queue of ["homeworks", "descriptions"] as const) {
 test("moderation pages keep target-specific fields and tied rows across the 200-row boundary", async ({
   request,
 }) => {
-  const db = await workflowDb();
+  const db = await openDatabase();
   const id = crypto.randomUUID();
   try {
-    const signIn = await request.post("/api/auth/sign-in/email", login);
-    await expect(signIn).toBeOK();
-    const { user } = await signIn.json();
+    const authenticated = await signIn(request, "admin");
+    const { user } = await authenticated.json();
     const {
       rows: [target],
     } = await db.query(`

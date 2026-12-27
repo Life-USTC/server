@@ -106,55 +106,26 @@ type ExamParent = {
 
 type OverviewParent = Awaited<ReturnType<typeof getCompactOverview>>;
 
-const READ_SCOPES = {
-  profile: { feature: "account.profile", action: "read" },
-  clientActivity: { feature: "account.client-activity", action: "read" },
-  overview: { feature: "workspace.overview", action: "read" },
-  notifications: { feature: "workspace.notification", action: "read" },
-  todos: { feature: "workspace.todo", action: "read" },
-  subscribedSections: { feature: "workspace.subscription", action: "read" },
-  homeworks: { feature: "workspace.homework", action: "read" },
-  schedules: { feature: "workspace.schedule", action: "read" },
-  exams: { feature: "workspace.exam", action: "read" },
-} as const satisfies Record<string, GraphqlScopeRequirement>;
-
-function requireViewerUserId(
+export function requireGraphqlWorkspaceRead(
   context: GraphqlContext,
-  requirement: GraphqlScopeRequirement,
+  feature: GraphqlScopeRequirement["feature"],
 ) {
-  return requireGraphqlScope(context.principal, requirement).userId;
+  return requireGraphqlScope(context.principal, { feature, action: "read" });
 }
 
 function optionalInstant(value: string | null | undefined, field: string) {
   return value == null ? undefined : parseGraphqlDateTimeInstant(value, field);
 }
 
-function optionalShanghaiDate(value: string | null | undefined, field: string) {
-  return value == null
-    ? undefined
-    : normalizeGraphqlShanghaiCalendarDate(value, field);
-}
-
-function instantRange(
-  from: string | null | undefined,
-  to: string | null | undefined,
-  fromField: string,
-  toField: string,
+function filterDateRange<Field extends string>(
+  filter: Partial<Record<Field, string | null>> | null | undefined,
+  [from, to]: [Field, Field],
+  parse = normalizeGraphqlShanghaiCalendarDate,
 ) {
-  const dateFrom = optionalInstant(from, fromField);
-  const dateTo = optionalInstant(to, toField);
-  validateGraphqlDateRange(dateFrom, dateTo);
-  return { dateFrom, dateTo };
-}
-
-function shanghaiDateRange(
-  from: string | null | undefined,
-  to: string | null | undefined,
-  fromField: string,
-  toField: string,
-) {
-  const dateFrom = optionalShanghaiDate(from, fromField);
-  const dateTo = optionalShanghaiDate(to, toField);
+  const start = filter?.[from];
+  const end = filter?.[to];
+  const dateFrom = start == null ? undefined : parse(start, from);
+  const dateTo = end == null ? undefined : parse(end, to);
   validateGraphqlDateRange(dateFrom, dateTo);
   return { dateFrom, dateTo };
 }
@@ -202,10 +173,11 @@ export const graphqlScopeResolvers = {
       schedule: ScheduleParent,
       args: { page?: GraphqlPageInput | null },
     ) {
-      return paginateGraphqlArray(
-        schedule.teacherParticipations.map(({ teacher }) => teacher),
+      const { data, pagination } = paginateGraphqlArray(
+        schedule.teacherParticipations,
         args.page,
       );
+      return { data: data.map(({ teacher }) => teacher), pagination };
     },
   },
   Exam: {
@@ -240,10 +212,7 @@ export const graphqlScopeResolvers = {
       _args: unknown,
       context: GraphqlContext,
     ) {
-      const principal = requireGraphqlScope(
-        context.principal,
-        READ_SCOPES.profile,
-      );
+      const principal = requireGraphqlWorkspaceRead(context, "account.profile");
       const userId = principal.userId;
       const profile = await findAuthenticatedUserProfileById(userId);
       if (!profile) {
@@ -265,9 +234,9 @@ export const graphqlScopeResolvers = {
       args: { cursor?: string | null; limit?: number | null },
       context: GraphqlContext,
     ) {
-      const principal = requireGraphqlScope(
-        context.principal,
-        READ_SCOPES.clientActivity,
+      const principal = requireGraphqlWorkspaceRead(
+        context,
+        "account.client-activity",
       );
       if (principal.kind !== "oauth") {
         throw new GraphqlAuthError(
@@ -315,7 +284,10 @@ export const graphqlScopeResolvers = {
       args: { atTime?: string | null },
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, READ_SCOPES.overview);
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.overview",
+      ).userId;
       return getCompactOverview(userId, {
         atTime: optionalInstant(args.atTime, "atTime"),
         includeSamples: false,
@@ -327,10 +299,10 @@ export const graphqlScopeResolvers = {
       args: { page?: GraphqlPageInput | null },
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, {
-        feature: "workspace.reminder",
-        action: "read",
-      });
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.reminder",
+      ).userId;
       return listWorkspaceReminders(userId, normalizeGraphqlPage(args.page));
     },
     savedItems(
@@ -342,10 +314,10 @@ export const graphqlScopeResolvers = {
       },
       context: GraphqlContext,
     ) {
-      const principal = requireGraphqlScope(context.principal, {
-        feature: "workspace.saved-item",
-        action: "read",
-      });
+      const principal = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.saved-item",
+      );
       const parsed = savedItemQuery.safeParse({
         type: args.type ?? undefined,
         search: args.search ?? undefined,
@@ -372,10 +344,10 @@ export const graphqlScopeResolvers = {
       args: { type: string; id: string },
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, {
-        feature: "workspace.saved-item",
-        action: "read",
-      });
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.saved-item",
+      ).userId;
       const parsed = savedTarget.safeParse(args);
       if (!parsed.success)
         throw new GraphQLError("Invalid saved item target", {
@@ -392,10 +364,10 @@ export const graphqlScopeResolvers = {
       _args: unknown,
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, {
-        feature: "workspace.notice-keyword",
-        action: "read",
-      });
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.notice-keyword",
+      ).userId;
       return (await listNoticeKeywords(userId)).keywords;
     },
     weatherReminders(
@@ -403,10 +375,10 @@ export const graphqlScopeResolvers = {
       _args: unknown,
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, {
-        feature: "workspace.notification-preference",
-        action: "read",
-      });
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.notification-preference",
+      ).userId;
       return getWeatherReminders(userId);
     },
     async notificationPreferences(
@@ -414,10 +386,10 @@ export const graphqlScopeResolvers = {
       _args: unknown,
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, {
-        feature: "workspace.notification-preference",
-        action: "read",
-      });
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.notification-preference",
+      ).userId;
       return (await listNotificationPreferences(userId)).channels;
     },
     notifications(
@@ -429,7 +401,10 @@ export const graphqlScopeResolvers = {
       },
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, READ_SCOPES.notifications);
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.notification",
+      ).userId;
       return listWorkspaceNotifications(userId, {
         ...normalizeGraphqlPage(args.page),
         unread: args.unread ?? false,
@@ -445,12 +420,14 @@ export const graphqlScopeResolvers = {
       },
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, READ_SCOPES.todos);
-      const { dateFrom: dueAfter, dateTo: dueBefore } = instantRange(
-        args.filter?.dueAfter,
-        args.filter?.dueBefore,
-        "dueAfter",
-        "dueBefore",
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.todo",
+      ).userId;
+      const { dateFrom: dueAfter, dateTo: dueBefore } = filterDateRange(
+        args.filter,
+        ["dueAfter", "dueBefore"],
+        parseGraphqlDateTimeInstant,
       );
       const filters: TodoListFilters = {
         ...(args.filter?.completed != null
@@ -473,10 +450,10 @@ export const graphqlScopeResolvers = {
       args: { page?: GraphqlPageInput | null },
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(
+      const userId = requireGraphqlWorkspaceRead(
         context,
-        READ_SCOPES.subscribedSections,
-      );
+        "workspace.subscription",
+      ).userId;
       return listSubscribedMembershipPage(userId, {
         locale: context.locale,
         pagination: normalizeGraphqlPage(args.page),
@@ -490,12 +467,14 @@ export const graphqlScopeResolvers = {
       },
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, READ_SCOPES.homeworks);
-      const { dateFrom: dueAtFrom, dateTo: dueAtTo } = instantRange(
-        args.filter?.dueAtFrom,
-        args.filter?.dueAtTo,
-        "dueAtFrom",
-        "dueAtTo",
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.homework",
+      ).userId;
+      const { dateFrom: dueAtFrom, dateTo: dueAtTo } = filterDateRange(
+        args.filter,
+        ["dueAtFrom", "dueAtTo"],
+        parseGraphqlDateTimeInstant,
       );
       return listSubscribedHomeworkPage(userId, {
         ...(args.filter?.completed != null
@@ -519,13 +498,14 @@ export const graphqlScopeResolvers = {
       },
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, READ_SCOPES.schedules);
-      const { dateFrom, dateTo } = shanghaiDateRange(
-        args.filter?.dateFrom,
-        args.filter?.dateTo,
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.schedule",
+      ).userId;
+      const { dateFrom, dateTo } = filterDateRange(args.filter, [
         "dateFrom",
         "dateTo",
-      );
+      ]);
       return listSubscribedSchedulePage(userId, {
         dateFrom,
         dateTo,
@@ -546,13 +526,14 @@ export const graphqlScopeResolvers = {
       },
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, READ_SCOPES.exams);
-      const { dateFrom, dateTo } = shanghaiDateRange(
-        args.filter?.dateFrom,
-        args.filter?.dateTo,
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.exam",
+      ).userId;
+      const { dateFrom, dateTo } = filterDateRange(args.filter, [
         "dateFrom",
         "dateTo",
-      );
+      ]);
       return listSubscribedExamPage(userId, {
         dateFrom,
         dateTo,

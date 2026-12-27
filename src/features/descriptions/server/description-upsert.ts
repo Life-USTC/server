@@ -8,14 +8,11 @@ import { withUserDbContext } from "@/lib/db/prisma";
 import { isPrismaUniqueConstraintError } from "@/lib/db/prisma-errors";
 import { invalidateDescriptionRepresentations } from "./description-invalidation";
 import { writeDescriptionRevision } from "./description-revision";
-import {
-  type DescriptionTargetType,
-  type DescriptionTargetWhere,
-  resolveDescriptionTarget,
+import type {
+  DescriptionTargetType,
+  DescriptionTargetWhere,
+  ResolvedDescriptionTargetReference,
 } from "./description-targets";
-
-type DescriptionUpsertError =
-  "forbidden" | "invalid_target" | "not_found" | "suspended";
 
 type DescriptionEditAuditMetadata = Pick<
   AuditLogParams,
@@ -34,45 +31,37 @@ type DescriptionEditAuditMetadata = Pick<
 export async function upsertDescriptionContent({
   auditMetadata,
   content,
-  targetId,
-  targetType,
+  resolved,
   userId,
 }: {
   auditMetadata?: DescriptionEditAuditMetadata;
   content: string;
-  targetId: number | string;
-  targetType: DescriptionTargetType;
+  resolved: Extract<ResolvedDescriptionTargetReference, { ok: true }>;
   userId: string;
 }) {
   const viewer = await getViewerContext({ userId });
   if (!viewer.isAuthenticated) {
-    return { ok: false as const, error: "forbidden" as DescriptionUpsertError };
+    return { ok: false as const, error: "forbidden" as const };
   }
   if (viewer.isSuspended) {
     return {
       ok: false as const,
-      error: "suspended" as DescriptionUpsertError,
+      error: "suspended" as const,
       reason: viewer.suspensionReason,
     };
   }
 
-  const target = resolveDescriptionTarget(targetType, targetId);
-  if (!target) {
-    return {
-      ok: false as const,
-      error: "invalid_target" as DescriptionUpsertError,
-    };
-  }
-  const existingTarget = await target.ensureExists();
-  if (!existingTarget) {
-    return { ok: false as const, error: "not_found" as DescriptionUpsertError };
+  const { target, targetType } = resolved;
+  if (!(await target.ensureExists())) {
+    return { ok: false as const, error: "not_found" as const };
   }
 
+  const normalizedContent = content.trim();
   const writeDescription = () =>
     withUserDbContext(userId, (tx) =>
       writeDescriptionContentInTransaction(tx, {
         auditMetadata,
-        content,
+        content: normalizedContent,
         targetType,
         userId,
         where: target.where,

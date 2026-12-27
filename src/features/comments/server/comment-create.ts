@@ -16,43 +16,35 @@ import {
 import { lockCommentAssignment } from "./comment-section-teacher";
 import type { ViewerInfo } from "./comment-serialization";
 import {
+  type CommentTargetInput,
   type ResolvedCommentMutationTarget,
   resolveCommentMutationTargetReference,
 } from "./comment-target-resolution";
-import type { CommentTargetType } from "./comment-utils";
 
-export async function createComment(input: {
+type CreateCommentInput = CommentTargetInput & {
   attachmentIds?: string[];
   auditMetadata?: CommentMutationAuditMetadata;
-  content: string;
-  courseJwId?: unknown;
-  homeworkId?: string;
-  isAnonymous: boolean;
+  body: string;
+  isAnonymous?: boolean | null;
   parentId?: string | null;
-  rawTargetId: unknown;
-  sectionId?: unknown;
-  sectionJwId?: unknown;
-  sectionTeacherId?: unknown;
-  targetType: CommentTargetType;
-  teacherId?: unknown;
-  youngId?: unknown;
   userId: string;
-  visibility: CommentVisibility;
-}) {
-  const actor = await loadActiveCommentActor(input.userId);
+  visibility?: CommentVisibility | null;
+};
+
+export async function createComment({
+  attachmentIds,
+  auditMetadata,
+  body,
+  isAnonymous,
+  parentId,
+  userId,
+  visibility,
+  ...target
+}: CreateCommentInput) {
+  const actor = await loadActiveCommentActor(userId);
   if (!actor.ok) return actor;
 
-  const reference = await resolveCommentMutationTargetReference({
-    courseJwId: input.courseJwId,
-    homeworkId: input.homeworkId,
-    rawTargetId: input.rawTargetId,
-    sectionId: input.sectionId,
-    sectionJwId: input.sectionJwId,
-    sectionTeacherId: input.sectionTeacherId,
-    targetType: input.targetType,
-    teacherId: input.teacherId,
-    youngId: input.youngId,
-  });
+  const reference = await resolveCommentMutationTargetReference(target);
   if (!reference.ok) {
     return {
       ok: false as const,
@@ -68,15 +60,15 @@ export async function createComment(input: {
   let result: Awaited<ReturnType<typeof createCommentRecord>>;
   try {
     result = await createCommentRecord({
-      attachmentIds: input.attachmentIds ?? [],
-      content: input.content,
-      isAnonymous: input.isAnonymous,
-      auditMetadata: input.auditMetadata,
-      parentId: input.parentId,
+      attachmentIds: attachmentIds ?? [],
+      content: body,
+      isAnonymous: isAnonymous === true,
+      auditMetadata,
+      parentId,
       target: reference,
-      userId: input.userId,
+      userId,
       viewer: actor.viewer,
-      visibility: input.visibility,
+      visibility: visibility ?? "public",
     });
   } catch (error) {
     if (!isPrismaUniqueConstraintError(error)) throw error;

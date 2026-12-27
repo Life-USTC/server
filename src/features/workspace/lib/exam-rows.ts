@@ -54,7 +54,11 @@ export function flattenExamRows<Section extends WorkspaceExamSection>(
   });
 }
 
-function examHasDetails(exam: WorkspaceExam) {
+export function examHasDetails(
+  exam: Omit<WorkspaceExam, "examBatch"> & {
+    examBatch?: WorkspaceExam["examBatch"];
+  },
+) {
   return Boolean(
     exam.examDate ||
       exam.startTime !== null ||

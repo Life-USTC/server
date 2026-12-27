@@ -10,8 +10,6 @@ import {
   buildCatalogTableQuery,
   type CatalogTableFilters,
 } from "./catalog-table-query";
-import { listSectionSummaries } from "./section-summary-read-model";
-import { listTeacherSummaries } from "./teacher-summary-read-model";
 
 type TableListInput = {
   filters: CatalogTableFilters;
@@ -119,9 +117,3 @@ export function listCourseTableSummaries(input: TableListInput) {
     },
   });
 }
-
-// Same projections and exact pagination as REST/GraphQL/MCP; one cached result.
-export const listTeacherTableSummaries = (input: TableListInput) =>
-  listTeacherSummaries(input);
-export const listSectionTableSummaries = (input: TableListInput) =>
-  listSectionSummaries(input);

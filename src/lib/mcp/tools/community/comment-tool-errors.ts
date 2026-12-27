@@ -1,4 +1,4 @@
-import type { ResolvedCommentTargetReference } from "@/features/comments/server/comment-target-resolution";
+import type { ResolvedCommentTargetReference } from "@/features/comments/server/comment-target-types";
 
 export function unresolvedCommentTargetPayload(
   result: Extract<ResolvedCommentTargetReference, { ok: false }>,

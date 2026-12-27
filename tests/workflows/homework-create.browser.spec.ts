@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./setup";
+import { setLocale, signIn } from "./setup";
 
 for (const [surface, path, action] of [
   ["workspace", "/workspace/homeworks", "Add homework"],
@@ -9,11 +9,7 @@ for (const [surface, path, action] of [
     page,
   }) => {
     await signIn(page.request);
-    await expect(
-      await page.request.post("/api/account/preferences", {
-        data: { locale: "en-us" },
-      }),
-    ).toBeOK();
+    await setLocale(page.request, "en-us");
 
     await page.goto(path);
     const open = page.getByRole("button", { name: action, exact: true });

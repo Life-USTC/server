@@ -1,11 +1,5 @@
-import type {
-  BusLocale,
-  BusTimetableSnapshot,
-} from "@/features/bus/lib/bus-types";
-import { getBusTimetableSnapshot } from "@/features/bus/server/bus-service";
 import { listTodos } from "@/features/todos/server/todo-service";
 import type { TodoPriority } from "@/generated/prisma/client";
-import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 
 export type {
@@ -18,23 +12,6 @@ export {
   getHomeworksTabData,
   getSubscriptionsTabData,
 } from "@/features/subscriptions/server/subscription-read-model";
-
-export type WorkspaceBusTabData = {
-  tables?: BusTimetableSnapshot["tables"];
-  data: BusTimetableSnapshot["data"] | null;
-};
-
-export async function getBusTabData(
-  userId: string | null,
-  locale: AppLocale = DEFAULT_LOCALE,
-): Promise<WorkspaceBusTabData> {
-  const busLocale: BusLocale = locale === "en-us" ? "en-us" : "zh-cn";
-  return (
-    (await getBusTimetableSnapshot({ locale: busLocale, userId })) ?? {
-      data: null,
-    }
-  );
-}
 
 export type TodoItem = {
   id: string;

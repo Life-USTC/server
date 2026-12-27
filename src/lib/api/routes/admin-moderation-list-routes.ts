@@ -4,7 +4,7 @@ import {
   listAdminModerationComments,
   listAdminModerationDescriptions,
   listAdminModerationHomeworks,
-} from "@/features/admin/server/admin-moderation-api-lists";
+} from "@/features/admin/server/admin-moderation-lists";
 import {
   buildPaginatedResponse,
   getRequestSearchParams,

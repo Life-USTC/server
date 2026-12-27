@@ -1,25 +1,21 @@
 import type { PersistedGraphqlOperationDefinition } from "../operation-types";
-import { mutation, query } from "./helpers";
+import { fieldQuery, mutation } from "./helpers";
 
 export const communityGraphqlOperationDefinitions = [
-  query({
+  fieldQuery("community", {
     id: "community.user.get.v1",
     title: "Get community user",
     description: "Returns one public community identity by username or id.",
-    document: /* GraphQL */ `
-      query CommunityUser($identifier: String!) {
-        community {
-          user(identifier: $identifier) {
-            id
-            username
-            name
-            image
-            createdAt
-          }
-        }
-      }
+    operationName: "CommunityUser",
+    field: "user",
+    variables: { identifier: "String!" },
+    selection: /* GraphQL */ `
+      id
+      username
+      name
+      image
+      createdAt
     `,
-    scopes: [],
   }),
   mutation({
     id: "community.section_homework.create.v1",

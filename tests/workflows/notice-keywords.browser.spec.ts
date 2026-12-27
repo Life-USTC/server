@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { openDatabase, signIn } from "./setup";
+import { removePublicationRun } from "./publication-setup";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test("readers can preview a news topic, follow new notices and remove the subscription", async ({
   page,
@@ -32,11 +33,7 @@ test("readers can preview a news topic, follow new notices and remove the subscr
   };
   const signed = await signIn(page.request);
   const { user } = await signed.json();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "zh-cn" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "zh-cn");
   const db = await openDatabase();
   try {
     await expect(
@@ -129,14 +126,7 @@ test("readers can preview a news topic, follow new notices and remove the subscr
       `DELETE FROM "UserNoticeKeyword" WHERE "userId"=$1 AND keyword IN ('校车','奖学金','校园招聘')`,
       [user.id],
     );
-    await db.query(
-      `DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN (SELECT id FROM "Publication" WHERE "sourceId"=$1)`,
-      [sourceId],
-    );
-    await db.query(`DELETE FROM "PublicationSource" WHERE id=$1`, [sourceId]);
-    await db.query(`DELETE FROM "IngestionRun" WHERE "clientRunId"=$1`, [
-      clientRunId,
-    ]);
+    await removePublicationRun(db, clientRunId, [sourceId]);
     await db.end();
   }
 });

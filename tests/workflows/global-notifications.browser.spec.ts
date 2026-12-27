@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
-import { openDatabase, signIn } from "./setup";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test("the global inbox shows a specific activity change and clears its unread badge", async ({
   page,
@@ -13,11 +13,7 @@ test("the global inbox shows a specific activity change and clears its unread ba
   await expect(page.locator("[data-shell-inbox]")).toHaveCount(0);
   const login = await signIn(page.request);
   const { user } = await login.json();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
 
   const db = await openDatabase();
   try {
@@ -141,11 +137,7 @@ test("the bell includes a committed schedule change before the first inbox read"
 }) => {
   const auth = await signIn(page.request);
   const { user } = await auth.json();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "zh-cn" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "zh-cn");
   if (isMobile) await page.setViewportSize({ width: 320, height: 720 });
   const data = { sectionIds: [81251] };
   const db = await openDatabase();
@@ -226,11 +218,7 @@ for (const view of ["all", "unread"]) {
     const db = new Client({ connectionString });
     const login = await signIn(page.request);
     const { user } = await login.json();
-    await expect(
-      await page.request.post("/api/account/preferences", {
-        data: { locale: "en-us" },
-      }),
-    ).toBeOK();
+    await setLocale(page.request, "en-us");
     const baseline = await page.request.get(
       "/api/workspace/notifications?unread=true",
     );

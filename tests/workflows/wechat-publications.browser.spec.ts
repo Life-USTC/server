@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { removePublicationRun } from "./publication-setup";
 import { openDatabase } from "./setup";
 
 test.use({ locale: "zh-CN" });
@@ -138,18 +139,11 @@ test("WeChat accounts keep separate news pages and counts on one host", async ({
     ).toBeOK();
   } finally {
     try {
-      const ids = sources.map((s) => s.id);
-      await db.query(
-        'DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN (SELECT id FROM "Publication" WHERE "sourceId" = ANY($1::text[]))',
-        [ids],
-      );
-      await db.query(
-        'DELETE FROM "PublicationSource" WHERE id = ANY($1::text[])',
-        [ids],
-      );
-      await db.query('DELETE FROM "IngestionRun" WHERE "clientRunId" = $1', [
+      await removePublicationRun(
+        db,
         clientRunId,
-      ]);
+        sources.map(({ id }) => id),
+      );
       await db.query('DELETE FROM "PublicationImageSource" WHERE id = $1', [
         hash,
       ]);
@@ -358,18 +352,11 @@ test("a missing WeChat body can point to one independent campus report", async (
     }
   } finally {
     try {
-      const ids = sources.map((s) => s.id);
-      await db.query(
-        'DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN (SELECT id FROM "Publication" WHERE "sourceId" = ANY($1::text[]))',
-        [ids],
-      );
-      await db.query(
-        'DELETE FROM "PublicationSource" WHERE id = ANY($1::text[])',
-        [ids],
-      );
-      await db.query('DELETE FROM "IngestionRun" WHERE "clientRunId" = $1', [
+      await removePublicationRun(
+        db,
         clientRunId,
-      ]);
+        sources.map(({ id }) => id),
+      );
     } finally {
       await db.end();
     }

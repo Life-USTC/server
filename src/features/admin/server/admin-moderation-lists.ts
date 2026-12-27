@@ -12,12 +12,10 @@ import { countedPageSql, mapSqlPage, type PageRow } from "@/lib/db/sql-page";
 import { readModerationComments } from "./admin-comment-identity-read";
 import type { adminDescriptionInclude } from "./admin-description-projection";
 import {
-  type DescriptionFilters,
   eligibleComments,
   eligibleDescriptions,
   eligibleHomeworks,
-  type HomeworkFilters,
-} from "./admin-moderation-api-filters";
+} from "./admin-moderation-filters-sql";
 import {
   moderationDescriptionOrder,
   moderationHomeworkOrder,
@@ -30,6 +28,7 @@ import {
 } from "./admin-moderation-target-sql";
 
 type Page = { pageSize: number; skip: number };
+type Filters = Record<string, string>;
 type DescriptionItem = Prisma.DescriptionGetPayload<{
   include: typeof adminDescriptionInclude;
 }>;
@@ -59,7 +58,7 @@ type HomeworkItem = Homework & {
 // joins are at most one-to-one and preserve the total even past the last page.
 async function moderationPage<T extends { id: string }>(
   db: Pick<Prisma.TransactionClient, "$queryRaw">,
-  page: Page,
+  page: Page | { limit: number },
   {
     eligible,
     order,
@@ -89,28 +88,138 @@ export function listAdminModerationComments(
   return withUserDbReadSnapshot(input.adminUserId, (tx) =>
     readModerationComments(tx, input.adminUserId, "rest", () =>
       moderationPage<CommentItem>(tx, input, {
-        eligible: eligibleComments(input.status),
+        eligible: eligibleComments({ status: input.status }),
         order: newestFirst.sql,
-        ...commentProjection,
+        ...commentProjection(false),
       }),
     ),
   );
 }
 
 export function listAdminModerationDescriptions(
-  input: Page & DescriptionFilters,
+  input: Page & { search: string; hasContent: string; targetType: string },
 ) {
   return moderationPage<DescriptionItem>(prisma, input, {
-    eligible: eligibleDescriptions(input),
+    eligible: eligibleDescriptions(
+      {
+        search: input.search,
+        descriptionContent: input.hasContent,
+        descriptionTarget: input.targetType,
+      },
+      false,
+    ),
     order: moderationDescriptionOrder.sql,
-    ...descriptionProjection,
+    ...descriptionProjection(false),
   });
 }
 
-export function listAdminModerationHomeworks(input: Page & HomeworkFilters) {
+export function listAdminModerationHomeworks(
+  input: Page & { search: string; status: string },
+) {
   return moderationPage<HomeworkItem>(prisma, input, {
-    eligible: eligibleHomeworks(input),
+    eligible: eligibleHomeworks({ search: input.search, status: input.status }),
     order: moderationHomeworkOrder.sql,
-    ...homeworkProjection,
+    ...homeworkProjection(false),
   });
+}
+
+type SlimSection = Pick<Section, "jwId" | "code"> & {
+  course: Pick<NonNullable<DescriptionItem["course"]>, "nameCn">;
+};
+type WebActor = Pick<User, "id" | "name" | "username"> | null;
+type WebTargets = Pick<DescriptionItem, "course" | "teacher"> & {
+  section: SlimSection | null;
+  homework: {
+    id: string;
+    title: string;
+    section: Pick<Section, "jwId">;
+  } | null;
+};
+type WebComment = WebTargets &
+  Pick<
+    Comment,
+    | "id"
+    | "body"
+    | "status"
+    | "isAnonymous"
+    | "authorName"
+    | "moderationNote"
+    | "createdAt"
+    | "userId"
+  > & {
+    sectionTeacher: {
+      section: SlimSection;
+      teacher: Pick<NonNullable<DescriptionItem["teacher"]>, "nameCn">;
+    } | null;
+    user: WebActor;
+  };
+type WebDescription = WebTargets &
+  Pick<DescriptionItem, "id" | "content" | "updatedAt" | "lastEditedAt"> & {
+    lastEditedBy: WebActor;
+  };
+type WebHomework = Pick<
+  Homework,
+  "id" | "title" | "createdAt" | "deletedAt" | "submissionDueAt"
+> & {
+  section: SectionWithCourse;
+  createdBy: WebActor;
+  deletedBy: WebActor;
+};
+
+export async function listWebModerationComments(
+  tx: Prisma.TransactionClient,
+  adminUserId: string,
+  filters: Filters,
+) {
+  return readModerationComments(
+    tx,
+    adminUserId,
+    "web",
+    async () =>
+      (
+        await moderationPage<WebComment>(
+          tx,
+          { limit: 50 },
+          {
+            eligible: eligibleComments(filters),
+            order: newestFirst.sql,
+            ...commentProjection(true),
+          },
+        )
+      ).data,
+  );
+}
+
+export async function listWebModerationDescriptions(
+  tx: Prisma.TransactionClient,
+  filters: Filters,
+) {
+  return (
+    await moderationPage<WebDescription>(
+      tx,
+      { limit: 200 },
+      {
+        eligible: eligibleDescriptions(filters, true),
+        order: moderationDescriptionOrder.sql,
+        ...descriptionProjection(true),
+      },
+    )
+  ).data;
+}
+
+export async function listWebModerationHomeworks(
+  tx: Prisma.TransactionClient,
+  filters: Filters,
+) {
+  return (
+    await moderationPage<WebHomework>(
+      tx,
+      { limit: 50 },
+      {
+        eligible: eligibleHomeworks(filters),
+        order: moderationHomeworkOrder.sql,
+        ...homeworkProjection(true),
+      },
+    )
+  ).data;
 }

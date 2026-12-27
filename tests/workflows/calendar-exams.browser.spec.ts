@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openDatabase, signIn } from "./setup";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test.use({ locale: "en-US", timezoneId: "America/Los_Angeles" });
 
@@ -7,11 +7,7 @@ test("outside the selected semester the agenda keeps only published exam times",
   page,
 }) => {
   await signIn(page.request);
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
 
   const db = await openDatabase();
   try {

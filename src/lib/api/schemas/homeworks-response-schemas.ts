@@ -1,20 +1,12 @@
 import * as z from "zod";
-import { localizedCourseBaseSchema } from "@/features/catalog/lib/academic-course-response-schemas";
-import {
-  sectionBaseSchema,
-  semesterSchema,
-} from "./academic-section-base-response-schemas";
+import { sectionCourseSemesterSchema } from "./academic-section-context-response-schema";
+import { publicUserIdentitySchema } from "./public-user-identity-schema";
 import { dateTimeSchema } from "./response-schema-primitives";
 import { homeworkAuditActionSchema } from "./shared-enum-schemas";
 
-export const homeworkUserSummarySchema = z.strictObject({
-  id: z.string(),
-  name: z.string().nullable(),
-  username: z.string().nullable(),
-  image: z.string().nullable(),
-});
+export const homeworkUserSummarySchema = publicUserIdentitySchema;
 
-const homeworkDescriptionSchema = z.strictObject({
+export const homeworkDescriptionSchema = z.strictObject({
   id: z.string(),
   content: z.string(),
   createdAt: dateTimeSchema,
@@ -43,10 +35,7 @@ export const homeworkItemSchema = z.strictObject({
   createdById: z.string().nullable(),
   updatedById: z.string().nullable(),
   deletedById: z.string().nullable(),
-  section: sectionBaseSchema.extend({
-    course: localizedCourseBaseSchema,
-    semester: semesterSchema.nullable(),
-  }),
+  section: sectionCourseSemesterSchema,
   description: homeworkDescriptionSchema.nullable(),
   createdBy: homeworkUserSummarySchema.nullable(),
   updatedBy: homeworkUserSummarySchema.nullable(),

@@ -377,22 +377,28 @@ test("filter and page the same public catalog across REST, GraphQL and MCP", asy
           .slice((page - 1) * pageSize, page * pageSize)
           .map((id) => ({ id }));
         const pagination = { page, pageSize, total: ids.length, totalPages };
-        const rest = await request.get(`/api/catalog/${field}`, {
-          params: { ...params, pageSize, page },
-        });
-        await expect(rest).toBeOK();
-        expect(await rest.json()).toMatchObject({ data, pagination });
-
-        const graph = await request.post("/api/graphql", {
-          data: {
-            query: `query Browse($filter: ${type}, $page: PageInput) {
+        const [rest, graph, result] = await Promise.all([
+          request.get(`/api/catalog/${field}`, {
+            params: { ...params, pageSize, page },
+          }),
+          request.post("/api/graphql", {
+            data: {
+              query: `query Browse($filter: ${type}, $page: PageInput) {
               catalog { ${field}(filter: $filter, page: $page) {
                 items { id } pageInfo { page pageSize total totalPages hasNextPage }
               } }
             }`,
-            variables: { filter, page: { pageSize, page } },
-          },
-        });
+              variables: { filter, page: { pageSize, page } },
+            },
+          }),
+          client.callTool({
+            name: `catalog_${kind}_search`,
+            arguments: { ...filter, limit: pageSize, page },
+          }),
+        ]);
+        await expect(rest).toBeOK();
+        expect(await rest.json()).toMatchObject({ data, pagination });
+
         await expect(graph).toBeOK();
         expect(await graph.json()).toEqual({
           data: {
@@ -405,10 +411,6 @@ test("filter and page the same public catalog across REST, GraphQL and MCP", asy
           },
         });
 
-        const result = await client.callTool({
-          name: `catalog_${kind}_search`,
-          arguments: { ...filter, limit: pageSize, page },
-        });
         expect(result.isError).not.toBe(true);
         expect(result.structuredContent).toMatchObject({
           success: true,

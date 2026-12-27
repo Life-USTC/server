@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openDatabase, signIn } from "./setup";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test.use({ locale: "en-US" });
 
@@ -53,11 +53,7 @@ test("empty schedule links directly to bulk saving and never hides personal todo
   page,
 }) => {
   await signIn(page.request, "admin");
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
   for (const tab of ["calendar", "homeworks", "exams"]) {
     await page.goto("/workspace/" + tab);
     const setup = page.getByRole("link", { name: "Save sections in bulk" });

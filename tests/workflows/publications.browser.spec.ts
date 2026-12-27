@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { openDatabase } from "./setup";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test.use({ locale: "en-US" });
 
@@ -259,16 +259,8 @@ test("an article can open an editable todo without saving on cancel", async ({
       'UPDATE "Publication" SET "currentRevisionId"=id WHERE id=$1',
       [id],
     );
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", {
-        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-      }),
-    ).toBeOK();
-    await expect(
-      await page.request.post("/api/account/preferences", {
-        data: { locale: "en-us" },
-      }),
-    ).toBeOK();
+    await signIn(page.request);
+    await setLocale(page.request, "en-us");
     await page.goto("/news/" + id);
     await page.getByRole("button", { name: "Add to todos" }).click();
     const dialog = page.getByRole("dialog");

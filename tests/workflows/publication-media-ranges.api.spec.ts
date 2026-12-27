@@ -2,7 +2,10 @@ import { randomUUID } from "node:crypto";
 import { type APIResponse, expect, test } from "@playwright/test";
 import {
   publicationIngestionHeaders as ingestionHeaders,
+  publicationObject,
+  registerPublications,
   publicationDigest as sha256,
+  uploadPublicationObjects,
 } from "./publication-setup";
 
 const batches = "/api/ingestion/publications/batches";
@@ -58,11 +61,14 @@ test("seek in current public video and audio with byte ranges and validators", a
       filename: "Campus video.mp4",
       bytes: Buffer.from(`video-download-${id}`),
     },
-  ].map(({ bytes, ...object }) => ({
-    bytes,
-    manifest: { ...object, sha256: sha256(bytes), size: bytes.length },
-    path: `/api/publications/objects/${object.kind}/${sha256(bytes)}`,
-  }));
+  ].map((file) => {
+    const manifest = publicationObject(file);
+    return {
+      ...file,
+      manifest,
+      path: `/api/publications/objects/${file.kind}/${manifest.sha256}`,
+    };
+  });
   const [video, audio, image, attachment, videoDownload] = files;
   const observedAt = "2026-12-22T02:00:00Z";
   const batch = {
@@ -71,27 +77,21 @@ test("seek in current public video and audio with byte ranges and validators", a
     clientRunId: id,
     sources: [{ id, name: "Media range workflows", allowedHosts: [host] }],
   };
-  const created = await request.post(batches, {
-    headers: ingestionHeaders,
-    data: {
-      ...batch,
-      batchId: id,
-      observedAt,
-      items: [
-        {
-          sourceId: id,
-          canonicalUrl,
-          publicationType: "news",
-          title: "Archived video and audio",
-          observedAt,
-          revisionHash: sha256(id),
-          objects: files.map(({ manifest }) => manifest),
-        },
-      ],
-    },
-  });
-  await expect(created).toBeOK();
-  const [{ publicationId }] = (await created.json()).results;
+  const [{ publicationId }] = await registerPublications(
+    request,
+    id,
+    batch.sources[0],
+    observedAt,
+    [
+      {
+        canonicalUrl,
+        publicationType: "news",
+        title: "Archived video and audio",
+        revisionHash: sha256(id),
+        objects: files.map(({ manifest }) => manifest),
+      },
+    ],
+  );
   expect(publicationId).toEqual(expect.any(String));
 
   const pending = await request.get(video.path, {
@@ -100,30 +100,7 @@ test("seek in current public video and audio with byte ranges and validators", a
   expect(pending.status()).toBe(404);
   expect(pending.headers()).not.toHaveProperty("content-range");
 
-  const plan = await request.post("/api/ingestion/publications/objects/plan", {
-    headers: ingestionHeaders,
-    data: {
-      batchId: id,
-      objects: files.map(({ manifest: { kind, sha256 } }) => ({
-        kind,
-        sha256,
-      })),
-    },
-  });
-  await expect(plan).toBeOK();
-  const { objects } = await plan.json();
-  for (const upload of objects) {
-    if (upload.status === "already_present") continue;
-    const file = files.find(
-      ({ manifest }) => manifest.sha256 === upload.sha256,
-    );
-    if (!file) throw new Error("Unexpected object in publication plan");
-    const linked = await request.put(upload.uploadUrl, {
-      headers: { ...ingestionHeaders, ...upload.requiredHeaders },
-      data: file.bytes,
-    });
-    await expect(linked).toBeOK();
-  }
+  await uploadPublicationObjects(request, id, files);
 
   const full = await request.get(video.path);
   expect(full.status()).toBe(200);

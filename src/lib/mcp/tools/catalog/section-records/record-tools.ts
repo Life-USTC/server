@@ -1,14 +1,19 @@
 import * as z from "zod";
 import { CATALOG_MAX_PAGE } from "@/features/catalog/lib/catalog-list-query";
+import { listExamsBySectionJwId } from "@/features/catalog/server/course-section-queries";
+import {
+  getSectionSchedulesByJwId,
+  listPublicSchedules,
+} from "@/features/catalog/server/schedule-read-model";
 import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   flexDateInputSchema,
+  jsonToolResult,
   mcpLocaleInputSchema,
   mcpModeInputSchema,
+  parseMcpDateRange,
 } from "@/lib/mcp/tools/_shared/helpers";
-import { listExamsBySectionAction } from "./exam-record-actions";
-import { querySchedulesAction } from "./schedule-query-action";
-import { listSchedulesBySectionAction } from "./schedule-section-list-action";
+import { sectionNotFoundToolResult } from "@/lib/mcp/tools/_shared/section-tool-shared";
 
 export function registerSectionRecordTools(server: McpToolRegistrar) {
   server.registerTool(
@@ -38,7 +43,23 @@ export function registerSectionRecordTools(server: McpToolRegistrar) {
         mode: mcpModeInputSchema,
       },
     },
-    querySchedulesAction,
+    async ({ dateFrom, dateTo, page, limit, locale, mode, ...filters }) => {
+      const dates = parseMcpDateRange({ dateFrom, dateTo });
+      if (!dates.ok) return dates.result;
+      return jsonToolResult(
+        await listPublicSchedules({
+          filters: {
+            ...filters,
+            dateFrom: dates.dateFrom,
+            dateTo: dates.dateTo,
+          },
+          locale,
+          page,
+          pageSize: limit,
+        }),
+        { mode },
+      );
+    },
   );
 
   server.registerTool(
@@ -63,7 +84,27 @@ export function registerSectionRecordTools(server: McpToolRegistrar) {
         mode: mcpModeInputSchema,
       },
     },
-    listSchedulesBySectionAction,
+    async ({ sectionJwId, dateFrom, dateTo, limit, locale, mode }) => {
+      const dates = parseMcpDateRange({ dateFrom, dateTo });
+      if (!dates.ok) return dates.result;
+      const result = await getSectionSchedulesByJwId({
+        dateFrom: dates.dateFrom,
+        dateTo: dates.dateTo,
+        includeSection: mode === "full",
+        limit,
+        locale,
+        sectionJwId,
+      });
+      if (!result.found) return sectionNotFoundToolResult(sectionJwId, mode);
+      return jsonToolResult(
+        {
+          found: true,
+          section: result.section,
+          schedules: result.schedules,
+        },
+        { mode },
+      );
+    },
   );
 
   server.registerTool(
@@ -76,6 +117,14 @@ export function registerSectionRecordTools(server: McpToolRegistrar) {
         mode: mcpModeInputSchema,
       },
     },
-    listExamsBySectionAction,
+    async ({ sectionJwId, locale, mode }) => {
+      const result = await listExamsBySectionJwId(sectionJwId, locale);
+      return result
+        ? jsonToolResult(
+            { found: true, section: result.section, exams: result.exams },
+            { mode },
+          )
+        : sectionNotFoundToolResult(sectionJwId, mode);
+    },
   );
 }

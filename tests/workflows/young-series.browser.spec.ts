@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase } from "./setup";
 
 const catalog = "/catalog/young-events";
 
@@ -10,16 +10,12 @@ test.describe("Young series and standalone events", () => {
   test("visitors filter by type, choose a session and return to its series", async ({
     page,
   }) => {
-    const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-    if (!connectionString)
-      throw new Error("Missing isolated workflow database");
-    const db = new Client({ connectionString });
     const ids = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
     const [series, morning, evening, standalone] = ids;
     const term = `校园采风${series.slice(0, 8)}`;
     const name = `${term}系列`;
     const sameTitle = `${term}夜景`;
-    await db.connect();
+    const db = await openDatabase();
     try {
       // The school uses code 0 for both sessions and standalone events.
       await db.query(

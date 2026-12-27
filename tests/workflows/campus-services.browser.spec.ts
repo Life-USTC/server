@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./setup";
+import { setLocale, signIn } from "./setup";
 
 test.use({ locale: "en-US" });
 
@@ -234,11 +234,7 @@ test("a website pinned in cards can be unpinned in the list", async ({
   page,
 }) => {
   await signIn(page.request, "admin");
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
 
   const title = "West Campus Study Room Booking";
   const preferences = Promise.withResolvers<void>();
@@ -317,11 +313,7 @@ test("an open website directory cannot pin a shortcut for a different account", 
   const pins = "/api/workspace/link-pins";
   const preferences = "/_internal/catalog/links/viewer";
   await signIn(page.request);
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
   const loaded = page.waitForResponse(`**${preferences}*`);
   await page.goto("/catalog/links");
   const response = await loaded;
@@ -773,11 +765,7 @@ test.describe("shuttle preferences", () => {
   test.beforeEach(async ({ page }) => {
     await page.clock.setFixedTime(new Date("2026-12-15T11:00:00+08:00"));
     await signIn(page.request);
-    await expect(
-      await page.request.post("/api/account/preferences", {
-        data: { locale: "en-us" },
-      }),
-    ).toBeOK();
+    await setLocale(page.request, "en-us");
   });
 
   test("sign-in restores the account journey and only saving changes it", async ({

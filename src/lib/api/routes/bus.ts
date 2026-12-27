@@ -5,7 +5,6 @@ import {
   handleRouteError,
   jsonResponse,
   notFound,
-  parseRouteSearchParams,
 } from "@/lib/api/helpers";
 import {
   parseBusPreferenceBody,
@@ -30,6 +29,8 @@ import {
   PUBLIC_BUS_CACHE_HEADERS,
   TIME_SENSITIVE_PRIVATE_HEADERS,
 } from "@/lib/public-cache-control";
+
+import { readQuery, readRoute } from "./read-route";
 
 export const getBusRoute = (request: Request) => timetable(request, false);
 export const getBusCalendarRoute = (request: Request) =>
@@ -84,43 +85,41 @@ async function timetable(request: Request, calendar: boolean) {
 }
 
 export async function getBusRoutesSearchRoute(request: Request) {
-  const parsedQuery = parseRouteSearchParams(
-    new URL(request.url).searchParams,
+  return readQuery(
+    request,
     busRouteSearchQuerySchema,
-    "Invalid bus route search query",
-    { logErrors: true },
+    {
+      invalid: "Invalid bus route search query",
+      failed: "Failed to search shuttle bus routes",
+    },
+    async (parsedQuery) => {
+      const { searchBusRoutes } = await import(
+        "@/features/bus/server/bus-service"
+      );
+      // This payload is served `public` with a shared-cache TTL, so it must be
+      // determined by the URL alone, like `resolvePublicCatalogLocale`. Every
+      // builder behind `searchBusRoutes` discards the locale, so negotiating it
+      // from the cookie or `Accept-Language` made a byte-identical body depend on
+      // request headers a shared cache cannot key on.
+      const result = await searchBusRoutes({
+        destinationCampusId: parsedQuery.destinationCampusId,
+        locale: parsedQuery.locale ?? DEFAULT_LOCALE,
+        originCampusId: parsedQuery.originCampusId,
+        serviceDate: parsedQuery.serviceDate,
+        versionKey: parsedQuery.versionKey ?? null,
+      });
+
+      if (!result) {
+        return notFound("Bus schedule is not available");
+      }
+
+      const { service: _service, ...search } =
+        busRouteSearchResponseSchema.parse(result);
+      return jsonResponse(search, {
+        headers: PUBLIC_BUS_CACHE_HEADERS,
+      });
+    },
   );
-  if (parsedQuery instanceof Response) return parsedQuery;
-
-  try {
-    const { searchBusRoutes } = await import(
-      "@/features/bus/server/bus-service"
-    );
-    // This payload is served `public` with a shared-cache TTL, so it must be
-    // determined by the URL alone, like `resolvePublicCatalogLocale`. Every
-    // builder behind `searchBusRoutes` discards the locale, so negotiating it
-    // from the cookie or `Accept-Language` made a byte-identical body depend on
-    // request headers a shared cache cannot key on.
-    const result = await searchBusRoutes({
-      destinationCampusId: parsedQuery.destinationCampusId,
-      locale: parsedQuery.locale ?? DEFAULT_LOCALE,
-      originCampusId: parsedQuery.originCampusId,
-      serviceDate: parsedQuery.serviceDate,
-      versionKey: parsedQuery.versionKey ?? null,
-    });
-
-    if (!result) {
-      return notFound("Bus schedule is not available");
-    }
-
-    const { service: _service, ...search } =
-      busRouteSearchResponseSchema.parse(result);
-    return jsonResponse(search, {
-      headers: PUBLIC_BUS_CACHE_HEADERS,
-    });
-  } catch (error) {
-    return handleRouteError("Failed to search shuttle bus routes", error);
-  }
 }
 
 export const getBusNextDeparturesRoute = (request: Request) =>
@@ -129,64 +128,62 @@ export const getBusCalendarNextRoute = (request: Request) =>
   nextDepartures(request, true);
 
 async function nextDepartures(request: Request, calendar: boolean) {
-  const parsedQuery = parseRouteSearchParams(
-    new URL(request.url).searchParams,
+  return readQuery(
+    request,
     busNextDeparturesQuerySchema,
-    "Invalid bus next-departures query",
-    { logErrors: true },
+    {
+      invalid: "Invalid bus next-departures query",
+      failed: "Failed to fetch next shuttle buses",
+    },
+    async (parsedQuery) => {
+      const { getNextBusDepartures } = await import(
+        "@/features/bus/server/bus-service"
+      );
+      const result = await getNextBusDepartures({
+        atTime: parsedQuery.atTime?.toISOString(),
+        dayType: parsedQuery.dayType ?? "auto",
+        destinationCampusId: parsedQuery.destinationCampusId,
+        includeDeparted: parsedQuery.includeDeparted ?? false,
+        limit: parsedQuery.limit ?? 5,
+        locale: parsedQuery.locale ?? getRequestLocale(request),
+        originCampusId: parsedQuery.originCampusId,
+        versionKey: parsedQuery.versionKey ?? null,
+      });
+
+      if (!result) {
+        return notFound("Bus schedule is not available");
+      }
+
+      const validated = busNextDeparturesResponseSchema.parse({
+        ...result,
+        nextDeparture: selectNextBusDeparture(result),
+      });
+      const headers = TIME_SENSITIVE_PRIVATE_HEADERS;
+      if (calendar) return jsonResponse(validated, { headers });
+      const {
+        service: _service,
+        nextService: _nextService,
+        departures,
+        nextDeparture,
+        nextAvailableDeparture,
+        ...base
+      } = validated;
+      const withoutInfo = ({
+        serviceInfo: _info,
+        ...trip
+      }: (typeof departures)[number]) => trip;
+      return jsonResponse(
+        {
+          ...base,
+          departures: departures.map(withoutInfo),
+          nextDeparture: nextDeparture && withoutInfo(nextDeparture),
+          nextAvailableDeparture:
+            nextAvailableDeparture && withoutInfo(nextAvailableDeparture),
+        },
+        { headers },
+      );
+    },
   );
-  if (parsedQuery instanceof Response) return parsedQuery;
-
-  try {
-    const { getNextBusDepartures } = await import(
-      "@/features/bus/server/bus-service"
-    );
-    const result = await getNextBusDepartures({
-      atTime: parsedQuery.atTime?.toISOString(),
-      dayType: parsedQuery.dayType ?? "auto",
-      destinationCampusId: parsedQuery.destinationCampusId,
-      includeDeparted: parsedQuery.includeDeparted ?? false,
-      limit: parsedQuery.limit ?? 5,
-      locale: parsedQuery.locale ?? getRequestLocale(request),
-      originCampusId: parsedQuery.originCampusId,
-      versionKey: parsedQuery.versionKey ?? null,
-    });
-
-    if (!result) {
-      return notFound("Bus schedule is not available");
-    }
-
-    const validated = busNextDeparturesResponseSchema.parse({
-      ...result,
-      nextDeparture: selectNextBusDeparture(result),
-    });
-    const headers = TIME_SENSITIVE_PRIVATE_HEADERS;
-    if (calendar) return jsonResponse(validated, { headers });
-    const {
-      service: _service,
-      nextService: _nextService,
-      departures,
-      nextDeparture,
-      nextAvailableDeparture,
-      ...base
-    } = validated;
-    const withoutInfo = ({
-      serviceInfo: _info,
-      ...trip
-    }: (typeof departures)[number]) => trip;
-    return jsonResponse(
-      {
-        ...base,
-        departures: departures.map(withoutInfo),
-        nextDeparture: nextDeparture && withoutInfo(nextDeparture),
-        nextAvailableDeparture:
-          nextAvailableDeparture && withoutInfo(nextAvailableDeparture),
-      },
-      { headers },
-    );
-  } catch (error) {
-    return handleRouteError("Failed to fetch next shuttle buses", error);
-  }
 }
 
 function requireBusPreferenceOwner(request: Request, action: "read" | "write") {
@@ -197,18 +194,17 @@ function requireBusPreferenceOwner(request: Request, action: "read" | "write") {
 
 export async function getBusPreferencesRoute(request: Request) {
   const auth = await requireBusPreferenceOwner(request, "read");
-  if (auth instanceof Response) return auth;
-  const { userId } = auth;
-
-  try {
-    const { getBusPreference } = await import(
-      "@/features/bus/server/bus-service"
-    );
-    const preference = await getBusPreference(userId);
-    return jsonResponse({ preference });
-  } catch (error) {
-    return handleRouteError("Failed to fetch bus preferences", error);
-  }
+  return readRoute(
+    auth,
+    "Failed to fetch bus preferences",
+    async ({ userId }) => {
+      const { getBusPreference } = await import(
+        "@/features/bus/server/bus-service"
+      );
+      const preference = await getBusPreference(userId);
+      return jsonResponse({ preference });
+    },
+  );
 }
 
 export async function postBusPreferencesRoute(request: Request) {

@@ -33,26 +33,6 @@ export async function getSubscribedSectionIds(
   return rows.map((row) => row.sectionId);
 }
 
-export async function resolveSubscribedSectionIds(
-  userId: string,
-  sectionIds?: readonly number[],
-) {
-  return sectionIds
-    ? Array.from(sectionIds)
-    : await getSubscribedSectionIds(userId);
-}
-
-export async function withSubscribedSections<T>(
-  userId: string,
-  fn: (ids: number[]) => Promise<T>,
-  sectionIds?: readonly number[],
-  fallback: T = [] as T,
-): Promise<T> {
-  const ids = await resolveSubscribedSectionIds(userId, sectionIds);
-  if (ids.length === 0) return fallback;
-  return fn(ids);
-}
-
 export async function buildCalendarFeedPath(
   userId: string,
   calendarFeedToken: string | null,
@@ -100,19 +80,4 @@ export function sectionOptionFromRow(
         .filter((name): name is string => Boolean(name))
         .join(", ") || null,
   };
-}
-
-export function groupByField<T, K extends string, V>(
-  items: T[],
-  field: K,
-  mapFn: (item: T) => V,
-): Map<number, V[]> {
-  const map = new Map<number, V[]>();
-  for (const item of items) {
-    const key = (item as Record<string, unknown>)[field] as number;
-    const list = map.get(key) ?? [];
-    list.push(mapFn(item));
-    map.set(key, list);
-  }
-  return map;
 }

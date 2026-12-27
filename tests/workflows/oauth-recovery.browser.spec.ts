@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { signIn } from "./setup";
 
 test("recover from browser authorization and device errors", async ({
   page,
@@ -64,11 +65,7 @@ test("a signed native login returns an existing visitor through sign-in before b
 }) => {
   if (!baseURL) throw new Error("Expected a configured test origin");
   const { request } = page;
-  await expect(
-    await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(request);
   const currentSession = async () =>
     (await (await request.get("/api/auth/get-session")).json()).session.id;
   const previous = await currentSession();

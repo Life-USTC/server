@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
-import { signIn } from "./setup";
+import { openDatabase, signIn } from "./setup";
 
 test.use({ locale: "en-US" });
 
@@ -58,14 +57,11 @@ test.describe("Chinese moderation", () => {
 test("a moderator cancels, then deletes only the named homework once", async ({
   page,
 }, testInfo) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
   const login = await signIn(page.request, "admin");
   const { user } = await login.json();
   const id = crypto.randomUUID();
   const title = `Review $& ${id.slice(0, 8)}`;
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "Homework" (id, title, "updatedAt", "sectionId")
@@ -134,13 +130,10 @@ test("a moderator cancels, then deletes only the named homework once", async ({
 test("an administrator can replace and lift a suspension without losing a profile edit", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
   await signIn(page.request, "admin");
-  const db = new Client({ connectionString });
   const id = crypto.randomUUID();
   const username = `reader${id.slice(0, 8)}`;
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "User" (id, name, email, username, "updatedAt")
@@ -219,8 +212,6 @@ test("a profile edit preserves a role change made in another session and vice ve
   page,
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
   const login = "/api/auth/sign-in/email";
   const credentials = {
     data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
@@ -231,8 +222,7 @@ test("a profile edit preserves a role change made in another session and vice ve
   const id = crypto.randomUUID();
   const username = `viewer${id.slice(0, 8)}`;
   const path = `/api/admin/users/${id}`;
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "User" (id, name, email, username, "updatedAt")
@@ -290,11 +280,8 @@ test("a profile edit preserves a role change made in another session and vice ve
 test("moderation excludes the entire selected Shanghai day without matching undated homework", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
   await signIn(page.request, "admin");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const prefix = crypto.randomUUID().slice(0, 8);
   try {
     await db.query(
@@ -336,12 +323,9 @@ test("moderation excludes the entire selected Shanghai day without matching unda
 test("suspending a comment author confirms once while the queue refreshes", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
   const author = crypto.randomUUID();
   const comment = crypto.randomUUID();
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "User"(id, name, email, "updatedAt") VALUES ($1, 'Author', $2, now())`,

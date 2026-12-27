@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectBlockedQuery } from "./database-locks";
 import { openDatabase, signIn } from "./setup";
 
 const endpoint = "/api/admin/suspensions";
@@ -152,15 +153,7 @@ test("an administrator suspended while waiting cannot finalize a pending decisio
       data: { userId, reason: "pending" },
     });
     try {
-      await expect
-        .poll(
-          async () =>
-            (
-              await db.query(`SELECT EXISTS(SELECT FROM pg_locks
-        WHERE NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid))) AS waiting`)
-            ).rows[0].waiting,
-        )
-        .toBe(true);
+      await expectBlockedQuery(db);
       await db.query(
         `INSERT INTO "UserSuspension"(id,"userId",reason) VALUES ('limit-admin',$1,'suspended during wait')`,
         [admin],

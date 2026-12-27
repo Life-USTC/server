@@ -20,7 +20,6 @@ import {
   requirePublicationsBucket,
 } from "./publication-public-detail";
 import {
-  mapPublication,
   PUBLIC_OBJECT_STATUSES,
   type PublicPublicationObjectLink,
 } from "./publication-public-projection";
@@ -48,9 +47,7 @@ async function readPublicationAsset(
   if (!id || id.length > 128 || id.includes("\0")) return null;
   const record = await readPublicPublicationDetail(id, "download");
   if (!record) return null;
-  const article = mapPublication(record);
-  const revision = record.currentRevision;
-  if (!article || !revision) return null;
+  const { publication: article, revision } = record;
   const asset = article.objects.find(
     (object) => object.kind === "asset" && object.sha256 === sha256,
   );
@@ -63,7 +60,7 @@ async function readPublicationAsset(
       publicationDownloadStem(
         { ...article, attachmentAliases: revision.attachmentAliases },
         sha256,
-        () => readBodyObject(revision, "body_markdown"),
+        () => readBodyObject(article.objects, "body_markdown"),
       ),
   };
 }

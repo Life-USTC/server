@@ -1,8 +1,4 @@
-import type { AdminCommentStatusFilter } from "@/features/admin/lib/admin-moderation-filters";
 import { moderationTabs } from "@/features/admin/lib/moderation-display-types";
-import type { CommentStatus, Prisma } from "@/generated/prisma/client";
-import { activeSuspensionWhere } from "@/lib/auth/active-suspension";
-import { ilike } from "@/lib/query-filter-helpers";
 
 export function getModerationFilters(url: URL) {
   const tabParam = url.searchParams.get("tab") ?? "comments";
@@ -21,69 +17,4 @@ export function getModerationFilters(url: URL) {
     descriptionContent: descriptionContentParam.trim() || "all",
     descriptionTarget: descriptionTargetParam.trim() || "all",
   };
-}
-
-export function buildCommentWhere(
-  status: AdminCommentStatusFilter,
-): Prisma.CommentWhereInput {
-  if (status === "all") return {};
-  if (status === "suspended") {
-    return {
-      user: {
-        suspensions: {
-          some: activeSuspensionWhere(new Date()),
-        },
-      },
-    };
-  }
-  return { status: status as CommentStatus };
-}
-
-export function buildHomeworkWhere(search: string): Prisma.HomeworkWhereInput {
-  return search
-    ? {
-        OR: [
-          { title: ilike(search) },
-          { section: { code: ilike(search) } },
-          { section: { course: { code: ilike(search) } } },
-          { section: { course: { nameCn: ilike(search) } } },
-        ],
-      }
-    : {};
-}
-
-export function buildDescriptionWhere(
-  search: string,
-  descriptionContent: string,
-  descriptionTarget: string,
-): Prisma.DescriptionWhereInput {
-  const filters: Prisma.DescriptionWhereInput[] = [];
-  if (search) {
-    filters.push({
-      OR: [
-        { content: ilike(search) },
-        { course: { code: ilike(search) } },
-        { course: { nameCn: ilike(search) } },
-        { section: { code: ilike(search) } },
-        { section: { course: { nameCn: ilike(search) } } },
-        { teacher: { nameCn: ilike(search) } },
-        { homework: { title: ilike(search) } },
-      ],
-    });
-  }
-  if (descriptionContent === "withContent") {
-    filters.push({ content: { not: "" } });
-  } else if (descriptionContent === "empty") {
-    filters.push({ content: "" });
-  }
-  if (descriptionTarget === "course") {
-    filters.push({ courseId: { not: null } });
-  } else if (descriptionTarget === "section") {
-    filters.push({ sectionId: { not: null } });
-  } else if (descriptionTarget === "teacher") {
-    filters.push({ teacherId: { not: null } });
-  } else if (descriptionTarget === "homework") {
-    filters.push({ homeworkId: { not: null } });
-  }
-  return filters.length > 0 ? { AND: filters } : {};
 }
