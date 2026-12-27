@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { signIn } from "./setup";
 
 async function expectLargeTextToFit(page: Page) {
   await page.setViewportSize({ width: 320, height: 740 });
@@ -27,11 +28,7 @@ async function expectLargeTextToFit(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request, "admin");
   await expect(
     await page.request.post("/api/account/preferences", {
       data: { locale: "en-us" },

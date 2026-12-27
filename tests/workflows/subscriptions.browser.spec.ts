@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase } from "./setup";
 
 const owner = "dev-user@debug.local";
 const role = /^(班级身份|Role in this class)( · .+)?$/;
@@ -42,9 +42,6 @@ test("each section role persists across languages, layouts and reopening the edi
   const initialSections: { jwId: number; kind: string }[] = (
     await before.json()
   ).subscription.sections;
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const row = page
     .locator("main [data-grouped-by=semester] li:visible")
     .filter({
@@ -52,7 +49,7 @@ test("each section role persists across languages, layouts and reopening the edi
     });
   const edit = row.getByRole("button", { name: role });
   const dialog = page.getByRole("dialog", { name: role });
-  await db.connect();
+  const db = await openDatabase();
   try {
     expect((await db.query(membership, [owner])).rows).toEqual([
       { kind: "regular" },
@@ -230,10 +227,7 @@ test("a section role stays selected and a failed save can be retried without los
     await page.context().setOffline(false);
   }
 
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     // Hold just this membership until the user tries to dismiss the pending edit.
     await db.query("BEGIN");
@@ -320,10 +314,7 @@ test("dismissed imports stay closed and an obsolete match cannot replace a new s
   await bulk.click();
   await dialog.getByRole("combobox").selectOption({ label: "Spring 2026" });
   await codes.fill("IS3003.01");
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     // Keep the lookup pending while the owner closes it and starts another action.
     await db.query("BEGIN");
@@ -389,10 +380,7 @@ test("a bulk review keeps corrections and saves only newly selected sections", a
       data: { locale: "en-us" },
     }),
   ).toBeOK();
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   type Membership = {
     userId: string;
     sectionId: number;
@@ -677,10 +665,7 @@ test("adding a section to the schedule offers role management and shows the save
   const favorited = isMobile ? "已收藏" : "Saved";
   const roleText = isMobile ? "助教" : "Teaching assistant";
   const manageRole = isMobile ? "管理班级身份" : "Manage role";
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const deleteMembership = `DELETE FROM "UserSectionSubscription" subscription
     USING "User" u, "Section" s
     WHERE subscription."userId" = u.id AND subscription."sectionId" = s.id
@@ -809,13 +794,10 @@ test("a long course name stays inside the subscription list and confirmation", a
   page,
   isMobile,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const name = "Astrophysics_$&_{name}_WednesdayEveningObservatoryPracticum";
   const course = 9901002;
   const rename = 'UPDATE "Course" SET "nameEn" = $1 WHERE "jwId" = $2';
-  await db.connect();
+  const db = await openDatabase();
   try {
     const {
       rows: [original],

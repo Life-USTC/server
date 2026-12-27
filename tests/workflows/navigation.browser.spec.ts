@@ -1,14 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { signIn } from "./setup";
 
 test("search, account and workspace navigation remain reachable at double text size", async ({
   page,
   isMobile,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
   await expect(
     await page.request.post("/api/account/preferences", {
       data: { locale: "en-us" },
@@ -217,11 +214,7 @@ test("saved events and classes open within their own directories", async ({
   page,
   isMobile,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
   await expect(
     await page.request.post("/api/account/preferences", {
       data: { locale: "en-us" },
@@ -274,11 +267,7 @@ test("daily destinations stay one sidebar click away across modules", async ({
   page,
   isMobile,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
   await page.goto("/catalog/sections/9902001");
   const nav = page.locator("[data-shell-navigation]");
   const menu = page.locator("[data-topbar-menu]");
@@ -344,11 +333,7 @@ test("settings and administration keep local and daily destinations together", a
   page,
   isMobile,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request, "admin");
   for (const path of [
     "/account/settings/profile",
     "/admin/moderation?tab=homeworks",

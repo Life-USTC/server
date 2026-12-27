@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import { Client } from "pg";
+import { signIn } from "./setup";
 
 test.use({ locale: "en-US" });
 
@@ -67,11 +68,7 @@ test("account deletion clears the typed confirmation on cancel and explains a st
 }) => {
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
   if (!connectionString) throw new Error("Missing isolated workflow database");
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request, "admin");
   const active = await page.request.get("/api/auth/get-session");
   await expect(active).toBeOK();
   const { session } = await active.json();

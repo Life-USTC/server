@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { signIn } from "./setup";
 
 test("replying from a restored account keeps a separate comment and its attachment", async ({
   page,
@@ -117,14 +118,7 @@ test("replying from a restored account keeps a separate comment and its attachme
     ).toBeOK();
     await send.click();
     await expect(message).toContainText("Signed out.");
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-admin@debug.local",
-          password: "dev-admin-password",
-        },
-      }),
-    ).toBeOK();
+    await signIn(page.request, "admin");
     await send.click();
     await expect(message).toContainText("Account changed.");
     await expect(message).toBeInViewport({ ratio: 1 });
@@ -183,10 +177,7 @@ test("section discussions load related pages while preserving the linked reply d
 }) => {
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
   if (!connectionString) throw new Error("Missing isolated workflow database");
-  const login = await page.request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(login).toBeOK();
+  const login = await signIn(page.request);
   const { user } = await login.json();
   await expect(
     await page.request.post("/api/account/preferences", {

@@ -1,9 +1,10 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { type APIResponse, expect, test } from "@playwright/test";
+import {
+  publicationIngestionHeaders as ingestionHeaders,
+  publicationDigest as sha256,
+} from "./publication-setup";
 
-const ingestionHeaders = {
-  "X-Publication-Ingestion-Secret": "local-publication-workflow",
-};
 const batches = "/api/ingestion/publications/batches";
 const cachePolicy = {
   "cache-control": "public, no-cache, no-transform",
@@ -18,10 +19,6 @@ async function expectBytes(response: APIResponse, expected: Buffer) {
   const received = await response.body();
   expect(received).toHaveLength(expected.length);
   expect(received).toEqual(expected);
-}
-
-function sha256(value: Buffer | string) {
-  return createHash("sha256").update(value).digest("hex");
 }
 
 test("seek in current public video and audio with byte ranges and validators", async ({

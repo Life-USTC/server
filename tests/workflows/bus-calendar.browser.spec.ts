@@ -1,14 +1,11 @@
 import { expect, type Locator, test } from "@playwright/test";
+import { signIn } from "./setup";
 
 test.use({ locale: "en-US" });
 
 test("the shuttle calendar matches the todo date picker", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-11T20:00:00+08:00"));
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
   await expect(
     await page.request.post("/api/account/preferences", {
       data: { locale: "en-us" },

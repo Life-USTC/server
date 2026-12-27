@@ -5,16 +5,9 @@ import {
 } from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 const listing = "/api/workspace/saved-items";
-const login = {
-  data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-};
-
-const emptyAccount = {
-  data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-};
-
 test("favorites are private, idempotent and share class membership and event reminders", async ({
   request,
   playwright,
@@ -31,15 +24,13 @@ test("favorites are private, idempotent and share class membership and event rem
     await request.get(section),
   ])
     expect(response.status()).toBe(401);
-  await expect(
-    await request.post("/api/auth/sign-in/email", emptyAccount),
-  ).toBeOK();
+  await signIn(request, "admin");
   const other = await playwright.request.newContext({
     baseURL,
     extraHTTPHeaders: { origin: baseURL ?? "" },
   });
   try {
-    await expect(await other.post("/api/auth/sign-in/email", login)).toBeOK();
+    await signIn(other);
     const classes = "/api/workspace/subscriptions/current";
     const activities = "/api/workspace/young-event-subscriptions";
     const previousClasses = await (await request.get(classes)).json();
@@ -215,19 +206,12 @@ test("favorites are private, idempotent and share class membership and event rem
 test("the private calendar drops a removed event even when its organizer stays saved", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const loginResult = await request.post(
-    "/api/auth/sign-in/email",
-    emptyAccount,
-  );
-  await expect(loginResult).toBeOK();
+  const loginResult = await signIn(request, "admin");
   const { user } = await loginResult.json();
-  const db = new Client({ connectionString });
   const id = "dev-scenario-young-event";
   const star = `${listing}/event/${id}`;
   const host = `${listing}/organizer/dev-scenario-young-organizer`;
-  await db.connect();
+  const db = await openDatabase();
   try {
     // Use the feed created by the same page that offers the private link.
     await expect(await request.get("/catalog/sections?list=saved")).toBeOK();
@@ -267,9 +251,7 @@ test("the private calendar drops a removed event even when its organizer stays s
 test("organizer favorites share both existing follow routes without subscribing to their events", async ({
   request,
 }) => {
-  await expect(
-    await request.post("/api/auth/sign-in/email", emptyAccount),
-  ).toBeOK();
+  await signIn(request, "admin");
   const organizers = "/api/workspace/young-organizer-subscriptions";
   const events = "/api/workspace/young-event-subscriptions";
   const before = await (await request.get(events)).json();
@@ -356,17 +338,13 @@ test("organizer favorites share both existing follow routes without subscribing 
 test("tied bookmarks count a section once and search only the selected directory", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing disposable database");
-  const signed = await request.post("/api/auth/sign-in/email", emptyAccount);
-  await expect(signed).toBeOK();
+  const signed = await signIn(request, "admin");
   const owner = (await signed.json()).user.id;
-  const db = new Client({ connectionString });
   const prefix = randomUUID();
   const code = "LAB_50%\\A";
   const section = randomInt(100_000_000, 200_000_000);
   const jwId = section + 1;
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "Section" (id, "jwId", code, "courseId")
@@ -453,15 +431,12 @@ test("tied bookmarks count a section once and search only the selected directory
 test("a retracted article immediately leaves bookmark results and can still be removed", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing disposable database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const sourceId = `saved-${randomUUID()}`,
     host = "bookmarks.example",
     observedAt = new Date().toISOString();
   try {
-    await expect(await request.post("/api/auth/sign-in/email", login)).toBeOK();
+    await signIn(request);
     const ingested = await request.post("/api/ingestion/publications/batches", {
       headers: {
         "X-Publication-Ingestion-Secret": "local-publication-workflow",
@@ -592,7 +567,7 @@ test("delegated bookmark access follows the resource and saved-item grant across
   playwright,
   baseURL,
 }) => {
-  await expect(await request.post("/api/auth/sign-in/email", login)).toBeOK();
+  await signIn(request);
   const redirectUri = `${baseURL}/`;
   const path = `${listing}/teacher/1`;
   const item = { type: "teacher", id: "1" };
@@ -845,7 +820,7 @@ test("delegated bookmark access follows the resource and saved-item grant across
 test("room bookmarks normalize classroom codes and link to the campus map", async ({
   request,
 }) => {
-  await expect(await request.post("/api/auth/sign-in/email", login)).toBeOK();
+  await signIn(request);
   const path = `${listing}/room/3a204`;
   const scheduled = `${listing}/room/MS308`;
   try {
@@ -881,8 +856,7 @@ test("the runtime role cannot select, remove or insert a bookmark as a different
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("Missing restricted runtime database");
   const db = new Client({ connectionString });
-  const signed = await request.post("/api/auth/sign-in/email", login);
-  await expect(signed).toBeOK();
+  const signed = await signIn(request);
   const owner = (await signed.json()).user.id;
   const path = `${listing}/teacher/2`;
   await db.connect();

@@ -1,19 +1,19 @@
 import { createHash, randomUUID } from "node:crypto";
 import { type APIResponse, expect, test } from "@playwright/test";
-import { Client } from "pg";
+import {
+  publicationIngestionHeaders as ingestionHeaders,
+  openPublicationBindings,
+  registerPublications,
+  publicationDigest as sha256,
+  uploadPublicationObjects,
+} from "./publication-setup";
+import { openDatabase } from "./setup";
 
-const ingestionHeaders = {
-  "X-Publication-Ingestion-Secret": "local-publication-workflow",
-};
 const batches = "/api/ingestion/publications/batches";
 const onePixelPng = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNY5KIAAAKSAQdM4segAAAAAElFTkSuQmCC",
   "base64",
 );
-
-function sha256(value: string | Buffer) {
-  return createHash("sha256").update(value).digest("hex");
-}
 
 function paddedPngSha256(size: number) {
   const digest = createHash("sha256").update(onePixelPng);
@@ -61,52 +61,24 @@ test("restore matching table spans from a verified HTML archive up to 1 MiB", as
     manifest: { ...object, sha256: sha256(bytes), size: bytes.length },
   }));
   const [body, ...archives] = files;
-  const batch = await request.post(batches, {
-    headers: ingestionHeaders,
-    data: {
-      protocolVersion: "1",
-      producerVersion: "playwright",
-      clientRunId: runId,
-      batchId: runId,
-      observedAt,
-      sources: [{ id: runId, name: "Table archives", allowedHosts: [host] }],
-      items: archives.map(({ manifest }) => ({
-        sourceId: runId,
-        canonicalUrl: `https://${host}/${runId}/${manifest.size}`,
-        publicationType: "notice",
-        title: `Archived table ${manifest.size}`,
-        observedAt,
-        revisionHash: manifest.sha256,
-        objects: [body.manifest, manifest],
-      })),
-    },
-  });
-  await expect(batch).toBeOK();
-  const { results } = await batch.json();
-  const plan = await request.post("/api/ingestion/publications/objects/plan", {
-    headers: ingestionHeaders,
-    data: {
-      batchId: runId,
-      objects: files.map(({ manifest: { kind, sha256 } }) => ({
-        kind,
-        sha256,
-      })),
-    },
-  });
-  await expect(plan).toBeOK();
-  for (const upload of (await plan.json()).objects) {
-    if (upload.status === "already_present") continue;
-    const file = files.find(
-      ({ manifest }) => manifest.sha256 === upload.sha256,
-    );
-    if (!file) throw new Error("Unexpected upload");
-    await expect(
-      await request.put(upload.uploadUrl, {
-        headers: { ...ingestionHeaders, ...upload.requiredHeaders },
-        data: file.bytes,
-      }),
-    ).toBeOK();
-  }
+  const results = await registerPublications(
+    request,
+    runId,
+    { id: runId, name: "Table archives", allowedHosts: [host] },
+    observedAt,
+    archives.map(({ manifest }) => ({
+      canonicalUrl: `https://${host}/${runId}/${manifest.size}`,
+      publicationType: "notice",
+      title: `Archived table ${manifest.size}`,
+      revisionHash: manifest.sha256,
+      objects: [body.manifest, manifest],
+    })),
+  );
+  await uploadPublicationObjects(
+    request,
+    runId,
+    files.map(({ bytes, manifest }) => ({ ...manifest, bytes })),
+  );
 
   for (const [index, { manifest }] of archives.entries()) {
     await test.step(`read public detail with a ${manifest.size}-byte archive`, async () => {
@@ -234,64 +206,34 @@ test("download archived attachments with safe extensions and unchanged content t
   // the correct extension before the detail reader inspects their bytes.
   const forms = files.slice(-2);
   const observedAt = "2025-03-01T12:00:00Z";
-  const batchId = randomUUID();
-  const response = await request.post(batches, {
-    headers: ingestionHeaders,
-    data: {
-      protocolVersion: "1",
-      producerVersion: "playwright",
-      clientRunId: runId,
-      batchId,
-      observedAt,
-      sources: [{ id: sourceId, name: "Downloads", allowedHosts: [host] }],
-      items: [
-        {
-          sourceId,
-          canonicalUrl: `https://${host}/${runId}`,
-          publicationType: "notice",
-          title: "Publication\u200b attachments",
-          observedAt,
-          revisionHash: sha256(runId),
-          imageSources: {},
-          objects: files.map((file) => {
-            const index = forms.indexOf(file);
-            if (index < 0) return file.manifest;
-            return {
-              ...file.manifest,
-              sortOrder: index + 1,
-              filename: "复试承诺书.doc",
-              sourceUrl: `https://${host}/${runId}/${index}.doc${index === 0 ? "x" : ""}`,
-            };
-          }),
-        },
-      ],
-    },
-  });
-  await expect(response).toBeOK();
-  const [{ publicationId }] = (await response.json()).results;
-  const plan = await request.post("/api/ingestion/publications/objects/plan", {
-    headers: ingestionHeaders,
-    data: {
-      batchId,
-      objects: files.map(({ manifest: { kind, sha256 } }) => ({
-        kind,
-        sha256,
-      })),
-    },
-  });
-  await expect(plan).toBeOK();
-  for (const upload of (await plan.json()).objects) {
-    const file = files.find(
-      ({ manifest }) => manifest.sha256 === upload.sha256,
-    );
-    if (!file) throw new Error("Unexpected upload");
-    await expect(
-      await request.put(upload.uploadUrl, {
-        headers: { ...ingestionHeaders, ...upload.requiredHeaders },
-        data: file.bytes,
-      }),
-    ).toBeOK();
-  }
+  const [{ publicationId }] = await registerPublications(
+    request,
+    runId,
+    { id: sourceId, name: "Downloads", allowedHosts: [host] },
+    observedAt,
+    [
+      {
+        canonicalUrl: `https://${host}/${runId}`,
+        publicationType: "notice",
+        title: "Publication\u200b attachments",
+        objects: files.map((file) => {
+          const index = forms.indexOf(file);
+          if (index < 0) return file.manifest;
+          return {
+            ...file.manifest,
+            sortOrder: index + 1,
+            filename: "复试承诺书.doc",
+            sourceUrl: `https://${host}/${runId}/${index}.doc${index === 0 ? "x" : ""}`,
+          };
+        }),
+      },
+    ],
+  );
+  await uploadPublicationObjects(
+    request,
+    runId,
+    files.map(({ bytes, manifest }) => ({ ...manifest, bytes })),
+  );
   const second = forms[1];
   const direct = await request.get(
     `/api/publications/objects/asset/${second.manifest.sha256}?publication=${publicationId}`,
@@ -356,9 +298,6 @@ test("download archived attachments with safe extensions and unchanged content t
 test("retry an image import after a conflicting URL without leaking the rejected batch", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const clientRunId = randomUUID();
   const sourceId = `images-${clientRunId}`;
   const host = "photo-workflow.example";
@@ -389,7 +328,7 @@ test("retry an image import after a conflicting URL without leaking the rejected
     items: [item],
   };
 
-  await db.connect();
+  const db = await openDatabase();
   try {
     const invalid = await request.post(batches, {
       headers: ingestionHeaders,
@@ -518,36 +457,22 @@ test("complete a partial JPEG only from a verified extension of the public archi
       data,
     });
   expect((await put(complete)).status()).toBe(404);
-  const registration = await request.post(batches, {
-    headers: ingestionHeaders,
-    data: {
-      protocolVersion: "1",
-      producerVersion: "playwright",
-      clientRunId: runId,
-      batchId: randomUUID(),
-      observedAt,
-      sources: [{ id: sourceId, name: "Team photos", allowedHosts: [host] }],
-      items: [
-        {
-          sourceId,
-          canonicalUrl: `https://${host}/news/${runId}`,
-          title: "Team photo",
-          publicationType: "news",
-          observedAt,
-          revisionHash: sha256(runId),
-          imageSources: { [hash]: url },
-        },
-      ],
-    },
-  });
-  await expect(registration).toBeOK();
+  await registerPublications(
+    request,
+    runId,
+    { id: sourceId, name: "Team photos", allowedHosts: [host] },
+    observedAt,
+    [
+      {
+        canonicalUrl: `https://${host}/news/${runId}`,
+        title: "Team photo",
+        publicationType: "news",
+        imageSources: { [hash]: url },
+      },
+    ],
+  );
 
-  const { getPlatformProxy } = await import("wrangler");
-  const worker = await getPlatformProxy<Cloudflare.Env>({
-    configPath: "wrangler.dev.jsonc",
-    remoteBindings: false,
-    persist: { path: ".agent-work/playwright/v3" },
-  });
+  const worker = await openPublicationBindings();
   const bucket = worker.env.R2_PUBLICATIONS;
   const key = `publications/images/url-sha256/${hash}`;
   try {
@@ -765,12 +690,7 @@ test("stream publication images through the authenticated 64 MiB archive limit",
   expect(await broken.json()).toMatchObject({ code: "invalid_image" });
   expect(await archived(rejected)).toBe(false);
 
-  const { getPlatformProxy } = await import("wrangler");
-  const worker = await getPlatformProxy<Cloudflare.Env>({
-    configPath: "wrangler.dev.jsonc",
-    remoteBindings: false,
-    persist: { path: ".agent-work/playwright/v3" },
-  });
+  const worker = await openPublicationBindings();
   try {
     const bucket = worker.env.R2_PUBLICATIONS;
     const key = (id: string) => `publications/images/url-sha256/${id}`;
@@ -975,12 +895,7 @@ test("serve pinned image targets and recheck the live media and URL links", asyn
     }),
   ).toBeOK();
 
-  const { getPlatformProxy } = await import("wrangler");
-  const worker = await getPlatformProxy<Cloudflare.Env>({
-    configPath: "wrangler.dev.jsonc",
-    remoteBindings: false,
-    persist: { path: ".agent-work/playwright/v3" },
-  });
+  const worker = await openPublicationBindings();
   const bucket = worker.env.R2_PUBLICATIONS;
   const referenceType = "application/vnd.life-ustc.image-reference";
   function putReference(
@@ -1202,12 +1117,7 @@ test("serve bounded direct R2 image archives without replacing oversized objects
   });
   await expect(registration).toBeOK();
 
-  const { getPlatformProxy } = await import("wrangler");
-  const worker = await getPlatformProxy<Cloudflare.Env>({
-    configPath: "wrangler.dev.jsonc",
-    remoteBindings: false,
-    persist: { path: ".agent-work/playwright/v3" },
-  });
+  const worker = await openPublicationBindings();
   const bucket = worker.env.R2_PUBLICATIONS;
   const imagePath = (hash: string) => `/api/publications/images/${hash}`;
   const archivePath = (hash: string) =>
@@ -1541,10 +1451,6 @@ test("archive a publication image, revalidate it and remove it in a new revision
     });
 
     await test.step("check crawler claims and keep concurrent uploads visible", async () => {
-      const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-      if (!connectionString)
-        throw new Error("Missing isolated workflow database");
-      const db = new Client({ connectionString });
       const inFlight: Promise<APIResponse>[] = [];
       let replies: APIResponse[];
       // The first writer holds the tuple lock while waiting for our transaction.
@@ -1557,7 +1463,7 @@ test("archive a publication image, revalidate it and remove it in a new revision
         );
         return result.rows[0].writers;
       };
-      await db.connect();
+      const db = await openDatabase();
       try {
         const claims = await db.query(
           `SELECT b."batchId", b."principalKey" AS "batchKey", b."principalId" AS "batchUser",
@@ -1655,12 +1561,7 @@ test("archive a publication image, revalidate it and remove it in a new revision
     expect(detail.renderedBodyHtml).toContain("<p>Verified article body.</p>");
     expect(detail.revision).not.toHaveProperty("rawMetadata");
     await test.step("revalidate a warm article against the current stored bytes", async () => {
-      const { getPlatformProxy } = await import("wrangler");
-      const worker = await getPlatformProxy<Cloudflare.Env>({
-        configPath: "wrangler.dev.jsonc",
-        remoteBindings: false,
-        persist: { path: ".agent-work/playwright/v3" },
-      });
+      const worker = await openPublicationBindings();
       const bucket = worker.env.R2_PUBLICATIONS;
       const digest = sha256(markdown);
       const key = `publications/body_markdown/sha256/${digest.slice(0, 2)}/${digest}`;

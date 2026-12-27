@@ -1,14 +1,11 @@
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { signIn } from "./setup";
 
 async function asAdmin(request: APIRequestContext) {
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
   if (!connectionString) throw new Error("Missing isolated workflow database");
-  await expect(
-    await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(request, "admin");
   const db = new Client({ connectionString });
   await db.connect();
   return db;

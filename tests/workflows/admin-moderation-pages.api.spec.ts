@@ -1,15 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase } from "./setup";
 
 const login = {
   data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
 };
 
 async function workflowDb() {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   return db;
 }
 

@@ -1,9 +1,10 @@
 import { hash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import {
+  publicationIngestionHeaders as ingestionHeaders,
+  openPublicationBindings,
+} from "./publication-setup";
 
-const ingestionHeaders = {
-  "X-Publication-Ingestion-Secret": "local-publication-workflow",
-};
 const capability = { "x-publication-media-image-references": "sha256-v2" };
 const noCache = { "cache-control": "private, no-store" };
 const batches = "/api/ingestion/publications/batches";
@@ -70,12 +71,7 @@ for (const declared of ["image/png", "image/jpeg"])
     expect(probe.status()).toBe(404);
     expect(probe.headers()).toMatchObject({ ...capability, ...noCache });
 
-    const { getPlatformProxy } = await import("wrangler");
-    const worker = await getPlatformProxy<Cloudflare.Env>({
-      configPath: "wrangler.dev.jsonc",
-      remoteBindings: false,
-      persist: { path: ".agent-work/playwright/v3" },
-    });
+    const worker = await openPublicationBindings();
     const bucket = worker.env.R2_PUBLICATIONS;
     try {
       const imageOptions = {

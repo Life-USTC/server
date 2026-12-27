@@ -1,18 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase } from "./setup";
 
 test.use({ locale: "zh-CN", timezoneId: "America/Los_Angeles" });
 
 test("a live activity keeps one badge while registration and the timeline advance", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const id = randomUUID();
   const title = `跨年摄影征集 ${id.slice(0, 8)}`;
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "YoungEvent" ("youngId", name, "isActive", "requiresSignup",
@@ -82,11 +79,8 @@ test("a live activity keeps one badge while registration and the timeline advanc
 test("a credit notice uses only published times and groups simultaneous milestones", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const ids = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "YoungEvent" ("youngId", name, "isActive", "requiresSignup", status,

@@ -4,13 +4,10 @@ import {
 } from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
 import { Client as PgClient } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 test.beforeEach(async ({ request }) => {
-  await expect(
-    await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(request);
 });
 
 test("catalog discovery, section subscription, kind change and removal", async ({
@@ -557,10 +554,6 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
   ).toBeOK();
 
   await test.step("expire restricted source records without changing public facts or subscriptions", async () => {
-    const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-    if (!connectionString)
-      throw new Error("Missing isolated workflow database");
-    const owner = new PgClient({ connectionString });
     const youngId = crypto.randomUUID();
     const publishedMarker = crypto.randomUUID();
     const restrictedMarker = crypto.randomUUID();
@@ -568,9 +561,9 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
     const purge =
       "SELECT public.purge_expired_young_event_observations()::int AS deleted";
     const anonymous = await playwright.request.newContext({ baseURL });
+    const owner = await openDatabase();
     let created = false;
     try {
-      await owner.connect();
       const {
         rows: [record],
       } = await owner.query(
@@ -702,11 +695,7 @@ test("profile edits survive a new session and sign-out revokes private access", 
   ).toBeOK();
   await expect(await request.post("/api/auth/sign-out", { data: {} })).toBeOK();
   expect((await request.get("/api/account/profile")).status()).toBe(401);
-  await expect(
-    await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(request);
   expect(
     await (await request.get("/api/account/profile")).json(),
   ).toMatchObject({ id: profile.id, name });

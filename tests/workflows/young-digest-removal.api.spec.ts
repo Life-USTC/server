@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase } from "./setup";
 
 const credentials = {
   data: { email: "dev-user@debug.local", password: "dev-debug-password" },
@@ -8,16 +8,13 @@ const credentials = {
 test("removing school favorites updates unread reasons in one transaction for the owner", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const prefix = crypto.randomUUID();
   const [first, second, third, fourth, last] = ["a", "b", "c", "d", "e"].map(
     (k) => prefix + k,
   );
   const endpoint = `/api/workspace/young-organizer-subscriptions/school%3A${first}`;
   const remove = { data: { subscribed: false } };
-  await db.connect();
+  const db = await openDatabase();
   try {
     const login = await request.post("/api/auth/sign-in/email", credentials);
     await expect(login).toBeOK();
@@ -123,11 +120,8 @@ test("removing school favorites updates unread reasons in one transaction for th
 test("a concurrent read receipt keeps the original organizer digest when a favorite is removed", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const id = crypto.randomUUID();
-  await db.connect();
+  const db = await openDatabase();
   try {
     const login = await request.post("/api/auth/sign-in/email", credentials);
     await expect(login).toBeOK();

@@ -1,11 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 const moderation = "/admin/moderation";
 const otherTabs = ["descriptions", "homeworks", "suspensions"];
-const login = {
-  data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-};
 const insertComment = `INSERT INTO "Comment"
   (id,body,"userId","courseId","isAnonymous","updatedAt")
   SELECT $1,$2,u.id,c.id,true,now()
@@ -15,10 +12,7 @@ const insertComment = `INSERT INTO "Comment"
 test("only the comments queue reads and audits anonymous authors", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const id = crypto.randomUUID();
   const body = `anonymous-body-${id}`;
   const audits = `SELECT "userId",channel,"targetType","targetId" FROM "AuditLog"
@@ -27,18 +21,13 @@ test("only the comments queue reads and audits anonymous authors", async ({
     await db.query(insertComment, [id, body]);
     const anon = await request.get(moderation, { maxRedirects: 0 });
     expect(anon.status()).toBe(303);
-    await expect(
-      await request.post("/api/auth/sign-in/email", {
-        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-      }),
-    ).toBeOK();
+    await signIn(request);
     for (const tab of ["comments", ...otherTabs])
       expect((await request.get(`${moderation}?tab=${tab}`)).status()).toBe(
         403,
       );
 
-    const session = await request.post("/api/auth/sign-in/email", login);
-    await expect(session).toBeOK();
+    const session = await signIn(request, "admin");
     const actor = (await session.json()).user.id;
     for (const tab of otherTabs) {
       const response = await request.get(`${moderation}?tab=${tab}`);
@@ -93,14 +82,11 @@ test("only the comments queue reads and audits anonymous authors", async ({
 test("failed identity auditing blocks comment disclosure without blocking other moderation queues", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const id = crypto.randomUUID();
   const body = `audit-failure-${id}`;
   try {
-    await expect(await request.post("/api/auth/sign-in/email", login)).toBeOK();
+    await signIn(request, "admin");
     await db.query(insertComment, [id, body]);
     await db.query(`ALTER TABLE "AuditLog" ADD CONSTRAINT reject_reveal
       CHECK (action <> 'admin_comment_identity_reveal') NOT VALID`);
@@ -123,17 +109,14 @@ test("failed identity auditing blocks comment disclosure without blocking other 
 test("the web cap and REST pages pick the same newest comments when timestamps tie", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const prefix = crypto.randomUUID();
   const ids = Array.from(
     { length: 51 },
     (_, i) => `${prefix}-${String(50 - i).padStart(2, "0")}`,
   );
   try {
-    await expect(await request.post("/api/auth/sign-in/email", login)).toBeOK();
+    await signIn(request, "admin");
     await db.query(
       `INSERT INTO "Comment"(id,body,"userId","courseId","isAnonymous","createdAt","updatedAt")
       SELECT v, v, u.id, c.id, true, '2031-01-01',now()
@@ -173,10 +156,7 @@ test("the web cap and REST pages pick the same newest comments when timestamps t
 test("an overlapping edit cannot mix a comment, author and total from different snapshots", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const userId = crypto.randomUUID();
   const first = crypto.randomUUID();
   const next = crypto.randomUUID();
@@ -184,7 +164,7 @@ test("an overlapping edit cannot mix a comment, author and total from different 
   const add = `INSERT INTO "Comment"(id,body,"userId","courseId","createdAt","updatedAt")
              SELECT $1,$2,$3,id,$4,now() FROM "Course" LIMIT 1`;
   try {
-    await expect(await request.post("/api/auth/sign-in/email", login)).toBeOK();
+    await signIn(request, "admin");
     await db.query(
       `INSERT INTO "User"(id,name,email,"updatedAt") VALUES ($1,'First',$2,now())`,
       [userId, `${userId}@example.invalid`],
@@ -245,10 +225,7 @@ test("an overlapping edit cannot mix a comment, author and total from different 
 test("an unknown category cannot expand a queue or trigger an anonymous reveal", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const id = crypto.randomUUID();
   const marker = `filtered-${crypto.randomUUID()}`;
   const revealCount = async () =>
@@ -259,7 +236,7 @@ test("an unknown category cannot expand a queue or trigger an anonymous reveal",
       )
     ).rowCount;
   try {
-    await expect(await request.post("/api/auth/sign-in/email", login)).toBeOK();
+    await signIn(request, "admin");
     await db.query(insertComment, [id, marker]);
     await db.query(
       `INSERT INTO "Homework"(id,title,"sectionId","updatedAt")

@@ -3,15 +3,11 @@ import {
   Client as McpClient,
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
-import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { type APIRequestContext, expect, test } from "@playwright/test";
+import { openDatabase, signIn } from "./setup";
 
 const inbox = "/api/workspace/notifications";
 const subscriptions = "/api/workspace/subscriptions";
-const login = {
-  data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-};
-
 type Notice = {
   id: string;
   kind: string;
@@ -28,32 +24,32 @@ type Notice = {
   expiresAt: string | null;
 };
 
+async function readInbox(request: APIRequestContext, delivery?: boolean) {
+  const response = await request.get(inbox, {
+    params:
+      delivery === undefined ? { pageSize: 100 } : { pageSize: 100, delivery },
+  });
+  await expect(response).toBeOK();
+  return response;
+}
+
 test("a saved section records committed differences once and keeps the inbox private", async ({
   request,
   playwright,
   baseURL,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const other = await playwright.request.newContext({
     baseURL,
     extraHTTPHeaders: { origin: baseURL ?? "" },
   });
   expect((await request.get(inbox)).status()).toBe(401);
-  const loginResponse = await request.post("/api/auth/sign-in/email", login);
-  await expect(loginResponse).toBeOK();
+  const loginResponse = await signIn(request);
   const { user } = await loginResponse.json();
-  await expect(
-    await other.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
-  await db.connect();
+  await signIn(other, "admin");
+  const db = await openDatabase();
   const saved = { data: { sectionIds: [81231, 81232] } };
   const list = async () => {
-    const response = await request.get(inbox, { params: { pageSize: 100 } });
-    await expect(response).toBeOK();
+    const response = await readInbox(request);
     expect(response.headers()["cache-control"]).toContain("no-store");
     const { data }: { data: Notice[] } = await response.json();
     return data.filter((row) => row.title.includes("MATH-NOTICE"));
@@ -223,25 +219,18 @@ test("a saved section records committed differences once and keeps the inbox pri
 test("campus reminders use Shanghai time and withdraw obsolete deadlines without losing venue changes", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  const loginResponse = await request.post("/api/auth/sign-in/email", login);
-  await expect(loginResponse).toBeOK();
+  const loginResponse = await signIn(request);
   const { user } = await loginResponse.json();
   const id = randomUUID();
   const saved = { data: { sectionIds: [81241] } };
   const list = async (delivery = false) => {
-    const response = await request.get(inbox, {
-      params: { pageSize: 100, delivery },
-    });
-    await expect(response).toBeOK();
+    const response = await readInbox(request, delivery);
     const body = await response.json();
     return (body.data as Notice[]).filter(
       (row) => row.title.includes("DUE-NOTICE") || row.sourceId === id,
     );
   };
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(`BEGIN;
       INSERT INTO "Section"(id,"jwId",code,"courseId","semesterId") VALUES (81241,981241,'DUE-NOTICE',1,1);
@@ -476,11 +465,7 @@ test("campus reminders use Shanghai time and withdraw obsolete deadlines without
 test("an early organizer notice and two committed event edits survive polling without a second digest", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  const loginResponse = await request.post("/api/auth/sign-in/email", login);
-  await expect(loginResponse).toBeOK();
+  const loginResponse = await signIn(request);
   const { user } = await loginResponse.json();
   const [org, early, closed, ordinary, legacy] = Array.from({ length: 5 }, () =>
     randomUUID(),
@@ -488,8 +473,7 @@ test("an early organizer notice and two committed event edits survive polling wi
   const ids: string[] = [early, closed, ordinary, legacy];
   const favorite = `/api/workspace/young-event-subscriptions/${early}`;
   const list = async () => {
-    const page = await request.get(inbox, { params: { pageSize: 100 } });
-    await expect(page).toBeOK();
+    const page = await readInbox(request);
     const {
       data,
     }: {
@@ -499,7 +483,7 @@ test("an early organizer notice and two committed event edits survive polling wi
       (n) => (n.youngId && ids.includes(n.youngId)) || n.organizerId === org,
     );
   };
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "YoungOrganization"("sourceId",name,"nameObservedAt","nameSourceSha256")
@@ -642,13 +626,9 @@ test("a linked channel needs its own grant and all three transports share the sa
   playwright,
   baseURL,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  const signed = await request.post("/api/auth/sign-in/email", login);
-  await expect(signed).toBeOK();
+  const signed = await signIn(request);
   const { user } = await signed.json();
-  await db.connect();
+  const db = await openDatabase();
   const id = randomUUID();
   const sourceId = `oauth-${randomUUID()}`;
   const redirectUri = `${baseURL}/`;
@@ -659,8 +639,7 @@ test("a linked channel needs its own grant and all three transports share the sa
       [id, user.id],
     );
     const inboxItem = async () => {
-      const response = await request.get(inbox, { params: { pageSize: 100 } });
-      await expect(response).toBeOK();
+      const response = await readInbox(request);
       const { data }: { data: Notice[] } = await response.json();
       const item = data.find((row) => row.sourceId === id);
       if (!item) throw new Error("Todo reminder not found");
@@ -1230,22 +1209,16 @@ test("a linked channel needs its own grant and all three transports share the sa
 test("an import does not notify a favorite that was still committing", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const writer = new Client({ connectionString });
-  const saver = new Client({ connectionString });
-  const auth = await request.post("/api/auth/sign-in/email", login);
-  await expect(auth).toBeOK();
+  const auth = await signIn(request);
   const { user } = await auth.json();
   const youngId = randomUUID();
   const entries = async () => {
-    const response = await request.get(inbox, { params: { pageSize: 100 } });
-    await expect(response).toBeOK();
+    const response = await readInbox(request);
     return ((await response.json()).data as Notice[]).filter((n) =>
       n.title.includes("COMMIT-NOTICE"),
     );
   };
-  await Promise.all([writer.connect(), saver.connect()]);
+  const [writer, saver] = await Promise.all([openDatabase(), openDatabase()]);
   try {
     await writer.query(`SET lock_timeout='2s';
       INSERT INTO "Section"(id,"jwId",code,"courseId","semesterId") VALUES(81255,981255,'COMMIT-NOTICE.01',1,1);
@@ -1326,13 +1299,10 @@ test("an import does not notify a favorite that was still committing", async ({
 test("a personal calendar rebuild sees one snapshot while a saved section changes", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const owner = randomUUID(),
     token = randomUUID(),
     homework = randomUUID();
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "User"(id,email,"calendarFeedToken","updatedAt")
@@ -1394,12 +1364,8 @@ test("a personal calendar rebuild sees one snapshot while a saved section change
 test("the first reminder refresh cannot revive a completed, removed or rescheduled todo", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
-  const signed = await request.post("/api/auth/sign-in/email", login);
-  await expect(signed).toBeOK();
+  const db = await openDatabase();
+  const signed = await signIn(request);
   const { user } = await signed.json();
   const todos = "/api/workspace/todos";
   const ids: string[] = [];

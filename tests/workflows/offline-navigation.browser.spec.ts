@@ -1,14 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { signIn } from "./setup";
 
 test("hovering offline keeps the current page usable and reconnect restores navigation", async ({
   page,
   isMobile,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
   await expect(
     await page.request.post("/api/account/preferences", {
       data: { locale: "en-us" },

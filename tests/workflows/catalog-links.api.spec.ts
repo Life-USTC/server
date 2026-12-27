@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 test("the link pin form requires only a slug and changes only the signed-in account", async ({
   request,
@@ -14,11 +14,7 @@ test("the link pin form requires only a slug and changes only the signed-in acco
   expect((await request.post(path, { form: { slug }, headers })).status()).toBe(
     401,
   );
-  await expect(
-    await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(request, "admin");
   const initial = await request.get(path);
   await expect(initial).toBeOK();
   const empty = await initial.json();
@@ -29,11 +25,7 @@ test("the link pin form requires only a slug and changes only the signed-in acco
     extraHTTPHeaders: { origin: baseURL ?? "" },
   });
   try {
-    await expect(
-      await other.post("/api/auth/sign-in/email", {
-        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-      }),
-    ).toBeOK();
+    await signIn(other);
     const foreign = await other.get(path);
     await expect(foreign).toBeOK();
     const saved = await foreign.json();
@@ -100,10 +92,7 @@ test("the link pin form requires only a slug and changes only the signed-in acco
 test("REST and GraphQL pins evict distinct oldest choices under contention", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const path = "/api/workspace/link-pins";
   const headers = { accept: "application/json" };
   const slugs = [
@@ -115,10 +104,7 @@ test("REST and GraphQL pins evict distinct oldest choices under contention", asy
     "dawu-tools",
   ];
   try {
-    const login = await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    });
-    await expect(login).toBeOK();
+    const login = await signIn(request, "admin");
     const owner = (await login.json()).user.id;
     await db.query(
       `INSERT INTO "WorkspaceLinkPin"(id, "userId",slug,"createdAt","updatedAt")
@@ -192,20 +178,14 @@ test("REST and GraphQL pins evict distinct oldest choices under contention", asy
 test("pin batches validate first and preserve earlier commits across a failing item and retry", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const query =
     "mutation ($items:[WorkspaceLinkPinBatchItemInput!]!) { linkPinsSet(items:$items) { pinnedSlugs maxPinnedLinks } }";
   const first = { slug: "icourse", pinned: true };
   const second = { slug: "ot-club", pinned: true };
   const items = [first, second, { ...first, pinned: false }, first];
   try {
-    const login = await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    });
-    await expect(login).toBeOK();
+    const login = await signIn(request, "admin");
     const owner = (await login.json()).user.id;
     const invalid = await request.post("/api/graphql", {
       data: {

@@ -1,9 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { publicationIngestionHeaders as ingestionHeaders } from "./publication-setup";
 
-const ingestionHeaders = {
-  "X-Publication-Ingestion-Secret": "local-publication-workflow",
-};
 const batches = "/api/ingestion/publications/batches";
 const planPath = "/api/ingestion/publications/objects/plan";
 const chunkSize = 16 * 1024 * 1024;

@@ -1,37 +1,25 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 const rules = "/api/workspace/reminders";
 const preferences = "/api/workspace/notification-preferences";
 const inbox = "/api/workspace/notifications";
 const delivery = `${inbox}/qq`;
-const login = {
-  data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-};
-
 test("a private reminder has one occurrence across retries and simultaneous inbox and QQ refreshes", async ({
   request,
   baseURL,
   playwright,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const other = await playwright.request.newContext({
     baseURL,
     extraHTTPHeaders: { origin: baseURL ?? "" },
   });
   for (const path of [rules, preferences, delivery])
     expect((await request.get(path)).status()).toBe(401);
-  const signed = await request.post("/api/auth/sign-in/email", login);
-  await expect(signed).toBeOK();
+  const signed = await signIn(request);
   const { user } = await signed.json();
-  await expect(
-    await other.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(other, "admin");
   const spec = {
     text: "周报 · 私人",
     frequency: "weekly",
@@ -42,7 +30,7 @@ test("a private reminder has one occurrence across retries and simultaneous inbo
     paused: false,
   };
   const data = { ...spec, requestId: randomUUID() };
-  await db.connect();
+  const db = await openDatabase();
   try {
     const first = await request.get(preferences);
     await expect(first).toBeOK();
@@ -235,11 +223,7 @@ test("a private reminder has one occurrence across retries and simultaneous inbo
 test("a seasonal IANA link survives a create retry and a daylight transition", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  const signed = await request.post("/api/auth/sign-in/email", login);
-  await expect(signed).toBeOK();
+  const signed = await signIn(request);
   const { user } = await signed.json();
   const data = {
     requestId: randomUUID(),
@@ -251,7 +235,7 @@ test("a seasonal IANA link survives a create retry and a daylight transition", a
     endDate: null,
     paused: false,
   };
-  await db.connect();
+  const db = await openDatabase();
   try {
     const created = await request.post(rules, { data });
     await expect(created).toBeOK();
@@ -285,10 +269,7 @@ test("a seasonal IANA link survives a create retry and a daylight transition", a
 });
 
 test("PostgreSQL resolves local-clock gaps, folds and inclusive end dates, and keeps the sweep out of personal content", async () => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query("BEGIN");
     const { rows } = await db.query(`SELECT
@@ -376,11 +357,8 @@ test("PostgreSQL resolves local-clock gaps, folds and inclusive end dates, and k
 test("the one-minute Worker sweep persists a due rule once without an inbox read", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const owner = randomUUID();
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "User"(id,email,"updatedAt") VALUES ($1,$1||'@debug.local',now())`,
@@ -419,11 +397,7 @@ test("the one-minute Worker sweep persists a due rule once without an inbox read
 test("inbox, badge and first receipts agree on the recurring history window", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  const signed = await request.post("/api/auth/sign-in/email", login);
-  await expect(signed).toBeOK();
+  const signed = await signIn(request);
   const { user } = await signed.json();
   const id = randomUUID();
   const receipt = (key: string) =>
@@ -433,7 +407,7 @@ test("inbox, badge and first receipts agree on the recurring history window", as
     await expect(response).toBeOK();
     return (await response.json()).navigation.unreadActivityNotificationsCount;
   };
-  await db.connect();
+  const db = await openDatabase();
   try {
     // A paused rule retains its already-issued history. Only one of its
     // occurrences is inside the inbox window.

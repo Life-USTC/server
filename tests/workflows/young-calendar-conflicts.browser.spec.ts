@@ -1,15 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 test.use({ locale: "en-US" });
 
 test("retry a personal conflict check without reloading the activity calendar", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const choir = randomUUID();
   const ids = [choir, randomUUID(), randomUUID()];
   // Give each run its own public calendar cache entry for the seeded events.
@@ -26,12 +23,8 @@ test("retry a personal conflict check without reloading the activity calendar", 
     if (request.resourceType() === "document") documents++;
   });
 
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  await db.connect();
+  await signIn(page.request);
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "YoungEvent" ("youngId", name, "startAt", "endAt", "applyStartAt",

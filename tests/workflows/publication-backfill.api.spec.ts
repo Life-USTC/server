@@ -1,14 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
 import { PUBLICATION_ANALYSIS_VERSION } from "../../src/features/publications/server/publication-analysis";
+import { openPublicationBindings } from "./publication-setup";
+import { openDatabase } from "./setup";
 
 test("archive work resumes below the last full batch and revisits gaps above it", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
+  const db = await openDatabase();
   const source = `history-${randomUUID()}`;
   const run = async () => {
     await expect(
@@ -23,13 +22,7 @@ test("archive work resumes below the last full batch and revisits gaps above it"
     return rows.rows.map((row) => row.suffix);
   };
 
-  await db.connect();
-  const { getPlatformProxy } = await import("wrangler");
-  const worker = await getPlatformProxy<Cloudflare.Env>({
-    configPath: "wrangler.dev.jsonc",
-    remoteBindings: false,
-    persist: { path: ".agent-work/playwright/v3" },
-  });
+  const worker = await openPublicationBindings();
   const cache = worker.env.PUBLIC_CACHE;
   const analysisKey = `publication-analysis:complete:v${PUBLICATION_ANALYSIS_VERSION}`;
   try {
