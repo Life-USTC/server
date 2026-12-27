@@ -56,17 +56,6 @@ function selectDay(day: string) {
   );
 }
 
-const personal = personalCalendar(() =>
-  currentOwner
-    ? {
-        ownerId: signedData.navStats.user.id,
-        locale,
-        from: dates[0],
-        to: dates[dates.length - 1],
-      }
-    : null,
-);
-
 const termDays = $derived.by(() => {
   const range = calendar?.semesterRange;
   return new Set(
@@ -75,6 +64,18 @@ const termDays = $derived.by(() => {
       : [],
   );
 });
+const personal = personalCalendar(() =>
+  currentOwner
+    ? {
+        ownerId: signedData.navStats.user.id,
+        locale,
+        activitiesOnly: termDays.size === dates.length,
+        from: dates[0],
+        to: dates[dates.length - 1],
+      }
+    : null,
+);
+
 const personalDays = $derived(
   personalTimelineByDay(personal.items, dates[0], dates[dates.length - 1], {
     termDays,

@@ -103,7 +103,7 @@ export function toCourseDto(
   });
 }
 
-function sectionBaseDto(input: Omit<Section, "officialProfile">) {
+export function toSectionBaseDto(input: Omit<Section, "officialProfile">) {
   return {
     id: input.id,
     jwId: input.jwId,
@@ -145,7 +145,7 @@ function sectionBaseDto(input: Omit<Section, "officialProfile">) {
   };
 }
 
-function semesterDto(input: SectionCompactRecord["semester"]) {
+export function toSectionSemesterDto(input: SectionCompactRecord["semester"]) {
   return input
     ? {
         id: input.id,
@@ -189,9 +189,9 @@ export function toSectionCompactDto(
   locale: AppLocale,
 ): SectionCompactDto {
   return sectionCompactSchema.parse({
-    ...sectionBaseDto(input),
+    ...toSectionBaseDto(input),
     course: toCourseDto(input.course, locale),
-    semester: semesterDto(input.semester),
+    semester: toSectionSemesterDto(input.semester),
     campus: toCampusDto(input.campus, locale),
     openDepartment: input.openDepartment
       ? {
@@ -215,8 +215,8 @@ export function toCourseDetailDto(
   return courseDetailSchema.parse({
     ...toCourseDto(input, locale),
     sections: input.sections.map((section) => ({
-      ...sectionBaseDto(section),
-      semester: semesterDto(section.semester),
+      ...toSectionBaseDto(section),
+      semester: toSectionSemesterDto(section.semester),
       campus: toCampusDto(section.campus, locale),
       teachers: section.teachers.map((teacher) =>
         teacherIdentityDto(teacher, locale),
@@ -333,9 +333,9 @@ export function toTeacherDetailDto(
   return teacherDetailSchema.parse({
     ...toTeacherListDto(input, locale),
     sections: input.sections.map((section) => ({
-      ...sectionBaseDto(section),
+      ...toSectionBaseDto(section),
       course: toCourseDto(section.course, locale),
-      semester: semesterDto(section.semester),
+      semester: toSectionSemesterDto(section.semester),
     })),
   });
 }
