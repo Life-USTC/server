@@ -5,6 +5,7 @@ import { nextShanghaiMidnightMs } from "@/lib/time/shanghai-format";
 
 export const ANALYSIS_VERSION = 1;
 const term = z.string().trim().min(1).max(80);
+const highlightLimit = 4;
 const excerpt = z.string().trim().min(1).max(300);
 const stamp = z.string().trim().min(10).max(35).nullable();
 export const evidenceImage = z.string().regex(/^[a-f0-9]{64}$/);
@@ -35,9 +36,11 @@ export const analysis = z.strictObject({
     "other",
   ]),
   tags: z.array(term).max(12),
-  highlights: z.array(excerpt).max(4),
+  highlights: z.array(excerpt).max(highlightLimit),
   items: z.array(statement).max(12),
 });
+// Only generated highlights need cleaning before applying the public limit.
+const generatedAnalysis = analysis.extend({ highlights: z.unknown() });
 export const proposal = analysis.extend({
   imageIds: z.array(evidenceImage).max(8),
 });
@@ -113,12 +116,16 @@ export function verifyProposal(
     tools: string[];
   },
 ) {
-  const result = analysis.parse(value);
-  // Highlights are optional. Omit unverifiable snippets (including OCR)
-  // without discarding items that have their own verified references.
-  result.highlights = [
-    ...new Set(result.highlights.filter((text) => source.body.includes(text))),
-  ];
+  const result = generatedAnalysis.parse(value);
+  const highlights = new Set<string>();
+  if (Array.isArray(result.highlights)) {
+    for (const candidate of result.highlights) {
+      const text = excerpt.safeParse(candidate);
+      if (text.success && source.body.includes(text.data))
+        highlights.add(text.data);
+      if (highlights.size === highlightLimit) break;
+    }
+  }
   for (const item of result.items) {
     if (item.change === "announcement" && item.related)
       throw Error("unexpected relation");
@@ -144,5 +151,5 @@ export function verifyProposal(
     )
       throw Error("missing related lookup");
   }
-  return { ...result, imageIds: source.imageIds };
+  return { ...result, highlights: [...highlights], imageIds: source.imageIds };
 }

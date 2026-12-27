@@ -25,6 +25,7 @@ requirements:
     then:
     - Analyze bounded current text or registered images. Mark unavailable sources for attention without fabricating facts from the title.
     - Require literal text evidence or a reference to an actual processed image. Require tool results for any linked event or earlier item.
+    - Keep up to four distinct literal body highlights in model order. Discard unusable or extra highlights without relaxing item evidence or event checks.
     - Preserve activity, deadline and service impact as distinct items with Shanghai date precision. A recap alone creates no upcoming event.
     - Present the selected article, its proposed content and supporting evidence together. Let reviewers switch queues or open processing settings and run statistics on demand.
     - Permit a reviewer to correct the projection, exclude an item or revoke approval. Reject stale decisions.
@@ -38,7 +39,7 @@ requirements:
     then:
     - Prefer new work over archive work, bound retries, recover expired leases and ignore late completions.
     - Show progress, usage and failures to the administrator. Count attempts against an atomic daily allowance and retain operational metadata for 30 days.
-    - Do not record prompts, tool arguments, private text or secrets in operational metrics.
+    - Classify known analysis failures with bounded reason codes. Do not record prompts, tool arguments, private text or secrets in operational metrics.
 - id: agent.trusted-channel
   category: behavior
   rule: The shared-secret internal endpoint is private and cannot grant a user workspace session. Expose only citations returned by its bounded read tools.
@@ -57,6 +58,7 @@ requirements:
     then:
     - Link to the current source, retain day precision and surface cancellation or restoration.
     - Provide the same reviewed Young session link in the article and campus timeline. Leave unlinked activities and service notices without a session link.
+    - Keep each independent announcement’s own summary and evidence when multiple articles link to one Young session. List that session once on the timeline and retain explicit corrections.
     - Exclude ended, cancelled, resolved and undated items from upcoming results. Keep history accessible.
     - Use the same search terms in reviewed news, campus discovery and the related-item tool.
     - Match an explicit Shanghai day and optional time against one reviewed statement, with all supplied subjects and locations on that statement. Keep literal article matches. A day-only time cannot establish a specific hour.

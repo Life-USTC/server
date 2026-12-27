@@ -231,3 +231,103 @@ test("reviewed time, location and corrections reach the reader and both search s
     await db.end();
   }
 });
+
+test("independent announcements keep their own evidence and share one Young session", async ({
+  page,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  await db.connect();
+  const youngId = randomUUID();
+  const detail = `/catalog/young-events/${youngId}`;
+  const title = `星夜观测${youngId.slice(0, 6)}`;
+  const notices = [
+    [randomUUID(), "天文协会", "提供望远镜", "观测现场可借用天文望远镜。"],
+    [randomUUID(), "学生会", "请携带学生证", "参加观测的同学请凭学生证入场。"],
+  ];
+  try {
+    await db.query(
+      `INSERT INTO "YoungEvent"("youngId",name,"categoryCode","isActive","startAt","endAt","rawJson")
+       VALUES ($1,$2,'0',true,now()+interval '1 day',now()+interval '26 hours','{}')`,
+      [youngId, title],
+    );
+    async function publish(
+      [id, source, summary, evidence]: string[],
+      daysAgo: number,
+    ) {
+      const published = new Date(Date.now() - daysAgo * 86400000);
+      await db.query(
+        'INSERT INTO "PublicationSource"(id,name,"updatedAt") VALUES ($1,$2,now())',
+        [id, source],
+      );
+      await db.query(
+        `INSERT INTO "Publication"(id,"sourceId","canonicalUrl",title,"publicationType","publishedAt","updatedAt")
+         VALUES ($1,$1,$2,$3,'notice',$4,now())`,
+        [id, `https://test.invalid/${id}`, `${source}观测须知`, published],
+      );
+      await db.query(
+        `INSERT INTO "PublicationRevision"(id,"publicationId","revisionHash","observedAt",title,"publicationType","publishedAt","bodyText")
+         SELECT id,id,id,now(),title,'notice',"publishedAt",$2 FROM "Publication" WHERE id=$1`,
+        [id, evidence],
+      );
+      await db.query(
+        'UPDATE "Publication" SET "currentRevisionId"=id WHERE id=$1',
+        [id],
+      );
+      await db.query(
+        `INSERT INTO "CampusBrief"("revisionId",version,intent,summary,tags,highlights,"imageIds")
+         VALUES ($1,1,'announcement',$2,'{}','{}','{}')`,
+        [id, summary],
+      );
+      await db.query(
+        `INSERT INTO "CampusItem"("revisionId",position,occurrence,kind,change,title,evidence,"youngId","startsAt","endsAt",locations,audiences,tags)
+         SELECT $1,0,'young:'||"youngId",'activity','announcement',name,$2,"youngId","startAt","endAt",'{}','{}','{}'
+         FROM "YoungEvent" WHERE "youngId"=$3`,
+        [id, evidence, youngId],
+      );
+    }
+    const [first, second] = notices;
+    await publish(first, 2);
+    await publish(second, 1);
+    const main = page.getByRole("main");
+    const eventLink = main.locator(`a[href="${detail}"]`);
+    for (const [id, , summary, evidence] of notices) {
+      await page.goto(`/news/${id}`);
+      await expect(main.getByText(summary, { exact: true })).toBeVisible();
+      await expect(
+        main.getByRole("link", { name: "查看后续通知" }),
+      ).toHaveCount(0);
+      await main.getByText("原文摘录", { exact: true }).click();
+      await expect(main.getByRole("blockquote")).toHaveText([evidence]);
+      await eventLink.click();
+      await expect(page).toHaveURL(detail);
+    }
+    for (const [id] of notices)
+      await expect(main.locator(`a[href="/news/${id}"]`)).toBeVisible();
+    await page.goto(`/news/campus?${new URLSearchParams({ query: title })}`);
+    await expect(main.getByRole("article")).toHaveCount(1);
+    await expect(eventLink).toBeVisible();
+
+    // A cancellation supersedes the first announcement only while current.
+    await db.query(
+      `UPDATE "CampusItem" SET change='cancelled' WHERE "revisionId"=$1`,
+      [second[0]],
+    );
+    await page.goto(`/news/${first[0]}`);
+    await expect(main.getByText("已取消", { exact: true })).toBeVisible();
+    await expect(main.getByText(first[2], { exact: true })).toHaveCount(0);
+    const resumed = [randomUUID(), "观测台", "恢复观测", "观测照常进行。"];
+    notices.push(resumed);
+    await publish(resumed, 0);
+    await page.reload();
+    await expect(main.getByText(first[2], { exact: true })).toBeVisible();
+    await expect(main.getByText("已取消", { exact: true })).toHaveCount(0);
+  } finally {
+    await db.query('DELETE FROM "PublicationSource" WHERE id=ANY($1)', [
+      notices.map(([id]) => id),
+    ]);
+    await db.query('DELETE FROM "YoungEvent" WHERE "youngId"=$1', [youngId]);
+    await db.end();
+  }
+});

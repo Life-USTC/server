@@ -9,7 +9,11 @@ import {
   type TimelineFilters,
   views,
 } from "../lib/timeline";
-import { currentItemsSql, type PublicItem } from "./items";
+import {
+  currentItemsSql,
+  type PublicItem,
+  visibleStatementsSql,
+} from "./items";
 import { itemSearch, openItemSql } from "./reviewed-search";
 
 function present(row: PublicItem, now: Date): CampusEntry {
@@ -56,6 +60,7 @@ function present(row: PublicItem, now: Date): CampusEntry {
 
 // Read only approved projections for the visible revision. Each original
 // item follows the latest visible correction even on an older article.
+// Independent announcements for one Young session are not corrections.
 export async function readBriefs(
   db: Prisma.TransactionClient,
   ids: string[],
@@ -74,14 +79,19 @@ export async function readBriefs(
     })[]
   >`
  WITH selected AS (
-  SELECT p.id AS "parentId",cr.id AS original,b.summary,b.intent,b.tags AS "briefTags",b.highlights,ci.occurrence,ci.position
+  SELECT p.id AS "parentId",cr.id AS original,b.summary,b.intent,b.tags AS "briefTags",b.highlights,ci.occurrence,ci.position,ci."youngId",ci.change
   FROM "Publication" p JOIN "PublicationRevision" cr ON cr.id=p."currentRevisionId"
   JOIN "PublicationSource" s ON s.id=p."sourceId" JOIN "CampusBrief" b ON b."revisionId"=cr.id
   LEFT JOIN "CampusItem" ci ON ci."revisionId"=b."revisionId"
   WHERE p.id=ANY(${ids}::text[]) AND ${publicPublicationWhereSql()}
  ), latest AS (${currentItemsSql(Prisma.sql`ci.occurrence IN (SELECT occurrence FROM selected)`)})
- SELECT s."parentId",s.original,s.summary,s.intent,s."briefTags",s.highlights,l.*
+ SELECT s."parentId",s.original,s.summary,s.intent,s."briefTags",s.highlights,i.*
  FROM selected s LEFT JOIN latest l USING (occurrence)
+ LEFT JOIN (${visibleStatementsSql()}) i ON i.occurrence=s.occurrence AND
+   CASE WHEN s.change='announcement' AND l.change='announcement' AND s."youngId"=l."youngId"
+     THEN i."revisionId"=s.original AND i.position=s.position
+     ELSE i."revisionId"=l."revisionId" AND i.position=l.position
+   END
  ORDER BY s."parentId",s.position`;
   for (const row of rows) {
     let brief = briefs.get(row.parentId);

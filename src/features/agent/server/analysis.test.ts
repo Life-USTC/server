@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   itemInterval,
   occurrenceId,
+  proposal,
   type Statement,
   verifyProposal,
 } from "./analysis";
@@ -101,6 +102,38 @@ test("a change can only refer to the same type of item from an actual lookup", (
         tools: ["search_items"],
       }),
     /relation/,
+  );
+});
+test("keep the first four distinct literal highlights without losing a verified session", () => {
+  const youngId = "session";
+  const activity = { ...item, kind: "activity", youngId };
+  const context = {
+    ...source,
+    events: new Set([youngId]),
+    tools: ["search_events"],
+    body: "暂停 甲 乙 丙 丁 戊",
+  };
+  const generated = {
+    ...draft,
+    items: [activity],
+    highlights: ["未提及", " 甲 ", "甲", null, "", "乙", "丙", "丁", "戊"],
+  };
+  const result = verifyProposal(generated, context);
+  assert.deepEqual(result.highlights, ["甲", "乙", "丙", "丁"]);
+  assert.equal(result.items[0].youngId, youngId);
+  assert.ok(proposal.safeParse(result).success);
+  assert.equal(
+    proposal.safeParse({ ...result, highlights: [...result.highlights, "戊"] })
+      .success,
+    false,
+  );
+  assert.throws(
+    () => verifyProposal(generated, { ...context, events: new Set() }),
+    /unverified event evidence/,
+  );
+  assert.throws(
+    () => verifyProposal(generated, { ...context, body: "甲 乙 丙 丁 戊" }),
+    /unverified evidence/,
   );
 });
 test("poster text requires a submitted image and cannot appear as a body highlight", () => {

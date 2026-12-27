@@ -2,6 +2,7 @@ import { publicPublicationWhereSql } from "@/features/publications/server/public
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { BudgetExceeded, expireUsage, measured } from "./accounting";
 import { ANALYSIS_VERSION } from "./analysis";
+import { analysisProblem } from "./analysis-problem";
 import { type CampusData, campus } from "./campus";
 
 export const controlKey = `publication-v${ANALYSIS_VERSION}`;
@@ -189,7 +190,7 @@ export async function processJob(
     await finish({
       status,
       nextAt: new Date(Date.now() + 60000 * 2 ** claim.attempts),
-      problem: "analysis",
+      problem: analysisProblem(error),
     });
     return status;
   }
