@@ -16,6 +16,7 @@ import {
 import { shouldRedirectIncompleteProfileToWelcome } from "@/lib/auth/auth-routing";
 import { hasBearerAuthorizationHeader } from "@/lib/auth/authorization-header";
 import { hasRequestAuthSignal } from "@/lib/auth/request-auth-signal";
+import { publicDataDeadline } from "@/lib/cache/public-data-freshness";
 import {
   PUBLIC_SSR_HEADER,
   PUBLIC_SSR_LOCALE_HEADER,
@@ -410,6 +411,7 @@ if (window.PerformanceObserver?.supportedEntryTypes?.includes("largest-contentfu
       event.request.method === "GET" &&
       !personalList &&
       isPublicNavigationPath(event.url.pathname) &&
+      (publicDataDeadline() ?? Infinity) > Date.now() &&
       mutableResponse.ok &&
       !mutableResponse.headers.has("set-cookie") &&
       mutableResponse.headers.get("content-type")?.split(";", 1)[0].trim() ===

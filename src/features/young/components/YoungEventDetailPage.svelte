@@ -59,12 +59,13 @@ type Props = {
     youngEvents: AppPageCopy["youngEvents"];
   };
   event: YoungWebEventDetail;
+  publications: { id: string; title: string }[];
   locations: ReturnType<typeof eventDestinations>["entries"];
   locale: AppLocale;
   source: YoungSourceFreshness;
 };
 
-let { copy, event, locale, source, locations }: Props = $props();
+let { copy, event, locale, source, locations, publications }: Props = $props();
 
 let CommentsPanel = $state<
   | typeof import("@/features/comments/components/CommentsPanel.svelte").default
@@ -225,6 +226,14 @@ const showTicketing = $derived(
         {/if}
         {#if event.hours != null}
           <dt>{youngCopy.hours}</dt><dd>{event.hours}</dd>
+        {/if}
+        {#if publications.length}
+          <dt>{youngCopy.relatedPublications}</dt>
+          <dd class="grid gap-1">
+            {#each publications as publication (publication.id)}
+              <a class="w-fit text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={`/news/${encodeURIComponent(publication.id)}`}>{publication.title}</a>
+            {/each}
+          </dd>
         {/if}
       </dl>
       <YoungSourceNotice {source} labels={youngCopy} />

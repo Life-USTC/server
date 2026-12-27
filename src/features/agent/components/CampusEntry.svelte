@@ -4,6 +4,7 @@ import MapPin from "@lucide/svelte/icons/map-pin";
 import UsersRound from "@lucide/svelte/icons/users-round";
 import { Button } from "#lib/components/ui/button/index.js";
 import { publicationDetailHref } from "@/features/publications/lib/publication-page-navigation";
+import { youngDetailHref } from "@/features/young/lib/young-navigation";
 import type { getMessages } from "@/i18n/messages.server";
 import {
   activeDeadline,
@@ -75,8 +76,8 @@ const period = $derived(
       {#if latest}
         <a class="text-primary-text underline underline-offset-4" {href}>{c.latest}</a>
       {/if}
-      {#if articleId && item.youngId}
-        <a class="text-primary-text hover:underline" href={`/catalog/young-events/${item.youngId}`}>{c.young}</a>
+      {#if item.youngId}
+        <a class="text-primary-text hover:underline" href={youngDetailHref(item.youngId)}>{c.young}</a>
       {/if}
     </div>
   </div>

@@ -4,7 +4,7 @@ import { Client } from "pg";
 import { ANALYSIS_VERSION } from "../../src/features/agent/server/analysis";
 
 test.use({ locale: "zh-CN" });
-test("review is private, conditional on the current run and reversible", async ({
+test("private review publishes reversible links to a Young session only for the current run", async ({
   page,
   request,
 }) => {
@@ -32,15 +32,35 @@ test("review is private, conditional on the current run and reversible", async (
     imageId: null,
     youngId: null,
   };
+  const series = randomUUID();
+  const session = {
+    ...item,
+    kind: "activity",
+    title: "书香校园读书会",
+    start: "2031-01-06T14:00",
+    end: "2031-01-06T16:00",
+    locations: ["西校区图书馆"],
+    tags: ["读书会"],
+    evidence: "周一 14:00 至 16:00 在西校区图书馆举办书香校园读书会。",
+    youngId: randomUUID(),
+  };
+  const article = `/news/${id}`;
+  const detail = `/catalog/young-events/${session.youngId}`;
   const proposal = {
     summary,
     intent: "change",
     tags: ["图书馆"],
     highlights: [evidence],
     imageIds: [],
-    items: [item, { ...item, title: "重复项" }],
+    items: [item, session, { ...item, title: "重复项" }],
   };
   try {
+    await db.query(
+      `INSERT INTO "YoungEvent"("youngId",name,"categoryCode","isActive","startAt","endAt","rawJson")
+       VALUES ($1,'校园阅读系列','1',true,NULL,NULL,'{}'),
+              ($2,$3,'0',true,'2031-01-06 06:00','2031-01-06 08:00',jsonb_build_object('pid',$1::text))`,
+      [series, session.youngId, session.title],
+    );
     await db.query(
       `INSERT INTO "PublicationSource"(id,name,"updatedAt") VALUES ($1,'图书馆',now())`,
       [id],
@@ -51,7 +71,7 @@ test("review is private, conditional on the current run and reversible", async (
     );
     await db.query(
       `INSERT INTO "PublicationRevision"(id,"publicationId","revisionHash","observedAt","publicationType","bodyText",title) VALUES ($1,$2,$1,now(),'notice',$3,'校园服务调整')`,
-      [revision, id, evidence],
+      [revision, id, evidence + session.evidence],
     );
     await db.query(
       `UPDATE "Publication" SET "currentRevisionId"=$2 WHERE id=$1`,
@@ -77,6 +97,9 @@ test("review is private, conditional on the current run and reversible", async (
       [revision, proposal, runId, ANALYSIS_VERSION],
     );
     expect(job.rowCount).toBe(1);
+    const pending = await request.get(detail);
+    await expect(pending).toBeOK();
+    expect(await pending.text()).not.toContain(article);
     await page.goto(`${path}?revision=${revision}`);
     const queue = page.getByRole("combobox", { name: "处理队列" });
     await expect(queue).toHaveValue("review");
@@ -87,8 +110,11 @@ test("review is private, conditional on the current run and reversible", async (
     await expect(runs).toBeHidden();
     await page.getByText("近期运行记录", { exact: true }).click();
     await expect(runs).toBeVisible();
-    await expect(page.getByRole("blockquote")).toHaveText([evidence]);
-    const edited = "东校区图书馆周一闭馆";
+    await expect(page.getByRole("blockquote")).toHaveText([
+      evidence,
+      session.evidence,
+    ]);
+    const edited = "周一东校区图书馆闭馆，西校区图书馆举办读书会。";
     await page.getByLabel("AI 摘要").fill(edited);
     await page.getByText("修正事项", { exact: true }).first().click();
     await page.getByLabel("事项名称").first().fill("图书馆临时闭馆");
@@ -101,14 +127,23 @@ test("review is private, conditional on the current run and reversible", async (
     await page.getByRole("checkbox", { name: "忽略这条事项" }).last().check();
     await page.getByRole("button", { name: "审核通过并发布" }).click();
     await expect(page.getByText("已保存", { exact: true })).toBeVisible();
-    const select = `SELECT b.summary,ci.title,ci.live,ci."endDay",ci."endsAt"-ci."startsAt"=interval '1 day' AS day FROM "CampusBrief" b JOIN "CampusItem" ci USING ("revisionId") WHERE b."revisionId"=$1`;
+    const select = `SELECT b.summary,ci.title,ci."youngId",ci.live,ci."endDay",ci."endsAt"-ci."startsAt"=interval '1 day' AS day FROM "CampusBrief" b JOIN "CampusItem" ci USING ("revisionId") WHERE b."revisionId"=$1 ORDER BY ci.position`;
     expect((await db.query(select, [revision])).rows).toEqual([
       {
         summary: edited,
         title: "图书馆临时闭馆",
+        youngId: null,
         live: false,
         endDay: true,
         day: true,
+      },
+      {
+        summary: edited,
+        title: session.title,
+        youngId: session.youngId,
+        live: false,
+        endDay: false,
+        day: false,
       },
     ]);
     const duplicate = await page.request.post(path, {
@@ -120,11 +155,55 @@ test("review is private, conditional on the current run and reversible", async (
     await expect(queue).toHaveValue("approved");
     await expect(page.getByLabel("AI 摘要")).toHaveValue(edited);
     await expect(page.getByText("重复项")).toHaveCount(0);
+    const [guest, navigation, parent] = await Promise.all([
+      request.get(detail),
+      request.get(`${detail}/__data.json`),
+      request.get(`/catalog/young-events/${series}`),
+    ]);
+    for (const response of [guest, navigation, parent])
+      await expect(response).toBeOK();
+    expect(await guest.text()).toContain(article);
+    expect(guest.headers()["cache-control"]).toContain("no-store");
+    expect(navigation.headers()["x-life-public-navigation"]).toBeUndefined();
+    expect(await parent.text()).not.toContain(article);
+    await db.query('UPDATE "Publication" SET "deletedAt"=now() WHERE id=$1', [
+      id,
+    ]);
+    const hidden = await request.get(detail);
+    await expect(hidden).toBeOK();
+    expect(await hidden.text()).not.toContain(article);
+    await db.query('UPDATE "Publication" SET "deletedAt"=NULL WHERE id=$1', [
+      id,
+    ]);
+    const popup = page.waitForEvent("popup");
+    await page.locator(`a[href="${article}"]`).click();
+    const reader = await popup;
+    const main = reader.getByRole("main");
+    const eventLink = main.locator(`a[href="${detail}"]`);
+    const noticeLink = main.locator(`a[href="${article}"]`);
+    await eventLink.click();
+    await expect(reader).toHaveURL(detail);
+    await noticeLink.click();
+    await expect(reader).toHaveURL((url) => url.pathname === article);
+    await reader.goto("/news/campus?view=all");
+    await eventLink.click();
+    await expect(reader).toHaveURL(detail);
+    await expect(noticeLink).toBeVisible();
     await page.getByRole("button", { name: "撤回发布" }).click();
     await expect(page.getByText("已保存", { exact: true })).toBeVisible();
     expect((await db.query(select, [revision])).rowCount).toBe(0);
+    await reader.reload();
+    await expect(
+      main.getByRole("heading", { name: session.title }),
+    ).toBeVisible();
+    await expect(noticeLink).toHaveCount(0);
+    await reader.close();
   } finally {
     await db.query('DELETE FROM "PublicationSource" WHERE id=$1', [id]);
+    await db.query('DELETE FROM "YoungEvent" WHERE "youngId" IN ($1,$2)', [
+      series,
+      session.youngId,
+    ]);
     await db.end();
   }
 });

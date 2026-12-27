@@ -3302,6 +3302,7 @@
     "createdAtUpstream": "创建时间",
     "auditedAt": "审核时间",
     "updatedAtUpstream": "更新时间",
+    "relatedPublications": "相关通知",
     "sectionDescription": "活动介绍",
     "sectionTime": "时间与报名",
     "sectionPeople": "人数与学时",

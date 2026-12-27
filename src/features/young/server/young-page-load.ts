@@ -1,4 +1,5 @@
 import { error } from "@sveltejs/kit";
+import { eventPublications } from "@/features/agent/server/items";
 import { CATALOG_PAGE_SIZE } from "@/features/catalog/server/catalog-page-constants";
 import {
   normalizeYoungCalendarDate,
@@ -19,6 +20,8 @@ import {
   type YoungEventTimeBasis,
 } from "@/features/young/server/young-event-service";
 import { getMessages } from "@/i18n/messages.server";
+import { recordPublicDataDeadline } from "@/lib/cache/public-data-freshness";
+import { prisma } from "@/lib/db/prisma";
 import { optionalValue, parsePositivePage } from "@/lib/load-data-utils";
 import {
   getYoungCalendarPageCopy,
@@ -237,10 +240,13 @@ export async function loadYoungEventDetailPage({
   locals,
   youngId,
 }: AppPageLoadEvent & { youngId: string }) {
-  const [event, source] = await Promise.all([
+  const [event, source, publications] = await Promise.all([
     getYoungEvent(youngId, "web"),
     getYoungSourceFreshness(),
+    eventPublications(prisma, youngId),
   ]);
+  // Editorial withdrawals are independent of the catalog cache generation.
+  if (publications.length) recordPublicDataDeadline(Date.now());
 
   const { comments, youngEvents } = getMessages(locals.locale);
   return {
@@ -254,6 +260,7 @@ export async function loadYoungEventDetailPage({
     },
     locale: locals.locale,
     event,
+    publications,
     source,
   };
 }

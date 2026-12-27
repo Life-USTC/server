@@ -17,6 +17,7 @@ function run(
   input: Parameters<typeof campus>[0],
   value: unknown,
   names: string[] = [],
+  source = data,
 ) {
   const transport = async () => {
     const name = names.shift();
@@ -46,7 +47,7 @@ function run(
   };
   return campus(
     input,
-    data,
+    source,
     "key",
     new AbortController().signal,
     transport as typeof fetch,
@@ -88,20 +89,23 @@ test("answers use actual tool receipts and cumulative usage", async () => {
     /budget/,
   );
 });
+const announcement = {
+  tags: [],
+  imageId: null,
+  action: null,
+  related: null,
+  change: "announcement",
+  end: null,
+  locations: [],
+  audiences: [],
+};
 test("service changes must quote the actual revision and cannot link events", async () => {
   const input = { publicationId: "p" };
   const item = {
+    ...announcement,
     kind: "service_change",
-    tags: [],
-    imageId: null,
-    action: null,
-    related: null,
-    change: "announcement",
     title: "停水",
     start: null,
-    end: null,
-    locations: [],
-    audiences: [],
     evidence: "明天停水",
     youngId: null,
   };
@@ -131,6 +135,43 @@ test("service changes must quote the actual revision and cannot link events", as
     ]),
     /evidence/,
   );
+});
+test("a lecture proposal can only link a Young session returned by its lookup", async () => {
+  const body = "2027年1月6日19时举办讲座";
+  const source = {
+    ...data,
+    article: async () => ({
+      title: "讲座预告",
+      body,
+      publishedAt: null,
+      revisionId: "rev",
+    }),
+  };
+  const item = {
+    ...announcement,
+    kind: "activity",
+    title: "讲座",
+    start: "2027-01-06T19:00",
+    evidence: body,
+  };
+  const suggest = (youngId: string | null, tools = ["search_events"]) =>
+    run(
+      { publicationId: "lecture" },
+      {
+        intent: "announcement",
+        summary: body,
+        highlights: [],
+        tags: [],
+        items: [{ ...item, youngId }],
+      },
+      tools,
+      source,
+    );
+  const result = await suggest("e1");
+  assert.ok(result && "proposal" in result);
+  assert.equal(result.proposal.items[0].youngId, "e1");
+  await assert.rejects(suggest("e2"), /unverified event evidence/);
+  await assert.rejects(suggest(null, []), /missing lookup/);
 });
 test("skip empty bodies without inference", async () => {
   assert.deepEqual(

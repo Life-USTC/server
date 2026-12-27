@@ -1472,6 +1472,7 @@
     "createdAtUpstream": "Created",
     "auditedAt": "Approved",
     "updatedAtUpstream": "Updated",
+    "relatedPublications": "Related notices",
     "sectionDescription": "About this activity",
     "sectionTime": "Time and registration",
     "sectionPeople": "Attendance and hours",

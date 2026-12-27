@@ -55,6 +55,7 @@ requirements:
     when: Someone opens the original article, searches or browses the campus timeline.
     then:
     - Link to the current source, retain day precision and surface cancellation or restoration.
+    - Provide the same reviewed Young session link in the article and campus timeline. Leave unlinked activities and service notices without a session link.
     - Exclude ended, cancelled, resolved and undated items from upcoming results. Keep history accessible.
     - Use the same search terms in reviewed news, campus discovery and the related-item tool.
     - Match an explicit Shanghai day and optional time against one reviewed statement, with all supplied subjects and locations on that statement. Keep literal article matches. A day-only time cannot establish a specific hour.

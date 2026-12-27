@@ -16,6 +16,7 @@ let { data }: { data: PageData } = $props();
   <YoungEventDetailPage
     copy={data.copy}
     event={data.event}
+    publications={data.publications}
     locations={data.locations}
     locale={data.locale}
     source={data.source}
