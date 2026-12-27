@@ -1,44 +1,44 @@
 {
   "metadata": {
-    "title": "Life@USTC - Course and Schedule Management",
+    "title": "Life@USTC - Campus life, all in one place",
     "titleTemplate": "%s - Life@USTC",
-    "description": "Life@USTC is an unofficial course and schedule planner.",
+    "description": "Explore USTC courses and campus resources, and manage your timetable, assignments and exams with Life@USTC.",
     "publicPages": {
       "/": {
-        "title": "Life@USTC - Unofficial timetable and campus tools",
-        "description": "Life@USTC is an unofficial planner for USTC students. Browse courses, instructors, shuttles and campus events, and manage your timetable, assignments and exams."
+        "title": "Life@USTC - Campus life, all in one place",
+        "description": "Find USTC courses, instructors and shuttle times, browse campus notices and events, and manage your timetable, assignments and exams with Life@USTC."
       },
       "/catalog/courses": {
         "title": "Life@USTC - Course catalog",
-        "description": "Life@USTC is an unofficial course catalog. Search University of Science and Technology of China courses by name or code. Read descriptions, browse sections and join discussions."
+        "description": "Search University of Science and Technology of China courses by name or code. Read descriptions, browse sections and join discussions."
       },
       "/catalog/sections": {
         "title": "Life@USTC - Class schedules and sections",
-        "description": "Life@USTC is an unofficial class planner. Browse USTC class sections by semester and check instructors, meeting times and classrooms to plan your timetable."
+        "description": "Browse USTC class sections by semester and check instructors, meeting times and classrooms to plan your timetable."
       },
       "/catalog/teachers": {
         "title": "Life@USTC - Instructor directory",
-        "description": "Life@USTC is an unofficial instructor directory. Find USTC instructors by name and explore their profiles, courses and class sections."
+        "description": "Find USTC instructors by name and explore their profiles, courses and class sections."
       },
       "/catalog/bus": {
         "title": "Life@USTC - Campus shuttle timetable",
-        "description": "Life@USTC is an unofficial shuttle guide. Choose a departure stop to check USTC shuttle routes, stops and departure times between campuses."
+        "description": "Choose a departure stop to check USTC shuttle routes, stops and departure times between campuses."
       },
       "/campus/map": {
         "title": "Life@USTC - Campus map and classroom finder",
-        "description": "Life@USTC is an unofficial campus map. Find classrooms, buildings and departments on the 3D USTC campus map. Switch campuses and explore Hefei metro lines."
+        "description": "Find classrooms, buildings and departments on the 3D USTC campus map. Switch campuses and explore Hefei metro lines."
       },
       "/catalog/weather": {
         "title": "Life@USTC - Campus weather and alerts",
-        "description": "Life@USTC is an unofficial weather guide. Check current conditions, forecasts and weather warnings for the main and Gaoxin campuses at USTC."
+        "description": "Check current conditions, forecasts and weather warnings for the main and Gaoxin campuses at USTC."
       },
       "/catalog/links": {
         "title": "Life@USTC - Campus links",
-        "description": "Life@USTC is an unofficial campus directory. Find links to USTC campus services, learning resources and student communities by category."
+        "description": "Find links to USTC campus services, learning resources and student communities by category."
       },
       "/catalog/young-events": {
         "title": "Life@USTC - Second classroom activities",
-        "description": "Life@USTC is an unofficial activity guide. Browse USTC extracurricular activities and check event details, schedules and registration windows."
+        "description": "Browse USTC extracurricular activities and check event details, schedules and registration windows."
       },
       "/usage/mobile": {
         "title": "Life@USTC mobile app for iPhone and iPad",
