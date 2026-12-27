@@ -5,9 +5,9 @@ import { ACTIVITY_HEADER, type ClientActivity } from "./activity-header";
 export type AccountActivity = ClientActivity | "qq_poll";
 
 // These requests can run periodically or during startup on older native builds.
+// The profile read is a foreground launch or account screen, so keep it eligible.
 // Resolve the ambiguous case only after the server verifies the OAuth client.
 const nativeSyncReads = new Set([
-  "/api/account/profile",
   "/api/workspace/overview/actionable",
   "/api/workspace/subscriptions/current",
 ]);

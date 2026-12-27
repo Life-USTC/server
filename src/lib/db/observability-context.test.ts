@@ -164,7 +164,7 @@ test("the shell bootstrap counts only confirmed interactive requests with a veri
 test("untagged iOS refreshes are excluded without affecting deliberate iOS and other clients", async () => {
   for (const [path, clientId, hint, counts] of [
     [overviewPath, iosClientId, undefined, false],
-    ["/api/account/profile", iosClientId, undefined, false],
+    ["/api/account/profile", iosClientId, undefined, true],
     [
       "/api/workspace/subscriptions/current?page=1",
       iosClientId,
