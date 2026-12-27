@@ -68,7 +68,7 @@ const showExcerpts = $derived(
   {#if updated}
     <p class="text-sm font-medium">{c.superseded}</p>
   {:else if brief.summary || fallbackSummary}
-    <p class="text-sm leading-relaxed">{summaryPrefix}{brief.summary || fallbackSummary}</p>
+    <p class="text-pretty text-sm leading-relaxed">{summaryPrefix}{brief.summary || fallbackSummary}</p>
   {/if}
   {#each brief.items as item (item.occurrence)}
     {#if !item.youngId || !item.youngEvent}

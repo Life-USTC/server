@@ -79,13 +79,15 @@ const articleInformation = $derived(
 <CollectionPage
   eyebrow={publication.publicationType === "news" ? copy.news : copy.notice}
   inlineActions
+  actionsClass="w-auto"
+  headerClass="gap-3"
   title={revision.title}
   titleClass="[overflow-wrap:anywhere]"
   width="reading"
 >
   {#snippet actions()}<SaveButton type="publication" id={publication.id} name={revision.title} />{/snippet}
-  {#snippet belowTitle()}
-    <div class="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+  {#snippet after()}
+    <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
       <a class="min-w-0 hover:underline" href={publication.organizerHref ?? `/news?source=${encodeURIComponent(publication.source.id)}`}>{publication.source.name}</a>
       {#each publication.mapLinks as target (target.href)}<PlaceLink {target}/>{/each}
       {#if revision.publishedAt}<time datetime={new Date(revision.publishedAt).toISOString()}>{formatShanghaiDate(revision.publishedAt)}</time>{/if}
@@ -101,7 +103,7 @@ const articleInformation = $derived(
       </div>
     {/if}
     {#if summary && !brief}
-      <p class="mt-3 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]" class:line-clamp-2={!publication.wechatMetadata}>{copy.summaryPrefix}{summary}</p>
+      <p class="mt-3 text-pretty text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]" class:line-clamp-2={!publication.wechatMetadata}>{copy.summaryPrefix}{summary}</p>
     {/if}
   {/snippet}
 
