@@ -17,6 +17,7 @@ export async function fetchPersonalCalendar(
   dateFrom: string,
   dateTo: string,
   signal: AbortSignal,
+  activitiesOnly = false,
 ) {
   const items = new Map<string, PersonalCalendarItem>();
   let from = dateFrom;
@@ -34,6 +35,7 @@ export async function fetchPersonalCalendar(
         page: String(page),
         pageSize: "100",
       });
+      if (activitiesOnly) query.set("activitiesOnly", "true");
       const response = await fetch(`/api/workspace/calendar/events?${query}`, {
         signal,
         cache: "no-store",

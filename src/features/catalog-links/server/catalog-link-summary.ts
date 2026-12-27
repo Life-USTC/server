@@ -1,12 +1,18 @@
-import type {
-  CatalogLinkGroup,
-  CatalogLinkIcon,
-} from "@/features/catalog-links/lib/catalog-links";
+import { pinyin } from "pinyin-pro";
 import {
+  type CatalogLinkGroup,
+  type CatalogLinkIcon,
   getCatalogLinkGroup,
   type LocalizedCatalogLinkItem,
+  localizeCatalogLinks,
+  USTC_CATALOG_LINKS,
 } from "@/features/catalog-links/lib/catalog-links";
-import { toSearchPinyin } from "./catalog-text-pinyin";
+import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
+
+function toSearchPinyin(text: string) {
+  if (!text.trim()) return "";
+  return pinyin(text, { toneType: "none" }).replace(/\s+/g, "").toLowerCase();
+}
 
 export type CatalogLinkSummary = {
   slug: string;
@@ -23,24 +29,29 @@ export type CatalogLinkSummary = {
   clickCount: number;
 };
 
-export type CatalogLinksData = {
-  catalogLinks: CatalogLinkSummary[];
-  recommendedLinks: CatalogLinkSummary[];
-  pinnedLinks: CatalogLinkSummary[];
-  overviewLinks: CatalogLinkSummary[];
-};
-
-export function toCatalogLinkSummary(
+function toCatalogLinkSummary(
   link: LocalizedCatalogLinkItem,
-  clickStats: Record<string, number>,
-  pinnedSlugSet: Set<string>,
 ): CatalogLinkSummary {
   return {
     ...link,
     titlePinyin: toSearchPinyin(link.title),
     descriptionPinyin: toSearchPinyin(link.description),
     group: getCatalogLinkGroup(link.slug),
-    isPinned: pinnedSlugSet.has(link.slug),
-    clickCount: clickStats[link.slug] ?? 0,
+    isPinned: false,
+    clickCount: 0,
   };
+}
+
+// Only the bundled, viewer-independent fields are shared across requests.
+const publicLinks = new Map<AppLocale, CatalogLinkSummary[]>();
+
+export function getPublicCatalogLinksData(locale: AppLocale = DEFAULT_LOCALE) {
+  let catalogLinks = publicLinks.get(locale);
+  if (!catalogLinks) {
+    catalogLinks = localizeCatalogLinks(USTC_CATALOG_LINKS, locale).map(
+      toCatalogLinkSummary,
+    );
+    publicLinks.set(locale, catalogLinks);
+  }
+  return { catalogLinks };
 }

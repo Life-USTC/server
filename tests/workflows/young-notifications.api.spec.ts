@@ -33,6 +33,7 @@ test("Young reminders, read history and organizer follows stay with their owner"
     dateFrom: new Date(now).toISOString(),
     dateTo: new Date(now + 4 * 60 * 60 * 1000).toISOString(),
   })}`;
+  const activitiesOnly = `${calendar}&activitiesOnly=true`;
   const activity = expect.objectContaining({ type: "young_event", youngId });
   const subscribe = { data: { subscribed: true } };
   const unsubscribe = { data: { subscribed: false } };
@@ -258,9 +259,17 @@ test("Young reminders, read history and organizer follows stay with their owner"
         ]),
         pagination: { total: 2 },
       });
-      expect((await (await request.get(calendar)).json()).data).toContainEqual(
-        activity,
+      const all = (await (await request.get(calendar)).json()).data;
+      const activities = all.filter(
+        (item: { type: string }) => item.type === "young_event",
       );
+      expect(activities).toContainEqual(activity);
+      const filtered = await request.get(activitiesOnly);
+      await expect(filtered).toBeOK();
+      expect(await filtered.json()).toMatchObject({
+        data: activities,
+        pagination: { total: activities.length },
+      });
       const stored = await db.query(
         `SELECT id, "readAt" IS NOT NULL AS read FROM "YoungNotification"
          WHERE "youngId" = $1 AND "userId" = $2 ORDER BY kind`,
@@ -283,9 +292,14 @@ test("Young reminders, read history and organizer follows stay with their owner"
         expect.objectContaining({ youngId, kind: "event_start" }),
       );
       await expect(await request.put(event, unsubscribe)).toBeOK();
-      const page = await request.get(calendar);
-      await expect(page).toBeOK();
-      expect((await page.json()).data).not.toContainEqual(activity);
+      const remainingActivities = await other.get(activitiesOnly);
+      await expect(remainingActivities).toBeOK();
+      expect((await remainingActivities.json()).data).toContainEqual(activity);
+      for (const path of [calendar, activitiesOnly]) {
+        const page = await request.get(path);
+        await expect(page).toBeOK();
+        expect((await page.json()).data).not.toContainEqual(activity);
+      }
       expect(await (await request.get(organizer)).json()).toMatchObject({
         subscribed: true,
       });

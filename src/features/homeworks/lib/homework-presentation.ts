@@ -54,19 +54,6 @@ export type HomeworkDetailModel = {
   title: string;
 };
 
-export type HomeworkSummaryItem = Pick<
-  HomeworkDetailModel,
-  | "completed"
-  | "completionRequired"
-  | "contextHref"
-  | "contextLabel"
-  | "id"
-  | "isMajor"
-  | "requiresTeam"
-  | "submissionDueAt"
-  | "title"
->;
-
 export type HomeworkDeadlineState = "overdue" | "upcoming" | "unset";
 
 export function normalizeHomeworkDetail(

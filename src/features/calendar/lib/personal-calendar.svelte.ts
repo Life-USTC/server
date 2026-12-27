@@ -5,6 +5,7 @@ import {
 } from "./personal-calendar-client";
 
 type Range = {
+  activitiesOnly?: boolean;
   ownerId: string;
   locale: string;
   from: string;
@@ -12,20 +13,24 @@ type Range = {
 };
 
 export function personalCalendar(getRange: () => Range | null) {
-  // Keep the four dependencies scalar. Picking another day in the same month
+  // Keep the dependencies scalar. Picking another day in the same month
   // can rebuild the input object without changing the range.
-  const { ownerId, locale, from, to }: Partial<Range> = $derived(
-    getRange() ?? {},
-  );
+  const { ownerId, locale, from, to, activitiesOnly }: Partial<Range> =
+    $derived(getRange() ?? {});
   let attempt = $state(0);
   const result = latestRead(
     () =>
       ownerId && locale && from && to
-        ? { ownerId, locale, from, to, attempt }
+        ? { ownerId, locale, from, to, activitiesOnly, attempt }
         : null,
     async (range, signal) => {
       try {
-        return await fetchPersonalCalendar(range.from, range.to, signal);
+        return await fetchPersonalCalendar(
+          range.from,
+          range.to,
+          signal,
+          range.activitiesOnly,
+        );
       } catch (error) {
         if (
           error instanceof PersonalCalendarRequestError &&

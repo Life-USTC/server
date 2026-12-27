@@ -70,7 +70,7 @@ export async function getMetadataRoute(request: Request) {
 
 export async function getSemestersRoute(request: Request) {
   try {
-    const searchParams = new URL(request.url).searchParams;
+    const { searchParams, origin } = new URL(request.url);
     const parsed = parseRouteQuery(
       searchParams,
       semestersQuerySchema,
@@ -82,7 +82,6 @@ export async function getSemestersRoute(request: Request) {
     }
     const { page, pageSize } = parsed.pagination;
 
-    const origin = new URL(request.url).origin;
     const result = await cachedCatalogRuntimeData(
       "api:semesters",
       `api:semesters:${JSON.stringify({ page, pageSize })}`,

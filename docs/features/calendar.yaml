@@ -321,6 +321,9 @@ requirements:
     when: The real scoped REST calendar returns the complete date range.
     then:
     - Explicit section, exam, homework, todo and activity targets retain their domain identifiers and context.
+    - REST activitiesOnly=true selects subscribed Young activities before pagination and skips academic and
+      task reads. The homepage and month grids fully covered by the semester use it. Omission or false
+      keeps all event types, including dates outside the selected semester.
     - Todo links select the exact task in a fragment that is excluded from navigation requests. A homework link
       selects the exact assignment in its section when section context is available.
     - Unknown source time remains marked unknown with no definite conflict interval, and teacher contact or source-private values are absent.

@@ -17,88 +17,62 @@ access:
 requirements:
 - id: course.web-table-filters
   category: behavior
-  rule: Course names and codes support case-insensitive text filters; category, class type and education level accept up to 100 comma-separated positive IDs. All filters combine before stable database pagination.
-    REST, GraphQL and MCP accept name, code, categoryIds, classTypeIds and educationLevelIds.
-    REST uses comma-separated IDs. GraphQL accepts lists and MCP accepts lists or comma-separated values.
-    Each singular ID narrows its plural selection, so a disjoint pair yields no matches.
-  acceptance:
-    given: Two courses have different categories and shared class type and education level.
-    when: The public Web table read service combines text and metadata filters and reads one result per page.
-    then:
-    - Both selected categories match as an OR within that field and intersect the other fields.
-    - Localized DTOs, stable page order, empty terminal pages and exact filtered totals are preserved.
-    - Untrusted text remains a bound SQL value.
+  rule: >-
+    Match course names and codes case-insensitively. REST, GraphQL and MCP accept name, code,
+    categoryIds, classTypeIds and educationLevelIds. Each metadata field accepts up to 100 positive
+    IDs. Use comma-separated IDs in REST, lists in GraphQL and either form in MCP. IDs within a
+    field match as alternatives, and a singular ID narrows its plural selection. Combine all fields
+    before stable database pagination, preserving the localized projection, exact totals and empty
+    terminal pages. Bind text filters as SQL values.
 - id: course.jwid-url-only
   category: presentation
-  rule: jwId is used only for URLs, APIs, MCP, and backend logic; it should not be directly displayed
-    in ordinary course UI.
-  acceptance:
-    given: An isolated course has an opaque upstream jwId distinct from its visible name and code.
-    when: A browser opens desktop and mobile course discovery and follows its detail link.
-    then:
-    - Links use the exact upstream jwId.
-    - Rendered list and detail text use course names and codes without displaying the opaque jwId.
+  rule: >-
+    Course discovery and detail show the course name and public code in desktop and mobile layouts.
+    Use the exact upstream jwId for links, API and MCP lookups and backend logic. Omit it from
+    ordinary course UI.
 - id: course.education-level-display-casing
   category: presentation
-  rule: English education-level filter labels preserve source acronyms and readable localized casing;
-    non-English labels are not case-transformed.
-  acceptance:
-    given: Localized course education-level metadata contains lowercase English labels, mixed-case and uppercase acronyms, and Chinese source names.
-    when: The production course filter view-model constructs the labels and values used by the filter controls.
-    then:
-    - English prose receives a readable initial capital without lowercasing PhD, MBA or MSc.
-    - Acronyms inside a longer label retain their source case.
-    - Chinese labels remain unchanged and each option retains the exact education-level identifier.
+  rule: >-
+    Capitalize the initial letter of English prose in education-level labels. Preserve acronym
+    casing, including PhD, MBA and MSc inside longer labels. Keep non-English labels and option
+    identifiers unchanged.
 - id: course.public-list-cache
   category: consistency
-  rule: Public course list REST output depends on URL locale/filter/pagination values, not Cookie or Accept-Language.
-    Omitted locale uses zh-cn and locale=en-us selects English.
+  rule: >-
+    URL locale, filters and page determine the public REST representation and its cache policy for
+    anonymous and signed-in callers. Omission selects zh-cn and locale=en-us selects English. Cookie
+    and Accept-Language cannot change the representation. Supported filters and pages return the
+    matching records and exact totals.
   rationale: Revision-scoped caches may share these viewer-independent reads across transports. Cache
     topology is an architecture choice; revision freshness and locale separation remain required.
-  acceptance:
-    given: Two isolated course records have distinct Chinese and English names and supported filters.
-    when: Anonymous and signed-in HTTP callers vary URL locale, filters and pages while sending conflicting
-      Cookie and Accept-Language headers.
-    then:
-    - Omitted locale stays Chinese and explicit en-us selects English.
-    - Cookie and Accept-Language do not change the same URL response or its public cache policy.
-    - Different pages and supported filters return the correct isolated records and totals.
 - id: course.mobile-detail-hierarchy
   category: presentation
-  rule: At mobile widths, course detail shows the public course code and localized name prominently, with
-    a readable responsive title and directly reachable detail content.
-  acceptance:
-    given: An isolated course has a long localized name, a public course code and a related offering.
-    when: A browser opens Chinese and English detail at 320 and 390 pixel widths.
-    then:
-    - The course name is a readable wrapping heading and the monospace public code is visible in the initial viewport.
-    - The offering is reachable, displays its localized semester and Teacher, and links to the exact Section.
-    - The document has no horizontal overflow.
+  rule: >-
+    At 320 and 390 pixels in Chinese and English, show the localized name as a wrapping heading and
+    the monospace public code in the initial viewport. Make offering details directly reachable,
+    with localized semester and Teacher labels and a link to the exact Section. Avoid document
+    horizontal overflow.
 - id: course.detail-canonical-url
   category: behavior
-  rule: The course detail entry point is /catalog/courses/[jwId]. Each sidebar tab has its own child page. Legacy fragments resolve to the matching page.
-  acceptance:
-    given: An isolated course has a persisted upstream jwId.
-    when: A browser opens its entity URL with an extra query and hash.
-    then:
-    - The detail renders the course name.
-    - The canonical URL identifies the overview page and omits the query and legacy fragment.
+  rule: >-
+    Use /catalog/courses/[jwId] for the course overview and show the course name. Give each sidebar
+    tab its own child page and resolve legacy fragments to the matching page. The overview canonical
+    URL omits query and fragment.
 - id: course.bounded-detail-history
   category: consistency
-  rule: Web course history exposes all Section offerings, including retired offerings, through stable
-    20-row batches and a canonical URL for the sections page. Web appends batches on scroll without page controls or shown-of-total summaries; direct sectionsPage URLs and reloads remain supported.
+  rule: >-
+    Show all Section offerings, including retired offerings, in stable 20-row batches. Append each
+    batch once on scroll, preserving the rows already visible and the sections page canonical URL.
+    Omit page controls and range summaries. Support direct sectionsPage URLs and reloads on desktop
+    and mobile. Later pages are no-store. Only the sections tab sends offering rows in HTML or
+    navigation data. Other tabs reuse the first public core without serializing its history.
   surfaces:
   - web
-  acceptance:
-    given: A course has 23 offerings with equal non-unique sort values and the last three are retired.
-    when: A visitor scrolls from 20 to 23 offerings, then opens and reloads page 2 on desktop and mobile.
-    then:
-    - All 23 offerings are reachable without duplicates.
-    - All 23 offerings remain visible after loading, no range summary is rendered, and the sections page canonical URL is preserved.
-    - The page-2 reload is no-store and retains the retired offerings.
-    - Only the sections tab sends offering rows in Web HTML or navigation data. Other tabs reuse the first public core without serializing its history.
 - id: course.chronological-history
   category: consistency
+  rule: >-
+    Show newest semesters first even when upstream semester IDs have a different order. Anonymous
+    desktop and mobile history reads leave the offerings unchanged.
   expectation:
     kind: ordered_page
     operation: historical_offerings
@@ -108,64 +82,40 @@ requirements:
     tie_breakers: [semester, section]
   surfaces:
   - web
-  acceptance:
-    given: A course has offerings in 2009, 2006 and 2005 autumn whose upstream semester IDs
-      are respectively 47, 48 and 31.
-    when: Anonymous visitors read the existing history on desktop and mobile.
-    then:
-    - The visible section destinations appear in 2009, 2006 and 2005 order.
-    - Reading the history leaves the arranged offerings unchanged.
 - id: course.history-page-validation
   category: validation
   requirement_refs: [course.history-page-default]
-  rule: Reject leading zeros, signs, fractions, exponents, whitespace and unsafe offsets before catalog reads.
-  acceptance:
-    given: A course detail request explicitly supplies an invalid sectionsPage, including exponent notation
-      or a page above the safe offset bound.
-    when: The page loader validates the query parameter.
-    then:
-    - The request fails with 400 before any course, teacher or viewer lookup.
+  rule: >-
+    Reject leading zeros, signs, fractions, exponents, whitespace and unsafe offsets in sectionsPage
+    with 400 before reading courses, teachers or viewer state.
   surfaces:
   - web
 - id: course.public-detail-fields
   category: privacy
-  rule: Nested teacher references expose only public identity and localized names; never contact or private
-    source columns.
-  acceptance:
-    given: A course offering references a Teacher whose row contains contact and source-private sentinels.
-    when: The restricted-role public course detail reader serializes its nested teachers.
-    then:
-    - The reference retains public identity and localized name.
-    - Contact, age, postcode, QQ and WeChat are excluded from the payload.
+  rule: >-
+    Public course detail includes only public identity and localized names in nested Teacher
+    references. Exclude contact fields and private source fields, including age, postcode, QQ and
+    WeChat.
 - id: course.public-detail-cache
   category: consistency
-  rule: Public course detail reads never mix different entity IDs, locales, include shapes or imported
-    revisions. A missing entity is re-evaluated after an import.
+  rule: >-
+    Keep entity IDs, locales, include shapes and import revisions separate. A cached representation
+    stays stable until the new generation is published or its own freshness deadline passes.
+    Post-import invalidation refreshes API and page data and makes newly imported identities
+    readable.
   rationale: A shared runtime cache is an implementation option; this requirement constrains observable
     identity, shape and freshness.
-  acceptance:
-    given: Two persisted course records are read under multiple locales and API/page shapes with real
-      runtime caches.
-    when: The importer commits updated source data, adds an identity previously missing, and publishes
-      a new KV cache generation through the post-import invalidation endpoint.
-    then:
-    - Entity identities, languages and requested shapes never mix in cached responses.
-    - Before the cache generation advances, the already cached immutable representation stays stable.
-    - The published cache generation refreshes API and page data and makes the previously missing identity
-      readable.
 - id: course.history-cache-page-isolation
   category: consistency
-  rule: Course history page-core cache entries distinguish pages and retain the complete historical relation
-    count, including retired offerings.
-  acceptance:
-    given: A course has 23 historical Section offerings, including retired offerings.
-    when: The first and second history pages are loaded, followed by another first-page read.
-    then:
-    - The page-core cache keeps the pages separate.
-    - The second query skips 20 and takes 20, with no retired filter.
-    - The full relation count is 23 and ordering ends in unique jwId.
+  rule: >-
+    Key course history cores by page. Each query applies a 20-row limit with a page-specific offset
+    and ordering ending in unique jwId. Include retired offerings in the rows and the complete
+    relation count.
 - id: course.history-page-default
   category: validation
+  rule: >-
+    Pass a supplied valid page unchanged to the reader. Compute a safe row offset even at the
+    maximum page.
   expectation:
     kind: input_constraints
     surface: web
@@ -173,48 +123,30 @@ requirements:
     inputs:
       sectionsPage: {type: integer, format: positive_decimal, minimum: 1, maximum: 450359962737050, default: 1}
     invalid_status: 400
-  acceptance:
-    given: History page input is omitted or is a supported positive decimal integer.
-    when: The real detail loader parses the history page.
-    then:
-    - Omitted input selects page one; supplied valid values reach the page reader unchanged.
-    - The maximum accepted page produces a safe row offset.
 - id: course.section-entry-consistency
   category: consistency
   applies_to:
   - course-detail
   surfaces:
   - web
-  rule: A Section linked by Course.id through Section.courseId and by Teacher.id through its teaching
-    relationship has the same public destination /catalog/sections/[Section.jwId] in both entity detail
-    tables. Anonymous navigation through either table preserves the arranged Course, Teacher, Section,
-    Semester and Campus rows, Section.teachers relation and SectionTeacher rows.
-  acceptance:
-    given: One isolated Course, Teacher and Section share a semester and campus, with the Teacher assigned
-      to that Section and no User, Session, UserSectionSubscription or AuditLog rows.
-    when: A desktop browser reads the course offering table, follows its Section link, then reads the
-      assigned teacher's offering table and follows that Section link in the same session and locale.
-    then:
-    - The course table displays the localized semester, section code, teacher, campus and enrolled/capacity counts.
-    - The teacher table displays the localized semester, course name, section code and credits.
-    - Both links reach /catalog/sections/[Section.jwId] using the independently arranged Section identity.
-    - Completed reads leave the arranged Course, Teacher, Section, Semester and Campus rows, Section.teachers
-      relation and SectionTeacher rows unchanged.
-    - User, Session, UserSectionSubscription and AuditLog remain empty after the reads complete.
+  rule: >-
+    A Section linked by Course.id through Section.courseId and by Teacher.id through its teaching
+    relationship links to /catalog/sections/[Section.jwId] in both detail tables. The course table
+    shows localized semester, section code, teacher, campus and enrollment/capacity counts. The
+    teacher table shows localized semester, course name, section code and credits. Anonymous reads
+    and navigation leave Course, Teacher, Section, Semester, Campus and SectionTeacher rows and the
+    Section.teachers relation unchanged. They create no User, Session, UserSectionSubscription or
+    AuditLog rows.
 - id: course.section-history-pagination
   category: consistency
-  rule: The course-scoped Section history in REST, GraphQL and MCP returns every active and retired offering
-    through bounded pages, with the existing localized public Section identity and retiredAt state.
-    Global Section discovery continues to exclude retired offerings.
-  acceptance:
-    given: A course has more than 20 offerings including a retired record, with unrelated catalog data.
-    when: Anonymous callers read every history page and vary locale, invalid pagination and parent ID.
-    then:
-    - Every related offering appears exactly once with stable newest-semester order and exact totals.
-    - Retired state is explicit; unrelated offerings and private Teacher contacts are absent.
-    - REST respects URL locale, returns 400 for bad pagination and 404 for a missing course.
-    - GraphQL returns null for an unknown course and rejects invalid IDs or pages with BAD_USER_INPUT.
-    - MCP reports not_found for an unknown course. Both modes preserve retiredAtMs and full mode includes retiredAt.
+  rule: >-
+    REST, GraphQL and MCP course history pages return each related active or retired offering once
+    in stable newest-semester order with exact totals, localized public identity and explicit
+    retirement state. Exclude unrelated offerings and private Teacher contacts. Global Section
+    discovery still excludes retired offerings. REST uses URL locale, returns 400 for invalid
+    pagination and 404 for an unknown course. GraphQL returns null for an unknown course and
+    BAD_USER_INPUT for invalid IDs or pages. MCP returns not_found for an unknown course. Both MCP
+    modes include retiredAtMs and full mode adds retiredAt.
 capabilities:
   course-list:
     title: Course List & Filter

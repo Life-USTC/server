@@ -129,8 +129,8 @@ const selectedTrip = $derived(idParam(params.get("trip")));
 const data = $derived(schedule ?? initialSchedule);
 function knownJourney(from?: number | null, to?: number | null) {
   return (
-    (data && busJourney(data, from, to, "release")) ||
-    (initialSchedule && busJourney(initialSchedule, from, to, "release"))
+    (data && busJourney(data, from, to)) ||
+    (initialSchedule && busJourney(initialSchedule, from, to))
   );
 }
 

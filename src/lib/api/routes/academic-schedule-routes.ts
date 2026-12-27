@@ -8,12 +8,9 @@ import { paginatedScheduleResponseSchema } from "@/lib/api/schemas/schedule-resp
 
 export async function getSchedulesRoute(request: Request) {
   try {
-    const localeResolution = resolvePublicCatalogLocale(request);
-    if (localeResolution instanceof Response) {
-      return localeResolution;
-    }
-
-    const searchParams = new URL(request.url).searchParams;
+    const { searchParams } = new URL(request.url);
+    const localeResolution = resolvePublicCatalogLocale(searchParams);
+    if (localeResolution instanceof Response) return localeResolution;
     const parsed = parseRouteQuery(
       searchParams,
       schedulesQuerySchema,

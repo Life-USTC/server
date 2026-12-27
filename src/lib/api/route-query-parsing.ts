@@ -10,12 +10,11 @@ export type ParseRouteQueryOptions = ParseRouteOptions & {
 };
 
 function searchParamsInput(searchParams: URLSearchParams) {
-  return Object.fromEntries(
-    [...new Set(searchParams.keys())].map((key) => [
-      key,
-      searchParams.get(key),
-    ]),
-  );
+  const input: Record<string, string | undefined> = Object.create(null);
+  for (const [key, value] of searchParams) {
+    if (!Object.hasOwn(input, key)) input[key] = value;
+  }
+  return input;
 }
 
 export function parseRouteSearchParams<TSchema extends z.ZodObject>(
@@ -43,21 +42,20 @@ export function parseRouteQuery<TSchema extends z.ZodObject>(
       pagination: ReturnType<typeof normalizePagination>;
     }
   | Response {
-  const query = parseRouteSearchParams(searchParams, schema, message, options);
+  const input = searchParamsInput(searchParams);
+  const query = parseRouteInput(input, schema, message, options);
   if (query instanceof Response) {
     return query;
   }
 
-  const pageSizeParam = options?.pagination?.pageSizeParam ?? "pageSize";
+  const pagination = options?.pagination;
 
   return {
     query,
     pagination: normalizePagination({
-      page: searchParams.get(options?.pagination?.pageParam ?? "page"),
-      pageSize: searchParams.get(pageSizeParam),
-      defaultPage: options?.pagination?.defaultPage,
-      defaultPageSize: options?.pagination?.defaultPageSize,
-      maxPageSize: options?.pagination?.maxPageSize,
+      ...pagination,
+      page: input[pagination?.pageParam ?? "page"],
+      pageSize: input[pagination?.pageSizeParam ?? "pageSize"],
     }),
   };
 }

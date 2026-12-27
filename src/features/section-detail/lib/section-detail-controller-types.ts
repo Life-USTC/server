@@ -183,4 +183,3 @@ export type SectionHomework = {
   title: string;
   [key: string]: unknown;
 };
-export type ExamItem = SectionDetailPageData["section"]["exams"][number];

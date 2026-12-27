@@ -27,7 +27,8 @@ const today = $derived(data.overview?.calendar?.todayDate);
 const calendar = personalCalendar(() =>
   today
     ? {
-        ownerId: data.navStats.user.id,
+        ownerId: owner,
+        activitiesOnly: true,
         locale: data.locale,
         from: today,
         to: addCampusDays(today, 6),

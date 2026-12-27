@@ -37,14 +37,7 @@ const SERVER_INSTRUCTIONS = [
 ].join(" ");
 
 export function createMcpServer() {
-  const server = createMcpServerInstance();
-  registerMcpServerCapabilities(server);
-  return server;
-}
-
-/** Construct the protocol instance before attaching application capabilities. */
-export function createMcpServerInstance() {
-  return new McpServer(
+  const server = new McpServer(
     {
       name: "life-ustc-mcp",
       version: "1.0.0",
@@ -53,9 +46,7 @@ export function createMcpServerInstance() {
       instructions: SERVER_INSTRUCTIONS,
     },
   );
-}
 
-export function registerMcpServerCapabilities(server: McpServer) {
   installMcpToolDescriptorDefaults(server);
 
   registerBusTools(server);
@@ -76,4 +67,5 @@ export function registerMcpServerCapabilities(server: McpServer) {
   registerGraphqlResources(server);
   registerGraphqlPrompts(server);
   assertRegisteredMcpToolMetadata(server);
+  return server;
 }
