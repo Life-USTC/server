@@ -11,53 +11,40 @@ policy_refs:
 - cases.mcp-assistant-workflows
 requirements:
 - id: todo.source-drafts
-  category: behavior
   rule: Only an explicit submission creates a personal todo from a publication or activity. Preserve the source link in an editable draft and warn on a matching saved source.
   acceptance:
-    given: The reader opens an activity with separate signup and event times or an article with incomplete or multiple dates.
-    when: The reader chooses a reminder and inspects the draft.
-    then:
-    - Keep the two activity intentions separate. Never invent a time from a partial date or silently choose between multiple candidates. Cancelling writes nothing and no action registers the reader.
+  - Keep signup and event reminders separate. A partial date leaves the time unknown and multiple
+    dates require a choice. Cancelling writes nothing. Reminder actions never register the reader.
 - id: todo.date-time-input
-  category: behavior
   rule: Todo deadline controls accept a calendar date and visible hour/minute input without requiring ISO text editing. Changing the date preserves the selected time. The calendar and auxiliary controls follow the application locale, while submitted values retain Shanghai civil date/time semantics.
   acceptance:
-    given: The new Todo dialog opens in Chinese or English with a selected deadline.
-    when: The user changes its time to 14:30, selects another calendar day, then clears and cancels the form.
-    then:
-    - The deadline field preserves 14:30 across date selection and clears completely.
-    - Calendar dates and controls use the selected locale; cancelling creates no Todo.
+  - In either locale, change the selected time to 14:30, change the date, then clear and cancel.
+  - The deadline field preserves 14:30 across date selection and clears completely.
+  - Calendar dates and controls use the selected locale; cancelling creates no Todo.
 - id: todo.web-editor-recovery
-  category: consistency
   rule: Keep the personal draft open until the matching save is confirmed. Rejected edits and uncertain outcomes need different recovery guidance.
   acceptance:
-    given: A signed-in owner creates or edits a todo, including on a phone in landscape.
-    when: Validation fails, the request is rejected or its response is lost or delayed beyond 15 seconds.
-    then:
-    - Keep the title, description, priority and date editable. Show the error beside the actions while the fields scroll.
-    - A create or edit form must identify the account that opened it exactly once. If the session ends or
-      the account changes in another tab, keep the draft, explain how to restore the account and leave both
-      accounts unchanged. Save only on a new submission from the original account.
-    - Keep the close control, title, error and actions legible at 200% text size on a phone.
-    - Display the rejection reason or advise checking the list before retrying an unconfirmed save.
-    - Prevent repeated submission and dismissal while saving. A late response cannot dismiss a later draft.
-    - Only the expected save redirect confirms success. When the subsequent refresh fails, explain that the change is saved and suggest reloading.
-    - Restore keyboard focus to the renamed task or the search field if the filter hides it. Cancel remains available after failure.
+  - On create and edit, including landscape mobile, cover validation failure, rejected or lost responses
+    and saves exceeding 15 seconds.
+  - Keep the title, description, priority and date editable. Show the error beside the actions while the fields scroll.
+  - A create or edit form must identify the account that opened it exactly once. If the session ends or
+    the account changes in another tab, keep the draft, explain how to restore the account and leave both
+    accounts unchanged. Save only on a new submission from the original account.
+  - Keep the close control, title, error and actions legible at 200% text size on a phone.
+  - Display the rejection reason or advise checking the list before retrying an unconfirmed save.
+  - Prevent repeated submission and dismissal while saving. A late response cannot dismiss a later draft.
+  - Only the expected save redirect confirms success. When the subsequent refresh fails, explain that the change is saved and suggest reloading.
+  - Restore keyboard focus to the renamed task or the search field if the filter hides it. Cancel remains available after failure.
 - id: todo.web-table-filters
-  category: presentation
   rule: Todo filters apply to the full owner list. Title, priority, deadline, completion and content
     must match together. Multiple priority or completion choices match any of the selected values.
     Compare dates in Shanghai time. Apply commits the entire draft, including the search field.
   acceptance:
-    given: Completed and incomplete todos have different priorities and dated or unknown deadlines.
-    when: Filters combine title, priority alternatives, completion and date comparisons.
-    then:
-    - Matching uses the complete list and preserves deadline ordering.
-    - An empty selection allows all records. Unknown dates match only unrestricted date filters.
-    - A missing or reversed range bound keeps the previous results, explains the error and focuses the field to correct.
-    - Both endpoints are inclusive. Removing a deadline also clears its operator and upper bound, preserving unrelated edits.
+  - Matching uses the complete list and preserves deadline ordering.
+  - An empty selection allows all records. Unknown dates match only unrestricted date filters.
+  - A missing or reversed range bound keeps the previous results, explains the error and focuses the field to correct.
+  - Both endpoints are inclusive. Removing a deadline also clears its operator and upper bound, preserving unrelated edits.
 - id: todo.single-delete-replay
-  category: consistency
   applies_to:
   - todo-edit
   expectation:
@@ -78,13 +65,9 @@ requirements:
       graphql_status: 404
       graphql_code: NOT_FOUND
   acceptance:
-    given: An isolated unsuspended owner has a fresh todo for each transport and valid resource-bound OAuth write credentials; the rate-limit boundary admits requests.
-    when: Actual REST, GraphQL and MCP requests delete the owned record without a confirmation flag and then repeat the deletion.
-    then:
-    - The first request succeeds and the stored todo is absent before the response is accepted.
-    - Retries return 404/NOT_FOUND/not_found and never recreate the row.
+  - The first request succeeds and the stored todo is absent before the response is accepted.
+  - Retries return 404/NOT_FOUND/not_found and never recreate the row.
 - id: todo.personal-ownership
-  category: authorization
   surfaces:
   - web
   - rest
@@ -98,114 +81,83 @@ requirements:
     never grants ordinary access to another user's todos. An active suspension does not prevent private
     todo reads or writes.
   acceptance:
-    given: An isolated regular user and actively suspended administrator each own one private todo, and
-      independent OAuth clients receive todo read/write grants.
-    when: Independently prepared anonymous, Web, cookie and OAuth cases exercise list consumers,
-      owned mutations, foreign write rejection and mixed-owner batches through REST, GraphQL and
-      real HTTP MCP. OAuth cases use client registration, browser consent and PKCE code exchange.
-      Every surface has separate create, update and delete cases; updates and deletions start from
-      directly prepared owned records while independent list consumers read their own fixtures.
-    then:
-    - Anonymous reads and writes never reveal or modify private todos.
-    - Each owner, including the suspended administrator and OAuth clients, sees only their own list and
-      can manage their own records.
-    - Foreign IDs and caller-supplied user IDs cannot redirect ownership; mixed-owner batches mutate only
-      the owned item.
-    - Each successful mutation verifies its complete persisted result or absence, preserves both owners'
-      unrelated records, and emits only the acting owner's calendar rebuild.
-    - The other owner’s complete stored record remains unchanged after every transport.
-    - An edit overtaken by a committed deletion has the same not-found result as a later retry.
-      Neither request recreates the task or schedules another calendar rebuild.
+  - Check anonymous users, ordinary owners and suspended administrators through Web, sessions and resource-bound
+    delegated clients. Independently verify each owned write and mixed-owner batch.
+  - Anonymous reads and writes never reveal or modify private todos.
+  - Each owner, including the suspended administrator and OAuth clients, sees only their own list and
+    can manage their own records.
+  - Foreign IDs and caller-supplied user IDs cannot redirect ownership; mixed-owner batches mutate only
+    the owned item.
+  - Each successful mutation verifies its complete persisted result or absence, preserves both owners'
+    unrelated records, and emits only the acting owner's calendar rebuild.
+  - The other owner’s complete stored record remains unchanged after every transport.
+  - An edit overtaken by a committed deletion has the same not-found result as a later retry.
+    Neither request recreates the task or schedules another calendar rebuild.
 - id: todo.web-list-state
-  category: presentation
   rule: Title search and the conditions panel edit one draft shared by the table and cards.
     The panel opens with completion, followed by priority, deadline and content. Closing the panel keeps
     the draft. Apply updates the results, and Reset next to Apply in the panel clears all edits and
     applied conditions. Conditions stay removable from an empty result. An owner without any todos
     sees a distinct empty state.
   acceptance:
-    given: An isolated temporary owner and signed session have one incomplete todo and no completed rows.
-    when: Desktop and mobile views repeatedly select the empty completed filter, switch to populated filters
-      and explicitly clear the filter.
-    then:
-    - The selected completed filter remains checked while the actual empty state is rendered and no task
-      actions exist.
-    - Repeated selection does not fall back to another filter.
-    - Explicitly clearing the filter removes the restriction and restores the populated list.
+  - With incomplete tasks and no completed tasks, select the empty completed filter, switch to populated
+    filters, then clear.
+  - The selected completed filter remains checked while the actual empty state is rendered and no task
+    actions exist.
+  - Repeated selection does not fall back to another filter.
+  - Explicitly clearing the filter removes the restriction and restores the populated list.
 - id: todo.web-due-order
-  category: presentation
   rule: The Web todo list orders dated tasks by deadline ascending, followed by undated tasks. This order applies to every completion filter and updates after edits; equal deadlines preserve the existing list order.
   rationale: Earliest deadlines keep overdue work ahead of future work. Undated tasks remain visible after dated tasks. Sorting does not depend on a moving page-reference time and agrees with the server's deadline ordering.
   acceptance:
-    given: Independent desktop and mobile cases prepare incomplete and completed todos with undated,
-      long-overdue, near-past, near-future, next-day and equal deadlines; creation timestamps specify each tie's initial order.
-    when: Read-only consumers select every completion filter, and separate mutation cases edit a prepared completed todo's deadline through the actual form.
-    then:
-    - Earlier deadlines appear first and undated tasks appear last.
-    - Incomplete, completed and All filters preserve deadline order.
-    - Equal deadlines retain their specified initial order across filter changes.
-    - Independently editing the oldest deadline moves the task to its new chronological position without
-      a page reload while retaining completion state and all unrelated records.
+  - Across desktop and mobile, filter complete and incomplete tasks with undated, overdue, near-past,
+    near-future, next-day and tied deadlines. Edit a completed deadline.
+  - Earlier deadlines appear first and undated tasks appear last.
+  - Incomplete, completed and All filters preserve deadline order.
+  - Equal deadlines retain their specified initial order across filter changes.
+  - Independently editing the oldest deadline moves the task to its new chronological position without
+    a page reload while retaining completion state and all unrelated records.
 - id: todo.description-preview
-  category: behavior
   rule: On the Web, task lists and plain editing are usable before the Markdown formatter loads. Formatted
     previews and saved descriptions support Markdown and math. A failed formatter request leaves the source
     readable as plain text and offers a retry without losing the current draft.
   acceptance:
-    given: An owner writes a task description with emphasis, code and a price, then adds formulas.
-    when: The first formatter or math request fails and the owner retries after reconnecting.
-    then:
-    - Previewing prose, prices and code needs no math renderer.
-    - The draft stays readable and embedded HTML cannot execute.
-    - Inline, display and fenced math render after retry. The saved task retains the original text.
+  - Retry a failed formatting or math read for a description with emphasis, code, a price and formulas.
+  - Previewing prose, prices and code needs no math renderer.
+  - The draft stays readable and embedded HTML cannot execute.
+  - Inline, display and fenced math render after retry. The saved task retains the original text.
 - id: todo.web-detail
-  category: presentation
   rule: The web detail dialog resolves the task by ID from the current owner's list. The list and
     detail use the same localized priority badge. The URL fragment selects a task independently of filters.
   acceptance:
-    given: An owner has tasks at every priority, including completed and incomplete tasks with the same title.
-    when: The owner follows a task link, reloads, goes Back or Forward, or closes a dialog on desktop or mobile in either language.
-    then:
-    - List/card and detail display the same localized priority label.
-    - Priority badge foreground, background and border colors match between the list/card and detail.
-    - Raw priority enum values are not displayed in detail.
-    - /workspace/todos#todo=<id> opens only the matching task. A completed task keeps its due date without a countdown or overdue warning.
-    - Missing, removed, ambiguous or other-owner selections offer a localized return to the list without showing the identifier or private content.
-    - Closing the dialog preserves the list filters and returns focus to the visible task or the search field. Editing and confirmed deletion clear the selection.
-    - Long titles wrap. The content scrolls between the title and the actions, including on a phone in landscape.
+  - In either locale and viewport, navigate to and from deep links for tasks of every priority, including
+    same-title tasks with different completion states.
+  - List/card and detail display the same localized priority label.
+  - Priority badge foreground, background and border colors match between the list/card and detail.
+  - Raw priority enum values are not displayed in detail.
+  - /workspace/todos#todo=<id> opens only the matching task. A completed task keeps its due date without a countdown or overdue warning.
+  - Missing, removed, ambiguous or other-owner selections offer a localized return to the list without showing the identifier or private content.
+  - Closing the dialog preserves the list filters and returns focus to the visible task or the search field. Editing and confirmed deletion clear the selection.
+  - Long titles wrap. The content scrolls between the title and the actions, including on a phone in landscape.
 - id: todo.purely-personal
-  category: authorization
   rule: A todo can be created and managed without a section or section subscription and never appears
     as shared section homework.
   acceptance:
-    given: A new owner has no section subscriptions.
-    when: Real owner-scoped services create, list, edit and delete a dated todo.
-    then:
-    - All operations succeed without adding a section subscription.
-    - The updated todo appears in the owner calendar and no matching shared homework exists.
-    - Deletion removes the personal task.
+  - All operations succeed without adding a section subscription.
+  - The updated todo appears in the owner calendar and no matching shared homework exists.
+  - Deletion removes the personal task.
 - id: todo.due-date-calendar
-  category: behavior
   rule: Only incomplete todos with a due date appear in the calendar.
   acceptance:
-    given: The owner has all four combinations of dated/undated and completed/incomplete todos.
-    when: The real unified calendar reads those rows, then the dated incomplete todo is completed, reopened
-      and made undated.
-    then:
-    - Only the dated incomplete todo appears initially.
-    - Completion removes it, reopening restores it, and clearing the due date removes it again.
+  - Only the dated incomplete todo appears initially.
+  - Completion removes it, reopening restores it, and clearing the due date removes it again.
 - id: todo.completed-retained
-  category: presentation
   rule: Completing a todo preserves it in personal task history.
   acceptance:
-    given: The owner has a dated high-priority todo with content.
-    when: Real services complete it, read completion-filtered history and reopen it.
-    then:
-    - The completed history retains the same identity, title, content, priority, due date and creation
-      time.
-    - Completion removes it from incomplete reads without deleting it; reopening moves the same row back.
+  - The completed history retains the same identity, title, content, priority, due date and creation
+    time.
+  - Completion removes it from incomplete reads without deleting it; reopening moves the same row back.
 - id: todo.bounded-summary-read
-  category: consistency
   rule: Incomplete, completed and overdue summary counts cover all of the authenticated owner's todos
     regardless of list filters. The returned list remains bounded by its requested limit.
   acceptance:
@@ -220,7 +172,6 @@ requirements:
     - The overview includes both ends of its due window. Its two samples and counts use the same
       instant and snapshot. A counts-only request skips the samples.
 - id: todo.mobile-toolbar-priority
-  category: presentation
   rule: Mobile shows cards and desktop shows a table. Search, the conditions trigger and Apply
     fit in a single row above removable conditions. Show the first matching record without scrolling
     past the controls. Display deadlines in the actual sort order and keep table headings as labels.
@@ -233,7 +184,6 @@ requirements:
     - Escape restores focus and keeps edits for the next opening. Removing a chip returns focus to search.
     - No view-mode menu or list/card selector is shown, and the page does not overflow horizontally.
 - id: todo.rest-detail
-  category: authorization
   applies_to:
   - todo-list
   rule: The Location returned on creation supports a direct owner read with the same session or workspace.todo:read
@@ -246,7 +196,6 @@ requirements:
     - A suspended owner retains private access. Anonymous requests return 401.
     - A foreign task, even for an administrator, returns the same 404 as a missing or deleted ID.
 - id: todo.rest-list-limit
-  category: validation
   applies_to:
   - todo-list
   expectation:
@@ -256,12 +205,8 @@ requirements:
     inputs:
       limit: {type: integer, minimum: 1, maximum: 200, default: 100}
   acceptance:
-    given: An authenticated caller lists personal todos.
-    when: The limit is omitted, on a boundary, fractional, or outside the interval.
-    then:
-    - The declared default reaches the read model and invalid limits are rejected before reading.
+  - The declared default reaches the read model and invalid limits are rejected before reading.
 - id: todo.rest-pagination-mode
-  category: behavior
   expectation:
     kind: pagination_mode
     surface: rest
@@ -282,26 +227,18 @@ requirements:
   requirement_refs:
   - todo.rest-list-limit
   acceptance:
-    given: An owner has 205 pending todos and completed history, and another owner has a private todo.
-    when: Session and scoped OAuth readers exhaust pages, request legacy limits and submit mixed or invalid inputs.
-    then:
-    - All owner rows are reachable once; global counts retain completed history and no other owner's todo appears.
-    - Legacy requests retain their shape and limits; ambiguous mode selection returns 400.
+  - Read 205 pending tasks plus completed history and a foreign task with cookie and OAuth credentials.
+    Exhaust pages, then submit legacy, mixed and invalid limits.
+  - All owner rows are reachable once; global counts retain completed history and no other owner's todo appears.
+  - Legacy requests retain their shape and limits; ambiguous mode selection returns 400.
 - id: todo.graphql-batch-input-bounds
-  category: validation
   expectation:
     kind: input_constraints
     surface: graphql
     inputs:
       items: {operation: todoCompletionsSet, type: array, min_items: 1, max_items: 100}
       ids: {operation: todosDelete, type: array, min_items: 1, max_items: 100}
-  acceptance:
-    given: A caller submits either GraphQL batch mutation.
-    when: The input contains 1, 100, zero, or more than 100 IDs.
-    then:
-    - Inputs from 1 through 100 are accepted; empty and oversized inputs are rejected.
 - id: todo.rest-page-size
-  category: validation
   applies_to:
   - todo-list
   expectation:
@@ -311,12 +248,8 @@ requirements:
     inputs:
       pageSize: {type: integer, minimum: 1, maximum: 100}
   acceptance:
-    given: A scoped owner requests paginated todos.
-    when: Page size is within or outside its bounds.
-    then:
-    - Valid sizes are echoed and invalid values return 400.
+  - Valid sizes are echoed and invalid values return 400.
 - id: todo.rest-page-number
-  category: validation
   applies_to:
   - todo-list
   expectation:
@@ -326,12 +259,8 @@ requirements:
     inputs:
       page: {type: integer, minimum: 1, maximum: 100000}
   acceptance:
-    given: A scoped owner requests paginated todos.
-    when: The page number is fractional or outside its bounds.
-    then:
-    - Invalid values return 400; exhausted valid pages return no items with the complete filtered total.
+  - Invalid values return 400; exhausted valid pages return no items with the complete filtered total.
 - id: todo.rest-complete-pagination
-  category: consistency
   applies_to:
   - todo-list
   expectation:
@@ -356,12 +285,9 @@ requirements:
     complete_total: true
     exhausted_items: 0
   acceptance:
-    given: More than 200 owned todos share a deadline and creation time, with completed history and a foreign row.
-    when: Real scoped HTTP reads exhaust the owner's filtered pages.
-    then:
-    - Every expected ID appears once in stable order, metadata reports the complete filtered total and the next page is empty.
+  - Exhaust scoped pages with over 200 tied owned tasks, completed history and a foreign task.
+  - Every expected ID appears once in stable order, metadata reports the complete filtered total and the next page is empty.
 - id: todo.mcp-list-limit
-  category: validation
   applies_to:
   - todo-list
   expectation:
@@ -371,14 +297,10 @@ requirements:
     inputs:
       limit: {type: integer, minimum: 1, maximum: 200, default: 50}
   acceptance:
-    given: An authenticated caller lists personal todos.
-    when: The limit is omitted, on a boundary, fractional, or outside the interval.
-    then:
-    - The declared default reaches the read model and invalid limits are rejected before reading.
+  - The declared default reaches the read model and invalid limits are rejected before reading.
   rationale: The smaller default bounds assistant context; REST permits a larger initial list for general
     HTTP clients. Both retain the same maximum.
 - id: todo.rest-batch-patch-bounds
-  category: validation
   applies_to:
   - todo-edit
   expectation:
@@ -388,13 +310,9 @@ requirements:
     inputs:
       items: {type: array, min_items: 1, max_items: 100, unique_items: true}
   acceptance:
-    given: An authenticated caller sends a batch.
-    when: The collection is empty, at each boundary, too large, or contains duplicate IDs.
-    then:
-    - Accepted requests reach the service for every item; invalid sizes or repeated normalized targets produce no service calls.
+  - Accepted requests reach the service for every item; invalid sizes or repeated normalized targets produce no service calls.
   rationale: Rejecting conflicting updates matches GraphQL batch behavior.
 - id: todo.rest-batch-delete-bounds
-  category: validation
   applies_to:
   - todo-edit
   expectation:
@@ -404,12 +322,8 @@ requirements:
     inputs:
       ids: {type: array, min_items: 1, max_items: 100, unique_items: true}
   acceptance:
-    given: An authenticated caller sends a batch.
-    when: The collection is empty, at each boundary, too large, or contains duplicate IDs.
-    then:
-    - Accepted requests reach the service for every item; invalid sizes or repeated normalized targets produce no service calls.
+  - Accepted requests reach the service for every item; invalid sizes or repeated normalized targets produce no service calls.
 - id: todo.rest-patch-ownership
-  category: authorization
   applies_to:
   - todo-edit
   expectation:
@@ -455,7 +369,6 @@ requirements:
     then:
     - Observed HTTP outcomes match each case and denied writes leave the database row unchanged.
 - id: todo.rest-delete-ownership
-  category: authorization
   applies_to:
   - todo-edit
   expectation:
@@ -467,7 +380,6 @@ requirements:
     - todo
   acceptance: *todo_owner_acceptance
 - id: todo.web-detail-actions
-  category: presentation
   applies_to:
   - todo-list
   expectation:
@@ -480,13 +392,7 @@ requirements:
     - delete
     - completion
     - edit
-  acceptance:
-    given: An incomplete todo detail dialog is open.
-    when: The footer actions are rendered.
-    then:
-    - The visible buttons occur in the specified order.
 - id: todo.web-create-target
-  category: presentation
   applies_to:
   - todo-list
   expectation:
@@ -500,13 +406,7 @@ requirements:
       height: 844
     min_width: 44
     min_height: 44
-  acceptance:
-    given: The todo workspace is rendered at the specified viewport.
-    when: The create button is measured.
-    then:
-    - Both CSS pixel dimensions meet the declared minimum.
 - id: todo.web-completed-title
-  category: presentation
   applies_to:
   - todo-list
   expectation:
@@ -518,13 +418,7 @@ requirements:
     state:
       completed: true
     text_decoration: line-through
-  acceptance:
-    given: A todo has the specified completed state.
-    when: Its detail dialog opens.
-    then:
-    - The rendered title has the declared computed text decoration.
 - id: todo.update-calendar-after-commit
-  category: consistency
   applies_to:
   - todo-edit
   expectation:
@@ -546,13 +440,9 @@ requirements:
       calls: 1
       recipient: owner
   acceptance:
-    given: A todo update has finished its transaction callback while commit is pending.
-    when: The commit succeeds.
-    then:
-    - No rebuild is queued before commit.
-    - Exactly one owner rebuild is queued after commit.
+  - No rebuild is queued before commit.
+  - Exactly one owner rebuild is queued after commit.
 - id: todo.update-calendar-rollback
-  category: consistency
   applies_to:
   - todo-edit
   expectation:
@@ -573,12 +463,8 @@ requirements:
         export: scheduleInvalidateUserCalendarExportCache
       calls: 0
   acceptance:
-    given: A todo update has finished its transaction callback while commit is pending.
-    when: The commit fails.
-    then:
-    - The update fails and no rebuild is queued.
+  - The update fails and no rebuild is queued.
 - id: todo.web-local-mutation-state
-  category: presentation
   rule: Successful local todo creates, edits, completion changes and deletes update the list without a
     reload; changing filters does not resurrect stale rows.
   acceptance:
@@ -592,20 +478,17 @@ requirements:
     - Each case observes its own persisted result and calendar rebuild; completion additionally checks the native
       calendar export excludes completed and undated tasks while retaining the other dated incomplete task.
 - id: todo.partial-edits
-  category: consistency
   applies_to:
   - todo-edit
   rule: A todo update changes only the supplied fields. The web editor compares the draft with the
     displayed values when it opened. Saving is disabled until a field changes.
   acceptance:
-    given: A user edits a personal todo with a deadline that includes seconds.
-    when: A second client edits its priority, description or deadline before the user saves a new title.
-    then:
-    - The new title and the other client's changes persist, including the exact deadline.
-    - Reverting a changed field removes it from the edit. Clearing a description or deadline is explicit.
-    - An empty update, invalid field or inaccessible record leaves the saved todo untouched.
+  - After a deadline with seconds is displayed, let another client change priority, description or deadline
+    before saving a new title.
+  - The new title and the other client's changes persist, including the exact deadline.
+  - Reverting a changed field removes it from the edit. Clearing a description or deadline is explicit.
+  - An empty update, invalid field or inaccessible record leaves the saved todo untouched.
 - id: todo.web-confirmed-writes
-  category: presentation
   applies_to:
   - todo-list
   - todo-edit
@@ -623,7 +506,6 @@ requirements:
     - Only a confirmed deletion removes the selected item. The next visible task, the previous one,
       or the search field receives focus. A fresh read omits the removed item.
 - id: todo.completed-not-urgent
-  category: presentation
   rule: Completed todos do not appear in urgent overview or calendar information.
   acceptance:
     given: The owner has overdue and upcoming completed tasks plus one upcoming incomplete task.
@@ -634,7 +516,6 @@ requirements:
     - Completing it leaves no urgent items or calendar events and retains all three completed history
       rows.
 - id: todo.delete-calendar-after-commit
-  category: consistency
   expectation:
     kind: transaction_effects
     operation: delete_owned_todo
@@ -646,36 +527,26 @@ requirements:
       suppress:
       - request_owner_calendar_rebuild
   acceptance:
-    given: Independent cases each own a database and todo; a request-local rebuild queue observer reads
-      that row through a separate database connection.
-    when: The delete service succeeds in one case and is rejected at commit by a deferred constraint
-      trigger in the other.
-    then:
-    - The successful rebuild observes that deletion has committed.
-    - The failed deletion preserves the todo and emits no rebuild.
+  - Observe the row through a separate connection on success and on a commit failure from a deferred
+    constraint.
+  - The successful rebuild observes that deletion has committed.
+  - The failed deletion preserves the todo and emits no rebuild.
 - id: todo.batch-result-replay
-  category: consistency
   rule: REST and GraphQL todo completion and deletion batches return one ordered result per input target.
     Missing and foreign-owner targets fail as not_found without undoing successful owned targets. Repeating
     completion preserves the requested state. Repeating deletion preserves absence and reports
     not_found for the already deleted target. All eligible changes share a transaction.
   acceptance:
-    given: Each transport receives foreign, owned and nonexistent todo IDs in that order.
-    when: Clients retry completion and deletion, submit overlapping batches in opposite orders,
-      or encounter a failure at commit.
-    then:
-    - Both transports preserve input result order and commit eligible targets despite adjacent missing IDs.
-    - Completion replay retains completed state; deletion replay changes the owned target result to not_found.
-    - The foreign row remains exactly unchanged throughout every request.
-    - Overlapping writes finish in a consistent order. A failed commit rolls back every task and
-      reminder change in the batch.
+  - Submit foreign, owned and missing IDs in order. Retry completion and deletion, race opposite orders
+    or fail at commit.
+  - Both transports preserve input result order and commit eligible targets despite adjacent missing IDs.
+  - Completion replay retains completed state; deletion replay changes the owned target result to not_found.
+  - The foreign row remains exactly unchanged throughout every request.
+  - Overlapping writes finish in a consistent order. A failed commit rolls back every task and
+    reminder change in the batch.
 capabilities:
   todo-list:
-    title: Todo List & Filter
     auth: user
-    links:
-      models:
-      - Todo
     web:
       pages:
       - /workspace/todos
@@ -760,7 +631,6 @@ capabilities:
         requirement_refs:
         - todo.mcp-list-limit
     presentation:
-      kind: fields
       views:
         web-list:
           primary:
@@ -796,7 +666,6 @@ capabilities:
           - todos.id
           - todos.priority
           - todos.content
-          tertiary: []
       items:
       - detail popup stacks title, then due datetime, urgency for open tasks, a table of remaining facts (priority, completion),
         then content; completion/edit/delete stay in the footer
@@ -812,11 +681,7 @@ capabilities:
     - todo.web-create-target
     - todo.web-completed-title
   todo-edit:
-    title: Todo Create/Edit Form
     auth: user
-    links:
-      models:
-      - Todo
     web:
       pages:
       - /workspace/todos
@@ -860,7 +725,6 @@ capabilities:
       - name: workspace_todo_delete
         rest_equivalent: DELETE /api/workspace/todos/[id]
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -869,12 +733,9 @@ capabilities:
           - todo.content
           - todo.priority
           - todo.dueAt
-          tertiary: []
         mcp-workspace-todo-create:
           primary:
           - id
-          secondary: []
-          tertiary: []
         mcp-workspace-todo-update:
           primary:
           - todo.title
@@ -883,12 +744,9 @@ capabilities:
           secondary:
           - todo.id
           - todo.priority
-          tertiary: []
         mcp-workspace-todo-delete:
           primary:
           - success
-          secondary: []
-          tertiary: []
       items:
       - Save button (disabled while an existing todo has no changes)
       - Cancel button

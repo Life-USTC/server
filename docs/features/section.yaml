@@ -20,153 +20,99 @@ access:
     REST / MCP endpoints.
 requirements:
 - id: section.campus-journey
-  category: presentation
   rule: The overview keeps full exam facts and stable fragments in the exam schedule. Mixed timeline rows link back to that schedule without repeating mode and rooms. When the visible timeline contains only exams, its fragment leads to the exam schedule without a second heading or list.
 - id: section.web-module-recovery
-  category: presentation
-  rule: Schedule renders exams and classes together. The introduction, homework and discussion modules load independently. Each
-    pending module retains a clear heading and, when no server-rendered content exists, a bounded skeleton; a failed module offers a local retry
-    without blocking other modules, reloading the document or repeating a write. Existing server-rendered
-    introduction text remains readable while the interactive module loads or fails.
-  acceptance:
-    given: A public teaching section is opened while a module asset is delayed or unavailable.
-    when: The other detail modules finish and the visitor retries the failed module after recovery.
-    then:
-    - All sections retain headings, and unaffected modules remain usable.
-    - Only the failed module is retried, with no document navigation or uncaught exception.
+  rule: >-
+    Schedule renders exams and classes together. Introduction, homework and discussion load
+    independently and retain their headings. Keep existing introduction HTML readable and show a
+    bounded skeleton only when content is absent. A module failure leaves the rest usable. Retry
+    only that module without navigation, repeated writes or uncaught errors.
 - id: section.web-table-filters
-  category: behavior
-  rule: The Web Section table and REST, GraphQL and MCP searches filter course name and code, section code, teacher,
-    department, campus, semester and course classifications. A scalar ID narrows the matching plural selection. Metadata accepts multiple IDs; credits, enrolled count, capacity and teacher count support eq, ne, gt, gte, lt, lte and inclusive between before database pagination. Null numbers match no comparison, including ne. Structured controls override the equivalent advanced-search tag.
-  acceptance:
-    given: Active Sections have zero, fractional, populated and null numeric values, different teacher counts and a retired control row.
-    when: The public Web table service applies numeric comparisons, metadata and text filters with advanced search.
-    then:
-    - All seven operators return exact matching active records and totals; null values never match.
-    - Same-field metadata choices combine with OR and different fields combine with AND.
-    - Structured text and credit controls override matching search tags; other tags and stable sorting remain effective.
-    - Zero teacher counts and filtered page totals remain correct.
-    - In Web links, multiple teacherId, courseJwId or semesterJwId values select any matching ID within
-      each field. Direct, grouped and related directory reads intersect fields on the same section.
-      Each preview shares a snapshot with its group count and exact total.
+  rule: >-
+    Public Section search filters course name/code, section code, Teacher, department, campus,
+    semester and course classifications. Same-field metadata IDs match as alternatives, including
+    multi-ID teacherId, courseJwId and semesterJwId Web links. Scalar IDs narrow matching plural
+    IDs. Intersect different fields on the same active section across direct, grouped and related
+    reads. Credits, enrollment, capacity and teacher count support eq, ne, gt, gte, lt, lte and
+    inclusive between. Null does not match any comparison. Structured text and credit controls
+    override their search tags, retaining unrelated tags and stable sort. Apply all filters before
+    exact pagination. Group previews, counts and totals share a snapshot.
 - id: section.gaoxin-campus-name
-  category: consistency
-  rule: Academic campus names use Gaoxin Campus in English for 高新区 when the registrar still supplies
-    the legacy English label. Campus searches recognize the displayed name and both original names.
-  acceptance:
-    given: A teaching section belongs to the 高新区 campus with JW ID 63 and the English name "high and new  campus".
-    when: A visitor browses academic records, filters by campus or searches with a campus tag in either locale.
-    then:
-    - English views show Gaoxin Campus. Chinese views keep 高新区 and use Gaoxin Campus as the secondary name where applicable.
-    - The Gaoxin tag, the quoted display name and the original names find the same section, subject to all other filters.
-    - Raw Chinese and English fields stay unchanged. Other campuses and later source translations retain their own labels.
+  rule: >-
+    Display Gaoxin Campus as the localized English name for 高新区 when the registrar supplies the
+    legacy translation. Keep the Chinese primary label and use Gaoxin Campus as secondary where
+    relevant. Tag, quoted display name and either source name match the same campus. Preserve raw
+    fields, other filters and newer source translations.
 - id: section.list-row-baselines
-  category: presentation
-  rule: Teaching-section list rows vertically align the linked course name with neighboring semester, teacher, credit, capacity and campus values.
+  rule: >-
+    Align the vertical centers of the linked course name and neighboring semester, Teacher, credit,
+    capacity and campus values within one pixel.
   surfaces:
   - web
-  acceptance:
-    given: A populated teaching-section list displays a linked course name alongside single-line text and numeric values.
-    when: A desktop browser measures the visible text in the first row at 1280 and 1440 pixels.
-    then:
-    - The course-name text and neighboring non-monospace values share a vertical center within one pixel.
 - id: section.retired-read-semantics
-  category: consistency
-  rule: Public Section list/search/code-match and calendar collection services exclude retired rows. Direct
-    Section detail and single-Section calendar reads remain available. Course/Teacher detail histories
-    and the owner's subscribed Sections list retain retired rows.
-  acceptance:
-    given: A real course and teacher have active and retired Sections, both subscribed by one owner.
-    when: Actual public discovery, code matching, detail, calendar and history read services query the
-      database.
-    then:
-    - Public discovery, search, matching and current calendar collections return only active Sections.
-    - Direct Section detail and single-Section calendar retain retired Sections.
-    - Course/Teacher history and the owner subscription list retain both records.
+  rule: >-
+    Public list, search, code matching and calendar collections exclude retired Sections. Direct
+    detail, single-Section calendar, course and Teacher histories and owned membership lists retain
+    them.
 - id: section.jwid-url-only
-  category: behavior
-  rule: Opaque Section jwId values remain routing/API identifiers and are not displayed as ordinary student-facing
-    section labels.
-  acceptance:
-    given: An isolated Section has an opaque upstream jwId distinct from its visible name and code.
-    when: A browser opens desktop and mobile Section discovery and follows its detail link.
-    then:
-    - Links use the exact upstream jwId.
-    - Rendered list and detail text use course identity and Section code without displaying the opaque
-      jwId.
+  rule: >-
+    Use the exact upstream jwId for URLs and APIs. List and detail display course identity and
+    Section code without exposing the opaque ID.
 - id: section.student-identity-teachers
-  category: presentation
-  rule: Student-facing section identity is the course display name plus teachers. Section code is secondary
-    (monospace in lists, search descriptions, and the Basic Info Card) and must not dominate search titles
-    or the detail hero.
-  acceptance:
-    given: Isolated Sections share a course; one has a teacher and the other has none.
-    when: A browser opens desktop and mobile lists, global search and the Section detail.
-    then:
-    - Course display names and available teachers identify the offering.
-    - Section codes use monospace in lists, search descriptions and Basic Info, stay out of search titles,
-      and remain smaller than the detail heading.
+  rule: >-
+    Course name and available teachers identify a Section. Keep the code in monospace as secondary
+    context in lists, search descriptions and Basic Info. Omit it from search titles and keep it
+    smaller than the detail heading.
 - id: section.public-list-cache
-  category: consistency
-  rule: Public section list REST output depends on URL locale/filter/pagination values, not Cookie or
-    Accept-Language. Omitted locale uses zh-cn and locale=en-us selects English.
+  rule: >-
+    Anonymous and signed-in REST reads use only the URL's locale, filters and pagination for public
+    results and cache policy. Default to zh-cn and select English with locale=en-us. Cookies and
+    Accept-Language do not affect the result. Each filtered page returns the matching records and
+    totals.
   rationale: Revision-scoped caches may share these viewer-independent reads across transports. Cache
     topology is an architecture choice; revision freshness and locale separation remain required.
-  acceptance:
-    given: Two isolated section records have distinct Chinese and English names and supported filters.
-    when: Anonymous and signed-in HTTP callers vary URL locale, filters and pages while sending conflicting
-      Cookie and Accept-Language headers.
-    then:
-    - Omitted locale stays Chinese and explicit en-us selects English.
-    - Cookie and Accept-Language do not change the same URL response or its public cache policy.
-    - Different pages and supported filters return the correct isolated records and totals.
 - id: section.mobile-detail-actions
-  category: presentation
-  rule: Mobile section detail places the view navigation below the identity and actions. The save action stays at the right of the header for guests and signed-in readers, wrapping below the title on the narrowest screens.
-  acceptance:
-    given: An isolated Section has a long localized course name, a Teacher and populated semester, credit, capacity and period metadata.
-    when: A browser opens Chinese and English detail at 320 and 390 pixel widths.
-    then:
-    - The course name remains a readable heading without horizontal overflow.
-    - The monospace Section code, localized semester and concise numeric metadata are directly reachable.
-    - The header shows at most two localized teacher names and a remaining count. The link opens the teacher roster in Section Information.
-    - The public section code below the title links to its course. The overview retains all four agenda headings. Section Information is available from its own tab and legacy anchors.
+  rule: >-
+    On mobile, place navigation below the localized identity and actions. Save stays right-aligned
+    for guests and signed-in readers, wrapping below the heading when needed at 320 and 390 pixels.
+    The code under the course name is monospace and links to the course. Keep semester and key
+    numbers reachable without overflow. Show at most two teachers with a remaining count and a link
+    to the complete Information roster. Keep all four agenda headings, the Information tab and
+    legacy anchors.
 - id: section.introduction-information-order
-  category: presentation
   requirement_refs: [ui.detail-two-column-stream-2]
   expectation:
     kind: ordered_items
     surface: web
     target: section_information_tab
     items: [teachers, introductions, section_facts]
-  acceptance:
-    given: A section has official materials, classes, future and elapsed deadlines, and different total and actual contact hours.
-    when: A visitor opens the introduction at desktop and mobile widths.
-    then:
-    - The subscription action aligns to the right.
-    - With exams, the Exams link immediately follows Overview and counts all scheduled exams, including undated exams. The exam schedule precedes the general timeline and uses the same dated timeline layout. Each exam retains its fragment, type, clock times, mode and locations. With no exams, the timeline comes first and the exam link has no badge. Following any of the four anchors leaves all four sections on the page.
-    - Each date heads its own group. The time precedes the marker and event title on both desktop and mobile. Undated items omit the empty time column. It shows the current Sunday through Saturday, unfinished exams and outstanding assignments. A completed assignment stays visible until its deadline. Archived semesters show all exams and assignments without past classes.
-    - The timeline shows assignment titles and status without a description preview. Activating the title opens the assignment. The full homework list retains its previews.
-    - Locations in the timeline, exam schedule and class schedule link to the same campus map where a destination is known. Unresolved locations retain their original labels.
-    - Exams use the same campus completion time as the workspace, including overnight, partially timed and undated exams. Classes keep their number from the full schedule.
-    - The agenda keeps its order when the main navigation expands or collapses. The discussion sidebar aligns with the top of the agenda when there is room for both. Equal official and section facts are displayed once, and total and actual hours remain distinguishable.
-    - At 320 pixels with 200% text, long sign-in and calendar labels wrap without widening the reading column. Homework navigation leaves its heading and actions below the topbar.
-    - The information tab begins with two columns of teachers. After four teachers the remainder expands in place. Introductions and official materials precede the facts. Lessons only show instructors who differ from the roster. Administrative classes appear under More section information. The two adjacent disclosures have no extra gap.
-    - Campus, credits, assessment, grading scheme and enrollment/capacity appear once, directly above More section information. The label and value columns align with the expanded rows. Available facts stay visible even when there are no additional details.
-    - More details and other sections start collapsed. Each opens independently, including before scripts load. Account data preserves the open disclosures, focus and reading position in both the page and the desktop detail pane. Later updates respect a reader who has scrolled away. Another section opens with its own details collapsed.
+  acceptance: >-
+    Right-align the subscription action. With exams, show Exams just after Overview, count all exams
+    including undated ones, and place the dated exam schedule before the main timeline. Retain exam
+    fragments, type, clocks, mode and locations. Otherwise show the timeline first and omit the exam
+    badge. Agenda anchors keep all four sections mounted. Group by Shanghai day with clocks before
+    markers and titles, and no blank clock column for undated events. Show the current
+    Sunday–Saturday, unfinished exams and outstanding assignments, retaining completed assignments
+    until due. Archived terms show all exams and assignments without past classes. Timeline
+    assignment titles open their task and show state without inline preview. Full homework list
+    keeps previews. Locations share campus destinations where known and keep original labels
+    otherwise. Use workspace exam completion times and full class schedule numbering. Agenda order
+    stays stable when the sidebar changes width. When both fit, discussion aligns with the agenda
+    top. Deduplicate official/section facts without conflating total and actual hours. Keep sign-in
+    and calendar actions contained at 320 pixels and 200% text, and homework heading and actions
+    below the topbar. Information shows two teacher columns, expanding after four. Official material
+    and introductions precede facts. List a lesson's instructors only when they differ from the
+    roster. Campus, credits, assessment, grading and enrollment/capacity show once above More
+    section information, with aligned fields and optional admin classes inside. Adjacent disclosures
+    have no extra gap and open independently before hydration. Preserve open state, focus and scroll
+    through account hydration and late updates. A different section starts collapsed.
 - id: section.detail-canonical-url
-  category: behavior
-  rule: The section detail entry point is /catalog/sections/[jwId]. The timeline, exams, homework and schedule retain their fragment identifiers for incoming links. Existing child URLs and legacy fragments continue to reach the corresponding content.
-  acceptance:
-    given: An isolated Section has a persisted upstream jwId.
-    when: A browser opens its entity URL with an extra query and hash.
-    then:
-    - The detail renders the course name.
-    - The canonical URL identifies the teaching section and omits the query and fragment.
-    - Direct links to individual exams, classes, teachers, additional facts and discussion keep the matching content in view as the agenda loads.
-    - Old table links reach the exam schedule and old homework list links reach homework. A specific destination in the fragment takes priority.
+  rule: >-
+    Canonical /catalog/sections/[jwId] identifies the localized course and omits query and fragment.
+    Preserve links to timeline, exams, homework, schedule, teachers, facts and discussion while
+    modules load. Legacy child URLs and fragments resolve matching content. A specific fragment
+    takes precedence over old table or homework list destinations.
 - id: section.public-teacher-reference
-  category: privacy
   applies_to:
   - section-detail
   expectation:
@@ -218,111 +164,55 @@ requirements:
       department/id: true
       teacherTitle/id: true
     concealed_source_values: true
-  acceptance:
-    given: A Section references a Teacher with department/title context, contact and source-private sentinels.
-    when: The restricted-role public Section detail reader serializes its nested teachers.
-    then:
-    - Public identity, localized names and the available department/title context remain.
-    - Contact, age, postcode, QQ and WeChat are excluded from the payload.
+  acceptance: Exclude contact fields, source age, postcode, QQ and WeChat.
 - id: section.public-detail-cache
-  category: consistency
-  rule: Public section detail reads never mix different entity IDs, locales, include shapes or imported
-    revisions. A missing entity is re-evaluated after an import.
+  rule: >-
+    Keep entity, locale, include shape and imported generation distinct. Cached immutable
+    representations hold through their freshness bound until the generation moves. Post-import
+    invalidation refreshes API and page data and makes newly imported identities readable.
   rationale: A shared runtime cache is an implementation option; this requirement constrains observable
     identity, shape and freshness.
-  acceptance:
-    given: Two persisted section records are read under multiple locales and API/page shapes with real
-      runtime caches.
-    when: The importer commits updated source data, adds an identity previously missing, and publishes
-      a new KV cache generation through the post-import invalidation endpoint.
-    then:
-    - Entity identities, languages and requested shapes never mix in cached responses.
-    - Before the cache generation advances, the already cached immutable representation stays stable.
-    - The published cache generation refreshes API and page data and makes the previously missing identity
-      readable.
 - id: section.relational-course-filter
-  category: validation
-  rule: When courseId and courseJwId are both supplied, Section discovery applies both filters; mismatched
-    identifiers return an empty page and total.
-  acceptance:
-    given: Two courses each own a persisted active Section.
-    when: The public Section service receives matching and mismatched courseId/courseJwId combinations.
-    then:
-    - Matching identifiers return the correct Section and total.
-    - Mismatched identifiers return an empty page with total zero.
+  rule: >-
+    Intersect courseId and courseJwId if both are supplied. Mismatched IDs return an empty page with
+    total zero.
 - id: section.bounded-related-sections
-  category: validation
-  rule: The Other sections disclosure counts all active offerings of the same course except the viewed section. Its preview groups up to 20 offerings by semester. The viewed semester comes first, then other semesters by descending start date, with missing dates last. Semester identity breaks date ties. Within a semester the order is section code then unique upstream section ID.
-  acceptance:
-    given: A course has parallel sections, more than 20 other offerings, semester IDs out of chronological order, tied codes, a missing semester and retired sections.
-    when: The reader expands Other sections on a past offering.
-    then:
-    - Ranking happens before the preview limit. The selected section and retired records appear in neither the count nor the links.
-    - The preview links identify the semester, section code and available teachers. A truncated preview links to the full course history.
+  rule: >-
+    Count all active offerings of the same course except the current one. Rank before limiting the
+    preview to 20. Show the viewed term first, then descending start dates and null dates last,
+    breaking date ties by semester identity. Within a term order by section code and upstream ID.
+    Rows show term, code and available Teachers. Truncation links to complete course history.
 - id: section.private-section-projection
-  category: consistency
-  rule: Public Section HTML and page data retain anonymous subscription, homework and permission state
-    even for session requests. After hydration, a session-only private, no-store projection supplies the
-    viewer's subscription, homework completion and permissions without exposing a new public API capability.
-  acceptance:
-    given: A session owner subscribes to a Section and completes one homework while an anonymous viewer
-      has neither state.
-    when: Anonymous and session requests read public HTML and decoded page data before a hydrated page
-      fetches its private projection; HTTP callers also attempt anonymous, session and Bearer reads.
-    then:
-    - Public HTML and page data never include the session owner or its subscription, completion and editing authority.
-    - The session projection supplies that owner’s subscription, completion and viewer permissions.
-    - Responses are private no-store; anonymous reads cannot select a user through query parameters and
-      Bearer is rejected.
-    - No viewer projection is published in OpenAPI.
+  rule: >-
+    Public Section HTML and page data retain anonymous membership, homework and permissions even
+    with a user session. The hydrated overlay supplies only that session owner's subscription,
+    completions and viewer permissions with private, no-store headers. Reject bearer credentials and
+    ignore caller supplied owner IDs. Keep this private projection outside OpenAPI.
 - id: section.personal-deep-link-gate
-  category: consistency
-  rule: homeworkId and subscribe=1 Web deep links wait for successful personal-state resolution; unresolved
-    or failed state never enables subscription writes.
-  acceptance:
-    given: A fully registered session opens subscribe=1 and homeworkId deep links.
-    when: The browser holds the actual personal projection pending, then permits success, then simulates
-      an unavailable projection.
-    then:
-    - Pending or failed personal state exposes no subscription dialog or write form and creates no subscription.
-    - Only successful personal-state resolution enables the subscription confirmation.
+  rule: >-
+    homeworkId and subscribe=1 wait for successful personal-state resolution. Pending or failed
+    loads show no write form or subscription dialog and create no membership.
 - id: section.mobile-sticky-actions
-  category: presentation
-  rule: Mobile section details keep the role editor or archived calendar action above the signed-in navigation when applicable.
-  acceptance:
-    given: A signed-in user opens an unsubscribed Section at mobile widths.
-    when: The user scrolls the detail to its end, opens the calendar dialog and subscribes then unsubscribes at 320 and 390 pixel widths.
-    then:
-    - Saving and removing a section use the same header button. The bottom bar appears only for role or calendar actions.
-    - Both actions remain enabled and receive pointer hits without an overlay or navigation obscuring them.
-    - The subscription dialog names the course separately from the heading. The heading reflects
-      whether the user already subscribes. At 200% text, the actions remain reachable by scrolling
-      vertically without needing to scroll sideways.
-    - A connection failure keeps the current dialog open and shows a localized error. The user
-      can retry or cancel without reloading the section. Pending actions cannot be submitted twice.
-    - The calendar dialog opens and the subscription actions persist and remove the exact membership.
+  rule: >-
+    The header button handles save and removal. The lower mobile bar above navigation appears only
+    for role or calendar, including archived calendars. Keep both reachable and unobscured at 200%
+    text. The dialog identifies the course separately from its membership-dependent heading. On
+    failed connection preserve the dialog and show localized Retry or Cancel. Block repeat
+    submissions while pending. Calendar opens the selected feed and writes affect only the chosen
+    membership.
 - id: section.favorite-role-action
-  category: behavior
-  rule: The star saves the class to the schedule in one step. A separate editor displays the current role and a localized confirmation links to role management.
-  acceptance:
-    given: A signed-in student opens a class outside their schedule.
-    when: The student joins it, follows the notification action and saves a teaching assistant or auditor role.
-    then:
-    - The editor shows the confirmed role. The class stays saved. Removing the star requires confirmation and also removes the class from the schedule.
-    - Reopening the membership dialog selects the confirmed role and exposes the existing calendar and removal actions.
+  rule: >-
+    The star saves the class to schedule in one step. A localized confirmation links to role
+    management. Role edits keep the class saved and reopening shows the confirmed role with calendar
+    and remove actions. Removing the star requires confirmation and removes the class from schedule.
 - id: section.related-discussion-pages
-  category: behavior
-  rule: Section discussions load on approach or a direct comment link. The section, course and each instructor's discussion for this class load in bounded pages. Further targets and root pages load one at a time as the reader approaches the end.
-  acceptance:
-    given: A course discussion has more than one page and a section exposes that discussion alongside its own.
-    when: The reader opens a linked thread and scrolls through the section discussion.
-    then:
-    - Related root pages arrive without selecting a load button. A failed request can be retried.
-    - The linked thread appears once and its open reply draft is preserved while more roots load.
-    - Instructor discussions identify the instructor and contain only comments about this class. The editor offers these same class-specific targets.
-    - After all targets resolve without comments, the section shows one line of supporting text in the same style as the empty introduction. Sign-in, posting and suspension controls still reflect the viewer.
+  rule: >-
+    Load the Section, course and class-specific instructor threads on approach or deep link, one
+    target and root page at a time. Keep the linked thread unique and preserve its open reply draft
+    while roots load. Retry failures locally. Label each instructor and use the same targets in the
+    editor. If all targets are empty, show one supporting line styled like empty Introduction.
+    Maintain viewer-specific sign-in, posting and suspension controls.
 - id: section.teacher-assignment-reference
-  category: privacy
   applies_to:
   - section-detail
   expectation:
@@ -359,48 +249,23 @@ requirements:
       teacherTitle: true
     concealed_source_values: true
     reference_resolved: true
-  acceptance:
-    given: A persisted Section has a teacher assignment and a related Teacher with private contact sentinels.
-    when: The actual restricted-role public detail service reads both locales.
-    then:
-    - The assignment exposes the exact teacherId and assignment facts without a nested Teacher.
-    - The shared teachers list resolves that identity and no private teacher contact appears.
+  acceptance: >-
+    Resolve teacherId and its assignment facts against the shared Teacher list without embedding a
+    nested Teacher or exposing private contact fields.
 - id: section.retired-subscription-mutations
-  category: consistency
-  rule: New subscription add operations reject retired rows. Existing owners can remove retired subscriptions
-    through individual, batch and explicit subscribed=false operations.
-  acceptance:
-    given: An owner has an existing retired Section subscription beside an active subscription.
-    when: Actual individual, batch and explicit-state subscription services add and remove the retired
-      record.
-    then:
-    - All add paths reject the retired row without changing existing ownership.
-    - All remove paths delete the retired subscription while preserving the active subscription.
+  rule: >-
+    All add paths reject retired Sections. Existing owners may remove them through individual, batch
+    and explicit subscribed=false operations without changing other memberships.
 - id: section.retired-detail-presentation
-  category: presentation
-  rule: A retired Section detail page labels the record historical and does not offer a new subscription.
-  acceptance:
-    given: A persisted Section is retired.
-    when: An anonymous viewer opens its detail with the subscribe=1 deep link.
-    then:
-    - The page displays a historical label and retains calendar access.
-    - No new-subscription control or subscription dialog is offered.
+  rule: >-
+    Retired Section detail shows its historical state and calendar access without a new-subscription
+    action or dialog.
 - id: section.schedule-response-schema
-  category: consistency
-  rule: Section schedules and schedule groups publish named OpenAPI response schemas shared with runtime
-    validation. Generated clients retain typed nested schedule, group, teacher and participation fields
-    without changing the public response shape.
-  acceptance:
-    given: An isolated public Section has a persisted schedule group, schedule and teacher participation
-      with full public identity and private contact sentinels.
-    when: Anonymous HTTP callers retrieve OpenAPI and localized schedules and schedule groups.
-    then:
-    - OpenAPI references the shared named array schemas with typed nested fields.
-    - Both localized HTTP responses satisfy the exact runtime schemas and preserve schedule, group, teacher
-      identity and participation facts.
-    - Private teacher contact values never appear.
+  rule: >-
+    Section schedules and schedule groups share named OpenAPI arrays with runtime schemas. Both
+    locales and generated clients preserve typed meeting, group, teacher and participation fields
+    but omit private Teacher contacts.
 - id: section.catalog-id-list-bound
-  category: validation
   expectation:
     kind: input_constraints
     surface: all
@@ -411,24 +276,14 @@ requirements:
   rationale: One ceiling for all transports keeps the generated IN list bounded; left unbounded, the MCP
     tool accepted roughly 8,000 identifiers inside its 64 KiB body.
 - id: section.exam-empty-scope
-  category: presentation
-  rule: An empty exams section states that exam arrangements are not available and does not deny existing class meetings.
+  rule: >-
+    An empty exam section says exam arrangements are unavailable without hiding or denying class
+    meetings.
   surfaces:
   - web
-  acceptance:
-    given: A teaching section has a class meeting but no exams.
-    when: The existing page is viewed on desktop and mobile.
-    then:
-    - The exams section uses exam-specific copy while the class meeting remains present.
 capabilities:
   section-list:
-    title: Section List & Filter
     auth: anon
-    links:
-      models:
-      - Section
-      ui:
-      - List Table
     web:
       pages:
       - /catalog/sections
@@ -454,7 +309,6 @@ capabilities:
           teachers once. Full mode also includes locale-resolved namePrimary and nameSecondary.
         - Retired Sections are excluded.
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -479,7 +333,6 @@ capabilities:
           - data.semester.nameCn
           - data.campus.nameCn
           - data.jwId
-          tertiary: []
       filters:
       - Semester selector
       - Generic search
@@ -495,16 +348,7 @@ capabilities:
     - graphql.search-boundary
     - subscription.subscription-language
   section-detail:
-    title: Section Detail
     auth: anon
-    links:
-      models:
-      - Section
-      ui:
-      - Detail Hero
-      - Layout Principles
-      - Detail Two-Column Stream
-      - Basic Info Card
     web:
       pages:
       - /catalog/sections/[jwId]
@@ -532,7 +376,6 @@ capabilities:
       - name: catalog_section_get
         rest_equivalent: GET /api/catalog/sections/[jwId]
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -574,17 +417,12 @@ capabilities:
           - section.semester.nameCn
           - section.campus.nameCn
           - section.jwId
-          tertiary: []
       items:
       - Timeline, exam, homework and schedule links with course information, discussion and additional details on the same page.
     requirement_refs:
     - subscription.subscription-language
   section-ical:
-    title: Section iCal Export
     auth: anon
-    links:
-      ui:
-      - Calendar Export Dialog
     web: stable
     rest:
       routes:
@@ -597,7 +435,6 @@ capabilities:
         notes:
         - Returns a single-section iCal link and usage instructions.
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -605,14 +442,12 @@ capabilities:
           secondary:
           # The Web dialog explains feed scope; iCalendar format is a protocol obligation.
           - calendar.description
-          tertiary: []
         mcp-catalog-section-calendar-feed-get:
           primary:
           - section.course.nameCn
           secondary:
           - section.code
           - section.jwId
-          tertiary: []
       items:
       - Copy the displayed iCalendar URL.
     requirement_refs:

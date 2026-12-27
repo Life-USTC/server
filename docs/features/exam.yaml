@@ -17,7 +17,6 @@ access:
   agent: After authorization, can read exams relevant to the current user through REST, GraphQL, and MCP.
 requirements:
 - id: exam.campus-calendar
-  category: behavior
   rule: The standalone catalog calendar shows published exam dates across all active sections, independently
     of sign-in and personal subscriptions. The default day is today in Shanghai. Navigation, other pages and
     the sitemap omit this page. It follows the default indexing policy for public catalog pages.
@@ -30,7 +29,6 @@ requirements:
     - Unknown dates and retired sections are absent. Unpublished times stay unknown. An overnight exam continues on the next date until its end, including across months.
     - The selected date survives reload. Days and months with no published exams retain the calendar controls.
 - id: exam.web-table-filters
-  category: presentation
   rule: Workspace exam filters cover course, section, semester, date, completion, start and end time, mode, rooms, type, batch and attendance count. Choices within a field use OR and fields combine with AND. Date and time boundaries are inclusive when requested; attendance counts support numeric comparison and ranges. One top Apply action commits all draft fields.
   acceptance:
     given: Loaded exams have different rooms, times, modes, completion states and attendance counts.
@@ -39,7 +37,6 @@ requirements:
     - Each filter operates on the full owner collection.
     - Inclusive numeric ranges retain both boundary values.
 - id: exam.attached-to-section
-  category: behavior
   rule: Every exam belongs to a section; personal exam views include the section and semester context
     needed to distinguish the offering.
   acceptance:
@@ -48,7 +45,6 @@ requirements:
     then:
     - Both exam rows identify the course and section code and open the exact section detail.
 - id: exam.read-only
-  category: authorization
   rule: Exams are read-only; no ordinary user edit entry point is provided.
   acceptance:
     given: An ordinary isolated user subscribes to two sections with exams.
@@ -57,7 +53,6 @@ requirements:
     - Exam facts render without add, edit, delete, completion or text-edit controls; persisted exams remain unchanged.
     - Opening Exams leaves personal calendar credentials unchanged and keeps the private feed URL out of the page, even after a recent sign-in.
 - id: exam.semester-required
-  category: presentation
   rule: Semesters must be explicitly displayed when browsing exams across semesters. Mobile cards fully wrap the course title, including unbroken tokens, and present the subordinate monospace section code and semester before exam date facts.
   acceptance:
     given: The same course has owned exam offerings in current and historical semesters.
@@ -65,7 +60,6 @@ requirements:
     then:
     - Every offering row explicitly displays its own semester alongside its section context.
 - id: exam.completion-time-zone
-  category: consistency
   rule: Exam completion uses the Asia/Shanghai exam date and HHMM times. Only an end earlier
     than a known start belongs to the next day. Without an end, completion uses 23:59:59.999
     on the exam date. This cutoff is never presented as a published time.
@@ -78,7 +72,6 @@ requirements:
     - An undated exam has no completion instant and stays out of dated overviews.
     - Clock ranges mark a next-day end with (+1) and an unpublished bound with an ellipsis.
 - id: exam.mobile-toolbar-priority
-  category: presentation
   rule: Cards keep Date and Apply above the first exam. On narrow screens Filters reveals the other
     header controls, including type, batch and attendance. The table keeps data filters in its column
     headings. Both views share the draft. Applying it updates results and removable condition chips.
@@ -91,7 +84,6 @@ requirements:
     - Each choice selects only its own group. Clearing the restriction and applying shows all three.
     - The draft survives dismissal and view changes. A filter update works offline after the page is ready.
 - id: exam.owned-page-completeness
-  category: consistency
   rule: The authenticated REST exam handler returns complete, stable paginated owner-subscription results
     across all semesters by default, including past and unknown-date exams with semester context and the
     same total on every page. Responses are private, no-store.
@@ -107,7 +99,6 @@ requirements:
       equivalent filters. Room and batch details belong to the selected exams in that snapshot.
     - Every response is private, no-store.
 - id: exam.rest-read-scope
-  category: authorization
   rule: A valid active REST bearer grant lacking workspace.exam:read cannot read subscribed exams.
   acceptance:
     given: An active OAuth grant has a correctly signed REST token containing only workspace.overview:read.
@@ -115,7 +106,6 @@ requirements:
     then:
     - The request is rejected without returning exam data.
 - id: exam.retired-exam-exclusion
-  category: consistency
   rule: Workspace exam lists and totals exclude retired sections without deleting their existing subscription
     relationships.
   acceptance:
@@ -125,7 +115,6 @@ requirements:
     - The retired exam is excluded from the list and total.
     - The subscription relationship is preserved.
 - id: exam.mobile-display-mode
-  category: presentation
   rule: The exam page uses the same keyboard-accessible Cards and Table controls as homework at every width.
   acceptance:
     given: The signed mobile exam list contains both upcoming and ended exams.
@@ -134,7 +123,6 @@ requirements:
     - The selected button retains focus and exposes its pressed state. The filters and results are preserved.
     - The table can scroll inside its own labeled region without horizontal document overflow.
 - id: exam.mobile-toolbar-targets
-  category: presentation
   rule: Mobile exam header controls, filter choices and card links provide touch targets of at least 44 by 44 CSS pixels.
   acceptance:
     given: The exam workspace renders at 320 and 390 CSS pixels wide.
@@ -142,7 +130,6 @@ requirements:
     then:
     - Each target has at least 44 by 44 CSS pixels without overlapping a neighbor.
 - id: exam.rest-date-semester-filters
-  category: validation
   rule: The REST exam handler filters inclusive Shanghai calendar-day bounds and semester before pagination/counting.
     Unknown-date exams remain included by default and can be excluded explicitly; invalid dates, reversed
     bounds, invalid booleans or pageSize above 100 return 400.
@@ -155,7 +142,6 @@ requirements:
     - Filtering precedes total and stable page slicing.
     - Invalid date/range/boolean/page-size input returns 400.
 - id: exam.graphql-page-completeness
-  category: consistency
   rule: Workspace.exams GraphQL pages cover all subscribed active Sections across semesters by default,
     including past and unknown-date exams. Every page retains the complete total and each result exposes
     Section semester context; retired and unowned exams are excluded.
@@ -169,22 +155,14 @@ requirements:
       Exam.sourceJwId contains the exact decimal digits returned by REST as jwId.
 capabilities:
   campus-exam-calendar:
-    title: Campus exam calendar
     auth: anon
-    links:
-      models:
-      - Exam
     web:
       pages:
       - /catalog/exams
     rest: unavailable
     mcp: unavailable
   cross-section-exam-list:
-    title: Cross-Section Exam List
     auth: user
-    links:
-      models:
-      - Exam
     web:
       pages:
       - /workspace/exams
@@ -192,7 +170,6 @@ capabilities:
       routes:
       - path: /api/workspace/exams
         method: GET
-        auth: user
         notes:
         - Requires workspace.exam:read. Ownership is derived from the authenticated principal's subscriptions.
         - Accepts dateFrom, dateTo, includeDateUnknown (default true), semesterId, page (default 1), pageSize
@@ -204,7 +181,6 @@ capabilities:
       fields:
       - parent: Workspace
         name: exams
-        auth: user
         required_scopes:
         - workspace.exam:read
         rest_equivalent: GET /api/workspace/exams
@@ -222,7 +198,6 @@ capabilities:
           examDate, startTime, endTime, examBatch, and examRooms[].
         - Omit semesterId for all subscribed terms or specify one current or past term.
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -252,17 +227,12 @@ capabilities:
           - exams.examRooms
           - exams.section.semester.nameCn
           - exams.id
-          tertiary: []
       items:
       - Upcoming, Date TBD and Ended choices with a shared draft and one Apply action
       - Cards and Table share filters at every width
       - Filter-empty explanation and clear-filter action
   section-exam-info:
-    title: Section Exam Info
     auth: anon
-    links:
-      models:
-      - Exam
     web:
       pages:
       - /catalog/sections/[jwId]
@@ -273,7 +243,6 @@ capabilities:
         notes:
         - Returns a single section's exams[].
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -297,7 +266,6 @@ capabilities:
           - exams.examBatch.namePrimary
           - exams.examRooms
           - exams.id
-          tertiary: []
 rationale:
 - A public section exam read fetches section context and its ordered exam children in one top-level Section
   query.

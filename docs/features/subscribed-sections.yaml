@@ -17,7 +17,6 @@ access:
     REST and MCP.
 requirements:
 - id: subscribed-sections.grouped-by-semester
-  category: presentation
   rule: The sections directory at /catalog/sections?list=saved defaults to semester groups. Existing list=joined links resolve to this selection. Flat and teacher views preserve the same membership selection.
   acceptance:
     given: An isolated owner subscribes to two offerings in one semester and one offering in another.
@@ -26,7 +25,6 @@ requirements:
     - Two separate semester groups display their exact labels and counts.
     - Every subscribed offering appears only under its own semester.
 - id: subscribed-sections.course-name-rows
-  category: presentation
   rule: Subscribed-section rows show the course name as the title, with teachers separate and semester on the group. Each offering links to its own section.
   acceptance:
     given: An isolated owner subscribes to distinct offerings of the same course with the same teachers.
@@ -35,7 +33,6 @@ requirements:
     - Each title contains only the course name. Section codes remain available in filters and details. Semester tables share column widths and overflowing teacher lists reveal their full text.
     - Both widths fit the viewport without horizontal page overflow.
 - id: subscribed-sections.sidebar-summary-only
-  category: presentation
   rule: My classes is a selection in the sections directory. The home shortcut and the former subscriptions page open this selection.
     Role management, quick add, bulk import and the personal calendar link stay reachable here.
   acceptance:
@@ -46,14 +43,7 @@ requirements:
     - No per-section links or section-code child navigation mirror the subscribed offerings.
 capabilities:
   subscribed-sections-tab:
-    title: Sections in the personal schedule
     auth: user
-    links:
-      models:
-      - User
-      - Section
-      ui:
-      - List Table
     web:
       pages:
       - /catalog/sections
@@ -67,7 +57,6 @@ capabilities:
       fields:
       - parent: Workspace
         name: subscribedSections
-        auth: user
         required_scopes:
         - workspace.subscription:read
         rest_equivalent: GET /api/workspace/subscriptions/current
@@ -88,7 +77,6 @@ capabilities:
         - Use full mode only when the caller explicitly needs the full subscribed section list on the
           same response; full mode still does not include the private feed URL.
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -108,7 +96,6 @@ capabilities:
           - sections.code
           - sections.semester.nameCn
           - sections.jwId
-          tertiary: []
         mcp-workspace-calendar-feed-get:
           primary:
           - subscription.currentSemesterSections.course.namePrimary
@@ -116,7 +103,6 @@ capabilities:
           - subscription.currentSemesterSections.code
           - subscription.currentSemesterSections.semester.nameCn
           - subscription.sectionCount
-          tertiary: []
       items:
       - Rows open subscription details and their available actions.
     requirement_refs:

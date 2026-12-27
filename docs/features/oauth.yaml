@@ -25,25 +25,19 @@ access:
   agent: Accesses restricted capabilities after obtaining a token through the standard authorization flow.
 requirements:
 - id: oauth.auth-page-clarity
-  category: presentation
   rule: The focused authorization page displays the requesting application in its heading and lists the
     requested permissions with individual checkboxes. It shows the redirect host and any distinct
     URL-based client host. Loopback redirects identify the local application before the allow and deny actions.
   acceptance:
-    given: A real URL-identified client and local native callback rendered in both locales at desktop
-      and mobile widths.
-    when: Open the authorization page and inspect its identity, permissions, actions, and local callback
-      warning.
-    then:
-    - The application name, redirect host, any distinct client host, readable permission choices, allow and deny
-      actions, and loopback notice are visible without horizontal overflow or browser errors.
+  - In both languages and viewport sizes, render consent for a URL-identified client with a local native
+    callback.
+  - The application name, redirect host, any distinct client host, readable permission choices, allow and deny
+    actions, and loopback notice are visible without horizontal overflow or browser errors.
 - id: oauth.signin-options-layout
-  category: presentation
   rule: Standard sign-in, OAuth continuation, and reauthentication share the localized sign-in heading.
     The available provider and passkey actions have matching dimensions. The terms and privacy links
     have readable spacing, and guidance describes where sign-in will return.
 - id: oauth.default-scope-consent-layout
-  category: presentation
   rule: Short requests use a compact list. Long requests, including the provider defaults, group individual
     permission checkboxes by area in a scrollable list with a live selection count. Allow and deny remain
     reachable while reviewing the list. The identity group checkbox selects or clears its requested scopes
@@ -51,83 +45,59 @@ requirements:
     Sensitive identity scopes appear first in their group, and other sensitive scopes appear before the
     remaining groups. A permission checkbox aligns with the first line of its label.
   acceptance:
-    given: A client registered with the provider defaults and a signed authorization request for those scopes.
-    when: Open consent at desktop and mobile widths, toggle the identity group and an individual identity
-      checkbox using the keyboard, then clear the group and a later permission before allowing the remaining scopes.
-    then:
-    - The sensitive labels appear near the top. The group shows all, none, and mixed states as its members change.
-    - The actions stay in view, the selection count updates, and only the selected scopes appear in the token.
+  - In desktop and mobile layouts, toggle the identity group and an individual scope with the keyboard,
+    then approve the remaining scopes.
+  - The sensitive labels appear near the top. The group shows all, none, and mixed states as its members change.
+  - The actions stay in view, the selection count updates, and only the selected scopes appear in the token.
 - id: oauth.user-consent-framing
-  category: presentation
   rule: Consent describes the requesting application and permissions in user-facing terms, including the
     ability to approve a subset of the requested permissions.
   acceptance:
-    given: A signed provider request for identity, profile, and email access.
-    when: Read the application description, deselect email, approve the remaining permissions, and exchange
-      the returned code.
-    then:
-    - Consent presents readable permission labels, preserves the selected subset through the UI and persisted
-      grant, and returns only the selected token scopes.
-    - Approval and rejection controls are disabled while the consent request is pending.
+  - Consent presents readable permission labels, preserves the selected subset through the UI and persisted
+    grant, and returns only the selected token scopes.
+  - Approval and rejection controls are disabled while the consent request is pending.
 - id: oauth.browser-error-recovery
-  category: behavior
   rule: Browser OAuth failures use localized recovery pages for the relevant request state.
     The provider's browser error entry point forwards only recognized error codes.
     Consent requires a current signed request for display as well as submission.
   acceptance:
-    given: A browser following a failed provider callback, an incomplete consent URL, or an unrecognized device code.
-    when: Read each failure on desktop and mobile and follow its recovery action.
-    then:
-    - State errors explain how to restart the request and provide a fresh sign-in action.
-    - State rejection diagnostics distinguish missing verification, expired state and failed
-      binding checks using fixed reasons. They exclude state, cookies, callback URLs, provider
-      text and user data. Missing verification alone does not establish a replay.
-    - Consent errors explain how to restart from the requesting app. Internal provider details are not displayed.
-    - A device error provides a way to enter another code. Device approval lists localized permissions.
-    - An unexpected consent client lookup failure follows the shared server-error path.
+  - Cover failed provider callbacks, incomplete consent and unknown device codes on desktop and mobile.
+  - State errors explain how to restart the request and provide a fresh sign-in action.
+  - State rejection diagnostics distinguish missing verification, expired state and failed
+    binding checks using fixed reasons. They exclude state, cookies, callback URLs, provider
+    text and user data. Missing verification alone does not establish a replay.
+  - Consent errors explain how to restart from the requesting app. Internal provider details are not displayed.
+  - A device error provides a way to enter another code. Device approval lists localized permissions.
+  - An unexpected consent client lookup failure follows the shared server-error path.
 - id: oauth.signed-consent-integrity
-  category: authorization
   rule: Approval accepts only the current canonical signed-parameter format with an exact nonempty signed-name
     set. Invalid signatures, missing or duplicated signed-name declarations, expiry, and changes to signed
     scopes, resources, or UserInfo claims fail before a grant or code is issued. The approved scopes may
     be a subset, but never a superset, of the signed request.
   acceptance:
-    given: A private Worker with a real registered public client and session, configured resource policies,
-      and a consent query generated by its installed Better Auth HTTP authorization endpoint.
-    when: Submit legacy, incomplete, duplicate, extra-name, expired, and tampered signed queries; attempt
-      an excessive scope selection; then approve a valid subset through the real HTTP consent action.
-    then:
-    - Invalid requests issue no code and create no consent.
-    - The unmodified current provider signature succeeds, persisting only selected scopes and the signed
-      resource and UserInfo claims; the returned code is bound to the same session and grant.
-    - Configured resource policy rows exist in this Worker's private database and remain unchanged.
+  - For a registered public client, compare valid subset approval with legacy, incomplete, duplicate,
+    extra-name, expired, tampered and excessive-scope requests.
+  - Invalid requests issue no code and create no consent.
+  - The unmodified current provider signature succeeds, persisting only selected scopes and the signed
+    resource and UserInfo claims; the returned code is bound to the same session and grant.
+  - Configured resource policy rows exist in this Worker's private database and remain unchanged.
 - id: oauth.dcr-via-provider
-  category: consistency
   rule: Dynamic client registration is supported at the provider registration endpoint and returns 201
     Created. Registration shares the configured OAuth provider validation and persistence. A client requiring
     DPoP-bound tokens is rejected because the exposed resource servers accept Bearer tokens only.
   rationale: DCR is a supported current client-registration protocol, not a fallback for obsolete registration
     paths.
   acceptance:
-    given: The actual dynamic registration facade and installed provider with isolated production-role
-      database.
-    when: Register a valid native public client, then a DPoP-required client.
-    then:
-    - Valid registration returns 201 with provider-normalized metadata persisted under the returned client
-      ID.
-    - DPoP-only registration returns invalid_client_metadata and persists no client.
+  - Valid registration returns 201 with provider-normalized metadata persisted under the returned client
+    ID.
+  - DPoP-only registration returns invalid_client_metadata and persists no client.
 - id: oauth.dcr-device-only-no-redirect
-  category: validation
   rule: Dynamic client registration for a device-only client may omit redirect_uris; any provider-adapter
     placeholder redirect URI must not be persisted or returned as registered client metadata.
   acceptance:
-    given: The real provider registration endpoint and empty or absent device-only redirect metadata.
-    when: Register device-code-only clients without redirect URIs.
-    then:
-    - Registration succeeds with only the device-code grant, no client secret, and an empty redirect list.
-    - Neither persisted nor returned metadata contains the temporary adapter callback.
+  - Registration succeeds with only the device-code grant, no client secret, and an empty redirect list.
+  - Neither persisted nor returned metadata contains the temporary adapter callback.
 - id: oauth.dcr-rules-from-provider
-  category: consistency
   rule: Dynamic registration accepts explicitly allowlisted standard identity scopes and public feature:action
     scopes. It cannot grant administrator governance or register client_credentials. Provider configuration
     is the shared source of registration defaults and validation.
@@ -135,14 +105,9 @@ requirements:
     and refresh-token reuse by oauth.rotated-refresh-replay. Registration metadata does not replace per-user
     consent.
   acceptance:
-    given: The installed provider with its configured public registration scope allowlist.
-    when: Register standard identity and public feature scopes, then administrator, fabricated client-activity
-      write, obsolete MCP, unknown scopes, and client_credentials.
-    then:
-    - Public requested scopes are accepted within the provider-advertised allowlist.
-    - Invalid scopes and unsupported service-account grants fail without persisting a client.
+  - Public requested scopes are accepted within the provider-advertised allowlist.
+  - Invalid scopes and unsupported service-account grants fail without persisting a client.
 - id: oauth.llm-platform-oauth-compatibility
-  category: consistency
   rule: MCP clients may register through CIMD using an HTTPS URL client ID, matching client_id, nonempty
     client_name, and redirect_uris. Metadata retrieval fails closed for nonpublic DNS answers, disallowed
     redirects, exceeded size or timeout limits, unsupported grant requirements, and DPoP-only clients.
@@ -152,98 +117,68 @@ requirements:
     contracts. This requirement governs CIMD admission; controlled DNS and fetch responses test provider
     policy without claiming live external-network or Worker DNS-rebinding coverage.
   acceptance:
-    given: The installed CIMD and OAuth provider using the application fetch policy and production database
-      roles, with controlled remote DNS and metadata responses.
-    when: Authorize valid metadata and metadata with invalid identity, redirects, grant/auth requirements,
-      DNS, response format, redirect, size, or body-read timeout.
-    then:
-    - Valid public CIMD clients persist without secrets or trust, proceed with S256, and reject authorization
-      without PKCE.
-    - Every invalid admission fails without client persistence; nonpublic or failed DNS never fetches,
-      redirects remain manual, and timed-out body streams are cancelled.
+  - Use the configured fetch policy for valid metadata and invalid identity, redirects, grant/auth requirements,
+    DNS, response format, response size and body-read timeout.
+  - Valid public CIMD clients persist without secrets or trust, proceed with S256, and reject authorization
+    without PKCE.
+  - Every invalid admission fails without client persistence; nonpublic or failed DNS never fetches,
+    redirects remain manual, and timed-out body streams are cancelled.
 - id: oauth.trusted-clients-admin-backend
-  category: authorization
   rule: Only an explicit persisted administrator-controlled trust marker establishes a trusted OAuth client.
     A name, domain, upstream identity, or registration method cannot establish trust. Client trust does
     not confer administrator role or ownership of user resources.
   rationale: The supported trusted-client consent treatment is a separate explicit authorization policy;
     no additional cached-client or implicit trust mechanism is promised.
   acceptance:
-    given: Recent administrator and ordinary sessions, all three actual admin client patterns, and separate
-      users with private todos.
-    when: Create clients through real HTTP actions, request delegated resources without consent, spoof
-      provenance metadata, and use a trusted client token against workspace and administrator routes.
-    then:
-    - Only the administrator-created trusted pattern receives persisted trust; ordinary users cannot create
-      it, and names, callback hosts, discovery source, or upstream metadata never confer trust.
-    - Trusted tokens read only their user-owned resources and cannot access session-only admin routes;
-      clearing trust immediately removes the consent exemption.
+  - Compare three actual registration patterns for recent administrator and ordinary sessions. Try consent-free
+    delegation, spoofed provenance and trusted-client access to admin and private workspace routes.
+  - Only the administrator-created trusted pattern receives persisted trust; ordinary users cannot create
+    it, and names, callback hosts, discovery source, or upstream metadata never confer trust.
+  - Trusted tokens read only their user-owned resources and cannot access session-only admin routes;
+    clearing trust immediately removes the consent exemption.
 - id: oauth.public-clients-pkce
-  category: authorization
   rule: Public MCP, CLI, and native clients use PKCE with token_endpoint_auth_method=none. Registration
     stores and returns no client secret, and authorization requires S256 PKCE.
   acceptance:
-    given: A public client created by the actual dynamic-registration endpoint.
-    when: Inspect returned/stored credentials and begin authorization with missing, plain, or S256 PKCE.
-    then:
-    - The fixed token authentication method is none and no client secret is returned or stored.
-    - Missing/plain PKCE fails; S256 proceeds to the real sign-in flow.
+  - The fixed token authentication method is none and no client secret is returned or stored.
+  - Missing/plain PKCE fails; S256 proceeds to the real sign-in flow.
 - id: oauth.client-authentication-inventory
-  category: presentation
   rule: The administrator OAuth client inventory explicitly labels client trust and the fixed client authentication
     method, including public clients without a secret, to prevent authentication-mode misconfiguration.
   acceptance:
-    given: An administrator using each of the three fixed client creation patterns.
-    when: Create trusted confidential, public PKCE, and consent-required confidential clients and inspect
-      their inventory rows and one-time credentials.
-    then:
-    - The inventory displays each persisted trust status and fixed authentication method, including public
-      PKCE clients.
-    - Public clients receive no secret; confidential secrets are shown once and require acknowledgment
-      before dismissing.
+  - The inventory displays each persisted trust status and fixed authentication method, including public
+    PKCE clients.
+  - Public clients receive no secret; confidential secrets are shown once and require acknowledgment
+    before dismissing.
 - id: oauth.rotated-refresh-replay
-  category: authorization
   rule: Reusing a rotated refresh token outside the provider-configured bounded retry interval is rejected
     and never issues new access or refresh credentials. Replay invalidates the old consent generation
     and active credentials while retaining a revoked marker that prevents revival of the old lineage.
   acceptance:
-    given: A private Worker with actual HTTP authorization, consent, code exchange, and a successfully
-      rotated real refresh token.
-    when: Move its recorded rotation and retry-window expiry outside the provider retry interval and
-      replay the old token over HTTP.
-    then:
-    - The initial rotation issues a distinct replacement refresh token with the same approved resource,
-      scopes, user, client, and grant generation.
-    - Replaying the old token returns invalid_grant and no access or refresh token.
-    - The old token remains only as a revoked replay marker; active replacement and access-token rows
-      disappear, and the consent generation changes while its scopes and resources remain unchanged.
+  - After a real rotation, replay the old token outside the provider retry interval.
+  - The initial rotation issues a distinct replacement refresh token with the same approved resource,
+    scopes, user, client, and grant generation.
+  - Replaying the old token returns invalid_grant and no access or refresh token.
+  - The old token remains only as a revoked replay marker; active replacement and access-token rows
+    disappear, and the consent generation changes while its scopes and resources remain unchanged.
 - id: oauth.user-delegated-grants-only
-  category: authorization
   rule: 'OAuth discovery metadata advertises only user-delegated grants: authorization_code, refresh_token,
     and the custom device_code grant. It must not advertise client_credentials unless a real service-account
     authority model is introduced.'
   acceptance:
-    given: The installed provider behind each authorization-server and OpenID metadata route.
-    when: Read grant_types_supported and device_authorization_endpoint over HTTP.
-    then:
-    - Only authorization_code, refresh_token, and the custom device_code grant are advertised; the device
-      endpoint points to the local authorization server.
+  - Only authorization_code, refresh_token, and the custom device_code grant are advertised; the device
+    endpoint points to the local authorization server.
 - id: oauth.client-validation-from-provider
-  category: consistency
   rule: Administrator-created clients use the same provider redirect URI and client metadata validation
     as other supported registrations. Invalid administrator form fields or provider metadata return a
     client error and persist no client.
   acceptance:
-    given: An actual recent administrator session and the installed provider admin/DCR registration paths
-      using production database roles.
-    when: Submit valid HTTPS/native-loopback callbacks and invalid relative, executable, fragment, credential-bearing
-      callbacks, names, auth methods, or scopes.
-    then:
-    - Both registrations accept supported callbacks and reject invalid callbacks without persisting a
-      client.
-    - Administrator input/provider validation failures return 400 rather than an internal server error.
+  - Across recent-admin and dynamic registration, compare HTTPS/native-loopback callbacks with invalid
+    relative, executable, fragment and credential-bearing callbacks, names, auth methods and scopes.
+  - Both registrations accept supported callbacks and reject invalid callbacks without persisting a
+    client.
+  - Administrator input/provider validation failures return 400 rather than an internal server error.
 - id: oauth.external-account-issuer-identity
-  category: authorization
   rule: Linked sign-in account identity is keyed by provider and provider subject, the pair the authentication
     adapter recognises an account by; matching subject values under different providers do not identify the
     same external account. A provider/subject pair is unique, so no second account can shadow it. The recorded
@@ -256,40 +191,31 @@ requirements:
     - Each provider resolves only its own account and owner; an unregistered provider resolves no account.
     - The database rejects a duplicate provider/subject pair even when its issuer differs.
 - id: oauth.loopback-redirect-tolerance
-  category: validation
   rule: A native client callback must use its registered loopback host, scheme, path, and query. localhost
     and 127.0.0.1 are distinct registered hostnames; the authorization server does not substitute one
     for the other. Any permitted ephemeral-port behavior is limited to the registered native loopback
     client pattern.
   acceptance:
-    given: Actual provider-registered native IPv4, IPv6, and localhost clients and a signed session in
-      each scenario's private Worker and database.
-    when: Authorize, submit provider-signed consent, and exchange authorization codes over HTTP with
-      unchanged and changed callback components.
-    then:
-    - IPv4 and IPv6 callbacks permit native ephemeral ports end to end and preserve the requested host/port/path/query.
-    - Host substitution, scheme/path/query changes, and localhost port changes reject before consent;
-      token exchanges reject any URI different from the code authorization.
+  - Carry provider-signed consent and exchange through native IPv4, IPv6 and localhost callbacks with
+    changed and unchanged components.
+  - IPv4 and IPv6 callbacks permit native ephemeral ports end to end and preserve the requested host/port/path/query.
+  - Host substitution, scheme/path/query changes, and localhost port changes reject before consent;
+    token exchanges reject any URI different from the code authorization.
 - id: oauth.device-grant-custom
-  category: behavior
   rule: Device authorization is available only to enabled public clients registered for the device-code
     grant. Approved scopes and resources bind issued access tokens to the intended REST, GraphQL, or MCP
     resource. DPoP-bound clients and DPoP proofs are rejected.
   rationale: The implementation belongs to the shared provider adapter; package-version limitations are
     not product requirements.
   acceptance:
-    given: Real enabled and ineligible device clients, a signed session, and separate REST, GraphQL,
-      and MCP resources in each scenario's private Worker and database.
-    when: Request device authorization, approve or deny through the production action, and exchange or
-      replay codes over HTTP; verify issued JWTs against the Worker's HTTP JWKS.
-    then:
-    - Only enabled public device clients obtain codes; DPoP client policy and proof headers reject without
-      issuing credentials.
-    - Approval persists the exact scopes/resources and issues verifiable resource-bound JWTs and refresh
-      records; each other audience rejects the JWT.
-    - Pending, denied, expired, disabled, mismatched-resource, and replayed grants never issue credentials.
+  - Check eligible and ineligible clients across distinct REST, GraphQL and MCP resources. Approve,
+    deny and replay exchanges and verify JWTs through JWKS.
+  - Only enabled public device clients obtain codes; DPoP client policy and proof headers reject without
+    issuing credentials.
+  - Approval persists the exact scopes/resources and issues verifiable resource-bound JWTs and refresh
+    records; each other audience rejects the JWT.
+  - Pending, denied, expired, disabled, mismatched-resource, and replayed grants never issue credentials.
 - id: oauth.rest-bearer-scopes
-  category: authorization
   rule: Protected REST and GraphQL endpoints accept OAuth bearer tokens only with the endpoint audience
     and explicit feature:action authority; shared verification rejects any DPoP-bound cnf.jkt token presented
     as Bearer. Browser cookie sessions continue to use normal signed-in user semantics without OAuth scopes.
@@ -303,7 +229,6 @@ requirements:
       identity-only, unrelated scopes, other resource audiences, and DPoP-bound Bearer presentations fail.
     - A valid browser session accesses the same user data without OAuth scope requirements.
 - id: oauth.mcp-refresh-resource-binding
-  category: authorization
   rule: Omitted-resource refresh requests map to canonical MCP only when the stored grant approves exactly
     that protected resource and includes an MCP feature scope, and the requested effective scope still
     includes MCP authority. Requested scopes cannot create missing stored approval; malformed or ambiguous
@@ -318,7 +243,6 @@ requirements:
     - Scope downselection to profile removes implicit binding; scope escalation from a profile-only stored
       grant cannot create it.
 - id: oauth.token-endpoint-observability
-  category: privacy
   rule: OAuth token handling exports whole-request, provider, and fixed-stage durations for grant validation,
     request preparation, and response checks. Telemetry never includes token values, authorization codes,
     refresh tokens, client secrets, cookies, raw errors, or resource values.
@@ -331,20 +255,16 @@ requirements:
     - No client identifier, resource value, cookie, token, code, verifier, secret, or raw error content
       appears in exported telemetry.
 - id: oauth.operational-failure-observability
-  category: privacy
   rule: Provider-generated local browser error redirects, unexpected consent failures, token outcomes,
     and confirmed client metadata deadlines record bounded reasons for OAuth operations monitoring.
     A direct visit to the browser error page does not record a provider failure.
   acceptance:
-    given: A real provider error redirect, a rejected token request, and a controlled metadata deadline.
-    when: Observe each path with Analytics Engine enabled.
-    then:
-    - Redirected browser failures and rejected token requests expose their fixed reason and operation
-      even when an error returns a redirect.
-    - A metadata deadline remains identifiable when the provider responds with invalid_client.
-    - Destinations, OAuth query values beyond bounded reason codes, and credentials are excluded.
+  - Record a rejected token request, provider error redirect and metadata timeout with analytics enabled.
+  - Redirected browser failures and rejected token requests expose their fixed reason and operation
+    even when an error returns a redirect.
+  - A metadata deadline remains identifiable when the provider responds with invalid_client.
+  - Destinations, OAuth query values beyond bounded reason codes, and credentials are excluded.
 - id: oauth.provider-resource-policy-cache
-  category: consistency
   rule: Better Auth solely owns idempotent resource initialization; the token route does not repeat it.
     Configured resource policies use the provider-owned cache, invalidated by provider resource writes.
     Disabling a resource takes effect on the next authorization; enabling it restores admission.
@@ -358,7 +278,6 @@ requirements:
     - Provider writes invalidate the policy immediately; repeated token route handling leaves the initialized
       rows unchanged.
 - id: oauth.oauth-proxy-for-dev
-  category: behavior
   rule: Local development and preview deployments may reuse the production registered provider callback
     through the OAuth proxy. Sharing the proxy encryption key lets production exchange the authorization
     code and return an encrypted profile to the current instance, which consumes its own state and creates
@@ -380,7 +299,6 @@ requirements:
       the correct issuer-bound account and one session.
     - Wrong encryption keys and state replay cannot create accounts or additional sessions.
 - id: oauth.canonical-discovery-paths
-  category: consistency
   rule: Canonical metadata is available at /.well-known/oauth-authorization-server/api/auth, /api/auth/.well-known/openid-configuration,
     /.well-known/openid-configuration/api/auth, /.well-known/oauth-protected-resource/api/mcp, and /.well-known/oauth-protected-resource/api/graphql.
     MCP protected-resource metadata supports GET and bodyless HEAD. Extra root and MCP-relative discovery
@@ -398,34 +316,25 @@ requirements:
     before each resource path, /api/mcp or /api/graphql. Removed aliases describe neither the configured
     issuer nor a resource metadata address.'
 - id: oauth.protected-resource-scope-advertisement
-  category: consistency
   rule: Canonical MCP protected-resource metadata is produced by the upstream @better-auth/mcp plugin
     and exposed through the local path-aware CORS facade. The facade advertises only canonical public
     non-admin feature:action scopes and removes DPoP metadata because the MCP transport remains Bearer-only.
     account.client-activity is an explicit read-only feature and no :write scope is generated, registered,
     or advertised.
   acceptance:
-    given: The actual upstream MCP plugin behind the production metadata facade.
-    when: Read MCP protected-resource metadata over HTTP.
-    then:
-    - It identifies the exact MCP resource and issuer and accepts Bearer via header.
-    - Every scope is a canonical public feature:action scope; administrator, legacy mcp:tools, and client-activity
-      write scopes are absent.
-    - DPoP metadata is absent.
+  - It identifies the exact MCP resource and issuer and accepts Bearer via header.
+  - Every scope is a canonical public feature:action scope; administrator, legacy mcp:tools, and client-activity
+    write scopes are absent.
+  - DPoP metadata is absent.
 - id: oauth.discovery-cors
-  category: behavior
   rule: 'Discovery metadata should support cross-origin reading; at minimum return Access-Control-Allow-Origin:
     * for OpenID discovery, and keep the CORS behavior of authorization server metadata and protected
     resource metadata consistent, reducing compatibility risks for browser-type clients and debugging
     tools.'
   acceptance:
-    given: All five actual discovery route modules behind local HTTP.
-    when: Make GET and OPTIONS requests with an unrelated browser Origin.
-    then:
-    - Metadata GET succeeds and OPTIONS returns 204; both provide wildcard origin and consistent discovery
-      methods/headers.
+  - Metadata GET succeeds and OPTIONS returns 204; both provide wildcard origin and consistent discovery
+    methods/headers.
 - id: oauth.transport-cors
-  category: behavior
   rule: 'The MCP transport endpoint /api/mcp should also support browser-based clients and debugging tools
     using Bearer tokens: answer OPTIONS preflights, allow the MCP-specific request headers, and expose
     Retry-After and WWW-Authenticate on cross-origin transport responses.'
@@ -438,21 +347,16 @@ requirements:
     - 'Both successful and authentication-error responses expose Retry-After and WWW-Authenticate with
       the trusted origin and Vary: Origin.'
 - id: oauth.transport-origin-validation
-  category: authorization
   rule: Per the MCP Streamable HTTP transport guidance, /api/mcp should reject requests carrying an Origin
     header unless that origin matches the app's trusted origin set (public/canonical origin, localhost
     dev aliases, and allowed preview hosts). Non-browser clients that omit Origin remain supported.
   acceptance:
-    given: A private database and Node HTTP MCP routes configured per case with a public origin and
-      a distinct canonical origin, without changing process environment variables.
-    when: Request POST, OPTIONS, GET, and DELETE from trusted public/canonical/local origins, without
-      Origin, and from malicious/null/malformed origins; configure a preview origin.
-    then:
-    - Trusted and origin-less requests follow the normal protocol status; a configured preview origin
-      is accepted.
-    - Untrusted origins return the standard invalid_origin 403 without permissive CORS.
+  - Across POST, OPTIONS, GET and DELETE, compare public, canonical, loopback, preview, absent, foreign,
+    null and malformed origins.
+  - Trusted and origin-less requests follow the normal protocol status; a configured preview origin
+    is accepted.
+  - Untrusted origins return the standard invalid_origin 403 without permissive CORS.
 - id: oauth.authorization-management.oauth-usage-aggregation
-  category: privacy
   rule: Successful and failed completed OAuth operations are coalesced within each Worker request into bounded per-grant,
     Shanghai-day, feature, and channel counters before atomic upsert. Each background batch owns authentication-role
     database resources until all its writes settle, including after response cleanup; it does not reuse another request's
@@ -475,7 +379,6 @@ requirements:
     - Overflow persists as singleton batches without losing counts; rows contain no request payload, target,
       network, token, or credential data.
 - id: oauth.authorization-management.mcp-successful-operation-count
-  category: consistency
   rule: A completed, successful MCP tool call increments its grant's read or write count without
     increasing the error count. A bounded response inspection that cannot determine the result does
     not turn a successful operation into a failed operation.
@@ -494,48 +397,39 @@ requirements:
     - Session-based REST and GraphQL reads, MCP initialization, and the other user's session-based reads
       create no additional OAuth usage or transfer activity to another user or grant.
 - id: oauth.authorization-management.recent-auth-for-consent
-  category: authorization
   rule: Approving a new grant or expanding an existing grant requires an authoritative server-side session
     created at least zero and strictly less than 15 minutes ago. A stale attempt records a denied audit
     event. A valid pending consent can continue after a fresh sign-in and explicit approval.
   applies_to:
   - authorization-management
   acceptance:
-    given: Real registered clients, correctly signed consent requests, real signed session cookies, and
-      isolated production-role session and consent rows for new grants and scope expansions.
-    when: Submit approval with fresh, stale, exact 15-minute-old, future-created, revoked, or expired
-      sessions, after priming the request session cache.
-    then:
-    - Only the fresh session creates an authorization code and persists the approved scopes.
-    - Other sessions leave the grant unchanged and issue no code. Valid signed requests that do not require
-      the previous session open the reauthentication page with the original consent as the local destination.
-    - Sign-in preserves all verified OAuth query parameters, including repeated names and provider extensions
-      that share names with sign-in controls. The user sees the original consent again and can complete
-      the client's callback with the original state, PKCE, and resource.
-    - OAuth sign-in explains that the user will review permissions. Fresh sign-in for a pending request
-      tells the user that it returns to the authorization page. Only supported passkey sign-in is shown.
-    - Signed requests bound to a previous session receive the recent_auth_required restart guidance.
-    - Identified stale, boundary, and future-created sessions persist one denied audit event with the
-      appropriate grant or update action.
-    - The sign-in guidance is available in English and Chinese.
+  - Prime the request session cache before consenting with fresh, stale, exact 15-minute, future-dated,
+    revoked and expired sessions.
+  - Only the fresh session creates an authorization code and persists the approved scopes.
+  - Other sessions leave the grant unchanged and issue no code. Valid signed requests that do not require
+    the previous session open the reauthentication page with the original consent as the local destination.
+  - Sign-in preserves all verified OAuth query parameters, including repeated names and provider extensions
+    that share names with sign-in controls. The user sees the original consent again and can complete
+    the client's callback with the original state, PKCE, and resource.
+  - OAuth sign-in explains that the user will review permissions. Fresh sign-in for a pending request
+    tells the user that it returns to the authorization page. Only supported passkey sign-in is shown.
+  - Signed requests bound to a previous session receive the recent_auth_required restart guidance.
+  - Identified stale, boundary, and future-created sessions persist one denied audit event with the
+    appropriate grant or update action.
+  - The sign-in guidance is available in English and Chinese.
 - id: oauth.authorization-management.ownership-scoped-transaction
-  category: authorization
   rule: Grant revocation atomically removes the selected user-client pair's consents, access-token rows,
     refresh-token rows, pending or approved device codes, and usage aggregates together with its audit
     event.
   applies_to:
   - authorization-management
   acceptance:
-    given: Two users and two clients with consents, access/refresh tokens, pending/approved device codes,
-      and usage records.
-    when: Try another user’s consent, force a real final audit-insert failure, then revoke the selected
-      owned grant.
-    then:
-    - Ownership rejection and audit failure leave every grant artifact unchanged and create no audit event.
-    - Successful revocation atomically removes all selected user/client material with one audit event
-      and preserves both another user and another client.
+  - With two owners and two clients, attempt foreign consent mutation and force a final audit failure
+    before revoking the selected owned grant.
+  - Ownership rejection and audit failure leave every grant artifact unchanged and create no audit event.
+  - Successful revocation atomically removes all selected user/client material with one audit event
+    and preserves both another user and another client.
 - id: oauth.authorization-management.active-user-grant-enforcement
-  category: authorization
   rule: User JWTs, opaque access tokens, and refresh tokens bind the exact consent generation and scopes
     that issued them. REST, GraphQL, MCP, userinfo, and introspection require that generation to remain
     active; reauthorization cannot revive old tokens and scope reduction cannot retain broader access.
@@ -558,7 +452,6 @@ requirements:
       resumes only with the valid database connection.
     - Only an explicit skipConsent marker bypasses consent and an absent user still fails.
 - id: oauth.authorization-management.refresh-revocation-race
-  category: consistency
   rule: Refresh exchange verifies the hashed token row and exact grant generation before delegation, preserves
     that generation on the returned JWT, opaque access token, and rotated refresh token, then verifies
     it again before returning success. If revocation or reauthorization wins the race, only the old lineage
@@ -566,18 +459,14 @@ requirements:
   applies_to:
   - authorization-management
   acceptance:
-    given: Actual provider refresh exchanges for both resource-bound JWT and opaque access-token formats
-      with hashed refresh rows and exact consent generations.
-    when: Hold a successful actual provider response, revoke its grant, create a replacement generation
-      and its tokens, then release the response.
-    then:
-    - Healthy refresh preserves the original generation and scopes on JWT or opaque access and rotated
-      refresh tokens.
-    - A refresh overtaken by revocation returns invalid_grant without either token.
-    - Old-generation rows are absent by both grantId and referenceId, while replacement consent and token
-      rows remain unchanged.
+  - Hold a successful JWT or opaque refresh response, revoke its grant and create a replacement generation
+    before releasing the old response.
+  - Healthy refresh preserves the original generation and scopes on JWT or opaque access and rotated
+    refresh tokens.
+  - A refresh overtaken by revocation returns invalid_grant without either token.
+  - Old-generation rows are absent by both grantId and referenceId, while replacement consent and token
+    rows remain unchanged.
 - id: oauth.authorization-management.singleton-form-parameters
-  category: validation
   rule: OAuth token and introspection form parameters are single-valued and repeated values fail with
     invalid_request before delegation; resource remains multi-valued.
   applies_to:
@@ -589,7 +478,6 @@ requirements:
     - Every repeated singleton returns invalid_request before provider delegation.
     - Multiple resource values remain intact when the request is delegated.
 - id: oauth.authorization-management.consent-mutations
-  category: behavior
   rule: The direct provider consent-approval endpoint is unavailable. New grants and authority expansion
     use the signed authorization page; protocol grant-management endpoints cannot bypass that approval
     flow.
@@ -602,111 +490,72 @@ requirements:
     - The endpoint returns not found.
     - No approval is delegated to the provider.
 - id: oauth.authorization-revoke-valid-session
-  category: authorization
   rule: A valid authoritative session may revoke its own application grants through settings or the supported
     protocol endpoint regardless of session age.
   applies_to:
   - authorization-management
   acceptance:
-    given: A user has a valid session older than 15 minutes and two application grants.
-    when: The user revokes one grant through the protocol endpoint and another through settings.
-    then:
-    - Both revocations succeed.
-    - The selected grants are removed.
+  - Both settings and the protocol accept revocation using the valid session older than 15 minutes.
+  - The selected grants are removed.
 - id: oauth.authorization-reduction-ownership
-  category: authorization
   rule: Grant revocation and scope reduction derive the actor from the verified session and cannot change
     another user's grant. An inaccessible consent identifier returns not found.
   applies_to:
   - authorization-management
   acceptance:
-    given: Two users have distinct sessions and application grants.
-    when: One user attempts to revoke or reduce the other user's grant through protocol endpoints or settings.
-    then:
-    - The grant is not disclosed through the mutation result.
-    - The original scopes and generation remain unchanged.
+  - The grant is not disclosed through the mutation result.
+  - The original scopes and generation remain unchanged.
 - id: oauth.authorization-reduction-origin
-  category: authorization
   rule: Cookie-authenticated grant revocation and scope reduction require a trusted request origin before
     any grant state changes.
   applies_to:
   - authorization-management
   acceptance:
-    given: A user has a valid session and an owned grant.
-    when: Revocation or reduction is submitted with a foreign Origin through supported protocol endpoints
-      or settings.
-    then:
-    - Every request is rejected.
-    - The grant scopes and generation are unchanged.
+  - Every request is rejected.
+  - The grant scopes and generation are unchanged.
 - id: oauth.authorization-reduction-authoritative
-  category: authorization
   rule: Grant revocation and scope reduction revalidate the authoritative server session; a cached identity
     from a revoked or expired session cannot authorize a mutation.
   applies_to:
   - authorization-management
   acceptance:
-    given: A request has already resolved its cookie identity, then its server session is revoked or expires.
-    when: The same request invokes grant revocation or scope reduction.
-    then:
-    - The request is unauthorized despite its cached identity.
-    - The grant scopes and generation are unchanged.
+  - The request is unauthorized despite its cached identity.
+  - The grant scopes and generation are unchanged.
 - id: oauth.authorization-reduce-valid-session
-  category: authorization
   rule: An owner with a valid authoritative session may reduce an existing grant without signing in again.
     A committed reduction rotates the grant generation and invalidates credentials issued under the previous
     generation.
   applies_to:
   - authorization-management
   acceptance:
-    given: A user has a valid session older than 15 minutes, an existing grant and a token issued under
-      it.
-    when: The user reduces the grant scopes through update-consent.
-    then:
-    - The requested subset is persisted.
-    - The grant generation rotates.
-    - The old token row is removed.
+  - With a valid session older than 15 minutes, the requested subset is persisted, the generation
+    rotates, and the old token row is removed.
 - id: oauth.authorization-reduce-no-expansion
-  category: authorization
   rule: The direct update-consent endpoint accepts only subsets of the current user grant. Additional
     scopes require the signed authorization flow and its recent-authentication checks.
   applies_to:
   - authorization-management
   acceptance:
-    given: A client permits a scope that the user has not granted.
-    when: Fresh and stale valid sessions request that additional scope through update-consent.
-    then:
-    - Both requests fail.
-    - The current scope set and generation remain unchanged.
+  - Direct scope expansion fails with either a recent or an older valid session.
+  - The current scope set and generation remain unchanged.
 - id: oauth.authorization-reduce-concurrent
-  category: consistency
   rule: Concurrent scope reductions serialize against the current grant. A request based on superseded
     authority cannot restore a scope that another reduction has removed.
   applies_to:
   - authorization-management
   acceptance:
-    given: A grant has two scopes.
-    when: Two concurrent requests independently reduce it to different one-scope subsets.
-    then:
-    - Only one incompatible reduction succeeds.
-    - The other request cannot restore a scope removed by the committed reduction.
-    - The persisted grant contains one scope and a new generation.
+  - When two requests select different one-scope subsets, only one succeeds. The grant retains its
+    remaining scope and a new generation.
 - id: oauth.authorization-code-resource-binding
-  category: authorization
   rule: Authorization codes retain the resource approved at consent. Token exchange cannot substitute
     a different protected resource.
   acceptance:
-    given: A private Worker with a real public PKCE client and session, and authorization codes issued
-      through its actual HTTP authorization and consent endpoints.
-    when: Exchange MCP-bound codes at the real HTTP token route with matching MCP and substituted GraphQL
-      resource indicators.
-    then:
-    - The stored code contains the approved MCP resource; matching exchange returns a token whose audience
-      includes MCP and OIDC userinfo, with the approved user, client, scopes, and grant generation.
-    - Issued refresh tokens persist the approved MCP resource and scopes under that same grant.
-    - Resource substitution returns 400 invalid_target without access or refresh credentials and leaves
-      existing access-token and refresh-token rows unchanged.
+  - The stored code contains the approved MCP resource; matching exchange returns a token whose audience
+    includes MCP and OIDC userinfo, with the approved user, client, scopes, and grant generation.
+  - Issued refresh tokens persist the approved MCP resource and scopes under that same grant.
+  - Resource substitution returns 400 invalid_target without access or refresh credentials and leaves
+    existing access-token and refresh-token rows unchanged.
 - id: oauth.refresh-confirmation-binding
-  category: authorization
   rule: Explicit-resource refresh JWT replacement verifies the current upstream JWT and requires cnf.jkt
     and token_type to agree. It preserves matching DPoP binding, permits a valid Bearer-to-DPoP upgrade,
     and skips replacement for malformed or conflicting confirmation data, token-type mismatch, downgrade,
@@ -717,7 +566,7 @@ requirements:
   acceptance:
     given: Real stored refresh records and actual signed upstream JWTs, including a payload-tampered signature
       negative control.
-    when: The production refresh replacement service evaluates10 stored/current confirmation and token-type
+    when: The production refresh replacement service evaluates ten stored/current confirmation and token-type
       cases.
     then:
     - Valid Bearer, matching DPoP, and new DPoP binding produce appropriately bound replacements.
@@ -725,7 +574,6 @@ requirements:
       invalid signatures produce no replacement.
 capabilities:
   authorization:
-    title: Authorization
     auth: anon
     web:
       pages:
@@ -733,7 +581,6 @@ capabilities:
       - /error
     rest: stable
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -742,11 +589,9 @@ capabilities:
           secondary:
           - client.host
           - redirect.host
-          tertiary: []
       items:
       - Per-scope approval controls, Approve/Deny actions and recoverable consent failure.
   authorization-management:
-    title: Authorized Applications
     auth: user
     web:
       pages:
@@ -762,7 +607,6 @@ capabilities:
     graphql: unavailable
     mcp: unavailable
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -792,7 +636,6 @@ capabilities:
     - oauth.authorization-reduce-no-expansion
     - oauth.authorization-reduce-concurrent
   client-registration:
-    title: Client Registration & Discovery
     auth: admin
     web:
       pages:
@@ -824,7 +667,6 @@ capabilities:
         auth: anon
     mcp: unavailable
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -832,15 +674,12 @@ capabilities:
           - client.pattern
           - client.redirectUris
           - client.scopes
-          secondary: []
-          tertiary: []
       items:
       - 'Single client inventory: name/id, single-line trust/type/status badges, single-line scopes summary with full-value
         overflow tooltip, created time, confirmed delete'
       - One of three fixed client patterns that derives token auth, PKCE, consent, and end-session settings
       - Register button and one-time post-create credentials dialog
   device-authorization-grant:
-    title: Device Authorization Grant (RFC 8628)
     description: No MCP tool starts device authorization; bearer tokens minted by this flow can call REST
       and MCP when the approved device request is resource-bound and scoped appropriately, including feature:read/feature:write
       for REST.
@@ -883,25 +722,19 @@ capabilities:
         method: GET
     mcp: unavailable
     presentation:
-      kind: fields
       views:
         web-code:
           primary:
           - device.userCode
-          secondary: []
-          tertiary: []
         web-approval:
           primary:
           - client.name
           - scopes.name
           secondary:
           - resources.name
-          tertiary: []
         web-result:
           primary:
           - device.status
-          secondary: []
-          tertiary: []
       items:
       - One page-level title and description, one segmented code input and one verify action.
       - Approval and result screens.

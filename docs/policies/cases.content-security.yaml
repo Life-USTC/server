@@ -3,22 +3,14 @@ id: cases.content-security
 title: 'Cross-feature scenarios: content-security'
 requirements:
 - id: cases.content-security.suspended-user-1
-  category: authorization
-  topic: suspended-user
-  rule: A suspended user cannot create a comment through any supported mutation surface, even when the caller
-    otherwise has the comment-write OAuth scope.
-  acceptance:
-    given: An isolated active user has a browser session and separately authorized resource-bound REST, GraphQL, and MCP OAuth grants containing community.comment:write.
-    when: The user creates one comment through each of the four principals, is suspended, repeats every mutation, and opens the section composer in English and Chinese.
-    then:
-    - All four initial writes succeed; after suspension the REST principals return 403 Suspended, GraphQL returns 403 FORBIDDEN, and MCP returns its suspended domain error.
-    - The browser shows the localized suspension heading and disables its comment editor.
-    - Exactly the four initial comments remain persisted while the write scope is still granted.
+  rule: >-
+    Suspension blocks comment creation from browsers, REST sessions and REST/GraphQL/MCP bearers
+    even with community.comment:write. REST returns 403 Suspended, GraphQL 403 FORBIDDEN and MCP
+    suspended. Both locales show the suspension status and disable the editor. Prior comments remain
+    unchanged.
 - id: cases.content-security.upload-attachment-download-1
-  category: authorization
-  topic: upload-attachment-download
   applies_to:
-  - upload-attachment-download
+  - comment-attachment-download
   expectation:
     kind: attachment_download_authority
     route:
@@ -65,72 +57,29 @@ requirements:
     authorized_bytes_preserved: true
     denied_responses_hide_bytes: true
     same_url_across_states: true
-  acceptance:
-    given: An isolated owner uploads real object bytes, retains its download URL, and later attaches it to a section comment; separate viewer, administrator, and anonymous principals reuse that same URL and preview URL.
-    when: The comment changes from public to logged-in-only, is moderation-hidden, restored, and deleted, then its owner deletes the upload.
-    then:
-    - An unattached upload returns exact bytes only to its owner; active public or logged-in-only attachments also permit authenticated viewers and never anonymous requests.
-    - Moderation-hidden parents deny ordinary viewers while permitting the author and administrator; restoration restores viewer access and parent deletion removes viewer and administrator access.
-    - The owner retains independent access to their upload after parent deletion, but deleting the upload makes every signed-in principal receive 404 without bytes.
-    - Preview requests follow the same current authorization results as byte requests.
 - id: cases.content-security.destructive-actions-1
-  category: presentation
-  topic: destructive-actions
-  rule: The deletion UI announces success, permission refusal, or request failure to assistive technology.
-    Failed deletion keeps the item visible and does not announce success.
-  acceptance:
-    given: A signed-in comment owner has opened the comment deletion confirmation dialog.
-    when: A newly persisted suspension refuses deletion, a retry loses its network connection, and a later
-      retry succeeds after suspension is lifted.
-    then:
-    - Both failures expose an alert inside the open confirmation dialog, keep the comment and persisted active
-      status, and emit no success announcement.
-    - Successful deletion closes the dialog, removes the comment from the rendered thread, persists deleted
-      status, and announces success through an atomic polite live region.
+  rule: >-
+    Permission and network failures show a dialog alert, preserve the visible and active stored
+    comment and omit a success announcement. A confirmed deletion stores deleted status, closes the
+    dialog and removes the comment from the thread. Announce success in an atomic polite live
+    region.
 - id: cases.content-security.destructive-actions-2
-  category: presentation
-  topic: destructive-actions
-  rule: The suspension UI announces success, permission refusal, or request failure to assistive technology
-    and updates the displayed suspension state only after success.
-  acceptance:
-    given: An administrator is managing an unsuspended isolated user in the suspension dialog.
-    when: Administrator permission is revoked before submission, a restored administrator encounters a network
-      failure, and a final request is held pending before reaching the real service.
-    then:
-    - Permission and network failures produce dialog alerts without a success message or any persisted suspension.
-    - The pending request disables submission without presenting a completed suspension.
-    - Success persists exactly one suspension with the submitted reason, updates the visible suspension controls,
-      and announces success through an atomic polite live region.
+  rule: >-
+    While suspension is pending disable submission and keep the prior status. Permission and network
+    failures show dialog alerts without writing or announcing success. Success persists one
+    suspension with the submitted reason, updates controls and announces it in an atomic polite live
+    region.
 - id: cases.content-security.destructive-actions-3
-  category: presentation
-  topic: destructive-actions
-  rule: The moderation-hide UI announces success, permission refusal, or request failure to assistive technology
-    and changes the displayed visibility only after success.
-  acceptance:
-    given: An administrator has selected Private for an active comment in the moderation dialog.
-    when: Administrator permission is revoked before submission, a restored administrator encounters a network
-      failure, and a final request is held pending before reaching the real service.
-    then:
-    - Permission and network failures produce dialog alerts while the list row and persisted comment remain
-      active and no success message is announced.
-    - Pending submission is disabled and leaves the current visibility unchanged.
-    - Successful moderation persists softbanned status, updates the row to Private, closes the dialog, and
-      announces success through an atomic polite live region.
+  rule: >-
+    A pending hide action disables submission without changing visibility. Permission and network
+    failures keep the comment active and show dialog alerts without announcing success. Successful
+    moderation stores softbanned, shows Private, closes the dialog and announces success in an
+    atomic polite live region.
 - id: cases.content-security.deletion-confirmation
-  category: presentation
-  topic: destructive-actions
-  rule: Web account, comment, and upload deletion opens a warning confirmation dialog with explicit confirm
-    and cancel actions. Opening or cancelling the dialog does not send the deletion request or remove the
-    item; only confirmation submits deletion. Account deletion additionally follows the exact-word check
-    owned by cases.account.account-deletion-1.
-  acceptance:
-    given: An isolated owner has an account, an active comment, and an uploaded real file.
-    when: The owner opens, cancels, reopens, and confirms each deletion dialog in the browser.
-    then:
-    - Each dialog presents a warning and explicit confirmation and cancellation actions.
-    - Opening and cancelling send no deletion request and preserve the current account, active comment,
-      or upload.
-    - Confirmation sends exactly one deletion request and deletes the selected resource.
+  rule: >-
+    Account, comment and upload deletion dialogs warn about the action and offer explicit confirm
+    and cancel. Opening and cancelling write nothing. Confirmation sends one deletion for the chosen
+    resource. Account deletion also follows cases.account.account-deletion-1.
 refs:
 - feature: comment
   capability: object-comment-section
@@ -141,13 +90,6 @@ refs:
 - feature: user
   capability: settings
 - feature: admin
-topics:
-- id: suspended-user
-  title: Suspended user
-- id: upload-attachment-download
-  title: Upload attachment download
-- id: destructive-actions
-  title: Destructive actions
 
 rationale:
 - Security is a cross-feature concern rather than an independent feature. The former security.anonymous-and-traceable

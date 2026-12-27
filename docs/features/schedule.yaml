@@ -19,100 +19,42 @@ access:
     via MCP; public schedule retrieval is available through REST and MCP.
 requirements:
 - id: schedule.teacher-participation
-  category: behavior
-  rule: A physical meeting is represented once even when several teachers participate.
-  acceptance:
-    given: One physical meeting has two distinct same-name teachers and independently stored participation
-      facts.
-    when: The database read model loads the meeting and filters by each teacher identity.
-    then:
-    - The section contains exactly one meeting and each teacher filter returns that same meeting once.
-    - Both distinct teacher identities and their different facts survive the DTO projection.
+  rule: >-
+    A physical meeting appears once regardless of instructor count. Filtering by any participating
+    Teacher finds the same meeting once, retaining every public identity and its assignment facts.
 - id: schedule.schedule-as-context
-  category: presentation
-  rule: The section calendar presents meeting dates/times, teachers and available location context with
-    links to the relevant public details.
-  acceptance:
-    given: A public Section has dated meetings with known teachers, room, building and campus.
-    when: The browser displays the Section timetable and resolves its teacher links.
-    then:
-    - Meeting date/start/end and available room/building/campus context are visible.
-    - Each teacher from the actual meeting appears with a working public identity link.
-    - Desktop and mobile timetable screenshots preserve readable meeting context.
+  rule: >-
+    Desktop and mobile agenda rows show meeting date, clocks, available room/building/campus and
+    working public links for each participating Teacher.
 - id: schedule.public-rest-locale-cache
-  category: consistency
-  rule: 'Public schedule REST output is determined by URL parameters: omitted locale uses zh-cn and locale=en-us
-    selects English. Cookie and Accept-Language do not personalize the output.'
-  acceptance:
-    given: A course has distinct Chinese and English labels, and request cookies/Accept-Language conflict.
-    when: The actual public schedule REST route handles omitted and explicit Chinese/English locale query
-      values.
-    then:
-    - Omitted locale produces Chinese and explicit English produces the English course label.
-    - Identical URLs retain identical public-cacheable output irrespective of cookies or Accept-Language.
+  rule: >-
+    URL determines the public schedule REST representation and cache policy. Default to zh-cn or use
+    explicit locale=en-us. Cookies and Accept-Language cannot change identical URL results.
 - id: schedule.teacher-participation-facts
-  category: behavior
-  rule: Each schedule teacher retains independent source periods and exerciseClass facts; unsupported
-    participation facts remain null.
-  acceptance:
-    given: Three source teacher rows describe the same meeting with different fractional periods/flags
-      and one unknown pair.
-    when: The actual mapper and schedule importer write three input orders to PostgreSQL, followed by
-      public REST reads.
-    then:
-    - The same meeting identity is retained across imports.
-    - Each teacher retains its independent facts and unsupported values remain null in both storage and
-      public output.
+  rule: >-
+    Preserve meeting identity across imports. Teacher participation retains independent source
+    periods and exerciseClass facts. Unsupported facts stay null in storage and public projections.
 - id: schedule.teacher-participation-output
-  category: behavior
-  rule: Public schedule-list and Section-schedule REST/MCP reads expose each teacher identity and independent
-    participation facts; teachers is the flat identity projection of the same relation.
-  acceptance:
-    given: One imported meeting has three same-name teachers with distinct public IDs/codes and different
-      participation facts.
-    when: Anonymous REST and registered MCP list and Section schedule calls retrieve the meeting.
-    then:
-    - All four outputs retain all three distinct public identities and exact independent facts.
-    - Each flat teachers array equals the identity projection of teacherParticipations.
+  rule: >-
+    REST and MCP schedule lists and Section schedules expose each public identity and its own
+    participation facts. Each teachers array is the flat identity projection of
+    teacherParticipations.
 - id: schedule.viewer-scoped-section-projection
-  category: consistency
-  rule: Viewer-scoped schedule and exam reads load only the section context their payload publishes.
-    Schedule DTO and explicitly compact calendar readers load course, semester, campus and openDepartment.
-    Full calendar payloads, the MCP exam list and paginated readers keep the catalog lookup relations
-    their schemas and GraphQL Section and Course types expose. Calendar reads preserve full context
-    unless their consumer explicitly requests compact context.
-  acceptance:
-    given: A user subscribes to a section whose course and section carry every catalog lookup relation.
-    when: The actual read models serve schedule DTOs, calendar sources, the MCP exam list and paginated
-      GraphQL schedule/exam pages.
-    then:
-    - Schedule DTO and compact calendar reads request course, semester, campus and openDepartment, and omit
-      examMode, teachLanguage and the six course lookup relations.
-    - Full calendar payloads, the MCP exam list and paginated GraphQL reads retain every catalog lookup relation.
+  rule: >-
+    Schedule DTOs and explicitly compact calendar readers load course, semester, campus and
+    openDepartment. They omit examMode, teachLanguage and course lookup relations. Full calendar,
+    MCP exams and paginated GraphQL preserve published catalog lookups. Calendar defaults to full
+    context.
 - id: schedule.group-section
-  category: consistency
-  rule: A meeting and its schedule group belong to the same section at commit.
-  acceptance:
-    given: An importer moves a group and its meetings to another section.
-    when: It updates the group before replaying meetings in the same transaction.
-    then:
-    - The move succeeds when the resulting sections agree. A partial move cannot commit.
-    - Section schedules and schedule groups show the meeting in the same destination section.
+  rule: >-
+    Meetings and their groups must share a Section after commit. Reject a partial move. Section
+    schedule and group readers show a complete move in the same destination.
 - id: schedule.section-schedule-default-bound
-  category: validation
-  rule: A section schedule read without explicit pagination or limit returns at most the documented maximum of 200
-    meetings ordered by date, start time and ID. The schedule-groups read publishes groups with at most
-    200 meetings each in the same order, without loading the surrounding section record.
-  acceptance:
-    given: A section has more meetings than the documented section schedule maximum.
-    when: The actual read models serve a section schedule request that omits limit and a schedule-groups
-      request.
-    then:
-    - The schedule query is bounded by the documented maximum instead of returning every meeting.
-    - The schedule-groups query selects groups only and returns the first 200 meetings of each group
-      in the same chronological order.
+  rule: >-
+    Without explicit page or limit, Section schedules return at most 200 meetings ordered by date,
+    start time and ID. Group reads use the same order and first 200 meetings per group without
+    loading the Section.
 - id: schedule.section-rest-complete-pagination
-  category: consistency
   applies_to:
   - section-schedule
   expectation:
@@ -134,15 +76,10 @@ requirements:
     page_size_echoed: true
     complete_total: true
     exhausted_items: 0
-  acceptance:
-    given: Active and retired teaching sections each have more than 200 meetings, including known rooms and teacher participation facts.
-    when: Anonymous callers traverse the section-scoped date-filtered pages and request an exhausted page.
-    then:
-    - Every matching meeting appears exactly once in stable order, with the complete filtered total.
-    - Meetings after the first 200 retain their room, teacher participation and schedule-group context, including retired sections.
-    - Exhausted pages contain no items and retain the filtered total.
+  acceptance: >-
+    Stable pages include each matching meeting once, even beyond 200, retaining room, participation
+    and group context for active and retired Sections.
 - id: schedule.section-rest-page-number
-  category: validation
   applies_to:
   - section-schedule
   expectation:
@@ -151,13 +88,8 @@ requirements:
     operation: GET /api/catalog/sections/[jwId]/schedules
     inputs:
       page: {type: integer, minimum: 1, maximum: 100000}
-  acceptance:
-    given: A caller requests a section-scoped schedule page.
-    when: The page number is fractional or outside its bounds.
-    then:
-    - Invalid values return 400, while exhausted valid pages remain available.
+  acceptance: Invalid input returns 400. Valid exhausted pages remain accessible.
 - id: schedule.section-rest-page-size
-  category: validation
   applies_to:
   - section-schedule
   expectation:
@@ -166,13 +98,8 @@ requirements:
     operation: GET /api/catalog/sections/[jwId]/schedules
     inputs:
       pageSize: {type: integer, minimum: 1, maximum: 100}
-  acceptance:
-    given: A caller requests a section-scoped schedule page.
-    when: The page size is within or outside its bounds.
-    then:
-    - Valid sizes are echoed and invalid sizes return 400.
+  acceptance: Echo the valid page size. Invalid sizes return 400.
 - id: schedule.workspace-list-input-bounds
-  category: validation
   applies_to:
   - my-schedule
   expectation:
@@ -183,35 +110,18 @@ requirements:
     inputs:
       weekday: {type: integer, minimum: 1, maximum: 7, required: false}
       limit: {type: integer, minimum: 1, maximum: 300, default: 150}
-  acceptance:
-    given: An authenticated caller lists personal schedules through REST or MCP.
-    when: Weekday and limit inputs are omitted, at their boundaries, fractional, or outside their intervals.
-    then:
-    - Omitted weekday leaves results unfiltered and omitted limit uses 150.
-    - Weekdays 1 and 7 and limits 1 and 300 pass; fractional or out-of-range values are rejected before reading.
+  acceptance: >-
+    An omitted weekday leaves results unfiltered. Reject fractional and out-of-range inputs before
+    reading.
 - id: schedule.graphql-teacher-participation-output
-  category: behavior
-  rule: Authorized workspace GraphQL schedules expose teacher identities and independent participation
-    facts through paginated teachers and teacherParticipations relations for the current user's subscribed
-    sections.
-  acceptance:
-    given: Only one of two users subscribes to a meeting with three distinct same-name teachers and independent
-      participation facts.
-    when: The actual Yoga endpoint reads each user's workspace schedules and traverses two-item pages
-      of both nested relations.
-    then:
-    - The subscriber sees one physical meeting; the unrelated user sees none.
-    - REST, GraphQL and MCP select the same meetings in date, start time and ID order for
-      equivalent filters. A teacher with several meetings cannot multiply rows or inflate totals.
-    - Both nested relations report total three and return all exact public identities and facts across
-      pages.
+  rule: >-
+    Workspace GraphQL serves only subscribed Section meetings. Equivalent REST, GraphQL and MCP
+    filters select the same meetings in date, start-time and ID order. Teacher joins never duplicate
+    rows or inflate totals. Paginated teachers and teacherParticipations expose all identities and
+    their independent facts.
 capabilities:
   my-schedule:
-    title: My Schedule
     auth: user
-    links:
-      models:
-      - Schedule
     web:
       pages:
       - /workspace/calendar
@@ -229,7 +139,6 @@ capabilities:
       fields:
       - parent: Workspace
         name: schedules
-        auth: user
         required_scopes:
         - workspace.schedule:read
         rest_equivalent: GET /api/workspace/schedules
@@ -249,7 +158,6 @@ capabilities:
         requirement_refs:
         - schedule.workspace-list-input-bounds
     presentation:
-      kind: fields
       views:
         web-agenda:
           primary:
@@ -284,7 +192,6 @@ capabilities:
           - schedules.teachers.nameCn
           - schedules.section.code
           - schedules.id
-          tertiary: []
       items:
       - Monday-first seven-day grid with today highlighted.
       filters:
@@ -292,11 +199,7 @@ capabilities:
     requirement_refs:
     - calendar.event-card-types
   public-schedule-query:
-    title: Public Schedule Query
     auth: anon
-    links:
-      models:
-      - Schedule
     web: unavailable
     rest:
       routes:
@@ -315,7 +218,6 @@ capabilities:
         notes:
         - MCP limit accepts 1-100 and rejects out-of-range values instead of clamping.
     presentation:
-      kind: fields
       views:
         mcp-catalog-schedule-list:
           primary:
@@ -328,7 +230,6 @@ capabilities:
           - data.teachers.nameCn
           - data.section.code
           - data.id
-          tertiary: []
       filters:
       - sectionId
       - sectionJwId
@@ -342,11 +243,7 @@ capabilities:
     requirement_refs:
     - calendar.event-card-types
   section-schedule:
-    title: Section Schedule
     auth: anon
-    links:
-      models:
-      - Schedule
     web:
       pages:
       - /catalog/sections/[jwId]/schedule
@@ -386,7 +283,6 @@ capabilities:
         - Accepts optional atTime to anchor the 7-day window to a specific moment instead of the server
           clock; useful for asking about a future week.
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -409,7 +305,6 @@ capabilities:
           - schedules.teachers.nameCn
           - schedules.id
           - section.code
-          tertiary: []
         mcp-workspace-calendar-timeline-get:
           primary:
           - events.at
@@ -417,7 +312,6 @@ capabilities:
           - events.type
           secondary:
           - events.payload
-          tertiary: []
     requirement_refs:
     - calendar.event-card-types
     - schedule.section-rest-complete-pagination

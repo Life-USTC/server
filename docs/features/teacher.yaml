@@ -16,7 +16,6 @@ access:
     course and section results.
 requirements:
 - id: teacher.web-table-filters
-  category: behavior
   rule: >-
     Filter by name, code, email, department, title and active Section count in the Web table and
     public REST, GraphQL and MCP. Multiple metadata IDs match as alternatives. A departmentId or
@@ -27,22 +26,18 @@ requirements:
     with only retired history. Intersect all filters before pagination and preserve stable page
     order, exact totals and the public field projection.
 - id: teacher.list-hides-sparse-columns
-  category: presentation
   rule: >-
     Hide a title or email column when every visible row on the desktop page lacks the corresponding
     value. Link positive Section counts to /catalog/teachers/[id]/sections.
 - id: teacher.identified-by-name
-  category: presentation
   rule: >-
     Use the localized Teacher name as the primary label in desktop rows and mobile cards. Equal
     names retain independent links and each record's own available department and title.
 - id: teacher.section-code-auxiliary
-  category: presentation
   rule: >-
     Use the Teacher name as the heading on desktop and mobile. In teaching history, show the course
     name and the Section code as a monospace auxiliary field.
 - id: teacher.public-list-cache
-  category: consistency
   rule: >-
     URL locale, filters and page determine the public REST representation and its cache policy for
     anonymous and signed-in callers. Omission selects zh-cn and locale=en-us selects English. Cookie
@@ -51,20 +46,17 @@ requirements:
   rationale: Revision-scoped caches may share these viewer-independent reads across transports. Cache
     topology is an architecture choice; revision freshness and locale separation remain required.
 - id: teacher.mobile-detail-hierarchy
-  category: presentation
   rule: >-
     At 320 and 390 pixels in Chinese and English, use a wrapping localized name heading without
     horizontal overflow. Make public department and title reachable through More details. Show the
     course name on each offering and link to the exact Section.
 - id: teacher.detail-canonical-url
-  category: behavior
   rule: >-
     Use /catalog/teachers/[id] with the Teacher database ID for the overview and show the Teacher
     name. Give each sidebar tab its own child page and resolve legacy fragments to the matching
     page. Canonical URLs omit query and fragment. A legacy #sections link preserves sectionsPage in
     the browser URL.
 - id: teacher.bounded-detail-history
-  category: consistency
   rule: >-
     Serve stable 20-row batches and the full count, including retired offerings. End ordering in
     unique jwId. On desktop and mobile, append batches once without replacing existing rows,
@@ -74,10 +66,6 @@ requirements:
     Only the sections tab sends offering rows in Web HTML or navigation data. Other tabs reuse the
     first public core without serializing its history.
 - id: teacher.chronological-history
-  category: consistency
-  rule: >-
-    Show newest semesters first even when upstream semester IDs have a different order. Anonymous
-    desktop and mobile history reads leave the offerings unchanged.
   expectation:
     kind: ordered_page
     operation: historical_offerings
@@ -87,14 +75,15 @@ requirements:
     tie_breakers: [semester, section]
   surfaces:
   - web
+  acceptance: >-
+    Show newest semesters first even when upstream semester IDs have a different order. Anonymous
+    desktop and mobile history reads leave the offerings unchanged.
 - id: teacher.history-page-validation
-  category: validation
   requirement_refs: [teacher.history-page-default]
   rule: >-
     Reject leading zeros, signs, fractions, exponents, whitespace, nonpositive pages and unsafe
     offsets in sectionsPage with 400 before catalog or viewer reads.
 - id: teacher.public-detail-fields
-  category: behavior
   rule: >-
     Public Teacher detail includes identity identifiers, both original names, localized primary and
     secondary names, department and title identifiers and context, email, telephone, mobile,
@@ -106,7 +95,6 @@ requirements:
     These purposes preserve the current public detail boundary without exposing additional source fields.
     Embedded course and section references retain their narrower, separately specified identity shapes.
 - id: teacher.public-detail-cache
-  category: consistency
   rule: >-
     Keep entity IDs, locales, include shapes and import revisions separate. A cached representation
     stays stable until the new generation is published or its own freshness deadline passes.
@@ -115,10 +103,6 @@ requirements:
   rationale: A shared runtime cache is an implementation option; this requirement constrains observable
     identity, shape and freshness.
 - id: teacher.history-page-default
-  category: behavior
-  rule: >-
-    Pass a supplied valid page unchanged to the reader. Compute a safe row offset even at the
-    maximum page.
   expectation:
     kind: input_constraints
     surface: web
@@ -126,8 +110,10 @@ requirements:
     inputs:
       sectionsPage: {type: integer, format: positive_decimal, minimum: 1, maximum: 450359962737050, default: 1}
     invalid_status: 400
+  acceptance: >-
+    Pass supplied valid pages unchanged to the reader, including the largest value with a safe
+    offset.
 - id: teacher.section-history-pagination
-  category: consistency
   rule: >-
     REST, GraphQL and MCP history uses the Teacher resource ID and returns each related active or
     retired offering once in stable newest-semester order with exact totals, localized public
@@ -144,13 +130,7 @@ capabilities:
     - mcp.catalog-pagination
     - openapi.public-catalog-search-boundaries
     - graphql.search-boundary
-    title: Teacher List & Filter
     auth: anon
-    links:
-      models:
-      - Teacher
-      ui:
-      - List Table
     web:
       pages:
       - /catalog/teachers
@@ -168,7 +148,6 @@ capabilities:
       - name: catalog_teacher_search
         rest_equivalent: GET /api/catalog/teachers
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -193,20 +172,11 @@ capabilities:
           - data.teacherTitle.nameCn
           - data.code
           - data.id
-          tertiary: []
       filters:
       - search
       - departmentId
   teacher-detail:
-    title: Teacher Detail
     auth: anon
-    links:
-      models:
-      - Teacher
-      ui:
-      - Detail Hero
-      - Detail Two-Column Stream
-      - Basic Info Card
     web:
       pages:
       - /catalog/teachers/[id]
@@ -236,7 +206,6 @@ capabilities:
       - name: catalog_teacher_section_list
         rest_equivalent: GET /api/catalog/teachers/[id]/sections
     presentation:
-      kind: fields
       views:
         web:
           primary:
