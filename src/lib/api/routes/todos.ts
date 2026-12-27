@@ -1,180 +1,145 @@
 import {
+  createTodo,
+  deleteOwnedTodo,
+  getOwnedTodo,
+  listTodoPage,
+  listTodoSummary,
+  updateOwnedTodo,
+} from "@/features/todos/server/todo-service";
+import {
   badRequest,
+  createdJsonResponse,
   handleRouteError,
-  parseRouteInput,
+  jsonResponse,
+  notFound,
+  parseResourceIdParam,
   parseRouteJsonBody,
   parseRouteSearchParams,
 } from "@/lib/api/helpers";
+import { todosQuerySchema } from "@/lib/api/schemas/misc-query-schemas";
 import {
-  createTodoAction,
-  deleteTodoAction,
-  getTodoAction,
-  listTodoPageAction,
-  listTodosAction,
-  updateTodoAction,
-} from "@/lib/api/routes/todo-actions";
-import {
-  resourceIdPathParamsSchema,
   todoCreateRequestSchema,
-  todosQuerySchema,
   todoUpdateRequestSchema,
-} from "@/lib/api/schemas/request-schemas";
+} from "@/lib/api/schemas/request-user-mutation-schemas";
 import { requireAuth } from "@/lib/auth/api-auth";
 import { parseDateInput } from "@/lib/time/parse-date-input";
 
-export type TodoIdParams = { id: string };
+type TodoIdParams = { id: string };
 
-export function parseTodoIdParams(params: TodoIdParams) {
-  const parsedParams = parseRouteInput(
-    params,
-    resourceIdPathParamsSchema,
-    "Invalid todo ID",
-  );
-  if (parsedParams instanceof Response) {
-    return parsedParams;
-  }
-  return parsedParams.id;
+function requireTodo(request: Request, action: "read" | "write") {
+  return requireAuth(request, {
+    bearerScope: { feature: "workspace.todo", action },
+  });
 }
 
-export function parseTodosQuery(request: Request) {
-  const { searchParams } = new URL(request.url);
-  return parseRouteSearchParams(
-    searchParams,
+function parseTodoDueAt(input: unknown) {
+  if (input === undefined) return undefined;
+  const dueAt = parseDateInput(input);
+  return dueAt === undefined ? badRequest("Invalid due date") : dueAt;
+}
+
+export async function getTodosRoute(request: Request) {
+  const auth = await requireTodo(request, "read");
+  if (auth instanceof Response) return auth;
+  const query = parseRouteSearchParams(
+    new URL(request.url).searchParams,
     todosQuerySchema,
     "Invalid todo query",
     { logErrors: true },
   );
-}
-
-export function parseTodoCreateBody(request: Request) {
-  return parseRouteJsonBody(
-    request,
-    todoCreateRequestSchema,
-    "Invalid todo request",
-  );
-}
-
-export function parseTodoUpdateBody(request: Request) {
-  return parseRouteJsonBody(
-    request,
-    todoUpdateRequestSchema,
-    "Invalid todo update",
-  );
-}
-
-export function parseTodoDueAt(dueAtRaw: unknown) {
-  if (dueAtRaw === undefined) return { ok: true as const, dueAt: undefined };
-  const dueAt = parseDateInput(dueAtRaw);
-  if (dueAt === undefined) {
-    return { ok: false as const, response: badRequest("Invalid due date") };
-  }
-  return { ok: true as const, dueAt };
-}
-
-export async function getTodosRoute(request: Request) {
-  const auth = await requireAuth(request, {
-    bearerScope: { feature: "workspace.todo", action: "read" },
-  });
-  if (auth instanceof Response) return auth;
+  if (query instanceof Response) return query;
+  const { limit, page, pageSize, ...filters } = query;
   const { userId } = auth;
 
-  const parsedQuery = parseTodosQuery(request);
-  if (parsedQuery instanceof Response) {
-    return parsedQuery;
-  }
-  const { limit, page, pageSize, ...filters } = parsedQuery;
-
   try {
-    if (page !== undefined || pageSize !== undefined) {
-      return await listTodoPageAction(userId, filters, {
-        page: page ?? 1,
-        pageSize: pageSize ?? 20,
-      });
-    }
-    return await listTodosAction(userId, filters, limit);
+    const result =
+      page !== undefined || pageSize !== undefined
+        ? await listTodoPage({
+            userId,
+            filters,
+            pagination: { page: page ?? 1, pageSize: pageSize ?? 20 },
+            includeCounts: true,
+          })
+        : await listTodoSummary({ userId, take: limit, filters });
+    return jsonResponse(result);
   } catch (error) {
     return handleRouteError("Failed to fetch todos", error);
   }
 }
 
 export async function postTodoRoute(request: Request) {
-  const auth = await requireAuth(request, {
-    bearerScope: { feature: "workspace.todo", action: "write" },
-  });
+  const auth = await requireTodo(request, "write");
   if (auth instanceof Response) return auth;
-  const { userId } = auth;
-
-  const parsedBody = await parseTodoCreateBody(request);
-  if (parsedBody instanceof Response) {
-    return parsedBody;
-  }
-
-  const parsedDueAt = parseTodoDueAt(parsedBody.dueAt);
-  if (!parsedDueAt.ok) return parsedDueAt.response;
+  const body = await parseRouteJsonBody(
+    request,
+    todoCreateRequestSchema,
+    "Invalid todo request",
+  );
+  if (body instanceof Response) return body;
+  const dueAt = parseTodoDueAt(body.dueAt);
+  if (dueAt instanceof Response) return dueAt;
 
   try {
-    return await createTodoAction(userId, parsedBody, parsedDueAt.dueAt);
+    const todo = await createTodo({ ...body, userId: auth.userId, dueAt });
+    return createdJsonResponse(
+      { id: todo.id },
+      `/api/workspace/todos/${encodeURIComponent(todo.id)}`,
+    );
   } catch (error) {
     return handleRouteError("Failed to create todo", error);
   }
 }
 
 export async function getTodoRoute(request: Request, params: TodoIdParams) {
-  const id = parseTodoIdParams(params);
+  const id = parseResourceIdParam(params, "todo");
   if (id instanceof Response) return id;
-
-  const auth = await requireAuth(request, {
-    bearerScope: { feature: "workspace.todo", action: "read" },
-  });
+  const auth = await requireTodo(request, "read");
   if (auth instanceof Response) return auth;
 
   try {
-    return await getTodoAction(id, auth.userId);
+    const todo = await getOwnedTodo(id, auth.userId);
+    return todo ? jsonResponse(todo) : notFound();
   } catch (error) {
     return handleRouteError("Failed to fetch todo", error);
   }
 }
 
 export async function patchTodoRoute(request: Request, params: TodoIdParams) {
-  const id = parseTodoIdParams(params);
+  const id = parseResourceIdParam(params, "todo");
   if (id instanceof Response) return id;
-
-  const auth = await requireAuth(request, {
-    bearerScope: { feature: "workspace.todo", action: "write" },
-  });
+  const auth = await requireTodo(request, "write");
   if (auth instanceof Response) return auth;
-  const { userId } = auth;
-
-  const parsedBody = await parseTodoUpdateBody(request);
-  if (parsedBody instanceof Response) {
-    return parsedBody;
-  }
-
-  const parsedDueAt = parseTodoDueAt(parsedBody.dueAt);
-  if (!parsedDueAt.ok) return parsedDueAt.response;
+  const body = await parseRouteJsonBody(
+    request,
+    todoUpdateRequestSchema,
+    "Invalid todo update",
+  );
+  if (body instanceof Response) return body;
+  const dueAt = parseTodoDueAt(body.dueAt);
+  if (dueAt instanceof Response) return dueAt;
 
   try {
-    return await updateTodoAction(id, userId, {
-      ...parsedBody,
-      dueAt: parsedDueAt.dueAt,
+    const result = await updateOwnedTodo({
+      id,
+      userId: auth.userId,
+      data: { ...body, dueAt },
     });
+    if (result.ok) return jsonResponse({ success: true, todo: result.todo });
+    return result.error === "not_found" ? notFound() : badRequest("No changes");
   } catch (error) {
     return handleRouteError("Failed to update todo", error);
   }
 }
 
 export async function deleteTodoRoute(request: Request, params: TodoIdParams) {
-  const id = parseTodoIdParams(params);
+  const id = parseResourceIdParam(params, "todo");
   if (id instanceof Response) return id;
-
-  const auth = await requireAuth(request, {
-    bearerScope: { feature: "workspace.todo", action: "write" },
-  });
+  const auth = await requireTodo(request, "write");
   if (auth instanceof Response) return auth;
-  const { userId } = auth;
 
   try {
-    return await deleteTodoAction(id, userId);
+    const result = await deleteOwnedTodo(id, auth.userId);
+    return result.ok ? jsonResponse({ success: true }) : notFound();
   } catch (error) {
     return handleRouteError("Failed to delete todo", error);
   }

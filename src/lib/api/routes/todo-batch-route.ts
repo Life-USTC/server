@@ -8,13 +8,13 @@ import {
   schemaJsonResponse,
 } from "@/lib/api/helpers";
 import {
-  todoBatchDeleteRequestSchema,
-  todoCompletionBatchRequestSchema,
-} from "@/lib/api/schemas/request-schemas";
-import {
   todoBatchDeleteResponseSchema,
   todoCompletionBatchResponseSchema,
-} from "@/lib/api/schemas/response-schemas";
+} from "@/lib/api/schemas/misc-response-schema-core";
+import {
+  todoBatchDeleteRequestSchema,
+  todoCompletionBatchRequestSchema,
+} from "@/lib/api/schemas/request-user-mutation-schemas";
 import { requireAuth } from "@/lib/auth/api-auth";
 
 export async function patchTodoBatchRoute(request: Request) {

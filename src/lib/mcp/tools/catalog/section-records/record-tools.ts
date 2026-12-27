@@ -1,6 +1,6 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { CATALOG_MAX_PAGE } from "@/features/catalog/lib/catalog-list-query";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   flexDateInputSchema,
   mcpLocaleInputSchema,
@@ -10,7 +10,7 @@ import { listExamsBySectionAction } from "./exam-record-actions";
 import { querySchedulesAction } from "./schedule-query-action";
 import { listSchedulesBySectionAction } from "./schedule-section-list-action";
 
-export function registerSectionRecordTools(server: McpServer) {
+export function registerSectionRecordTools(server: McpToolRegistrar) {
   server.registerTool(
     "catalog_schedule_list",
     {

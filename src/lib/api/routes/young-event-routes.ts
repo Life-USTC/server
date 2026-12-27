@@ -16,7 +16,7 @@ import {
   errorResponse,
   handleRouteError,
   notFound,
-  parseRouteParams,
+  parseRouteInput,
   parseRouteQuery,
   schemaJsonResponse,
 } from "@/lib/api/helpers";
@@ -105,8 +105,8 @@ export async function getYoungOrganizerDetailRoute(
   _request: Request,
   params: { organizerId: string },
 ) {
-  const parsed = await parseRouteParams(
-    Promise.resolve(params),
+  const parsed = parseRouteInput(
+    params,
     youngOrganizerIdPathParamsSchema,
     "Invalid young organizer ID",
   );
@@ -204,8 +204,8 @@ export async function getYoungEventImageRoute(
   _request: Request,
   params: { youngId: string },
 ) {
-  const parsed = await parseRouteParams(
-    Promise.resolve(params),
+  const parsed = parseRouteInput(
+    params,
     youngEventYoungIdPathParamsSchema,
     "Invalid young event ID",
   );

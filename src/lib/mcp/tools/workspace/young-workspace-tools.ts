@@ -1,4 +1,3 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
   listYoungNotifications,
@@ -13,6 +12,7 @@ import {
   setYoungOrganizerSubscription,
   YoungSubscriptionNotFoundError,
 } from "@/features/young/server/young-subscription-service";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   getUserId,
   jsonToolResult,
@@ -42,7 +42,7 @@ const page = {
   mode: mcpModeInputSchema,
 };
 
-export function registerYoungWorkspaceTools(server: McpServer) {
+export function registerYoungWorkspaceTools(server: McpToolRegistrar) {
   server.registerTool(
     "workspace_young_organizer_subscription_get",
     {

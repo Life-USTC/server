@@ -9,11 +9,11 @@ import {
   parseRouteInput,
   parseRouteSearchParams,
 } from "@/lib/api/helpers";
+import { sectionsCalendarQuerySchema } from "@/lib/api/schemas/content-query-schemas";
 import {
   jwIdPathParamsSchema,
-  sectionsCalendarQuerySchema,
   userCalendarPathParamsSchema,
-} from "@/lib/api/schemas/request-schemas";
+} from "@/lib/api/schemas/request-path-schemas";
 
 export function parseSectionsCalendarIds(request: Request) {
   const { searchParams } = new URL(request.url);

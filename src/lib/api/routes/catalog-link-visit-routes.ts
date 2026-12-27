@@ -2,7 +2,7 @@ import {
   recordCatalogLinkClick,
   resolveCatalogLinkBySlug,
 } from "@/features/catalog-links/server/catalog-link-service";
-import { catalogLinkVisitQuerySchema } from "@/lib/api/schemas/request-schemas";
+import { catalogLinkVisitQuerySchema } from "@/lib/api/schemas/misc-query-schemas";
 import { resolveSessionUserId } from "@/lib/auth/api-auth";
 import { checkUserMutationRateLimit } from "@/lib/security/user-mutation-rate-limit";
 

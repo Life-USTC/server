@@ -19,10 +19,7 @@ import { registerProfileTools } from "@/lib/mcp/tools/workspace/profile-tools";
 import { registerWorkspaceDataTools } from "@/lib/mcp/tools/workspace/workspace-data-tools";
 import { registerWorkspaceTools } from "@/lib/mcp/tools/workspace/workspace-tools";
 import { CAMPUS_TIME_INSTRUCTIONS } from "./campus-time-output";
-import {
-  assertRegisteredMcpToolMetadata,
-  installMcpToolDescriptorDefaults,
-} from "./tool-descriptors";
+import { createMcpToolRegistry } from "./tool-descriptors";
 import { registerYoungWorkspaceTools } from "./tools/workspace/young-workspace-tools";
 
 const SERVER_INSTRUCTIONS = [
@@ -36,19 +33,7 @@ const SERVER_INSTRUCTIONS = [
   `For GraphQL, use the ${GRAPHQL_OPERATION_PROMPT_NAME} prompt before graphql_operation_run.`,
 ].join(" ");
 
-export function createMcpServer() {
-  const server = new McpServer(
-    {
-      name: "life-ustc-mcp",
-      version: "1.0.0",
-    },
-    {
-      instructions: SERVER_INSTRUCTIONS,
-    },
-  );
-
-  installMcpToolDescriptorDefaults(server);
-
+const registerMcpTools = createMcpToolRegistry((server) => {
   registerBusTools(server);
   registerCommentTools(server);
   registerDescriptionTools(server);
@@ -64,8 +49,21 @@ export function createMcpServer() {
   registerWorkspaceDataTools(server);
   registerCalendarTools(server);
   registerGraphqlOperationTool(server);
+});
+
+export function createMcpServer(onlyTool?: string) {
+  const server = new McpServer(
+    {
+      name: "life-ustc-mcp",
+      version: "1.0.0",
+    },
+    {
+      instructions: SERVER_INSTRUCTIONS,
+    },
+  );
+
+  registerMcpTools(server, onlyTool);
   registerGraphqlResources(server);
   registerGraphqlPrompts(server);
-  assertRegisteredMcpToolMetadata(server);
   return server;
 }

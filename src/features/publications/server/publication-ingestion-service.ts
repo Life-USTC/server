@@ -17,6 +17,7 @@ import {
   ingestFreshPublications,
   ingestItem,
   planFreshPublicationGroups,
+  prepareIndependentRevisions,
   type RegisteredSource,
   result,
   validateSourceDescriptors,
@@ -88,6 +89,56 @@ function storedResult(
   return record as unknown as PublicationIngestionBatchResult;
 }
 
+async function registerSources(
+  tx: Prisma.TransactionClient,
+  sources: PublicationIngestionBatchRequest["sources"],
+) {
+  const descriptors = sources.map((source) => ({
+    ...source,
+    organizationLevel:
+      source.organizationLevel === undefined
+        ? undefined
+        : parsePublicationSourceOrganizationLevel(source.organizationLevel),
+    hasLimit: source.maxImagesPerPage !== undefined,
+  }));
+
+  // Lock each source before reading its publications. Take locks in a stable
+  // order across concurrent batches, including when descriptors are partial.
+  // Only the image limit distinguishes an explicit null from an omitted field.
+  const rows = await tx.$queryRaw<RegisteredSource[]>`
+    WITH input AS MATERIALIZED (
+      SELECT * FROM jsonb_to_recordset(${JSON.stringify(descriptors)}::jsonb) AS s(
+        id text, name text, "organizationLevel" "PublicationSourceOrganizationLevel",
+        "allowedHosts" text[], "blockedHosts" text[], "seedUrls" text[], aliases text[],
+        "discoveryOnly" boolean, "maxImagesPerPage" int, "hasLimit" boolean
+      )
+    )
+    INSERT INTO "PublicationSource" AS current (
+      id, name, "organizationLevel", "allowedHosts", "blockedHosts", "seedUrls",
+      aliases, "discoveryOnly", "maxImagesPerPage", "updatedAt"
+    )
+    SELECT id, name, coalesce("organizationLevel", 'unknown'),
+      coalesce("allowedHosts", '{}'), coalesce("blockedHosts", '{}'),
+      coalesce("seedUrls", '{}'), coalesce(aliases, '{}'),
+      coalesce("discoveryOnly", false), "maxImagesPerPage", ${new Date()}
+    FROM input ORDER BY id COLLATE "C"
+    ON CONFLICT (id) DO UPDATE SET
+      name = excluded.name, "updatedAt" = excluded."updatedAt",
+      ("organizationLevel", "allowedHosts", "blockedHosts", "seedUrls", aliases,
+        "discoveryOnly", "maxImagesPerPage") = (
+        SELECT coalesce(i."organizationLevel", current."organizationLevel"),
+          coalesce(i."allowedHosts", current."allowedHosts"),
+          coalesce(i."blockedHosts", current."blockedHosts"),
+          coalesce(i."seedUrls", current."seedUrls"), coalesce(i.aliases, current.aliases),
+          coalesce(i."discoveryOnly", current."discoveryOnly"),
+          CASE WHEN i."hasLimit" THEN i."maxImagesPerPage" ELSE current."maxImagesPerPage" END
+        FROM input i WHERE i.id = excluded.id
+      )
+    RETURNING id, "allowedHosts", "blockedHosts", "discoveryOnly", enabled
+  `;
+  return new Map(rows.map((source) => [source.id, source]));
+}
+
 async function ingestWithRetry(
   payload: PublicationIngestionBatchRequest,
   payloadDigest: string,
@@ -130,72 +181,7 @@ async function ingestWithRetry(
             },
           });
 
-          const registeredSources = new Map<string, RegisteredSource>();
-          for (const source of payload.sources) {
-            const registered = await tx.publicationSource.upsert({
-              where: { id: source.id },
-              create: {
-                id: source.id,
-                name: source.name,
-                organizationLevel: parsePublicationSourceOrganizationLevel(
-                  source.organizationLevel,
-                ),
-                allowedHosts: source.allowedHosts ?? [],
-                blockedHosts: source.blockedHosts ?? [],
-                seedUrls: source.seedUrls ?? [],
-                aliases: source.aliases ?? [],
-                discoveryOnly: source.discoveryOnly ?? false,
-                maxImagesPerPage: source.maxImagesPerPage ?? null,
-              },
-              update: {
-                name: source.name,
-                ...(source.organizationLevel === undefined
-                  ? {}
-                  : {
-                      organizationLevel:
-                        parsePublicationSourceOrganizationLevel(
-                          source.organizationLevel,
-                        ),
-                    }),
-                ...(source.allowedHosts === undefined
-                  ? {}
-                  : { allowedHosts: source.allowedHosts }),
-                ...(source.blockedHosts === undefined
-                  ? {}
-                  : { blockedHosts: source.blockedHosts }),
-                ...(source.seedUrls === undefined
-                  ? {}
-                  : { seedUrls: source.seedUrls }),
-                ...(source.aliases === undefined
-                  ? {}
-                  : { aliases: source.aliases }),
-                ...(source.discoveryOnly === undefined
-                  ? {}
-                  : { discoveryOnly: source.discoveryOnly }),
-                ...(source.maxImagesPerPage === undefined
-                  ? {}
-                  : { maxImagesPerPage: source.maxImagesPerPage }),
-              },
-            });
-            registeredSources.set(source.id, {
-              id: registered.id,
-              name: registered.name,
-              organizationLevel: registered.organizationLevel,
-              allowedHosts: source.allowedHosts ?? registered.allowedHosts,
-              blockedHosts: source.blockedHosts ?? registered.blockedHosts,
-              seedUrls: source.seedUrls ?? registered.seedUrls,
-              aliases: source.aliases ?? registered.aliases,
-              discoveryOnly: source.discoveryOnly ?? registered.discoveryOnly,
-              maxImagesPerPage:
-                source.maxImagesPerPage === undefined
-                  ? registered.maxImagesPerPage
-                  : source.maxImagesPerPage,
-              enabled: registered.enabled,
-              allowAnyHost:
-                (source.allowedHosts ?? registered.allowedHosts).length === 0,
-            });
-          }
-
+          const registeredSources = await registerSources(tx, payload.sources);
           const batch = await tx.ingestionBatch.create({
             data: {
               batchId: payload.batchId,
@@ -213,6 +199,14 @@ async function ingestWithRetry(
           const freshGroups = payload.revisionPolicy
             ? null
             : planFreshPublicationGroups(
+                payload.items,
+                registeredSources,
+                state,
+              );
+          const independent = payload.revisionPolicy
+            ? undefined
+            : await prepareIndependentRevisions(
+                tx,
                 payload.items,
                 registeredSources,
                 state,
@@ -262,6 +256,7 @@ async function ingestWithRetry(
                 events,
                 pointers,
                 payload.revisionPolicy,
+                independent,
               ),
             );
           }

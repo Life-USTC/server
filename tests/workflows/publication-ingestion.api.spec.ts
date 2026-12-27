@@ -413,7 +413,13 @@ test("publication retries and repairs preserve the winning revision and its hist
         ...run,
         sources: [
           ...run.sources,
-          { id: secondSourceId, name: "Other news", allowedHosts: [host] },
+          {
+            id: secondSourceId,
+            name: "Other news",
+            allowedHosts: [host],
+            blockedHosts: [`blocked.${host}`],
+            maxImagesPerPage: 5,
+          },
         ],
         batchId: randomUUID(),
         observedAt: article.observedAt,
@@ -488,13 +494,19 @@ test("publication retries and repairs preserve the winning revision and its hist
       expect(await replay.json()).toEqual(receipt);
 
       await test.step("roll back fresh groups and retain ordered decisions in a mixed batch", async () => {
-        const [known, unchanged] = items;
+        const [known, unchanged, anotherSource] = items;
         const observedAt = "2026-09-05";
         const changed = {
           ...known,
           observedAt,
           title: "Corrected registration details",
           revisionHash: "c".repeat(64),
+        };
+        const crossSourceCorrection = {
+          ...anotherSource,
+          observedAt,
+          title: "Other publisher correction",
+          revisionHash: "d".repeat(64),
         };
         const [newZ, newA, newY, newB] = ["z", "a", "y", "b"].map((suffix) => ({
           ...known,
@@ -504,9 +516,18 @@ test("publication retries and repairs preserve the winning revision and its hist
         }));
         const mixed = {
           ...fresh,
+          sources: [{ id: secondSourceId, name: "Other news" }, ...run.sources],
           batchId: randomUUID(),
           observedAt,
-          items: [newZ, newA, changed, newY, newB, unchanged],
+          items: [
+            newZ,
+            newA,
+            changed,
+            newY,
+            newB,
+            crossSourceCorrection,
+            unchanged,
+          ],
         };
         const persisted = async () =>
           (
@@ -514,12 +535,14 @@ test("publication retries and repairs preserve the winning revision and its hist
               `SELECT p."canonicalUrl", p."currentRevisionId",
             (SELECT count(*)::int FROM "PublicationRevision" v WHERE v."publicationId" = p.id) AS revisions,
             (SELECT count(*)::int FROM "PublicationEventOutbox" e WHERE e."aggregateId" = p.id) AS events
-           FROM "Publication" p WHERE p."sourceId" = $1 ORDER BY p."canonicalUrl"`,
-              [secondSourceId],
+           FROM "Publication" p
+           WHERE p."sourceId" = $1 OR (p."sourceId" = $2 AND p."canonicalUrl" = $3)
+           ORDER BY p."sourceId", p."canonicalUrl"`,
+              [secondSourceId, sourceId, anotherSource.canonicalUrl],
             )
           ).rows;
         const original = await persisted();
-        expect(original).toHaveLength(2);
+        expect(original).toHaveLength(3);
         const rejected = await request.post(batches, {
           headers,
           data: {
@@ -550,31 +573,99 @@ test("publication retries and repairs preserve the winning revision and its hist
               "updated",
               "created",
               "created",
+              "updated",
               "unchanged",
             ][index],
           })),
         );
-        expect(mixedReceipt.results[2].publicationId).toBe(
-          receipt.results[0].publicationId,
-        );
-        expect(mixedReceipt.results[2].revisionId).not.toBe(
-          receipt.results[0].revisionId,
-        );
-        expect(mixedReceipt.results[5]).toEqual({
+        expect(mixedReceipt.results[6]).toEqual({
           ...receipt.results[1],
           status: "unchanged",
         });
-        const detail = await request.get(
-          `/api/publications/${mixedReceipt.results[2].publicationId}`,
-        );
-        await expect(detail).toBeOK();
-        expect((await detail.json()).revision).toMatchObject({
-          id: mixedReceipt.results[2].revisionId,
-          title: changed.title,
-        });
+        for (const [index, originalIndex] of [
+          [2, 0],
+          [5, 2],
+        ] as const) {
+          const { publicationId, revisionId } = mixedReceipt.results[index];
+          expect(publicationId).toBe(
+            receipt.results[originalIndex].publicationId,
+          );
+          expect(revisionId).not.toBe(
+            receipt.results[originalIndex].revisionId,
+          );
+          const detail = await request.get(
+            `/api/publications/${publicationId}`,
+          );
+          await expect(detail).toBeOK();
+          expect((await detail.json()).revision).toMatchObject({
+            id: revisionId,
+            title: mixed.items[index].title,
+          });
+        }
         const replay = await request.post(batches, { headers, data: mixed });
         await expect(replay).toBeOK();
         expect(await replay.json()).toEqual(mixedReceipt);
+
+        const sourceSettings = async () =>
+          (
+            await db.query(
+              'SELECT "allowedHosts", "blockedHosts", "maxImagesPerPage" FROM "PublicationSource" WHERE id = $1',
+              [secondSourceId],
+            )
+          ).rows[0];
+        const settings = {
+          allowedHosts: [host],
+          blockedHosts: [`blocked.${host}`],
+          maxImagesPerPage: 5,
+        };
+        expect(await sourceSettings()).toEqual(settings);
+        const observedAgain = "2026-09-07";
+        const beforeRecrawl = await persisted();
+        const recrawl = await request.post(batches, {
+          headers,
+          data: {
+            ...mixed,
+            sources: [
+              ...run.sources,
+              {
+                id: secondSourceId,
+                name: "Other news",
+                blockedHosts: [],
+                maxImagesPerPage: null,
+              },
+            ],
+            batchId: randomUUID(),
+            observedAt: observedAgain,
+            items: [changed, crossSourceCorrection].map((item) => ({
+              ...item,
+              observedAt: observedAgain,
+            })),
+          },
+        });
+        await expect(recrawl).toBeOK();
+        expect(await sourceSettings()).toEqual({
+          ...settings,
+          blockedHosts: [],
+          maxImagesPerPage: null,
+        });
+        const repeated = await recrawl.json();
+        expect(repeated.results).toEqual(
+          [2, 5].map((index) => mixedReceipt.results[index]),
+        );
+        expect(await persisted()).toEqual(beforeRecrawl);
+        const observations = await db.query(
+          `SELECT "observedAt"::text AS at FROM "PublicationRevision" WHERE id = ANY($1::text[])`,
+          [
+            [
+              mixedReceipt.results[2].revisionId,
+              mixedReceipt.results[5].revisionId,
+            ],
+          ],
+        );
+        expect(observations.rows).toEqual([
+          { at: "2026-09-06 16:00:00" },
+          { at: "2026-09-06 16:00:00" },
+        ]);
       });
     });
     await test.step("keep a large collection on one revision and reject excess manifests before writing", async () => {

@@ -1,8 +1,8 @@
+import { paginatedSectionHistoryResponseSchema } from "@/features/catalog/lib/section-history-response-schemas";
 import type { SectionHistoryScope } from "@/features/catalog/server/section-history-read-model";
 import { handleRouteError, notFound, parseRouteQuery } from "@/lib/api/helpers";
 import { schemaJsonResponse } from "@/lib/api/responses";
-import { catalogSectionHistoryQuerySchema } from "@/lib/api/schemas/request-schemas";
-import { paginatedSectionHistoryResponseSchema } from "@/lib/api/schemas/response-schemas";
+import { catalogSectionHistoryQuerySchema } from "@/lib/api/schemas/catalog-query-schemas";
 import { parseAcademicRouteId } from "./academic-route-helpers";
 import { resolvePublicCatalogLocale } from "./request-locale";
 

@@ -1,27 +1,16 @@
-import { deleteCommentRoute } from "@/lib/api/routes/comments-delete-route";
+import { observedSvelteRouteWithParams } from "@/lib/api/observed-svelte-route";
+import {
+  deleteCommentRoute,
+  patchCommentRoute,
+} from "@/lib/api/routes/comment-mutation-routes";
 import { getCommentRoute } from "@/lib/api/routes/comments-thread-route";
-import { patchCommentRoute } from "@/lib/api/routes/comments-update-route";
-import { observedApiRoute } from "@/lib/log/api-observability";
 import type { RequestHandler } from "./$types";
 
-/**
- * Get comment thread.
- */
-export const GET: RequestHandler = ({ request, params }) =>
-  observedApiRoute(() => getCommentRoute(request, { id: params.id }))(request);
+export const GET: RequestHandler =
+  observedSvelteRouteWithParams(getCommentRoute);
 
-/**
- * Update one comment.
- */
-export const PATCH: RequestHandler = ({ request, params }) =>
-  observedApiRoute(() => patchCommentRoute(request, { id: params.id }))(
-    request,
-  );
+export const PATCH: RequestHandler =
+  observedSvelteRouteWithParams(patchCommentRoute);
 
-/**
- * Delete one comment.
- */
-export const DELETE: RequestHandler = ({ request, params }) =>
-  observedApiRoute(() => deleteCommentRoute(request, { id: params.id }))(
-    request,
-  );
+export const DELETE: RequestHandler =
+  observedSvelteRouteWithParams(deleteCommentRoute);

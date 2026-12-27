@@ -6,7 +6,7 @@ import {
   parseRouteSearchParams,
 } from "@/lib/api/helpers";
 import { resolveHomeworkRouteSectionIds } from "@/lib/api/routes/homework-route-helpers";
-import { homeworkAuditQuerySchema } from "@/lib/api/schemas/request-schemas";
+import { homeworkAuditQuerySchema } from "@/lib/api/schemas/content-query-schemas";
 
 export async function getHomeworkAuditRoute(request: Request) {
   const parsedQuery = parseRouteSearchParams(

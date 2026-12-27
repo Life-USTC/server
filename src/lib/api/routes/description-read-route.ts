@@ -9,7 +9,7 @@ import {
   notFound,
   parseRouteSearchParams,
 } from "@/lib/api/helpers";
-import { descriptionsQuerySchema } from "@/lib/api/schemas/request-schemas";
+import { descriptionsQuerySchema } from "@/lib/api/schemas/content-query-schemas";
 import { resolveOptionalApiUserId } from "@/lib/auth/api-auth";
 import { getViewerContext } from "@/lib/auth/viewer-context";
 

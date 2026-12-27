@@ -1,20 +1,17 @@
-import { postCommentReactionRoute } from "@/lib/api/routes/comment-reaction-create-route";
-import { deleteCommentReactionRoute } from "@/lib/api/routes/comment-reaction-delete-route";
-import { observedApiRoute } from "@/lib/log/api-observability";
+import { observedSvelteRouteWithParams } from "@/lib/api/observed-svelte-route";
+import {
+  deleteCommentReactionRoute,
+  postCommentReactionRoute,
+} from "@/lib/api/routes/comment-mutation-routes";
 import type { RequestHandler } from "./$types";
 
 /**
  * Add one reaction to a comment.
  */
-export const POST: RequestHandler = ({ request, params }) =>
-  observedApiRoute(() => postCommentReactionRoute(request, { id: params.id }))(
-    request,
-  );
+export const POST: RequestHandler = observedSvelteRouteWithParams(
+  postCommentReactionRoute,
+);
 
-/**
- * Remove one reaction from a comment.
- */
-export const DELETE: RequestHandler = ({ request, params }) =>
-  observedApiRoute(() =>
-    deleteCommentReactionRoute(request, { id: params.id }),
-  )(request);
+export const DELETE: RequestHandler = observedSvelteRouteWithParams(
+  deleteCommentReactionRoute,
+);

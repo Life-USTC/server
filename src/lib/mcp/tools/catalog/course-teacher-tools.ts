@@ -1,4 +1,3 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import {
   catalogId,
@@ -7,6 +6,7 @@ import {
 } from "@/features/catalog/lib/catalog-advanced-filters";
 import { CATALOG_MAX_PAGE } from "@/features/catalog/lib/catalog-list-query";
 import { catalogSearchSchema } from "@/features/catalog/lib/catalog-search-schema";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   mcpLocaleInputSchema,
   mcpModeInputSchema,
@@ -16,7 +16,7 @@ import {
   searchTeachersTool,
 } from "./course-teacher-tool-handlers";
 
-export function registerCourseTeacherTools(server: McpServer) {
+export function registerCourseTeacherTools(server: McpToolRegistrar) {
   server.registerTool(
     "catalog_teacher_search",
     {

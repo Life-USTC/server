@@ -1,4 +1,3 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
   listNoticeKeywords,
@@ -24,6 +23,7 @@ import {
   updateReminderInput,
   weatherReminderSchema,
 } from "@/lib/api/schemas/workspace-reminders";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   getUserId,
   jsonToolResult,
@@ -44,7 +44,7 @@ async function result(
   }
 }
 
-export function registerReminderTools(server: McpServer) {
+export function registerReminderTools(server: McpToolRegistrar) {
   server.registerTool(
     "workspace_notice_keyword_list",
     {

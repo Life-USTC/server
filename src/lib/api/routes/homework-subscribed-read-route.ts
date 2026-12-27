@@ -9,7 +9,7 @@ import {
   parseRouteQuery,
 } from "@/lib/api/helpers";
 import { getRequestLocale } from "@/lib/api/routes/request-locale";
-import { subscribedHomeworksQuerySchema } from "@/lib/api/schemas/request-schemas";
+import { subscribedHomeworksQuerySchema } from "@/lib/api/schemas/content-query-schemas";
 import { requireAuth } from "@/lib/auth/api-auth";
 import {
   runWithWorkspaceRouteAttribution,

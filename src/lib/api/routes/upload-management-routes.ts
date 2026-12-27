@@ -12,15 +12,13 @@ import {
   handleRouteError,
   jsonResponse,
   notFound,
+  parseResourceIdParam,
   parseRouteJsonBody,
   parseRouteQuery,
   suspensionForbidden,
 } from "@/lib/api/helpers";
-import { parseUploadId } from "@/lib/api/routes/upload-route-helpers";
-import {
-  uploadRenameRequestSchema,
-  uploadsQuerySchema,
-} from "@/lib/api/schemas/request-schemas";
+import { uploadsQuerySchema } from "@/lib/api/schemas/content-query-schemas";
+import { uploadRenameRequestSchema } from "@/lib/api/schemas/request-upload-mutation-schemas";
 import { attributionFromApiPrincipal } from "@/lib/audit/principal-attribution";
 import { getAuditRequestMetadata } from "@/lib/audit/write-audit-log";
 import {
@@ -69,10 +67,8 @@ export async function getUploadsRoute(request: Request) {
 }
 
 export async function patchUploadRoute(request: Request, params: IdParams) {
-  const parsed = parseUploadId(params);
-  if (parsed instanceof Response) {
-    return parsed;
-  }
+  const uploadId = parseResourceIdParam(params, "upload");
+  if (uploadId instanceof Response) return uploadId;
 
   const auth = await requireWriteAuth(request);
   if (auth instanceof Response) return auth;
@@ -94,7 +90,7 @@ export async function patchUploadRoute(request: Request, params: IdParams) {
   try {
     const result = await renameOwnedUpload({
       filename,
-      id: parsed.id,
+      id: uploadId,
       userId: auth.userId,
     });
     return result.ok
@@ -106,10 +102,8 @@ export async function patchUploadRoute(request: Request, params: IdParams) {
 }
 
 export async function deleteUploadRoute(request: Request, params: IdParams) {
-  const parsed = parseUploadId(params);
-  if (parsed instanceof Response) {
-    return parsed;
-  }
+  const uploadId = parseResourceIdParam(params, "upload");
+  if (uploadId instanceof Response) return uploadId;
 
   return withUploadAuth(
     request,
@@ -120,7 +114,7 @@ export async function deleteUploadRoute(request: Request, params: IdParams) {
           ...getAuditRequestMetadata(request),
           ...attributionFromApiPrincipal(principal),
         },
-        id: parsed.id,
+        id: uploadId,
         userId: principal.userId,
       });
       if (!result.ok) {

@@ -1,7 +1,13 @@
 import { deleteHomeworkForModeration } from "@/features/homeworks/server/homework-mutations";
-import { forbidden, jsonResponse, notFound } from "@/lib/api/helpers";
+import {
+  forbidden,
+  jsonResponse,
+  notFound,
+  parseResourceIdParam,
+} from "@/lib/api/helpers";
 import { withAdminApiRoute } from "@/lib/api/routes/admin-route-auth";
-import { type IdParams, parseIdParam } from "./admin-shared";
+
+type IdParams = { id: string };
 
 export async function deleteAdminHomeworkRoute(
   request: Request,
@@ -11,9 +17,8 @@ export async function deleteAdminHomeworkRoute(
     request,
     "Failed to delete homework (admin)",
     async (admin) => {
-      const parsed = parseIdParam(params, "homework");
-      if (parsed instanceof Response) return parsed;
-      const id = parsed.id;
+      const id = parseResourceIdParam(params, "homework");
+      if (id instanceof Response) return id;
 
       const result = await deleteHomeworkForModeration({
         audit: { channel: "rest" },

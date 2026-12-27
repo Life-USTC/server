@@ -26,34 +26,6 @@ import {
   normalizeGraphqlPage,
 } from "./pagination";
 
-export const youngWorkspaceTypeDefs = /* GraphQL */ `
-  type YoungEventSubscription { youngId: String!, createdAt: DateTime!, remindSignup: Boolean!, remindDeadline: Boolean!, remindStart: Boolean!, event: YoungEvent! }
-  type YoungEventSubscriptionPage { items: [YoungEventSubscription!]!, pageInfo: PageInfo! }
-  type YoungOrganizerReference { id: ID!, name: String! }
-  type YoungOrganizerSubscription { organizerId: ID!, createdAt: DateTime!, organizer: YoungOrganizerReference! }
-  type YoungOrganizerSubscriptionPage { items: [YoungOrganizerSubscription!]!, pageInfo: PageInfo! }
-  type YoungEventSubscriptionState { youngId: String!, subscribed: Boolean!, remindSignup: Boolean!, remindDeadline: Boolean!, remindStart: Boolean! }
-  type YoungOrganizerSubscriptionState { organizerId: ID!, subscribed: Boolean! }
-  type YoungNotification { id: ID!, youngId: String, organizerId: ID, kind: String!, title: String!, body: String!, createdAt: DateTime!, readAt: DateTime, expiresAt: DateTime }
-  type YoungNotificationPage { items: [YoungNotification!]!, pageInfo: PageInfo! }
-  input YoungEventSubscriptionInput { subscribed: Boolean!, remindSignup: Boolean, remindDeadline: Boolean, remindStart: Boolean }
-  type PersonalCalendarEvent { id: ID!, type: String!, at: DateTime, endsAt: DateTime, title: String!, location: String, url: String!, youngId: String }
-  type PersonalCalendarEventPage { items: [PersonalCalendarEvent!]!, pageInfo: PageInfo! }
-  extend type Workspace {
-    calendarEvents(dateFrom: String, dateTo: String, page: PageInput): PersonalCalendarEventPage!
-    youngEventSubscriptions(page: PageInput): YoungEventSubscriptionPage!
-    youngEventSubscription(youngId: String!): YoungEventSubscriptionState!
-    youngOrganizerSubscription(organizerId: ID!): YoungOrganizerSubscriptionState!
-    youngOrganizerSubscriptions(page: PageInput): YoungOrganizerSubscriptionPage!
-    youngNotifications(unread: Boolean = false, page: PageInput): YoungNotificationPage!
-  }
-  extend type Mutation {
-    youngEventSubscriptionSet(youngId: String!, input: YoungEventSubscriptionInput!): YoungEventSubscriptionState!
-    youngOrganizerSubscriptionSet(organizerId: ID!, subscribed: Boolean!): YoungOrganizerSubscriptionState!
-    youngNotificationRead(id: ID!): DeleteMutationPayload!
-  }
-`;
-
 function identifier(value: string) {
   const id = value.trim();
   if (!id || id.length > 200)

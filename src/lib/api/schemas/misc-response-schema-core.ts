@@ -1,10 +1,8 @@
 import * as z from "zod";
+import { sectionCompactSchema } from "@/features/catalog/lib/academic-section-list-response-schemas";
 import { subscriptionKindSchema } from "@/features/subscriptions/lib/subscription-kind";
 import { todoPrioritySchema } from "@/features/todos/lib/todo-schema";
-import {
-  busCampusSchema,
-  sectionCompactSchema,
-} from "./academic-response-schema-core";
+import { busCampusSchema } from "./academic-location-response-schemas";
 import { dateTimeSchema } from "./response-schema-primitives";
 
 export const viewerContextSchema = z.object({

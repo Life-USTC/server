@@ -167,30 +167,6 @@ export const actionableOverviewQuerySchema = compactOverviewQuerySchema.pick({
   locale: true,
 });
 
-export const publicUserProfileQuerySchema = z
-  .object({
-    username: z.string().trim().min(1).optional(),
-    userId: z.string().trim().min(1).optional(),
-  })
-  .superRefine((input, ctx) => {
-    if (input.username && input.userId) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Provide either username or userId, not both",
-        path: ["username"],
-      });
-      return;
-    }
-
-    if (!input.username && !input.userId) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Provide username or userId",
-        path: ["username"],
-      });
-    }
-  });
-
 export const todosQuerySchema = z
   .object({
     completed: booleanQuerySchema.optional(),
@@ -220,7 +196,3 @@ export const todosQuerySchema = z
       ? { ...query, limit: query.limit ?? TODO_LIST_DEFAULT_LIMIT }
       : query,
   );
-
-export const uploadObjectQuerySchema = z.object({
-  key: z.string().trim().min(1),
-});

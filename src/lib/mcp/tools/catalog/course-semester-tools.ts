@@ -1,15 +1,15 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { CATALOG_MAX_PAGE } from "@/features/catalog/lib/catalog-list-query";
 import { getCachedCurrentSemester } from "@/features/catalog/server/academic-metadata-read-model";
 import { listProtocolSemesters } from "@/features/catalog/server/public-semester-reader";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   jsonToolResult,
   mcpModeInputSchema,
   resolveMcpMode,
 } from "@/lib/mcp/tools/_shared/helpers";
 
-export function registerCourseSemesterTools(server: McpServer) {
+export function registerCourseSemesterTools(server: McpToolRegistrar) {
   server.registerTool(
     "catalog_semester_list",
     {

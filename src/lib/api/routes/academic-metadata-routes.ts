@@ -1,3 +1,7 @@
+import {
+  catalogSnapshotResponseSchema,
+  metadataResponseSchema,
+} from "@/features/catalog/lib/academic-metadata-response-schemas";
 import { semesterSectionIndexSchema } from "@/features/catalog/lib/academic-section-list-response-schemas";
 import { CATALOG_MAX_ID } from "@/features/catalog/lib/catalog-list-query";
 import {
@@ -17,13 +21,9 @@ import {
 } from "@/lib/api/helpers";
 import { schemaJsonResponse } from "@/lib/api/responses";
 import { resolvePublicCatalogLocale } from "@/lib/api/routes/request-locale";
-import { semestersQuerySchema } from "@/lib/api/schemas/request-schemas";
-import {
-  catalogSnapshotResponseSchema,
-  metadataResponseSchema,
-  paginatedSemesterResponseSchema,
-  semesterSchema,
-} from "@/lib/api/schemas/response-schemas";
+import { paginatedSemesterResponseSchema } from "@/lib/api/schemas/academic-paginated-response-schemas";
+import { semesterSchema } from "@/lib/api/schemas/academic-section-base-response-schemas";
+import { semestersQuerySchema } from "@/lib/api/schemas/misc-query-schemas";
 import {
   currentSemesterCacheHeaders,
   PUBLIC_CATALOG_HEADERS,

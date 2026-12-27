@@ -19,13 +19,12 @@ explains the YAML vocabulary.
 Edit the REST contract in [OpenAPI](public/openapi.generated.json) alongside API changes.
 The compatibility workflow checks it against the base branch with oasdiff.
 
-For GraphQL behavior changes, update affected requirements, including
-[graphql.yaml](docs/features/graphql.yaml) where applicable. When the executable
-schema changes, run `bun run graphql:schema` to regenerate the
-[SDL snapshot](docs/graphql/schema.graphql). This uses the installed
-dependencies and runs without a Worker or database. Review and commit the
-snapshot alongside the schema change. `bun run check` verifies that the
-snapshot matches the executable schema.
+For GraphQL behavior changes, update the affected requirements, including
+[graphql.yaml](docs/features/graphql.yaml) where applicable. Edit the
+[canonical SDL](docs/graphql/schema.graphql) with the matching resolvers.
+Run `bun run graphql:schema` to normalize the SDL in place. `bun run check`
+verifies resolver coverage, the canonical format and registered operations
+without a Worker or database.
 
 The [API compatibility workflow](.github/workflows/api-compatibility.yml) compares both contracts with the base branch. GraphQL uses the breaking and dangerous change categories
 from GraphQL.js, allowing optional argument and input-field additions. Their

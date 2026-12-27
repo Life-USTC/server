@@ -1,4 +1,3 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { sanitizeFilename } from "@/features/uploads/lib/upload-utils";
 import {
@@ -7,6 +6,7 @@ import {
   renameOwnedUpload,
 } from "@/features/uploads/server/upload-service";
 import { attributionFromMcpAuthInfo } from "@/lib/audit/principal-attribution";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   getUserId,
   jsonToolResult,
@@ -85,7 +85,7 @@ function uploadMutationErrorResult(
   );
 }
 
-export function registerUploadTools(server: McpServer) {
+export function registerUploadTools(server: McpToolRegistrar) {
   server.registerTool(
     "workspace_upload_list",
     {

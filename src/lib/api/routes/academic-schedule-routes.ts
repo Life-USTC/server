@@ -3,7 +3,7 @@ import { listPublicSchedules } from "@/features/catalog/server/schedule-read-mod
 import { handleRouteError, parseRouteQuery } from "@/lib/api/helpers";
 import { schemaJsonResponse } from "@/lib/api/responses";
 import { resolvePublicCatalogLocale } from "@/lib/api/routes/request-locale";
-import { schedulesQuerySchema } from "@/lib/api/schemas/request-schemas";
+import { schedulesQuerySchema } from "@/lib/api/schemas/catalog-query-schemas";
 import { paginatedScheduleResponseSchema } from "@/lib/api/schemas/schedule-response-schema-core";
 
 export async function getSchedulesRoute(request: Request) {

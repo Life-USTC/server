@@ -1,4 +1,10 @@
-import { collapsePublicationListSearchParams } from "@/features/publications/lib/publication-read-request-schemas";
+import {
+  collapsePublicationListSearchParams,
+  publicationIdPathParamsSchema,
+  publicationImagePathParamsSchema,
+  publicationObjectPathParamsSchema,
+  publicationsQuerySchema,
+} from "@/features/publications/lib/publication-read-request-schemas";
 import {
   getPublicationImageResponse,
   PublicationImageOriginError,
@@ -16,24 +22,18 @@ import {
   errorResponse,
   handleRouteError,
   notFound,
-  parseRouteParams,
+  parseRouteInput,
   parseRouteQuery,
   schemaJsonResponse,
 } from "@/lib/api/helpers";
 import { prefersJsonVariant } from "@/lib/api/responses";
-import {
-  publicationIdPathParamsSchema,
-  publicationImagePathParamsSchema,
-  publicationObjectPathParamsSchema,
-  publicationsQuerySchema,
-} from "@/lib/api/schemas/request-schemas";
 import {
   publicPublicationDetailSchema,
   publicPublicationSourceDirectoryResponseSchema,
   publicPublicationsResponseSchema,
   publicPublicationsWithTopicsSchema,
   publicPublicationWithTopicsSchema,
-} from "@/lib/api/schemas/response-schemas";
+} from "@/lib/api/schemas/response-publication-read-schemas";
 import { logAppEvent, logRouteFailure } from "@/lib/log/app-logger";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 
@@ -100,8 +100,8 @@ export async function getPublicPublicationRoute(
   request: Request,
   params: { id: string },
 ) {
-  const parsed = await parseRouteParams(
-    Promise.resolve(params),
+  const parsed = parseRouteInput(
+    params,
     publicationIdPathParamsSchema,
     "Invalid publication ID",
   );
@@ -136,8 +136,8 @@ export async function getPublicPublicationObjectRoute(
   request: Request,
   params: { kind: string; sha256: string },
 ) {
-  const parsed = await parseRouteParams(
-    Promise.resolve(params),
+  const parsed = parseRouteInput(
+    params,
     publicationObjectPathParamsSchema,
     "Invalid publication object path",
   );
@@ -181,8 +181,8 @@ export async function getPublicPublicationImageRoute(
   params: { hash: string },
   options: { defer?: (promise: Promise<unknown>) => void } = {},
 ) {
-  const parsed = await parseRouteParams(
-    Promise.resolve(params),
+  const parsed = parseRouteInput(
+    params,
     publicationImagePathParamsSchema,
     "Invalid publication image hash",
   );

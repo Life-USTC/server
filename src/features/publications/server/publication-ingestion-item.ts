@@ -1,4 +1,3 @@
-import type { PublicationSourceOrganizationLevel } from "@/features/publications/lib/publication-source-levels";
 import { Prisma } from "@/generated/prisma/client";
 import type { PublicationIngestionBatchRequest } from "@/lib/api/schemas/request-publication-ingestion-schemas";
 import {
@@ -24,15 +23,9 @@ type TransactionClient = Prisma.TransactionClient;
 
 export type RegisteredSource = {
   id: string;
-  name: string;
-  organizationLevel: PublicationSourceOrganizationLevel;
   allowedHosts: string[];
   blockedHosts: string[];
-  seedUrls: string[];
-  aliases: string[];
   discoveryOnly: boolean;
-  maxImagesPerPage: number | null;
-  allowAnyHost: boolean;
   enabled: boolean;
 };
 
@@ -51,33 +44,29 @@ function hostMatches(hostname: string, configuredHost: string) {
 
 function sourceAllowsUrl(source: RegisteredSource, value: string) {
   const url = new URL(value);
-  const blocked = (source.blockedHosts ?? []).some((host) =>
+  const blocked = source.blockedHosts.some((host) =>
     hostMatches(url.hostname, host),
   );
   if (blocked) return false;
   // A source with no configured host restriction is allowed for a trusted
   // administrator descriptor. Existing persisted restrictions are reused when
   // a minimal descriptor is sent.
-  if (source.allowAnyHost) return true;
+  if (!source.allowedHosts.length) return true;
   return source.allowedHosts.some((host) => hostMatches(url.hostname, host));
 }
 
 export function validateSourceDescriptors(
   payload: PublicationIngestionBatchRequest,
 ) {
-  const sources = new Map<
-    string,
-    PublicationIngestionBatchRequest["sources"][number]
-  >();
+  const sources = new Set<string>();
   for (const source of payload.sources) {
     if (sources.has(source.id)) {
       throw new PublicationIngestionBadRequestError(
         `Duplicate publication source: ${source.id}`,
       );
     }
-    sources.set(source.id, source);
+    sources.add(source.id);
   }
-  return sources;
 }
 
 function jsonValue(value: Record<string, unknown> | null | undefined) {
@@ -264,6 +253,91 @@ export async function ingestFreshPublications(
   });
 }
 
+function observationWins(
+  current: { observedAt: Date; revisionHash: string } | null | undefined,
+  observedAt: Date,
+  hash: string,
+) {
+  return (
+    !current ||
+    observedAt > current.observedAt ||
+    (+observedAt === +current.observedAt && hash > current.revisionHash)
+  );
+}
+
+function revisionInsert(
+  item: PublicationIngestionItem,
+  publicationId: string,
+  observedAt: Date,
+): Prisma.PublicationRevisionCreateManyInput {
+  return item.tombstone
+    ? {
+        publicationId,
+        revisionHash: item.revisionHash,
+        observedAt,
+        isTombstone: true,
+        publicationType: "other",
+      }
+    : { publicationId, ...revisionData(item, observedAt) };
+}
+
+/** Reserve revision IDs in one write when there are no earlier or later
+ * observations for the same publication in this batch. The caller still
+ * applies receipts, object claims and events in input order. */
+export async function prepareIndependentRevisions(
+  tx: TransactionClient,
+  items: readonly PublicationIngestionItem[],
+  sources: ReadonlyMap<string, RegisteredSource>,
+  state: IngestionBatchState,
+) {
+  if (items.length < 2 || state.publications.size < 2) return;
+
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  const identities = items.map((item) => {
+    const key = publicationIdentity(item);
+    if (seen.has(key)) repeated.add(key);
+    seen.add(key);
+    return key;
+  });
+  const pending = items.flatMap((item, index) => {
+    const key = identities[index];
+    const publication = state.publications.get(key);
+    const source = sources.get(item.sourceId);
+    if (
+      !publication ||
+      repeated.has(key) ||
+      !source?.enabled ||
+      source.discoveryOnly ||
+      !sourceAllowsUrl(source, item.canonicalUrl) ||
+      state.revisions.has(revisionIdentity(publication.id, item.revisionHash))
+    )
+      return [];
+    const observedAt = parsePublicationDate(item.observedAt);
+    if (
+      !observationWins(
+        publication.currentRevision,
+        observedAt,
+        item.revisionHash,
+      )
+    )
+      return [];
+    return [revisionInsert(item, publication.id, observedAt)];
+  });
+  const inserted = new Map<string, string>();
+  if (pending.length > 1) {
+    const created = await tx.publicationRevision.createManyAndReturn({
+      data: pending,
+      select: { id: true, publicationId: true, revisionHash: true },
+    });
+    if (created.length !== pending.length)
+      throw new Error("Not all publication revisions were written");
+    for (const { id, publicationId, revisionHash } of created)
+      inserted.set(revisionIdentity(publicationId, revisionHash), id);
+  }
+  return { inserted, repeated };
+}
+
 export async function ingestItem(
   tx: TransactionClient,
   batchId: string,
@@ -274,6 +348,7 @@ export async function ingestItem(
   events: Prisma.PublicationEventOutboxCreateManyInput[],
   pointers: PendingPublicationPointers,
   revisionPolicy?: "missingOnly",
+  independent?: Awaited<ReturnType<typeof prepareIndependentRevisions>>,
 ): Promise<PublicationIngestionItemResult> {
   if (!item.tombstone) {
     validatePublicationImageSources(item.imageSources);
@@ -289,7 +364,8 @@ export async function ingestItem(
   }
 
   const observedAt = parsePublicationDate(item.observedAt);
-  const publication = state.publications.get(publicationIdentity(item));
+  const identity = publicationIdentity(item);
+  const publication = state.publications.get(identity);
 
   if (item.tombstone && !publication) {
     return result(item, "unchanged", null, null);
@@ -306,11 +382,11 @@ export async function ingestItem(
       "A revision hash cannot change between a publication and tombstone",
     );
   }
-  const shouldApply =
-    !currentRevision ||
-    observedAt.getTime() > currentRevision.observedAt.getTime() ||
-    (observedAt.getTime() === currentRevision.observedAt.getTime() &&
-      incomingHash > currentRevision.revisionHash);
+  const shouldApply = observationWins(
+    currentRevision,
+    observedAt,
+    incomingHash,
+  );
 
   if (!item.tombstone && !publication) {
     const data = initialData(item, observedAt);
@@ -339,7 +415,7 @@ export async function ingestItem(
       item,
       observedAt,
     );
-    state.publications.set(publicationIdentity(item), {
+    state.publications.set(identity, {
       id: created.id,
       lastSeenAt: observedAt,
       currentRevision: remembered,
@@ -380,30 +456,22 @@ export async function ingestItem(
     return unchanged;
   }
 
-  const revision =
-    existingRevision ??
-    (item.tombstone
-      ? await tx.publicationRevision.create({
-          select: { id: true },
-          data: {
-            publicationId: publication.id,
-            revisionHash: incomingHash,
-            observedAt,
-            isTombstone: true,
-            publicationType: "other",
-          },
-        })
-      : await tx.publicationRevision.create({
-          select: { id: true },
-          data: {
-            publicationId: publication.id,
-            ...revisionData(item, observedAt),
-          },
-        }));
+  const insertedId = independent?.inserted.get(
+    revisionIdentity(publication.id, incomingHash),
+  );
+  const revisionId =
+    existingRevision?.id ??
+    insertedId ??
+    (
+      await tx.publicationRevision.create({
+        select: { id: true },
+        data: revisionInsert(item, publication.id, observedAt),
+      })
+    ).id;
 
   const remembered =
     existingRevision ??
-    rememberRevision(state, publication.id, revision.id, item, observedAt);
+    rememberRevision(state, publication.id, revisionId, item, observedAt);
 
   if (
     existingRevision &&
@@ -421,58 +489,59 @@ export async function ingestItem(
     return unchanged;
   }
 
-  if (
-    existingRevision &&
-    observedAt.getTime() > existingRevision.observedAt.getTime()
-  ) {
-    await tx.publicationRevision.update({
-      select: { id: true },
-      where: { id: existingRevision.id },
-      data: { observedAt },
-    });
+  const deferPointer =
+    insertedId ||
+    (existingRevision && independent && !independent.repeated.has(identity));
+  let observedAgainAt: Date | undefined;
+  if (existingRevision && observedAt > existingRevision.observedAt) {
+    if (deferPointer) observedAgainAt = observedAt;
+    else
+      await tx.publicationRevision.update({
+        select: { id: true },
+        where: { id: existingRevision.id },
+        data: { observedAt },
+      });
     existingRevision.observedAt = observedAt;
   }
 
-  if (item.tombstone) {
-    await tx.publication.update({
-      select: { id: true },
-      where: { id: publication.id },
-      data: {
-        currentRevisionId: revision.id,
-        deletedAt: observedAt,
-        lastSeenAt: maxDate(publication.lastSeenAt, observedAt),
-      },
+  if (deferPointer) {
+    pointers.set(publication.id, {
+      revisionId,
+      updatedAt: new Date(),
+      observedAgainAt,
     });
   } else {
+    // A later applied item supersedes a pointer queued by initial creation.
+    pointers.delete(publication.id);
     await tx.publication.update({
       select: { id: true },
       where: { id: publication.id },
       data: {
-        title: item.title,
-        publishedAt: parseOptionalPublicationDate(item.publishedAt),
-        summary: item.summary ?? null,
-        publicationType: item.publicationType,
-        currentRevisionId: revision.id,
-        deletedAt: null,
+        currentRevisionId: revisionId,
         lastSeenAt: maxDate(publication.lastSeenAt, observedAt),
+        deletedAt: item.tombstone ? observedAt : null,
+        ...(item.tombstone
+          ? {}
+          : {
+              title: item.title,
+              publishedAt: parseOptionalPublicationDate(item.publishedAt),
+              summary: item.summary ?? null,
+              publicationType: item.publicationType,
+            }),
       },
     });
   }
-
-  // A later applied item already installed the current pointer. Never flush
-  // the initial revision over an update or tombstone from this batch.
-  pointers.delete(publication.id);
   publication.currentRevision = remembered;
   publication.lastSeenAt = maxDate(publication.lastSeenAt, observedAt);
-  if (!item.tombstone) links.push({ revisionId: revision.id, item });
+  if (!item.tombstone) links.push({ revisionId, item });
   writePublicationEvent(
     events,
     batchId,
     publication.id,
-    revision.id,
+    revisionId,
     incomingHash,
   );
-  return result(item, "updated", publication.id, revision.id);
+  return result(item, "updated", publication.id, revisionId);
 }
 
 function writePublicationEvent(

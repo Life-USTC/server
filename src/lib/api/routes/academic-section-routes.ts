@@ -4,16 +4,14 @@ import {
   parseRouteSearchParams,
   schemaJsonResponse,
 } from "@/lib/api/helpers";
-import { matchSectionCodesResponseSchema } from "@/lib/api/schemas/misc-response-schema-core";
+import { paginatedSectionResponseSchema } from "@/lib/api/schemas/academic-paginated-response-schemas";
+import { sectionDetailSchema } from "@/lib/api/schemas/academic-section-detail-response-schemas";
 import {
   sectionDetailQuerySchema,
   sectionSchedulesQuerySchema,
   sectionsQuerySchema,
-} from "@/lib/api/schemas/request-schemas";
-import {
-  paginatedSectionResponseSchema,
-  sectionDetailSchema,
-} from "@/lib/api/schemas/response-schemas";
+} from "@/lib/api/schemas/catalog-query-schemas";
+import { matchSectionCodesResponseSchema } from "@/lib/api/schemas/misc-response-schema-core";
 import {
   paginatedSectionSchedulesResponseSchema,
   scheduleGroupsResponseSchema,

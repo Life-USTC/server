@@ -10,7 +10,7 @@ import {
   notFound,
   parseRouteQuery,
 } from "@/lib/api/helpers";
-import { commentsQuerySchema } from "@/lib/api/schemas/request-schemas";
+import { commentsQuerySchema } from "@/lib/api/schemas/content-query-schemas";
 import { resolveOptionalApiUserId } from "@/lib/auth/api-auth";
 
 export async function getCommentsRoute(request: Request) {

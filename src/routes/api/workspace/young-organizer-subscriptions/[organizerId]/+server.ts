@@ -1,20 +1,14 @@
 import type { RequestHandler } from "@sveltejs/kit";
+import { observedSvelteRouteWithParams } from "@/lib/api/observed-svelte-route";
 import {
   getYoungOrganizerStateRoute,
   putYoungSubscriptionRoute,
 } from "@/lib/api/routes/young-workspace-routes";
-import { observedApiRoute } from "@/lib/log/api-observability";
-/**
- * Set personal organizers subscription state. This does not register attendance.
- */
-export const PUT: RequestHandler = ({ request, params }) =>
-  observedApiRoute(() =>
+export const PUT: RequestHandler = observedSvelteRouteWithParams(
+  (request, params) =>
     putYoungSubscriptionRoute(request, params.organizerId ?? "", "organizers"),
-  )(request);
-/**
- * Read personal organizer follow state.
- */
-export const GET: RequestHandler = ({ request, params }) =>
-  observedApiRoute(() =>
+);
+export const GET: RequestHandler = observedSvelteRouteWithParams(
+  (request, params) =>
     getYoungOrganizerStateRoute(request, params.organizerId ?? ""),
-  )(request);
+);

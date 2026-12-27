@@ -1,8 +1,6 @@
-import { teachersQuerySchema } from "@/lib/api/schemas/request-schemas";
-import {
-  paginatedTeacherResponseSchema,
-  teacherDetailSchema,
-} from "@/lib/api/schemas/response-schemas";
+import { teacherDetailSchema } from "@/features/catalog/lib/academic-section-list-response-schemas";
+import { paginatedTeacherResponseSchema } from "@/lib/api/schemas/academic-paginated-response-schemas";
+import { teachersQuerySchema } from "@/lib/api/schemas/catalog-query-schemas";
 import { academicDetailRoute, academicListRoute } from "./academic-read-route";
 
 const teacherReads = () =>

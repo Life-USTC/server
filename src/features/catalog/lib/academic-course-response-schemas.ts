@@ -6,61 +6,23 @@ export const localizedNameFields = {
   nameSecondary: z.string().nullable(),
 };
 
-export const courseCategorySchema = z.strictObject({
+const namedCatalogValue = z.strictObject({
   id: z.number().int(),
   nameCn: z.string(),
   nameEn: z.string().nullable(),
   ...localizedNameFields,
 });
 
-export const courseClassifySchema = z.strictObject({
-  id: z.number().int(),
-  nameCn: z.string(),
-  nameEn: z.string().nullable(),
-  ...localizedNameFields,
-});
-
-export const courseGradationSchema = z.strictObject({
-  id: z.number().int(),
-  nameCn: z.string(),
-  nameEn: z.string().nullable(),
-  ...localizedNameFields,
-});
-
-export const courseTypeSchema = z.strictObject({
-  id: z.number().int(),
-  nameCn: z.string(),
-  nameEn: z.string().nullable(),
-  ...localizedNameFields,
-});
-
-export const classTypeSchema = z.strictObject({
-  id: z.number().int(),
-  nameCn: z.string(),
-  nameEn: z.string().nullable(),
-  ...localizedNameFields,
-});
-
-export const educationLevelSchema = z.strictObject({
-  id: z.number().int(),
-  nameCn: z.string(),
-  nameEn: z.string().nullable(),
-  ...localizedNameFields,
-});
-
-export const examModeSchema = z.strictObject({
-  id: z.number().int(),
-  nameCn: z.string(),
-  nameEn: z.string().nullable(),
-  ...localizedNameFields,
-});
-
-export const teachLanguageSchema = z.strictObject({
-  id: z.number().int(),
-  nameCn: z.string(),
-  nameEn: z.string().nullable(),
-  ...localizedNameFields,
-});
+export {
+  namedCatalogValue as classTypeSchema,
+  namedCatalogValue as courseCategorySchema,
+  namedCatalogValue as courseClassifySchema,
+  namedCatalogValue as courseGradationSchema,
+  namedCatalogValue as courseTypeSchema,
+  namedCatalogValue as educationLevelSchema,
+  namedCatalogValue as examModeSchema,
+  namedCatalogValue as teachLanguageSchema,
+};
 
 export const courseBaseSchema = z.strictObject({
   id: z.number().int(),
@@ -78,12 +40,12 @@ export const courseBaseSchema = z.strictObject({
 });
 
 export const courseSchema = courseBaseSchema.extend({
-  category: courseCategorySchema.nullable(),
-  classType: classTypeSchema.nullable(),
-  classify: courseClassifySchema.nullable(),
-  educationLevel: educationLevelSchema.nullable(),
-  gradation: courseGradationSchema.nullable(),
-  type: courseTypeSchema.nullable(),
+  category: namedCatalogValue.nullable(),
+  classType: namedCatalogValue.nullable(),
+  classify: namedCatalogValue.nullable(),
+  educationLevel: namedCatalogValue.nullable(),
+  gradation: namedCatalogValue.nullable(),
+  type: namedCatalogValue.nullable(),
 });
 
 export const localizedCourseBaseSchema = courseBaseSchema;

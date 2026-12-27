@@ -1,7 +1,7 @@
 import { getRoomMapForValidatedCode } from "@/features/rooms/server/room-map-service";
 import {
   handleRouteError,
-  parseRouteParams,
+  parseRouteInput,
   schemaJsonResponse,
 } from "@/lib/api/helpers";
 import {
@@ -12,8 +12,8 @@ export async function getRoomMapRoute(
   _request: Request,
   params: { code: string },
 ) {
-  const parsed = await parseRouteParams(
-    Promise.resolve(params),
+  const parsed = parseRouteInput(
+    params,
     roomMapCodePathParamsSchema,
     "Invalid room code",
   );

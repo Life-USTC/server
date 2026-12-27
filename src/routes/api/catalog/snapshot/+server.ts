@@ -1,7 +1,4 @@
+import { observedSvelteRoute } from "@/lib/api/observed-svelte-route";
 import { getCatalogSnapshotRoute } from "@/lib/api/routes/academic-metadata-routes";
-import { svelteRequestHandler } from "@/lib/api/svelte-route";
-import { observedApiRoute } from "@/lib/log/api-observability";
 
-export const GET = svelteRequestHandler(
-  observedApiRoute(getCatalogSnapshotRoute),
-);
+export const GET = observedSvelteRoute(getCatalogSnapshotRoute);

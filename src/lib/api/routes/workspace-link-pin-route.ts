@@ -8,11 +8,11 @@ import {
 } from "@/features/catalog-links/server/catalog-link-service";
 import { setWorkspaceLinkPinStatesBatch } from "@/features/catalog-links/server/workspace-link-pin-batch";
 import { jsonResponse, parseRouteJsonBody } from "@/lib/api/helpers";
+import { workspaceLinkPinResponseSchema } from "@/lib/api/schemas/misc-response-schema-core";
 import {
   workspaceLinkPinBatchRequestSchema,
   workspaceLinkPinRequestSchema,
-} from "@/lib/api/schemas/request-schemas";
-import { workspaceLinkPinResponseSchema } from "@/lib/api/schemas/response-schemas";
+} from "@/lib/api/schemas/request-user-mutation-schemas";
 import { requireExpectedViewer } from "@/lib/auth/api-auth";
 import { jsonOrRedirectForPinnedLinks } from "./workspace-link-pin-response";
 
