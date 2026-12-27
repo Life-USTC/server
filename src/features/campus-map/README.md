@@ -13,6 +13,10 @@ Back on the map until the visitor leaves the first selection.
   links and CampusPlace. The optional tile coordinates are pixels in the
   corresponding WebP, measured from the top left. Keep them in sync when
   changing the tile framing. Models in `models/<campus>.bin` are zlib-compressed GLBs loaded as campuses enter the viewport.
+- The district layer is available at startup. The first view close enough to
+  show nearby streets loads `nearby.json` for the lifetime of the map. If the
+  request fails, the map stays usable and can retry on a redraw after 30 seconds.
+  During motion, the street layer reuses paths for one padded viewport.
 - The room inventory in `rooms.json` is grouped by building and floor.
   `indoor/<building>.json` contains the corresponding projected rings and label centers
   in campus-local coordinates. Never infer floor geometry from a schedule.
@@ -37,8 +41,10 @@ Back on the map until the visitor leaves the first selection.
   needs to update `mapVersion` and `mapPlaceIds` on `YoungEvent`.
   When changing the address rules, increment both `eventMapVersion` and
   `PUBLICATION_ANALYSIS_VERSION` to refresh historical links.
-- The published bus release supplies the date-specific schedules. The map
-  adds boarding locations and geometry from `services.json`. Metro exits,
+- The published bus release supplies the date-specific schedules. Each transit
+  request checks the current release. Requests for the same release object
+  reuse its encoded JSON. The map adds boarding locations and geometry from
+  `services.json`. Metro exits,
   feeder paths, opening rules, AED records and venue corrections are dated
   reference data. Review their source records when updating the map.
   The lessons endpoint reads public sections by building and civil date.

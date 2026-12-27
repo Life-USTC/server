@@ -5,6 +5,7 @@ import {
   campusLayout,
   corners,
   fitView,
+  intersects,
   roofBox,
   roofName,
   tileFrame,
@@ -174,7 +175,7 @@ export class Viewer {
     this.motion.setAttribute("aria-hidden", "true");
     this.frame.insertBefore(this.motion, this.paper);
     this.captions = $("#campus-labels");
-    this.context = new ContextMap($("#surround"), db.district, db.nearby);
+    this.context = new ContextMap($("#surround"), db.district);
     this.ctx = this.paper.getContext("2d", { alpha: true });
     this.v = { w: 0, h: 0, cx: 0, cy: 0, zoom: 1, theta: 0, tilt: 0.58 };
     this.reset = true;
@@ -428,6 +429,22 @@ export class Viewer {
       .finally(() => {
         site.loading = false;
       });
+  }
+  async loadNearby() {
+    if (this.loadingNearby || performance.now() < this.nearbyRetryAt) return;
+    this.loadingNearby = true;
+    try {
+      const detail = await this.db.loadNearby();
+      if (this.destroyed) return;
+      this.context.setNearby(detail);
+      this.request();
+    } catch (error) {
+      if (this.destroyed) return;
+      this.nearbyRetryAt = performance.now() + 30000;
+      console.warn("Nearby streets unavailable", error.message);
+    } finally {
+      this.loadingNearby = false;
+    }
   }
   loadTile(site) {
     if (site.tileRequested) return;
@@ -1069,6 +1086,7 @@ export class Viewer {
       ? []
       : visible.map((s) => bounds(corners(s.extent).map((p) => this.proj(p))));
 
+    if (this.context.needsNearby(v.zoom)) void this.loadNearby();
     this.context.paint(
       v.w,
       v.h,
@@ -1414,15 +1432,29 @@ export class Viewer {
   drawPaper(s, c = this.ctx) {
     const v = this.v,
       style = this.db.style;
+    // Include the outline of a selected polygon even at the edge of a tilted view.
+    const halfWidth = (v.w / 2 + 12) / v.zoom,
+      halfHeight = (v.h / 2 + 12) / (v.zoom * Math.cos(v.tilt));
+    const frame = [
+      v.cx - halfWidth,
+      v.cy - halfHeight,
+      v.cx + halfWidth,
+      v.cy + halfHeight,
+    ];
     c.save();
     c.translate(v.w / 2, v.h / 2);
     c.scale(v.zoom, -v.zoom * Math.cos(v.tilt));
     c.translate(-v.cx, -v.cy);
     this.paths ??= new WeakMap();
-    const pathOf = (key, lines, closed) => {
-      let path = this.paths.get(key);
-      if (!path) {
-        path = new Path2D();
+    const pathOf = (key, lines, closed, margin = 0) => {
+      let entry = this.paths.get(key);
+      if (!entry) {
+        entry = { rect: bounds(lines[0]) };
+        this.paths.set(key, entry);
+      }
+      if (!intersects(entry.rect, frame, margin)) return;
+      if (!entry.path) {
+        const path = new Path2D();
         for (const line of lines) {
           for (let j = 0; j < line.length; j++) {
             if (j) path.lineTo(...line[j]);
@@ -1430,13 +1462,14 @@ export class Viewer {
           }
           if (closed) path.closePath();
         }
-        this.paths.set(key, path);
+        entry.path = path;
       }
-      return path;
+      return entry.path;
     };
     const shape = (geom, fill, stroke, width) => {
       for (const poly of geom) {
         const path = pathOf(poly, poly, true);
+        if (!path) continue;
         c.fillStyle = fill;
         c.fill(path, "evenodd");
         if (stroke) {
@@ -1447,33 +1480,37 @@ export class Viewer {
       }
     };
     shape(s.border, "#dfebe4", "#8bb4aa", 1.15);
-    for (const typ of geometryRank) {
-      for (const f of s.surfaces) {
-        if (f.type !== typ) continue;
-        const selected = this.f?.id === f.id;
-        shape(
-          f.poly,
-          selected ? "#f9c38d" : "#" + style[typ],
-          selected ? "#cf6123" : typ === "pitch" ? "#edf8ef" : null,
-          selected ? 2 : 0.9,
-        );
-      }
+    s.paperSurfaces ??= geometryRank.flatMap((typ) =>
+      s.surfaces.filter((f) => f.type === typ),
+    );
+    for (const f of s.paperSurfaces) {
+      const typ = f.type;
+      const selected = this.f?.id === f.id;
+      shape(
+        f.poly,
+        selected ? "#f9c38d" : "#" + style[typ],
+        selected ? "#cf6123" : typ === "pitch" ? "#edf8ef" : null,
+        selected ? 2 : 0.9,
+      );
+    }
+    if (s.roads.length || s.architecture?.walks?.length) {
+      c.lineCap = "round";
+      c.lineJoin = "round";
     }
     for (const r of s.roads) {
+      const path = pathOf(r, [r.pts], false, r.w / 2);
+      if (!path) continue;
       c.lineWidth = Math.max(r.w, 1 / v.zoom);
-      c.lineCap = "round";
-      c.lineJoin = "round";
       c.strokeStyle = "#" + style[r.type];
-      c.stroke(pathOf(r, [r.pts], false));
+      c.stroke(path);
     }
-    for (const walk of s.architecture?.walks || []) {
-      const path = pathOf(
-        walk,
-        [walk.points.map(([x, y]) => [x + s.origin[0], y + s.origin[1]])],
-        false,
-      );
-      c.lineJoin = "round";
-      c.lineCap = "round";
+    s.paperWalks ??= (s.architecture?.walks || []).map((walk) => ({
+      ...walk,
+      points: walk.points.map(([x, y]) => [x + s.origin[0], y + s.origin[1]]),
+    }));
+    for (const walk of s.paperWalks) {
+      const path = pathOf(walk, [walk.points], false, (walk.width + 1) / 2);
+      if (!path) continue;
       c.lineWidth = walk.width + 1;
       c.strokeStyle = "#829994";
       c.stroke(path);
