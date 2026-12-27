@@ -168,19 +168,26 @@ export function lexicalCandidateQuery(
 export function rankedHeadlineQuery(
   filters: RankedFilters,
   limit: number,
-  since?: Date,
+  { includeSummary, since }: { includeSummary: boolean; since?: Date },
 ) {
   // An undated university copy can represent a dated reprint.
   const candidates = since
     ? Prisma.sql`AND (p."publishedAt" >= ${since} OR p."publishedAt" IS NULL)`
+    : Prisma.empty;
+  const excerpt = includeSummary
+    ? Prisma.sql`, left(cr.summary, 230) AS summary`
+    : Prisma.empty;
+  const revisionJoin = includeSummary
+    ? Prisma.sql`JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"`
     : Prisma.empty;
   return Prisma.sql`
     ${publicationMatches({ ...filters, fold: true }, candidates)},
     page AS (
       SELECT * FROM matches m ORDER BY ${matchOrder} LIMIT ${limit}
     )
-    SELECT m.id,p.title,p."publicationType",s.name AS source,m."publishedAt"
+    SELECT m.id,p.title,p."publicationType",s.name AS source,m."publishedAt"${excerpt}
     FROM page m JOIN "Publication" p ON p.id=m.id
     JOIN "PublicationSource" s ON s.id=p."sourceId"
+    ${revisionJoin}
     ORDER BY ${matchOrder}`;
 }

@@ -146,6 +146,16 @@ export type CloudflareKVNamespace = {
   ): Promise<void>;
 };
 
+type CloudflareVectorIndex = {
+  upsert(
+    rows: { id: string; namespace?: string; values: number[] }[],
+  ): Promise<{ mutationId: string }>;
+  query(
+    values: number[],
+    options: { namespace?: string; topK: number; returnValues: true },
+  ): Promise<{ matches: { id: string; score: number }[] }>;
+};
+
 type CloudflareRuntimeEnv = Record<string, unknown> & {
   ANALYTICS?: CloudflareAnalyticsEngineDataset;
   AUDIT_LOG_WRITES?: CloudflareQueue;
@@ -160,15 +170,8 @@ type CloudflareRuntimeEnv = Record<string, unknown> & {
     ): Promise<{ data?: number[][] }>;
   };
   OTLP?: { ingest(payload: Record<string, unknown>): Promise<Response> };
-  PUBLICATION_VECTORS?: {
-    upsert(
-      rows: { id: string; values: number[] }[],
-    ): Promise<{ mutationId: string }>;
-    query(
-      values: number[],
-      options: { topK: number; returnValues: true },
-    ): Promise<{ matches: { id: string; score: number }[] }>;
-  };
+  AGENT_VECTORS?: CloudflareVectorIndex;
+  PUBLICATION_VECTORS?: CloudflareVectorIndex;
   PUBLIC_CACHE?: CloudflareKVNamespace;
   CATALOG_GENERATIONS?: CatalogGenerationNamespace;
   HYPERDRIVE?: {
@@ -541,6 +544,13 @@ export function getPublicationVectorBindings() {
   const env = getCurrentCloudflareRuntimeEnv();
   return env?.AI && env.PUBLICATION_VECTORS
     ? { ai: env.AI, index: env.PUBLICATION_VECTORS }
+    : undefined;
+}
+
+export function getAgentVectorBindings() {
+  const env = getCurrentCloudflareRuntimeEnv();
+  return env?.AI && env.AGENT_VECTORS
+    ? { ai: env.AI, index: env.AGENT_VECTORS }
     : undefined;
 }
 

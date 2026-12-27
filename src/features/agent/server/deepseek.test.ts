@@ -206,7 +206,11 @@ test("public article Gateway requests share the trace ID and capture model and t
   }
   assert.deepEqual(
     requests[1].body.messages.find(({ role }) => role === "tool"),
-    { role: "tool", tool_call_id: call.id, content: JSON.stringify([event]) },
+    {
+      role: "tool",
+      tool_call_id: call.id,
+      content: JSON.stringify({ results: [event], more: false }),
+    },
   );
   const [before, tool, after] = meter.steps;
   assert.deepEqual(
@@ -219,7 +223,7 @@ test("public article Gateway requests share the trace ID and capture model and t
   assert.deepEqual(tool.tool, {
     id: call.id,
     arguments: call.function.arguments,
-    result: JSON.stringify([event]),
+    result: JSON.stringify({ results: [event], more: false }),
   });
   assert.equal(after.chat?.message?.content, null);
   const submitted = after.chat.message?.tool_calls?.[0];

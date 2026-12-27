@@ -2165,6 +2165,7 @@ model YoungEvent {
   places             Json?
   mapVersion         Int      @default(0)
   mapPlaceIds        String[] @default([])
+  searchEmbeddingVersion Int? @db.SmallInt
 
   /// Upstream identifiers and scope codes remain opaque until a source dictionary is available.
   categoryCode String?
@@ -2202,6 +2203,7 @@ model YoungEvent {
   @@index([mapPlaceIds], type: Gin)
   @@index([mapVersion, id])
   @@index([seriesParentYoungId, startAt, youngId])
+  @@index([id], map: "YoungEvent_pending_search_embedding_idx", where: raw("\"searchEmbeddingVersion\" IS NULL AND NOT \"sourceMissing\""))
 }
 
 /// Latest restricted snapshot observation for each activity and upstream source.
@@ -2645,6 +2647,7 @@ model CampusItem {
   tags       String[]
   action     String?
   live       Boolean @default(false)
+  searchEmbeddingVersion Int? @db.SmallInt
 
   @@id([revisionId, position])
   @@index([occurrence])
@@ -2652,4 +2655,5 @@ model CampusItem {
   @@index([endsAt])
   @@index([youngId])
   @@index([tags], type: Gin)
+  @@index([revisionId, position], map: "CampusItem_pending_search_embedding_idx", where: raw("\"searchEmbeddingVersion\" IS NULL"))
 }

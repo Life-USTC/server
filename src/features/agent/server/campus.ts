@@ -21,6 +21,34 @@ const answer = z.strictObject({
   answer: z.string().trim().min(1).max(2000),
   sources: z.array(z.string()).max(8),
 });
+type SearchItem = {
+  occurrence: string;
+  kind: string;
+  publicationId: string;
+  title?: string;
+  state?: string;
+  change?: string;
+  locations?: string[];
+  youngId?: string | null;
+  start?: string | null;
+  end?: string | null;
+  publishedAt?: string | null;
+};
+type SearchArticle = {
+  id: string;
+  title: string;
+  publishedAt?: Date | null;
+  summary?: string | null;
+};
+type SearchEvent = {
+  youngId: string;
+  name: string;
+  startAt?: string | null;
+  endAt?: string | null;
+  location?: string | null;
+  applyEndAt?: string | null;
+  organizer?: string | null;
+};
 export type CampusData = {
   briefs?: (ids: string[]) => Promise<Map<string, Brief>>;
   article: (id: string) => Promise<{
@@ -31,28 +59,41 @@ export type CampusData = {
     publishedAt: Date | null;
   } | null>;
   posters?: (ids: string[], signal: AbortSignal) => Promise<Poster[]>;
-  related?: (query: string) => Promise<
-    {
-      occurrence: string;
-      kind: string;
-      publicationId: string;
-      title?: string;
-      state?: string;
-    }[]
-  >;
-  news: (
-    q: string,
-  ) => Promise<{ id: string; title: string; publishedAt?: Date | null }[]>;
+  related?: (query: string) => Promise<SearchItem[]>;
+  news: (q: string) => Promise<SearchArticle[]>;
   events: (args: {
     keyword?: string;
     date?: string;
     time?: string;
-  }) => Promise<{ youngId: string; name: string }[]>;
+  }) => Promise<SearchEvent[]>;
 };
 // Date.toJSON() sends UTC. Before 08:00 the calendar day in that string
 // differs from the published day used by the reader and relative dates.
 function publicationTime(value?: Date | null) {
   return value ? formatShanghaiTimestamp(value) : null;
+}
+
+const visibleSearchResults = 6;
+
+function searchPage<T, Row>(
+  candidates: T[],
+  project: (candidate: T) => { row: Row; record: () => void },
+) {
+  const results: Row[] = [];
+  // Count escapes as well as visible characters before registering a receipt.
+  let size = JSON.stringify({ results: [], more: false }).length;
+  for (const candidate of candidates.slice(0, visibleSearchResults)) {
+    const { row, record } = project(candidate);
+    size += JSON.stringify(row).length + Number(results.length > 0);
+    if (size > 6500) break;
+    results.push(row);
+    record();
+  }
+  return { results, more: candidates.length > results.length };
+}
+
+function canFollow(state?: string) {
+  return state && ["upcoming", "today", "due", "active"].includes(state);
 }
 
 export function campusTools(
@@ -62,13 +103,13 @@ export function campusTools(
 ) {
   const titles = new Map<string, string>();
   const followable = new Map<string, Set<string>>();
+  const incompleteFollowable = new Set<string>();
   function recordItem(
     publicationId: string,
     occurrence: string,
     state?: string,
   ) {
-    if (!state || !["upcoming", "today", "due", "active"].includes(state))
-      return;
+    if (!canFollow(state) || incompleteFollowable.has(publicationId)) return;
     const items = followable.get(publicationId) ?? new Set<string>();
     items.add(occurrence);
     followable.set(publicationId, items);
@@ -80,22 +121,18 @@ export function campusTools(
   // Show the same correction or withdrawal as the reader. Keep the original
   // text separate so publication analysis always uses immutable evidence.
   function current(id: string, brief: Brief | undefined, detail: boolean) {
-    if (!brief) return {};
+    if (!brief) return { fields: {} };
     const latest = [];
     let remaining = detail ? 2300 : 520;
     const items = [...brief.items].sort(
       (a, b) => Number(b.publicationId !== id) - Number(a.publicationId !== id),
     );
-    // Do not offer a one-click destination if truncation hides a second
-    // active item from the same announcement.
-    for (const item of items)
-      recordItem(item.publicationId, item.occurrence, item.state);
     for (const item of items) {
       const { publicationId, title, state, change, kind } = item;
       const entry = {
         publicationId,
         publishedAt: publicationTime(item.publishedAt),
-        title,
+        title: title.slice(0, 180),
         state,
         change,
         kind,
@@ -110,15 +147,29 @@ export function campusTools(
       remaining -= JSON.stringify(entry).length;
       if (remaining < 0) break;
       latest.push(entry);
-      known.set(publicationId, `/news/${publicationId}`);
-      if (!titles.has(publicationId)) titles.set(publicationId, title);
     }
-    return { latest, more: latest.length < items.length };
+    return {
+      fields: { latest, more: latest.length < items.length },
+      record() {
+        // A hidden active item can make a one-click destination ambiguous.
+        for (const item of items.slice(latest.length)) {
+          if (!canFollow(item.state)) continue;
+          incompleteFollowable.add(item.publicationId);
+          followable.delete(item.publicationId);
+        }
+        for (const item of items.slice(0, latest.length)) {
+          const { publicationId, title, occurrence, state } = item;
+          recordItem(publicationId, occurrence, state);
+          known.set(publicationId, `/news/${publicationId}`);
+          if (!titles.has(publicationId)) titles.set(publicationId, title);
+        }
+      },
+    };
   }
   tools.set(
     "search_events",
     tool(
-      "第二课堂。按上海开始日期和可选时刻，或主题关键词查询。",
+      "查询第二课堂。优先使用活动专名，并传入已知的上海开始日期和时刻。more 为真且缺少足够证据时，用更具体的关键词或日期缩小范围。",
       z.strictObject({
         keyword: z.string().trim().min(1).max(60).nullish(),
         date: z.iso.date().describe("YYYY-MM-DD").nullish(),
@@ -131,12 +182,19 @@ export function campusTools(
           ...(args.date && { date: args.date }),
           ...(args.time && { time: args.time }),
         });
-        for (const e of events) {
-          titles.set(e.youngId, e.name);
-          known.set(e.youngId, `/catalog/young-events/${e.youngId}`);
-          eventsSeen.add(e.youngId);
-        }
-        return events;
+        return searchPage(events, (e) => ({
+          row: {
+            ...e,
+            name: e.name.slice(0, 180),
+            location: e.location?.slice(0, 160) ?? e.location,
+            organizer: e.organizer?.slice(0, 160) ?? e.organizer,
+          },
+          record() {
+            titles.set(e.youngId, e.name);
+            known.set(e.youngId, `/catalog/young-events/${e.youngId}`);
+            eventsSeen.add(e.youngId);
+          },
+        }));
       },
     ),
   );
@@ -144,17 +202,23 @@ export function campusTools(
     tools.set(
       "search_items",
       tool(
-        "按简短主题词找已发布的活动、服务变化和申请事项，查询原通知与最新状态。",
+        "查找已发布的活动、服务变化和申请事项，返回原通知与最新状态。more 为真且缺少足够证据时，在查询中加上有区分度的主题词或明确日期。",
         z.strictObject({ query: z.string().trim().min(1).max(80) }),
         async ({ query }) => {
           const rows = (await data.related?.(query)) ?? [];
-          for (const r of rows) {
-            related.set(r.occurrence, r.kind);
-            recordItem(r.publicationId, r.occurrence, r.state);
-            titles.set(r.publicationId, r.title ?? r.kind);
-            known.set(r.publicationId, `/news/${r.publicationId}`);
-          }
-          return rows;
+          return searchPage(rows, (r) => ({
+            row: {
+              ...r,
+              title: r.title?.slice(0, 180),
+              locations: r.locations?.slice(0, 8).map((v) => v.slice(0, 64)),
+            },
+            record() {
+              related.set(r.occurrence, r.kind);
+              recordItem(r.publicationId, r.occurrence, r.state);
+              titles.set(r.publicationId, r.title ?? r.kind);
+              known.set(r.publicationId, `/news/${r.publicationId}`);
+            },
+          }));
         },
       ),
     );
@@ -162,21 +226,29 @@ export function campusTools(
     tools.set(
       "search_news",
       tool(
-        "查询公开新闻和通知，用短关键词",
+        "用简短主题词查询公开新闻和通知。more 为真且缺少足够证据时，改用更有区分度的关键词。",
         z.strictObject({ query: z.string().trim().min(1).max(80) }),
         async ({ query }) => {
           const rows = await data.news(query);
-          const briefs = await data.briefs?.(rows.map((r) => r.id));
-          return rows.map((r) => {
-            titles.set(r.id, r.title);
-            known.set(r.id, `/news/${r.id}`);
+          const briefs = await data.briefs?.(
+            rows.slice(0, visibleSearchResults).map((r) => r.id),
+          );
+          return searchPage(rows, (r) => {
             const brief = briefs?.get(r.id);
+            const latest = current(r.id, brief, false);
             return {
-              ...r,
-              publishedAt: publicationTime(r.publishedAt),
-              title: r.title.slice(0, 180),
-              ...(brief ? { summary: brief.summary.slice(0, 230) } : {}),
-              ...current(r.id, brief, false),
+              row: {
+                id: r.id,
+                publishedAt: publicationTime(r.publishedAt),
+                title: r.title.slice(0, 180),
+                summary: (brief?.summary ?? r.summary)?.slice(0, 230),
+                ...latest.fields,
+              },
+              record() {
+                titles.set(r.id, r.title);
+                known.set(r.id, `/news/${r.id}`);
+                latest.record?.();
+              },
             };
           });
         },
@@ -202,13 +274,15 @@ export function campusTools(
           const brief = (await data.briefs?.([id]))?.get(id);
           const approved =
             brief?.revisionId === row.revisionId ? brief : undefined;
+          const latest = current(id, approved, true);
+          latest.record?.();
           return {
             title: row.title.slice(0, 300),
             publishedAt: publicationTime(row.publishedAt),
             body: row.body.slice(0, 3000),
             truncated: row.body.length > 3000,
             summary: approved?.summary,
-            ...current(id, approved, true),
+            ...latest.fields,
           };
         },
       ),

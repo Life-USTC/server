@@ -264,7 +264,8 @@ export function checkSql(path: string, source: string) {
       call &&
       !(arg && ts.isStringLiteralLike(arg)) &&
       !(
-        path === "src/features/publications/server/publication-embeddings.ts" &&
+        path === "src/lib/adapters/cloudflare-vectors.ts" &&
+        arg?.getText() === "vector" &&
         owner === "bindings.index"
       ) &&
       !(

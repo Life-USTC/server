@@ -93,6 +93,78 @@ test("answers use actual tool receipts and cumulative usage", async () => {
     /budget/,
   );
 });
+test("search tools only register the six visible results as evidence", async () => {
+  const ids = [1, 2, 3, 4, 5, 6, 7];
+  const { tools, known, titles, eventsSeen, related, followable } = campusTools(
+    {
+      ...data,
+      events: async () => ids.map((i) => ({ youngId: `e${i}`, name: "讲座" })),
+      related: async () =>
+        ids.map((i) => ({
+          occurrence: `o${i}`,
+          publicationId: `s${i}`,
+          kind: "activity",
+          state: "upcoming",
+        })),
+      news: async () => ids.map((i) => ({ id: `n${i}`, title: "讲座" })),
+      briefs: async (publicationIds) => {
+        assert.deepEqual(
+          publicationIds,
+          ids.slice(0, 6).map((i) => `n${i}`),
+        );
+        return new Map();
+      },
+    },
+  );
+  for (const [name, args] of [
+    ["search_events", { keyword: "讲座" }],
+    ["search_items", { query: "讲座" }],
+    ["search_news", { query: "讲座" }],
+  ] as const) {
+    const find = tools.get(name);
+    assert.ok(find);
+    const page = JSON.parse(JSON.stringify(await find.execute(args)));
+    assert.equal(page.results.length, 6);
+    assert.equal(page.more, true);
+  }
+  for (const id of ["e7", "s7", "n7"]) {
+    assert.equal(known.has(id), false);
+    assert.equal(titles.has(id), false);
+  }
+  assert.deepEqual(
+    [...eventsSeen],
+    ids.slice(0, 6).map((i) => `e${i}`),
+  );
+  assert.equal(related.has("o7"), false);
+  assert.equal(followable.has("s7"), false);
+  await assert.rejects(
+    async () => tools.get("read_news")?.execute({ id: "n7" }),
+    /unknown article/u,
+  );
+});
+test("escaped result text stays below the runtime limit and cannot expose undisplayed IDs", async () => {
+  const large = "\0".repeat(1000);
+  const { tools, known } = campusTools({
+    ...data,
+    news: async () =>
+      Array.from({ length: 6 }, (_, i) => ({
+        id: `n${i}`,
+        title: large,
+        summary: large,
+      })),
+  });
+  const content = JSON.stringify(
+    await tools.get("search_news")?.execute({ query: "活动" }),
+  );
+  assert.ok(content.length <= 7000);
+  const page = JSON.parse(content);
+  assert.ok(page.results.length > 0 && page.results.length < 6);
+  assert.equal(page.more, true);
+  assert.deepEqual(
+    [...known.keys()],
+    page.results.map((row: { id: string }) => row.id),
+  );
+});
 const announcement = {
   tags: [],
   imageId: null,
@@ -221,7 +293,7 @@ test("news tools and publication analysis use the same local day across a UTC ye
   const { tools } = campusTools(input);
   const search = await tools.get("search_news")?.execute({ query: "开馆" });
   assert.deepEqual(
-    JSON.parse(JSON.stringify(search)).map(
+    JSON.parse(JSON.stringify(search)).results.map(
       (article: { publishedAt: string | null }) => article.publishedAt,
     ),
     [expected, null],

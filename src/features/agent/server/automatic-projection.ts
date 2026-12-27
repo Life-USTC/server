@@ -1,5 +1,9 @@
 import type { Prisma } from "@/generated/prisma/client";
-import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
+import {
+  formatShanghaiTimestamp,
+  nextShanghaiMidnightMs,
+  startOfShanghaiDayMs,
+} from "@/lib/time/shanghai-format";
 import {
   itemInterval,
   occurrenceId,
@@ -191,6 +195,28 @@ function supportedText(item: Statement, article: Source) {
   };
 }
 
+async function eventChoiceStarts(tx: Prisma.TransactionClient, ids: string[]) {
+  const events = await tx.youngEvent.findMany({
+    where: { youngId: { in: ids }, sourceMissing: false },
+    select: { youngId: true, startAt: true },
+  });
+  const starts = new Map(events.map((event) => [event.youngId, event.startAt]));
+  return ids.map((id) => starts.get(id) ?? null);
+}
+
+function couldShareEventDate(
+  { startsAt, endsAt, endDay }: Interval,
+  choice: Date | null,
+) {
+  if (!startsAt || !choice) return true;
+  const lastDay =
+    endsAt && endDay ? new Date(+endsAt - 1) : (endsAt ?? startsAt);
+  return (
+    +choice >= startOfShanghaiDayMs(startsAt) &&
+    +choice < nextShanghaiMidnightMs(lastDay)
+  );
+}
+
 export async function automaticProjection(
   tx: Prisma.TransactionClient,
   article: Source,
@@ -208,6 +234,7 @@ export async function automaticProjection(
   );
   const candidates: Item[] = [];
   const skipped: { position: number; reason: SkipReason }[] = [];
+  let choiceStarts: (Date | null)[] | undefined;
   for (const [position, item] of draft.items.entries()) {
     const skip = (reason: SkipReason) => skipped.push({ position, reason });
     const link = linked.get(position);
@@ -224,10 +251,7 @@ export async function automaticProjection(
       skip("unsupported_source");
       continue;
     }
-    if (
-      item.kind === "activity" &&
-      (item.youngId || (draft.eventChoices?.length && !item.related))
-    ) {
+    if (item.kind === "activity" && item.youngId) {
       skip("ambiguous_event");
       continue;
     }
@@ -245,6 +269,21 @@ export async function automaticProjection(
     if (!groundedInterval(interval, article, item.evidence)) {
       skip("conflicting_schedule");
       continue;
+    }
+    if (
+      item.kind === "activity" &&
+      !item.related &&
+      draft.eventChoices?.length
+    ) {
+      // The tool collects candidates across all activities in the article.
+      // Only ruled-out dates can be ignored when creating a standalone item.
+      choiceStarts ??= await eventChoiceStarts(tx, draft.eventChoices);
+      if (
+        choiceStarts.some((choice) => couldShareEventDate(interval, choice))
+      ) {
+        skip("ambiguous_event");
+        continue;
+      }
     }
     const facts = supportedText(item, article);
     const occurrence = occurrenceId(

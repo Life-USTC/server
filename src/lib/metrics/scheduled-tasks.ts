@@ -1,5 +1,6 @@
 // Several tasks share a cron. Use these names for dispatch, logs and metrics.
 export const scheduledTasks = {
+  agentSearchEmbeddings: "agent-search-embeddings",
   authAndAuditRetention: "auth-and-audit-retention",
   favoriteSnapshot: "favorite-snapshot",
   eventDestinations: "event-destinations",

@@ -17,6 +17,9 @@ import {
   type PublicItem,
   visibleStatementsSql,
 } from "./items";
+import { agentSearchEmbeddingVersion } from "./search-index";
+import { agentNeighbors } from "./search-vectors";
+import { campusNames, searchWords } from "./search-words";
 
 // Reuse the same query interpretation for news, global search, the agent
 // and the campus timeline. No topic-specific inference is done here.
@@ -131,9 +134,56 @@ export async function relatedItems(
   db: Prisma.TransactionClient,
   query: string,
 ) {
-  const rows = await db.$queryRaw<PublicItem[]>`
- SELECT * FROM (${currentItemsSql()}) AS i WHERE ${itemSearch(query)}
- ORDER BY "publishedAt" DESC NULLS LAST,occurrence LIMIT 6`;
+  const dated = datedQuestion(query);
+  const phrase = (dated?.topic ?? query).trim();
+  if (!phrase) return [];
+  const campuses = campusNames(phrase);
+  const scope = Prisma.sql`${dated ? itemDate(dated) : Prisma.sql`true`} AND
+    ${campuses.length ? requireTerms(itemDocument, [campuses]) : Prisma.sql`true`}`;
+  const [keywords, neighbors] = await Promise.all([
+    itemKeywordCandidates(db, phrase, scope),
+    agentNeighbors("item", phrase),
+  ]);
+  const vectors = neighbors.flatMap(({ id, score }) => {
+    const key = /^([a-zA-Z0-9_-]{1,64}):([0-9]{1,2})$/u.exec(id);
+    if (!key || !Number.isFinite(score) || score < 0.58) return [];
+    return [
+      {
+        revisionId: key[1],
+        position: Number(key[2]),
+        score: (Math.min(score, 1) - 0.58) * 3,
+      },
+    ];
+  });
+  if (!keywords.length && !vectors.length) return [];
+
+  const semantic = vectors.length
+    ? Prisma.sql`
+      SELECT i.occurrence,max(v.score) AS score
+      FROM (${visibleStatementsSql()}) i
+      JOIN jsonb_to_recordset(${JSON.stringify(vectors)}::jsonb)
+        AS v("revisionId" text, position int, score double precision)
+        ON v."revisionId"=i."revisionId" AND v.position=i.position
+      WHERE i."searchEmbeddingVersion"=${agentSearchEmbeddingVersion} AND ${scope}
+      GROUP BY i.occurrence`
+    : Prisma.sql`SELECT NULL::text AS occurrence,NULL::double precision AS score WHERE false`;
+  // A vector is a reference to one statement, not the current state of the
+  // occurrence. Match against visible revisions, then resolve both result
+  // sets to their current statement, including later cancellations.
+  const rows = await db.$queryRaw<PublicItem[]>(Prisma.sql`
+    WITH keyword AS (
+      SELECT * FROM jsonb_to_recordset(${JSON.stringify(keywords)}::jsonb)
+        AS k(occurrence text, score double precision)
+    ), semantic AS (${semantic}), ranked AS MATERIALIZED (
+      SELECT occurrence,sum(score) AS score
+      FROM (SELECT * FROM keyword UNION ALL SELECT * FROM semantic) AS hits
+      GROUP BY occurrence
+    )
+    SELECT i.* FROM (
+      ${currentItemsSql(Prisma.sql`ci.occurrence IN (SELECT occurrence FROM ranked)`)}
+    ) i JOIN ranked USING (occurrence)
+    ORDER BY ranked.score DESC,coalesce(i."publishedAt",i."announcedAt") DESC,i.occurrence
+    LIMIT 7`);
   const now = new Date();
   return rows.map((i) => ({
     state: itemState(i, now),
@@ -156,4 +206,37 @@ export async function relatedItems(
     publicationId: i.publicationId,
     publishedAt: i.publishedAt && formatShanghaiTimestamp(i.publishedAt),
   }));
+}
+
+function itemKeywordCandidates(
+  db: Prisma.TransactionClient,
+  phrase: string,
+  scope: Prisma.Sql,
+) {
+  const title = Prisma.sql`lower(i.title)`;
+  const document = Prisma.sql`concat_ws(' ',${itemDocument},lower(i.evidence))`;
+  const terms = reviewedTerms(phrase);
+  const literal = terms.length ? terms : [[phrase]];
+  const words = publicSearchTerms(phrase).length ? searchWords(phrase) : [];
+  const segmented = words.length > 1 ? words.flatMap(reviewedTerms) : [];
+  const score = Prisma.sql`CASE
+    WHEN ${title} = ${phrase.toLowerCase()} THEN 4
+    WHEN strpos(${title},${phrase.toLowerCase()})>0 THEN 3
+    WHEN ${requireTerms(title, literal)} THEN 2.5
+    WHEN ${requireTerms(document, literal)} THEN 2
+    WHEN ${requireTerms(title, segmented)} THEN 1.5
+    WHEN ${requireTerms(document, segmented)} THEN 1
+    ELSE 0 END`;
+
+  return db.$queryRaw<{ occurrence: string; score: number }[]>(Prisma.sql`
+    SELECT occurrence, max(score)::double precision AS score
+    FROM (
+      SELECT i.occurrence,i."publishedAt",i."announcedAt",${score} AS score
+      FROM (${visibleStatementsSql()}) i
+      WHERE ${scope}
+    ) matches
+    WHERE score>0
+    GROUP BY occurrence
+    ORDER BY max(score) DESC,max(coalesce("publishedAt","announcedAt")) DESC,occurrence
+    LIMIT 24`);
 }

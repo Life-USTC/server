@@ -37,6 +37,13 @@ const draft: Proposal = {
 
 const noEvents = {} as Prisma.TransactionClient;
 
+function catalog(events: { youngId: string; startAt: Date | null }[]) {
+  return {
+    youngEvent: { findMany: async () => events },
+    $queryRaw: async () => [],
+  } as unknown as Prisma.TransactionClient;
+}
+
 test("publish only a schedule and scope corroborated by the original", async () => {
   const { summary, tags, highlights, items, skipped } =
     await automaticProjection(noEvents, outage, draft, "revision");
@@ -227,7 +234,7 @@ test("leave dates unsupported by the quote unprojected while keeping the brief",
 
 test("skip unverified event candidates, duplicates and unsupported sources", async () => {
   const result = await automaticProjection(
-    noEvents,
+    catalog([]),
     outage,
     {
       ...draft,
@@ -247,6 +254,118 @@ test("skip unverified event candidates, duplicates and unsupported sources", asy
     { position: 1, reason: "unsupported_source" },
     { position: 2, reason: "duplicate_occurrence" },
     { position: 3, reason: "duplicate_occurrence" },
+  ]);
+});
+
+test("a linked event does not block a separate activity on the next Shanghai day", async () => {
+  const linkedEvidence = "2027年1月7日23:30举办实验室夜游。";
+  const nextEvidence = "2027年1月8日00:30举办校园观星。";
+  const source = {
+    title: "实验室夜游与校园观星",
+    body: linkedEvidence + nextEvidence,
+  };
+  const session = {
+    youngId: "lab-tour",
+    name: "实验室夜游",
+    startAt: new Date("2027-01-07T15:30:00Z"),
+    endAt: null,
+    location: null,
+    organizer: null,
+  };
+  const result = await automaticProjection(
+    catalog([session]),
+    source,
+    {
+      ...draft,
+      eventChoices: [session.youngId],
+      items: [
+        {
+          ...item,
+          kind: "activity",
+          evidence: linkedEvidence,
+          start: "2027-01-07T23:30",
+          end: null,
+          youngId: session.youngId,
+          linkEvidence: {
+            subject: session.name,
+            when: "2027年1月7日23:30",
+            unique: true,
+          },
+        },
+        {
+          ...item,
+          kind: "activity",
+          title: "校园观星",
+          evidence: nextEvidence,
+          start: "2027-01-08T00:30",
+          end: null,
+        },
+      ],
+    },
+    "revision",
+  );
+  assert.deepEqual(result.skipped, []);
+  assert.deepEqual(
+    result.items.map(({ title, youngId }) => [title, youngId]),
+    [
+      ["实验室夜游", session.youngId],
+      ["校园观星", undefined],
+    ],
+  );
+});
+
+test("a candidate on any announced day or at an unknown time stays ambiguous", async () => {
+  const source = {
+    ...outage,
+    body: "2026年12月5日至2026年12月6日开展校园艺术展。",
+  };
+  const choices: Proposal = {
+    ...draft,
+    eventChoices: ["candidate"],
+    items: [
+      {
+        ...item,
+        kind: "activity",
+        start: "2026-12-05",
+        end: "2026-12-06",
+        evidence: source.body,
+      },
+    ],
+  };
+  for (const startAt of [new Date("2026-12-06T15:30:00Z"), null]) {
+    const result = await automaticProjection(
+      catalog([{ youngId: "candidate", startAt }]),
+      source,
+      choices,
+      "revision",
+    );
+    assert.deepEqual(result.items, []);
+    assert.deepEqual(result.skipped, [
+      { position: 0, reason: "ambiguous_event" },
+    ]);
+  }
+  const followingDay = await automaticProjection(
+    catalog([
+      { youngId: "candidate", startAt: new Date("2026-12-06T16:00:00Z") },
+    ]),
+    source,
+    choices,
+    "revision",
+  );
+  assert.equal(followingDay.items.length, 1);
+  assert.deepEqual(followingDay.skipped, []);
+});
+
+test("a selected catalog ID can never become an unlinked fallback", async () => {
+  const result = await automaticProjection(
+    noEvents,
+    outage,
+    { ...draft, items: [{ ...item, kind: "activity", youngId: "unverified" }] },
+    "revision",
+  );
+  assert.deepEqual(result.items, []);
+  assert.deepEqual(result.skipped, [
+    { position: 0, reason: "ambiguous_event" },
   ]);
 });
 

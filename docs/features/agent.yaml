@@ -68,6 +68,9 @@ requirements:
     - Keep each independent announcement’s own summary and evidence when multiple articles link to one Young session. List that session once on the timeline and retain explicit corrections.
     - Exclude ended, cancelled, resolved and undated items from upcoming results. Keep history accessible.
     - Use the same search terms in published news, campus discovery and the related-item tool.
+    - Combine keyword candidates with bounded semantic neighbors for event and published-item tools. Respect explicit campus and date constraints, reject missing catalog entries and discard stale vectors. Use keyword results when semantic search is unavailable.
+    - Keep exact event titles and literal phrases ahead of semantic alternatives. Preserve competing sessions and prefer an explicitly requested Shanghai start minute. A candidate on a different verified day cannot block a standalone activity.
+    - Show at most six results per tool lookup and report truncation. Limit citations, item references and event choices to results actually shown. Use the folded news ranking without loading an entire list page.
     - Match an explicit Shanghai day and optional time against one published statement, with all supplied subjects and locations on that statement. Keep literal article matches. A day-only time cannot establish a specific hour.
     - Give analysis and conversation tools the Shanghai publication timestamp, including for an updated source, so relative dates share the reader's calendar day.
     - A still-visible earlier date can lead to the current correction through search or history. Only the current schedule can enter upcoming results.

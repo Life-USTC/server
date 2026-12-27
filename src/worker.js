@@ -782,6 +782,12 @@ export default {
       case TEN_MINUTE_CRON: {
         // Drain independent tasks before propagating any failure to Cloudflare.
         const results = await Promise.allSettled([
+          run(scheduledTasks.agentSearchEmbeddings, async () => {
+            const { indexAgentSearch } = await import(
+              "./features/agent/server/search-index"
+            );
+            return indexAgentSearch(prisma);
+          }),
           run(scheduledTasks.publicationEmbeddings, async () => {
             const { indexPublicationEmbeddings } = await import(
               "./features/publications/server/publication-embeddings"

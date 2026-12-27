@@ -145,6 +145,26 @@ DeepSeek Flash. Limit access to trusted operators and apply channel quotas.
 Each response includes tool names and aggregate token usage on successful
 inference. The runtime allows three read calls and four model requests per run.
 
+### Agent search
+
+Apply the search embedding migration and runtime grants before updating the
+Worker. Bind Workers AI as `AI` and the 1024-dimensional cosine Vectorize
+index `life-ustc-agent-bge-m3-v1` as `AGENT_VECTORS`. The ten-minute schedule
+processes up to 256 public records per namespace per invocation. BGE-M3 embeds
+catalog titles, organizers and venues in `event`, and visible published item
+text in `item`. Edits to indexed fields reset the database checkpoint.
+The checkpoint records an accepted upsert. Vectorize may take additional
+time to make it searchable. Rebuilding an empty index also requires resetting
+both `searchEmbeddingVersion` columns to null.
+
+The tools merge keyword and semantic matches, then check visibility, dates
+and current occurrence status in Postgres. An exact event title on the
+requested day can be resolved locally. Missing bindings or a four-second
+inference and search timeout leave keyword results available. News uses
+the existing folded publication search and `PUBLICATION_VECTORS`. Each tool
+returns up to six candidates in `results` and indicates truncation with
+`more`. Only displayed candidates are available for citations or linking.
+
 ### Publication processing
 
 Apply the database migration and runtime grants first. Set the model key as a

@@ -16,6 +16,15 @@ test("bound values, static syntax and unrelated raw data pass", () => {
     expect(checkSql("src/example.ts", code)).toEqual([]);
 });
 
+test("allow only the adapter's Vectorize query with its numeric vector", () => {
+  const path = "src/lib/adapters/cloudflare-vectors.ts";
+  const code = "bindings.index.query(vector, options)";
+  expect(checkSql(path, code)).toEqual([]);
+  expect(checkSql(path, code.replace("vector", "sql"))).toHaveLength(1);
+  expect(checkSql(path, code.replace("bindings.index", "db"))).toHaveLength(1);
+  expect(checkSql("src/example.ts", code)).toHaveLength(1);
+});
+
 test("unreviewed SQL syntax fails even with aliases or bracket access", () => {
   for (const code of [
     "db.$queryRawUnsafe(input)",
