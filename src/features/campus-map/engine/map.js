@@ -733,6 +733,10 @@ export class Viewer {
       [x, y] = this.offset(dx, dy);
     v.cx -= x;
     v.cy -= y;
+    this.constrainCenter(v);
+    this.request();
+  }
+  constrainCenter(v) {
     const ext = this.transit?.active
       ? this.transit.extent
       : this.world.extents.all;
@@ -741,7 +745,7 @@ export class Viewer {
       : ext;
     v.cx = clamp(v.cx, l - 650, r + 650);
     v.cy = clamp(v.cy, b - 650, t + 650);
-    this.request();
+    return v;
   }
   nearestCampus(a, b, vertical = 1, sites = this.world.sites) {
     let closest,
@@ -793,13 +797,13 @@ export class Viewer {
   anchored(camera, factor, x, y, dx = 0, dy = 0) {
     const zoom = clamp(camera.zoom * factor, this.minZoom, this.maxZoom);
     const shift = 1 / camera.zoom - 1 / zoom;
-    return {
+    return this.constrainCenter({
       cx: camera.cx + (x - this.v.w / 2) * shift - dx / zoom,
       cy:
         camera.cy -
         ((y - this.v.h / 2) * shift - dy / zoom) / Math.cos(this.v.tilt),
       zoom,
-    };
+    });
   }
   wheel(e, x, y) {
     if (
