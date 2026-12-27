@@ -40,6 +40,7 @@ export type Tool = {
 };
 type StructuredOutput = Pick<Tool, "description" | "parameters"> & {
   name: string;
+  missingLookup?: (value: unknown, tools: string[]) => string | undefined;
 };
 export function tool<T extends z.ZodObject>(
   description: string,
@@ -150,6 +151,7 @@ export async function runSteps(options: {
   }));
   const available = submit ? [submit, ...lookups] : lookups;
   const terminal = submit ? [submit] : undefined;
+  let requiredLookup: (typeof lookups)[number] | undefined;
   for (let round = 0; round < 4; round++) {
     signal.throwIfAborted();
     const final =
@@ -172,7 +174,7 @@ export async function runSteps(options: {
       temperature: 0,
       max_tokens: host ? 4096 : 3200,
       thinking: { type: "disabled" },
-      tools: final ? terminal : available,
+      tools: requiredLookup ? [requiredLookup] : final ? terminal : available,
       tool_choice: submit ? "required" : undefined,
     });
     if (body.length > options.contextLimit) throw Error("context limit");
@@ -239,6 +241,12 @@ export async function runSteps(options: {
     }
     const { message, finish_reason } = result.choices[0];
     const calls = message.tool_calls ?? [];
+    if (requiredLookup) {
+      const expected = requiredLookup.function.name;
+      if (!calls.length || calls.some((c) => c.function.name !== expected))
+        throw Error("missing lookup");
+      requiredLookup = undefined;
+    }
     // A structured submission ends the run without executing another tool.
     if (
       submit &&
@@ -247,6 +255,29 @@ export async function runSteps(options: {
     ) {
       if (finish_reason !== "tool_calls" || calls.length !== 1)
         throw Error("invalid submission");
+      // Keep a missing read and the corrected submission inside this run's
+      // original limits. The final verifier still requires the actual receipt.
+      if (!final && round < 2 && options.output?.missingLookup) {
+        const missing = options.output.missingLookup(
+          JSON.parse(calls[0].function.arguments),
+          trace,
+        );
+        requiredLookup = lookups.find((t) => t.function.name === missing);
+        if (requiredLookup) {
+          messages.push(
+            { role: "assistant", ...message },
+            {
+              role: "tool",
+              tool_call_id: calls[0].id,
+              content: JSON.stringify({
+                error: "missing_lookup",
+                required_tool: missing,
+              }),
+            },
+          );
+          continue;
+        }
+      }
       return {
         kind: "reply" as const,
         content: calls[0].function.arguments,

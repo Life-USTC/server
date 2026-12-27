@@ -176,6 +176,15 @@ test("a lecture proposal can only link a Young session returned by its lookup", 
   assert.equal(result.proposal.items[0].youngId, "e1");
   await assert.rejects(suggest("e2"), /unverified event evidence/);
   await assert.rejects(suggest(null, []), /missing lookup/);
+  const recovered = await suggest("e1", ["submit_analysis", "search_events"]);
+  assert.ok(recovered && "proposal" in recovered);
+  assert.deepEqual(recovered.trace, ["search_events"]);
+  assert.equal(recovered.usage.input, 60);
+  assert.equal(recovered.proposal.items[0].youngId, "e1");
+  await assert.rejects(
+    suggest("e2", ["submit_analysis", "search_events"]),
+    /unverified event evidence/,
+  );
 });
 test("skip empty bodies without inference", async () => {
   assert.deepEqual(

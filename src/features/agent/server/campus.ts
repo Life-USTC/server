@@ -3,7 +3,12 @@ import { getOptionalTrimmedEnv } from "@/app-env";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 import type { Brief } from "../lib/timeline";
 import { periodText } from "../lib/timeline";
-import { analysis, analysisTask, verifyProposal } from "./analysis";
+import {
+  analysis,
+  analysisTask,
+  missingAnalysisLookup,
+  verifyProposal,
+} from "./analysis";
 import { type AgentMeter, createMeter } from "./meter";
 import type { Poster } from "./posters";
 import { runAgent, type Tool, tool } from "./runtime";
@@ -277,8 +282,9 @@ export async function campus(
       ? {
           name: "submit_analysis",
           description:
-            "提交完整文章分析。可以直接提交，也可以在检索后提交。必须单独调用。",
+            "单独提交完整文章分析。有 activity 必须先查询 search_events，即使没有二课关联。更新既有事项必须先查询 search_items。其他情况直接提交。",
           parameters: analysis,
+          missingLookup: missingAnalysisLookup,
         }
       : undefined,
     system,

@@ -150,6 +150,23 @@ export const analysisTask = [
   "evidence 必须逐字复制支持该事项的一段连续正文，尽量包含该事项的起止时间和影响范围。使用海报时 imageId 填图像对应的编号，evidence 抄录海报关键文字，highlights 仍只取文字正文，无正文时必须为空数组。其余 imageId 为 null。不要包含私人联系方式、会议口令等敏感值。",
 ].join("\n");
 
+function missingLookup(items: Statement[], tools: string[]) {
+  if (
+    !tools.includes("search_events") &&
+    items.some((i) => i.kind === "activity")
+  )
+    return "search_events";
+  if (
+    !tools.includes("search_items") &&
+    items.some((i) => i.change !== "announcement")
+  )
+    return "search_items";
+}
+
+export function missingAnalysisLookup(value: unknown, tools: string[]) {
+  return missingLookup(generatedAnalysis.parse(value).items, tools);
+}
+
 export function verifyProposal(
   value: unknown,
   source: {
@@ -185,15 +202,11 @@ export function verifyProposal(
       (item.kind !== "activity" || !source.events.has(item.youngId))
     )
       throw Error("unverified event evidence");
-    if (item.kind === "activity" && !source.tools.includes("search_events"))
-      throw Error("missing lookup");
     if (item.related !== null && source.related.get(item.related) !== item.kind)
       throw Error("unverified relation");
-    if (
-      item.change !== "announcement" &&
-      !source.tools.includes("search_items")
-    )
-      throw Error("missing related lookup");
   }
+  const required = missingLookup(result.items, source.tools);
+  if (required === "search_events") throw Error("missing lookup");
+  if (required === "search_items") throw Error("missing related lookup");
   return { ...result, highlights: [...highlights], imageIds: source.imageIds };
 }
