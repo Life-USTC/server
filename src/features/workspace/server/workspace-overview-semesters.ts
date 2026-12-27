@@ -1,94 +1,72 @@
 import { selectCurrentSemesterFromList } from "@/features/catalog/lib/current-semester";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
+import { getWeekStart } from "@/shared/lib/date-utils";
 
-type OverviewSemester = {
+export type WorkspaceSemester = {
   id: number;
   nameCn: string | null;
   startDate: Date | null;
   endDate: Date | null;
 };
 
-export function resolveOverviewSemesterContext({
-  calendarSemesterId,
-  referenceDate,
-  referenceNow,
-  semesters,
-}: {
-  calendarSemesterId?: number;
-  referenceDate: Date;
-  referenceNow: ReturnType<typeof shanghaiDayjs>;
-  semesters: OverviewSemester[];
-}) {
-  const currentSemester = selectCurrentSemesterFromList(
-    semesters,
-    referenceDate,
+export function overviewWindow(
+  semesters: WorkspaceSemester[],
+  now: Date,
+  preview: boolean,
+  semesterId?: number,
+  overviewWeek?: string | null,
+) {
+  const current = selectCurrentSemesterFromList(semesters, now);
+  const reference = shanghaiDayjs(now);
+  if (preview) {
+    const today = reference.startOf("day");
+    const week = getWeekStart(
+      overviewWeek ? shanghaiDayjs(overviewWeek) : reference,
+    );
+    // Legacy links can request another week. Keep today's seven-day agenda too.
+    const start = today.isBefore(week) ? today : week;
+    const end = (today.isAfter(week) ? today : week).add(6, "day").endOf("day");
+    return {
+      current,
+      selected: null,
+      start: start.toDate(),
+      end: end.toDate(),
+      dateFrom: start.toDate(),
+      dateTo: end.toDate(),
+    };
+  }
+
+  const selected = semesters.find((term) => term.id === semesterId) ?? current;
+  const start =
+    selected?.startDate && shanghaiDayjs(selected.startDate).startOf("day");
+  const end = selected?.endDate && shanghaiDayjs(selected.endDate).endOf("day");
+  // The calendar includes complete Sunday–Saturday weeks at both ends of the term.
+  const semesterRange =
+    start && end && !start.isAfter(end)
+      ? {
+          first: getWeekStart(start).format("YYYY-MM-DD"),
+          last: getWeekStart(end).add(6, "day").format("YYYY-MM-DD"),
+        }
+      : undefined;
+  // Keep meetings in the padded boundary weeks when viewing a different term.
+  const terms = [current, selected];
+  const starts = terms.flatMap((term) =>
+    term?.startDate ? [term.startDate.getTime()] : [],
   );
-  const calendarSemesterFromUrlValid =
-    calendarSemesterId != null &&
-    semesters.some((semester) => semester.id === calendarSemesterId);
-  const gridSemesterRow =
-    calendarSemesterFromUrlValid && calendarSemesterId != null
-      ? (semesters.find((semester) => semester.id === calendarSemesterId) ??
-        null)
-      : currentSemester &&
-          semesters.some((semester) => semester.id === currentSemester.id)
-        ? (semesters.find((semester) => semester.id === currentSemester.id) ??
-          null)
-        : null;
-
-  const fallbackStart = referenceNow.subtract(6, "month").toDate();
-  const fallbackEnd = referenceNow.add(6, "month").toDate();
-  const candidateStarts = [
-    currentSemester?.startDate,
-    gridSemesterRow?.startDate,
-  ].filter((date): date is Date => date != null);
-  const candidateEnds = [
-    currentSemester?.endDate,
-    gridSemesterRow?.endDate,
-  ].filter((date): date is Date => date != null);
-  const scheduleDateStart =
-    candidateStarts.length > 0
-      ? new Date(Math.min(...candidateStarts.map((date) => date.getTime())))
-      : fallbackStart;
-  const scheduleDateEnd =
-    candidateEnds.length > 0
-      ? new Date(Math.max(...candidateEnds.map((date) => date.getTime())))
-      : fallbackEnd;
-
+  const ends = terms.flatMap((term) =>
+    term?.endDate ? [term.endDate.getTime()] : [],
+  );
   return {
-    calendarSemesterFromUrlValid,
-    currentSemester,
-    gridSemesterRow,
-    scheduleDateStart,
-    scheduleDateEnd,
+    current,
+    selected,
+    start: start?.toDate(),
+    end: end?.toDate(),
+    semesterRange,
+    dateFrom: starts.length
+      ? new Date(Math.min(...starts))
+      : reference.subtract(6, "month").toDate(),
+    dateTo: ends.length
+      ? new Date(Math.max(...ends))
+      : reference.add(6, "month").toDate(),
   };
-}
-
-export function buildOverviewSemesterLists({
-  allSections,
-  semesters,
-}: {
-  allSections: Array<{ semester?: { id?: number | null } | null }>;
-  semesters: OverviewSemester[];
-}) {
-  const subscribedSemesterIds = new Set(
-    allSections
-      .map((section) => section.semester?.id)
-      .filter((id): id is number => id != null),
-  );
-  const calendarSemesterPicker = semesters
-    .filter((semester) => subscribedSemesterIds.has(semester.id))
-    .sort(
-      (left, right) =>
-        shanghaiDayjs(left.startDate).valueOf() -
-        shanghaiDayjs(right.startDate).valueOf(),
-    )
-    .map((semester) => ({ id: semester.id, nameCn: semester.nameCn ?? "—" }));
-
-  const calendarSemesterNavList = semesters.map((semester) => ({
-    id: semester.id,
-    nameCn: semester.nameCn ?? "—",
-  }));
-
-  return { calendarSemesterPicker, calendarSemesterNavList };
 }

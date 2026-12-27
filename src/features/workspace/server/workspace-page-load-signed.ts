@@ -1,6 +1,5 @@
 import { homeworkCapabilities } from "@/features/homeworks/lib/homework-capabilities";
 import type { WorkspaceNavTabId } from "@/features/workspace/lib/workspace-nav";
-import { serializeWorkspaceOverview } from "@/features/workspace/server/workspace-overview-serialization";
 import {
   loadSignedWorkspaceTabData,
   timeWorkspaceStage,
@@ -26,9 +25,7 @@ export async function loadSignedWorkspacePageData(input: {
   // Read the shell identity and subscription scope in its own short RLS
   // transaction. The tab read models below deliberately own their RLS
   // contexts so their fixed fan-out can use separate pool connections.
-  const workspaceModule = await import(
-    "@/features/workspace/server/workspace-overview-data"
-  );
+  const { getWorkspaceUserContext } = await import("./workspace-user-context");
   const userContextCounter = createWorkspaceStageCounter({
     dbContext: "rls",
     dbLabel: "app",
@@ -41,7 +38,7 @@ export async function loadSignedWorkspacePageData(input: {
     },
     async () => {
       const [context, viewer] = await Promise.all([
-        workspaceModule.getWorkspaceUserContext(input.userId, {
+        getWorkspaceUserContext(input.userId, {
           stageCounter: userContextCounter,
           includeCalendarFeed: input.revealCalendarFeed,
         }),
@@ -120,7 +117,7 @@ export async function loadSignedWorkspacePageData(input: {
     overviewWeek: input.overviewWeek,
     navStats,
     subscribedSectionCount: context.memberships.sections.length,
-    overview: overview ? serializeWorkspaceOverview(overview) : null,
+    overview,
     homeworks,
     subscriptions,
     calendarSubscriptionUrl,

@@ -1,17 +1,28 @@
 import type { WorkspaceCalendarPreviewData } from "./workspace-controller-types";
 
-export function calendarEventsForDay(
-  calendar: WorkspaceCalendarPreviewData,
-  dayKey: string,
+function groupByDate<T extends { dateKey?: string | null }>(
+  rows: readonly T[],
 ) {
-  return {
-    sessions: calendar.allSessions.filter(
-      (session) => session.dateKey === dayKey,
-    ),
-    exams: calendar.allExams.filter((exam) => exam.dateKey === dayKey),
-    homeworks: calendar.semesterHomeworks.filter(
-      (homework) => homework.dateKey === dayKey,
-    ),
-    todos: calendar.semesterTodos.filter((todo) => todo.dateKey === dayKey),
-  };
+  const days = new Map<string, T[]>();
+  for (const row of rows) {
+    const { dateKey } = row;
+    if (dateKey == null) continue;
+    const bucket = days.get(dateKey);
+    if (bucket) bucket.push(row);
+    else days.set(dateKey, [row]);
+  }
+  return days;
+}
+
+export function calendarEventsByDay(calendar: WorkspaceCalendarPreviewData) {
+  const sessions = groupByDate(calendar.allSessions);
+  const exams = groupByDate(calendar.allExams);
+  const homeworks = groupByDate(calendar.semesterHomeworks);
+  const todos = groupByDate(calendar.semesterTodos);
+  return (day: string) => ({
+    sessions: sessions.get(day) ?? [],
+    exams: exams.get(day) ?? [],
+    homeworks: homeworks.get(day) ?? [],
+    todos: todos.get(day) ?? [],
+  });
 }

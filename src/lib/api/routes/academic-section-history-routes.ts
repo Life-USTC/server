@@ -3,20 +3,18 @@ import { handleRouteError, notFound, parseRouteQuery } from "@/lib/api/helpers";
 import { schemaJsonResponse } from "@/lib/api/responses";
 import { catalogSectionHistoryQuerySchema } from "@/lib/api/schemas/request-schemas";
 import { paginatedSectionHistoryResponseSchema } from "@/lib/api/schemas/response-schemas";
-import {
-  parseJwIdRouteParam,
-  parseResourceIdRouteParam,
-} from "./academic-route-helpers";
+import { parseAcademicRouteId } from "./academic-route-helpers";
 import { resolvePublicCatalogLocale } from "./request-locale";
 
 async function getSectionHistoryRoute(
   request: Request,
   scope: SectionHistoryScope,
 ) {
-  const locale = resolvePublicCatalogLocale(request);
+  const { searchParams } = new URL(request.url);
+  const locale = resolvePublicCatalogLocale(searchParams);
   if (locale instanceof Response) return locale;
   const parsed = parseRouteQuery(
-    new URL(request.url).searchParams,
+    searchParams,
     catalogSectionHistoryQuerySchema,
     "Invalid section history query",
     { logErrors: true },
@@ -47,7 +45,7 @@ export function getCourseSectionHistoryRoute(
   request: Request,
   params: { jwId: string },
 ) {
-  const jwId = parseJwIdRouteParam(params, "course ID");
+  const jwId = parseAcademicRouteId(params.jwId, "course ID");
   return jwId instanceof Response
     ? jwId
     : getSectionHistoryRoute(request, { kind: "course", jwId });
@@ -57,7 +55,7 @@ export function getTeacherSectionHistoryRoute(
   request: Request,
   params: { id: string },
 ) {
-  const id = parseResourceIdRouteParam(params, "teacher ID");
+  const id = parseAcademicRouteId(params.id, "teacher ID");
   return id instanceof Response
     ? id
     : getSectionHistoryRoute(request, { kind: "teacher", id });

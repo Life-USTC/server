@@ -30,9 +30,3 @@ export type ShellNavGroup = {
   label: string;
   links: ShellLink[];
 };
-
-export type ShellUser = {
-  image?: string | null;
-  name?: string | null;
-  username?: string | null;
-} | null;

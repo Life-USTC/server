@@ -1,45 +1,15 @@
 import {
-  CATALOG_LINK_GROUPS,
   type CatalogLinkPreferences,
   USTC_CATALOG_LINKS,
 } from "@/features/catalog-links/lib/catalog-links";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { withUserDbContext } from "@/lib/db/prisma";
-import {
-  buildCatalogLinkSummaries,
-  catalogLinksForSlugs,
-  recommendedCatalogLinkSummaries,
-} from "./catalog-link-selection";
-import type {
-  CatalogLinkSummary,
-  CatalogLinksData,
+import { getPublicCatalogLinksData } from "./catalog-link-summary";
+
+export {
+  type CatalogLinkSummary,
+  getPublicCatalogLinksData,
 } from "./catalog-link-summary";
-
-const MAX_OVERVIEW_LINKS = 4;
-
-export type { CatalogLinkSummary, CatalogLinksData };
-
-export function getPublicCatalogLinksData(locale: AppLocale = DEFAULT_LOCALE): {
-  catalogLinks: CatalogLinkSummary[];
-  overviewLinks: CatalogLinkSummary[];
-} {
-  const emptyClickStats: Record<string, number> = {};
-  const emptyPinnedSet = new Set<string>();
-  const { catalogLinks, catalogLinkBySlug } = buildCatalogLinkSummaries(
-    emptyClickStats,
-    emptyPinnedSet,
-    locale,
-  );
-  const overviewLinks = catalogLinksForSlugs(
-    CATALOG_LINK_GROUPS.mostClicked.slice(0, MAX_OVERVIEW_LINKS),
-    catalogLinkBySlug,
-  );
-
-  return {
-    catalogLinks,
-    overviewLinks,
-  };
-}
 
 const linkSlugs = new Set(USTC_CATALOG_LINKS.map(({ slug }) => slug));
 
@@ -74,29 +44,28 @@ export async function getCatalogLinkPreferences(
 export async function getSignedInCatalogLinksData(
   userId: string,
   locale: AppLocale = DEFAULT_LOCALE,
-): Promise<CatalogLinksData> {
+) {
   const { clickStats, pinnedSlugs } = await getCatalogLinkPreferences(userId);
-  const pinnedSlugSet = new Set(pinnedSlugs);
-  const { catalogLinks, catalogLinkBySlug } = buildCatalogLinkSummaries(
-    clickStats,
-    pinnedSlugSet,
-    locale,
+  const pinned = new Set(pinnedSlugs);
+  const catalogLinks = getPublicCatalogLinksData(locale).catalogLinks.map(
+    (link) => ({
+      ...link,
+      isPinned: pinned.has(link.slug),
+      clickCount: clickStats[link.slug] ?? 0,
+    }),
   );
-  const pinnedLinks = catalogLinksForSlugs(pinnedSlugs, catalogLinkBySlug);
-  const recommendedLinks = recommendedCatalogLinkSummaries(
-    clickStats,
-    pinnedSlugSet,
-    locale,
-  );
-  const overviewLinks = [...pinnedLinks, ...recommendedLinks].slice(
-    0,
-    MAX_OVERVIEW_LINKS,
-  );
-
-  return {
-    catalogLinks,
-    recommendedLinks,
-    pinnedLinks,
-    overviewLinks,
-  };
+  const bySlug = new Map(catalogLinks.map((link) => [link.slug, link]));
+  const overviewLinks = pinnedSlugs.flatMap((slug) => bySlug.get(slug) ?? []);
+  const limit = 4;
+  if (overviewLinks.length < limit) {
+    const suggestions = catalogLinks
+      .filter((link) => !link.isPinned)
+      .sort(
+        (a, b) =>
+          b.clickCount - a.clickCount ||
+          a.title.localeCompare(b.title, "zh-CN"),
+      );
+    overviewLinks.push(...suggestions.slice(0, limit - overviewLinks.length));
+  }
+  return { catalogLinks, overviewLinks: overviewLinks.slice(0, limit) };
 }

@@ -17,101 +17,67 @@ access:
 requirements:
 - id: teacher.web-table-filters
   category: behavior
-  rule: The Web teacher table and public REST, GraphQL and MCP searches filter name, code, email, department, title and active Section count.
-    A departmentId or teacherTitleId narrows the corresponding departmentIds or teacherTitleIds selection. Metadata supports multiple IDs; count supports eq, ne, gt, gte, lt, lte and inclusive between. All conditions apply before pagination, and zero includes teachers with only retired Sections.
-  acceptance:
-    given: Teachers have zero, one and two active Sections, including a teacher with only retired history.
-    when: The public Web table service combines display-field filters and pages through each count comparison.
-    then:
-    - Every comparison returns the exact ordered records and total across page boundaries.
-    - All displayed text and metadata filters intersect. Title options cover the available teacher directory.
-    - Related filters select all instructors of matching sections. Each teacher appears once, with a
-      count of all their active sections. Unrelated classes cannot satisfy part of a combined filter.
-    - The response retains the established public projection.
+  rule: >-
+    Filter by name, code, email, department, title and active Section count in the Web table and
+    public REST, GraphQL and MCP. Multiple metadata IDs match as alternatives. A departmentId or
+    teacherTitleId narrows the matching plural selection. Title options cover the available
+    directory. Related filters select all instructors of matching sections, and one section must
+    satisfy all combined related conditions. Show each teacher once with their total active Section
+    count. Counts support eq, ne, gt, gte, lt, lte and inclusive between. Zero includes teachers
+    with only retired history. Intersect all filters before pagination and preserve stable page
+    order, exact totals and the public field projection.
 - id: teacher.list-hides-sparse-columns
   category: presentation
-  rule: The teachers browse table hides title and email columns when every row on the current page lacks
-    a title or email. Positive section counts link to the teacher’s history page.
-  acceptance:
-    given: A teachers list page whose visible rows have no titles and no emails, and at least one teacher
-      with a positive section count.
-    when: An anonymous browser opens the desktop teachers table.
-    then:
-    - Title and email column headers are absent.
-    - The positive section count links to /catalog/teachers/[id]/sections.
+  rule: >-
+    Hide a title or email column when every visible row on the desktop page lacks the corresponding
+    value. Link positive Section counts to /catalog/teachers/[id]/sections.
 - id: teacher.identified-by-name
   category: presentation
-  rule: Teacher names are the primary display labels. Teachers with equal names remain distinct records
-    and display available department/title context for disambiguation.
-  acceptance:
-    given: Two persisted Teachers have identical localized names and distinct departments and titles.
-    when: A browser displays their desktop rows and mobile cards.
-    then:
-    - Both remain independently linked records under their names.
-    - Each record displays its own available department and title context.
+  rule: >-
+    Use the localized Teacher name as the primary label in desktop rows and mobile cards. Equal
+    names retain independent links and each record's own available department and title.
 - id: teacher.section-code-auxiliary
   category: presentation
-  rule: Section codes retain value on teacher pages but appear only as auxiliary fields in the teaching
-    section list.
-  acceptance:
-    given: A Teacher has a persisted offering with a distinct course name and Section code.
-    when: A browser opens desktop and mobile Teacher detail.
-    then:
-    - The Teacher name remains the page heading.
-    - The teaching history displays the course name and a monospace auxiliary Section code.
+  rule: >-
+    Use the Teacher name as the heading on desktop and mobile. In teaching history, show the course
+    name and the Section code as a monospace auxiliary field.
 - id: teacher.public-list-cache
   category: consistency
-  rule: Public teacher list REST output depends on URL locale/filter/pagination values, not Cookie or
-    Accept-Language. Omitted locale uses zh-cn and locale=en-us selects English.
+  rule: >-
+    URL locale, filters and page determine the public REST representation and its cache policy for
+    anonymous and signed-in callers. Omission selects zh-cn and locale=en-us selects English. Cookie
+    and Accept-Language cannot change the representation. Supported filters and pages return the
+    matching records and exact totals.
   rationale: Revision-scoped caches may share these viewer-independent reads across transports. Cache
     topology is an architecture choice; revision freshness and locale separation remain required.
-  acceptance:
-    given: Two isolated teacher records have distinct Chinese and English names and supported filters.
-    when: Anonymous and signed-in HTTP callers vary URL locale, filters and pages while sending conflicting
-      Cookie and Accept-Language headers.
-    then:
-    - Omitted locale stays Chinese and explicit en-us selects English.
-    - Cookie and Accept-Language do not change the same URL response or its public cache policy.
-    - Different pages and supported filters return the correct isolated records and totals.
 - id: teacher.mobile-detail-hierarchy
   category: presentation
-  rule: At mobile widths, teacher detail presents a readable localized name and directly reachable public
-    details without page-level horizontal overflow.
-  acceptance:
-    given: An isolated Teacher has long localized names, a department, a title and an offering.
-    when: A browser opens Chinese and English detail at 320 and 390 pixel widths.
-    then:
-    - The localized name is a readable wrapping heading without horizontal overflow.
-    - Public department and title details are reachable from More details.
-    - The offering displays its course name and links to the exact Section.
+  rule: >-
+    At 320 and 390 pixels in Chinese and English, use a wrapping localized name heading without
+    horizontal overflow. Make public department and title reachable through More details. Show the
+    course name on each offering and link to the exact Section.
 - id: teacher.detail-canonical-url
   category: behavior
-  rule: The teacher detail entry point is /catalog/teachers/[id]. Each sidebar tab has its own child page. Legacy fragments resolve to the matching page.
-  acceptance:
-    given: An isolated Teacher has a persisted database id.
-    when: A browser opens its entity URL with an extra query and hash.
-    then:
-    - The detail renders the Teacher name.
-    - The canonical URL uses the Teacher database id and omits the extra query and hash.
-    - 'A legacy #sections link opens the history page and preserves the requested sectionsPage in the browser URL.'
+  rule: >-
+    Use /catalog/teachers/[id] with the Teacher database ID for the overview and show the Teacher
+    name. Give each sidebar tab its own child page and resolve legacy fragments to the matching
+    page. Canonical URLs omit query and fragment. A legacy #sections link preserves sectionsPage in
+    the browser URL.
 - id: teacher.bounded-detail-history
   category: consistency
-  rule: 'Detail returns 20 Section offerings per page and the full count, including retired offerings.
-    Web appends each batch using sectionsPage=N on the sections page, without page controls or count summaries. Ordering ends in unique jwId. Paginated
-    HTML bypasses shared SSR caching; page-core cache keys include the page; canonical URLs identify the
-    sections page.'
-  acceptance:
-    given: An isolated teacher has 23 equal-sort-value offerings including three retired offerings.
-    when: Desktop and mobile viewers scroll through both history batches, directly load and reload page two, and follow a retired
-      Section.
-    then:
-    - The initial 20 offerings remain visible while the next 3 append once, including retired offerings.
-    - Incremental reads use sectionsPage on the sections page without changing the current URL.
-    - A direct page-two reload returns 3 rows with no-store.
-    - Canonical URLs omit pagination and retired details remain reachable.
-    - Only the sections tab sends offering rows in Web HTML or navigation data. Other tabs reuse the first public core without serializing its history.
+  rule: >-
+    Serve stable 20-row batches and the full count, including retired offerings. End ordering in
+    unique jwId. On desktop and mobile, append batches once without replacing existing rows,
+    changing the URL, or showing page controls or count summaries. Direct later pages use
+    sectionsPage=N, remain reloadable and return no-store HTML with their own page-core cache key.
+    Canonical URLs identify the sections page without pagination. Retired details remain reachable.
+    Only the sections tab sends offering rows in Web HTML or navigation data. Other tabs reuse the
+    first public core without serializing its history.
 - id: teacher.chronological-history
   category: consistency
+  rule: >-
+    Show newest semesters first even when upstream semester IDs have a different order. Anonymous
+    desktop and mobile history reads leave the offerings unchanged.
   expectation:
     kind: ordered_page
     operation: historical_offerings
@@ -121,58 +87,38 @@ requirements:
     tie_breakers: [semester, section]
   surfaces:
   - web
-  acceptance:
-    given: A teacher has offerings in 2009, 2006 and 2005 autumn whose upstream semester IDs
-      are respectively 47, 48 and 31.
-    when: Anonymous visitors read the existing history on desktop and mobile.
-    then:
-    - The visible section destinations appear in 2009, 2006 and 2005 order.
-    - Reading the history leaves the arranged offerings unchanged.
 - id: teacher.history-page-validation
   category: validation
   requirement_refs: [teacher.history-page-default]
-  rule: Reject leading zeros, signs, fractions, exponents, whitespace and unsafe offsets before catalog or viewer reads.
-  acceptance:
-    given: A teacher page is requested with malformed, nonpositive or unsafe history page input.
-    when: The real page loader validates the URL.
-    then:
-    - It returns 400 before catalog and viewer reads.
+  rule: >-
+    Reject leading zeros, signs, fractions, exponents, whitespace, nonpositive pages and unsafe
+    offsets in sectionsPage with 400 before catalog or viewer reads.
 - id: teacher.public-detail-fields
   category: behavior
-  rule: Public Teacher detail payloads retain identity identifiers, original and localized names,
-    department and title identifiers and context, email, telephone, mobile, address, offering records and
-    the offering count. They exclude source-only age, postcode, QQ and WeChat fields.
+  rule: >-
+    Public Teacher detail includes identity identifiers, both original names, localized primary and
+    secondary names, department and title identifiers and context, email, telephone, mobile,
+    address, offerings and the offering count in both locales. Exclude source-only age, postcode, QQ
+    and WeChat.
   rationale: Identity and affiliation distinguish teachers and connect their teaching records. The existing
     public email, telephone and mobile fields support teaching-related contact; address provides the
     corresponding contact location. Offering records and counts support teaching-history discovery.
     These purposes preserve the current public detail boundary without exposing additional source fields.
     Embedded course and section references retain their narrower, separately specified identity shapes.
-  acceptance:
-    given: A persisted Teacher has public identity, all four contact fields, department and title context,
-      an offering, and source-only age, postcode, QQ and WeChat values.
-    when: The restricted-role public Teacher detail reader serializes both locales.
-    then:
-    - The exact public Teacher field set retains identity, both original names, localized primary and
-      secondary names, all four contact values, department/title context and its offering with the count.
-    - Source-only age, postcode, QQ and WeChat never appear in the public payload.
 - id: teacher.public-detail-cache
   category: consistency
-  rule: Public teacher detail reads never mix different entity IDs, locales, include shapes or imported
-    revisions. A missing entity is re-evaluated after an import.
+  rule: >-
+    Keep entity IDs, locales, include shapes and import revisions separate. A cached representation
+    stays stable until the new generation is published or its own freshness deadline passes.
+    Post-import invalidation refreshes API and page data and makes newly imported identities
+    readable.
   rationale: A shared runtime cache is an implementation option; this requirement constrains observable
     identity, shape and freshness.
-  acceptance:
-    given: Two persisted teacher records are read under multiple locales and API/page shapes with real
-      runtime caches.
-    when: The importer commits updated source data, adds an identity previously missing, and publishes
-      a new KV cache generation through the post-import invalidation endpoint.
-    then:
-    - Entity identities, languages and requested shapes never mix in cached responses.
-    - Before the cache generation advances, the already cached immutable representation stays stable.
-    - The published cache generation refreshes API and page data and makes the previously missing identity
-      readable.
 - id: teacher.history-page-default
   category: behavior
+  rule: >-
+    Pass a supplied valid page unchanged to the reader. Compute a safe row offset even at the
+    maximum page.
   expectation:
     kind: input_constraints
     surface: web
@@ -180,26 +126,16 @@ requirements:
     inputs:
       sectionsPage: {type: integer, format: positive_decimal, minimum: 1, maximum: 450359962737050, default: 1}
     invalid_status: 400
-  acceptance:
-    given: History page input is omitted or is a supported positive decimal integer.
-    when: The real detail loader parses the history page.
-    then:
-    - Omitted input selects page one; supplied valid values reach the page reader unchanged.
-    - The maximum accepted page produces a safe row offset.
 - id: teacher.section-history-pagination
   category: consistency
-  rule: The teacher-scoped Section history in REST, GraphQL and MCP returns every active and retired offering
-    through bounded pages, with localized public Section identity and retiredAt state. It uses the
-    Teacher resource ID and does not alter global Section discovery.
-  acceptance:
-    given: A teacher has more than 20 offerings including a retired record, with unrelated catalog data.
-    when: Anonymous callers read every history page and vary locale, invalid pagination and parent ID.
-    then:
-    - Every related offering appears exactly once with stable newest-semester order and exact totals.
-    - Retired state is explicit; unrelated offerings and private Teacher contacts are absent.
-    - REST respects URL locale, returns 400 for bad pagination and 404 for a missing teacher.
-    - GraphQL returns null for an unknown teacher and rejects invalid IDs or pages with BAD_USER_INPUT.
-    - MCP reports not_found for an unknown teacher. Both modes preserve retiredAtMs and full mode includes retiredAt.
+  rule: >-
+    REST, GraphQL and MCP history uses the Teacher resource ID and returns each related active or
+    retired offering once in stable newest-semester order with exact totals, localized public
+    identity and explicit retirement state. Exclude unrelated offerings and private Teacher
+    contacts. Preserve global Section discovery behavior. REST uses URL locale, returns 400 for
+    invalid pagination and 404 for an unknown teacher. GraphQL returns null for an unknown teacher
+    and BAD_USER_INPUT for invalid IDs or pages. MCP returns not_found for an unknown teacher. Both
+    MCP modes include retiredAtMs and full mode adds retiredAt.
 capabilities:
   teacher-list:
     requirement_refs:

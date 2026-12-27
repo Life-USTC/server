@@ -4,7 +4,6 @@ import { resolveSessionUserId } from "@/lib/auth/api-auth";
 import { matchesFormViewer } from "@/lib/auth/form-viewer";
 import { parseInteger } from "@/lib/integers";
 import type { FeatureOperationContext } from "@/lib/metrics/feature-operation";
-import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import type { WorkspacePageLoadEvent } from "./workspace-page-load-types";
 
 export type WorkspaceActionEvent = Pick<
@@ -66,10 +65,6 @@ export function workspaceHomeworkItem(homework: {
         }
       : null,
   };
-}
-
-export function calendarDateKey(value: Date | string | null | undefined) {
-  return value ? shanghaiDayjs(value).format("YYYY-MM-DD") : null;
 }
 
 export function parsePositiveCalendarSemester(value: string | null) {

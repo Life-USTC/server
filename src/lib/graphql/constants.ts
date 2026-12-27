@@ -33,6 +33,7 @@ export const GRAPHQL_LIMITS = {
 } as const;
 
 export const GRAPHQL_SCHEMA_RESOURCE_URI = "life-ustc://graphql/schema";
+export const GRAPHQL_OPERATIONS_MANIFEST_VERSION = 1;
 export const GRAPHQL_OPERATIONS_RESOURCE_URI = "life-ustc://graphql/operations";
 
 export function isWithinGraphqlBodyByteLimit(value: string) {

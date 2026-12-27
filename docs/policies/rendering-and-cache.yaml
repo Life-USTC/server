@@ -4,388 +4,245 @@ title: Public rendering, viewer overlays, and cache invalidation
 requirements:
 - id: rendering-and-cache.markdown-line-breaks
   category: presentation
-  rule: The shared Markdown renderer displays a single newline within a paragraph as a line break.
-    Blank lines separate paragraphs.
-  acceptance:
-    given: Markdown contains two consecutive lines of prose followed by a blank line and another paragraph.
-    when: The shared Markdown renderer produces HTML.
-    then:
-    - The two consecutive lines are separated by a line break within the first paragraph.
-    - The text after the blank line appears in a separate paragraph.
+  rule: >-
+    The shared Markdown renderer turns a single newline within a paragraph into a line break. Blank
+    lines separate paragraphs.
 - id: rendering-and-cache.web-rendering-and-cache-1
   category: consistency
   topic: web-rendering-and-cache
-  rule: Shared public course, section, and teacher HTML and page-data payloads contain only viewer-independent
-    public facts and anonymous viewer identity. Locale can select a separate public representation; authenticated
-    identity, permissions, and personal state cannot affect the shared payload.
-  acceptance:
-    given: Two isolated session viewers have distinct private identities, tasks and subscriptions; public
-      course, section and teacher lists and details are available in Chinese and English.
-    when: Anonymous and both authenticated clients request actual HTML and decoded SvelteKit page-data;
-      one viewer navigates from the workspace through a catalog list to a detail page.
-    then:
-    - Public HTML and page-data contain neither viewer's identity or private navigation state; description,
-      homework and section projections retain anonymous permissions and subscription state.
-    - Page-data explicitly resolves the viewer through the private client shell, and client navigation
-      preserves the current authenticated shell without embedding it in public data.
+  rule: >-
+    Shared public course, section and teacher lists and details contain only viewer-independent
+    facts in HTML and SvelteKit page data. Locale may change the representation. Identity,
+    permissions, tasks, navigation and subscriptions cannot affect the shared payload. Description,
+    homework and section projections retain anonymous permissions and subscription state. Page data
+    directs the browser to the private shell for viewer state, and navigation from workspace to
+    catalog preserves the authenticated shell.
 - id: rendering-and-cache.web-rendering-and-cache-2
   category: consistency
   topic: web-rendering-and-cache
-  rule: For the same catalog URL and locale admitted to shared public rendering for both anonymous and session
-    visitors, their HTML has equivalent public content and DOM relationships after excluding request nonce
-    and request ID. Generated accessibility IDs may be renamed bijectively with their references; other
-    text and attributes remain equivalent. Personal state is loaded separately through private endpoints.
-  acceptance:
-    given: Anonymous and two isolated session viewers request admitted academic catalog lists/details,
-      campus links, and second-classroom lists/details/calendar/organizers in each locale.
-    when: The real Worker renders their HTML and each session independently reads its private shell projection.
-    then:
-    - Public HTML content and DOM relationships agree across viewers; no private viewer identity occurs.
-    - Only nonce, request ID and bijectively mapped generated accessibility identifiers differ; changed
-      text or broken references remain observable.
-    - Private shell projections retain their matching authenticated viewer and no-store headers.
+  rule: >-
+    For each locale and URL admitted for both anonymous and signed-in visitors, academic catalog,
+    campus links and Young list, detail, calendar and organizer HTML have equivalent public content,
+    attributes and DOM relationships across viewers. Only the request nonce, request ID and
+    one-to-one renamings of generated accessibility IDs and their references may differ. Load
+    personal state through private endpoints with the correct viewer and no-store headers.
 - id: rendering-and-cache.personal-directory
   category: consistency
   topic: cacheable-public-pages
-  rule: Reserve list and sections.list for private directory selections. Bypass shared HTML, page data and browser list caches before interpreting either parameter. Public detail pages resolve the current owner's state separately.
-  acceptance:
-    given: A public response is cached and two signed-in users have different memberships and bookmarks.
-    when: They navigate between public, personal and related directories and go back after switching accounts.
-    then:
-    - Private responses are no-store. Unknown or repeated selection parameters cannot fall back to a cached public response.
-    - A signed-out visitor returns through sign-in. A second owner cannot recover the first owner's results, counts or star states.
-    - The public list remains available with its original viewer-independent data.
+  rule: >-
+    Reserve list and sections.list for private directory selections. Bypass shared HTML, page-data
+    and browser list caches before interpreting them, including unknown or repeated values. Private
+    responses are no-store. Signed-out visitors go through sign-in. Account switching and back
+    navigation must never recover another owner's records, counts or stars. Preserve the separate
+    viewer-independent list and resolve owner state on public details through the private path.
 - id: rendering-and-cache.cacheable-public-pages-1
   category: consistency
   topic: cacheable-public-pages
-  rule: Course, section, and teacher list HTML is admitted to the public cache only for the canonical query
-    forms declared by those list capabilities; invalid or unsupported filter forms do not share an admitted
-    cache entry.
-  acceptance:
-    given: Canonical course, section and teacher list URLs and a URL with an unsupported filter.
-    when: The public SSR admission resolver evaluates those requests.
-    then:
-    - Canonical lists are admitted and unsupported query forms are not.
+  rule: >-
+    Only the canonical query forms declared by the course, section and teacher list capabilities
+    qualify for shared HTML. Reject invalid and unsupported filters from cache admission.
 - id: rendering-and-cache.cacheable-public-pages-2
   category: consistency
   topic: cacheable-public-pages
-  rule: Anonymous HTML cache admission includes catalog detail root paths (`/catalog/{courses|sections|teachers}/:id`).
-  acceptance:
-    given: Positive-ID public detail roots, a paginated offering query, and an invalid zero ID.
-    when: The public SSR admission resolver evaluates each route.
-    then:
-    - Only the canonical valid detail root is admitted as a page.
+  rule: >-
+    Admit canonical catalog detail roots with positive IDs at
+    /catalog/{courses|sections|teachers}/:id. Zero IDs and paginated offering queries bypass the
+    shared HTML cache.
 - id: rendering-and-cache.cacheable-public-pages-3
   category: consistency
   topic: cacheable-public-pages
-  rule: Anonymous HTML cache admission includes campus links.
-  acceptance:
-    given: The campus links route requested anonymously and with a session cookie.
-    when: The public SSR admission resolver evaluates both requests.
-    then:
-    - Both use the shared public page admission class.
+  rule: >-
+    Campus links use the same shared public HTML admission class for anonymous and session visitors.
 - id: rendering-and-cache.cacheable-public-pages-4
   category: consistency
   topic: cacheable-public-pages
-  rule: Anonymous HTML cache admission includes second-classroom lists, details, calendars, and organizers
-    without query parameters.
-  acceptance:
-    given: Young event list, detail, calendar and organizer URLs with and without query parameters.
-    when: The public SSR admission resolver evaluates those routes.
-    then:
-    - Query-free routes are admitted and filtered variants are dynamic.
+  rule: >-
+    Query-free second-classroom event lists, details, calendars and organizer pages qualify for
+    shared HTML. Query-bearing variants render dynamically.
 - id: rendering-and-cache.cacheable-public-pages-5
   category: consistency
   topic: cacheable-public-pages
-  rule: Anonymous HTML cache admission includes usage guides, privacy, terms, Markdown guide, and API docs.
-  acceptance:
-    given: Each declared static guide, privacy, terms, Markdown guide and API documentation URL.
-    when: The public SSR admission resolver evaluates a document request.
-    then:
-    - The route is admitted as a public page.
+  rule: >-
+    Usage guides, privacy, terms, the Markdown guide and API docs qualify for shared anonymous HTML.
 - id: rendering-and-cache.cacheable-public-pages-6
   category: consistency
   topic: cacheable-public-pages
-  rule: Anonymous HTML cache admission includes sign-in without query parameters, for anonymous visitors only.
-  acceptance:
-    given: Anonymous sign-in, sign-in with a callback query and sign-in with a session cookie.
-    when: The public SSR admission resolver evaluates the requests.
-    then:
-    - Only anonymous query-free sign-in is admitted.
+  rule: >-
+    Sign-in qualifies for shared HTML only for anonymous requests without query parameters.
 - id: rendering-and-cache.cacheable-public-pages-7
   category: consistency
   topic: cacheable-public-pages
-  rule: Workspace, admin, OAuth, and private account pages use dynamic SSR. Requests carrying Authorization
-    bypass shared HTML caching. Anonymous query-free sign-in is the explicit account-route exception.
-  acceptance:
-    given: Private workspace/account/admin/OAuth routes and otherwise public routes carrying an Authorization
-      header.
-    when: The public SSR admission resolver evaluates document requests.
-    then:
-    - All those requests bypass shared HTML admission.
+  rule: >-
+    Workspace, admin, OAuth and private account pages use dynamic SSR. An Authorization request
+    header bypasses shared HTML caching. Query-free anonymous sign-in is the account-route
+    exception.
 - id: rendering-and-cache.cacheable-public-pages-9
   category: consistency
   topic: cacheable-public-pages
-  rule: SvelteKit __data.json responses use separate cache keys from HTML. Complete, server-attested public
-    Young event list navigation payloads may use a colocated cache for at most 60 seconds from render start,
-    bounded by the earliest data deadline and Shanghai midnight. Cache keys include Worker version, catalog generation,
-    locale and invalidation mask. Session-bearing, bearer, demo, explicit-refresh, redirect and failed payloads bypass that cache.
-    Catalog navigation entries carry the catalog tag for post-import zone purge.
-    A completed-response cache hit reads the current generation and skips loaders, data caches and database queries.
-    Misses retain the revision-scoped public data caches used by API readers.
-  acceptance:
-    given: Public and private SvelteKit __data.json navigation URLs.
-    when: The public SSR admission resolver evaluates navigation requests.
-    then:
-    - No navigation response is admitted to the shared HTML cache.
-    - The colocated navigation cache admits complete public responses from the Young event list.
-    - A delayed renderer can fill only the navigation key for the generation it started with.
+  rule: >-
+    SvelteKit __data.json never uses the HTML cache. Only complete server-attested public Young
+    event list navigation payloads may use the colo navigation cache, for up to 60 seconds from
+    render start and bounded by the earliest data deadline and Shanghai midnight. Keys include
+    Worker version, catalog generation, locale and invalidation mask. A delayed render can populate
+    only its original generation. Session-bearing, bearer, demo, explicit-refresh, redirect and
+    failed responses bypass the navigation cache. Catalog navigation entries carry the catalog purge
+    tag. Hits resolve the current generation and skip loaders, data caches and database queries.
+    Misses still use revision-scoped public data caches.
 - id: rendering-and-cache.cacheable-public-pages-10
   category: consistency
   topic: cacheable-public-pages
-  rule: Filtered second-classroom event lists, calendar ranges and organizer histories reuse public event
-    data caches even when their HTML is dynamic. Different filters and import revisions use distinct cached facts.
-  acceptance:
-    given: Controlled database rows and an imported revision supply public event facts to the actual page loaders and process cache.
-    when: Filtered list, dated calendar and paginated organizer-history loaders repeat reads, change revision,
-      or change module filters; the production HTML admission resolver evaluates each URL.
-    then:
-    - Filtered HTML stays dynamic while repeated page loads reuse event rows and totals.
-    - New revisions and different filters cause distinct fact reads rather than reusing the old selection.
+  rule: >-
+    Filtered Young event lists, dated calendars and paginated organizer histories render dynamic
+    HTML while reusing public event rows and totals. Scope cached facts to the filters and imported
+    revision.
 - id: rendering-and-cache.cacheable-public-pages-11
   category: consistency
   topic: cacheable-public-pages
-  rule: Bus pages use request-time SSR so next departures and map positions are computed for the request clock
-    rather than reused from the public HTML cache.
-  acceptance:
-    given: Bus timetable and map routes requested anonymously and with a session cookie.
-    when: The public SSR admission resolver evaluates them.
-    then:
-    - Both routes stay dynamic for either visitor.
+  rule: >-
+    Render bus timetable and map pages dynamically for anonymous and session visitors. Compute next
+    departures and map positions from the request clock.
 - id: rendering-and-cache.cacheable-public-pages-12
   category: consistency
   topic: cacheable-public-pages
-  rule: Shared bus topology and timetable cache entries contain only public data. Per-request preferences
-    are read separately and attached only after retrieving public facts; one viewer cannot populate another's preferences.
+  rule: >-
+    Reuse public timetable and topology facts for every viewer of the same release, loading trips
+    once. Static results omit preferences. Anonymous results have null preferences and signed-in
+    results receive only the current owner's fresh settings after the public read. Changing
+    preferences does not change or reload the public timetable.
   rationale: Private HTTP delivery is owned by bus.cache-boundaries and bus.preference-hydration-write-gate.
     This requirement owns service/cache separation, including callers that read timetable facts directly.
-  acceptance:
-    given: A published timetable is available and two users have distinct saved preferences.
-    when: Actual timetable services and the process cache handle both owners, anonymous reads and a changed
-      preference while retaining the same published timetable revision.
-    then:
-    - All calls share exactly the same cached public facts and load trips only once.
-    - Static results omit preferences; anonymous results have null preferences and owner calls receive only their fresh personal preference.
-    - Changing preferences neither changes nor reloads the cached public timetable.
 - id: rendering-and-cache.cacheable-public-pages-13
   category: consistency
   topic: cacheable-public-pages
-  rule: News and global-search pages remain dynamic.
-  acceptance:
-    given: News, source-directory and global-search routes, including a search query.
-    when: The public SSR admission resolver evaluates them.
-    then:
-    - None is admitted to shared HTML caching.
+  rule: >-
+    News, source directories and global search, including query-bearing URLs, stay outside shared
+    HTML caching.
 - id: rendering-and-cache.cacheable-public-pages-14
   category: consistency
   topic: cacheable-public-pages
-  rule: / is the one home for every visitor and no longer forwards a signed-in visitor into the workspace.
-    A signed-in visitor with an incomplete profile still continues to the required onboarding flow, and the
-    public landing cache never replaces that redirect, because a request carrying a session renders rather
-    than being answered from the stored anonymous copy.
-  acceptance:
-    given: An anonymous landing request and isolated session users with complete profiles, a missing name,
-      or a missing username.
-    when: Warm anonymous HTML, request the same root HTML and page-data URL with each session, follow each
-      redirect in a browser, and request anonymously again for Chinese and English.
-    then:
-    - A complete profile receives the home page itself rather than a redirect; either incomplete profile
-      receives a private no-store 303 to welcome with the original root callback.
-    - Page-data preserves SvelteKit's JSON redirect shape with private browser/CDN no-store headers.
-    - Browser navigation reaches the intended page, and anonymous landing HTML remains successful without
-      any session user's identity.
+  rule: >-
+    The home page serves anonymous visitors and signed-in users with complete profiles. A session
+    request bypasses anonymous cached HTML. If the name or username is missing, HTML responds with a
+    private no-store 303 to welcome with the original root callback. Page data carries the same
+    redirect in SvelteKit's JSON shape and sets no-store for browsers and CDN. Browser navigation
+    lands on the intended page and subsequent anonymous home renders contain no session identity in
+    either locale.
 - id: rendering-and-cache.cacheable-public-pages-15
   category: consistency
   topic: cacheable-public-pages
-  rule: The open tab reuses only server-attested public SvelteKit __data.json navigations. The response
-    must set no cookie and contain a nonstreaming application/json data envelope with only null, skip or
-    successful data nodes. Redirects, error nodes, malformed payloads and deferred streams are never retained.
-    Stable admitted Campus directory, catalog, news, search, room, guide and public profile pages stay reusable for 300 seconds;
-    their root and leaf projections contain no private viewer or subscription state. Young event pages and
-    section details stay reusable for at most 60 seconds and never past the next Asia/Shanghai midnight.
-    Expired public data, including revocable links between Young sessions and reviewed publications, cannot be reused for navigation.
-    Cache identity includes origin and locale; full invalidation drops only that origin's stored page and requests again. Clock-driven bus and weather pages,
-    the site root, workspace and other private routes are never stored. Admission rejects malformed or ambiguous paths.
-    Sign-out and leaving the document clear all tab entries; responses started before clearing or full invalidation
-    cannot repopulate the cache. HTTP responses stay private, no-store.
-  acceptance:
-    given: Actual browsers and a Worker serve successful public page data, private projections, cookie-setting
-      responses, redirects, errors and deferred payloads, with two distinct session viewers and locales.
-    when: Repeat eligible partial-mask navigations, fully invalidate a page, switch session viewers, and
-      read Young or section data within the final second before Shanghai midnight.
-    then:
-    - Only explicitly attested successful public data is reused; root and leaf envelopes are viewer-independent.
-    - Cookie-setting responses, private projections, redirects, errors, deferred streams and malformed data are fetched again.
-    - Full invalidation drops the matching page; clock-sensitive entries expire at midnight without a grace interval.
-    - Sign-out and pagehide clear every stored tab navigation entry; outstanding responses cannot restore cleared entries.
-    - Workspace retains its private server-rendered viewer and never uses the public tab cache.
+  rule: >-
+    A tab may retain only server-attested public SvelteKit __data.json responses. They must set no
+    cookies and contain a nonstreaming application/json data envelope with null, skip or successful
+    data nodes. Redirects, errors, malformed responses and deferred streams are ineligible. Admitted
+    Campus directory, catalog, news, search, room, guide and public profile pages stay reusable for
+    300 seconds. Root and leaf projections exclude viewer and subscription state, including on
+    partial-mask navigation. Young event pages and section details expire within 60 seconds and at
+    Shanghai midnight without a grace interval. Expired public data, including revocable links
+    between Young sessions and reviewed publications, cannot be reused. Origin and locale are part
+    of cache identity. Full invalidation drops only the matching page for that origin and fetches it
+    again. Clock-driven bus and weather pages, the home page, workspace and other private routes
+    bypass admission, as do malformed or ambiguous paths. Workspace keeps its private SSR viewer.
+    Sign-out and pagehide clear the tab cache. Responses begun before a clear or full invalidation
+    cannot restore removed entries. HTTP responses stay private, no-store.
 - id: rendering-and-cache.cacheable-public-pages-16
   category: consistency
   topic: cacheable-public-pages
-  rule: / is admitted to the shared public HTML cache. Its server render contains neither viewer identity nor
-    anything that depends on the clock beyond the current Asia/Shanghai date, so its stored lifetime is capped
-    at the next Shanghai midnight. The viewer's own overview and the minute-by-minute shuttle board and weather
-    are read by the client from /_internal/home/viewer and /_internal/home/campus-now, neither of which is
-    stored. A query-bearing root request stays dynamic so the legacy tab redirects keep working, and
-    /catalog/features answers 301 to / rather than rendering a second directory.
-  acceptance:
-    given: Anonymous, query-bearing and session-bearing root requests, plus the home campus-now endpoint.
-    when: The public SSR admission resolver and the cache-header builder evaluate each one.
-    then:
-    - The anonymous root HTML is admitted and its CDN lifetime ends at the next Shanghai midnight.
-    - Query-bearing and session-bearing root requests stay dynamic, and the campus-now endpoint is never admitted.
+  rule: >-
+    Anonymous query-free home HTML qualifies for caching until the next Shanghai midnight. Shared
+    HTML contains no viewer identity and its clock-dependent facts are day-scoped. Clients read the
+    viewer's overview through /_internal/home/viewer and current bus and weather through
+    /_internal/home/campus-now. Neither endpoint is stored. Session-bearing and query-bearing root
+    requests remain dynamic so profile and legacy tab redirects work. /catalog/features redirects
+    permanently to / with status 301.
 - id: rendering-and-cache.personal-overlays-4
   category: privacy
   topic: personal-overlays
-  rule: Pages without a workspace SSR projection hydrate viewer and navigation state through the same-origin,
-    session-cookie-only /_internal/shell-bootstrap endpoint. It returns only viewer id, name, username, image
-    and isAdmin plus matching navigation userId and calendar, pending homework, pending todo, upcoming exam, subscribed section,
-    and unread activity notification counts. Anonymous results have null viewer and null navigation.
-    Subscribed section directories are not part of the shell payload. Workspace SSR provides the viewer
-    and navigation counts directly so hydration does not request shell bootstrap again. Every response
-    uses Cache-Control private, no-store, Cloudflare-CDN-Cache-Control no-store, and Vary Cookie. Bearer
-    authentication is rejected even alongside a session cookie.
-  acceptance:
-    given: Anonymous requests and two isolated session users with distinct navigation counts; each user
-      also authorizes a valid profile-reading OAuth bearer.
-    when: The real shell bootstrap endpoint is requested anonymously, with each session, with bearer only,
-      and with both session and bearer; public catalog and account settings pages hydrate their shell.
-    then:
-    - Anonymous responses contain null viewer/navigation; session responses contain only the matching
-      allowlisted viewer and navigation counts, without email or another user's identity.
-    - Valid bearer-only and combined bearer/session requests receive 401 instead of shell identity.
-    - Every response is private, no-store and varies on Cookie; hydrated pages obtain the identical
-      projection through a private client fetch.
+  rule: >-
+    Pages without workspace SSR use same-origin /_internal/shell-bootstrap with session cookies. The
+    endpoint returns only viewer id, name, username, image and isAdmin, plus matching navigation
+    userId and counts for calendar, pending homework, pending todos, upcoming exams, subscribed
+    sections and unread activity notifications. Email, subscribed section directories and other
+    owners' data are excluded. Anonymous results return null viewer and navigation. Account and
+    catalog hydration use the same private projection. Current workspace SSR already seeds it and
+    needs no bootstrap. Every response sets Cache-Control private, no-store,
+    Cloudflare-CDN-Cache-Control no-store and Vary Cookie. Bearer credentials receive 401 even
+    alongside a session cookie.
 - id: rendering-and-cache.personal-overlays-5
   category: privacy
   topic: personal-overlays
-  rule: Workspace SSR seeds the same projection directly.
-  acceptance:
-    given: Two isolated users have distinct pending todo and section subscription counts.
-    when: Each user opens workspace todos first without JavaScript and then with hydration enabled,
-      and independently reads the private shell projection.
-    then:
-    - Server-rendered viewer identity and all workspace navigation badges match the private projection.
-    - Hydration preserves those values without requesting shell bootstrap.
+  rule: >-
+    Workspace SSR directly seeds the viewer and every navigation badge from the private projection.
+    The values match before and after hydration, which makes no shell bootstrap request.
 - id: rendering-and-cache.personal-overlays-7
   category: privacy
   topic: personal-overlays
-  rule: Viewer shell state is not persisted in localStorage or a shared cache. Signing out or changing the
-    authenticated viewer clears the previous viewer projection before another user can observe it.
-  acceptance:
-    given: Two isolated users have distinct identities, pending todo counts and subscription counts.
-    when: One browser signs out through the user menu, enters a second session, then reloads with the
-      first user's fresh session.
-    then:
-    - Sign-out produces an anonymous shell; each subsequent session shows only its matching viewer and
-      navigation, with no preceding user's tasks or identity.
-    - Private shell responses do not reuse another user's projection, and localStorage contains none
-      of either user's identity fields before or after those transitions.
+  rule: >-
+    Shell viewer and navigation state stay out of localStorage and shared caches. Sign-out shows the
+    anonymous shell. Account changes clear old identity, tasks and counts before the next owner's
+    state is shown. Private shell responses must always match the active session.
 - id: rendering-and-cache.personal-overlays-8
   category: privacy
   topic: personal-overlays
-  rule: JSON responses default to `private, no-store`, including validation and auth errors.
-  acceptance:
-    given: The JSON response helpers receive success, creation, validation, authentication, authorization, not-found,
-      rate-limit, and server-error outcomes.
-    when: Each helper constructs its response, and the test reads its headers and JSON body.
-    then:
-    - Success and error responses default to private, no-store.
+  rule: >-
+    JSON success, creation and error responses default to private, no-store. This includes
+    validation, authentication, authorization, not-found, rate-limit and server errors.
 - id: rendering-and-cache.personal-overlays-9
   category: privacy
   topic: personal-overlays
-  rule: Public APIs opt into caching explicitly and must remain independent of session/Bearer identity.
-  acceptance:
-    given: Two isolated users have different private profiles and todos, and only one subscribes to the seeded
-      section. Each user has a valid session and a resource-bound bearer token issued through approved device
-      authorization; the account-profile endpoint verifies all four identities.
-    when: Anonymous, session, and bearer requests read the same Chinese course, section, teacher, schedule,
-      semester, metadata, links, Young-event, organizer, and bus-route API representations.
-    then:
-    - Every response opts into public browser and CDN caching explicitly.
-    - All authenticated bodies and cache headers equal the anonymous representation, no response sets a session
-      cookie, and none includes either viewer's private identity or todo content.
+  rule: >-
+    Public course, section, teacher, schedule, semester, metadata, link, Young event, organizer and
+    bus-route REST representations explicitly opt in to both browser and CDN caching. For the same
+    URL, valid session and resource-bound bearer requests return the same body and cache headers as
+    anonymous requests. They set no session cookie and expose no private viewer identity or content.
 - id: rendering-and-cache.personal-overlays-10
   category: privacy
   topic: personal-overlays
-  rule: The HTTP boundary also sets CDN `no-store` for private responses.
-  acceptance:
-    given: Signed-in account, workspace, community, and shell-bootstrap requests resolve to responses with status
-      200, 400, 401, 403, 404, or 500 and conflicting positive browser and CDN lifetimes.
-    when: The production HTTP hook finalizes each response and the test reads both delivered cache headers.
-    then:
-    - The CDN cannot cache the private response.
+  rule: >-
+    The HTTP boundary enforces CDN no-store for private account, workspace, community and
+    shell-bootstrap responses. A positive browser or CDN lifetime cannot override it on 200, 400,
+    401, 403, 404 or 500 responses.
 - id: rendering-and-cache.personal-overlays-11
   category: privacy
   topic: personal-overlays
-  rule: '`/_internal` endpoints stay outside public cache admission.'
-  acceptance:
-    given: The shell-bootstrap route and another internal route, including a query-bearing form.
-    when: The public SSR admission resolver evaluates document requests.
-    then:
-    - Every internal route bypasses shared HTML caching.
+  rule: >-
+    All /_internal endpoints bypass shared HTML admission, including shell bootstrap and requests
+    with a query.
 - id: rendering-and-cache.personal-overlays-12
   category: privacy
   topic: personal-overlays
-  rule: Outside the homepage, after resolving the shell from current workspace SSR or a successful bootstrap, link and history navigations reuse that result, including an
-    anonymous null viewer. The first load, a failed bootstrap, and programmatic navigations still request
-    /_internal/shell-bootstrap. Matching viewer and navigation data from the current workspace SSR page
-    suppress that request; a previous page's cached navigation does not suppress a programmatic refresh.
-    Homepage navigation refreshes the session identity for its private overview, as verified by overview.activity-owner-transition.
-  acceptance:
-    given: An unresolved shell, a resolved anonymous shell, a resolved signed-in shell, and workspace SSR
-      without a viewer.
-    when: The shell decides whether a mount, link, history, or programmatic navigation requests bootstrap.
-    then:
-    - The first load and a failed anonymous result request bootstrap. Later link and history navigations do not.
-    - A programmatic navigation without current-page navigation data requests bootstrap again so sign-in or account deletion can replace the previous shell identity.
-    - Matching current workspace SSR data suppresses bootstrap, and workspace SSR without a viewer does not request it either.
+  rule: >-
+    Outside the home page, link and history navigations reuse a resolved shell, including an
+    anonymous null viewer. First loads, failed bootstrap and programmatic navigations request
+    /_internal/shell-bootstrap unless current workspace SSR supplies the shell. Workspace SSR with
+    no viewer also skips bootstrap. A previous page's cached state cannot suppress programmatic
+    refresh after identity changes. Home navigation refreshes session identity for its private
+    overview under overview.activity-owner-transition.
 - id: rendering-and-cache.cache-layers-and-invalidation-1
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Final HTML delivered to the browser and zone CDN uses private, no-store; shared storage applies only
-    to the internal anonymous entrypoint representation.
-  acceptance:
-    given: The same Chinese course-list HTML URL is requested once anonymously and once with a signed-in session
-      cookie.
-    when: The production Worker dispatches each request through the public SSR entrypoint and finalizes its
-      delivered response.
-    then:
-    - Only the internal copy is shared.
+  rule: >-
+    Delivered HTML uses private, no-store for browser and zone CDN, including anonymous and session
+    requests for the same URL. Only the internal anonymous entrypoint representation uses shared
+    storage.
 - id: rendering-and-cache.cache-layers-and-invalidation-2
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: The stored anonymous entrypoint representation uses max-age=0 and a positive shared s-maxage. These
-    are internal storage headers; final delivered-response privacy is governed separately.
-  acceptance:
-    given: An ordinary admitted public course-detail representation.
-    when: The cache header builder produces stored-entrypoint headers.
-    then:
-    - The internal representation uses max-age=0 and a positive shared s-maxage.
+  rule: >-
+    Stored anonymous HTML uses max-age=0 and positive s-maxage at the internal entrypoint. Final
+    delivered-response privacy is governed separately.
 - id: rendering-and-cache.cache-layers-and-invalidation-3
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Imported-data HTML has at most 300 seconds of freshness, capped by the oldest data dependency deadline. Static HTML keeps 86400 seconds. Young event and calendar pages
-    use their explicitly shorter freshness limits; fresh lifetime does not remove required write-triggered
-    invalidation.
-  acceptance:
-    given: Ordinary public course, teacher and privacy pages.
-    when: The cache header builder classifies their freshness.
-    then:
-    - Imported-data representations have at most 300 seconds; static representations retain 86400 seconds.
+  rule: >-
+    Imported HTML is fresh for at most 300 seconds, capped by its earliest data deadline. Static
+    HTML keeps 86400 seconds. Apply the shorter Young event and calendar limits and the required
+    write invalidations.
 - id: rendering-and-cache.cache-layers-and-invalidation-4
   category: consistency
   topic: cache-layers-and-invalidation
+  rule: >-
+    Shanghai midnight bounds freshness with no stale reuse at that boundary. A render crossing
+    midnight is private and no-store.
   expectation:
     kind: cache_policy
     scope:
@@ -401,35 +258,21 @@ requirements:
         expire_by: next_midnight
         timezone: Asia/Shanghai
         stale_while_revalidate: false
-  acceptance:
-    given: Young pages at midday, ten seconds before Shanghai midnight, and a render crossing midnight.
-    when: The cache header builder calculates freshness and stale policy.
-    then:
-    - Midday freshness is 60 seconds.
-    - Before midnight freshness is bounded to 10 seconds with no stale-while-revalidate.
-    - A render crossing midnight is private and no-store.
 - id: rendering-and-cache.cache-layers-and-invalidation-7
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Public catalog reads obtain an opaque generation from a regional Durable Object replica. A request keeps
-    that generation across nested hooks, and only the replica choice is reused by the isolate. A write publishes
-    a generation after committing and waits for acknowledgement from every replica before completing HTTP invalidation.
-    This applies to the static importer and public description changes.
-    The authority persists the pending generation and schedules a retry before contacting the replicas. If replication
-    fails after that point, the pending generation can be published again even if the initiating request has ended.
-    Imported-data HTML keys and catalog data keys include the generation. Requests after acknowledgement read the
-    published generation or a newer one. Delayed responses can populate only their original keys. A failed
-    generation read loads directly from the origin without populating reusable caches. Imported facts expire within
-    five minutes of the original read, and derived HTML cannot extend that deadline.
-  acceptance:
-    given: Two regional replicas, an entrypoint-cached HTML response and a render that still holds its old generation.
-    when: The post-commit generation is acknowledged by both replicas and the old render finishes.
-    then:
-    - Requests in both regions read the new data and select a different HTML cache key from the old render.
-    - Warm catalog cache hits require no database query, and failed replica reads bypass reusable data and HTML caches.
-    - Nested SSR hooks share the same generation and track the oldest data deadline.
-    - A delayed publication cannot replace a newer generation in either replica.
-    - A replica failure after the authority saves a pending generation leaves a retry that can publish it without a new write.
+  rule: >-
+    Obtain the opaque catalog generation from a regional Durable Object replica. Only replica choice
+    is reused by the isolate. Nested request hooks share the generation and track the earliest data
+    deadline. Static imports and public description changes publish after commit and wait for every
+    replica to acknowledge. The authority persists the pending generation and schedules a retry
+    before sending it to replicas. A failed publication can be retried after the initiating request
+    ends. Replicas never replace newer generations with delayed older ones. Imported HTML and
+    catalog data keys include the generation. Delayed renders use their original keys, and requests
+    after acknowledgement see the published generation or a newer one. Warm catalog cache hits need
+    no database query. A failed generation read loads from origin and bypasses reusable data and
+    HTML caches. Facts expire within five minutes of the original read and derived HTML cannot
+    extend that deadline.
 - id: rendering-and-cache.shared-kv-boundary
   category: consistency
   topic: cache-layers-and-invalidation
@@ -452,91 +295,55 @@ requirements:
 - id: rendering-and-cache.cache-layers-and-invalidation-10
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Public catalog KV keys use the life-ustc:cache:v1 prefix and include a catalog generation, locale where
-    applicable, entity kind, ID or canonical filters, and payload shape. Canonical list and filter keys use a
-    fixed-length digest so supported multibyte queries stay within the KV key limit. Weather and private ICS
-    retain their deployed key formats. The campus refresh jobs populate the public namespace independently
-    of catalog imports. Compatible Worker versions invalidate the same private exports.
-  acceptance:
-    given: The same catalog-list query with separately varied revision, locale, kind, filter values and shape,
-      plus equivalent reordered filters.
-    when: Production cache key builders construct keys.
-    then:
-    - Every meaningful variation has a distinct key.
-    - Equivalent canonical filter sets share one key, and long multibyte keys remain bounded without dropping suffix differences.
+  rule: >-
+    Catalog KV keys use the life-ustc:cache:v1 prefix, generation, locale where applicable, entity
+    kind, ID or canonical filters and payload shape. Equivalent reordered filters share keys. List
+    and filter keys use a fixed-length digest to bound even long multibyte queries while preserving
+    suffix differences. Weather and private ICS retain their deployed key formats. Campus refresh
+    jobs fill the public namespace independently of catalog imports. Compatible Worker versions
+    invalidate the same private exports.
 - id: rendering-and-cache.catalog-filter-options-cache
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Academic list filter options are cached independently of search and pagination, scoped by the post-import
-    generation, list kind and locale. Course, active-section and teacher option eligibility remain distinct.
-  acceptance:
-    given: Different searches and pages share one revision and locale, with separately scoped list option loaders.
-    when: Read those variants, then change locale or the committed import revision.
-    then:
-    - Result selections stay distinct while invariant option rows are read only once per list kind and locale.
-    - Changing locale or revision reads fresh options and preserves each list's eligibility predicates.
+  rule: >-
+    Read invariant list options once per imported generation, list kind and locale, independent of
+    search and pagination. Locale or generation changes read fresh options. Keep distinct
+    eligibility predicates for course, active section and teacher options.
 - id: rendering-and-cache.cache-recency
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: The bounded public data cache retains recently accessed entries ahead of less recently accessed
-    entries. Access does not extend the original freshness deadline.
-  acceptance:
-    given: A full process cache has an old entry accessed recently and an older unaccessed entry.
-    when: Insert a new entry, read both prior entries, and advance to the accessed entry's original expiry.
-    then:
-    - The recently accessed entry is retained while the least recently accessed entry reloads.
-    - The retained entry reloads at its original deadline even after a recent hit.
+  rule: >-
+    When the bounded public data cache is full, evict least recently accessed entries first. Reading
+    an entry does not extend its original freshness deadline.
 - id: rendering-and-cache.cache-layers-and-invalidation-11
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Null public catalog detail results and results rejected by the configured domain validator are not
-    retained in isolate memory, the colo Cache API or KV. A later valid result can populate those caches.
-  acceptance:
-    given: The actual detail-cache wrapper and course/teacher validators, real isolate memory, and controlled
-      colo/KV storage boundaries with observed writes.
-    when: Read null and private-field-contaminated results twice, then replace the loader result with a valid core.
-    then:
-    - Both rejected-result reads invoke the loader and write neither colo nor KV; no rejected result survives
-      in isolate memory.
-    - The valid successor populates both persistent boundaries and serves the next read from isolate memory.
+  rule: >-
+    Null catalog details and values rejected by the configured domain validator, including
+    private-field contamination, do not populate isolate memory, colo Cache API or KV. Repeat reads
+    invoke the loader. A subsequent valid core may populate the configured caches and serve the next
+    read from memory.
 - id: rendering-and-cache.bounded-detail-history-cache
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Course and teacher history pages beyond the relation count are not retained in isolate memory,
-    colo Cache API or KV, including otherwise valid empty cores persisted by prior deployments.
-    Page one remains cacheable for empty entities; valid later pages retain their independent cache entries.
-  acceptance:
-    given: Course and teacher cores with 20 historical sections, controlled colo/KV boundaries, and an old empty KV page.
-    when: Read several out-of-range pages, repeat one, and then read an empty first page and a valid last page.
-    then:
-    - Out-of-range pages reload and produce no colo or KV writes, including promotion from old KV entries.
-    - Empty first pages and valid final pages populate the caches and serve repeated reads from isolate memory.
+  rule: >-
+    Course and teacher history pages beyond their relation count reload on repeated reads. Keep them
+    out of isolate memory, colo Cache API and KV and do not promote empty cores left by prior
+    deployments. An empty first page and an in-range final page can populate the caches, with
+    distinct page keys and repeat reads eligible for memory hits.
 - id: rendering-and-cache.cache-layers-and-invalidation-13
   category: behavior
   topic: cache-layers-and-invalidation
-  rule: Public page renders dispatched through the public SSR entrypoint can defer background work. That
-    entrypoint is a separate invocation and the SvelteKit adapter exposes no platform execution context,
-    so it establishes its own runtime context from its own execution context. Without it every deferred
-    public runtime cache write is dropped and the shared detail caches never populate.
-  acceptance:
-    given: The public SSR entrypoint holds an execution context, while the adapter calls the request hook
-      with no platform and no parent runtime context.
-    when: The entrypoint renders a public catalog detail request.
-    then:
-    - The render observes a task scheduler rather than undefined.
-    - Work the render schedules reaches the entrypoint's own waitUntil.
+  rule: >-
+    The public SSR entrypoint uses its own execution context to schedule deferred work with
+    waitUntil. A separate invocation cannot rely on a parent's runtime context or the SvelteKit
+    adapter to supply one. Deferred public cache writes depend on this scheduler.
 - id: rendering-and-cache.cache-origin-recovery
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: A public cache read failure still executes the original loader. Loader failures propagate unchanged,
-    are not cached, and can be retried; cache recovery cannot turn a loader rejection into successful data.
-  acceptance:
-    given: The production detail-cache wrapper with both colo and KV reads failing and a loader rejecting
-      with a specific error object.
-    when: Read twice, then allow the same loader to return a valid domain core.
-    then:
-    - Every failed attempt calls the original loader and propagates its exact rejection without cache writes.
-    - A subsequent valid result succeeds and is cached normally.
+  rule: >-
+    A failed colo or KV read still invokes the original loader on every attempt. Propagate its exact
+    rejection without caching. A later valid result succeeds and can populate the cache normally.
 - id: rendering-and-cache.contributor-notes-1
   category: consistency
   topic: contributor-notes
@@ -549,96 +356,58 @@ requirements:
 - id: rendering-and-cache.global-search-freshness
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Academic search groups use the post-import generation, locale, normalized query and limit.
-    Each runtime tier expires these groups after five minutes. Second Classroom and room matches use
-    the public facts of their own directories. Project activity and signup labels at request time
-    and cap shared response freshness at the next status change. Read private todos and subscribed
-    homework on every request for the current owner and keep them out of shared caches. Public search
-    responses carry the catalog tag and allow at most 120 seconds of shared freshness.
-  acceptance:
-    given: Restricted-role search services use a real isolated catalog, two owners with distinct todos and
-      subscribed homework, the production cache machinery and controlled external colo/KV stores.
-    when: Reads reuse memory, colo and KV, committed public/private rows change, the clock reaches five minutes,
-      and a subsequent static import revision changes.
-    then:
-    - Academic groups retain their original values through 299999 milliseconds in every tier, then refresh
-      at 300000 milliseconds even with unchanged revision. A changed revision refreshes them immediately.
-    - Reusing public activity facts across a signup boundary produces the current signup label.
-      Matching organizers use the directory's public names and signup list counts for that import.
-    - Locale and limit select separate results; anonymous reads omit private groups and owner reads reflect
-      changed todo/homework content and removed subscriptions immediately without leaking private IDs into KV.
-    - The actual public REST route omits private groups and declares its exact independent browser/CDN lifetime
-      and catalog purge tag.
+  rule: >-
+    Academic search groups retain their facts for 300000 milliseconds in memory, colo and KV,
+    expiring at that boundary. A changed catalog generation refreshes them immediately. Keys include
+    generation, locale, normalized query and limit. Room and Young results reuse their public
+    directory facts. Organizer results use public names and signup list counts for the import.
+    Reproject activity and signup labels at request time and cap freshness at the next status
+    change. For signed-in workspace search, read the active owner's todos and currently subscribed
+    homework on every request. Edits and unsubscriptions take effect immediately. Anonymous search
+    has no private groups and shared caches hold no private records or IDs. Public REST search
+    always omits private groups, carries the catalog purge tag and declares independent browser and
+    CDN lifetimes with at most 120 seconds of shared freshness.
 - id: rendering-and-cache.global-search-viewer
   category: privacy
   topic: personal-overlays
-  rule: The public search page resolves personal search scope from the shell viewer. Loading or failed
-    viewer resolution permits only public searches. A resolved viewer change cancels the previous request,
-    removes its displayed results and repeats the current query for the new viewer, including an initial URL query.
-  acceptance:
-    given: A real browser opens a query URL with delayed session resolution, then changes between two owners
-      with distinct private todos and an anonymous session.
-    when: Resolve the shell viewer and repeat the query while delaying the next owner's search response.
-    then:
-    - No private search is requested before viewer resolution; the initial query gains the resolved owner's results.
-    - The previous owner's results disappear before the next response and cannot overwrite the new owner's results.
-    - Anonymous searches omit workspace scope and private results.
+  rule: >-
+    Before the shell resolves a viewer, or if it fails, use public search only. Once resolved,
+    repeat the current query, including an initial URL query, for that viewer. Switching owners or
+    signing out removes the old results and cancels old requests. Delayed responses cannot restore a
+    preceding viewer's results. Anonymous requests omit workspace scope.
 - id: rendering-and-cache.sitemap-freshness
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Sitemap generation caches current public catalog URLs in generation-scoped memory, colo and KV for
-    five minutes. A post-import KV invalidation regenerates URLs and ETag; retired sections and inactive Young
-    events are excluded. Browser responses require revalidation; CDN freshness is capped to the data deadline without stale reuse and carries the catalog purge tag.
-  acceptance:
-    given: The actual sitemap route reads an isolated PostgreSQL catalog through restricted roles and uses
-      production memory/colo/KV caching with controlled external stores and clock.
-    when: Source records become retired/inactive, the same revision is read from each tier, a weak ETag is sent,
-      the imported revision changes, and the unchanged-revision cache reaches its five-minute boundary.
-    then:
-    - Same-revision tiers reuse XML and a matching weak ETag returns empty 304; exact browser/CDN headers and
-      catalog tag are preserved.
-    - Revision changes remove retired/inactive URLs and change ETag; exactly five minutes later newly
-      committed course URLs appear without requiring another import revision.
+  rule: >-
+    Reuse public sitemap XML and ETag within a generation for five minutes in memory, colo and KV. A
+    matching weak ETag returns an empty 304. A new import generation refreshes XML and ETag and
+    removes retired sections and inactive Young events. Newly committed URLs appear at expiry even
+    without a generation change. Require browser revalidation, cap CDN freshness at the data
+    deadline, omit stale reuse and send the catalog purge tag.
 - id: rendering-and-cache.static-location-freshness
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Room-map manifests, building image rules and location coordinates loaded from mutable static JSON
-    URLs expire in the serving process at five minutes independently of the imported database revision.
-    This origin loader lifetime is separate from any downstream HTTP response lifetime.
-  acceptance:
-    given: The actual room-map and geographic services fetch controlled external manifests, image rules and
-      coordinates at a fixed clock.
-    when: The external files change and the same serving process reads just before and exactly at five minutes.
-    then:
-    - Highlighted room maps, building overviews and coordinates retain their first values through 299999
-      milliseconds with one fetch each, then return the changed values with a second fetch at 300000 milliseconds.
+  rule: >-
+    Cache room-map manifests, building image rules and location coordinates in the serving process
+    for 300000 milliseconds from one fetch. Refresh at that boundary with a new fetch even when the
+    database revision is unchanged. Downstream HTTP lifetimes are separate.
 - id: rendering-and-cache.contributor-notes-4
   category: consistency
   topic: contributor-notes
-  rule: Online navigation preloads route code on hover and page data on tap or click. The section
-    schedule shortcut may also preload data after a sustained mouse hover with data saving off.
-    When the browser reports it is offline, suspend speculative navigation requests and keep links
-    usable. Restore the online policy on reconnect without requiring a reload.
-  acceptance:
-    given: A user has an open homework list and loses connectivity.
-    when: The pointer rests over a navigation link and the user reconnects.
-    then:
-    - The offline hover makes no route code or page data request and raises no navigation error.
-    - A fresh hover after reconnect can fetch route code without fetching page data. Keyboard activation opens the destination.
-    - The section schedule shortcut checks connectivity again when its delayed preview is due.
+  rule: >-
+    Hover preloads route code and taps or clicks preload page data while online. The section
+    schedule shortcut may preload data after a sustained mouse hover with data saving off. Check
+    connectivity again before running the delayed preload. While offline, suspend speculative
+    requests without navigation errors and keep links usable, including keyboard activation.
+    Reconnect restores preloading without a reload.
 - id: rendering-and-cache.client-history
   category: consistency
   topic: cacheable-public-pages
-  rule: Browser history restores the page at the selected URL, including a handled error with a fragment.
-    A response from the same build must not trigger an application update or a full document reload.
-  acceptance:
-    given: A visitor follows the directory link from a missing course bookmark with a fragment.
-    when: The visitor uses Back and then Forward without a deployment.
-    then:
-    - Back restores the missing course page and its recovery link at the original address.
-    - Forward returns to the course directory. Neither action requests a new document.
-    - After a build change, returning across pages to a bookmark with a fragment loads the selected
-      document even when the browser already shows its address. In-page anchors remain in the current document.
+  rule: >-
+    Back and Forward restore the selected URLs, including a missing course page with its fragment
+    and recovery link. A same-build response cannot trigger an application update or a new document.
+    After a build change, returning across pages to a bookmark with a fragment loads its document
+    even when the address already matches. In-page anchors stay within the document.
 cache_contracts:
 - id: public-html
   representations:

@@ -1,36 +1,6 @@
-import {
-  invalidParamResponse,
-  parseInteger,
-  parseRouteInput,
-} from "@/lib/api/helpers";
-import {
-  jwIdPathParamsSchema,
-  resourceIdPathParamsSchema,
-} from "@/lib/api/schemas/request-schemas";
+import { invalidParamResponse, parseInteger } from "@/lib/api/helpers";
 
-export function parseJwIdRouteParam(params: { jwId: string }, label: string) {
-  const parsedParams = parseRouteInput(params, jwIdPathParamsSchema, label);
-  if (parsedParams instanceof Response) {
-    return invalidParamResponse(label);
-  }
-
-  const parsedJwId = parseInteger(parsedParams.jwId);
-  return parsedJwId === null ? invalidParamResponse(label) : parsedJwId;
-}
-
-export function parseResourceIdRouteParam(
-  params: { id: string },
-  label: string,
-) {
-  const parsedParams = parseRouteInput(
-    params,
-    resourceIdPathParamsSchema,
-    label,
-  );
-  if (parsedParams instanceof Response) {
-    return invalidParamResponse(label);
-  }
-
-  const parsedId = parseInteger(parsedParams.id);
-  return parsedId === null ? invalidParamResponse(label) : parsedId;
+export function parseAcademicRouteId(value: string, label: string) {
+  const id = typeof value === "string" ? parseInteger(value) : null;
+  return id === null ? invalidParamResponse(label) : id;
 }

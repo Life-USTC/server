@@ -2,33 +2,8 @@ import {
   badRequest,
   parseInteger,
   parseRouteJsonBody,
-  parseRouteSearchParams,
 } from "@/lib/api/helpers";
-import {
-  matchSectionCodesRequestSchema,
-  sectionDetailQuerySchema,
-  sectionSchedulesQuerySchema,
-} from "@/lib/api/schemas/request-schemas";
-
-export function parseSectionSchedulesRouteQuery(request: Request) {
-  const searchParams = new URL(request.url).searchParams;
-  return parseRouteSearchParams(
-    searchParams,
-    sectionSchedulesQuerySchema,
-    "Invalid section schedule query",
-    { logErrors: true },
-  );
-}
-
-export function parseSectionDetailRouteQuery(request: Request) {
-  const searchParams = new URL(request.url).searchParams;
-  return parseRouteSearchParams(
-    searchParams,
-    sectionDetailQuerySchema,
-    "Invalid section detail query",
-    { logErrors: true },
-  );
-}
+import { matchSectionCodesRequestSchema } from "@/lib/api/schemas/request-schemas";
 
 export async function parseSectionMatchCodesRequest(request: Request) {
   const parsedBody = await parseRouteJsonBody(

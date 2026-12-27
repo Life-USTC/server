@@ -1,159 +1,191 @@
-import { handleRouteError, parseRouteQuery } from "@/lib/api/helpers";
-import { schemaJsonResponse } from "@/lib/api/responses";
-import { getSectionDetailAction } from "@/lib/api/routes/academic-section-detail-action";
-import { withParsedSectionJwId } from "@/lib/api/routes/academic-section-jw-route";
-import { matchSectionCodesAction } from "@/lib/api/routes/academic-section-match-action";
 import {
-  parseSectionDetailRouteQuery,
-  parseSectionMatchCodesRequest,
-  parseSectionSchedulesRouteQuery,
-} from "@/lib/api/routes/academic-section-route-request";
+  handleRouteError,
+  notFound,
+  parseRouteSearchParams,
+  schemaJsonResponse,
+} from "@/lib/api/helpers";
+import { matchSectionCodesResponseSchema } from "@/lib/api/schemas/misc-response-schema-core";
 import {
-  getSectionScheduleGroupsAction,
-  getSectionSchedulesAction,
-} from "@/lib/api/routes/academic-section-schedule-actions";
+  sectionDetailQuerySchema,
+  sectionSchedulesQuerySchema,
+  sectionsQuerySchema,
+} from "@/lib/api/schemas/request-schemas";
 import {
-  getRequestLocale,
-  resolvePublicCatalogLocale,
-} from "@/lib/api/routes/request-locale";
-import { sectionsQuerySchema } from "@/lib/api/schemas/request-schemas";
-import { paginatedSectionResponseSchema } from "@/lib/api/schemas/response-schemas";
+  paginatedSectionResponseSchema,
+  sectionDetailSchema,
+} from "@/lib/api/schemas/response-schemas";
+import {
+  paginatedSectionSchedulesResponseSchema,
+  scheduleGroupsResponseSchema,
+  sectionSchedulesResponseSchema,
+} from "@/lib/api/schemas/schedule-response-schema-core";
+import { academicListRoute } from "./academic-read-route";
+import { parseAcademicRouteId } from "./academic-route-helpers";
+import { parseSectionMatchCodesRequest } from "./academic-section-route-request";
+import { getRequestLocale, resolvePublicCatalogLocale } from "./request-locale";
 
-export async function getSectionsRoute(request: Request) {
-  const localeResolution = resolvePublicCatalogLocale(request);
-  if (localeResolution instanceof Response) {
-    return localeResolution;
-  }
+type SectionParams = { jwId: string };
 
-  const parsed = parseRouteQuery(
-    new URL(request.url).searchParams,
-    sectionsQuerySchema,
-    "Invalid section query",
-    { logErrors: true },
-  );
-  if (parsed instanceof Response) {
-    return parsed;
-  }
-
-  const { query, pagination } = parsed;
-  const {
-    locale: _locale,
-    page: _page,
-    pageSize: _pageSize,
-    ...filters
-  } = query;
-  try {
+export const getSectionsRoute = academicListRoute({
+  subject: "section",
+  querySchema: sectionsQuerySchema,
+  responseSchema: paginatedSectionResponseSchema,
+  read: async (query) => {
     const { listSectionSummaries } = await import(
-      "@/features/catalog/server/course-section-queries"
+      "@/features/catalog/server/section-summary-read-model"
     );
-    const result = await listSectionSummaries({
-      filters,
-      pagination,
-      locale: localeResolution.locale,
-    });
-    return schemaJsonResponse(paginatedSectionResponseSchema, result, {
-      headers: localeResolution.cacheHeaders,
-    });
+    return listSectionSummaries(query);
+  },
+});
+
+async function withSectionId(
+  params: SectionParams,
+  errorMessage: string,
+  read: (jwId: number) => Promise<Response>,
+) {
+  try {
+    const jwId = parseAcademicRouteId(params.jwId, "section ID");
+    return jwId instanceof Response ? jwId : await read(jwId);
   } catch (error) {
-    return handleRouteError("Failed to fetch sections", error);
+    return handleRouteError(errorMessage, error);
   }
 }
 
 export async function getSectionDetailRoute(
   request: Request,
-  params: { jwId: string },
+  params: SectionParams,
 ) {
-  const localeResolution = resolvePublicCatalogLocale(request);
-  if (localeResolution instanceof Response) {
-    return localeResolution;
-  }
+  const { searchParams } = new URL(request.url);
+  const localeResolution = resolvePublicCatalogLocale(searchParams);
+  if (localeResolution instanceof Response) return localeResolution;
 
-  const parsedQuery = parseSectionDetailRouteQuery(request);
-  if (parsedQuery instanceof Response) {
-    return parsedQuery;
-  }
-
-  return withParsedSectionJwId(
-    params,
-    "Failed to fetch section",
-    (parsedJwId) =>
-      getSectionDetailAction(
-        parsedJwId,
-        localeResolution.locale,
-        localeResolution.cacheHeaders,
-        {
-          includeExams: parsedQuery.includeExams,
-          includeSchedules: parsedQuery.includeSchedules,
-          includeTeacherDepartments: parsedQuery.includeTeacherDepartments,
-        },
-      ),
+  const query = parseRouteSearchParams(
+    searchParams,
+    sectionDetailQuerySchema,
+    "Invalid section detail query",
+    { logErrors: true },
   );
+  if (query instanceof Response) return query;
+  const { locale, cacheHeaders } = localeResolution;
+
+  return withSectionId(params, "Failed to fetch section", async (jwId) => {
+    const { findSectionDetailByJwId } = await import(
+      "@/features/catalog/server/course-section-read-queries"
+    );
+    const { locale: _locale, ...options } = query;
+    const section = await findSectionDetailByJwId(jwId, locale, options);
+    return section
+      ? schemaJsonResponse(sectionDetailSchema, section, {
+          headers: cacheHeaders,
+        })
+      : notFound("Section not found");
+  });
 }
 
 export async function getSectionSchedulesRoute(
   request: Request,
-  params: { jwId: string },
+  params: SectionParams,
 ) {
-  const localeResolution = resolvePublicCatalogLocale(request);
-  if (localeResolution instanceof Response) {
-    return localeResolution;
-  }
+  const { searchParams } = new URL(request.url);
+  const localeResolution = resolvePublicCatalogLocale(searchParams);
+  if (localeResolution instanceof Response) return localeResolution;
 
-  const parsedQuery = parseSectionSchedulesRouteQuery(request);
-  if (parsedQuery instanceof Response) return parsedQuery;
+  const query = parseRouteSearchParams(
+    searchParams,
+    sectionSchedulesQuerySchema,
+    "Invalid section schedule query",
+    { logErrors: true },
+  );
+  if (query instanceof Response) return query;
+  const { locale, cacheHeaders } = localeResolution;
 
-  return withParsedSectionJwId(
+  return withSectionId(
     params,
     "Failed to fetch section schedules",
-    (parsedJwId) =>
-      getSectionSchedulesAction(
-        parsedJwId,
-        localeResolution.locale,
-        localeResolution.cacheHeaders,
-        {
-          dateFrom: parsedQuery.dateFrom,
-          dateTo: parsedQuery.dateTo,
-          limit: parsedQuery.limit,
-          page: parsedQuery.page,
-          pageSize: parsedQuery.pageSize,
-        },
-      ),
+    async (jwId) => {
+      const { getSectionSchedulesByJwId } = await import(
+        "@/features/catalog/server/schedule-read-model"
+      );
+      const { dateFrom, dateTo, limit, page, pageSize } = query;
+      const result = await getSectionSchedulesByJwId({
+        sectionJwId: jwId,
+        locale,
+        dateFrom,
+        dateTo,
+        limit,
+        ...(page !== undefined || pageSize !== undefined
+          ? { pagination: { page: page ?? 1, pageSize: pageSize ?? 20 } }
+          : {}),
+      });
+
+      if (!result.found) return notFound("Section not found");
+      return result.pagination
+        ? schemaJsonResponse(
+            paginatedSectionSchedulesResponseSchema,
+            { data: result.schedules, pagination: result.pagination },
+            { headers: cacheHeaders },
+          )
+        : schemaJsonResponse(sectionSchedulesResponseSchema, result.schedules, {
+            headers: cacheHeaders,
+          });
+    },
   );
 }
 
 export async function getSectionScheduleGroupsRoute(
   request: Request,
-  params: { jwId: string },
+  params: SectionParams,
 ) {
   const localeResolution = resolvePublicCatalogLocale(request);
-  if (localeResolution instanceof Response) {
-    return localeResolution;
-  }
+  if (localeResolution instanceof Response) return localeResolution;
+  const { locale, cacheHeaders } = localeResolution;
 
-  return withParsedSectionJwId(
+  return withSectionId(
     params,
     "Failed to fetch schedule groups",
-    (parsedJwId) =>
-      getSectionScheduleGroupsAction(
-        parsedJwId,
-        localeResolution.locale,
-        localeResolution.cacheHeaders,
-      ),
+    async (jwId) => {
+      const { getSectionScheduleGroupsByJwId } = await import(
+        "@/features/catalog/server/schedule-read-model"
+      );
+      const result = await getSectionScheduleGroupsByJwId({
+        sectionJwId: jwId,
+        locale,
+      });
+      return result.found
+        ? schemaJsonResponse(
+            scheduleGroupsResponseSchema,
+            result.scheduleGroups,
+            {
+              headers: cacheHeaders,
+            },
+          )
+        : notFound("Section not found");
+    },
   );
 }
 
 export async function postSectionMatchCodesRoute(request: Request) {
   try {
     const parsed = await parseSectionMatchCodesRequest(request);
-    if (parsed instanceof Response) {
-      return parsed;
-    }
+    if (parsed instanceof Response) return parsed;
 
-    return await matchSectionCodesAction(
+    const { findSectionCodeMatches } = await import(
+      "@/features/catalog/server/section-code-match-query"
+    );
+    const matches = await findSectionCodeMatches(
       parsed.codes,
       getRequestLocale(request),
       parsed.semesterId,
     );
+
+    if (!matches) {
+      return handleRouteError(
+        "No semester found",
+        new Error("No semester"),
+        404,
+      );
+    }
+    return schemaJsonResponse(matchSectionCodesResponseSchema, matches);
   } catch (error) {
     return handleRouteError("Failed to match section codes", error);
   }

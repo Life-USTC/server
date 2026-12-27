@@ -122,13 +122,10 @@ function isDestructiveWriteTool(name: string) {
   return DESTRUCTIVE_WRITE_SUFFIXES.some((suffix) => name.endsWith(suffix));
 }
 
-export function getMcpToolDescriptorDefaults(
-  name: string,
-): ToolDescriptorDefaults {
+function getMcpToolDescriptorDefaults(name: string): ToolDescriptorDefaults {
   const isPublic = isPublicMcpTool(name);
-  const requiredScopes = getRequiredMcpScopes(name);
-  const scopes =
-    requiredScopes.length > 0 ? requiredScopes : [...PUBLIC_REST_SCOPES];
+  const scopes = getRequiredMcpScopes(name);
+  if (!isPublic && scopes.length === 0) scopes.push(...PUBLIC_REST_SCOPES);
   const isWrite = !isPublic && scopes.some(isWriteScope);
   const title = humanizeToolName(name);
   const securitySchemes: ToolSecurityScheme[] = isPublic

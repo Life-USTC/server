@@ -45,16 +45,6 @@ export function catalogLocalizedDisplayName(
   );
 }
 
-export function catalogLocalizedNames(
-  items: CatalogNamed[],
-  locale: string | null | undefined,
-) {
-  return items
-    .map((item) => catalogLocalizedDisplayName(item, locale))
-    .filter(Boolean)
-    .join(", ");
-}
-
 export function sectionTeacherPreview(
   teachers: readonly CatalogNamed[],
   locale: string,

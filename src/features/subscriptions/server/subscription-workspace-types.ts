@@ -38,5 +38,3 @@ export type SectionWithRelations = {
     examRooms: Array<{ room: string; count: number }>;
   }>;
 };
-
-export type SubscriptionSchedule = SectionWithRelations["schedules"][number];

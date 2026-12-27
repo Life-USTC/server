@@ -33,25 +33,21 @@ import {
   analyzeGraphqlOperation,
   type GraphqlOperationAnalysis,
 } from "./operation-analysis";
+import { RegisteredGraphqlOperationError } from "./operation-error";
 import {
-  RegisteredGraphqlOperationError,
   type RegisteredGraphqlOperationRequestInfo,
   type RegisteredGraphqlOperationResult,
   safeGraphqlRequestHeaders,
   safeGraphqlRequestUrl,
 } from "./operation-runner";
-import { graphqlPersistedOperationRegistry } from "./operations";
+import { getGraphqlMutationScopes } from "./operations";
 import { createDeadline } from "./request-deadline";
 import { graphqlSchema } from "./schema";
 import { createGraphqlYoga } from "./server";
 
 const mcpGraphqlYoga = createGraphqlYoga(true);
 
-const mutationScopes = new Map(
-  graphqlPersistedOperationRegistry
-    .filter((operation) => operation.operationType === "mutation")
-    .map((operation) => [operation.rootField, operation.scopes] as const),
-);
+let mutationScopes: ReturnType<typeof getGraphqlMutationScopes> | undefined;
 
 const UNKNOWN_ANALYSIS: GraphqlOperationAnalysis = {
   estimatedCost: 0,
@@ -239,6 +235,8 @@ function requireMutationScopes(
 ) {
   if (operation.operation !== "mutation" || principal.kind === "session")
     return;
+  mutationScopes ??= getGraphqlMutationScopes();
+  const scopes = mutationScopes;
   const requiredScopes = [
     ...new Set(
       [
@@ -247,7 +245,7 @@ function requireMutationScopes(
           fragmentDefinitions(document),
           scopePreflightVariables(operation, variables),
         ),
-      ].flatMap((field) => mutationScopes.get(field) ?? []),
+      ].flatMap((field) => scopes.get(field) ?? []),
     ),
   ];
   if (principal.kind === "anonymous") {
