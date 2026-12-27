@@ -227,9 +227,6 @@
   dialog {
     margin: auto;
   }
-  #toast {
-    bottom: 90px;
-  }
   #modal {
     position: fixed;
   }

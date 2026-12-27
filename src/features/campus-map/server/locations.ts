@@ -1,29 +1,20 @@
-import directory from "../data/directory.json";
-import search from "../data/search.json";
+import rawDirectory from "../data/directory.json";
 import venue from "../data/venue.json";
 import {
   addVenueChild,
+  type DirectoryOverride,
+  type DirectoryRow,
   directoryKeys,
   venueOverride,
-} from "../engine/directory-model.js";
-import { clean, roomAddress, roomChoice } from "../engine/room-code.js";
+} from "../engine/directory-model";
+import { clean, roomAddress, roomChoice } from "../engine/room-code";
+import search from "../engine/search-data";
 import { roomDestination } from "../room-destination";
 import { campusRooms } from "./classroom-rooms";
 
-type Place = {
-  tile?: number[];
-  name: string;
-  key: string;
-  cat: string;
-  terms?: string;
-  campus?: string;
-  parent?: string;
-  refParent?: string;
-  legacyKeys?: string[];
-};
-
-const places: Record<string, Place> = { ...directory };
-const overrides: Record<string, Partial<Place>> = venue.overrides;
+const directory: Readonly<Record<string, DirectoryRow>> = rawDirectory;
+const places: Record<string, DirectoryRow> = { ...directory };
+const overrides: Readonly<Record<string, DirectoryOverride>> = venue.overrides;
 const eventLocations: Record<string, string[]> = venue.eventLocations;
 for (const [id, row] of Object.entries(venue.children))
   addVenueChild(places, id, row);
@@ -50,7 +41,7 @@ const rooms = new Map(
   [...campusRooms.values()].map((room) => [clean(room.code), room]),
 );
 
-const campuses: Record<string, string[]> = search.campuses;
+const campuses = search.campuses;
 const campusPrefixes = Object.entries(campuses)
   .flatMap(([site, prefixes]) => prefixes.map((prefix) => ({ site, prefix })))
   .sort((a, b) => b.prefix.length - a.prefix.length);
@@ -80,7 +71,7 @@ for (const [id, row] of Object.entries(places)) {
   )
     continue;
   alias(row.name, id, canonical);
-  const original = directory[id as keyof typeof directory];
+  const original = directory[id];
   if (original?.name && original.name !== row.name) alias(original.name, id);
   const prefixes = campuses[row.campus ?? ""] ?? [];
   if (/^\d+\s*号学科楼\s*[A-Z]\s*区$/.test(row.name))
@@ -283,8 +274,10 @@ export function eventDestinations(
   const labels = new Set<string>();
   if (location?.trim()) labels.add(location.trim());
   if (Array.isArray(places)) {
-    for (const place of places) {
-      const info = place?.placeInfo;
+    for (const place of places as readonly unknown[]) {
+      if (!place || typeof place !== "object" || !("placeInfo" in place))
+        continue;
+      const info = place.placeInfo;
       if (typeof info === "string" && info.trim()) labels.add(info.trim());
     }
   }

@@ -4,8 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.js",
-    "./gpu": "./src/gpu.js"
+    ".": "./src/index.ts",
+    "./gpu": "./src/gpu.ts"
+  },
+  "devDependencies": {
+    "@types/three": "0.180.0"
   },
   "dependencies": {
     "three": "0.180.0"

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { inflateSync } from "node:zlib";
 import campuses from "../../../../public/atlas/campuses.json";
 import rooms from "../../../../public/atlas/rooms.json";
-import { floorAccess } from "../engine/access.js";
+import { floorAccess } from "../engine/access";
 import { buildingPlanSchema } from "../floor-schema";
 
 const atlas = new URL("../../../../public/atlas/", import.meta.url);

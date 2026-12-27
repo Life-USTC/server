@@ -17,6 +17,8 @@ export function mapTransit(release: BusRelease) {
   return encoded;
 }
 
+export type TransitTimetable = ReturnType<typeof projectTimetable>;
+
 // Compress repeated civil days without inferring service from weekdays. Holiday
 // overrides, suspension and additional tables belong to the published calendar.
 function projectTimetable(release: BusRelease) {

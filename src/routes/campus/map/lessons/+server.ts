@@ -1,4 +1,5 @@
 import { error, json } from "@sveltejs/kit";
+import type { LessonRow } from "@/features/campus-map/lesson-schema";
 import { classroomRoomNames } from "@/features/campus-map/server/classroom-rooms";
 import { prisma } from "@/lib/db/prisma";
 import type { RequestHandler } from "./$types";
@@ -44,17 +45,20 @@ export const GET: RequestHandler = async ({ url }) => {
     },
   });
   return json(
-    rows.map((r) => [
-      r.room?.code,
-      time(r.startTime),
-      time(r.endTime),
-      r.section.course.nameCn,
-      r.section.code,
-      r.section.jwId,
-      r.id,
-      r.room?.nameCn,
-      ...(r.section.course.nameEn ? [r.section.course.nameEn] : []),
-    ]),
+    rows.map((r): LessonRow => {
+      const row: LessonRow = [
+        r.room?.code ?? null,
+        time(r.startTime),
+        time(r.endTime),
+        r.section.course.nameCn,
+        r.section.code,
+        r.section.jwId,
+        r.id,
+        r.room?.nameCn ?? null,
+      ];
+      if (r.section.course.nameEn) row[8] = r.section.course.nameEn;
+      return row;
+    }),
     { headers: { "Cache-Control": "public, max-age=300" } },
   );
 };
