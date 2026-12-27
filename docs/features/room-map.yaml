@@ -27,6 +27,8 @@ requirements:
     when: A visitor opens a room, changes floor, returns, then inspects transport or nearby AED locations.
     then:
     - Floor changes retain the street and building context. Back restores the previous room.
+    - Wheel and pinch zoom keep the map under the pointer or moving fingers. Lifting one finger allows the other to keep panning. These gestures preserve the selected campus, place and room.
+    - Visitors can return to the all-campus overview explicitly. At campus scale, mark teaching buildings and libraries where labels fit.
     - The map breadcrumb returns to the campus directory regardless of the referring record.
     - AED toggling keeps the selected area. Shuttle journeys use the published calendar for the selected date.
     - Count explicit map interactions by action only. Exclude background loads, query text, destinations and credentials. Honor DNT and GPC.

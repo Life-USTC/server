@@ -80,6 +80,32 @@ const labelRank = (f) =>
                             ? 0
                             : 480
                           : 230;
+function fitRoof(f, wid, height, fontSize, existing, rank, zoom, tilt) {
+  const box = roofBox(f, wid, height);
+  const fit = existing ? 1 : 0.96;
+  if (!box) return null;
+  // Project the roof axis, then bound all four text corners in roof space.
+  const t = Math.cos(tilt),
+    c = Math.cos(box.angle),
+    s = Math.sin(box.angle);
+  const angle = Math.atan2(-s * t, c);
+  const length = Math.hypot(c, s * t),
+    skew = Math.abs(c * s * (1 / t - t)) / length;
+  const capacity = () =>
+    Math.min(
+      (box.width * zoom) / (wid / length + height * skew),
+      (box.height * zoom * t) / (height * length),
+    );
+  const room = capacity();
+  if (room * fit < 1) {
+    if (rank < 700 || room * fit < 10 / fontSize) return null;
+    wid = Math.ceil((wid * 10) / fontSize);
+    height = 12;
+    fontSize = 10;
+    if (capacity() < 1) return null;
+  }
+  return { center: box.center, wid, height, fontSize, angle };
+}
 function insideRing(x, y, ring) {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -119,13 +145,29 @@ function makePoly(ctx, poly, proj) {
     ctx.closePath();
   }
 }
+function project(v, [x, y], h = 0) {
+  return [
+    v.w / 2 + (x - v.cx) * v.zoom,
+    v.h / 2 + ((v.cy - y) * Math.cos(v.tilt) - h * Math.sin(v.tilt)) * v.zoom,
+  ];
+}
+// All layers use the same north-up orthographic projection at a fixed tilt.
+function placement(v, image) {
+  const k = v.zoom / image.zoom;
+  const [x, y] = project(v, [image.cx, image.cy]);
+  const w = image.w * k,
+    h = image.h * k;
+  return { x: x - w / 2, y: y - h / 2, w, h, k };
+}
+function transform({ x, y, k }) {
+  return "translate3d(" + x + "px," + y + "px,0) scale(" + k + ")";
+}
 export class Viewer {
-  constructor(db, modelFn, select, fallback, onView, openCampus) {
+  constructor(db, modelFn, select, fallback, openCampus) {
     this.db = db;
     this.modelFn = modelFn;
     this.select = select;
     this.fallback = fallback;
-    this.onView = onView;
     this.openCampus = openCampus;
     this.frame = $("#mapview");
     this.paper = $("#paper");
@@ -201,18 +243,21 @@ export class Viewer {
         iBtn("map", "plus", "Plus", "放大") +
         iBtn("map", "minus", "Minus", "缩小") +
         iBtn("map", "fit", "Scan", "回到当前范围") +
-        "</div>",
+        "</div>" +
+        btn(
+          "range",
+          "all",
+          "全校",
+          "tool overview-tool",
+          "全校概览",
+          'id="overview-tool" hidden',
+        ),
     );
   }
   show(state, ride, action = "keep") {
     this.clearPreview?.();
-    clearTimeout(this.snapTimer);
-    this.zoomOrigin = null;
-    if (action !== "keep") {
-      this.returnSite = null;
-      this.intent = null;
-      this.wheelState = null;
-    }
+    this.raster = null;
+    if (action !== "keep") this.stopMotion();
     const { campus, selected, mode, layers, filter } = state;
     const site = this.world.index[campus],
       modeChange = mode !== this.mode,
@@ -282,16 +327,21 @@ export class Viewer {
     this.layers = layers;
     this.filter = filter;
     this.ride = ride;
+    const roomChanged = this.room !== state.room;
     this.room = state.room;
     this.f = this.world.byId.get(selected);
     const cutting = state.indoor && this.f?.indoor?.[this.floor],
       wasCut = this.deck;
-    this.deck?.group.remove();
-    this.deck = null;
-    if (cutting) {
-      this.deck = deck(this.f, site, this.floor, this.room);
-      this.frame.append(this.deck.group);
-    } else if (wasCut) this.v.tilt = mode === "3d" ? tiltAngle : 0;
+    const floorChanged =
+      previous !== selected || priorLevel !== this.floor || roomChanged;
+    if (!cutting || !wasCut || floorChanged) {
+      this.deck?.group.remove();
+      this.deck = null;
+      if (cutting) {
+        this.deck = deck(this.f, site, this.floor, this.room);
+        this.frame.append(this.deck.group);
+      } else if (wasCut) this.v.tilt = mode === "3d" ? tiltAngle : 0;
+    }
     this.frame.dataset.mode = mode;
     this.gl.hidden = mode !== "3d";
     this.paper.hidden = mode !== "2d";
@@ -333,7 +383,11 @@ export class Viewer {
       );
       const room = this.f.indoor[this.floor].rooms[this.room],
         tilt = mode === "3d" ? 0.001 : 0;
-      if (room && v.w < 570) {
+      if (
+        room &&
+        v.w < 570 &&
+        (!wasCut || floorChanged || reset || modeChange)
+      ) {
         const [x, y] = site.origin,
           k = Math.max(6, wasCut ? v.zoom : zoom);
         this.moveTo(
@@ -416,6 +470,8 @@ export class Viewer {
       .loadSite(site, this.modelFn)
       .then(() => {
         site.loaded = true;
+        this.raster = null;
+        this.detail = null;
         if (this.destroyed || this.mode !== "3d") return;
         this.syncSelection();
         this.request();
@@ -437,6 +493,7 @@ export class Viewer {
       const detail = await this.db.loadNearby();
       if (this.destroyed) return;
       this.context.setNearby(detail);
+      this.raster = null;
       this.request();
     } catch (error) {
       if (this.destroyed) return;
@@ -447,16 +504,22 @@ export class Viewer {
     }
   }
   loadTile(site) {
-    if (site.tileRequested) return;
+    if (site.tileRequested || performance.now() < site.tileRetryAt) return;
     site.tileRequested = true;
     const image = new Image();
+    image.fetchPriority = "low";
     image.src = "/atlas/sites/" + site.id + ".webp";
     image
       .decode()
       .then(() => {
         site.tile = { ...tileFrame(site), image };
+        this.raster = null;
+        if (this.dragging || this.wheelTimer) this.request();
       })
-      .catch(() => {});
+      .catch(() => {
+        site.tileRequested = false;
+        site.tileRetryAt = performance.now() + 30000;
+      });
   }
   size() {
     const v = this.v,
@@ -465,6 +528,7 @@ export class Viewer {
     if (!w || !h || (v.w === w && v.h === h)) return;
     const old = this.fitZoom || 1,
       atFit = Math.abs((this.destination || v).zoom / old - 1) < 0.005;
+    this.raster = null;
     v.w = w;
     v.h = h;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -558,14 +622,13 @@ export class Viewer {
   }
   moveTo(next, animate, duration) {
     this.clearPreview?.();
-    cancelAnimationFrame(this.transition);
-    this.destination = null;
-    const initial = { ...this.v };
+    this.stopMotion();
     if (!animate || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       Object.assign(this.v, next);
       this.request();
       return;
     }
+    const initial = { ...this.v };
     const scale = Math.log(next.zoom / initial.zoom);
     const ms = duration ?? Math.min(475, 245 + Math.abs(scale) * 85);
     const start = performance.now();
@@ -652,12 +715,8 @@ export class Viewer {
       !initial,
     );
   }
-  proj([x, y], h = 0) {
-    const v = this.v;
-    return [
-      v.w / 2 + (x - v.cx) * v.zoom,
-      v.h / 2 + ((v.cy - y) * Math.cos(v.tilt) - h * Math.sin(v.tilt)) * v.zoom,
-    ];
+  proj(p, h = 0) {
+    return project(this.v, p, h);
   }
   offset(x, y) {
     const v = this.v,
@@ -669,13 +728,7 @@ export class Viewer {
   }
   pan(dx, dy) {
     if (dx || dy) this.userMoved = true;
-    this.intent = null;
-    this.returnSite = null;
-    this.zoomOrigin = null;
-    this.wheelState = null;
-    clearTimeout(this.snapTimer);
-    cancelAnimationFrame(this.transition);
-    this.destination = null;
+    this.stopMotion();
     const v = this.v,
       [x, y] = this.offset(dx, dy);
     v.cx -= x;
@@ -730,187 +783,54 @@ export class Viewer {
     );
     return { site, pixels: distance * v.zoom };
   }
-  zoomSite(x, y, label) {
-    const members = this.groups[this.scope];
-    const sites = this.world.sites.filter(
-      (s) => !members || members.includes(s.id),
-    );
-    const saved = sites.find((s) => s.id === this.returnSite);
-    if (x == null && saved) return { site: saved };
-    const v = this.v,
-      px = x ?? (v.w + this.sidebarWidth()) / 2,
-      py = y ?? v.h / 2;
-    const hit = this.campusTags?.find(
-      ({ rect: [l, t, r, b] }) => px >= l && px <= r && py >= t && py <= b,
-    );
-    const explicit = sites.find((s) => s.id === (label || hit?.id));
-    if (explicit) return { site: explicit };
-    const { site, pixels } = this.campusAt(px, py, sites);
+  stopMotion() {
+    clearTimeout(this.wheelTimer);
+    this.wheelTimer = null;
+    cancelAnimationFrame(this.transition);
+    this.destination = null;
+  }
+  // The point under (x,y) follows the gesture's centroid even at a zoom limit.
+  anchored(camera, factor, x, y, dx = 0, dy = 0) {
+    const zoom = clamp(camera.zoom * factor, this.minZoom, this.maxZoom);
+    const shift = 1 / camera.zoom - 1 / zoom;
     return {
-      site,
-      far: x != null && pixels > clamp(Math.min(v.w, v.h) * 0.16, 52, 112),
+      cx: camera.cx + (x - this.v.w / 2) * shift - dx / zoom,
+      cy:
+        camera.cy -
+        ((y - this.v.h / 2) * shift - dy / zoom) / Math.cos(this.v.tilt),
+      zoom,
     };
   }
-  zoomStart(zoom, x, y, label, touch) {
-    const previous = this.intent;
-    const age = previous ? performance.now() - previous.time : Infinity;
-    const tolerance = (touch ? 32 : 22) * clamp((1250 - age) / 600, 0.4, 1);
-    if (
-      x != null &&
-      age < 1250 &&
-      Math.hypot(previous.x - x, previous.y - y) < tolerance
-    )
-      return { zoom, x: previous.x, y: previous.y, site: previous.site };
-    return { zoom, x, y, ...this.zoomSite(x, y, label) };
-  }
-  levels(site) {
-    const v = this.v,
-      pad = this.sidebarWidth(),
-      groups = this.groups;
-    const scopes = [
-      [site.id, site.bounds],
-      ...Object.entries(this.world.extents).filter(
-        ([key]) => key === "all" || groups[key]?.includes(site.id),
-      ),
-    ];
-    return scopes
-      .map(([key, rect]) => {
-        if (key === site.id) return { key, target: this.campusCamera(site) };
-        const target = fitView(rect, { ...v, w: v.w - pad }, true);
-        target.cx -= pad / 2 / target.zoom;
-        return { key, target };
-      })
-      .sort((a, b) => b.target.zoom - a.target.zoom);
-  }
-  snap(origin, button = false) {
-    this.zoomOrigin = null;
-    this.request();
-    if (
-      this.deck ||
-      this.route ||
-      this.spreadBounds ||
-      this.transit?.active ||
-      this.searchPins.length ||
-      this.ride
-    )
-      return false;
-    const previous = origin.zoom,
-      current = (this.destination || this.v).zoom;
-    const inward = current > previous;
-    if (inward && this.f) return false;
-    if ((inward && origin.far) || Math.abs(current / previous - 1) < 0.035)
-      return false;
-    const anchored = Math.abs(previous / this.fitZoom - 1) < 0.05;
-    const site = (anchored && this.world.index[this.scope]) || origin.site;
-    const levels = this.levels(site);
-    const index = levels.findIndex((l) => l.key === this.scope);
-    let next;
-    if (anchored && index >= 0) next = levels[index + (inward ? -1 : 1)];
-    else {
-      const candidates = levels.filter((l) =>
-        inward
-          ? l.target.zoom > previous * 1.03
-          : l.target.zoom < previous * 0.97,
-      );
-      const distance = (l) => Math.abs(Math.log(l.target.zoom / current));
-      next = candidates.sort((a, b) => distance(a) - distance(b))[0];
-      if (next && distance(next) > Math.log(button ? 1.9 : 1.55)) return false;
-    }
-    if (!next) return false;
-    this.intent =
-      origin.x != null && inward
-        ? { site, x: origin.x, y: origin.y, time: performance.now() }
-        : null;
-    this.returnSite = site.id;
-    this.scope = next.key;
-    this.frame.dataset.scope = next.key;
-    this.onView?.(next.key);
-    this.moveTo(next.target, true);
-    return true;
-  }
   wheel(e, x, y) {
-    if (this.inputs.size) return;
-    const scale =
-      e.deltaMode === 1 ? 17 : e.deltaMode === 2 ? this.v.h : e.ctrlKey ? 5 : 1;
     if (
+      this.inputs.size ||
       !e.deltaY ||
       (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY) * 2)
     )
       return;
-    const delta = clamp(e.deltaY * scale, -220, 220),
-      now = performance.now();
-    let w = this.wheelState;
-    if (!w || Math.hypot(x - w.x, y - w.y) > 32)
-      w = this.wheelState = { pending: 0, x, y };
-    if (now - w.time > 115) w.pending = 0;
-    w.time = now;
-    const active = this.zoomOrigin;
-    const reversing = active && Math.sign(delta) !== w.direction;
-    const settling = !active && (this.destination || now - w.snap < 330);
-    if (settling && Math.abs(delta) < 32 && Math.abs(delta) < w.last * 0.95) {
-      w.last = Math.abs(delta);
-      w.pending = 0;
-      return;
-    }
-    w.last = Math.abs(delta);
-    if (active && !reversing) w.pending = 0;
-    w.pending += delta;
-    const threshold = settling ? 48 : reversing ? 32 : active ? 0 : 24;
-    if (Math.abs(w.pending) < threshold) return;
-    const amount = w.pending;
-    w.pending = 0;
-    w.direction = Math.sign(amount);
-    this.zoom(
-      Math.exp(-amount * 0.0017),
-      x,
-      y,
-      false,
-      e.target.closest(".district-tag")?.dataset.v,
-    );
-    const origin = this.zoomOrigin;
-    this.snapTimer = setTimeout(() => {
-      if (this.snap(origin)) w.snap = performance.now();
-    }, 80);
+    const scale =
+      e.deltaMode === 1 ? 17 : e.deltaMode === 2 ? this.v.h : e.ctrlKey ? 5 : 1;
+    const delta = clamp(e.deltaY * scale, -220, 220);
+    const next = this.anchored(this.v, Math.exp(-delta * 0.0017), x, y);
+    if (next.zoom === this.v.zoom && !this.destination) return;
+    this.userMoved = true;
+    this.moveTo(next, false);
+    // Input updates the camera immediately. The timer only restores full detail.
+    this.wheelTimer = setTimeout(() => {
+      this.wheelTimer = null;
+      this.request();
+    }, 110);
   }
-  zoom(factor, x, y, button = false, label) {
-    clearTimeout(this.snapTimer);
-    if (button) {
-      this.wheelState = null;
-      this.zoomOrigin = null;
-    }
-    const v = this.v,
-      camera = this.destination || v;
-    const origin =
-      this.zoomOrigin ?? this.zoomStart(camera.zoom, x, y, label, false);
-    if (!button) {
-      x = origin.x;
-      y = origin.y;
-    }
-    const zoom = clamp(camera.zoom * factor, this.minZoom, this.maxZoom);
-    if (zoom !== camera.zoom) this.userMoved = true;
-    const dx =
-        (x ?? (v.w + (this.wide() ? this.sidebarWidth() : 0)) / 2) - v.w / 2,
-      dy = (y ?? v.h / 2) - v.h / 2;
-    const shift = 1 / camera.zoom - 1 / zoom;
-    const target = {
-      cx: camera.cx + dx * shift,
-      cy: camera.cy - (dy * shift) / Math.cos(v.tilt),
-      zoom,
-    };
-    if (button) {
-      this.destination = target;
-      if (!this.snap(origin, true)) this.moveTo(target, true);
-      return;
-    }
-    this.zoomOrigin = origin;
-    this.moveTo(target, true, 150);
+  zoom(factor, x = (this.v.w + this.sidebarWidth()) / 2, y = this.v.h / 2) {
+    const camera = this.destination || this.v;
+    const target = this.anchored(camera, factor, x, y);
+    if (target.zoom === camera.zoom) return;
+    this.userMoved = true;
+    this.moveTo(target, true, 180);
   }
   ctrl(key) {
-    clearTimeout(this.snapTimer);
-    this.zoomOrigin = null;
-    this.wheelState = null;
     if (key === "plus" || key === "minus")
-      this.zoom(key === "plus" ? 1.46 : 1 / 1.46, undefined, undefined, true);
+      this.zoom(key === "plus" ? 1.46 : 1 / 1.46);
     if (key === "fit" || key === "focus") this.userMoved = true;
     if (key === "fit")
       this.transit?.active ? this.transit.fit(this) : this.fit();
@@ -949,46 +869,78 @@ export class Viewer {
     }
     return blocked;
   }
-  drawTiles(visible, c, detail) {
-    const stamp = (tile) => {
-      const k = this.v.zoom / tile.zoom,
-        [x, y] = this.proj([tile.cx, tile.cy]);
-      const w = tile.w * k,
-        h = tile.h * k;
-      return [x - w / 2, y - h / 2, w, h];
-    };
-    // The projection is fixed. Reuse the last full-detail viewport, filling only
-    // newly exposed margins from the per-campus layers.
-    if (detail) {
-      const rect = stamp(detail);
-      this.gl.style.transform =
-        "translate3d(" +
-        rect[0] +
-        "px," +
-        rect[1] +
-        "px,0) scale(" +
-        this.v.zoom / detail.zoom +
-        ")";
+  // One bounded, padded backing store for the moving scene. Text and hit
+  // targets stay separate so zooming never scales their fonts or tap areas.
+  drawMotion(flat, distant, detail) {
+    const v = this.v;
+    const last = this.raster;
+    if (
+      last &&
+      last.tilt === v.tilt &&
+      last.flat === flat &&
+      last.distant === distant &&
+      last.detail === detail
+    ) {
+      const rect = placement(v, last);
       if (
-        rect[0] <= 0 &&
-        rect[1] <= 0 &&
-        rect[0] + rect[2] >= this.v.w &&
-        rect[1] + rect[3] >= this.v.h
-      )
+        rect.k >= 0.84 &&
+        rect.k <= 1.2 &&
+        rect.x <= 0 &&
+        rect.y <= 0 &&
+        rect.x + rect.w >= v.w &&
+        rect.y + rect.h >= v.h
+      ) {
+        this.motion.style.transform = transform(rect);
         return;
+      }
+    }
+    const padX = clamp(Math.ceil(v.w * 0.2), 120, 160);
+    const padY = clamp(Math.ceil(v.h * 0.2), 120, 160);
+    const w = v.w + 2 * padX,
+      h = v.h + 2 * padY;
+    const camera = { ...v, w, h };
+    const proj = (p) => project(camera, p);
+    const sites = visibleSites(this.world.sites, camera, proj);
+    this.raster = { ...camera, flat, distant, detail };
+    this.motion.style.transform = transform(placement(v, camera));
+    this.context.paint(w, h, proj, v.zoom, [], !distant, true, this.motion);
+    const c = this.motion.getContext("2d");
+    this.transit?.paintTracks(camera, c);
+    // A new campus at the edge can use paper until its model arrives.
+    for (const site of sites)
+      if (flat || !site.loaded) this.drawPaper(site, c, camera);
+    if (flat) return;
+    // Fill only what the last full-detail WebGL image doesn't cover.
+    if (detail) {
+      const rect = placement(camera, detail);
       c.save();
       c.beginPath();
-      c.rect(0, 0, this.v.w, this.v.h);
-      c.rect(...rect);
+      c.rect(0, 0, w, h);
+      c.rect(rect.x, rect.y, rect.w, rect.h);
       c.clip("evenodd");
     }
-    for (const { tile } of visible) c.drawImage(tile.image, ...stamp(tile));
+    for (const site of sites) {
+      if (!site.loaded) continue;
+      const { tile } = site;
+      if (!tile) {
+        // A first drag can start before the 3D preview tiles have decoded.
+        this.drawPaper(site, c, camera);
+        continue;
+      }
+      const rect = placement(camera, tile);
+      c.drawImage(tile.image, rect.x, rect.y, rect.w, rect.h);
+    }
     if (detail) c.restore();
+  }
+  shiftLabels(value) {
+    this.labels.style.transform = value;
+    this.captions.style.transform = value;
+    if (this.transit) this.transit.canvas.style.transform = value;
   }
   draw() {
     if (!this.site || !this.v.w || !this.v.h) return;
     const v = this.v;
-    const moving = !!(this.destination || this.zoomOrigin || this.dragging);
+    const moving = !!(this.destination || this.wheelTimer || this.dragging);
     const traces = this.f?.path;
     const path =
       traces
@@ -1009,6 +961,8 @@ export class Viewer {
       $("#streettrace path").setAttribute("d", path);
     }
     const visible = visibleSites(this.world.sites, v, (p) => this.proj(p));
+    const ids = visible.map((s) => s.id).join(",");
+    if (this.frame.dataset.visible !== ids) this.frame.dataset.visible = ids;
     this.visible = visible;
     this.smallSites = new Set(
       visible
@@ -1021,6 +975,80 @@ export class Viewer {
         .map((s) => s.id),
     );
     const distant = v.zoom < Math.min(0.3, v.w / 1950);
+    // At city scale a campus spans just a few dozen pixels.
+    const overview =
+      (v.zoom < 0.12 || visible.length === this.world.sites.length) &&
+      !this.deck;
+    if (this.mode === "3d" && !overview && visible.length && !this.gpu)
+      this.startRenderer();
+    let flat = this.mode === "2d" || overview || !this.gpu;
+    if (!flat) {
+      for (const site of visible) {
+        if (!moving || this.deck || this.layers.candidates)
+          this.loadVisible(site);
+        else if (site.loaded) this.loadTile(site);
+      }
+      flat = !visible.some((site) => site.loaded);
+    }
+    if (this.gl.hidden !== flat) this.gl.hidden = flat;
+    const paperSites = flat ? visible : visible.filter((site) => !site.loaded);
+    if (this.paper.hidden !== !paperSites.length)
+      this.paper.hidden = !paperSites.length;
+    const reusable =
+      moving &&
+      !this.deck &&
+      !this.layers.candidates &&
+      !this.f?.rampLine &&
+      (flat || v.tilt === tiltAngle);
+    const detail =
+      reusable &&
+      !flat &&
+      this.detail &&
+      this.detail.selection === this.gpu?.focusId &&
+      this.detail.fleet === this.gpu.fleetKey &&
+      this.detail.tilt === v.tilt &&
+      (this.f ||
+        (v.zoom >= this.detail.zoom * 0.7 &&
+          v.zoom <= this.detail.zoom * 1.6)) &&
+      this.detail.w === v.w &&
+      this.detail.h === v.h
+        ? this.detail
+        : null;
+    const cached =
+      reusable &&
+      (flat || !!detail || visible.every((s) => !s.loaded || s.tile));
+    if (this.motion.hidden === cached) {
+      this.motion.hidden = !cached;
+      this.frame.classList.toggle("motion-render", cached);
+    }
+    this.frame.classList.toggle("motion-detail", !!detail);
+    this.gl.style.transform = detail ? transform(placement(v, detail)) : "";
+    if (this.context.needsNearby(v.zoom)) void this.loadNearby();
+    if (cached) this.drawMotion(flat, distant, detail);
+    else this.raster = null;
+
+    // Move the label planes together for short pans. Periodically lay them
+    // out again so newly exposed streets acquire labels. Always settle before a tap.
+    const canShift =
+      cached &&
+      !this.ride &&
+      !this.venuePin &&
+      !this.transit?.active &&
+      !traces;
+    const origin = this.raster?.labels;
+    if (canShift && origin && v.zoom === origin.zoom) {
+      const rect = placement(v, origin);
+      if (
+        Math.abs(rect.x) <= Math.min(128, v.w / 3) &&
+        Math.abs(rect.y) <= Math.min(128, v.h / 3)
+      ) {
+        this.shiftLabels(transform(rect));
+        return;
+      }
+    }
+    if (this.labels.style.transform) this.shiftLabels("");
+    if (canShift) this.raster.labels = { ...v };
+
     const exclude = this.drawCampuses(
       this.route ||
         this.transit?.feeder ||
@@ -1043,78 +1071,34 @@ export class Viewer {
       if ($("#ride-layer").innerHTML !== output)
         setContent($("#ride-layer"), output);
     }
-    // At city scale a campus spans just a few dozen pixels.
-    const overview =
-      (v.zoom < 0.12 || visible.length === this.world.sites.length) &&
-      !this.deck;
-    if (this.mode === "3d" && !overview && visible.length && !this.gpu)
-      this.startRenderer();
-    let flat = this.mode === "2d" || overview || !this.gpu;
-    if (!flat) {
-      for (const site of visible) {
-        if (!moving || this.deck || this.layers.candidates)
-          this.loadVisible(site);
-        else if (site.loaded) this.loadTile(site);
+    if (!cached) {
+      const rects = visible.map((s) =>
+        bounds(corners(s.extent).map((p) => this.proj(p))),
+      );
+      this.context.paint(
+        v.w,
+        v.h,
+        (p) => this.proj(p),
+        v.zoom,
+        [...exclude, ...rects],
+        !distant,
+        moving,
+      );
+      this.transit?.paintTracks(v, this.context.c);
+      if (paperSites.length) {
+        this.ctx.clearRect(0, 0, v.w, v.h);
+        for (const site of paperSites) this.drawPaper(site, this.ctx, v);
       }
-      flat = !visible.some((site) => site.loaded);
-    }
-    this.gl.hidden = flat;
-    const paperSites = flat ? visible : visible.filter((site) => !site.loaded);
-    this.paper.hidden = !paperSites.length;
-    const cached =
-      moving &&
-      !this.deck &&
-      !this.layers.candidates &&
-      (flat || visible.every((s) => s.tile));
-    if (this.motion.hidden === cached) {
-      this.motion.hidden = !cached;
-      this.frame.classList.toggle("motion-render", cached);
-    }
-    const detail =
-      cached &&
-      !flat &&
-      this.detail &&
-      this.detail.selection === this.gpu?.focusId &&
-      this.detail.w === v.w &&
-      this.detail.h === v.h
-        ? this.detail
-        : null;
-    this.frame.classList.toggle("motion-detail", !!detail);
-    if (!detail && this.gl.style.transform) this.gl.style.transform = "";
-    const surface = cached ? this.motion : null;
-    const rects = cached
-      ? []
-      : visible.map((s) => bounds(corners(s.extent).map((p) => this.proj(p))));
-
-    if (this.context.needsNearby(v.zoom)) void this.loadNearby();
-    this.context.paint(
-      v.w,
-      v.h,
-      (p) => this.proj(p),
-      v.zoom,
-      [...exclude, ...rects],
-      !distant,
-      moving,
-      surface,
-    );
-    this.transit?.paintTracks(
-      this,
-      surface?.getContext("2d") || this.context.c,
-    );
-    if (paperSites.length) {
-      const ctx = cached ? surface.getContext("2d") : this.ctx;
-      if (!cached) ctx.clearRect(0, 0, v.w, v.h);
-      for (const site of paperSites) this.drawPaper(site, ctx);
-    }
-    if (!flat && cached) {
-      this.drawTiles(visible, surface.getContext("2d"), detail);
-    } else if (!flat) {
-      this.gpu.draw(v, visible, moving);
-      this.detail =
-        this.f || v.zoom >= 1.25 ? { ...v, selection: this.gpu.focusId } : null;
+      if (!flat) {
+        this.gpu.draw(v, visible, moving);
+        this.detail =
+          !this.gpu.hoverGroup && !this.layers.candidates && !this.deck
+            ? { ...v, selection: this.gpu.focusId, fleet: this.gpu.fleetKey }
+            : null;
+      }
     }
     if (this.f?.rampLine && this.f.path) {
-      const c = surface?.getContext("2d") || this.context.c;
+      const c = this.context.c;
       c.save();
       c.beginPath();
       c.setLineDash([6, 4]);
@@ -1128,19 +1112,20 @@ export class Viewer {
       c.stroke();
       c.restore();
     }
+    const floorTransitioning = !flat && this.gpu?.transitioning;
     if (this.deck) {
       const z = (this.f.h / this.f.lv) * +this.floor + 0.4;
       this.deck.draw(
         this,
         z,
-        this.gpu?.transitioning ? this.gpu.section.progress : +this.floor,
+        floorTransitioning ? this.gpu.section.progress : +this.floor,
       );
       const [a, b, r, t] = bounds(
         this.f.poly.flat(2).map((p) => this.proj(p, z)),
       );
       exclude.push([a - 3, b - 3, r + 3, t + 3]);
     }
-    if (this.gpu?.transitioning) this.request();
+    if (floorTransitioning) this.request();
     this.transit?.prepareExits(this, exclude, moving);
     if (
       (this.transit?.active && !this.transit.name) ||
@@ -1149,7 +1134,7 @@ export class Viewer {
       this.labels.replaceChildren();
       this.labelCache = null;
     } else this.drawLabels(exclude, distant);
-    this.transit?.paint(this, moving, exclude, detail ? null : surface);
+    this.transit?.paint(this, moving, exclude);
     const m =
       [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000, 2000, 5000]
         .filter((m) => m * v.zoom <= (v.w < 520 ? 69 : 92))
@@ -1160,11 +1145,11 @@ export class Viewer {
       scale.textContent = m >= 1000 ? m / 1000 + " km" : m + " m";
       this.scaleValue = m;
     }
+    const zoom = v.zoom.toFixed(4);
+    if (this.frame.dataset.zoom !== zoom) this.frame.dataset.zoom = zoom;
     Object.assign(this.frame.dataset, {
       campus: this.site.id,
       focus: this.f?.id || "",
-      visible: visible.map((s) => s.id).join(","),
-      zoom: v.zoom.toFixed(4),
       floor: this.floor || "",
     });
   }
@@ -1181,16 +1166,10 @@ export class Viewer {
       [w - (small ? 63 : 100), 0, w, small ? 51 : 72],
       [0, h - (small ? 28 : 41), w, h],
       [
-        w - (small ? 52 : 70),
+        w - (small ? 62 : 70),
         h / 2 - (small ? 108 : 159),
         w,
         h / 2 + (small ? 108 : 159),
-      ],
-      [
-        w / 2 - (small ? 95 : 148),
-        h - (small ? 67 : 103),
-        w / 2 + (small ? 95 : 148),
-        h,
       ],
     ];
     if (!this.searchPins.length && !this.spread && !visible.length) {
@@ -1270,7 +1249,7 @@ export class Viewer {
           !far &&
           !this.smallSites.has(s.id) &&
           !this.transit?.name &&
-          zoom > Math.min(0.66, w / 1000)
+          (s.id === this.scope || zoom > Math.min(0.66, w / 1000))
         )
           continue;
         const members = this.spreadPoints.filter((f) => f.campus === s.id);
@@ -1429,9 +1408,8 @@ export class Viewer {
     }
     return used;
   }
-  drawPaper(s, c = this.ctx) {
-    const v = this.v,
-      style = this.db.style;
+  drawPaper(s, c, v) {
+    const style = this.db.style;
     // Include the outline of a selected polygon even at the edge of a tilted view.
     const halfWidth = (v.w / 2 + 12) / v.zoom,
       halfHeight = (v.h / 2 + 12) / (v.zoom * Math.cos(v.tilt));
@@ -1936,8 +1914,7 @@ export class Viewer {
         this.transitMarks.has(f.id) &&
         !(filter && this.filter !== "bus");
       const markerCat = f.publicStop ? "publicStop" : riding ? "bus" : f.cat;
-      const rooftop =
-        !!roof && !riding && !(chosen && (this.room || this.floor));
+      let rooftop = !!roof && !riding && !(chosen && (this.room || this.floor));
       let label = rooftop
         ? roof
         : chosen && this.room
@@ -1951,6 +1928,7 @@ export class Viewer {
       if (!rooftop && label.length > 14) label = label.slice(0, 13) + "…";
       const detailed =
         chosen ||
+        f.hasPlan ||
         ["publicStop", "bus", "clinic", "gate", "library", "food"].includes(
           markerCat,
         ) ||
@@ -1976,30 +1954,28 @@ export class Viewer {
       let fontSize = small ? 11 : 12,
         angle = 0;
       if (rooftop) {
-        const box = roofBox(f, wid, height);
-        const fit = existing ? 1 : 0.96;
-        if (!box) continue;
-        // Project the roof axis, then bound all four text corners in roof space.
-        const t = Math.cos(tilt),
-          c = Math.cos(box.angle),
-          s = Math.sin(box.angle);
-        angle = Math.atan2(-s * t, c);
-        const length = Math.hypot(c, s * t),
-          skew = Math.abs(c * s * (1 / t - t)) / length;
-        const capacity = () =>
-          Math.min(
-            (box.width * zoom) / (wid / length + height * skew),
-            (box.height * zoom * t) / (height * length),
-          );
-        const room = capacity();
-        if (room * fit < 1) {
-          if (rank < 700 || room * fit < 10 / fontSize) continue;
-          wid = Math.ceil((wid * 10) / fontSize);
-          height = 12;
-          fontSize = 10;
-          if (capacity() < 1) continue;
-        }
-        [x, y] = this.proj(box.center, this.mode === "3d" ? f.h : 0);
+        const layout = fitRoof(
+          f,
+          wid,
+          height,
+          fontSize,
+          existing,
+          rank,
+          zoom,
+          tilt,
+        );
+        if (layout) {
+          ({ wid, height, fontSize, angle } = layout);
+          [x, y] = this.proj(layout.center, this.mode === "3d" ? f.h : 0);
+        } else if (!this.deck && (f.hasPlan || f.cat === "library")) {
+          // A campus view should still identify teaching buildings and libraries
+          // when their roofs are too small for a readable name.
+          rooftop = false;
+          wid = this.widths.get(sizeKey) + 33;
+          height = 24;
+        } else continue;
+      }
+      if (rooftop) {
         const dx =
           (wid * Math.abs(Math.cos(angle)) +
             height * Math.abs(Math.sin(angle))) /
@@ -2086,7 +2062,7 @@ export class Viewer {
         this.buttons.set(f.id, button);
       }
       button._anchor = anchor;
-      if (rooftop) button.style.fontSize = fontSize + "px";
+      button.style.fontSize = rooftop ? fontSize + "px" : "";
       if (button.hidden) button.hidden = false;
       const className =
         "map-place" +
@@ -2191,30 +2167,54 @@ export class Viewer {
   }
   bind() {
     const el = this.frame,
+      markers =
+        "#labels button,#campus-labels button,#ride-layer button,.room-shape",
       m = this.inputs,
+      move = (e) => {
+        const item = m.get(e.pointerId);
+        if (!item) return;
+        const [x, y] = pt(e, this.gestureRect);
+        if (x === item.x && y === item.y) return;
+        if (this.pinch) {
+          const [a, b] = m.values();
+          const other = a === item ? b : a;
+          const { span, camera, x: ox, y: oy } = this.pinch;
+          const distance = Math.hypot(x - other.x, y - other.y);
+          const dx = (x + other.x) / 2 - ox,
+            dy = (y + other.y) / 2 - oy;
+          if (span > 1 && distance > 1) {
+            this.userMoved = true;
+            this.dragging = true;
+            this.moveTo(
+              this.anchored(camera, distance / span, ox, oy, dx, dy),
+              false,
+            );
+          }
+        } else if (item.drag || Math.hypot(x - item.sx, y - item.sy) > 4) {
+          this.dragging = true;
+          this.pan(
+            x - (item.drag ? item.x : item.sx),
+            y - (item.drag ? item.y : item.sy),
+          );
+          item.drag = true;
+        }
+        item.x = x;
+        item.y = y;
+      },
       done = (e) => {
-        if (!m.has(e.pointerId)) return;
         const was = m.get(e.pointerId);
+        if (!was) return;
+        if (e.type === "pointerup") move(e);
         m.delete(e.pointerId);
         if (!m.size && this.dragging) {
           this.dragging = false;
           this.request();
         }
         el.classList.toggle("moving", m.size > 0);
-        if (this.pinch && m.size < 2) {
-          const pinch = this.pinch;
+        if (this.pinch) {
           this.pinch = null;
-          if (this.zoomOrigin && e.type === "pointerup" && pinch.scaling)
-            this.snap(this.zoomOrigin);
-          else {
-            this.zoomOrigin = null;
-            this.request();
-          }
-          for (const item of m.values()) {
-            item.sx = item.x;
-            item.sy = item.y;
-            item.drag = false;
-          }
+          // Continue panning from the remaining finger without another dead zone.
+          for (const item of m.values()) item.drag = true;
         }
         if (
           e.type !== "pointerup" ||
@@ -2225,8 +2225,23 @@ export class Viewer {
         )
           return;
         if (was.marker) {
-          was.marker.click();
+          const { do: action, v } = was.marker.dataset;
+          const target = was.marker.isConnected
+            ? was.marker
+            : [...el.querySelectorAll(markers)].find(
+                (node) => node.dataset.do === action && node.dataset.v === v,
+              );
+          if (target && !target.hidden && target.getClientRects().length)
+            target.dispatchEvent(
+              new MouseEvent("click", { bubbles: true, cancelable: true }),
+            );
           return;
+        }
+        // A tap can arrive before the last gesture's settled frame and GPU pick camera.
+        if (this.raf) {
+          cancelAnimationFrame(this.raf);
+          this.raf = 0;
+          this.draw();
         }
         const { site, pixels } = this.campusAt(was.x, was.y, this.visible);
         const overview =
@@ -2249,21 +2264,22 @@ export class Viewer {
           this.select(id);
       };
     el.addEventListener("pointerdown", (e) => {
-      const marker = e.target.closest(
-        "#labels button,#campus-labels button,#ride-layer button",
-      );
+      const marker = e.target.closest(markers);
       if (
         e.button !== 0 ||
         (!marker &&
-          e.target.closest(
-            "button,a,select,input,dialog,.float-panel,.room-shape",
-          ))
+          e.target.closest("button,a,select,input,dialog,.float-panel"))
       )
         return;
-      clearTimeout(this.snapTimer);
-      this.zoomOrigin = null;
-      this.wheelState = null;
-      const [x, y] = pt(e, el.getBoundingClientRect());
+      if (m.size >= 2) return;
+      if (!m.size) {
+        if (this.destination || this.wheelTimer) {
+          this.stopMotion();
+          this.request();
+        }
+        this.gestureRect = el.getBoundingClientRect();
+      }
+      const [x, y] = pt(e, this.gestureRect);
       el.setPointerCapture(e.pointerId);
       const item = {
         marker,
@@ -2279,77 +2295,21 @@ export class Viewer {
       el.classList.add("moving");
       if (m.size === 2) {
         const [a, b] = m.values();
-        const camera = this.destination || this.v;
-        const origin = this.zoomStart(
-          camera.zoom,
-          (a.x + b.x) / 2,
-          (a.y + b.y) / 2,
-          null,
-          true,
-        );
         this.pinch = {
-          origin,
-          camera: { ...camera },
+          camera: { ...this.v },
           x: (a.x + b.x) / 2,
           y: (a.y + b.y) / 2,
           span: Math.hypot(a.x - b.x, a.y - b.y),
         };
       }
     });
-    el.addEventListener("pointermove", (e) => {
-      if (!m.has(e.pointerId)) return;
-      const [x, y] = pt(e, el.getBoundingClientRect()),
-        old = m.get(e.pointerId);
-      if (m.size === 2) {
-        const b = Array.from(m.values()).find((j) => j !== old);
-        const pinch = this.pinch,
-          { span, camera, origin } = pinch;
-        const distance = Math.hypot(x - b.x, y - b.y);
-        const dx = (x + b.x) / 2 - pinch.x,
-          dy = (y + b.y) / 2 - pinch.y;
-        if (span > 12 && distance > 12) {
-          pinch.scaling ||=
-            Math.abs(distance - span) > Math.max(6, span * 0.05);
-          pinch.panning ||= Math.hypot(dx, dy) > 6;
-          if (pinch.scaling || pinch.panning) {
-            this.userMoved = true;
-            this.zoomOrigin = origin;
-            const zoom = clamp(
-              camera.zoom * (pinch.scaling ? distance / span : 1),
-              this.minZoom,
-              this.maxZoom,
-            );
-            const shift = 1 / camera.zoom - 1 / zoom;
-            const cx =
-              camera.cx +
-              (pinch.x - this.v.w / 2) * shift -
-              (pinch.panning ? dx / zoom : 0);
-            const cy =
-              camera.cy -
-              ((pinch.y - this.v.h / 2) * shift -
-                (pinch.panning ? dy / zoom : 0)) /
-                Math.cos(this.v.tilt);
-            this.moveTo({ cx, cy, zoom }, false);
-          }
-        }
-        old.drag = true;
-      } else if (m.size === 1) {
-        if (Math.hypot(x - old.sx, y - old.sy) > (old.noclick ? 10 : 4))
-          old.drag = true;
-        if (old.drag) {
-          this.dragging = true;
-          this.pan(x - old.x, y - old.y);
-        }
-      }
-      old.x = x;
-      old.y = y;
-    });
+    el.addEventListener("pointermove", move);
     for (const n of ["pointerup", "pointercancel", "lostpointercapture"])
       el.addEventListener(n, done);
     el.addEventListener("dblclick", (e) => {
       if (e.target.closest("button,a,.float-panel")) return;
       const [x, y] = pt(e, el.getBoundingClientRect());
-      this.zoom(2, x, y, true);
+      this.zoom(2, x, y);
     });
     el.addEventListener(
       "wheel",
