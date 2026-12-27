@@ -265,6 +265,12 @@ const eventQualifiers = vocabulary.filter((word) => {
   );
 });
 
+function excludesSubject(text: string) {
+  return (
+    text.includes("不要") || text.includes("不含") || text.includes("排除")
+  );
+}
+
 function eventQuestion(word: string, separateQualifier: boolean) {
   const question = word.replace(/(?:有哪些|有没有|有什么)?(?:吗|呢|呀)?$/u, "");
   const suffix = question.match(/的?(通知公告|通知|通告|公告|报道|新闻)$/u);
@@ -318,7 +324,8 @@ function eventQuestion(word: string, separateQualifier: boolean) {
   if (
     (!framed && tokens.every((token) => yearPrefix.test(token))) ||
     name.length < 2 ||
-    /不要|不含|排除|哪些|有没有|新闻发布会/u.test(name)
+    excludesSubject(name) ||
+    /哪些|有没有|新闻发布会/u.test(name)
   )
     return;
   if (suffix) tokens.push(suffix[1]);
@@ -530,16 +537,42 @@ export function publicationQuery(
   return parsed;
 }
 
-/** A future departure is a reason to offer the timetable. It is never
- * a reason to remove the date from an article search. */
+// A relative future date can help us suggest a topic or timetable. It must
+// stay in the actual article query, where it can constrain the results.
+function questionSubject(query: string, intent: PublicationQuery | undefined) {
+  const future = searchQuestionText(query).match(
+    /^(?:明天|明日|后天|下周|下星期)的?(.+)$/u,
+  );
+  return future ? publicationQuery(future[1]) : intent;
+}
+
 export function asksForShuttleTimetable(
   query: string,
   intent: PublicationQuery | undefined,
 ) {
   if (!publicSearchTerms(query).length) return false;
-  const future = searchQuestionText(query).match(
-    /^(?:明天|明日|后天|下周|下星期)的?(.+)$/u,
-  );
-  const route = future ? publicationQuery(future[1]) : intent;
+  const route = questionSubject(query, intent);
   return route?.focus === "schedule" && route.topics.includes("校车");
+}
+
+/** Prefer an identified name, then a single subject over its qualifiers.
+ * Only offer a literal phrase if doing so won't subscribe the entire question. */
+export function subscriptionSubject(
+  query: string,
+  intent: PublicationQuery | undefined,
+) {
+  if (!publicSearchTerms(query).length) return;
+  // Never turn an excluded subject into a positive subscription suggestion.
+  if (excludesSubject(query) || query.includes("除了")) return;
+  const subject = questionSubject(query, intent);
+  const name = subject?.award ?? subject?.eventName;
+  if (name) return name;
+  if (subject?.topics.length) return mainPublicationTopic(subject.topics);
+  const phrase = intent?.text ?? query;
+  const input = intent?.type || intent?.period ? phrase : query;
+  if (
+    /[？?]|有没有|有哪些|怎么|什么|如何|几点|在哪|能不能|[吗呢]$/u.test(input)
+  )
+    return;
+  return phrase || undefined;
 }

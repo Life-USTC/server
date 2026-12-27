@@ -41,7 +41,7 @@ export type PublicationListPageData = {
       reviewed?: {
         summary: string;
         tags: string[];
-        stateLabel?: string;
+        state?: keyof PublicationPageCopy["campus"]["state"];
         updated: boolean;
       };
       revision: Pick<

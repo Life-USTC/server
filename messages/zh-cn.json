@@ -198,9 +198,9 @@
     "off": "校园助手暂未开放，仍可使用全站搜索。",
     "privacy": "提问、最近 4 轮对话和相关查询结果会发送给 DeepSeek Flash。请勿输入密码、证件号码或他人隐私。回答可能有误，请核对原始通知。",
     "storage": "此账号保留最近 10 轮对话，最后一次使用 7 天后过期。可随时清空。",
-    "consent": "我同意将上述内容发送给 DeepSeek 处理。",
-    "personal": "允许本次对话读取我的日历和未完成待办",
-    "details": "仅在相关时读取日程标题、时间、地点和待办标题、期限，查询结果也会发送给 DeepSeek。保存待办、订阅关键词需另行确认。",
+    "consent": "同意将问题和相关资料发送给 DeepSeek",
+    "personal": "允许读取我的日历和未完成待办（可选）",
+    "details": "仅本次对话需要时读取日程标题、时间、地点和待办标题、期限，并将查询结果发送给 DeepSeek。保存待办、订阅关键词需另行确认。",
     "public": "仅公开资料",
     "private": "已允许读取日历和待办",
     "erase": "清空并退出",
@@ -929,7 +929,9 @@
     "begins": "开始",
     "ends": "结束或截止",
     "tags": "标签",
-    "action": "建议操作"
+    "action": "建议操作",
+    "view": "查看",
+    "switchArticle": "切换文章"
   },
   "admin": {
     "title": "管理后台",
@@ -3442,17 +3444,17 @@
   },
   "campusUpdates": {
     "title": "校园动态",
-    "description": "查看近期活动、服务变化与申请截止时间。时间均为北京时间。",
+    "description": "北京时间",
     "view": {
-      "upcoming": "进行中与即将开始",
+      "upcoming": "近期",
       "changes": "变更记录",
-      "archive": "其他与历史",
-      "all": "全部时间"
+      "archive": "归档",
+      "all": "全部"
     },
     "kind": {
       "all": "全部类型",
       "activity": "活动",
-      "service_change": "服务变化",
+      "service_change": "服务变动",
       "deadline": "申请与截止"
     },
     "state": {
@@ -3475,7 +3477,7 @@
       "other": "其他"
     },
     "search": "搜索",
-    "placeholder": "搜索事项、地点或适用人群",
+    "placeholder": "搜索动态",
     "reset": "重置",
     "filter": "筛选类型",
     "when": "时间范围",
@@ -3485,8 +3487,8 @@
     "summary": "AI 摘要",
     "review": "已人工审核",
     "changed": "有更新",
-    "superseded": "该文涉及的事项已有后续通知，请以最新信息为准。",
-    "evidence": "查看原文依据",
+    "superseded": "本文涉及的事项有更新，请核对后续通知。",
+    "evidence": "原文依据",
     "poster": "查看原始海报",
     "source": "阅读原文",
     "latest": "查看后续通知",
@@ -3629,7 +3631,8 @@
     "sourceCountOne": "{count} 个来源",
     "sourceCountOther": "{count} 个来源",
     "publicationCountOne": "{count} 篇内容",
-    "publicationCountOther": "{count} 篇内容"
+    "publicationCountOther": "{count} 篇内容",
+    "topics": "标签"
   },
   "shell": {
     "campusMap": "地图",
@@ -3912,7 +3915,8 @@
         "activity": "校园活动",
         "service_change": "服务变动",
         "deadline": "申请与截止"
-      }
+      },
+      "rules": "关注和提醒规则"
     },
     "campusKinds": {
       "weather_daily": "每日天气",

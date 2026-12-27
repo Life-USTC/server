@@ -1,5 +1,4 @@
 <script lang="ts">
-import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { periodText } from "@/features/agent/lib/timeline";
 import { calendarPeriod } from "@/features/workspace/lib/campus-calendar";
@@ -26,10 +25,6 @@ let {
     <h2 class="section-heading" id="campus-watches">{copy.heading}</h2>
     <Button variant="outline" href="/news/campus">{copy.browse}</Button>
   </div>
-  <div class="grid gap-1 text-sm leading-relaxed text-muted-foreground">
-    <p>{copy.intro} {copy.limit.replace("{limit}", String(watches.limit))}</p>
-    <p>{copy.schedule}</p>
-  </div>
   {#if watches.missing}<p role="status">{copy.unavailable}</p>{:else if !watches.rows.length}<p
       class="py-6 text-center text-muted-foreground"
     >
@@ -41,26 +36,24 @@ let {
       {@const period = item && !item.closed ? calendarPeriod(item) : null}
       <li class="record-row grid min-w-0 gap-2">
         {#if item}
-          <div class="record-meta flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">{copy.kind[item.kind as keyof typeof copy.kind]}</Badge>
-            {#if row.following}<span>{copy.active}</span>{/if}
-            {#if item.change !== "announcement"}<span class="font-medium text-foreground">
-                {item.change === "update"
-                  ? copy.updated
-                  : item.change === "cancelled"
-                    ? copy.closed
-                    : copy.restored}
-              </span>{/if}
-            <span>{item.source}</span>
-          </div>
-          <h3 class="record-title">
+          <h3 class="record-title text-base leading-6 text-pretty">
             <a class="hover:underline" href={`/news/${encodeURIComponent(item.publicationId)}`}>
               {item.title}
             </a>
           </h3>
-          <p class="text-sm leading-relaxed tabular-nums">
-            {[periodText(item, copy), ...item.locations].join(" · ")}
-          </p>
+          <div class="record-meta flex flex-wrap items-center gap-x-3 gap-y-1">
+            {#if item.change !== "announcement"}
+              <span class={["font-medium", item.change === "cancelled" ? "text-destructive-text" : "text-primary-text"]}>
+                {item.change === "update" ? copy.updated : item.change === "cancelled" ? copy.closed : copy.restored}
+              </span>
+            {:else if row.following}<span>{copy.active}</span>{/if}
+            <span>{item.source}</span>
+          </div>
+          {#if !item.closed}
+            <p class="text-sm leading-relaxed tabular-nums">
+              {[periodText(item, copy), ...item.locations].join(" · ")}
+            </p>
+          {/if}
           {#if item.reminderAt}
             <p class="text-sm text-muted-foreground tabular-nums">
               {row.reminder ? copy.reminderAt : copy.optional} · {formatShanghaiDate(item.reminderAt)}
@@ -99,4 +92,9 @@ let {
       </li>
     {/each}
   </ul>
+  <details class="border-t pt-3 text-sm leading-relaxed text-muted-foreground">
+    <summary class="cursor-pointer hover:text-foreground">{copy.rules}</summary>
+    <p class="mt-2">{copy.intro} {copy.limit.replace("{limit}", String(watches.limit))}</p>
+    <p class="mt-1">{copy.schedule}</p>
+  </details>
 </section>

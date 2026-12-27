@@ -79,7 +79,8 @@ requirements:
       The preview uses that keyword alone and leaves subscriptions unchanged. Hide the shortcut
       while edits are pending and on the matching history itself.
     - A recognized question about tomorrow's shuttle can suggest 校车 while keeping the date in
-      the article search. Leave the field empty for an unresolved question such as “教学楼在哪里？”
+      the article search. Leave the field empty for an unresolved question such as “教学楼在哪里？”,
+      explicitly excluded subjects and ambiguous groups of topics.
     - Bounded, retryable backfill leaves the original type, revision hash, observation dates and outbox
       intact. A newer revision, withdrawal or newer analysis cannot be overwritten by stale work.
 - id: publications.campus-timeline
@@ -90,6 +91,8 @@ requirements:
     when: A visitor opens the article, the campus timeline, the news list or site search.
     then:
     - Link to the current statement and show the original evidence, known time precision, locations and audiences. A later cancellation or restoration takes precedence over a still-open original date.
+    - Lead with the title and relevant dates. For an open application, show the deadline and keep the full window with its evidence. Distinguish audiences before the reader follows one of several items.
+    - Offer tags and source excerpts on demand. Tie each item to its own evidence. Suppress outdated summaries and directions after a correction and retain a direct link to the later notice.
     - Show active and upcoming items by default. Offer changes, history, kind and topic filters. Date-only deadlines stay open through their Shanghai date. Leave unknown times unspecified.
     - The archived publication API keeps its existing shape. The review does not replace missing Markdown, introduce a public draft or modify a Young record.
     - Add matching reviewed metadata to the same lexical candidate set before fusion, folding and pagination. Use exact approved tags in keyword history. An unavailable Vectorize binding never hides an approved match.

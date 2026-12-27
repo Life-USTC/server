@@ -111,6 +111,10 @@ test("only the owner follows the current statement, opts in and sees a corrected
     await expect(page).toHaveURL(new URL(path, baseURL).href);
     const main = page.getByRole("main");
     await expect(main.getByText(title, { exact: true })).toBeVisible();
+    const schedule = main.getByText(/到点提醒仅发送到消息中心/);
+    await expect(schedule).toBeHidden();
+    await main.getByText("关注和提醒规则", { exact: true }).click();
+    await expect(schedule).toBeVisible();
     const version = await main.locator('input[name="version"]').inputValue();
     expect((await post("follow", version, "stale-owner")).status()).toBe(409);
     expect((await post("follow", "older")).status()).toBe(409);

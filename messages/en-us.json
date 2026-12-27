@@ -198,9 +198,9 @@
     "off": "The assistant is unavailable. You can still use search.",
     "privacy": "Your question, up to four previous exchanges and relevant results go to DeepSeek Flash. Leave out passwords, ID numbers and other people’s private details. Check the original notice before acting.",
     "storage": "Your account keeps the last ten exchanges. They expire after seven days of inactivity. You can clear them at any time.",
-    "consent": "I agree to send this information to DeepSeek.",
-    "personal": "Allow access to my calendar and open tasks for this conversation",
-    "details": "Relevant event titles, times, locations, task titles and due dates may also go to DeepSeek. Saving a task or following a keyword requires your confirmation.",
+    "consent": "I agree to share my question and relevant information with DeepSeek",
+    "personal": "Allow access to my calendar and open tasks (optional)",
+    "details": "Only for this conversation, relevant event titles, times, locations, task titles and due dates may also go to DeepSeek. Saving a task or following a keyword requires your confirmation.",
     "public": "Public sources only",
     "private": "Calendar and tasks enabled",
     "erase": "Clear and exit",
@@ -929,7 +929,9 @@
     "begins": "Start",
     "ends": "End or deadline",
     "tags": "Tags",
-    "action": "Action"
+    "action": "Action",
+    "view": "View",
+    "switchArticle": "Choose article"
   },
   "admin": {
     "title": "Admin",
@@ -1612,18 +1614,18 @@
   },
   "campusUpdates": {
     "title": "Campus updates",
-    "description": "Find activities, service changes and deadlines. All times are in China Standard Time.",
+    "description": "Beijing time",
     "view": {
-      "upcoming": "Current and upcoming",
+      "upcoming": "Upcoming",
       "changes": "Changes",
-      "archive": "Undated and past",
-      "all": "All dates"
+      "archive": "Archive",
+      "all": "All"
     },
     "kind": {
       "all": "All types",
       "activity": "Activity",
       "service_change": "Service change",
-      "deadline": "Application"
+      "deadline": "Deadline"
     },
     "state": {
       "cancelled": "Cancelled",
@@ -1645,7 +1647,7 @@
       "other": "Other"
     },
     "search": "Search",
-    "placeholder": "Search items, locations or audience",
+    "placeholder": "Search updates",
     "reset": "Reset",
     "filter": "Filter by type",
     "when": "Date range",
@@ -1655,8 +1657,8 @@
     "summary": "AI summary",
     "review": "Reviewed",
     "changed": "Updated",
-    "superseded": "A later notice updates this article. Refer to the latest information.",
-    "evidence": "View source excerpt",
+    "superseded": "Check the later notice for changes to the information below.",
+    "evidence": "Source excerpt",
     "poster": "View original poster",
     "source": "Read article",
     "latest": "Read later notice",
@@ -1799,7 +1801,8 @@
     "sourceCountOne": "{count} source",
     "sourceCountOther": "{count} sources",
     "publicationCountOne": "{count} publication",
-    "publicationCountOther": "{count} publications"
+    "publicationCountOther": "{count} publications",
+    "topics": "Topics"
   },
   "publicProfile": {
     "idLabel": "User",
@@ -3920,7 +3923,8 @@
         "activity": "Activity",
         "service_change": "Service change",
         "deadline": "Deadline"
-      }
+      },
+      "rules": "How follows and reminders work"
     },
     "campusKinds": {
       "weather_daily": "Daily forecast",

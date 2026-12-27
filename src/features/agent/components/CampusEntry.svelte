@@ -1,103 +1,94 @@
 <script lang="ts">
-import { Badge } from "#lib/components/ui/badge/index.js";
+import BellPlus from "@lucide/svelte/icons/bell-plus";
+import MapPin from "@lucide/svelte/icons/map-pin";
+import UsersRound from "@lucide/svelte/icons/users-round";
 import { Button } from "#lib/components/ui/button/index.js";
-import { formatShanghaiDate } from "#lib/time/shanghai-format.js";
-import {
-  publicationDetailHref,
-  publicationListHref,
-} from "@/features/publications/lib/publication-page-navigation";
+import { publicationDetailHref } from "@/features/publications/lib/publication-page-navigation";
 import type { getMessages } from "@/i18n/messages.server";
-import { type CampusEntry, periodText } from "../lib/timeline";
+import {
+  activeDeadline,
+  type CampusEntry,
+  isClosed,
+  isPast,
+  periodText,
+} from "../lib/timeline";
 
 let {
   item,
   c,
+  from,
   articleId,
-  from = "/news/campus",
+  showTitle = true,
 }: {
   item: CampusEntry;
   c: ReturnType<typeof getMessages>["campusUpdates"];
+  from: string;
   articleId?: string;
-  from?: string;
+  showTitle?: boolean;
 } = $props();
+const descriptionId = $props.id();
 const href = $derived(publicationDetailHref(item.publicationId, from));
-const changed = $derived(
-  articleId !== undefined && articleId !== item.publicationId,
-);
-const closed = $derived(
-  item.state === "cancelled" || item.state === "resolved",
+const latest = $derived(articleId && articleId !== item.publicationId);
+const closed = $derived(isClosed(item.state));
+const past = $derived(isPast(item.state));
+// Once applications are open, the next useful date is the deadline.
+// The source excerpt retains the full application window.
+const period = $derived(
+  activeDeadline(item) ? { ...item, startsAt: null } : item,
 );
 </script>
 
-<article class="grid min-w-0 gap-2 text-sm [overflow-wrap:anywhere]">
-  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
-    <Badge variant={closed ? "outline" : "secondary"}>{c.kind[item.kind]}</Badge>
-    {#if item.change === "update"}<span class="font-medium text-primary-text">
-        {c.changed}
-      </span>{/if}
-    <span class:text-destructive-text={item.state === "cancelled"}>{c.state[item.state]}</span>
-    {#if !articleId || changed}
-      <span>{item.source}</span>
-      {#if item.publishedAt}<time datetime={item.publishedAt.toISOString()}>
-          {formatShanghaiDate(item.publishedAt)}
-        </time>{/if}
+<article class="flex min-w-0 items-start justify-between gap-3 text-sm [overflow-wrap:anywhere]">
+  <div id={descriptionId} class="grid min-w-0 gap-1.5">
+    {#if showTitle}
+      <h2 class="record-title text-base leading-6 text-pretty md:text-lg md:leading-7">
+        {#if articleId}
+          {item.title}
+        {:else}
+          <a class="underline-offset-4 hover:underline" {href}>{item.title}</a>
+        {/if}
+      </h2>
     {/if}
-  </div>
-  <h3 class="record-title">
-    {#if !articleId || changed}<a class="hover:underline" {href}>
-        {item.title}
-      </a>{:else}{item.title}{/if}
-  </h3>
-  <p class="font-medium tabular-nums" class:text-muted-foreground={closed}>{periodText(item, c)}</p>
-  <dl class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 empty:hidden">
-    {#if item.locations.length}<dt class="text-muted-foreground">{c.place}</dt>
-      <dd>{item.locations.join(" · ")}</dd>{/if}
-    {#if item.audiences.length}<dt class="text-muted-foreground">{c.audience}</dt>
-      <dd>{item.audiences.join(" · ")}</dd>{/if}
-    {#if item.action && !closed}<dt class="text-muted-foreground">{c.action}</dt>
-      <dd>{item.action}</dd>{/if}
-  </dl>
-  {#if item.tags.length && !articleId}
-    <div class="flex flex-wrap gap-x-3 text-primary-text">
-      {#each [...new Set(item.tags)].slice(0, 5) as tag (tag)}<a
-          class="hover:underline"
-          href={publicationListHref({ query: tag, fold: true })}
-        >
-          #{tag}
-        </a>{/each}
+    <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
+      {#if closed || past || item.state === "undated"}
+        <span class={["font-medium", item.state === "cancelled" ? "text-destructive-text" : "text-muted-foreground"]}>
+          {c.state[item.state]}
+        </span>
+      {:else if item.change === "update"}
+        <span class="font-medium text-primary-text">{c.changed}</span>
+      {/if}
+      {#if !closed && item.state !== "undated"}
+        <span class="tabular-nums" class:text-muted-foreground={past}>{periodText(period, c)}</span>
+      {/if}
+      {#if item.locations.length}
+        <span class="inline-flex min-w-0 items-baseline gap-1 text-muted-foreground">
+          <MapPin aria-hidden="true" class="size-3.5 shrink-0 self-start mt-0.5" />
+          <span>{item.locations.join(" · ")}</span>
+        </span>
+      {/if}
+      {#if showTitle && item.audiences.length}
+        <span class="inline-flex min-w-0 items-baseline gap-1 text-muted-foreground">
+          <UsersRound aria-hidden="true" class="mt-0.5 size-3.5 shrink-0 self-start" />
+          <span>{item.audiences.join(" · ")}</span>
+        </span>
+      {/if}
+      {#if latest}
+        <a class="text-primary-text underline underline-offset-4" {href}>{c.latest}</a>
+      {/if}
+      {#if articleId && item.youngId}
+        <a class="text-primary-text hover:underline" href={`/catalog/young-events/${item.youngId}`}>{c.young}</a>
+      {/if}
     </div>
-  {/if}
-  <details>
-    <summary class="cursor-pointer text-muted-foreground hover:text-foreground">
-      {c.evidence}
-    </summary>
-    <blockquote class="my-2 border-l-2 pl-3 leading-relaxed whitespace-pre-line">
-      {item.evidence}
-    </blockquote>
-    {#if item.imageId}<a
-        class="text-primary-text underline"
-        target="_blank"
-        rel="noopener"
-        href={`/api/publications/images/${item.imageId}`}
-      >
-        {c.poster} ↗
-      </a>{/if}
-  </details>
-  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
-    {#if !articleId || changed}<Button variant="link" class="px-0" {href}>
-        {changed ? c.latest : c.source}
-      </Button>{/if}
-    {#if !closed && item.state !== "ended" && item.state !== "past"}
-      <Button class="px-0" variant="link" href={`/workspace/campus?occurrence=${encodeURIComponent(item.occurrence)}`}>
-        {c.follow}
-      </Button>
-    {/if}
-    {#if item.youngId}<Button
-        variant="link"
-        class="px-0"
-        href={`/catalog/young-events/${item.youngId}`}
-      >
-        {c.young}
-      </Button>{/if}
   </div>
+  {#if !closed && !past}
+    <Button
+      variant="ghost"
+      class="text-primary-text max-sm:px-0"
+      href={`/workspace/campus?occurrence=${encodeURIComponent(item.occurrence)}`}
+      title={c.follow}
+      aria-describedby={descriptionId}
+    >
+      <BellPlus aria-hidden="true" class="size-5 sm:size-4" /><span class="max-sm:sr-only">{c.follow}</span>
+    </Button>
+  {/if}
 </article>

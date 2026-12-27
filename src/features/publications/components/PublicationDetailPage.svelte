@@ -6,7 +6,6 @@ import DetailPoster from "#lib/components/DetailPoster.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Separator } from "#lib/components/ui/separator/index.js";
 import { formatShanghaiDate } from "#lib/time/shanghai-format.js";
-import CampusEntry from "@/features/agent/components/CampusEntry.svelte";
 import PlaceLink from "@/features/campus-map/PlaceLink.svelte";
 import { publicationAttributionValue } from "@/features/publications/lib/publication-attribution";
 import {
@@ -20,6 +19,7 @@ import { formatBytes } from "@/shared/lib/format-bytes";
 import { page } from "$app/state";
 import type { PageServerData } from "../../../routes/news/[id]/$types";
 import PublicationBody from "./PublicationBody.svelte";
+import PublicationBrief from "./PublicationBrief.svelte";
 import type { PublicationPageCopy } from "./publication-component-types";
 
 let {
@@ -33,11 +33,8 @@ const publication = $derived(data.publication);
 let body = $state<HTMLElement>();
 const revision = $derived(publication.revision);
 const brief = $derived(publication.brief);
-const updated = $derived(
-  brief?.items.some((i) => i.publicationId !== publication.id),
-);
 const topics = $derived([
-  ...new Set([...(brief?.tags ?? []), ...publication.topics]),
+  ...new Set([...publication.topics, ...(brief?.tags ?? [])]),
 ]);
 const summary = $derived.by(() => {
   if (publication.wechatMetadata) return revision.summary.trim();
@@ -96,13 +93,6 @@ const articleInformation = $derived(
         <span>{copy.updatedAt}: {formatShanghaiDate(revision.updatedAtSource)}</span>
       {/if}
     </div>
-    {#if topics.length}
-      <div class="mt-2 flex flex-wrap gap-x-3 text-sm text-primary-text">
-        {#each topics as keyword (keyword)}
-          <a class="py-1 hover:underline underline-offset-4" href={publicationListHref(publication.topics.includes(keyword)?{keyword}:{query:keyword,fold:true})}>#{keyword}</a>
-        {/each}
-      </div>
-    {/if}
     {#if summary&&!brief}
       <p class="mt-3 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]" class:line-clamp-2={!publication.wechatMetadata}>{copy.summaryPrefix}{summary}</p>
     {/if}
@@ -110,28 +100,7 @@ const articleInformation = $derived(
 
     <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       {#if brief}
-       <section class="grid min-w-0 gap-3 border-y py-5" aria-label={copy.campus.summary}>
-         <div class="flex flex-wrap items-center gap-3">
-           <h2 class="section-heading">{copy.campus.summary}</h2>
-           <span class="text-muted-foreground text-xs">{copy.campus.review}</span>
-         </div>
-         {#if updated}
-           <p class="text-primary-text text-sm">{copy.campus.superseded}</p>
-         {:else}
-           <p class="leading-relaxed [overflow-wrap:anywhere]">{brief.summary}</p>
-         {/if}
-         {#if brief.highlights.length}
-          <details class="text-sm">
-            <summary class="cursor-pointer text-muted-foreground">{copy.campus.highlights}</summary>
-            <div class="mt-3 grid gap-2 border-l-2 pl-4">
-             {#each brief.highlights as text (text)}<blockquote class="leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{text}</blockquote>{/each}
-            </div>
-          </details>
-         {/if}
-         {#each brief.items as item (item.occurrence)}
-          <div class="border-t pt-4"><CampusEntry {item} c={copy.campus} articleId={publication.id} from={returnHref}/></div>
-         {/each}
-       </section>
+        <PublicationBrief {brief} c={copy.campus} articleId={publication.id} from={returnHref} />
       {/if}
       <div class="empty:hidden"><AddSourceTodo label={copy.addTodo} title={revision.title} {body} /></div>
       {#if !publication.cover || publication.wechatMetadata || publication.renderedBodyHtml.trim()}
@@ -139,6 +108,13 @@ const articleInformation = $derived(
           <div bind:this={body}><PublicationBody html={publication.renderedBodyHtml} inlineImageUrls={publication.inlineImageUrls} emptyLabel={publication.wechatMetadata && revision.sourcePageUrl ? copy.wechatMetadata : copy.noBody} {copy} /></div>
         {/key}
       {/if}
+    {#if topics.length}
+      <div class="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-sm text-primary-text [overflow-wrap:anywhere]">
+        {#each topics as keyword (keyword)}
+          <a class="py-1 hover:underline underline-offset-4" href={publicationListHref(publication.topics.includes(keyword)?{keyword}:{query:keyword,fold:true})}>#{keyword}</a>
+        {/each}
+      </div>
+    {/if}
     {#if revision.sourcePageUrl}
       <footer class="flex flex-wrap items-center gap-x-5 gap-y-1 border-t pt-3">
         <Button href={revision.sourcePageUrl}

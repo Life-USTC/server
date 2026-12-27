@@ -1,13 +1,14 @@
 <script lang="ts">
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
-import Panel from "#lib/components/Panel.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Checkbox } from "#lib/components/ui/checkbox/index.js";
 import { Input } from "#lib/components/ui/input/index.js";
+import { NativeSelect } from "#lib/components/ui/native-select/index.js";
 import { Textarea } from "#lib/components/ui/textarea/index.js";
 import AdminWorkspace from "@/features/admin/components/AdminWorkspace.svelte";
+import { sourceExcerpts } from "@/features/agent/lib/timeline";
 import { parseDateInput } from "@/lib/time/parse-date-input";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 import type { PageProps } from "./$types";
@@ -34,8 +35,16 @@ const stats = $derived([
   [c.today, runs],
   [c.tokens, tokens.toLocaleString(data.locale)],
   [c.todayFailures, failures],
-  [c.state.review, data.totals.review ?? 0],
 ]);
+const options = $derived(
+  data.states.map((state) => ({
+    value: state,
+    label: `${c.state[state]} (${data.totals[state] ?? 0})`,
+  })),
+);
+const excerpts = $derived(
+  candidate ? sourceExcerpts(candidate.highlights, candidate.items) : [],
+);
 const stamp = (value: Date) =>
   formatShanghaiTimestamp(value).slice(0, 16).replace("T", " ");
 function dateLabel(input: string | null) {
@@ -48,7 +57,7 @@ function dateLabel(input: string | null) {
 <svelte:head><title>{c.title} - Life@USTC</title></svelte:head>
 <AdminWorkspace>
   {#snippet header()}
-    <PageHeader title={c.title} description={c.description}>
+    <PageHeader title={c.title} inlineActions>
       {#snippet actions()}<Badge variant="outline">{started ? c.active : c.paused}</Badge>{/snippet}
     </PageHeader>
   {/snippet}
@@ -59,17 +68,48 @@ function dateLabel(input: string | null) {
       >
         {form.saved ? c.saved : c.conflict}
       </p>{/if}
-    <dl class="grid grid-cols-2 gap-4 border-y py-4 sm:grid-cols-4">
-      {#each stats as [label, value] (label)}
-        <div>
-          <dt class="text-muted-foreground text-sm">{label}</dt>
-          <dd class="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
-        </div>
-      {/each}
-    </dl>
-    <div class="grid min-w-0 gap-3">
-      {#if !data.configured}<p class="text-muted-foreground text-sm">{c.notConfigured}</p>{/if}
-      <details>
+    {#if !data.configured}<p class="text-muted-foreground text-sm">{c.notConfigured}</p>{/if}
+    <div class="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3 border-b pb-4">
+      <form method="GET" class="flex min-w-0 flex-wrap items-center gap-2">
+        <NativeSelect name="state" aria-label={c.waiting} value={data.filter} {options} />
+        <Button type="submit">{c.view}</Button>
+      </form>
+      {#if data.rows.length > 1 || data.page > 1}
+        <details class="min-w-0 open:basis-full">
+          <summary class="cursor-pointer text-sm font-medium">{c.switchArticle}</summary>
+          <ul class="record-list max-h-64 overflow-y-auto">
+            {#each data.rows as row (row.revisionId)}
+              <li>
+                <a
+                  href={`?state=${data.filter}&page=${data.page}&revision=${encodeURIComponent(row.revisionId)}#review`}
+                  class="grid gap-1 py-3 text-sm hover:text-primary-text aria-[current=page]:text-primary-text"
+                  aria-current={selected?.revisionId === row.revisionId ? "page" : undefined}
+                >
+                  <span class="font-medium break-words">{row.title}</span>
+                  <span class="text-muted-foreground text-xs">
+                    {row.source} · {stamp(row.updatedAt)}
+                  </span>
+                </a>
+              </li>
+            {/each}
+          </ul>
+          <div class="flex flex-wrap gap-2">
+            {#if data.page > 1}<Button
+                href={`?state=${data.filter}&page=${data.page - 1}`}
+                variant="outline"
+              >
+                {c.previous}
+              </Button>{/if}
+            {#if data.page * data.limit < data.totals[data.filter]}<Button
+                href={`?state=${data.filter}&page=${data.page + 1}`}
+                variant="outline"
+              >
+                {c.next}
+              </Button>{/if}
+          </div>
+        </details>
+      {/if}
+      <details class="min-w-0 open:basis-full">
         <summary class="cursor-pointer text-sm font-medium">{c.settings}</summary>
         <p class="text-muted-foreground my-3 text-sm">
           {c.settingsHint}
@@ -112,8 +152,16 @@ function dateLabel(input: string | null) {
           <Button type="submit" name="operation" variant="outline" value="queue">{c.queue}</Button>
         </form>
       </details>
-      <details>
+      <details class="min-w-0 open:basis-full">
         <summary class="cursor-pointer text-sm font-medium">{c.runDetails}</summary>
+        <dl class="my-3 grid gap-3 sm:grid-cols-3">
+          {#each stats as [label, value] (label)}
+            <div>
+              <dt class="text-muted-foreground text-sm">{label}</dt>
+              <dd class="mt-1 text-lg font-semibold tabular-nums">{value}</dd>
+            </div>
+          {/each}
+        </dl>
         <p class="text-muted-foreground my-2 text-sm">{c.privacy}</p>
         <ul class="divide-y text-sm">
           {#each data.latest as run (run.id)}
@@ -133,74 +181,28 @@ function dateLabel(input: string | null) {
         </ul>
       </details>
     </div>
-    <nav class="flex flex-wrap gap-1 border-t pt-4" aria-label={c.waiting}>
-      {#each data.states as state (state)}
-        <Button
-          size="sm"
-          href={`?state=${state}`}
-          aria-current={data.filter === state ? "page" : undefined}
-          variant={data.filter === state ? "default" : "ghost"}
-        >
-          {c.state[state]}
-          {data.totals[state] ?? 0}
-        </Button>
-      {/each}
-    </nav>
     {#if selected}
-      <div class="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(16rem,2fr)_minmax(0,5fr)]">
-        <Panel>
-          <ul class="max-h-64 divide-y overflow-y-auto xl:max-h-none">
-            {#each data.rows as row (row.revisionId)}
-              <li>
-                <a
-                  href={`?state=${data.filter}&page=${data.page}&revision=${row.revisionId}#review`}
-                  class="grid gap-1 py-3 text-sm hover:text-primary-text aria-[current=page]:text-primary-text"
-                  aria-current={selected.revisionId === row.revisionId ? "page" : undefined}
-                >
-                  <span class="font-medium break-words">{row.title}</span>
-                  <span class="text-muted-foreground text-xs">
-                    {row.source} · {stamp(row.updatedAt)}
-                  </span>
-                </a>
-              </li>
-            {/each}
-          </ul>
-          <div class="flex flex-wrap gap-2">
-            {#if data.page > 1}<Button
-                href={`?state=${data.filter}&page=${data.page - 1}`}
-                variant="outline"
-              >
-                {c.previous}
-              </Button>{/if}
-            {#if data.page * data.limit < data.totals[data.filter]}<Button
-                href={`?state=${data.filter}&page=${data.page + 1}`}
-                variant="outline"
-              >
-                {c.next}
-              </Button>{/if}
-          </div>
-        </Panel>
-        {#key selected.revisionId}
-          <form
-            method="POST"
-            id="review"
-            class="grid min-w-0 scroll-mt-20 gap-4 border-t pt-4 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-6"
-          >
-            <input type="hidden" name="target" value={selected.revisionId} />
-            <input type="hidden" name="runId" value={selected.runId ?? ""} />
-            <div class="flex flex-wrap items-center gap-2">
-              <Badge variant="outline">{selected.live ? c.live : c.history}</Badge>
-              <a
-                class="text-primary-text text-sm underline underline-offset-4"
-                href={`/news/${selected.publicationId}`}
-                target="_blank"
-                rel="noreferrer"
-              >
+      {#key selected.revisionId}
+        <form
+          method="POST"
+          id="review"
+          class="grid min-w-0 scroll-mt-20 items-start gap-5 [overflow-wrap:anywhere] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-x-10"
+        >
+          <input type="hidden" name="target" value={selected.revisionId} />
+          <input type="hidden" name="runId" value={selected.runId ?? ""} />
+          <header class="grid min-w-0 gap-1.5 lg:col-span-2">
+            <h2 class="text-xl font-semibold">{selected.title}</h2>
+            <div class="record-meta flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span>{selected.source}</span>
+              <time datetime={selected.updatedAt.toISOString()}>{stamp(selected.updatedAt)}</time>
+              <span>{selected.live ? c.live : c.history}</span>
+              <a class="text-primary-text underline-offset-4 hover:underline" href={`/news/${encodeURIComponent(selected.publicationId)}`} target="_blank" rel="noreferrer">
                 {c.source} ↗
               </a>
             </div>
-            <h2 class="text-lg font-semibold break-words">{selected.title}</h2>
-            {#if candidate}
+          </header>
+          {#if candidate}
+            <div class="grid min-w-0 gap-3">
               <label class="grid gap-2 text-sm font-medium">
                 {c.summary}<Textarea
                   class="font-normal leading-6"
@@ -211,50 +213,37 @@ function dateLabel(input: string | null) {
                   readonly={data.filter !== "review"}
                 />
               </label>
-              <p class="text-muted-foreground text-sm">{candidate.tags.join(" · ")}</p>
-              {#if data.filter === "review"}<details class="text-sm">
-                  <summary class="cursor-pointer">{c.editTags}</summary>
+              {#if data.filter === "review"}
+                <details class="text-sm">
+                  <summary class="cursor-pointer text-muted-foreground hover:text-foreground">{c.editTags}</summary>
                   <label class="mt-2 grid gap-1">
                     {c.onePerLine}<Textarea name="tags" value={candidate.tags.join("\n")} />
                   </label>
-                </details>{/if}
-              {#if candidate.highlights.length}
-                <div class="grid gap-2">
-                  <h3 class="text-sm font-medium">{c.highlight}</h3>
-                  {#each candidate.highlights as quote (quote)}
-                    <blockquote class="border-l-2 pl-3 text-sm whitespace-pre-line">
-                      {quote}
-                    </blockquote>
-                  {/each}
-                </div>
+                </details>
+              {:else if candidate.tags.length}
+                <p class="record-meta">{candidate.tags.join(" · ")}</p>
               {/if}
-              {#each candidate.imageIds as id (id)}
-                <a
-                  href={`/api/publications/images/${id}`}
-                  target="_blank"
-                  rel="noopener"
-                  class="text-primary-text text-sm underline"
-                >
-                  {c.poster} ↗
-                </a>
-              {/each}
               {#each candidate.items as item, position (item)}
                 {@const event = data.events.find((e) => e.youngId === item.youngId)}
                 {@const prior = data.related.find((r) => r.occurrence === item.related)}
-                <section class="grid gap-2 border-t py-3 text-sm">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <Badge>{c.kind[item.kind]}</Badge>{c.change[item.change]}
+                <section class="grid min-w-0 gap-2 border-t pt-4 text-sm">
+                  <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <h3 class="font-medium text-base">{item.title}</h3>
+                    <span class="record-meta">{c.kind[item.kind]}</span>
+                    {#if item.change !== "announcement"}
+                      <strong class="font-medium text-primary-text">{c.change[item.change]}</strong>
+                    {/if}
                   </div>
-                  <h3 class="font-semibold">{item.title}</h3>
-                  <p>
-                    {c.time} · {dateLabel(item.start)} — {dateLabel(item.end)}
-                  </p>
-                  {#if item.locations.length}<p>{c.place} · {item.locations.join("、")}</p>{/if}
-                  {#if item.audiences.length}<p>{c.audience} · {item.audiences.join("、")}</p>{/if}
-                  {#if item.action}<p>{item.action}</p>{/if}
-                  <p class="text-muted-foreground whitespace-pre-line">
-                    {c.evidence} · {item.evidence}
-                  </p>
+                  <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-muted-foreground">
+                    <span class="tabular-nums text-foreground">{dateLabel(item.start)} – {dateLabel(item.end)}</span>
+                    {#if item.locations.length}<span>{item.locations.join("、")}</span>{/if}
+                    {#if item.audiences.length}<span>{item.audiences.join("、")}</span>{/if}
+                    {#if candidate.items.length > 1}
+                      {@const number = excerpts.indexOf(item.evidence) + 1}
+                      <a class="text-primary-text hover:underline" href={`#excerpt-${number}`}>{c.evidence} {number}</a>
+                    {/if}
+                  </div>
+                  {#if item.action}<p class="leading-relaxed">{item.action}</p>{/if}
                   {#if event}
                     <a
                       class="text-primary-text underline"
@@ -336,47 +325,63 @@ function dateLabel(input: string | null) {
                   {/if}
                 </section>
               {/each}
-            {:else}<p class="text-sm text-muted-foreground">{c.loading}</p>{/if}
-            <div class="flex flex-wrap gap-2">
-              {#if data.filter === "review"}
-                <Button
-                  type="submit"
-                  name="operation"
-                  value="approve"
-                  variant="primary"
-                  disabled={!candidate}
-                >
-                  {c.approve}
-                </Button>
-                <Button
-                  type="submit"
-                  name="operation"
-                  value="reject"
-                  variant="outline"
-                  formnovalidate
-                >
-                  {c.reject}
-                </Button>
-              {/if}
-              {#if data.filter === "approved"}
-                <Button type="submit" name="operation" value="retract" variant="destructive">
-                  {c.retract}
-                </Button>
-              {:else if data.filter !== "queued" && data.filter !== "running"}
-                <Button
-                  type="submit"
-                  name="operation"
-                  value="retry"
-                  variant="outline"
-                  formnovalidate
-                >
-                  {c.retry}
-                </Button>
-              {/if}
             </div>
-          </form>
-        {/key}
-      </div>
+            {#if excerpts.length || candidate.imageIds.length}
+              <aside class="grid min-w-0 gap-3 border-t pt-4 lg:border-t-0 lg:pt-0" aria-label={c.highlight}>
+                <h3 class="font-medium text-sm">{c.highlight}</h3>
+                {#each excerpts as quote, index (quote)}
+                  <div id={`excerpt-${index + 1}`} class="grid scroll-mt-20 gap-1 border-l-2 pl-3 target:border-primary">
+                    {#if candidate.items.length > 1}<span class="record-meta">{c.evidence} {index + 1}</span>{/if}
+                    <blockquote class="text-sm leading-relaxed whitespace-pre-line">{quote}</blockquote>
+                  </div>
+                {/each}
+                {#each candidate.imageIds as id (id)}
+                  <a href={`/api/publications/images/${id}`} target="_blank" rel="noopener" class="text-primary-text text-sm underline">
+                    {c.poster} ↗
+                  </a>
+                {/each}
+              </aside>
+            {/if}
+          {:else}<p class="text-sm text-muted-foreground">{c.loading}</p>{/if}
+          <div class="flex min-w-0 flex-wrap gap-2 border-t pt-4 lg:col-span-2">
+            {#if data.filter === "review"}
+              <Button
+                type="submit"
+                name="operation"
+                value="approve"
+                variant="primary"
+                disabled={!candidate}
+              >
+                {c.approve}
+              </Button>
+              <Button
+                type="submit"
+                name="operation"
+                value="reject"
+                variant="outline"
+                formnovalidate
+              >
+                {c.reject}
+              </Button>
+            {/if}
+            {#if data.filter === "approved"}
+              <Button type="submit" name="operation" value="retract" variant="destructive">
+                {c.retract}
+              </Button>
+            {:else if data.filter !== "queued" && data.filter !== "running"}
+              <Button
+                type="submit"
+                name="operation"
+                value="retry"
+                variant="outline"
+                formnovalidate
+              >
+                {c.retry}
+              </Button>
+            {/if}
+          </div>
+        </form>
+      {/key}
     {:else}
       <CollectionEmpty variant="quiet" title={c.noData} />
       {#if data.page > 1}<Button href={`?state=${data.filter}`}>{c.previous}</Button>{/if}
