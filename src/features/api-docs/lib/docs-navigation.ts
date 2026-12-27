@@ -267,18 +267,16 @@ export function referencedComponents(
   { components, openapi }: OpenApiDocument,
   paths: OpenApiDocument["paths"],
 ) {
-  const schemas = components?.schemas;
-  if (
-    !components ||
-    !isRecord(schemas) ||
-    !openapi.startsWith("3.0.") ||
-    Object.keys(components).some(
-      (key) => key !== "schemas" && key !== "securitySchemes",
-    )
-  )
+  if (!openapi.startsWith("3.0.") || !isRecord(components?.schemas))
     return components;
 
-  const used = new Set<string>();
+  const used: Record<string, Record<string, unknown>> = {};
+  for (const [kind, entries] of Object.entries(components)) {
+    if (kind === "securitySchemes") continue;
+    if ((kind !== "schemas" && kind !== "responses") || !isRecord(entries))
+      return components;
+    used[kind] = Object.create(null);
+  }
   const pending: unknown[] = [paths, components.securitySchemes];
   while (pending.length) {
     const node = pending.pop();
@@ -286,11 +284,17 @@ export function referencedComponents(
     for (const [key, value] of Object.entries(node)) {
       if (key === "$ref") {
         if (typeof value !== "string") return components;
-        const name = /^#\/components\/schemas\/([\w.-]+)$/.exec(value)?.[1];
-        if (!name || !Object.hasOwn(schemas, name)) return components;
-        if (used.has(name)) continue;
-        used.add(name);
-        pending.push(schemas[name]);
+        const ref = /^#\/components\/(schemas|responses)\/([\w.-]+)$/.exec(
+          value,
+        );
+        if (!ref) return components;
+        const [, kind, name] = ref;
+        const entries = components[kind];
+        if (!isRecord(entries) || !Object.hasOwn(entries, name))
+          return components;
+        if (Object.hasOwn(used[kind], name)) continue;
+        used[kind][name] = entries[name];
+        pending.push(entries[name]);
       } else if (key === "discriminator" || key.startsWith("$")) {
         return components;
       } else if (value && typeof value === "object") {
@@ -299,12 +303,7 @@ export function referencedComponents(
     }
   }
 
-  return {
-    ...components,
-    schemas: Object.fromEntries(
-      Object.entries(schemas).filter(([name]) => used.has(name)),
-    ),
-  };
+  return { ...components, ...used };
 }
 
 function parseDocsPath({ pathname, hash }: DocsLocation) {
