@@ -16,6 +16,15 @@ access:
   admin: Can browse second-classroom (第二课堂) signup events from young.ustc.edu.cn.
   agent: Can read second-classroom (第二课堂) signup events from young.ustc.edu.cn.
 requirements:
+- id: young-event.related-notices
+  category: behavior
+  rule: An event detail links back to the reviewed public sources for that exact session. Young controls the schedule, registration and credits.
+  acceptance:
+    given: An announcement and a follow-up identify one session in a series.
+    when: A reader opens the session or another activity.
+    then:
+    - Link each current approved article once by title, newest first. Omit the row when there are no matches.
+    - Exclude pending, withdrawn, replaced and nonpublic revisions. Do not reuse a page containing these links after withdrawal.
 - id: young-event.time-priority
   category: behavior
   rule: Activity detail places reliable time, venue, signup and credit facts before the full timeline. Combine roles only by school identity. The default list order remains available.

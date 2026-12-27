@@ -28,6 +28,7 @@ requirements:
     - Preserve activity, deadline and service impact as distinct items with Shanghai date precision. A recap alone creates no upcoming event.
     - Present the selected article, its proposed content and supporting evidence together. Let reviewers switch queues or open processing settings and run statistics on demand.
     - Permit a reviewer to correct the projection, exclude an item or revoke approval. Reject stale decisions.
+    - Respect an explicit decision to unlink a session even when an earlier announcement carries the same session.
 - id: agent.queue
   category: behavior
   rule: The existing Worker may run independently leased jobs only after explicit activation. A historical scan never initiates reminders for old posts.
@@ -55,6 +56,7 @@ requirements:
     when: Someone opens the original article, searches or browses the campus timeline.
     then:
     - Link to the current source, retain day precision and surface cancellation or restoration.
+    - Provide the same reviewed Young session link in the article and campus timeline. Leave unlinked activities and service notices without a session link.
     - Exclude ended, cancelled, resolved and undated items from upcoming results. Keep history accessible.
     - Use the same search terms in reviewed news, campus discovery and the related-item tool.
     - Match an explicit Shanghai day and optional time against one reviewed statement, with all supplied subjects and locations on that statement. Keep literal article matches. A day-only time cannot establish a specific hour.
