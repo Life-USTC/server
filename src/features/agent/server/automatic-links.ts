@@ -31,6 +31,26 @@ function titleSupported(name: string, source: string) {
   );
 }
 
+// Only publish an unattended lead when its clauses can be read in the
+// original. An unsupported lead should not suppress a valid event card.
+export function automaticSummary(summary: string, body: string) {
+  const compact = (text: string) => text.normalize("NFKC").replace(/\s+/gu, "");
+  const source = compact(body);
+  const clauses = summary
+    .split(/[，。！？；,!?;\n]+/u)
+    .map(compact)
+    .filter(Boolean);
+  return clauses.length && clauses.every((clause) => source.includes(clause))
+    ? summary
+    : "";
+}
+
+const englishDay = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "long",
+  timeZone: "Asia/Shanghai",
+});
+
 // The model can distinguish different roles at the same event. It cannot
 // certify a link on its own, or fill missing source evidence from the catalog.
 export function verifiedSession(
@@ -112,6 +132,28 @@ export function verifiedSession(
     )
   )
     return;
+  if (!schedule.day) {
+    // A relative expression or time alone is insufficient. Check for a
+    // corroborating calendar date, e.g. in a bilingual poster caption.
+    const calendar = quotedSchedule(article.body);
+    const organizer = normalized(selected.organizer ?? "");
+    const dated = calendar.day
+      ? (!calendar.year || calendar.year === local.slice(0, 4)) &&
+        calendar.month === local.slice(5, 7) &&
+        calendar.day === local.slice(8, 10)
+      : article.body
+          .toLowerCase()
+          .replace(/\s+/gu, " ")
+          .includes(englishDay.format(selected.startAt).toLowerCase());
+    if (
+      calendar.multiple ||
+      !dated ||
+      !source.includes(local.slice(0, 4)) ||
+      !organizer ||
+      !source.includes(organizer)
+    )
+      return;
+  }
   if (!precise && others.length) {
     // With only a date, require more than a shared topic. The article must
     // identify the organizer, and the candidate must describe its purpose.

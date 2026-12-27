@@ -3,7 +3,7 @@ import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { BudgetExceeded, expireUsage, measured } from "./accounting";
 import { ANALYSIS_VERSION } from "./analysis";
 import { analysisProblem } from "./analysis-problem";
-import { automaticItems } from "./automatic-links";
+import { automaticItems, automaticSummary } from "./automatic-links";
 import { type CampusData, campus } from "./campus";
 
 export const controlKey = `publication-v${ANALYSIS_VERSION}`;
@@ -198,7 +198,9 @@ export async function processJob(
             revisionId: claim.revisionId,
             version: ANALYSIS_VERSION,
             intent: draft.intent,
-            summary: complete ? draft.summary : "",
+            summary: complete
+              ? automaticSummary(draft.summary, article.body)
+              : "",
             tags: complete
               ? draft.tags.filter(
                   (tag) =>

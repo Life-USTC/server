@@ -15,7 +15,12 @@ const calendarDay =
 // A date quoted as event evidence can constrain a match even without a
 // searchable topic. Keep it on the same calendar grammar as dated questions.
 export function quotedSchedule(quote: string) {
-  const text = quote.normalize("NFKC");
+  const text = quote
+    .normalize("NFKC")
+    .replace(
+      /(?<!\d)(\d{4})[./](\d{1,2})[./](\d{1,2})(?!\d)/gu,
+      "$1年$2月$3日",
+    );
   const [date, another] = text.matchAll(calendarDay);
   const clock = /(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?!\d)/u.exec(text);
   return {

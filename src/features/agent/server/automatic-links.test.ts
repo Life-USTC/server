@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Prisma } from "@/generated/prisma/client";
 import { type Proposal, type Statement, verifyProposal } from "./analysis";
-import { automaticItems, verifiedSession } from "./automatic-links";
+import {
+  automaticItems,
+  automaticSummary,
+  verifiedSession,
+} from "./automatic-links";
 
 const session = {
   youngId: "concert",
@@ -50,6 +54,14 @@ const draft: Proposal = {
   items: [item],
   imageIds: [],
 };
+
+test("check unattended leads independently of event identity", () => {
+  const body = "合唱团与乐团同台演出。\n免票入场";
+  const lead = "合唱团与乐团同台演出，免票入场。";
+  assert.equal(automaticSummary(lead, body), lead);
+  assert.equal(automaticSummary("合唱团与乐团同台演出，无需报名。", body), "");
+  assert.equal(automaticSummary("活动已结束，无后续安排。", body), "");
+});
 
 test("an exact start and distinct purpose identify the announced session", () => {
   assert.equal(verifiedSession(item, article, [session, crew]), session);
@@ -118,6 +130,29 @@ test("model dates and times cannot contradict or add precision to the source", (
     ]),
     undefined,
   );
+});
+
+test("numeric dates constrain the day and relative dates need independent support", () => {
+  function match(when: string, heading: string) {
+    const body = `${heading}将于${when}举办星河音乐会`;
+    return verifiedSession(
+      {
+        ...item,
+        start: "2027-01-07",
+        evidence: body,
+        linkEvidence: { subject: "星河音乐会", when, unique: true },
+      },
+      { title: article.title, body },
+      [session],
+    );
+  }
+  assert.equal(match("2027.01.07", "主办方"), session);
+  assert.equal(match("2027/1/8", "2027 学生合唱团"), undefined);
+  assert.equal(match("下周四", "学生合唱团"), undefined);
+  assert.equal(match("下周四", "2027 主办方"), undefined);
+  assert.equal(match("欢迎参加", "2027 学生合唱团"), undefined);
+  assert.equal(match("07\nJanuary", "2027 学生合唱团"), session);
+  assert.equal(match("06\nJanuary", "2027 学生合唱团"), undefined);
 });
 
 test("mismatched dates, missing source evidence and unresolved changes stay in review", () => {

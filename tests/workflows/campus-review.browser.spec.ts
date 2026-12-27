@@ -55,7 +55,8 @@ test("private review publishes reversible links to a Young session only for the 
     tags: ["图书馆"],
     highlights: [evidence],
     imageIds: [],
-    items: [item, session, { ...item, title: "重复项" }],
+    eventChoices: [session.youngId],
+    items: [item, { ...session, youngId: null }, { ...item, title: "重复项" }],
   };
   try {
     await db.query(
@@ -117,6 +118,17 @@ test("private review publishes reversible links to a Young session only for the 
       evidence,
       session.evidence,
     ]);
+    // The parent is a real catalog record but was never returned for this run.
+    const invalidChoice = await page.request.post(path, {
+      form: {
+        operation: "approve",
+        target: revision,
+        runId,
+        "youngId-1": series,
+        "skip-2": "on",
+      },
+    });
+    expect(invalidChoice.status()).toBe(409);
     const edited = "周一东校区图书馆闭馆，西校区图书馆举办读书会。";
     await page.getByLabel("AI 摘要").fill(edited);
     await page.getByText("修正事项", { exact: true }).first().click();
@@ -127,6 +139,10 @@ test("private review publishes reversible links to a Young session only for the 
     await page.getByLabel("AI 摘要").fill(edited);
     await page.getByText("修正事项", { exact: true }).first().click();
     await page.getByLabel("事项名称").first().fill("图书馆临时闭馆");
+    await page.getByText("修正事项", { exact: true }).nth(1).click();
+    const choice = page.getByRole("combobox", { name: "关联二课场次" });
+    await expect(choice).toHaveValue("");
+    await choice.selectOption(String(session.youngId));
     await page.getByRole("checkbox", { name: "忽略这条事项" }).last().check();
     await page.getByRole("button", { name: "审核通过并发布" }).click();
     await expect(page.getByText("已保存", { exact: true })).toBeVisible();

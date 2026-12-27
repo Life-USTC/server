@@ -76,13 +76,12 @@ export const load: PageServerLoad = async (event) => {
     publicationTextHash,
   );
   // A correction belongs to its own source. Never mark its text on an older article.
-  const excerpts =
-    brief?.items.every((i) => i.publicationId === publication.id)
-      ? sourceExcerpts(
-          brief.highlights,
-          brief.items.filter((i) => !i.imageId),
-        )
-      : [];
+  const excerpts = brief?.items.every((i) => i.publicationId === publication.id)
+    ? sourceExcerpts(
+        brief.highlights,
+        brief.items.filter((i) => !i.imageId),
+      )
+    : [];
   const highlighted = highlightPublicationBody(
     poster.renderedBodyHtml,
     excerpts,

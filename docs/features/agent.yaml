@@ -25,7 +25,7 @@ requirements:
     then:
     - Analyze bounded current text or registered images. Mark unavailable sources for attention without fabricating facts from the title.
     - Require literal text evidence or a reference to an actual processed image. Require tool results for any linked event or earlier item.
-    - For articles and recaps, lead with concrete findings and methods. For announcements and interruptions, lead with relevant details and explicit requirements. Omit inferred status and unsupported claims about participation.
+    - For articles and recaps, lead with concrete findings and methods. For announcements and interruptions, lead with relevant details and explicit requirements. Omit inferred status and unsupported claims about participation. Check automatically published summary clauses against the source separately from the session link.
     - Verify a proposed event against tool results, quoted subject and schedule, competing sessions and current catalog facts. Keep official title, venue and times. Do not copy inferred signup requirements or audiences. Hold uncertain matches, poster-only claims and changes for review.
     - Reviewers may choose a different session returned by the lookup or remove a link. Retrying or rejecting a mixed proposal withdraws its automatic links.
     - Keep up to four distinct literal body highlights in model order. Discard single-character fragments, invalid or extra highlights without relaxing item evidence or event checks.

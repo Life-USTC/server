@@ -58,10 +58,10 @@ function markBrokenImage(e: Event & { currentTarget: Element }) {
   <a
     href={youngDetailHref(youngId)}
     aria-labelledby={`${cardId}-title ${cardId}-label`}
-    class="group flex min-w-0 items-center gap-3 rounded-xl p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+    class="group flex min-w-0 items-center gap-2 rounded-xl py-3 ps-3 pe-1 sm:gap-3 sm:pe-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     class:col-span-2={closed || past}
   >
-    <span class="grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted sm:size-16">
+    <span class="grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted sm:size-16">
       {#if event.imageUrl && event.imageUrl !== brokenImage}
         <img
           src={event.imageUrl}
@@ -96,13 +96,13 @@ function markBrokenImage(e: Event & { currentTarget: Element }) {
         {/if}
       </span>
     </span>
-    <ChevronRight class="size-4 shrink-0 text-muted-foreground group-hover:text-primary-text" aria-hidden="true" />
+    <ChevronRight class="hidden size-4 shrink-0 text-muted-foreground group-hover:text-primary-text sm:block" aria-hidden="true" />
   </a>
   {#if !closed && !past}
     <Button
       variant="ghost"
       size="icon"
-      class="me-2 min-h-11 min-w-11 text-primary-text"
+      class="me-1 min-h-11 min-w-11 text-primary-text sm:me-2"
       href={`/workspace/campus?occurrence=${encodeURIComponent(item.occurrence)}`}
       aria-label={c.follow}
       aria-describedby={`${cardId}-title`}
