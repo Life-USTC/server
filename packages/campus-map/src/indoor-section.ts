@@ -338,7 +338,13 @@ class FloorLayer extends Group {
     }
   }
 
-  draw(progress: number, end: number, room: string, zoom: number) {
+  draw(
+    progress: number,
+    end: number,
+    room: string,
+    zoom: number,
+    moving = false,
+  ) {
     const phase = Math.max(0, Math.min(1, progress - this.level + 1));
     this.visible = phase > 0;
     if (!this.visible) return;
@@ -349,7 +355,7 @@ class FloorLayer extends Group {
     const alpha = Math.min(1, phase * 1.3);
     const exposed = this.level === end && progress < this.level + 0.6;
     if (exposed) this.expose(room);
-    if (this.details) this.details.visible = exposed;
+    if (this.details) this.details.visible = exposed && !moving;
     if (this.alpha === alpha) return;
     this.alpha = alpha;
     const transparent = alpha < 1;
@@ -428,14 +434,14 @@ export class IndoorSection extends Group {
     this.end = level;
   }
 
-  draw(now: number, zoom: number) {
+  draw(now: number, zoom: number, moving = false) {
     this.started ??= now;
     const phase = this.duration
       ? Math.min(1, (now - this.started) / this.duration)
       : 1;
     this.progress = this.start + (this.end - this.start) * phase;
     for (const layer of this.floors) {
-      layer.draw(this.progress, this.end, this.room, zoom);
+      layer.draw(this.progress, this.end, this.room, zoom, moving);
     }
     return phase < 1;
   }

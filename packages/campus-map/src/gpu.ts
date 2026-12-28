@@ -582,7 +582,8 @@ export class CampusRenderer<Ride extends { key: string } = { key: string }> {
       camera.lookAt(cx, 0, -cy);
       camera.updateMatrixWorld(true);
     }
-    this.transitioning = this.section?.draw(performance.now(), zoom) ?? false;
+    this.transitioning =
+      this.section?.draw(performance.now(), zoom, moving) ?? false;
     this.r.render(this.scene, camera);
   }
   pick(x: number, y: number): string | Ride | undefined {
