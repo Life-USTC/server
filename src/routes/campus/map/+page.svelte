@@ -15,14 +15,11 @@ import type { PageData } from "./$types";
 let { data }: { data: PageData } = $props();
 const copy = $derived(data.mapCopy);
 
-const preloadFiles = [
+const criticalPreloadFiles = [
   "campuses",
   "district",
   "rooms",
   "style",
-  "sources",
-  "profiles",
-  "contained",
 ] satisfies (keyof MapAssets)[];
 type AtlasFiles = MapAssets & {
   nearby: Awaited<ReturnType<MapData["loadNearby"]>>;
@@ -45,6 +42,13 @@ onMount(() => {
   }
   async function start() {
     const lite = page.url.searchParams.get("mode") === "2d";
+    const focused3d =
+      !lite &&
+      ["campus", "place", "floor", "room"].some((key) =>
+        page.url.searchParams.has(key),
+      );
+    const warmGpu = () =>
+      void import("@life-ustc/campus-map/gpu").catch(() => undefined);
     const [campuses, district, rooms, style, sources, profiles, contained] =
       await Promise.all([
         loadAsset("campuses"),
@@ -56,6 +60,7 @@ onMount(() => {
         loadAsset("contained"),
       ]);
     if (signal.aborted) return;
+    if (focused3d) warmGpu();
     destroy = mountMap(
       {
         campuses,
@@ -87,6 +92,11 @@ onMount(() => {
         },
       },
     );
+    if (!focused3d) {
+      if ("requestIdleCallback" in window)
+        window.requestIdleCallback(warmGpu, { timeout: 1500 });
+      else setTimeout(warmGpu, 0);
+    }
     ready = true;
   }
   start().catch((error) => {
@@ -103,7 +113,7 @@ onMount(() => {
 });
 </script>
 <svelte:head>
-  {#each preloadFiles as file (file)}
+  {#each criticalPreloadFiles as file (file)}
     <link rel="preload" href={`/atlas/${file}.json`} as="fetch" crossorigin="anonymous" />
   {/each}
 </svelte:head>

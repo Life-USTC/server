@@ -141,7 +141,7 @@ export class CampusRenderer<Ride extends { key: string } = { key: string }> {
     const context = canvas.getContext("webgl2", {
       antialias: true,
       alpha: true,
-      powerPreference: "low-power",
+      powerPreference: "high-performance",
       preserveDrawingBuffer: false,
     });
     if (!context) throw Error("WebGL2 unavailable");
@@ -150,7 +150,7 @@ export class CampusRenderer<Ride extends { key: string } = { key: string }> {
       context,
       antialias: true,
       alpha: true,
-      powerPreference: "low-power",
+      powerPreference: "high-performance",
     });
     this.devicePixelRatio = window.devicePixelRatio || 1;
     this.pixelRatio = renderPixelRatio(this.devicePixelRatio, false);
