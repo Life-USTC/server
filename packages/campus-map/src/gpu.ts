@@ -56,7 +56,10 @@ function loadGltfLoader() {
 }
 
 const IDLE_PIXEL_RATIO_CAP = 2;
-const MOTION_PIXEL_RATIO_CAP = 1.25;
+// Motion uses the padded raster cache for the main map. Keep the live
+// floor/indoor pass at one physical pixel per CSS pixel so high-DPI displays
+// do not spend the interaction budget on invisible samples.
+const MOTION_PIXEL_RATIO_CAP = 1;
 
 export function renderPixelRatio(
   devicePixelRatio: number,
