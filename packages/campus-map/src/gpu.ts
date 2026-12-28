@@ -56,7 +56,10 @@ function loadGltfLoader() {
 }
 
 const IDLE_PIXEL_RATIO_CAP = 2;
-const MOTION_PIXEL_RATIO_CAP = 1.25;
+// Motion uses the padded raster cache for the main map. Keep the live
+// floor/indoor pass at one physical pixel per CSS pixel so high-DPI displays
+// do not spend the interaction budget on invisible samples.
+const MOTION_PIXEL_RATIO_CAP = 1;
 
 export function renderPixelRatio(
   devicePixelRatio: number,
@@ -141,7 +144,7 @@ export class CampusRenderer<Ride extends { key: string } = { key: string }> {
     const context = canvas.getContext("webgl2", {
       antialias: true,
       alpha: true,
-      powerPreference: "low-power",
+      powerPreference: "high-performance",
       preserveDrawingBuffer: false,
     });
     if (!context) throw Error("WebGL2 unavailable");
@@ -150,7 +153,7 @@ export class CampusRenderer<Ride extends { key: string } = { key: string }> {
       context,
       antialias: true,
       alpha: true,
-      powerPreference: "low-power",
+      powerPreference: "high-performance",
     });
     this.devicePixelRatio = window.devicePixelRatio || 1;
     this.pixelRatio = renderPixelRatio(this.devicePixelRatio, false);
@@ -579,7 +582,8 @@ export class CampusRenderer<Ride extends { key: string } = { key: string }> {
       camera.lookAt(cx, 0, -cy);
       camera.updateMatrixWorld(true);
     }
-    this.transitioning = this.section?.draw(performance.now(), zoom) ?? false;
+    this.transitioning =
+      this.section?.draw(performance.now(), zoom, moving) ?? false;
     this.r.render(this.scene, camera);
   }
   pick(x: number, y: number): string | Ride | undefined {

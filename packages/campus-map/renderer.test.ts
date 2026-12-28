@@ -32,7 +32,7 @@ test("the GPU backend is a separate entry", async () => {
   );
   assert.equal(typeof CampusRenderer, "function");
   assert.equal(renderPixelRatio(3, false), 2);
-  assert.equal(renderPixelRatio(3, true), 1.25);
+  assert.equal(renderPixelRatio(3, true), 1);
   assert.equal(renderPixelRatio(1, true), 1);
   assert.equal(renderPixelRatio(Number.NaN, false), 1);
 });
