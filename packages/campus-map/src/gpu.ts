@@ -22,7 +22,6 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { getStructureMesh } from "./architecture";
 import { CoachFleet } from "./coach";
 import {
@@ -43,6 +42,18 @@ import { floorStep } from "./world";
 
 type FloorBuilding = WorldFeature &
   Required<Pick<WorldFeature, "poly" | "h" | "lv">>;
+
+let loaderPromise:
+  | Promise<import("three/addons/loaders/GLTFLoader.js").GLTFLoader>
+  | undefined;
+
+function loadGltfLoader() {
+  if (!loaderPromise)
+    loaderPromise = import("three/addons/loaders/GLTFLoader.js").then(
+      ({ GLTFLoader }) => new GLTFLoader(),
+    );
+  return loaderPromise;
+}
 
 const IDLE_PIXEL_RATIO_CAP = 2;
 const MOTION_PIXEL_RATIO_CAP = 1.25;
@@ -105,7 +116,6 @@ export class CampusRenderer<Ride extends { key: string } = { key: string }> {
   private readonly fill: DirectionalLight;
   private readonly floor: Mesh<PlaneGeometry, ShadowMaterial>;
   private readonly selectedMat: MeshStandardMaterial;
-  private readonly loader = new GLTFLoader();
   private readonly ray = new Raycaster();
   private readonly pointer = new Vector2();
   private readonly parts: CampusPart[] = [];
@@ -258,6 +268,7 @@ export class CampusRenderer<Ride extends { key: string } = { key: string }> {
     bytes: (id: string) => Promise<Uint8Array>,
   ): Promise<void> {
     if (this.disposed) return;
+    const loader = loadGltfLoader();
     const payload = await bytes(site.id);
     if (this.disposed) return;
     const buffer =
@@ -267,7 +278,9 @@ export class CampusRenderer<Ride extends { key: string } = { key: string }> {
             payload.byteOffset + payload.byteLength,
           )
         : payload.slice().buffer;
-    const model = await this.loader.parseAsync(buffer, "");
+    const parser = await loader;
+    if (this.disposed) return;
+    const model = await parser.parseAsync(buffer, "");
     if (this.disposed) {
       disposeSceneResources(model.scenes);
       return;
