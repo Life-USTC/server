@@ -27,8 +27,14 @@ test("render geometry needs no DOM, application or database", () => {
   assert.equal(roofName("第三教学楼"), "三教");
 });
 test("the GPU backend is a separate entry", async () => {
-  const { CampusRenderer } = await import("@life-ustc/campus-map/gpu");
+  const { CampusRenderer, renderPixelRatio } = await import(
+    "@life-ustc/campus-map/gpu"
+  );
   assert.equal(typeof CampusRenderer, "function");
+  assert.equal(renderPixelRatio(3, false), 2);
+  assert.equal(renderPixelRatio(3, true), 1.25);
+  assert.equal(renderPixelRatio(1, true), 1);
+  assert.equal(renderPixelRatio(Number.NaN, false), 1);
 });
 
 test("disposing a scene releases shared model resources once", () => {

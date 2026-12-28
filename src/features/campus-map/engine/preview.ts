@@ -22,10 +22,26 @@ export function bindPreview(
   frame.append(outline, tip);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let point: { x: number; y: number; target: Element } | null = null;
+  let frameRect = frame.getBoundingClientRect();
+  const refreshRect = () => {
+    frameRect = frame.getBoundingClientRect();
+  };
+  const rectObserver = new ResizeObserver(refreshRect);
+  rectObserver.observe(frame);
+  signal.addEventListener("abort", () => rectObserver.disconnect(), {
+    once: true,
+  });
+  window.addEventListener("scroll", refreshRect, {
+    capture: true,
+    passive: true,
+    signal,
+  });
   function hide() {
+    const hadPreview = !!timer || !!point || !tip.hidden;
     clearTimeout(timer);
+    timer = undefined;
     point = null;
-    if (view.gpu?.hoverGroup) {
+    if (hadPreview && view.gpu?.hoverGroup) {
       view.gpu.highlight(null);
       view.request();
     }
@@ -156,9 +172,8 @@ export function bindPreview(
       hide();
       return;
     }
-    const r = frame.getBoundingClientRect(),
-      x = e.clientX - r.left,
-      y = e.clientY - r.top;
+    const x = e.clientX - frameRect.left,
+      y = e.clientY - frameRect.top;
     if (
       point &&
       Math.hypot(point.x - x, point.y - y) < 5 &&
@@ -167,7 +182,10 @@ export function bindPreview(
       return;
     hide();
     point = { x, y, target };
-    timer = setTimeout(() => show(x, y, target), 125);
+    timer = setTimeout(() => {
+      timer = undefined;
+      show(x, y, target);
+    }, 125);
   });
   for (const name of ["pointerdown", "pointerleave", "wheel"])
     frame.addEventListener(name, hide, { passive: true });

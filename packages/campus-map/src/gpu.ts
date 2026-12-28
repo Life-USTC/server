@@ -22,7 +22,6 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { getStructureMesh } from "./architecture";
 import { CoachFleet } from "./coach";
 import {
@@ -43,6 +42,35 @@ import { floorStep } from "./world";
 
 type FloorBuilding = WorldFeature &
   Required<Pick<WorldFeature, "poly" | "h" | "lv">>;
+
+let loaderPromise:
+  | Promise<import("three/addons/loaders/GLTFLoader.js").GLTFLoader>
+  | undefined;
+
+function loadGltfLoader() {
+  if (!loaderPromise)
+    loaderPromise = import("three/addons/loaders/GLTFLoader.js").then(
+      ({ GLTFLoader }) => new GLTFLoader(),
+    );
+  return loaderPromise;
+}
+
+const IDLE_PIXEL_RATIO_CAP = 2;
+const MOTION_PIXEL_RATIO_CAP = 1.25;
+
+export function renderPixelRatio(
+  devicePixelRatio: number,
+  moving: boolean,
+): number {
+  const ratio =
+    Number.isFinite(devicePixelRatio) && devicePixelRatio > 0
+      ? devicePixelRatio
+      : 1;
+  return Math.min(
+    ratio,
+    moving ? MOTION_PIXEL_RATIO_CAP : IDLE_PIXEL_RATIO_CAP,
+  );
+}
 
 function cutawayBounds(owner: FloorBuilding | undefined, level: number) {
   const plan = owner?.indoor?.[level];
@@ -88,7 +116,6 @@ export class CampusRenderer<Ride extends { key: string } = { key: string }> {
   private readonly fill: DirectionalLight;
   private readonly floor: Mesh<PlaneGeometry, ShadowMaterial>;
   private readonly selectedMat: MeshStandardMaterial;
-  private readonly loader = new GLTFLoader();
   private readonly ray = new Raycaster();
   private readonly pointer = new Vector2();
   private readonly parts: CampusPart[] = [];
@@ -102,6 +129,10 @@ export class CampusRenderer<Ride extends { key: string } = { key: string }> {
   private shadowKey?: string;
   private width = 0;
   private height = 0;
+  private readonly devicePixelRatio: number;
+  private pixelRatio = 1;
+  private projectionKey = "";
+  private cameraKey = "";
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -121,7 +152,9 @@ export class CampusRenderer<Ride extends { key: string } = { key: string }> {
       alpha: true,
       powerPreference: "low-power",
     });
-    this.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    this.devicePixelRatio = window.devicePixelRatio || 1;
+    this.pixelRatio = renderPixelRatio(this.devicePixelRatio, false);
+    this.r.setPixelRatio(this.pixelRatio);
     this.r.outputColorSpace = SRGBColorSpace;
     this.r.shadowMap.enabled = true;
     this.r.shadowMap.type = PCFShadowMap;
@@ -235,6 +268,7 @@ export class CampusRenderer<Ride extends { key: string } = { key: string }> {
     bytes: (id: string) => Promise<Uint8Array>,
   ): Promise<void> {
     if (this.disposed) return;
+    const loader = loadGltfLoader();
     const payload = await bytes(site.id);
     if (this.disposed) return;
     const buffer =
@@ -244,7 +278,9 @@ export class CampusRenderer<Ride extends { key: string } = { key: string }> {
             payload.byteOffset + payload.byteLength,
           )
         : payload.slice().buffer;
-    const model = await this.loader.parseAsync(buffer, "");
+    const parser = await loader;
+    if (this.disposed) return;
+    const model = await parser.parseAsync(buffer, "");
     if (this.disposed) {
       disposeSceneResources(model.scenes);
       return;
@@ -476,17 +512,34 @@ export class CampusRenderer<Ride extends { key: string } = { key: string }> {
       this.height = viewport.h;
       this.r.setSize(this.width, this.height, false);
     }
+    const close = zoom > 0.24;
+    const ratio = renderPixelRatio(this.devicePixelRatio, moving);
+    if (ratio !== this.pixelRatio) {
+      this.pixelRatio = ratio;
+      this.r.setPixelRatio(ratio);
+      this.r.setSize(this.width, this.height, false);
+    }
+    const shadows = close && !moving;
+    if (this.sun.castShadow !== shadows) {
+      this.sun.castShadow = shadows;
+      this.floor.receiveShadow = shadows;
+      if (shadows) this.r.shadowMap.needsUpdate = true;
+    }
     const camera = this.camera;
-    Object.assign(camera, {
-      left: -w / (2 * zoom),
-      right: w / (2 * zoom),
-      top: h / (2 * zoom),
-      bottom: -h / (2 * zoom),
-    });
+    const projectionKey = `${w}/${h}/${zoom}`;
+    if (this.projectionKey !== projectionKey) {
+      this.projectionKey = projectionKey;
+      Object.assign(camera, {
+        left: -w / (2 * zoom),
+        right: w / (2 * zoom),
+        top: h / (2 * zoom),
+        bottom: -h / (2 * zoom),
+      });
+      camera.updateProjectionMatrix();
+    }
     // A local, cached shadow tile follows the camera. Far views render all
     // seven meshes, without paying for shadow maps that would be sub-pixel.
     const snap = (n: number) => Math.round(n / 350) * 350;
-    const close = zoom > 0.24;
     const tile = [snap(cx), snap(cy)] as const;
     for (const p of this.parts) {
       p.frame.visible = visible.includes(p.site);
@@ -495,12 +548,12 @@ export class CampusRenderer<Ride extends { key: string } = { key: string }> {
       p.edge.material.opacity = close ? 0.65 : 1;
     }
     this.fleet.visible = zoom > 0.24;
+    this.floor.visible = close && !moving;
     const sun = this.sun;
     const shadowKey = close ? tile.join("/") : "off";
     if (this.shadowKey !== shadowKey && !moving) {
       this.shadowKey = shadowKey;
       sun.castShadow = close;
-      this.floor.visible = close;
       if (close) {
         const [a, b] = tile;
         sun.position.set(a - 490, 870, -b + 365);
@@ -513,16 +566,19 @@ export class CampusRenderer<Ride extends { key: string } = { key: string }> {
       1650,
       (Math.hypot(w, h) / zoom) * Math.tan(tilt) * 0.62 + 440,
     );
-    camera.far = d * 2 + 400;
-    camera.position.set(
-      cx + d * Math.sin(theta) * Math.sin(tilt),
-      d * Math.cos(tilt),
-      -cy + d * Math.cos(theta) * Math.sin(tilt),
-    );
-    camera.up.set(0, 1, 0);
-    camera.lookAt(cx, 0, -cy);
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld(true);
+    const cameraKey = `${w}/${h}/${zoom}/${theta}/${tilt}/${cx}/${cy}`;
+    if (this.cameraKey !== cameraKey) {
+      this.cameraKey = cameraKey;
+      camera.far = d * 2 + 400;
+      camera.position.set(
+        cx + d * Math.sin(theta) * Math.sin(tilt),
+        d * Math.cos(tilt),
+        -cy + d * Math.cos(theta) * Math.sin(tilt),
+      );
+      camera.up.set(0, 1, 0);
+      camera.lookAt(cx, 0, -cy);
+      camera.updateMatrixWorld(true);
+    }
     this.transitioning = this.section?.draw(performance.now(), zoom) ?? false;
     this.r.render(this.scene, camera);
   }
