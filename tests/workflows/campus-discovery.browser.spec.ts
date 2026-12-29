@@ -27,9 +27,7 @@ test("order concrete sessions before pagination and only offer open signups with
     await expect(links).toHaveCount(3);
     await expect(links).toContainText([2, 3, 4].map((n) => key + " " + n));
     await links.first().click();
-    await expect(page).toHaveURL(
-      new RegExp("/activities/" + key + "2"),
-    );
+    await expect(page).toHaveURL(new RegExp("/activities/" + key + "2"));
     await page.goBack();
     await expect(page).toHaveURL(/order=closing/);
     await page

@@ -17,11 +17,10 @@ export const GET: RequestHandler = async ({ url }) => {
     places.some((id) => !destination(id))
   )
     error(400);
-  return json(
-    await mapRecords(
-      query,
-      places.map((id) => destination(id)!.id),
-      offset,
-    ),
-  );
+  const placeIds = places.map((id) => {
+    const place = destination(id);
+    if (!place) error(400);
+    return place.id;
+  });
+  return json(await mapRecords(query, placeIds, offset));
 };
