@@ -27,8 +27,14 @@ requirements:
     - Require literal text evidence or a reference to an actual processed image. Require tool results for any linked event or earlier item.
     - For articles and recaps, lead with concrete findings and methods. For announcements and interruptions, lead with relevant details and explicit requirements. Omit inferred status and unsupported claims about participation. Check summary clauses separately from the session link. Fall back to complete original sentences containing verified highlights.
     - Verify a proposed event against tool results, quoted subject and schedule, competing sessions and current catalog facts. Keep official title, venue and times. Do not copy inferred signup requirements or audiences.
-    - Reject malformed proposals and invalid tool references before publishing. Within a valid proposal, skip ambiguous links, poster-only items, unverified changes and unsupported times. Publish independently supported content and record why an item was skipped.
+    - Reject malformed proposals and invalid tool references before publishing. Within a valid proposal, skip ambiguous links, unverified changes and unsupported times. Publish independently supported content and record why an item was skipped.
+    - For poster announcements, require an image registered on the current revision and actually read during analysis. Confirm the schedule with a separate tool-free transcription of the cited images, without showing it the proposal. Match the activity venue, reject conflicting dates and keep the original image reference. Do not turn poster text into article highlights, inferred participation conditions or actions.
+    - Interpret time in Shanghai. Use only a clock supported by a unique quoted slot, distinguish a latest completion bound from an occurrence, and never join disconnected dates or breaks into one interval.
     - Keep up to four distinct literal body highlights in model order. Discard single-character fragments, invalid or extra highlights without relaxing item evidence or event checks.
+    - Distinguish voluntary participation in a session from administrative duties, assessments and service hours per statement. An announcement may still invite the community to an event. Keep administrative and uncertain proposals out of the activity list and calendar. Preserve independent deadlines and service changes.
+    - For a sole public PDF with no body, bind the checked attachment hash to the proposal. Bound the conversion and extracted text, exclude generated image captions and omit highlights and content logs. A registered page image goes through the same independent poster verification as any other image.
+    - A short announcement may support a slot through its full headline together with an exact venue in its body. Reject a conflicting date. Whitespace normalization may recover a unique literal span of the original text.
+    - Reuse a published standalone occurrence only after independently verifying each source. Require a distinctive shared subject, precise time, supported venue and compatible audiences. Keep ambiguous, conflicting or simultaneous unrelated sessions separate.
     - Preserve activity, deadline and service impact as distinct items with Shanghai date precision. A recap alone creates no upcoming event.
     - Process legacy pending proposals without a new model run, budget charge or reminder. Never replace a newer result with a stale one.
 - id: agent.queue
@@ -42,10 +48,11 @@ requirements:
     - Count attempts against an atomic daily allowance and retain operational metadata for 30 days.
     - Show administrators only published results and their visible source links. Count article links individually, group them by official Young session and count standalone activities, service notices and deadlines by occurrence. Exclude withdrawn revisions, private drafts and manual reassignment of a proposed session.
     - Keep global processing settings separate from the results. Reject per-article decisions.
-    - Request a strict structured article submission on every model round. Allow direct submission or up to three lookups. Keep submission separate from read tools. Validate the response, timestamps and source evidence independently before publishing.
+    - Request a strict structured article submission on every model round. Allow direct submission or up to three lookups, plus at most one independent poster check per scheduled article. Keep submission separate from read tools. Validate the response, timestamps and source evidence independently before publishing.
     - When configured, route public article requests through the authenticated AI Gateway using the Worker’s DeepSeek credential. Disable response caching and automatic retries. Link each model span to its Gateway log and tag each request with the trace, revision, article and round.
     - Keep Workers Logs and the run ledger free of content. Export completed or failed runs through OTLP in the background. A monitoring failure must never interrupt inference or trigger a retry.
     - Only an explicit content opt-in may record public text analysis inputs, outputs, tool arguments and results in Agent Activity and Gateway logs. Keep poster inputs, free-text questions, personal and channel conversations out of content logs.
+    - Within the existing four model rounds, allow one correction for malformed tool arguments or invalid structured output. Tool failures cannot serve as lookup receipts. Reject unresolved errors without storing unverified facts.
     - Classify known analysis failures with bounded reason codes. Do not record prompts, tool arguments, private text or secrets in operational metrics.
 - id: agent.trusted-channel
   category: behavior
@@ -71,7 +78,7 @@ requirements:
     - Exclude ended, cancelled, resolved and undated items from upcoming results. Keep history accessible.
     - Use the same search terms in published news, campus discovery and the related-item tool.
     - Combine keyword candidates with bounded semantic neighbors for event and published-item tools. Respect explicit campus and date constraints, reject missing catalog entries and discard stale vectors. Use keyword results when semantic search is unavailable.
-    - Keep exact event titles and literal phrases ahead of semantic alternatives. Preserve competing sessions and prefer an explicitly requested Shanghai start minute. A candidate on a different verified day cannot block a standalone activity.
+    - Keep exact event titles and literal phrases ahead of semantic alternatives. Preserve competing sessions and prefer an explicitly requested Shanghai start minute. A disjoint time window or clearly unrelated subject and venue cannot block a standalone activity. Keep plausible competing sessions unresolved, even with an identical start and room. Do not infer a link from a search hit alone.
     - Show at most six results per tool lookup and report truncation. Limit citations, item references and event choices to results actually shown. Use the folded news ranking without loading an entire list page.
     - Match an explicit Shanghai day and optional time against one published statement, with all supplied subjects and locations on that statement. Keep literal article matches. A day-only time cannot establish a specific hour.
     - Give analysis and conversation tools the Shanghai publication timestamp, including for an updated source, so relative dates share the reader's calendar day.

@@ -35,7 +35,9 @@ const draft: Proposal = {
   imageIds: [],
 };
 
-const noEvents = {} as Prisma.TransactionClient;
+const noEvents = {
+  $queryRaw: async () => [],
+} as unknown as Prisma.TransactionClient;
 
 test("recognize a republished notice activity only with independent date and topic evidence", async () => {
   const previous = {
@@ -555,4 +557,115 @@ test("future dates remain available as text for unverified corrections", async (
   assert.deepEqual(result.skipped, [
     { position: 0, reason: "unverified_change" },
   ]);
+});
+
+test("participation belongs to a session, not its publication or deadline", async () => {
+  const quotation = "2027年5月3日10:00在学术交流中心举行体验课。";
+  const deadline = "请在2027年4月30日前提交申请。";
+  const article = { title: "来访安排", body: quotation + deadline };
+  const activity: Statement = {
+    ...item,
+    kind: "activity",
+    change: "announcement",
+    title: article.title,
+    locations: ["学术交流中心"],
+    evidence: quotation,
+    start: "2027-05-03T10:00",
+    end: null,
+  };
+  for (const participation of [
+    "procedure",
+    "uncertain",
+    null,
+    "event",
+  ] as const) {
+    const result = await automaticProjection(
+      noEvents,
+      article,
+      {
+        ...draft,
+        items: [
+          { ...activity, participation },
+          {
+            ...item,
+            kind: "deadline",
+            evidence: deadline,
+            start: null,
+            end: "2027-04-30",
+          },
+        ],
+      },
+      "rev",
+    );
+    assert.deepEqual(
+      result.items.map((i) => i.kind),
+      participation === "event" ? ["activity", "deadline"] : ["deadline"],
+    );
+    assert.deepEqual(
+      result.skipped,
+      participation === "event" ? [] : [{ position: 0, reason: "notice_only" }],
+    );
+  }
+});
+
+test("a title slot needs a matching venue in the full text, with no conflicting date", async () => {
+  const title = "2027年4月12日19:00 春季室内乐";
+  const body = "地点在艺术中心剧院";
+  const event: Statement = {
+    ...item,
+    participation: "event",
+    kind: "activity",
+    title,
+    locations: ["艺术中心剧院"],
+    start: "2027-04-12T19:00",
+    end: null,
+    evidence: `${title}\n${body}`,
+  };
+  const submit = (text: string) =>
+    automaticProjection(
+      noEvents,
+      { title, body: text },
+      { ...draft, items: [{ ...event, evidence: `${title}\n${text}` }] },
+      "rev",
+    );
+  assert.equal((await submit(body)).items.length, 1);
+  assert.equal((await submit("")).items.length, 0);
+  assert.equal((await submit("仅线上举行")).items.length, 0);
+  assert.equal((await submit(`${body}，改为4月13日`)).items.length, 0);
+});
+
+test("a reordered venue can recover one literal address without adding or skipping words", async () => {
+  const apply = (place: string) => {
+    const evidence = `2027年4月12日19:00 在${place}举行`;
+    return automaticProjection(
+      noEvents,
+      { title: "开放日", body: evidence },
+      {
+        ...draft,
+        items: [
+          {
+            ...item,
+            kind: "activity",
+            title: "开放日",
+            locations: ["科学楼礼堂（文昌路19号）"],
+            start: "2027-04-12T19:00",
+            end: null,
+            evidence,
+          },
+        ],
+      },
+      "rev",
+    );
+  };
+  assert.deepEqual((await apply("文昌路19号科学楼礼堂")).items[0].locations, [
+    "文昌路19号科学楼礼堂",
+  ]);
+  assert.deepEqual(
+    (await apply("文昌路19号，另一场在科学楼礼堂")).items[0].locations,
+    [],
+  );
+  assert.deepEqual(
+    (await apply("文昌路190号科学楼礼堂")).items[0].locations,
+    [],
+  );
 });

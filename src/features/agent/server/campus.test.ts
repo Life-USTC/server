@@ -352,3 +352,59 @@ test("news tools and publication analysis use the same local day across a UTC ye
   );
   assert.ok(result && "proposal" in result);
 });
+
+test("a short article can survive an unavailable picture without a poster receipt", async () => {
+  const failed = Object.assign(Error("unavailable"), {
+    code: "publication_image_origin_error",
+  });
+  const imagePost = {
+    ...data,
+    posters: async () => {
+      throw failed;
+    },
+    article: async () => ({
+      revisionId: "rev",
+      title: "停水",
+      body: "明天停水",
+      publishedAt: null,
+      imageIds: ["f".repeat(64)],
+    }),
+  };
+  const value = {
+    intent: "announcement",
+    summary: "明天停水",
+    tags: [],
+    highlights: [],
+    items: [],
+  };
+  const result = await run({ publicationId: "p" }, value, [], imagePost);
+  assert.ok(result && "proposal" in result);
+  assert.equal(result.proposal.unavailableImages, true);
+  assert.deepEqual(result.proposal.imageIds, []);
+  await assert.rejects(
+    run({ publicationId: "p" }, value, [], {
+      ...imagePost,
+      article: async () => ({ ...(await imagePost.article()), body: "" }),
+    }),
+    /unavailable/,
+  );
+});
+
+test("article lookup accepts a complete long title within the statement bound", async () => {
+  const keyword =
+    "A Research Seminar on the Development of Modern Methods for Interdisciplinary Research";
+  const { tools } = campusTools(
+    {
+      ...data,
+      activities: async (args) => {
+        assert.equal(args.keyword, keyword);
+        return [];
+      },
+    },
+    false,
+  );
+  const lookup = tools.get("search_activities");
+  assert.ok(lookup);
+  await lookup.execute({ keyword });
+  assert.throws(() => lookup.execute({ keyword: "x".repeat(161) }));
+});

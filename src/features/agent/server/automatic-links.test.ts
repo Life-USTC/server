@@ -257,3 +257,28 @@ test("the model cannot mark its own links as automatically published", () => {
   assert.equal(result.items[0].linkEvidence, null);
   assert.ok(!("automaticLinks" in result));
 });
+
+test("a catalog match needs an event time rather than a deadline with the same digits", () => {
+  const when = "2027年1月7日 晚上7:00";
+  const statement = {
+    ...item,
+    evidence: when,
+    linkEvidence: { subject: session.name, when, unique: true },
+  };
+  assert.equal(
+    verifiedSession(statement, { ...article, body: `${when} 举行` }, [session]),
+    session,
+  );
+  assert.equal(
+    verifiedSession(statement, { ...article, body: `${when} 前完成` }, [
+      session,
+    ]),
+    undefined,
+  );
+  assert.equal(
+    verifiedSession(statement, { ...article, body: `截止时间：${when}` }, [
+      session,
+    ]),
+    undefined,
+  );
+});

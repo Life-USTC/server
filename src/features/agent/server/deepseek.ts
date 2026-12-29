@@ -42,7 +42,6 @@ export function requestCompletion(
     transport?: typeof fetch;
   },
   body: string,
-  round: number,
 ) {
   const init = {
     method: "POST",
@@ -65,6 +64,7 @@ export function requestCompletion(
   const send = getCloudflareAiGatewayFetch();
   if (!send || !/^[a-z0-9-]{1,64}$/.test(gateway))
     throw Error("provider failure");
+  article.gatewayRequests = (article.gatewayRequests ?? 0) + 1;
   return send(
     `https://workers-binding.ai/ai-gateway/gateways/${gateway}/deepseek/${endpoint}`,
     {
@@ -80,7 +80,8 @@ export function requestCompletion(
           trace_id: meter.runId?.replaceAll("-", "").toLowerCase(),
           publication_id: article.id,
           revision_id: article.revisionId,
-          round: round + 1,
+          round: article.gatewayRequests,
+          ...(output?.name === "transcribe_schedule" && { stage: output.name }),
         }),
       },
     },

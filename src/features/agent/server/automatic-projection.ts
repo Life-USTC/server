@@ -1,170 +1,51 @@
-import { activityOccurrence } from "@/features/activities/lib/activity";
 import { standaloneActivitiesSql } from "@/features/activities/server/activity";
 import { Prisma } from "@/generated/prisma/client";
 import {
-  formatShanghaiTimestamp,
   nextShanghaiMidnightMs,
   startOfShanghaiDayMs,
 } from "@/lib/time/shanghai-format";
+import { coalesceStandaloneActivities } from "./activity-dedup";
 import {
+  headlineAndVenue,
+  isParticipationEvent,
   itemInterval,
   occurrenceId,
   type Proposal,
   type Statement,
 } from "./analysis";
 import { automaticItems, automaticSummary } from "./automatic-links";
-import { quotedSchedule } from "./dated-question";
+import {
+  couldShareEvent,
+  type EventChoice,
+  eventChoices,
+} from "./event-ambiguity";
 import { visibleStatementsSql } from "./items";
+import { type PosterSource, posterSource } from "./poster-source";
+import {
+  groundedHeadline,
+  groundedInterval,
+  groundedTimeReference,
+  quotedPrecision,
+} from "./schedule-evidence";
 
 type Source = {
   title: string;
   body: string;
   publishedAt?: Date | null;
   sourceId?: string;
+  documentId?: string;
+  imageIds?: string[];
 };
 type Item = Prisma.CampusItemCreateManyInput;
 type Interval = ReturnType<typeof itemInterval>;
 type SkipReason =
   | "ambiguous_event"
+  | "notice_only"
   | "missing_schedule"
   | "conflicting_schedule"
   | "unsupported_source"
   | "unverified_change"
   | "duplicate_occurrence";
-
-const dateParts =
-  /(?<!\d)(?:(?:\d{4}年)?\d{1,2}月\d{1,2}[日号]|\d{4}[./-]\d{1,2}[./-]\d{1,2}|\d{1,2}[日号])/gu;
-const clockParts = /(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?!\d)/gu;
-const range = /[–—~～至到-]/u;
-// A clock belongs to the date immediately before it, apart from weekdays
-// and punctuation. A second clock can continue a range on the same date.
-const dateClockGap = /^\s*(?:\([^\n()]{1,15}\))?\s*(?:T|[：:])?\s*$/u;
-const rangeGap =
-  /^\s*(?:\([^\n()]{1,15}\)\s*)?(?:[–—~～-]+|至|到|to|through|until)\s*$/iu;
-const startsLabel =
-  /(?:^|[\n。;])\s*([^\n。;:]{0,16}?)(?:开始|起始|开放|生效)(?:日期|时间)?\s*:\s*$/u;
-const endsLabel =
-  /^\s*(?:\([^\n()]{1,15}\)\s*)?(?:[。;]\s*)?([^\n。;:]{0,16}?)(?:截止|结束|终止|关闭)(?:日期|时间)?\s*:\s*$/u;
-
-type CalendarDay = {
-  year?: string;
-  month: string;
-  day: string;
-};
-
-type SourceDate = CalendarDay & { time?: string; from: number; until: number };
-
-function sourceDates(source: string) {
-  const text = source.normalize("NFKC");
-  const dates = [...text.matchAll(dateParts)];
-  const result: SourceDate[] = [];
-  let previous: CalendarDay | undefined;
-  let previousEnd = 0;
-  for (const [index, match] of dates.entries()) {
-    const { year, month, day } = quotedSchedule(match[0].replaceAll("-", "/"));
-    const short = /^\d{1,2}[日号]$/u.test(match[0]);
-    const gap = text.slice(previousEnd, match.index);
-    const implied = short && range.test(gap) && !gap.includes("\n");
-    const date =
-      month && day
-        ? { year, month, day }
-        : previous && implied
-          ? {
-              year: previous.year,
-              month: previous.month,
-              day: match[0].slice(0, -1).padStart(2, "0"),
-            }
-          : undefined;
-    if (!date) continue;
-    previous = date;
-    const end = match.index + match[0].length;
-    previousEnd = end;
-    const suffix = text.slice(end, dates[index + 1]?.index);
-    const [first, last] = suffix.matchAll(clockParts);
-    if (!first || !dateClockGap.test(suffix.slice(0, first.index))) {
-      result.push({ ...date, from: match.index, until: end });
-      continue;
-    }
-    result.push({
-      ...date,
-      time: `${first[1].padStart(2, "0")}:${first[2]}`,
-      from: match.index,
-      until: end + first.index + first[0].length,
-    });
-    if (
-      last &&
-      rangeGap.test(suffix.slice(first.index + first[0].length, last.index))
-    )
-      result.push({
-        ...date,
-        time: `${last[1].padStart(2, "0")}:${last[2]}`,
-        from: end + last.index,
-        until: end + last.index + last[0].length,
-      });
-  }
-  return { text, dates: result };
-}
-
-function matchesDate(
-  date: SourceDate,
-  actual: Date,
-  dayOnly: boolean,
-  article: Source,
-) {
-  const time = formatShanghaiTimestamp(actual);
-  if (date.month !== time.slice(5, 7) || date.day !== time.slice(8, 10))
-    return false;
-  const year = time.slice(0, 4);
-  if (date.year && date.year !== year) return false;
-  if (!date.year) {
-    // Resolve a yearless date around publication. A date with no stated year
-    // and no reference near publication cannot ground a distant occurrence.
-    const declaredYear = /(?<!\d)(\d{4})年/u.exec(article.title)?.[1];
-    const nearby =
-      article.publishedAt &&
-      Math.abs(+actual - +article.publishedAt) < 183 * 86_400_000;
-    if (declaredYear ? declaredYear !== year : !nearby) return false;
-  }
-  return dayOnly
-    ? !date.time
-    : date.time === time.slice(11, 16) &&
-        time.slice(17, 19) === "00" &&
-        actual.getUTCMilliseconds() === 0;
-}
-
-function groundedInterval(
-  interval: Interval,
-  article: Source,
-  evidence: string,
-) {
-  const { startsAt, endsAt, startDay, endDay } = interval;
-  const last = endsAt && new Date(+endsAt - (endDay ? 1 : 0));
-  // The item quote supplies the schedule. Older analyses may quote the
-  // affected scope followed immediately by a schedule on the next line.
-  const next = article.body.indexOf(evidence) + evidence.length;
-  const following = /^[ \t]*\n([^\n]{1,120})/u.exec(article.body.slice(next));
-  const quoted = sourceDates(evidence);
-  const { dates, text } =
-    !quoted.dates.length && following ? sourceDates(following[1]) : quoted;
-  const start = startsAt
-    ? dates.findIndex((date) => matchesDate(date, startsAt, startDay, article))
-    : -1;
-  if (startsAt && start < 0) return false;
-  if (!last) return true;
-  if (start < 0)
-    return dates.some((date) => matchesDate(date, last, endDay, article));
-  if (endDay && startDay && matchesDate(dates[start], last, true, article))
-    return true;
-  // Neighboring dates are only an interval if the text connects them
-  // or labels them as the boundaries of the same window.
-  const end = dates[start + 1];
-  if (!end || !matchesDate(end, last, endDay, article)) return false;
-  const gap = text.slice(dates[start].until, end.from);
-  if (rangeGap.test(gap)) return true;
-  const begins = startsLabel.exec(text.slice(0, dates[start].from));
-  const finishes = endsLabel.exec(gap);
-  return Boolean(begins && finishes && begins[1].trim() === finishes[1].trim());
-}
 
 function present(terms: readonly string[], text: string) {
   return [...new Set(terms)].filter(
@@ -172,8 +53,38 @@ function present(terms: readonly string[], text: string) {
   );
 }
 
+// A place and its address may be quoted in the opposite order. Only
+// recover a single contiguous span made entirely of the supplied fragments,
+// with no added words, numbers or other intervening fields.
+function locationSpan(location: string, text: string) {
+  const parts = location.split(/[\p{P}\s]+/u).filter(Boolean);
+  if (parts.length < 2 || parts.some((part) => part.length < 2)) return;
+  const spans = parts.map((part) => ({ part, start: text.indexOf(part) }));
+  if (
+    spans.some(
+      ({ part, start }) => start < 0 || start !== text.lastIndexOf(part),
+    )
+  )
+    return;
+  if (spans.every((span, i) => i === 0 || span.start > spans[i - 1].start))
+    return;
+  spans.sort((a, b) => a.start - b.start);
+  const last = spans[spans.length - 1];
+  const literal = text.slice(spans[0].start, last.start + last.part.length);
+  if (
+    literal.includes("\n") ||
+    literal.length > 80 ||
+    normalized(literal) !== normalized(spans.map((s) => s.part).join(""))
+  )
+    return;
+  return literal;
+}
+
 function sourceLocations(locations: string[], text: string) {
   const supported = locations.flatMap((location) => {
+    if (text.includes(location)) return [location];
+    const literalPlace = locationSpan(location, text);
+    if (literalPlace) return [literalPlace];
     const characters = Array.from(location);
     // Keep the place as written when the proposed location adds a prefix
     // absent from the notice, such as a campus name before a building.
@@ -181,7 +92,7 @@ function sourceLocations(locations: string[], text: string) {
       const literal = characters.slice(i).join("");
       if (text.includes(literal)) return [literal];
     }
-    return text.includes(location) ? [location] : [];
+    return [];
   });
   return [...new Set(supported)];
 }
@@ -201,41 +112,6 @@ function supportedText(item: Statement, article: Source) {
     action:
       item.action && item.evidence.includes(item.action) ? item.action : null,
   };
-}
-
-async function eventChoiceStarts(tx: Prisma.TransactionClient, ids: string[]) {
-  const official: string[] = [];
-  const extracted: string[] = [];
-  for (const id of ids) {
-    const occurrence = activityOccurrence(id);
-    if (occurrence) extracted.push(occurrence);
-    else official.push(id);
-  }
-  const [events, activities] = await Promise.all([
-    official.length
-      ? tx.youngEvent.findMany({
-          where: { youngId: { in: official }, sourceMissing: false },
-          select: { youngId: true, startAt: true },
-        })
-      : [],
-    extracted.length
-      ? tx.$queryRaw<
-          { occurrence: string; startsAt: Date | null }[]
-        >(Prisma.sql`
-        SELECT occurrence,"startsAt"
-        FROM (${standaloneActivitiesSql(Prisma.sql`ci.occurrence=ANY(${extracted}::text[])`)}) a`)
-      : [],
-  ]);
-  const eventStarts = new Map(
-    events.map((event) => [event.youngId, event.startAt]),
-  );
-  const activityStarts = new Map(
-    activities.map((item) => [item.occurrence, item.startsAt]),
-  );
-  return [
-    ...official.map((id) => eventStarts.get(id) ?? null),
-    ...extracted.map((id) => activityStarts.get(id) ?? null),
-  ];
 }
 
 type PublishedActivity = {
@@ -262,6 +138,7 @@ async function verifyStandaloneActivity(
   item: Statement,
   article: Source,
   interval: Interval,
+  posterOccurrence?: string,
 ) {
   const { related, linkEvidence: proof } = item;
   if (!related || !proof?.unique || !article.body.includes(proof.when)) return;
@@ -282,13 +159,14 @@ async function verifyStandaloneActivity(
     WHERE i."startsAt" IS NOT NULL`);
   if (!prior) return;
   const title = normalized(prior.title);
-  if (!title.includes(subject) || !source.includes(title)) return;
+  if (!title.includes(subject)) return;
+  // A reprint can have a different headline. In that case require the exact
+  // occurrence independently reproduced from the poster, without its link.
+  if (!source.includes(title) && posterOccurrence !== related) return;
   // Use the quoted old date to validate the reference. A correction may
   // replace the schedule, but only the original publisher can change it.
-  const { dates } = sourceDates(proof.when);
   if (
-    dates.length !== 1 ||
-    !matchesDate(dates[0], prior.startsAt, prior.startDay, article)
+    !groundedTimeReference(proof.when, prior.startsAt, prior.startDay, article)
   )
     return;
   if (item.change === "announcement") {
@@ -372,19 +250,6 @@ async function verifyStandaloneActivity(
   return prior;
 }
 
-function couldShareEventDate(
-  { startsAt, endsAt, endDay }: Interval,
-  choice: Date | null,
-) {
-  if (!startsAt || !choice) return true;
-  const lastDay =
-    endsAt && endDay ? new Date(+endsAt - 1) : (endsAt ?? startsAt);
-  return (
-    +choice >= startOfShanghaiDayMs(startsAt) &&
-    +choice < nextShanghaiMidnightMs(lastDay)
-  );
-}
-
 function exactText(text: string) {
   return text.normalize("NFKC").trim().replace(/\s+/gu, " ");
 }
@@ -421,7 +286,19 @@ function mergeSameActivitySlots(candidates: Item[]) {
   }
   const removed = new Set<number>();
   const replacements = new Map<number, Item>();
-  for (const group of slots.values()) {
+  for (const slot of slots.values()) {
+    if (slot.length < 2) continue;
+    const posters = slot.filter((item) => item.imageId);
+    // A roundup can use its headline on two simultaneous poster sessions.
+    // Distinct verified poster subjects must not collapse into that headline.
+    if (new Set(posters.map((item) => item.occurrence)).size > 1) continue;
+    const text = slot.filter((item) => !item.imageId);
+    // Poster audiences and actions are unknown. Do not treat their absence
+    // as proof that a more specific, verbatim requirement can be removed.
+    if (text.length) {
+      for (const poster of posters) removed.add(poster.position);
+    }
+    const group = text.length ? text : slot;
     if (group.length < 2) continue;
     const scopes = group.map((item) =>
       Array.isArray(item.audiences) ? item.audiences.map(exactText) : [],
@@ -469,30 +346,59 @@ export async function automaticProjection(
   draft: Proposal,
   revisionId: string,
 ) {
-  const highlights = present(draft.highlights, article.body);
+  if (article.documentId !== draft.documentId)
+    throw Error("unverified document");
+  const highlights = article.documentId
+    ? []
+    : present(draft.highlights, article.body);
   const tags = present(draft.tags, `${article.title}\n${article.body}`);
   const summary = automaticSummary(draft.summary, article.body, highlights);
+  const preciseItems = draft.items.map(quotedPrecision);
+  const posters = new Map<number, PosterSource>();
+  if (draft.intent !== "report") {
+    for (const [position, item] of preciseItems.entries()) {
+      if (!item.imageId) continue;
+      const source = posterSource(item, article, draft);
+      if (source) posters.set(position, source);
+    }
+  }
   const linked = new Map(
-    (await automaticItems(tx, article, draft)).map((item) => [
+    (await automaticItems(tx, article, draft, posters)).map((item) => [
       item.position,
       item,
     ]),
   );
   const candidates: Item[] = [];
   const skipped: { position: number; reason: SkipReason }[] = [];
-  let choiceStarts: (Date | null)[] | undefined;
-  for (const [position, item] of draft.items.entries()) {
+  let choices: (EventChoice | null)[] | undefined;
+  for (const [position, proposed] of preciseItems.entries()) {
+    const poster = posters.get(position);
+    const item = poster?.item ?? proposed;
+    const combined =
+      !poster && draft.items.length === 1
+        ? headlineAndVenue(item, article)
+        : undefined;
+    const source =
+      poster?.article ?? (combined ? { ...article, body: combined } : article);
     const skip = (reason: SkipReason) => skipped.push({ position, reason });
+    if (item.kind === "activity" && !isParticipationEvent(item)) {
+      skip("notice_only");
+      continue;
+    }
     const link = linked.get(position);
     if (link) {
-      candidates.push({ ...link, revisionId });
+      candidates.push({
+        ...link,
+        revisionId,
+        ...(poster && { imageId: poster.imageId }),
+      });
       continue;
     }
     if (
       draft.intent === "report" ||
       item.imageId ||
       Array.from(item.evidence).length < 4 ||
-      !article.body.includes(item.evidence)
+      !source.body.includes(item.evidence)
     ) {
       skip("unsupported_source");
       continue;
@@ -502,9 +408,26 @@ export async function automaticProjection(
       continue;
     }
     const interval = itemInterval(item);
+    const facts = supportedText(item, source);
+    const observed = occurrenceId(
+      {
+        ...item,
+        ...facts,
+        related: null,
+        title: poster?.subject ?? facts.title,
+      },
+      revisionId,
+      position,
+    );
     const original =
       item.kind === "activity" && !item.youngId && item.related
-        ? await verifyStandaloneActivity(tx, item, article, interval)
+        ? await verifyStandaloneActivity(
+            tx,
+            item,
+            source,
+            interval,
+            poster ? observed : undefined,
+          )
         : undefined;
     if (!original && (item.related || item.change !== "announcement")) {
       skip(
@@ -526,7 +449,9 @@ export async function automaticProjection(
     }
     if (
       !inheritedSchedule &&
-      !groundedInterval(interval, article, item.evidence)
+      (combined
+        ? !groundedHeadline(interval, article)
+        : !groundedInterval(interval, source, item.evidence, item.kind))
     ) {
       skip("conflicting_schedule");
       continue;
@@ -536,22 +461,16 @@ export async function automaticProjection(
       !item.related &&
       draft.eventChoices?.length
     ) {
-      // The tool collects candidates across all activities in the article.
-      // Only ruled-out dates can be ignored when creating a standalone item.
-      choiceStarts ??= await eventChoiceStarts(tx, draft.eventChoices);
+      choices ??= await eventChoices(tx, draft.eventChoices);
       if (
-        choiceStarts.some((choice) => couldShareEventDate(interval, choice))
+        choices.some((choice) =>
+          couldShareEvent(interval, item, source, choice),
+        )
       ) {
         skip("ambiguous_event");
         continue;
       }
     }
-    const facts = supportedText(item, article);
-    const occurrence = occurrenceId(
-      { ...item, ...facts },
-      revisionId,
-      position,
-    );
     candidates.push({
       revisionId,
       position,
@@ -559,8 +478,9 @@ export async function automaticProjection(
       change: item.change,
       ...facts,
       ...interval,
-      occurrence,
+      occurrence: item.related ?? observed,
       evidence: item.evidence,
+      ...(poster && { imageId: poster.imageId }),
       ...(original && {
         title: original.title,
         ...(item.change === "announcement" && {
@@ -575,7 +495,12 @@ export async function automaticProjection(
       }),
     });
   }
-  const grounded = mergeSameActivitySlots(candidates);
+  const grounded = await coalesceStandaloneActivities(
+    tx,
+    mergeSameActivitySlots(candidates),
+    article,
+    new Set(draft.items.flatMap(({ related }, i) => (related ? [i] : []))),
+  );
   const occurrences = new Map<string, number>();
   for (const { occurrence } of grounded)
     occurrences.set(occurrence, (occurrences.get(occurrence) ?? 0) + 1);

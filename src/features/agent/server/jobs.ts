@@ -175,7 +175,11 @@ async function publish(
       summary,
       tags,
       highlights,
-      imageIds: [],
+      imageIds: [
+        ...new Set(
+          items.flatMap((item) => (item.imageId ? [item.imageId] : [])),
+        ),
+      ],
     };
     await tx.campusBrief.upsert({
       where: { revisionId },
@@ -246,7 +250,7 @@ export async function processJob(
   }
   try {
     const signal = AbortSignal.timeout(45000);
-    const article = await data.article(claim.publicationId);
+    const article = await data.article(claim.publicationId, signal);
     if (article?.revisionId !== claim.revisionId) {
       await finish({ status: "stale" });
       return "stale";
@@ -285,6 +289,7 @@ export async function processJob(
           signal,
           transport,
           meter,
+          { verifyPosters: true },
         ),
     );
     if (!result || !("status" in result) || result.status !== "candidate") {

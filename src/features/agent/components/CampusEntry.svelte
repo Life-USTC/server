@@ -35,7 +35,6 @@ const href = $derived(publicationDetailHref(item.publicationId, from));
 const activityId = $derived(
   item.kind === "activity" ? entryActivityId(item) : null,
 );
-const latest = $derived(articleId && articleId !== item.publicationId);
 const closed = $derived(isClosed(item.state));
 const past = $derived(isPast(item.state));
 // Once applications are open, the next useful date is the deadline.
@@ -57,14 +56,7 @@ const period = $derived(
       </h2>
     {/if}
     <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
-      {#if closed || past || item.state === "undated"}
-        <span class={["font-medium", item.state === "cancelled" ? "text-destructive-text" : "text-muted-foreground"]}>
-          {c.state[item.state]}
-        </span>
-      {:else if item.change === "update"}
-        <span class="font-medium text-primary-text">{c.changed}</span>
-      {/if}
-      {#if !closed && item.state !== "undated"}
+      {#if item.state !== "undated"}
         <span class="tabular-nums" class:text-muted-foreground={past}>{periodText(period, c)}</span>
       {/if}
       {#if item.locations.length}
@@ -78,9 +70,6 @@ const period = $derived(
           <UsersRound aria-hidden="true" class="mt-0.5 size-3.5 shrink-0 self-start" />
           <span>{item.audiences.join(" · ")}</span>
         </span>
-      {/if}
-      {#if latest}
-        <a class="text-primary-text underline underline-offset-4" {href}>{c.latest}</a>
       {/if}
       {#if activityId && !articleId}
         <a class="text-primary-text hover:underline" {href}>{c.source}</a>

@@ -139,3 +139,171 @@ test("capture a failed tool attempt with a bounded reason and leave later calls 
     ],
   );
 });
+
+const structuredOutput = {
+  name: "submit",
+  description: "Submit verified results",
+  parameters: z.strictObject({ source: z.string() }),
+};
+
+function functionReply(name: string, args: string) {
+  const c = call(name);
+  return Response.json({
+    choices: [
+      {
+        finish_reason: "tool_calls",
+        message: {
+          content: null,
+          tool_calls: [{ ...c, function: { ...c.function, arguments: args } }],
+        },
+      },
+    ],
+    usage: { prompt_tokens: 20, completion_tokens: 8 },
+  });
+}
+
+test("repair invalid structured lookup parameters before executing a read", async () => {
+  const meter = createMeter();
+  meter.steps = [];
+  const invalid = "cannot parse this date";
+  const responses = transport(
+    functionReply("search", JSON.stringify({ date: invalid })),
+    functionReply("search", '{"date":"2027-01-02"}'),
+    functionReply("submit", '{"source":"p1"}'),
+  );
+  let reads = 0;
+  let requests = 0;
+  const result = await runAgent({
+    ...defaults,
+    input: "notice",
+    system: "instructions",
+    meter,
+    output: {
+      ...structuredOutput,
+      validate(value, trace) {
+        assert.deepEqual(value, { source: "p1" });
+        assert.deepEqual(trace, ["search"]);
+      },
+    },
+    tools: new Map([
+      [
+        "search",
+        tool("Search", z.strictObject({ date: z.iso.date() }), async (args) => {
+          reads++;
+          assert.equal(args.date, "2027-01-02");
+          return { source: "p1" };
+        }),
+      ],
+    ]),
+    transport: (async (url, init) => {
+      if (++requests === 2) {
+        const body = JSON.parse(String(init?.body));
+        assert.match(body.messages.at(-1).content, /search.*date/u);
+        assert.equal(JSON.stringify(body.messages).includes(invalid), false);
+        assert.equal(body.tool_choice, "required");
+      }
+      return responses(url, init);
+    }) as typeof fetch,
+  });
+  assert.deepEqual(result.value, { source: "p1" });
+  assert.equal(reads, 1);
+  assert.equal(requests, 3);
+  assert.deepEqual(
+    meter.steps.map(({ operation, error }) => [operation, error]),
+    [
+      ["chat", "tool_arguments"],
+      ["chat", undefined],
+      ["execute_tool", undefined],
+      ["chat", undefined],
+    ],
+  );
+});
+
+test("structured submission correction revalidates evidence within the same run", async () => {
+  const meter = createMeter();
+  meter.steps = [];
+  const responses = transport(
+    functionReply("submit", '{"source":"unsupported fragment"}'),
+    functionReply("submit", '{"source":"verbatim fragment"}'),
+  );
+  let requests = 0;
+  let checks = 0;
+  const result = await runAgent({
+    ...defaults,
+    input: "verbatim fragment",
+    system: "instructions",
+    meter,
+    output: {
+      ...structuredOutput,
+      validate(value) {
+        checks++;
+        if (
+          structuredOutput.parameters.parse(value).source !==
+          "verbatim fragment"
+        )
+          throw Error("unverified evidence");
+      },
+    },
+    tools: new Map(),
+    transport: (async (url, init) => {
+      if (++requests === 2) {
+        const body = JSON.parse(String(init?.body));
+        assert.match(body.messages.at(-1).content, /逐字引用原文/u);
+        assert.equal(
+          JSON.stringify(body.messages).includes("unsupported fragment"),
+          false,
+        );
+        assert.equal(body.tools[0].function.strict, true);
+      }
+      return responses(url, init);
+    }) as typeof fetch,
+  });
+  assert.deepEqual(result.value, { source: "verbatim fragment" });
+  assert.equal(checks, 2);
+  assert.equal(requests, 2);
+  assert.deepEqual(
+    meter.steps.map(({ error }) => error),
+    ["unverified_evidence", undefined],
+  );
+});
+
+test("a rejected lookup spends the shared correction without becoming evidence", async () => {
+  const meter = createMeter();
+  meter.steps = [];
+  await assert.rejects(
+    runAgent({
+      ...defaults,
+      input: "notice",
+      system: "instructions",
+      meter,
+      output: {
+        ...structuredOutput,
+        validate(_, trace) {
+          assert.deepEqual(trace, []);
+          throw Error("Invalid campus interval");
+        },
+      },
+      tools: new Map([
+        [
+          "search",
+          tool("Search", inputs, async () => {
+            throw Error("empty query");
+          }),
+        ],
+      ]),
+      transport: transport(
+        functionReply("search", '{"query":""}'),
+        functionReply("submit", '{"source":"wrong"}'),
+      ),
+    }),
+    /Invalid campus interval/u,
+  );
+  assert.deepEqual(
+    meter.steps.map(({ operation, error }) => [operation, error]),
+    [
+      ["chat", undefined],
+      ["execute_tool", "tool_arguments"],
+      ["chat", "invalid_schedule"],
+    ],
+  );
+});

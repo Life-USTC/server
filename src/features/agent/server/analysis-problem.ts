@@ -11,6 +11,9 @@ const problems = new Map([
   ["missing lookup", "missing_lookup"],
   ["missing related lookup", "missing_lookup"],
   ["empty query", "tool_arguments"],
+  ["document conversion", "document_conversion"],
+  ["unverified document", "unverified_document"],
+  ["poster temporarily unavailable", "poster_unavailable"],
   ["provider failure", "provider"],
   ["invalid submission", "invalid_schema"],
 ]);
@@ -32,6 +35,12 @@ export function analysisProblem(error: unknown) {
     return "invalid_schema";
   }
   if (error instanceof Error || error instanceof DOMException) {
+    if (
+      "code" in error &&
+      typeof error.code === "string" &&
+      error.code === "publication_image_origin_error"
+    )
+      return "poster_origin";
     if (error.name === "TimeoutError") return "timeout";
     if (error.name === "AbortError") return "aborted";
   }

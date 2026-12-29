@@ -27,7 +27,12 @@ export type AgentStep = {
 
 export type AgentMeter = {
   runId?: string;
-  publicArticle?: { id: string; revisionId: string; captureContent: boolean };
+  publicArticle?: {
+    id: string;
+    revisionId: string;
+    captureContent: boolean;
+    gatewayRequests?: number;
+  };
   model: string;
   trace: string[];
   usage: TokenUsage;

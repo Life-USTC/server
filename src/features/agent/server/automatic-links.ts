@@ -4,9 +4,15 @@ import {
   nextShanghaiMidnightMs,
   startOfShanghaiDayMs,
 } from "@/lib/time/shanghai-format";
-import { itemInterval, type Proposal, type Statement } from "./analysis";
-import { quotedSchedule } from "./dated-question";
+import {
+  isParticipationEvent,
+  itemInterval,
+  type Proposal,
+  type Statement,
+} from "./analysis";
 import { currentItemsSql } from "./items";
+import type { PosterSource } from "./poster-source";
+import { quotedSchedule } from "./schedule-evidence";
 
 type Session = Pick<
   YoungEvent,
@@ -108,14 +114,14 @@ export function verifiedSession(
   if (!startsAt) return;
   const day = startOfShanghaiDayMs(startsAt);
   const selectedStart = +selected.startAt;
-  const schedule = quotedSchedule(proof.when);
+  const schedule = quotedSchedule(proof.when, article.body);
   const local = formatShanghaiTimestamp(selected.startAt);
   if (
-    schedule.multiple ||
+    !schedule ||
     (schedule.year && schedule.year !== local.slice(0, 4)) ||
     (schedule.month && schedule.month !== local.slice(5, 7)) ||
     (schedule.day && schedule.day !== local.slice(8, 10)) ||
-    (schedule.time && schedule.time !== local.slice(11, 16))
+    (schedule.time && schedule.time !== local.slice(11, 19))
   )
     return;
   // Tool results include precise times. Only a clock in the original
@@ -159,6 +165,7 @@ export function verifiedSession(
     // A relative expression or time alone is insufficient. Check for a
     // corroborating calendar date, e.g. in a bilingual poster caption.
     const calendar = quotedSchedule(article.body);
+    if (!calendar) return;
     const organizer = normalized(selected.organizer ?? "");
     const dated = calendar.day
       ? (!calendar.year || calendar.year === local.slice(0, 4)) &&
@@ -169,7 +176,6 @@ export function verifiedSession(
           .replace(/\s+/gu, " ")
           .includes(englishDay.format(selected.startAt).toLowerCase());
     if (
-      calendar.multiple ||
       !dated ||
       !source.includes(local.slice(0, 4)) ||
       !organizer ||
@@ -191,17 +197,22 @@ export async function automaticItems(
   tx: Prisma.TransactionClient,
   article: Source,
   draft: Proposal,
+  posters?: ReadonlyMap<number, PosterSource>,
 ) {
-  const candidates = draft.items.flatMap((item, position) => {
+  const candidates = draft.items.flatMap((proposed, position) => {
+    const item = posters?.get(position)?.item ?? proposed;
     if (
       !item.youngId ||
       !item.linkEvidence?.unique ||
-      item.kind !== "activity" ||
+      !isParticipationEvent(item) ||
       item.change !== "announcement" ||
       !item.start ||
       item.imageId ||
       draft.items.some(
-        (other) => other !== item && other.youngId === item.youngId,
+        (other) =>
+          other !== proposed &&
+          isParticipationEvent(other) &&
+          other.youngId === item.youngId,
       )
     )
       return [];
@@ -244,7 +255,11 @@ export async function automaticItems(
   const latest = await tx.$queryRaw<{ occurrence: string; change: string }[]>`
     SELECT occurrence,change FROM (${currentItemsSql(Prisma.sql`ci.occurrence=ANY(${occurrences}::text[])`)}) previous`;
   return candidates.flatMap(({ item, position }) => {
-    const session = verifiedSession(item, article, sessions);
+    const session = verifiedSession(
+      item,
+      posters?.get(position)?.article ?? article,
+      sessions,
+    );
     if (!session) return [];
     const occurrence = `young:${session.youngId}`;
     if (

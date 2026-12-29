@@ -163,3 +163,22 @@ test("poster text requires a submitted image and cannot appear as a body highlig
   assert.deepEqual(result.highlights, []);
   assert.equal(result.items[0].imageId, imageId);
 });
+
+test("recover only an unambiguous literal evidence span across line wrapping", () => {
+  const input = { ...draft, items: [{ ...item, evidence: "校园服务暂停" }] };
+  assert.equal(
+    verifyProposal(input, { ...source, body: "校园服务\n 暂停。" }).items[0]
+      .evidence,
+    "校园服务\n 暂停",
+  );
+  for (const body of [
+    "校园服务正常运行",
+    "校园服务并未暂停",
+    "校园服务 暂停，校园服务\n暂停",
+  ]) {
+    assert.throws(
+      () => verifyProposal(input, { ...source, body }),
+      /unverified evidence/,
+    );
+  }
+});

@@ -417,3 +417,96 @@ test("an opted-in Gateway failure does not fall back to a direct model request",
   assert.equal(meter.steps[0].gatewayLogId, "failed-log");
   assert.equal(meter.steps[0].chat?.message, undefined);
 });
+
+test("the scheduled poster check sees only cited images, with a separate Gateway receipt and no captured content", async () => {
+  const poster = { id: "c".repeat(64), url: "data:image/png;base64,YQ==" };
+  const other = { id: "d".repeat(64), url: "data:image/png;base64,Yg==" };
+  const source: CampusData = {
+    ...publicData,
+    article: async () => ({
+      title: "original headline",
+      body: "",
+      imageIds: [poster.id, other.id],
+      revisionId,
+      publishedAt: null,
+    }),
+    posters: async () => [poster, other],
+  };
+  const reading = {
+    kind: "service_change",
+    imageId: poster.id,
+    when: "2027年1月1日",
+    place: "实验楼",
+    subject: "调整开放时间",
+  };
+  const draft = {
+    ...articleResult,
+    items: [
+      {
+        imageId: reading.imageId,
+        kind: reading.kind,
+        title: reading.subject,
+        change: "announcement",
+        start: "2027-01-01",
+        end: null,
+        locations: [reading.place],
+        action: null,
+        related: null,
+        youngId: null,
+        audiences: [],
+        tags: [],
+        evidence: "only the first pass sees this",
+      },
+    ],
+  };
+  for (const success of [true, false]) {
+    const { env, requests } = fakeGateway(
+      "true",
+      submittedAnalysis("first", draft),
+      success
+        ? reply("second", "tool_calls", {
+            content: null,
+            tool_calls: [
+              lookup("transcribe_schedule", {
+                readings: [reading, { ...reading, imageId: other.id }],
+              }),
+            ],
+          })
+        : new Response(null, { status: 502 }),
+    );
+    const meter = createRunMeter();
+    const result = await runWithCloudflareRuntimeEnv(env, () =>
+      campus({ publicationId }, source, key, signal, undefined, meter, {
+        verifyPosters: true,
+      }),
+    );
+    assert.ok(result && "proposal" in result);
+    assert.deepEqual(result.proposal.items, draft.items);
+    assert.deepEqual(
+      result.proposal.posterReadings,
+      success ? [reading] : undefined,
+    );
+    assert.equal(requests.length, 2);
+    const check = requests[1];
+    const messages = JSON.stringify(check.body.messages);
+    for (const excluded of [
+      other.id,
+      other.url,
+      body,
+      "original headline",
+      "only the first pass sees this",
+    ])
+      assert.ok(!messages.includes(excluded));
+    assert.ok(messages.includes(poster.url));
+    assert.deepEqual(
+      check.body.tools?.map((t) => t.function.name),
+      ["transcribe_schedule"],
+    );
+    assert.equal(check.headers.get("cf-aig-collect-log-payload"), "false");
+    const metadata = JSON.parse(check.headers.get("cf-aig-metadata") ?? "{}");
+    assert.equal(metadata.round, 2);
+    assert.equal(metadata.stage, "transcribe_schedule");
+    assert.ok(meter.steps.every((s) => !s.chat && !s.tool));
+    if (success) assert.equal(result.usage.input, 40);
+  }
+});
