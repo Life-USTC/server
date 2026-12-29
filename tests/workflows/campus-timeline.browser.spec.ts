@@ -448,7 +448,7 @@ test("independent announcements keep their own evidence and share one Young sess
     const originalLead = main.getByText(`摘要：${first.summary}`, {
       exact: true,
     });
-    await expect(originalLead).toHaveCount(0);
+    await expect(originalLead).toBeVisible();
     await expect(marks.filter({ hasText: second.highlight })).toHaveCount(0);
     await publish("观测台", "恢复观测", "观测照常进行。", 0);
     await page.reload();

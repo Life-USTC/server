@@ -282,7 +282,7 @@ test("publication retries and repairs preserve the winning revision and its hist
             source: { name: string };
             revision: { title: string };
           }) => ({
-            href: `/news/${row.id}`,
+            href: `/notices/${row.id}`,
             meta: row.source.name,
             title: row.revision.title,
           }),
