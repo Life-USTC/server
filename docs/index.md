@@ -26,4 +26,5 @@ the reasons for architectural choices.
 | Young organization IDs and existing follows                      | [Organizer migration](young-organizer-migration.md)                  |
 | Editing specifications                                           | [Specification authoring](specification-authoring.md)                |
 | Native business workflows and verification scope                 | [Test runtime](test-runtime.md)                                      |
+| External API, operations, analytics and Agent documentation      | [docs.life-ustc.tiankaima.dev](https://docs.life-ustc.tiankaima.dev) |
 | Making changes, updating interface snapshots and submitting a PR | [Contributing](../CONTRIBUTING.md)                                   |
