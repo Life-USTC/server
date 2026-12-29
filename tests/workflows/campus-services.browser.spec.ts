@@ -463,7 +463,7 @@ test("activity rows and details agree on one status and show only known dates", 
   ]) {
     const event = page
       .getByRole("link", { name: new RegExp(name) })
-      .and(page.locator('a[href^="/catalog/young-events/"]'));
+      .and(page.locator('a[href^="/activities/"]'));
     const row = main
       .getByRole("row")
       .or(main.getByRole("listitem"))
