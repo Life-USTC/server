@@ -7,11 +7,21 @@ import type { PageServerLoad } from "./$types";
 export const load: PageServerLoad = async (event) => {
   const directoryOwner = directoryViewer(event);
   const { shell } = getMessages(event.locals.locale);
+  const activityPath =
+    event.url.pathname === "/activities" ||
+    event.url.pathname.startsWith("/activities/");
   const metadata = event.parent().then(({ socialMetadata }) => ({
     ...socialMetadata,
-    canonicalUrl: new URL("/activities", socialMetadata.canonicalUrl).href,
-    description: shell.hub.descriptions.youngEvents,
-    title: `${directoryOwner ? shell.destinations.activityFavorites : shell.destinations.youngEvents} - Life@USTC`,
+    canonicalUrl: new URL(
+      activityPath ? "/activities" : "/catalog/young-events",
+      socialMetadata.canonicalUrl,
+    ).href,
+    ...(activityPath
+      ? {
+          description: shell.hub.descriptions.youngEvents,
+          title: `${directoryOwner ? shell.destinations.activityFavorites : shell.destinations.youngEvents} - Life@USTC`,
+        }
+      : {}),
   }));
   if (directoryOwner)
     return {
@@ -28,7 +38,7 @@ export const load: PageServerLoad = async (event) => {
     locals: event.locals,
     request: event.request,
     url: event.url,
-    view: "single",
+    view: activityPath ? "single" : undefined,
   });
 
   return {

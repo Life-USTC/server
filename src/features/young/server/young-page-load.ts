@@ -91,7 +91,7 @@ function parseActiveParam(value: string | null): boolean | undefined {
 export async function loadYoungEventsPage({
   locals,
   url,
-  view = "single",
+  view,
 }: AppPageLoadEvent & { view?: YoungEventsView }) {
   const tableFilters = tableFiltersFromUrl(url, "events");
   const copy = getYoungListPageCopy(locals.locale);
@@ -99,11 +99,13 @@ export async function loadYoungEventsPage({
     ...eventPageFilters(url.searchParams),
     dateUnknown: parseActiveParam(url.searchParams.get("dateUnknown")),
   };
-  const category = view === "series" ? "系列项目" : "单次项目";
-  filters.category = category;
-  filters.dateFrom = new Date();
-  tableFilters.category = encodeURIComponent(category);
-  tableFilters.startAt = formatShanghaiDate(new Date());
+  if (view) {
+    const category = view === "series" ? "系列项目" : "单次项目";
+    filters.category = filters.category ?? category;
+    filters.dateFrom = filters.dateFrom ?? new Date();
+    tableFilters.category ??= encodeURIComponent(category);
+    tableFilters.startAt ??= formatShanghaiDate(new Date());
+  }
   tableFilters.startAtOp = "gte";
   if (filters.organizerId) tableFilters.organizerId = filters.organizerId;
   const page = parsePositivePage(url.searchParams.get("page"));
@@ -128,7 +130,9 @@ export async function loadYoungEventsPage({
   return {
     copy,
     locale: locals.locale,
-    data: result.data.filter((event) => matchesYoungEventsView(event, view)),
+    data: view
+      ? result.data.filter((event) => matchesYoungEventsView(event, view))
+      : result.data,
     view,
     activitySource,
     pagination: result.pagination,
