@@ -146,12 +146,6 @@ const GROUPS: ReadonlyArray<{
     id: "activities",
     features: [
       {
-        href: "/activities",
-        icon: modelIcons.activity,
-        id: "youngEvents",
-        label: (nav) => nav.youngEvents,
-      },
-      {
         href: "/news",
         icon: modelIcons.news,
         id: "news",
@@ -162,6 +156,18 @@ const GROUPS: ReadonlyArray<{
         icon: modelIcons.notification,
         id: "notices",
         label: (nav) => nav.notices,
+      },
+      {
+        href: "/activities",
+        icon: modelIcons.activity,
+        id: "youngEvents",
+        label: (nav) => nav.youngEvents,
+      },
+      {
+        href: "/notices?kind=deadline",
+        icon: modelIcons.todo,
+        id: "campusItems",
+        label: (nav) => nav.items,
       },
     ],
   },

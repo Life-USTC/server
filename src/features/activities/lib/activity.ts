@@ -1,5 +1,14 @@
 import type { CampusPeriod, ItemState } from "@/features/agent/lib/timeline";
+
+export type ActivityWindow = CampusPeriod & {
+  title: string;
+  action: string | null;
+};
+
 import type { EventPublication } from "@/features/agent/server/items";
+import type { eventDestinations } from "@/features/campus-map/server/locations";
+import type { YoungWebEventDetail } from "@/features/young/server/young-event-service";
+import type { AppLocale } from "@/i18n/config";
 import type { getMessages } from "@/i18n/messages.server";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
 
@@ -38,6 +47,7 @@ export type Activity = CampusPeriod & {
   audiences: string[];
   action: string | null;
   summary: string | null;
+  windows: ActivityWindow[];
 } & (
     | {
         source: "young";
@@ -50,7 +60,9 @@ export type Activity = CampusPeriod & {
 
 export interface ActivityDetailData {
   activity: Activity;
-  locale: string;
+  locale: AppLocale;
+  event: YoungWebEventDetail | null;
+  locations?: ReturnType<typeof eventDestinations>["entries"];
   campusUpdates: ReturnType<typeof getMessages>["campusUpdates"];
-  copy?: Pick<AppPageCopy, "youngEvents">;
+  copy: Pick<AppPageCopy, "youngEvents">;
 }

@@ -6,14 +6,15 @@ import {
 } from "@ui-sdk/svelte/collapsible";
 import CalendarGrid from "#lib/components/calendar/CalendarGrid.svelte";
 import CalendarNavigation from "#lib/components/calendar/CalendarNavigation.svelte";
-import ModelLabel from "#lib/components/ModelLabel.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { buttonVariants } from "#lib/components/ui/button/index.js";
+import CalendarActivityCard from "@/features/activities/components/CalendarActivityCard.svelte";
 import { activityDirectoryCopy } from "@/features/activities/lib/directory-copy";
 import {
+  activityCardTime,
   activityRowId,
+  activityRowSource,
   noticeActivityDays,
-  noticeActivityTime,
 } from "@/features/activities/lib/directory-display";
 import type { ActivityCalendarEvent } from "@/features/activities/server/directory";
 import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
@@ -30,13 +31,12 @@ import {
   youngEventTimes,
 } from "../lib/young-calendar";
 import type { YoungCalendarConflicts } from "../lib/young-calendar-conflicts";
-import { youngDateRange } from "../lib/young-event-display";
 import type { YoungEventTimeBasis } from "../server/young-event-service";
 import YoungMonthAgenda from "./YoungMonthAgenda.svelte";
 
 type Labels = {
   agenda: string;
-  otherModule: string;
+  sourceMissing: string;
   noSessions: string;
   ongoing: string;
   viewLabel: string;
@@ -118,15 +118,12 @@ const weeks = $derived(
           event.name,
           formatTime(event),
           event.location,
+          activityCopy[activityRowSource(event)],
           conflicts.has(activityRowId(event)) ? conflictLabel : null,
         ]
           .filter(Boolean)
           .join(" · "),
-        badge: cancelled(event)
-          ? activityCopy.state.cancelled
-          : conflicts.has(activityRowId(event))
-            ? conflictLabel
-            : undefined,
+        badge: statusLabel(event),
         tone:
           event.sourceMissing || cancelled(event)
             ? ("neutral" as const)
@@ -149,6 +146,12 @@ function cancelled(event: ActivityCalendarEvent) {
   return "activityId" in event && event.change === "cancelled";
 }
 
+function statusLabel(event: ActivityCalendarEvent) {
+  if (cancelled(event)) return activityCopy.state.cancelled;
+  if (event.sourceMissing) return labels.sourceMissing;
+  if (conflicts.has(activityRowId(event))) return conflictLabel;
+}
+
 function formatClock(event: ActivityCalendarEvent) {
   if ("activityId" in event && event.startDay)
     return activityCopy.timeUnspecified;
@@ -157,9 +160,11 @@ function formatClock(event: ActivityCalendarEvent) {
 }
 
 function formatTime(event: ActivityCalendarEvent) {
-  if ("activityId" in event) return noticeActivityTime(event, locale);
-  const { startAt: start, endAt: end } = youngEventTimes(event, timeBasis);
-  return youngDateRange(start, end, labels, locale) ?? "";
+  return activityCardTime(
+    "activityId" in event ? event : youngEventTimes(event, timeBasis),
+    locale,
+    labels,
+  );
 }
 
 function crossesDate(event: ActivityCalendarEvent) {
@@ -174,19 +179,14 @@ function crossesDate(event: ActivityCalendarEvent) {
   <ul class="record-list">
     {#each items as event (activityRowId(event))}
       <li>
-        <a class="record-row [overflow-wrap:anywhere] hover:bg-muted/60" href={eventHref(event)}>
-          <span class="record-title" data-slot="item-title"><ModelLabel model="activity">{event.name}</ModelLabel></span>
-          <span class="record-meta tabular-nums" data-slot="item-description">{formatTime(event)}</span>
-          {#if event.location}<span class="record-meta" data-slot="item-description">{event.location}</span>{/if}
-          {#if cancelled(event)}
-            <Badge variant="destructive">{activityCopy.state.cancelled}</Badge>
-          {/if}
-          {#if conflicts.has(activityRowId(event))}
-            <Badge variant="secondary" class="h-auto max-w-full justify-self-start whitespace-normal text-start">
-              {conflictLabel}
-            </Badge>
-          {/if}
-        </a>
+        <CalendarActivityCard
+          {event}
+          href={eventHref(event)}
+          {locale}
+          time={formatTime(event)}
+          sourceMissingLabel={labels.sourceMissing}
+          conflictLabel={conflicts.has(activityRowId(event)) ? conflictLabel : undefined}
+        />
       </li>
     {/each}
   </ul>

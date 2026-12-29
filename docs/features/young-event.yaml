@@ -25,7 +25,9 @@ requirements:
     then:
     - Merge public activities before pagination. Present one entry per session with links to the supporting articles.
     - Preserve date precision and reserve credits, quotas and signup controls for the catalog.
-    - Open the same activity dialog and linkable detail page from both sources.
+    - Use the same activity title, period, venue and source layout in both lists and calendars. Keep dates intact when rows wrap.
+    - Open the same activity dialog and linkable detail page from both sources. Share the identity, facts, actions and linked publications. Only show enrollment details when the official record supplies them.
+    - Use a verified event name for a notice when available. The article keeps its original headline. Keep administrative arrangements out of the activity directory.
     - Keep each subscription on the session identity and include scheduled saved activities in calendar exports.
 - id: young-event.related-notices
   category: behavior

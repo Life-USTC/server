@@ -1377,6 +1377,7 @@
     "eventTime": "Event time",
     "signupWindow": "Registration window",
     "location": "Location",
+    "relatedAction": "Related action window",
     "organizer": "Organizer",
     "organizingUnits": "Organizing unit",
     "organizationFilter": "Organizations",
@@ -1556,6 +1557,7 @@
   },
   "campusUpdates": {
     "title": "Notice updates",
+    "relatedAction": "Related action window",
     "description": "Beijing time",
     "view": {
       "upcoming": "Upcoming",
@@ -3642,6 +3644,7 @@
         "youngEvents": "Campus activities, calendar, and organizers",
         "news": "News from university sources",
         "notices": "Notices from university sources",
+        "campusItems": "Action items extracted from campus notices",
         "links": "Frequently used campus websites, searchable and pinnable",
         "uploads": "Manage files uploaded through comment attachments",
         "settings": "Profile, preferences, linked accounts, and security",

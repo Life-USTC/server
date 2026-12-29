@@ -3207,6 +3207,7 @@
     "eventTime": "活动时间",
     "signupWindow": "报名时间",
     "location": "地点",
+    "relatedAction": "相关行动时间",
     "organizer": "主办方",
     "organizingUnits": "组织方",
     "organizationFilter": "相关组织",
@@ -3386,6 +3387,7 @@
   },
   "campusUpdates": {
     "title": "公告事项",
+    "relatedAction": "相关行动时间",
     "activityChanges": "活动变更",
     "browseActivities": "查看活动",
     "description": "北京时间",
@@ -3642,6 +3644,7 @@
         "youngEvents": "校园活动、日历与主办方",
         "news": "学校与院系发布的新闻",
         "notices": "学校与院系发布的公告",
+        "campusItems": "查看从校园公告中提取的行动事项",
         "links": "常用校园网站，可搜索与置顶",
         "uploads": "管理通过评论附件上传的文件",
         "settings": "资料、偏好、关联账户与安全设置",

@@ -29,8 +29,8 @@ test("saved official and notice activities share a list, with owner-only reminde
   await db.connect();
   try {
     await db.query(
-      `INSERT INTO "YoungEvent" ("youngId", name, "isActive", "rawJson", "startAt", "endAt")
-       VALUES ($1,$2,true,'{}',$3,$4)`,
+      `INSERT INTO "YoungEvent" ("youngId",name,"isActive","rawJson","startAt","endAt",location,hours,capacity,"appliedCount","requiresSignup","applyStartAt","applyEndAt")
+       VALUES ($1,$2,true,'{}',$3,$4,'教学楼',2.5,30,7,true,$3::timestamp - interval '2 days',$3::timestamp - interval '1 hour')`,
       [official, officialTitle, start, end],
     );
     await db.query(
@@ -95,6 +95,14 @@ test("saved official and notice activities share a list, with owner-only reminde
     );
 
     await page.goto(path);
+    const noticeFacts = page.getByRole("main").locator("[data-activity-facts]");
+    await expect(noticeFacts.locator("dt")).toHaveText(["活动时间", "地点"]);
+    await expect(noticeFacts).toContainText("实验楼");
+    await expect(
+      page
+        .getByRole("region", { name: "相关通知" })
+        .getByRole("link", { name: title, exact: true }),
+    ).toHaveAttribute("href", `/notices/${publication}`);
     const save = page.locator(
       `[data-save-target="activity/${noticeActivity}"]`,
     );
@@ -160,9 +168,13 @@ test("saved official and notice activities share a list, with owner-only reminde
       .getByRole("link", { name: title })
       .and(page.locator(`a[href="${path}"]`))
       .click();
-    const modalStar = page
-      .getByRole("dialog")
-      .locator(`[data-save-target="activity/${noticeActivity}"]`);
+    const dialog = page.getByRole("dialog");
+    const modalFacts = dialog.locator("[data-activity-facts]");
+    await expect(modalFacts.locator("dt")).toHaveText(["活动时间", "地点"]);
+    await expect(modalFacts).toContainText("实验楼");
+    const modalStar = dialog.locator(
+      `[data-save-target="activity/${noticeActivity}"]`,
+    );
     await expect(modalStar).toHaveAttribute("aria-pressed", "true");
     await modalStar.click();
     await expect(modalStar).toHaveAttribute("aria-pressed", "false");
@@ -185,6 +197,36 @@ test("saved official and notice activities share a list, with owner-only reminde
     await expect(
       page.getByRole("main").getByText(officialTitle, { exact: true }),
     ).toHaveCount(1);
+    await officialRow.getByRole("link", { name: officialTitle }).click();
+    await expect(modalFacts.locator("dt")).toHaveText([
+      "活动时间",
+      "地点",
+      "报名时间",
+      "名额",
+      "学时",
+    ]);
+    await expect(modalFacts.locator("dd").last()).toHaveText("2.5");
+    await expect(modalFacts).toContainText("7 / 30");
+    await expect(
+      dialog
+        .getByRole("region", { name: "相关通知" })
+        .getByRole("link", { name: title, exact: true }),
+    ).toHaveAttribute("href", `/notices/${publication}`);
+    await dialog.locator("a[data-activity-page]").click();
+    await expect(page).toHaveURL(`/activities/${official}`);
+    const officialFacts = page
+      .getByRole("main")
+      .locator("[data-activity-facts]");
+    await expect(officialFacts.locator("dt")).toHaveText([
+      "活动时间",
+      "地点",
+      "报名时间",
+      "名额",
+      "学时",
+    ]);
+    await expect(officialFacts.locator("dd").last()).toHaveText("2.5");
+    await page.goBack();
+    await expect(page).toHaveURL(favorites);
     const unsave = noticeRow.getByRole("button", {
       name: `取消收藏 ${title}`,
       exact: true,

@@ -28,6 +28,7 @@ export const load: PageServerLoad = async (event) => {
     locals: event.locals,
     request: event.request,
     url: event.url,
+    view: "single",
   });
 
   return {

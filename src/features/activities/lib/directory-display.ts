@@ -5,6 +5,11 @@ import type {
 } from "@/features/activities/server/directory";
 import { itemState, periodText } from "@/features/agent/lib/timeline";
 import {
+  youngClockTime,
+  youngDateRange,
+  youngDateTime,
+} from "@/features/young/lib/young-event-display";
+import {
   formatShanghaiDate,
   formatShanghaiTime,
 } from "@/lib/time/shanghai-format";
@@ -14,6 +19,37 @@ export function activityRowId(
   row: ActivityDirectoryRow | ActivityCalendarEvent,
 ) {
   return "activityId" in row ? row.activityId : row.youngId;
+}
+
+export function activityRowSource(
+  row: ActivityDirectoryRow | ActivityCalendarEvent,
+) {
+  return "activityId" in row ? "notice" : "young";
+}
+
+type Times = { startAt: string | null; endAt: string | null };
+
+export function activityCardTime(
+  event: Times | NoticeActivityDirectoryRow,
+  locale: string,
+  labels: { startsAt: string; endsAt: string },
+  condensed = false,
+) {
+  if ("startDay" in event && (event.startDay || event.endDay))
+    return condensed
+      ? noticeClockLabel(event, locale)
+      : noticeActivityTime(event, locale);
+
+  const { startAt, endAt } = event;
+  if (!condensed || !startAt)
+    return youngDateRange(startAt, endAt, labels, locale);
+  const first = youngClockTime(startAt);
+  if (!endAt) return first;
+  const sameDate =
+    youngDateTime(startAt)?.slice(0, 10) === youngDateTime(endAt)?.slice(0, 10);
+  return sameDate
+    ? `${first}–${youngClockTime(endAt)}`
+    : youngDateRange(startAt, endAt, labels, locale);
 }
 
 export function noticePeriod(row: NoticeActivityDirectoryRow) {

@@ -33,6 +33,7 @@ export const load: PageServerLoad = async (event) => {
       activity,
       locale,
       event: null,
+      copy: { youngEvents },
       campusUpdates,
       socialMetadata: updateSocialMetadata(metadata, {
         description: activity.summary || youngEvents.description,

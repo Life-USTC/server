@@ -1,78 +1,160 @@
 <script lang="ts">
-import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
-import CalendarClock from "@lucide/svelte/icons/calendar-clock";
-import CalendarDays from "@lucide/svelte/icons/calendar-days";
-import GraduationCap from "@lucide/svelte/icons/graduation-cap";
-import MapPin from "@lucide/svelte/icons/map-pin";
-import Users from "@lucide/svelte/icons/users";
-import { periodText } from "@/features/agent/lib/timeline";
-import { publicationDetailHref } from "@/features/publications/lib/publication-page-navigation";
-import type { getMessages } from "@/i18n/messages.server";
+import ModelIcon from "#lib/components/ModelIcon.svelte";
+import PlaceLink from "@/features/campus-map/PlaceLink.svelte";
+import { youngSeriesWithoutSignupWindow } from "@/features/young/lib/young-event-category";
 import {
-  formatShanghaiDate,
-  formatShanghaiTime,
-} from "@/lib/time/shanghai-format";
-import type { Activity } from "../lib/activity";
+  youngDateRange,
+  youngEventCapacity,
+  youngLegacyOrganizerLabel,
+  youngTimestamp,
+} from "@/features/young/lib/young-event-display";
+import {
+  youngOrganizationFilter,
+  youngOrganizerHref,
+} from "@/features/young/lib/young-organization-filter";
+import type { ActivityDetailData } from "../lib/activity";
+import { activityDetailPeriod } from "../lib/detail-period";
 
-interface Props {
-  activity: Activity;
-  labels: ReturnType<typeof getMessages>["campusUpdates"];
-  locale: string;
-}
-let { activity, labels, locale }: Props = $props();
-const zh = $derived(locale === "zh-cn");
-const people = $derived(activity.organizer || activity.audiences.join(" · "));
+let { data }: { data: ActivityDetailData } = $props();
+
+const activity = $derived(data.activity);
+const event = $derived(data.event);
+const copy = $derived(data.copy.youngEvents);
+const labels = $derived(data.campusUpdates);
+const locale = $derived(data.locale);
+const perSession = $derived(!!event && youngSeriesWithoutSignupWindow(event));
+const period = $derived(activityDetailPeriod(activity, copy, locale));
+const capacity = $derived(
+  !event
+    ? null
+    : event.capacity != null && event.appliedCount == null
+      ? String(event.capacity)
+      : youngEventCapacity(event, copy.unknownValue),
+);
+const organizations = $derived.by(() => {
+  if (!event) return [];
+  const units: { sourceId: string; name: string | null; roles: string[] }[] =
+    [];
+  function add(unit: { sourceId: string; name: string | null }, role: string) {
+    const row = units.find(({ sourceId }) => sourceId === unit.sourceId);
+    if (!row) {
+      units.push({ ...unit, roles: [role] });
+      return;
+    }
+    row.name ??= unit.name;
+    if (!row.roles.includes(role)) row.roles.push(role);
+  }
+  if (event.departmentId)
+    add(
+      { sourceId: event.departmentId, name: event.department },
+      copy.organizingUnits,
+    );
+  for (const unit of event.sponsors ?? []) add(unit, copy.sponsor);
+  for (const unit of event.organizers ?? []) add(unit, copy.deliveryUnits);
+  return units;
+});
+const legacyOrganizer = $derived(
+  event ? youngLegacyOrganizerLabel(event) : null,
+);
 </script>
 
-<div class="grid min-w-0 gap-5 text-sm [overflow-wrap:anywhere]">
-  <div class="grid min-w-0 gap-2.5 leading-relaxed">
-    <div class="flex items-start gap-3 tabular-nums">
-      <CalendarDays class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true"/>
-      <span>{periodText(activity,labels)}</span>
-    </div>
-    {#if activity.source === "young" && activity.applyEndAt && activity.state === "upcoming"}
-      <div class="flex items-start gap-3 tabular-nums">
-        <CalendarClock class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true"/>
-        <span>{zh ? "报名截止" : "Registration closes"} {formatShanghaiDate(activity.applyEndAt)} {formatShanghaiTime(activity.applyEndAt)}</span>
-      </div>
-    {/if}
-    {#if activity.locations.length}
-      <div class="flex items-start gap-3">
-        <MapPin class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true"/>
-        <span>{activity.locations.join(" · ")}</span>
-      </div>
-    {/if}
-    {#if people}
-      <div class="flex items-start gap-3">
-        <Users class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true"/>
-        <span>{people}</span>
-      </div>
-    {/if}
-    {#if activity.source==="young" && activity.hours!=null && activity.hours>0}
-      <div class="flex items-start gap-3">
-        <GraduationCap class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true"/>
-        <span>{activity.hours} {zh?"二课学时":"Second Classroom hours"}</span>
-      </div>
-    {/if}
-  </div>
-  {#if activity.summary || activity.action}
-    <div class="grid gap-2 leading-7">
-      {#if activity.summary}<p>{activity.summary}</p>{/if}
-      {#if activity.action && !activity.summary?.includes(activity.action)}<p>{activity.action}</p>{/if}
-    </div>
+<dl data-activity-facts class="grid min-w-0 grid-cols-[fit-content(36%)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2.5 text-sm leading-relaxed empty:hidden [&>dt]:text-muted-foreground [&>dd]:wrap-anywhere">
+  {#if period}
+    <dt>{copy.eventTime}</dt>
+    <dd class="tabular-nums">{period}</dd>
   {/if}
-  {#if activity.publications.length}
-    <section class="grid gap-1 border-t pt-4">
-      <h2 class="mb-1 text-xs font-medium text-muted-foreground">{zh?"相关新闻与公告":"Related news and notices"}</h2>
-      {#each activity.publications as source (source.id)}
-        <a class="group flex min-w-0 items-center justify-between gap-3 py-1.5" href={publicationDetailHref(source.id,undefined,source.publicationType)}>
-          <span class="grid min-w-0 gap-1">
-            <span class="font-medium text-primary-text underline-offset-4 group-hover:underline">{source.title}</span>
-            <span class="text-xs text-muted-foreground">{source.source}{#if source.publishedAt} · {formatShanghaiDate(source.publishedAt)}{/if}</span>
-          </span>
-          <ArrowUpRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        </a>
+  {#if data.locations?.length}
+    <dt>{copy.location}</dt>
+    <dd class="grid gap-1">
+      {#each data.locations as {label, links} (label)}
+        <div>
+          {#if links.length === 1}
+            <PlaceLink target={links[0]} {label} />
+          {:else}
+            {label}
+            {#if links.length}
+              <div class="flex flex-wrap gap-x-3 gap-y-1">
+                {#each links as target (target.href)}
+                  <PlaceLink {target} />
+                {/each}
+              </div>
+            {/if}
+          {/if}
+        </div>
       {/each}
-    </section>
+    </dd>
+  {:else if activity.locations.length}
+    <dt>{copy.location}</dt>
+    <dd>{activity.locations.join(" · ")}</dd>
   {/if}
-</div>
+  {#if activity.audiences.length}
+    <dt>{labels.audience}</dt>
+    <dd>{activity.audiences.join(" · ")}</dd>
+  {/if}
+  {#if activity.windows.length}
+    <dt>{labels.relatedAction}</dt>
+    <dd class="grid gap-1">
+      {#each activity.windows as window (window.title)}
+        <span>
+          <span>{window.title}</span>
+          {#if window.startsAt || window.endsAt}
+            <span class="record-meta tabular-nums">
+              {activityDetailPeriod({ ...window }, copy, locale) ?? ""}
+            </span>
+          {/if}
+        </span>
+      {/each}
+    </dd>
+  {/if}
+
+  {#if event}
+    {#if event.department && !event.departmentId}
+      <dt>{copy.organizingUnits}</dt>
+      <dd>{event.department}</dd>
+    {/if}
+    {#each organizations as organization (organization.sourceId)}
+      <dt>{organization.roles.join(" · ")}</dt>
+      <dd>
+        <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={youngOrganizerHref(youngOrganizationFilter(organization.sourceId))}>
+          <ModelIcon model="organizer" />{organization.name ?? `${copy.organizationNamePending} (${organization.sourceId})`}
+        </a>
+      </dd>
+    {/each}
+    {#if !event.organizers?.length && legacyOrganizer && legacyOrganizer !== event.department}
+      <dt>{copy.deliveryUnits}</dt>
+      <dd>
+        {#if event.organizerId}
+          <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={youngOrganizerHref(event.organizerId)}>
+            <ModelIcon model="organizer" />{legacyOrganizer}
+          </a>
+        {:else}
+          {legacyOrganizer}
+        {/if}
+      </dd>
+    {/if}
+    {#if !perSession && event.requiresSignup === false}
+      <dt>{copy.signupRequirement}</dt>
+      <dd>{copy.signupNotRequired}</dd>
+    {:else if !perSession && event.applyStartAt}
+      <dt>{copy.signupWindow}</dt>
+      <dd class="tabular-nums">{youngDateRange(event.applyStartAt, event.applyEndAt, copy, locale)}</dd>
+    {:else if !perSession && event.applyEndAt}
+      <dt>{copy.signupDeadline}</dt>
+      <dd class="tabular-nums">{youngTimestamp(event.applyEndAt, locale)}</dd>
+    {:else if !perSession && event.requiresSignup === true}
+      <dt>{copy.signupRequirement}</dt>
+      <dd>{copy.signupRequired}</dd>
+    {/if}
+    {#if capacity !== null}
+      <dt>{event.capacity == null ? copy.appliedCount : copy.capacity}</dt>
+      <dd class="tabular-nums">{capacity}</dd>
+    {/if}
+    {#if event.hours != null}
+      <dt>{copy.hours}</dt>
+      <dd class="tabular-nums">{event.hours}</dd>
+    {/if}
+  {:else if activity.organizer}
+    <dt>{copy.organizer}</dt>
+    <dd>{activity.organizer}</dd>
+  {/if}
+</dl>

@@ -34,6 +34,10 @@ import {
 import type { AppPageLoadEvent } from "@/lib/shell/page-load-types";
 import { tableFilterValues } from "@/lib/table-filters";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
+import {
+  matchesYoungEventsView,
+  type YoungEventsView,
+} from "../lib/young-event-view";
 import { organizerProfile } from "./organizer-profile";
 import {
   listYoungOrganizerOptions,
@@ -73,6 +77,8 @@ function eventPageFilters(params: URLSearchParams) {
     organizerId:
       organizerId ?? (sourceId ? youngOrganizationFilter(sourceId) : undefined),
     organizationId: organizerId ? sourceId : undefined,
+    dateFrom: undefined as Date | string | undefined,
+    dateTo: undefined as Date | string | undefined,
   };
 }
 
@@ -82,13 +88,23 @@ function parseActiveParam(value: string | null): boolean | undefined {
   return undefined;
 }
 
-export async function loadYoungEventsPage({ locals, url }: AppPageLoadEvent) {
+export async function loadYoungEventsPage({
+  locals,
+  url,
+  view = "single",
+}: AppPageLoadEvent & { view?: YoungEventsView }) {
   const tableFilters = tableFiltersFromUrl(url, "events");
   const copy = getYoungListPageCopy(locals.locale);
   const filters = {
     ...eventPageFilters(url.searchParams),
     dateUnknown: parseActiveParam(url.searchParams.get("dateUnknown")),
   };
+  const category = view === "series" ? "系列项目" : "单次项目";
+  filters.category = category;
+  filters.dateFrom = new Date();
+  tableFilters.category = encodeURIComponent(category);
+  tableFilters.startAt = formatShanghaiDate(new Date());
+  tableFilters.startAtOp = "gte";
   if (filters.organizerId) tableFilters.organizerId = filters.organizerId;
   const page = parsePositivePage(url.searchParams.get("page"));
   const activitySource = activitySourceFilter(url.searchParams.get("source"));
@@ -112,7 +128,8 @@ export async function loadYoungEventsPage({ locals, url }: AppPageLoadEvent) {
   return {
     copy,
     locale: locals.locale,
-    data: result.data,
+    data: result.data.filter((event) => matchesYoungEventsView(event, view)),
+    view,
     activitySource,
     pagination: result.pagination,
     filters,

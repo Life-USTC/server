@@ -3,6 +3,8 @@ import { test } from "node:test";
 import type { NoticeActivityCalendarRow } from "@/features/activities/server/directory";
 import { youngCalendarDays } from "@/features/young/lib/young-calendar";
 import {
+  activityCardTime,
+  activityRowSource,
   noticeActivityDays,
   noticeActivityState,
   noticeActivityTime,
@@ -75,4 +77,36 @@ test("timed notices retain their original hour and minute", () => {
     endDay: false,
   };
   assert.equal(noticeClockLabel(timed, "zh-cn"), "17:15–18:30");
+});
+
+test("explicit clocks use the same card text even when their sources differ", () => {
+  const times = {
+    startAt: "2026-12-28T17:15:00+08:00",
+    endAt: "2026-12-28T18:30:00+08:00",
+  };
+  const notice = { ...dayOnly, ...times, startDay: false, endDay: false };
+  const labels = { startsAt: "Starts {value}", endsAt: "Ends {value}" };
+  for (const condensed of [true, false]) {
+    assert.equal(
+      activityCardTime(notice, "en-us", labels, condensed),
+      activityCardTime(times, "en-us", labels, condensed),
+    );
+  }
+  assert.equal(
+    activityCardTime(dayOnly, "en-us", labels, true),
+    "Time unspecified",
+  );
+  assert.equal(activityRowSource(notice), "notice");
+  assert.equal(
+    activityRowSource({
+      ...times,
+      youngId: "official",
+      name: "Concert",
+      applyStartAt: null,
+      applyEndAt: null,
+      location: null,
+      sourceMissing: false,
+    }),
+    "young",
+  );
 });

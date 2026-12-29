@@ -36,6 +36,7 @@ function createLayoutCopy(locale: AppLocale) {
       links: messages.shell.destinations.links,
       news: messages.shell.destinations.news,
       notices: messages.shell.destinations.notices,
+      items: locale === "zh-cn" ? "事项" : "Items",
       allPublications: messages.publications.title,
       publicationList: messages.publications.listView,
       campusUpdates: messages.campusUpdates.title,

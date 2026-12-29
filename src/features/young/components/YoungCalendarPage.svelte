@@ -99,7 +99,7 @@ const calendarHref = $derived.by(() => {
 
 const calendarLabels = $derived({
   agenda: youngCopy.agenda,
-  otherModule: youngCopy.otherModule,
+  sourceMissing: youngCopy.workspace.sourceMissing,
   noSessions: youngCopy.noSessions,
   ongoing: youngCopy.ongoing,
   viewLabel: copy.workspace.calendarViewLabel,

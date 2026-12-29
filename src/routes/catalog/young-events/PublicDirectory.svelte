@@ -29,4 +29,5 @@ const feed = createEndlessList<PageData, ActivityDirectoryRow>({
   tableFilters={data.tableFilters}
   organizers={data.organizers}
   source={data.source}
+  view={data.view}
 />

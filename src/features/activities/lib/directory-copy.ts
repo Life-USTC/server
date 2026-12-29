@@ -10,7 +10,7 @@ export function activityDirectoryCopy(locale: string) {
     source: en ? "Activity source" : "活动来源",
     all: en ? "All sources" : "全部来源",
     young: en ? "Second Classroom" : "第二课堂",
-    notice: en ? "From a notice" : "来自通知",
+    notice: en ? "Campus announcements" : "校园预告",
     timeUnspecified: en ? "Time unspecified" : "时刻未注明",
     period: en
       ? { from: "From", until: "Until", unknown: "Date to be announced" }
@@ -35,7 +35,7 @@ export function activityDirectoryCopy(locale: string) {
           active: "进行中",
           undated: "时间待定",
           today: "今天",
-          upcoming: "即将开始",
+          upcoming: "未开始",
           due: "尚未截止",
         } satisfies Record<ItemState, string>),
   };

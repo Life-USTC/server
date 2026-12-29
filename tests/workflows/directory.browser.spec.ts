@@ -322,17 +322,17 @@ test("Young module filters preserve old links and show full names on lists and c
   ).toHaveCount(0);
 
   params.set("date", "2026-12-16");
+  const guitar = main.getByRole("link", { name: /^五育活动 · 吉他排练/ });
   for (const value of ["m", "美", "美育"]) {
     params.set("module", value);
     await page.goto(`${path}/calendar?${params}`);
-    await expect(
-      main.getByRole("link", { name: /美育.*吉他排练/ }),
-    ).toBeVisible();
+    await expect(guitar).toBeVisible();
+    await expect(guitar).toContainText("美育");
     await expect(
       main.getByRole("link", { name: /五育活动 · 冬季长跑/ }),
     ).toHaveCount(0);
   }
-  await main.getByRole("link", { name: /美育.*吉他排练/ }).click();
+  await guitar.click();
   const detail = page.getByRole("dialog").locator("a[data-activity-page]");
   await expect(detail).toHaveAttribute(
     "href",
@@ -362,8 +362,8 @@ test("the activity directory and calendar share sessions and notice activities",
   await db.connect();
   try {
     await db.query(
-      `INSERT INTO "YoungEvent" ("youngId", name, "isActive", "startAt", "endAt", "rawJson")
-       VALUES ($1, $2, true, '2027-02-19 07:00', '2027-02-19 08:00', '{}')`,
+      `INSERT INTO "YoungEvent" ("youngId", name, "isActive", "startAt", "endAt", location, "rawJson")
+       VALUES ($1, $2, true, '2027-02-19 07:00', '2027-02-19 08:00', 'University museum', '{}')`,
       [youngId, officialTitle],
     );
     await db.query(
@@ -412,9 +412,11 @@ test("the activity directory and calendar share sessions and notice activities",
       .filter({ visible: true });
     await expect(notices).toHaveCount(1);
     await expect(sessions).toHaveCount(1);
+    await expect(notices).toContainText("Campus announcements");
+    await expect(sessions).toContainText("Second Classroom");
 
     const sources = main.getByRole("navigation", { name: "Activity source" });
-    await sources.getByRole("link", { name: "From a notice" }).focus();
+    await sources.getByRole("link", { name: "Campus announcements" }).focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(`/activities?${query}&source=notice`);
     await expect(notices).toBeVisible();
@@ -424,6 +426,12 @@ test("the activity directory and calendar share sessions and notice activities",
     await expect(sessions).toBeVisible();
     await expect(notices).toBeVisible();
     await expect(notices).toContainText("Time unspecified");
+    await expect(notices).not.toContainText("00:00");
+    await expect(notices).toContainText("University museum");
+    await expect(sessions).toContainText("University museum");
+    await expect(sessions).toContainText("15:00–16:00");
+    await expect(sessions).toContainText("Second Classroom");
+    await expect(sessions).not.toContainText("Other");
     await notices.focus();
     await page.keyboard.press("Enter");
     const detail = page.getByRole("dialog");
