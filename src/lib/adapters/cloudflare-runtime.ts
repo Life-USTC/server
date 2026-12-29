@@ -163,6 +163,18 @@ type CloudflareRuntimeEnv = Record<string, unknown> & {
   CALENDAR_EXPORT_REBUILD?: CloudflareQueue;
   CALENDAR_EXPORTS?: CloudflareKVNamespace;
   AI?: {
+    toMarkdown?(
+      file: { name: string; blob: Blob },
+      options: {
+        conversionOptions: {
+          output: { format: "text" };
+          pdf: { metadata: false };
+        };
+      },
+    ): Promise<
+      | { format: "text" | "markdown"; data: string }
+      | { format: "error"; error: string }
+    >;
     fetch?(url: string, init: RequestInit): Promise<Response>;
     run(
       model: "@cf/baai/bge-m3",
@@ -217,7 +229,7 @@ const globalForCloudflareRuntime = globalThis as typeof globalThis & {
   __lifeUstcCloudflareRuntimeStorage?: AsyncLocalStorage<CloudflareRuntimeContext>;
 };
 
-// The outer Worker entry (src/worker.js) and the SvelteKit server are separate
+// The outer Worker entry (src/worker.ts) and the SvelteKit server are separate
 // bundles, each with its own copy of this module. Keep the request-context
 // storage on globalThis so the SvelteKit hooks see the context the Worker
 // entry established — adapter-cloudflare 8 no longer passes `event.platform`,
@@ -406,7 +418,9 @@ export function runWithCloudflareRuntimeEnv<T>(
   return cloudflareRuntimeStorage.run(context, async () => {
     let cleanupPromise: Promise<void> | undefined;
     const cleanup = () => {
-      cleanupPromise ??= cleanupCloudflareRuntimeContext(context);
+      cleanupPromise ??= cleanupCloudflareRuntimeContext(context).finally(
+        () => undefined,
+      );
       return cleanupPromise;
     };
     const finish = () => {
@@ -568,6 +582,11 @@ export function getCloudflareNamedCache(name: string) {
 
 export function getCloudflareOtlp() {
   return getCurrentCloudflareRuntimeEnv()?.OTLP;
+}
+
+export function getCloudflareDocumentConverter() {
+  const ai = getCurrentCloudflareRuntimeEnv()?.AI;
+  return ai?.toMarkdown?.bind(ai);
 }
 
 export function getCloudflareAiGatewayFetch() {
