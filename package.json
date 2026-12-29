@@ -56,7 +56,7 @@
     "@modelcontextprotocol/server": "2.6.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
-    "@scalar/api-reference": "^1.87.0",
+    "@scalar/api-reference": "^1.89.0",
     "@scalar/use-toasts": "0.11.3",
     "@ui-sdk/core": "^0.1.0-beta.17",
     "@ui-sdk/svelte": "^0.1.0-beta.17",
