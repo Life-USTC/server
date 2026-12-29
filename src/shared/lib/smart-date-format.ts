@@ -41,7 +41,7 @@ function smartDateLabel(
   if (zh) {
     const year = showYear ? `${due.year()}年` : "";
     return withClock(
-      `${year}${due.month() + 1}月${due.date()}日${near ? " " + format({ weekday: "short" }) : ""}`,
+      `${year}${due.month() + 1}月${due.date()}日${near ? ` ${format({ weekday: "short" })}` : ""}`,
     );
   }
   return withClock(
