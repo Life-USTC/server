@@ -54,12 +54,16 @@ const originRetryDelayMs = 30_000;
 const maxOriginDeadlines = 512;
 
 function deferMissingImage(hash: string) {
+  deferOriginFailure(hash);
+}
+
+function deferOriginFailure(hash: string, delayMs = originRetryDelayMs) {
   originRetryAt.delete(hash);
   if (originRetryAt.size >= maxOriginDeadlines) {
     const oldest = originRetryAt.keys().next().value;
     if (oldest !== undefined) originRetryAt.delete(oldest);
   }
-  originRetryAt.set(hash, Date.now() + originRetryDelayMs);
+  originRetryAt.set(hash, Date.now() + Math.max(1000, delayMs));
 }
 
 /** Image URLs are mutable upstream resources, so responses use a finite
@@ -751,12 +755,20 @@ export async function getPublicationImageResponse(input: {
     source,
     record.registeredHost,
   ).catch((error: unknown) => {
-    if (
-      error instanceof PublicationImageOriginError &&
-      error.reason === "upstream_status" &&
-      (error.upstreamStatus === 404 || error.upstreamStatus === 410)
-    ) {
-      deferMissingImage(input.hash);
+    if (error instanceof PublicationImageOriginError) {
+      if (
+        error.reason === "upstream_status" &&
+        (error.upstreamStatus === 404 || error.upstreamStatus === 410)
+      ) {
+        deferMissingImage(input.hash);
+      } else if (
+        error.reason === "fetch_failed" ||
+        error.reason === "timeout" ||
+        error.upstreamStatus === 429 ||
+        (error.upstreamStatus !== undefined && error.upstreamStatus >= 500)
+      ) {
+        deferOriginFailure(input.hash, (error.retryAfterSeconds ?? 30) * 1000);
+      }
     }
     throw error;
   });

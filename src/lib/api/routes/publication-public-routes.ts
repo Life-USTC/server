@@ -170,9 +170,10 @@ export async function getPublicPublicationObjectRoute(
 
 const imageFailureMessage = "Failed to fetch publication image from origin";
 
-function imageOriginFailure() {
+function imageOriginFailure(retryAfterSeconds = 30) {
   const response = errorResponse(imageFailureMessage, 502);
   response.headers.set("Cache-Control", "no-store");
+  response.headers.set("Retry-After", String(Math.max(1, retryAfterSeconds)));
   return response;
 }
 
@@ -242,7 +243,7 @@ export async function getPublicPublicationImageRoute(
           ? {}
           : { upstreamStatus: error.upstreamStatus }),
       });
-      return imageOriginFailure();
+      return imageOriginFailure(error.retryAfterSeconds);
     }
     return handleRouteError("Failed to fetch publication image", error);
   }

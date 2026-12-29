@@ -14,7 +14,6 @@ import SearchField from "#lib/components/SearchField.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { formatShanghaiDate } from "#lib/time/shanghai-format.js";
-import { isClosed, isPast } from "@/features/agent/lib/timeline";
 import {
   publicationFilterIds,
   publicationFilterLevels,
@@ -311,15 +310,10 @@ function removeFilter(event: MouseEvent, href: string) {
         {#each data.publications.data as item (item.id)}
           {@const reviewed = item.reviewed}
           {@const summary = reviewed?.updated ? "" : (reviewed?.summary || item.revision.summary)}
-          {@const state = reviewed?.state}
-          {@const status = reviewed?.updated && !isClosed(state) ? copy.campus.updated : state && copy.campus.state[state]}
           {@const topics = [...new Set([...item.topics, ...(reviewed?.tags ?? [])])]}
           <li class="record-row relative gap-1.5 py-4">
             <div class="absolute top-2 end-0"><SaveButton compact type="publication" id={item.id} name={item.revision.title} /></div>
             <h2 class="record-title min-w-0 pe-11 text-pretty text-base leading-6">
-              {#if isNotice && status}
-                <span class={["me-1 text-sm", state === "cancelled" ? "text-destructive-text" : isPast(state) ? "text-muted-foreground" : "text-primary-text"]}>{status}</span>
-              {/if}
               <a class="hover:underline" href={publicationDetailHref(item.id, returnHref, item.publicationType)}>{item.revision.title}</a>
             </h2>
             <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 record-meta md:gap-x-3">
@@ -329,14 +323,11 @@ function removeFilter(event: MouseEvent, href: string) {
                 <span>{copy.updatedAt}: {formatShanghaiDate(item.revision.updatedAtSource)}</span>
               {/if}
               {#if topics.length}
-                <details class="min-w-0 open:basis-full">
-                  <summary class="cursor-pointer hover:text-foreground">{copy.topics}</summary>
-                  <div class="mt-1 flex flex-wrap gap-x-3 text-sm text-primary-text [overflow-wrap:anywhere]">
+                <div class="flex min-w-0 flex-wrap gap-x-3 text-sm text-primary-text [overflow-wrap:anywhere]">
                     {#each topics as keyword (keyword)}
                       <a class="py-0.5 hover:underline underline-offset-4" href={publicationListHref(item.topics.includes(keyword) ? {...data.filters, keyword} : {type: item.publicationType, query: keyword, fold:true})}>#{keyword}</a>
                     {/each}
-                  </div>
-                </details>
+                </div>
               {/if}
               {#if item.foldGroup}<Badge variant="secondary">{(item.foldGroup.siblingCount === 1 ? copy.foldSiblingCountOne : copy.foldSiblingCount).replace("{count}", String(item.foldGroup.siblingCount))}</Badge>{/if}
             </div>

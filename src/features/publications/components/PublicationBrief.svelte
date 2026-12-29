@@ -70,9 +70,7 @@ const showExcerpts = $derived(
   {#each activities as { activityId, item } (activityId)}
     <PublicationActivityCard {item} {activityId} {articleId} {from} {c} />
   {/each}
-  {#if updated}
-    <p class="text-sm font-medium">{c.superseded}</p>
-  {:else if brief.summary || fallbackSummary}
+  {#if brief.summary || fallbackSummary}
     <p class="text-pretty text-sm leading-relaxed">{summaryPrefix}{brief.summary || fallbackSummary}</p>
   {/if}
   {#each entries as { item, activityId } (item.occurrence)}
@@ -82,7 +80,7 @@ const showExcerpts = $derived(
   {/each}
   {#if showExcerpts}
     <details class="text-sm">
-      <summary class="cursor-pointer text-muted-foreground hover:text-foreground">{c.highlights}</summary>
+      <div class="text-muted-foreground">{c.highlights}</div>
       <div class="mt-3 grid min-w-0 gap-3 leading-relaxed">
         {#each brief.items as item (item.occurrence)}
           {@const tags = [...new Set(item.tags)].filter((tag) => !brief.tags.includes(tag))}
