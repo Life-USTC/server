@@ -33,8 +33,8 @@ export function activityListTime(
 ) {
   const start = startAt ? new Date(startAt) : null;
   const end = endAt ? new Date(Date.parse(endAt) - (endDay ? 1 : 0)) : null;
-  if (!start && !end) return [];
-  if (!start && end) {
+  if (!start) {
+    if (!end) return [];
     const suffix = time(end, endDay);
     return [`${date(end, locale)}${suffix ? ` ${suffix}` : ""}`];
   }
