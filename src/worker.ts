@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { WorkerEntrypoint } from "cloudflare:workers";
 import svelteKitWorker from "life-ustc-sveltekit-worker";
 import { runWithObservability } from "@/lib/db/observability-context";

@@ -3,7 +3,7 @@
   "name": "life-ustc",
   "preview_urls": false,
   "workers_dev": false,
-  "main": "src/worker.js",
+  "main": "src/worker.ts",
   "tsconfig": "tsconfig.json",
   "upload_source_maps": true,
   "minify": true,

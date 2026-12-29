@@ -12,7 +12,7 @@
  *
  * The only mechanism for the second cache is `ctx.cache.purge()`, and it is
  * scoped to the entrypoint that calls it. That is why the actual purge runs as
- * an RPC method on the `PublicSsr` entrypoint in `src/worker.js`. The
+ * an RPC method on the `PublicSsr` entrypoint in `src/worker.ts`. The
  * authenticated endpoint below invokes both cache purges so callers only need
  * the machine secret.
  */

@@ -3,7 +3,7 @@
   // Deploy coordinator and import/bus/description writers before generation-keyed
   // readers. Seed both replicas via post-import invalidation; retain Worker/zone purges.
   "name": "life-ustc-catalog-generation",
-  "main": "src/catalog-generation-worker.js",
+  "main": "src/catalog-generation-worker.ts",
   "compatibility_date": "2026-07-23",
   "workers_dev": false,
   "preview_urls": false,

@@ -49,7 +49,7 @@ export default defineConfig(({ command }) => ({
           external: [
             // Wrangler chooses the development condition for local preview.
             "esm-env",
-            // Bundle packages shared with src/worker.js only once.
+            // Bundle packages shared with src/worker.ts only once.
             /^@prisma\//,
             /^pg(?:\/|$)/,
             /^zod(?:\/|$)/,
@@ -129,7 +129,7 @@ export default defineConfig(({ command }) => ({
         ...cloudflare,
         async adapt(builder) {
           await cloudflare.adapt(builder);
-          // Only src/worker.js is deployable. Keep the inner Worker with
+          // Only src/worker.ts is deployable. Keep the inner Worker with
           // SvelteKit's intermediates so the two CLIs see one build target.
           const target = builder.getBuildDirectory("cloudflare");
           builder.rimraf(target);
