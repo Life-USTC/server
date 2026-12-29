@@ -18,7 +18,8 @@ export function youngWebCategory(event: {
   if (event.seriesParentYoungId) return youngCategories.session;
   if (event.categoryCode === "1") return youngCategories.series;
   if (event.categoryCode === "0") return youngCategories.standalone;
-  return event.category ?? null;
+  // Legacy rows without a category are standalone activities.
+  return event.category?.trim() || youngCategories.standalone;
 }
 
 export function youngSeriesWithoutSignupWindow(event: {

@@ -42,7 +42,10 @@ function categoryWhere(values: string[]): Prisma.YoungEventWhereInput {
   if (values.includes(youngCategories.series))
     matches.push({ seriesParentYoungId: null, categoryCode: "1" });
   if (values.includes(youngCategories.standalone))
-    matches.push({ seriesParentYoungId: null, categoryCode: "0" });
+    matches.push(
+      { seriesParentYoungId: null, categoryCode: "0" },
+      { seriesParentYoungId: null, categoryCode: null, category: null },
+    );
   return { OR: matches };
 }
 
