@@ -480,7 +480,7 @@ test("source types, topic history and subscriptions follow the current public re
     expect(await feed()).toEqual([
       expect.objectContaining({
         id: item.id,
-        href: `/news/${copy.publicationId}`,
+        href: `/notices/${copy.publicationId}`,
         readAt: timestamp,
       }),
     ]);
