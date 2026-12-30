@@ -15,7 +15,7 @@ let { title, source, time, location, facts = [], status }: Props = $props();
 const sourceLine = $derived([source, ...facts].filter(Boolean).join(" · "));
 </script>
 
-<span class="grid min-w-0 gap-y-0.5">
+<span class="grid w-full min-w-0 max-w-full gap-y-0.5">
   <span class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
     <span class="record-title line-clamp-2 min-w-0 flex-[1_1_8rem] group-hover:underline group-hover:underline-offset-4" data-slot="item-title">
       <ModelLabel model="activity">{title}</ModelLabel>
