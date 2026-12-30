@@ -16,6 +16,7 @@ interface Props {
 let { event, href, locale, time, conflictLabel, sourceMissingLabel }: Props =
   $props();
 const copy = $derived(activityDirectoryCopy(locale));
+const source = $derived(copy["activityId" in event ? "notice" : "young"]);
 const cancelled = $derived(
   "activityId" in event && event.change === "cancelled",
 );
@@ -24,6 +25,7 @@ const cancelled = $derived(
 <a class="record-row group min-h-11" {href}>
   <ActivityCardContent
     title={event.name}
+    {source}
     location={event.location}
     facts={event.module?.trim() ? [event.module] : []}
     {time}
