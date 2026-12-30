@@ -140,23 +140,25 @@ test("an administrator suspended while waiting cannot finalize a pending decisio
   request,
 }) => {
   const db = await openDatabase();
+  const userId = crypto.randomUUID();
+  const suspensionId = crypto.randomUUID();
   try {
     const authenticated = await signIn(request, "admin");
     const admin = (await authenticated.json()).user.id;
+    await db.query(
+      `INSERT INTO "User"(id,name,email,"updatedAt") VALUES ($1,'Pending suspension',$2,now())`,
+      [userId, `${userId}@example.invalid`],
+    );
     await db.query("BEGIN");
-    const userId = (
-      await db.query(
-        `SELECT id FROM "User" WHERE email='dev-user@debug.local' FOR UPDATE`,
-      )
-    ).rows[0].id;
+    await db.query('SELECT id FROM "User" WHERE id=$1 FOR UPDATE', [userId]);
     const pending = request.post(endpoint, {
       data: { userId, reason: "pending" },
     });
     try {
       await expectBlockedQuery(db);
       await db.query(
-        `INSERT INTO "UserSuspension"(id,"userId",reason) VALUES ('limit-admin',$1,'suspended during wait')`,
-        [admin],
+        `INSERT INTO "UserSuspension"(id,"userId",reason) VALUES ($2,$1,'suspended during wait')`,
+        [admin, suspensionId],
       );
     } finally {
       await db.query("COMMIT");
@@ -184,6 +186,11 @@ test("an administrator suspended while waiting cannot finalize a pending decisio
       ).rows,
     ).toEqual([]);
   } finally {
+    await db.query('DELETE FROM "UserSuspension" WHERE id=$1 OR "userId"=$2', [
+      suspensionId,
+      userId,
+    ]);
+    await db.query('DELETE FROM "User" WHERE id=$1', [userId]);
     await db.end();
   }
 });
