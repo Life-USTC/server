@@ -80,7 +80,7 @@ const showExcerpts = $derived(
   {/each}
   {#if showExcerpts}
     <details class="text-sm">
-      <div class="text-muted-foreground">{c.highlights}</div>
+      <summary class="cursor-pointer text-muted-foreground hover:text-foreground">{c.highlights}</summary>
       <div class="mt-3 grid min-w-0 gap-3 leading-relaxed">
         {#each brief.items as item (item.occurrence)}
           {@const tags = [...new Set(item.tags)].filter((tag) => !brief.tags.includes(tag))}
