@@ -112,12 +112,14 @@ jobs:
         env:
           PLAYWRIGHT_PREBUILT: "1"
         run: |
-          run_shard() (
+          run_shard() {
             set -euo pipefail
             shard=$1
             db="life_ustc_test_$shard"
             admin="${FUNCTION_OWNER_DATABASE_URL%/*}"
             createdb --maintenance-db="$admin/postgres" --template=life_ustc_test "$db"
+            trap 'dropdb --maintenance-db="$admin/postgres" --force "$db"' EXIT
+            echo "Starting Playwright shard $shard/24"
             # CREATE DATABASE copies schema grants but not the database ACL.
             psql "$admin/postgres" -Xq -v ON_ERROR_STOP=1 -c "
               REVOKE ALL ON DATABASE $db FROM PUBLIC;
@@ -139,15 +141,8 @@ jobs:
             export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH="$AUTH_DATABASE_URL"
             export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE="$MAINTENANCE_DATABASE_URL"
             export PLAYWRIGHT_JSON_OUTPUT_FILE="$dir/report.json"
-            bun run test --fully-parallel --shard="$shard/2" --trace=off --add-reporter=json
+            bun run test --fully-parallel --shard="$shard/24" --trace=off --add-reporter=json
             jq -e '.stats | .expected > 0 and .skipped == 0 and .flaky == 0 and .unexpected == 0' "$PLAYWRIGHT_JSON_OUTPUT_FILE"
-          )
-
-          run_shard 1 &
-          first=$!
-          run_shard 2 &
-          second=$!
-          result=0
-          wait "$first" || result=1
-          wait "$second" || result=1
-          exit "$result"
+          }
+          export -f run_shard
+          seq 1 24 | xargs -n 1 -P 2 bash -c 'run_shard "$1"' _
