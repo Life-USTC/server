@@ -1,8 +1,8 @@
 <script lang="ts">
 import PublicationDetailPage from "@/features/publications/components/PublicationDetailPage.svelte";
 import type { PageData } from "./$types";
-export let data: PageData;
+
+let { data }: { data: PageData } = $props();
 </script>
 
-
-<PublicationDetailPage data={data} copy={data.copy}   />
+<PublicationDetailPage data={data} copy={data.copy} />
