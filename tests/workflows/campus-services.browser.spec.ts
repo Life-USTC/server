@@ -451,7 +451,15 @@ test("activity rows and details agree on one status and show only known dates", 
       .filter({ has: event });
     await expect(row.getByText(status, { exact: true })).toBeVisible();
     await expect(row.getByText(hidden, { exact: true })).toHaveCount(0);
+    const href = await event.getAttribute("href");
+    if (!href) throw new Error("Activity row has no detail link");
     await event.click();
+    const details = page
+      .getByRole("dialog", { name: new RegExp(name) })
+      .getByRole("link", { name: "Full details" });
+    await expect(details).toHaveAttribute("href", href);
+    await details.click();
+    await expect(page).toHaveURL(href);
     await expect(
       main.getByRole("heading", { name: new RegExp(name) }),
     ).toBeVisible();
@@ -477,7 +485,10 @@ test("activity rows and details agree on one status and show only known dates", 
     );
     await expect(
       main.getByText("Registration window", { exact: true }),
-    ).toHaveCount(name === "午间音乐会" ? 0 : 1);
+    ).toHaveCount(name === "校园摄影" ? 1 : 0);
+    await expect(
+      main.getByText("Registration required", { exact: true }),
+    ).toHaveCount(name === "围棋交流" || name === "读书会" ? 1 : 0);
     if (name === "校园摄影") {
       await expect(
         main
