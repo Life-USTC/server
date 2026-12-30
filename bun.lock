@@ -96,6 +96,7 @@
     },
   },
   "patchedDependencies": {
+    "@scalar/blocks@0.14.1": "patches/@scalar%2Fblocks@0.14.1.patch",
     "@prisma/client@7.10.1": "patches/prisma-client-edge-7.10.1.patch",
     "pg-cloudflare@1.4.1": "patches/pg-cloudflare@1.4.1.patch",
   },
