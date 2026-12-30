@@ -143,6 +143,14 @@ const title = $derived(
           : "系列活动"
         : directoryCopy.title,
 );
+function orderHref(order: string) {
+  const params = new URLSearchParams(appPage.url.search);
+  params.delete("page");
+  if (order) params.set("order", order);
+  else params.delete("order");
+  if (order === "closing") params.delete("status");
+  return appPage.url.pathname + (params.size ? "?" + params : "");
+}
 const commonLabels = $derived(copy.common);
 
 const descriptionParts = $derived(
@@ -171,7 +179,11 @@ const data = $derived.by(() => {
   });
 });
 const groups = $derived.by(() => {
-  const grouped = groupYoungEventsByStartDate(data, (event) => event.startAt);
+  const grouped = groupYoungEventsByStartDate(data, (event) =>
+    tableFilters.order === "closing" && !("activityId" in event)
+      ? event.applyEndAt
+      : event.startAt,
+  );
   if (tableFilters.order) return grouped;
   return grouped.sort((a, b) => {
     if (!a.key) return 1;
@@ -255,7 +267,16 @@ function eventStatusFor(event: ActivityDirectoryRow) {
     {@render description()}
   {/snippet}
   {#snippet toolbar()}
-    <ActivitySourceLinks source={activitySource} {locale} />
+    {#if !organizerScope}
+      <ActivitySourceLinks source={activitySource} {locale} />
+    {/if}
+    <div class="flex flex-wrap items-center gap-x-3 text-sm">
+      {#each [["", youngCopy.defaultOrder], ["week", youngCopy.thisWeek], ["soon", youngCopy.soonest], ["closing", youngCopy.closingSoon]] as [order, label] (order)}
+        {#if activitySource !== "notice" || order !== "closing"}
+          <a href={orderHref(order)} aria-current={(tableFilters.order ?? "") === order ? "page" : undefined} class="py-2 text-primary-text hover:underline aria-[current=page]:font-semibold aria-[current=page]:underline">{label}</a>
+        {/if}
+      {/each}
+    </div>
     <BrowseFilters
       formId="young-event-filters"
       {clearHref}
