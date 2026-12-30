@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { removePublicationRun } from "./publication-setup";
 import { openDatabase, setLocale, signIn } from "./setup";
 
-test("readers can preview a news topic, follow new notices and remove the subscription", async ({
+test("readers can preview a notice topic, follow new notices and remove the subscription", async ({
   page,
 }) => {
   const clientRunId = randomUUID();
@@ -42,7 +42,7 @@ test("readers can preview a news topic, follow new notices and remove the subscr
         data: { ...run, batchId: randomUUID(), items: [article] },
       }),
     ).toBeOK();
-    await page.goto(`/news?source=${sourceId}`);
+    await page.goto(`/notices?source=${sourceId}`);
     const main = page.getByRole("main");
     await main.getByRole("link", { name: article.title }).click();
     await expect(
@@ -50,7 +50,9 @@ test("readers can preview a news topic, follow new notices and remove the subscr
     ).toBeVisible();
     await main.getByRole("link", { name: "#校车", exact: true }).click();
     await expect(page).toHaveURL(
-      (url) => url.searchParams.get("keyword") === "校车",
+      (url) =>
+        url.pathname === "/notices" &&
+        url.searchParams.get("keyword") === "校车",
     );
     await expect(main.getByRole("link", { name: article.title })).toBeVisible();
     await main.getByRole("link", { name: "订阅关键词" }).click();
@@ -64,7 +66,7 @@ test("readers can preview a news topic, follow new notices and remove the subscr
     await input.fill("班车");
     await input.press("Enter");
     await expect(main.getByRole("alert")).toHaveText("已订阅这个关键词。");
-    await page.goto("/news?query=校园招聘");
+    await page.goto("/notices?query=校园招聘");
     await main.getByRole("link", { name: "订阅关键词" }).click();
     await expect(input).toHaveValue("校园招聘");
     await expect(
@@ -88,7 +90,12 @@ test("readers can preview a news topic, follow new notices and remove the subscr
     ).toBe(true);
     await main.getByRole("link", { name: /校车\s*查看往期通知/ }).click();
     await expect(main.getByRole("link", { name: article.title })).toBeVisible();
-    expect(new URL(page.url()).searchParams.get("type")).toBe("notice");
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === "/notices" &&
+        url.searchParams.get("keyword") === "校车" &&
+        url.searchParams.get("fold") === "1",
+    );
     const update = {
       ...article,
       title: "高新校区班车调整通知",
