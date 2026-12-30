@@ -26,7 +26,7 @@ export default defineConfig({
   testDir: "./tests/workflows",
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
-  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
+  reporter: "list",
   use: {
     baseURL,
     extraHTTPHeaders: { origin: baseURL },

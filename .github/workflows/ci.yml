@@ -36,7 +36,6 @@ jobs:
     env:
       NODE_OPTIONS: --max-old-space-size=6144
     outputs:
-      shards: ${{ steps.matrix.outputs.shards }}
       docs: ${{ steps.changes.outputs.docs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,28 +62,6 @@ jobs:
           }
           await Bun.$`echo docs=true >> ${process.env.GITHUB_OUTPUT}`;
           JS
-      - name: Distribute native Playwright shards
-        if: steps.changes.outputs.docs != 'true'
-        id: matrix
-        run: |
-          bun run test --list --fully-parallel --reporter=json > "$RUNNER_TEMP/workflows.json"
-          # A native test-list entry restricts each shard to one project and file.
-          shards=$(jq -ce '
-            [.suites[] | recurse(.suites[]?) | .specs[]? | .file as $file
-              | .tests[] | "[\(.projectName)] › \($file)"]
-            | group_by(.)
-            | [.[] | length as $n | .[0] as $file | range(1; $n + 1) | "\(.)/\($n) \($file)"]
-            | length as $count
-            | ($count / (8 * 40) | ceil) as $waves
-            | ([$count, 8 * $waves] | min) as $groups
-            | [range(0; $groups) as $i | {
-                group: ($i + 1), groups: $groups,
-                shards: ([range($i; $count; $groups) as $j | "\($j + 1) \(.[$j])"] | join("\n"))
-              }]
-            | if length > 0 then . else error("No Playwright workflows discovered") end
-          ' "$RUNNER_TEMP/workflows.json")
-          echo "shards=$shards" >> "$GITHUB_OUTPUT"
-
       - name: Build Playwright preview
         if: steps.changes.outputs.docs != 'true'
         run: bun run build
@@ -106,16 +83,15 @@ jobs:
           retention-days: 30
 
   workflows:
-    name: Business workflows / group ${{ matrix.group }} of ${{ matrix.groups }}
+    name: Playwright / ${{ matrix.shard }}
     needs: prepare-workflows
     if: needs.prepare-workflows.outputs.docs != 'true'
     runs-on: linux-cpu
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      max-parallel: 8
       matrix:
-        include: ${{ fromJSON(needs.prepare-workflows.outputs.shards) }}
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
     services:
       postgres:
         image: postgres:16
@@ -133,56 +109,13 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      POSTGRES_ENDPOINT: 127.0.0.1:5432
+      FUNCTION_OWNER_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_test
       DEV_ADMIN_PASSWORD: dev-admin-password
       DEV_DEBUG_PASSWORD: dev-debug-password
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-bun-env
-      - name: Identify Chromium shell cache
-        id: chromium-key
-        env:
-          BROWSER_MANIFEST_HASH: ${{ hashFiles('node_modules/playwright-core/browsers.json') }}
-        run: |
-          if [[ -z "$BROWSER_MANIFEST_HASH" || ! -r /etc/os-release ]]; then
-            exit 0
-          fi
-          platform_hash=$(sha256sum /etc/os-release | cut -d ' ' -f 1)
-          printf 'key=business-chromium-shell-v1-%s-%s-%s-%s\n' \
-            "$RUNNER_OS" "$RUNNER_ARCH" "$platform_hash" "$BROWSER_MANIFEST_HASH" >> "$GITHUB_OUTPUT"
-      - name: Restore Chromium shell
-        id: chromium-restore
-        if: ${{ steps.chromium-key.outputs.key != '' }}
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        continue-on-error: true
-        with:
-          path: |
-            ${{ runner.temp }}/ci-playwright-chromium/chromium_headless_shell-*
-            ${{ runner.temp }}/ci-playwright-chromium/ffmpeg-*
-          key: ${{ steps.chromium-key.outputs.key }}
-      - name: Install Chromium
-        id: chromium-install
-        env:
-          RESTORED_CHROMIUM: ${{ steps.chromium-restore.outcome == 'success' && steps.chromium-restore.outputs.cache-hit == 'true' }}
-          CAN_SAVE_CHROMIUM: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.group == 1 && steps.chromium-key.outputs.key != '' }}
-        run: |
-          browser_cache="$RUNNER_TEMP/ci-playwright-chromium"
-          seed_cache=false
-          if [[ "$RESTORED_CHROMIUM" == true ]]; then
-            export PLAYWRIGHT_BROWSERS_PATH="$browser_cache"
-          elif [[ "$CAN_SAVE_CHROMIUM" == true ]]; then
-            # A failed restore can leave part of an archive in this directory.
-            rm -rf -- "$browser_cache"
-            export PLAYWRIGHT_BROWSERS_PATH="$browser_cache"
-            seed_cache=true
-          fi
-          bunx playwright install --only-shell chromium
-          if [[ "${PLAYWRIGHT_BROWSERS_PATH:-}" == "$browser_cache" ]]; then
-            printf 'PLAYWRIGHT_BROWSERS_PATH=%s\n' "$browser_cache" >> "$GITHUB_ENV"
-          fi
-          if [[ "$seed_cache" == true ]]; then
-            echo "save=true" >> "$GITHUB_OUTPUT"
-          fi
+      - run: bunx playwright install --only-shell chromium
       - name: Download Playwright preview
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -192,123 +125,50 @@ jobs:
         run: |
           tar --zstd -xf "$RUNNER_TEMP/playwright-preview.tar.zst"
           bun x --no-install svelte-kit sync
-      - name: Run isolated Playwright shards
+      - name: Apply migrations
         env:
-          PLAYWRIGHT_PREBUILT: "1"
-          WORKFLOW_GROUP: ${{ matrix.group }}
-          SHARDS: ${{ matrix.shards }}
-          NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
+          DATABASE_URL: ${{ env.FUNCTION_OWNER_DATABASE_URL }}
+        run: bun run db:migrate:deploy
+      - name: Check schema drift and TypedSQL
+        if: matrix.shard == 1
+        env:
+          DATABASE_URL: ${{ env.FUNCTION_OWNER_DATABASE_URL }}
         run: |
-          admin="postgresql://postgres:postgres@$POSTGRES_ENDPOINT"
-          maintenance="$admin/life_ustc_test"
-          fixture="$admin/life_ustc_fixture"
-          createdb --maintenance-db="$maintenance" life_ustc_fixture
-          DATABASE_URL="$fixture" bun run db:migrate:deploy
-          if [[ "$WORKFLOW_GROUP" == 1 ]]; then
-            DATABASE_URL="$fixture" bun x --no-install prisma migrate diff \
-              --from-config-datasource --to-schema prisma/schema.prisma --exit-code
-            DATABASE_URL="$fixture" bun run sql:check
-          fi
-          psql "$fixture" -X --set=ON_ERROR_STOP=1 \
-            --set=database_name=life_ustc_fixture \
+          bun x --no-install prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+          bun run sql:check
+      - name: Grant runtime roles and seed data
+        run: |
+          psql "$FUNCTION_OWNER_DATABASE_URL" -Xq --set=ON_ERROR_STOP=1 \
+            --set=database_name=life_ustc_test \
             --set=app_password=runtime-test-password \
             --set=auth_password=auth-runtime-test-password \
             --set=maintenance_password=maintenance-runtime-test-password \
             --file=prisma/roles/production-runtime-bootstrap.sql
-          ALLOW_DATABASE_SEED=true DATABASE_URL="$fixture" sh prisma/seed.sh
-          psql "$maintenance" -X --set=ON_ERROR_STOP=1 \
-            --command='ALTER DATABASE life_ustc_fixture ALLOW_CONNECTIONS false'
-
-          # PostgreSQL clones object grants but starts with default database grants.
-          copy_database_grants() {
-            psql "$maintenance" -Xq --single-transaction --set=ON_ERROR_STOP=1 \
-              --set=database="$1" --file=- <<'SQL'
-          REVOKE ALL ON DATABASE :"database" FROM PUBLIC;
-          SELECT format(
-            'GRANT %s ON DATABASE %I TO %s%s',
-            privilege_type,
-            :'database',
-            CASE WHEN grantee = 0 THEN 'PUBLIC' ELSE quote_ident(pg_get_userbyid(grantee)) END,
-            CASE WHEN is_grantable THEN ' WITH GRANT OPTION' ELSE '' END
-          )
-          FROM pg_database
-          CROSS JOIN LATERAL aclexplode(datacl)
-          WHERE datname = 'life_ustc_fixture' AND grantee <> datdba
-          \gexec
-          SQL
-          }
-
-          failed=0
-          # Read from a separate descriptor so child processes cannot consume later shards.
-          while read -r -u 3 shard part entry; do
-            echo "::group::Shard $shard $part $entry"
-            # Stop a failed shard immediately, but still execute its siblings.
-            set +e
-            (
-              set -e
-              database="life_ustc_test_$shard"
-              endpoint="$POSTGRES_ENDPOINT/$database"
-              createdb --maintenance-db="$maintenance" --template=life_ustc_fixture "$database"
-              # Bound tmpfs use to the template and one case, including on test failure.
-              trap 'dropdb --maintenance-db="$maintenance" "$database" || exit 1' EXIT
-              copy_database_grants "$database"
-              export FUNCTION_OWNER_DATABASE_URL="$admin/$database"
-              export DATABASE_URL="postgresql://life_ustc_runtime:runtime-test-password@$endpoint"
-              export AUTH_DATABASE_URL="postgresql://life_ustc_auth_runtime:auth-runtime-test-password@$endpoint"
-              export MAINTENANCE_DATABASE_URL="postgresql://life_ustc_maintenance_runtime:maintenance-runtime-test-password@$endpoint"
-              export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="$DATABASE_URL"
-              export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH="$AUTH_DATABASE_URL"
-              export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE="$MAINTENANCE_DATABASE_URL"
-              if [[ "$shard" == 1 ]]; then
-                # Keep plan data independent of the selected Playwright case.
-                (
-                  plans=life_ustc_test_plans
-                  createdb --maintenance-db="$maintenance" --template=life_ustc_fixture "$plans"
-                  trap 'dropdb --maintenance-db="$maintenance" "$plans"' EXIT
-                  copy_database_grants "$plans"
-                  psql "$admin/$plans" -Xq -v ON_ERROR_STOP=1 -f scripts/seed-query-plans.sql
-                  DATABASE_URL="${DATABASE_URL%/*}/$plans" SQL_MAX_BLOCKS=512 \
-                    bun --no-env-file scripts/check-query-plans.ts --full-pages
-                )
-              fi
-
-              reports="$RUNNER_TEMP/playwright-reports/$shard"
-              mkdir -p "$reports"
-              export PLAYWRIGHT_HTML_OUTPUT_DIR="$reports/playwright-report"
-              export PLAYWRIGHT_JSON_OUTPUT_FILE="$reports/result.json"
-              printf '%s\n' "$entry" > "$reports/test-list.txt"
-              bun run test --fully-parallel --test-list="$reports/test-list.txt" --shard="$part" \
-                --output="$reports/test-results" --add-reporter=json
-              jq -ce '
-                if .stats.expected == 1 and .stats.skipped == 0 and .stats.flaky == 0 then
-                  .suites[] | recurse(.suites[]?) | .specs[]? | {project: .tests[].projectName, file, title}
-                else error("Expected one passing Playwright case per shard") end
-              ' "$PLAYWRIGHT_JSON_OUTPUT_FILE"
-            )
-            status=$?
-            set -e
-            if ((status != 0)); then failed=1; fi
-            # Wrangler stores R2, KV and Durable Object state at this fixed path.
-            if [[ -d .agent-work/playwright ]]; then
-              mv .agent-work/playwright "$RUNNER_TEMP/worker-state-$shard"
-            fi
-            echo "::endgroup::"
-          done 3<<< "$SHARDS"
-          exit "$failed"
-      - name: Save Chromium shell from main
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.group == 1 && steps.chromium-install.outputs.save == 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        continue-on-error: true
-        with:
-          path: |
-            ${{ runner.temp }}/ci-playwright-chromium/chromium_headless_shell-*
-            ${{ runner.temp }}/ci-playwright-chromium/ffmpeg-*
-          key: ${{ steps.chromium-key.outputs.key }}
+          ALLOW_DATABASE_SEED=true DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" sh prisma/seed.sh
+      - name: Check query plans on a separate copy
+        if: matrix.shard == 1
+        run: |
+          admin="${FUNCTION_OWNER_DATABASE_URL%/*}"
+          createdb --maintenance-db="$admin/postgres" --template=life_ustc_test life_ustc_test_plans
+          psql "$admin/life_ustc_test_plans" -Xq -v ON_ERROR_STOP=1 -f scripts/seed-query-plans.sql
+          DATABASE_URL=postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:5432/life_ustc_test_plans SQL_MAX_BLOCKS=512 \
+            bun --no-env-file scripts/check-query-plans.ts --full-pages
+          dropdb --maintenance-db="$admin/postgres" life_ustc_test_plans
+      - name: Run Playwright
+        env:
+          PLAYWRIGHT_PREBUILT: "1"
+          DATABASE_URL: &runtime postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:5432/life_ustc_test
+          AUTH_DATABASE_URL: &auth postgresql://life_ustc_auth_runtime:auth-runtime-test-password@127.0.0.1:5432/life_ustc_test
+          MAINTENANCE_DATABASE_URL: &maintenance postgresql://life_ustc_maintenance_runtime:maintenance-runtime-test-password@127.0.0.1:5432/life_ustc_test
+          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: *runtime
+          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH: *auth
+          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE: *maintenance
+        run: bun run test --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
         with:
-          name: playwright-report-${{ matrix.group }}
-          path: ${{ runner.temp }}/playwright-reports
+          name: playwright-traces-${{ matrix.shard }}
+          path: test-results/**/trace.zip
           if-no-files-found: ignore
           retention-days: 7
 
