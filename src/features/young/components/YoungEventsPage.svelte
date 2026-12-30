@@ -191,7 +191,7 @@ function facts(event: ActivityDirectoryRow) {
     event.seriesName ? `${youngCopy.seriesParent} · ${event.seriesName}` : null,
   ].filter((value): value is string => Boolean(value));
 }
-function status(event: ActivityDirectoryRow) {
+function eventStatusFor(event: ActivityDirectoryRow) {
   return "activityId" in event
     ? null
     : youngEventStatus(event, now(), youngCopy);
@@ -272,7 +272,7 @@ function status(event: ActivityDirectoryRow) {
         <div class="grid min-w-0 gap-2">
           {#each group.events as event (activityRowId(event))}
             {@const registrationText = registration(event)}
-            {@const eventStatus = status(event)}
+            {@const eventStatus = eventStatusFor(event)}
             <article class="flex h-28 min-w-0 items-start gap-3 overflow-hidden rounded-lg border bg-card p-4 shadow-sm" role="listitem">
               <a class="group min-w-0 flex-1" href={activityHref(activityRowId(event))}>
                 <ActivityCardContent
