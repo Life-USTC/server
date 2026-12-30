@@ -49,7 +49,9 @@ const activities = $derived.by(() => {
   return cards;
 });
 const updated = $derived(
-  brief.items.some((i) => i.publicationId !== articleId),
+  brief.items.some(
+    (i) => i.publicationId !== articleId && i.change !== "announcement",
+  ),
 );
 // An earlier article's excerpts can repeat a superseded time or instruction.
 const excerpts = $derived(
