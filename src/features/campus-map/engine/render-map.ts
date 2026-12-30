@@ -289,8 +289,8 @@ export function createMapRenderer({
       !st.query
     ) {
       const building = view.world.byId.get(f.id);
-      if (building?.indoor) mapState.indoor = true;
-      else if (building && !pendingFloors.has(f.id)) {
+      mapState.indoorRequested = Boolean(building);
+      if (building && !building.indoor && !pendingFloors.has(f.id)) {
         pendingFloors.add(f.id);
         buildingFloors(f.id)
           .then(
