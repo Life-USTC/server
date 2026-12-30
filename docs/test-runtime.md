@@ -31,21 +31,23 @@ a separate Wrangler inspector port to each preview, so both can start at once.
 Two runs in one worktree can still overwrite each other’s build, local bindings
 and Playwright traces.
 
-[CI](../.github/workflows/ci.yml) builds one preview in parallel with static
-checks. Pull requests into `dev` that only add or edit regular Markdown guides
-under `docs/` or feature and policy YAML skip the build and Playwright matrix.
-CI parses the changed YAML and keeps the static and API checks. The database
-checks in the first group run with the full matrix. Renames,
-deletions, GraphQL SDL and mixed changes run the full suite.
+[CI](../.github/workflows/ci.yml) runs static checks, builds the preview and
+runs Playwright in one job. Regular additions and edits limited to Markdown
+guides or feature and policy YAML under `docs/` in PRs into `dev` run the
+static and API checks only. YAML is parsed before skipping browser tests.
+Renames, deletions, GraphQL SDL and mixed changes run the full suite.
 
-Actions schedules all 24 shards without a workflow concurrency cap on the
-matrix. Each job runs Playwright once, with one worker, a private PostgreSQL
-service and a local Wrangler preview. Cases in the same shard share server
-state. Use independent records and clean up changes to shared data.
+The job installs dependencies and Chromium once. It migrates and seeds one
+database and checks query plans on a separate copy. Six local Playwright
+processes each run one native shard with one worker. Each gets a database
+cloned from the seed, a port and a private directory of tracked files. Links
+share installed modules, the build and generated clients. Wrangler state and
+test output stay private. No workspace is transferred via Actions artifacts.
+Check the shard log groups for failures. Traces remain local to the job.
 
 To reproduce a shard, use a fresh test database and run
-`bun run test --fully-parallel --shard=1/24`. Add `--list` to inspect the
-selection without starting the preview. Failed tests retain their traces.
+`bun run test --fully-parallel --shard=1/6`. Add `--list` to inspect the
+selection without starting the preview.
 
 ## Local setup
 
