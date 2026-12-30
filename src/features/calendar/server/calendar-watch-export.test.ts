@@ -70,21 +70,17 @@ test("a deadline marks only the inclusive last campus date and never supplies a 
 });
 
 test("followed activities open the same detail from the workspace and ICS", () => {
+  const day = "2026-12-31";
+  const href = (entry: CalendarWatch) =>
+    campusWatchesByDay([entry], [day], copy).get(day)?.[0].href;
   const notice = { ...item, kind: "activity", occurrence: "source-id" };
   const official = { ...notice, youngId: "official-id" };
   for (const [entry, path] of [
     [notice, "/activities/notice-source-id"],
     [official, "/activities/official-id"],
   ] as const) {
-    assert.equal(watchesOnDay([entry], "2026-12-31", copy)[0].href, path);
+    assert.equal(href(entry), path);
     assert.ok(appendCalendarWatches(base, [entry]).includes(path));
   }
-  assert.equal(
-    watchesOnDay(
-      [{ ...item, publicationType: "notice" }],
-      "2026-12-31",
-      copy,
-    )[0].href,
-    "/notices/doc",
-  );
+  assert.equal(href({ ...item, publicationType: "notice" }), "/notices/doc");
 });
