@@ -24,7 +24,10 @@ import {
   youngSessionCount,
 } from "@/features/young/lib/young-event-category";
 import { createYoungEventClock } from "@/features/young/lib/young-event-clock.svelte";
-import { youngEventStatus } from "@/features/young/lib/young-event-status";
+import {
+  youngEventStatus,
+  youngStatusMatcher,
+} from "@/features/young/lib/young-event-status";
 import type {
   YoungEventSummary,
   YoungOrganizerSummary,
@@ -140,20 +143,33 @@ const title = $derived(
           : "系列活动"
         : directoryCopy.title,
 );
-// The server filters before pagination. Drop a row if its phase changes
-// while the user is still looking at this page.
-const data = $derived.by(() => {
-  const rows = items;
-  return rows;
-});
 const commonLabels = $derived(copy.common);
 
 const descriptionParts = $derived(
   youngCopy.description.split(youngCopy.platformName),
 );
 const now = createYoungEventClock(() =>
-  data.filter((event): event is YoungEventSummary => !("activityId" in event)),
+  items.filter((event): event is YoungEventSummary => !("activityId" in event)),
 );
+// The server filters before pagination. Drop a row if its phase changes
+// while the user is still looking at this page.
+const data = $derived.by(() => {
+  const current = now();
+  const statusFilter = tableFilters.status
+    ? youngStatusMatcher(tableFilters.status, youngCopy)
+    : undefined;
+  return items.filter((event) => {
+    if ("activityId" in event) return true;
+    const status = youngEventStatus(event, current, youngCopy);
+    if (tableFilters.order === "closing" && !status.canRegister) return false;
+    if (
+      tableFilters.order === "soon" &&
+      (!event.startAt || Date.parse(event.startAt) <= current)
+    )
+      return false;
+    return !statusFilter || statusFilter.matches(status.label);
+  });
+});
 const groups = $derived.by(() => {
   const grouped = groupYoungEventsByStartDate(data, (event) => event.startAt);
   if (tableFilters.order) return grouped;
