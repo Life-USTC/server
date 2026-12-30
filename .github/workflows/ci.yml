@@ -163,7 +163,10 @@ jobs:
           CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: *runtime
           CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH: *auth
           CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE: *maintenance
-        run: bun run test --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/playwright.json
+        run: |
+          bun run test --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }} --add-reporter=json
+          jq -e '.stats | .expected > 0 and .skipped == 0 and .flaky == 0' "$PLAYWRIGHT_JSON_OUTPUT_FILE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
         with:
