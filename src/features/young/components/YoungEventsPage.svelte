@@ -8,6 +8,7 @@ import EndlessScroll from "#lib/components/EndlessScroll.svelte";
 import TableFilterFields from "#lib/components/TableFilterFields.svelte";
 import ActivityCardContent from "@/features/activities/components/ActivityCardContent.svelte";
 import ActivityFollow from "@/features/activities/components/ActivityFollow.svelte";
+import ActivitySourceLinks from "@/features/activities/components/ActivitySourceLinks.svelte";
 import { activityHref } from "@/features/activities/lib/activity";
 import { activityDirectoryCopy } from "@/features/activities/lib/directory-copy";
 import {
@@ -238,6 +239,7 @@ function eventStatusFor(event: ActivityDirectoryRow) {
     {@render description()}
   {/snippet}
   {#snippet toolbar()}
+    <ActivitySourceLinks source={activitySource} {locale} />
     <BrowseFilters
       formId="young-event-filters"
       {clearHref}
