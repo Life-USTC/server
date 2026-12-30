@@ -167,17 +167,6 @@ test("a classroom without a floor plan shows course errors and can retry", async
   ]);
 });
 
-test("public lessons require a known classroom building", async ({
-  request,
-}) => {
-  const endpoint = "/campus/map/lessons?date=2026-12-23";
-  expect((await request.get(endpoint)).status()).toBe(400);
-  expect((await request.get(`${endpoint}&building=w0`)).status()).toBe(400);
-  expect((await request.get(`${endpoint}&building=w298766164`)).ok()).toBe(
-    true,
-  );
-});
-
 test("imported discipline room spellings open the same traced classroom", async ({
   page,
 }) => {

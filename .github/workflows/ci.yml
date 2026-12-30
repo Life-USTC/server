@@ -31,7 +31,7 @@ jobs:
           POSTGRES_PASSWORD: postgres
         ports: [5432:5432]
         options: >-
-          --tmpfs /var/lib/postgresql/data:rw,size=2g
+          --tmpfs /var/lib/postgresql/data:rw,size=1g
           --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d life_ustc_test -t 1"
           --health-start-period 5s
           --health-start-interval 1s
@@ -111,7 +111,6 @@ jobs:
         if: steps.changes.outputs.docs != 'true'
         env:
           PLAYWRIGHT_PREBUILT: "1"
-          SHARDS: 6
         run: |
           run_shard() (
             set -euo pipefail
@@ -140,20 +139,15 @@ jobs:
             export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH="$AUTH_DATABASE_URL"
             export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE="$MAINTENANCE_DATABASE_URL"
             export PLAYWRIGHT_JSON_OUTPUT_FILE="$dir/report.json"
-            bun run test --fully-parallel --shard="$shard/$SHARDS" --add-reporter=json
+            bun run test --fully-parallel --shard="$shard/2" --trace=off --add-reporter=json
             jq -e '.stats | .expected > 0 and .skipped == 0 and .flaky == 0 and .unexpected == 0' "$PLAYWRIGHT_JSON_OUTPUT_FILE"
           )
 
-          pids=()
-          for ((i=1; i<=SHARDS; i++)); do
-            run_shard "$i" >"$RUNNER_TEMP/shard-$i.log" 2>&1 &
-            pids+=("$!")
-          done
+          run_shard 1 &
+          first=$!
+          run_shard 2 &
+          second=$!
           result=0
-          for i in "${!pids[@]}"; do
-            wait "${pids[i]}" || result=1
-            echo "::group::Shard $((i+1))/$SHARDS"
-            cat "$RUNNER_TEMP/shard-$((i+1)).log"
-            echo "::endgroup::"
-          done
+          wait "$first" || result=1
+          wait "$second" || result=1
           exit "$result"

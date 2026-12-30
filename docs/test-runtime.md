@@ -38,15 +38,16 @@ static and API checks only. YAML is parsed before skipping browser tests.
 Renames, deletions, GraphQL SDL and mixed changes run the full suite.
 
 The job installs dependencies and Chromium once. It migrates and seeds one
-database and checks query plans on a separate copy. Six local Playwright
+database and checks query plans on a separate copy. Two local Playwright
 processes each run one native shard with one worker. Each gets a database
 cloned from the seed, a port and a private directory of tracked files. Links
 share installed modules, the build and generated clients. Wrangler state and
 test output stay private. No workspace is transferred via Actions artifacts.
-Check the shard log groups for failures. Traces remain local to the job.
+CI streams test logs and does not record traces. Reproduce failures locally
+with the default trace settings.
 
 To reproduce a shard, use a fresh test database and run
-`bun run test --fully-parallel --shard=1/6`. Add `--list` to inspect the
+`bun run test --fully-parallel --shard=1/2`. Add `--list` to inspect the
 selection without starting the preview.
 
 ## Local setup
