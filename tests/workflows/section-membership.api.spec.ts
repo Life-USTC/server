@@ -107,6 +107,9 @@ test("subscription counts follow committed retirement and preserve existing teac
       (await db.query(state, [userId])).rows.map((row) => row.sectionId),
     ).toEqual([95821, 95822]);
   } finally {
+    await db.query(
+      `DELETE FROM "Section" WHERE (id,code) IN ((95821,'FLOW-1'),(95822,'FLOW-2'),(95823,'FLOW-3'))`,
+    );
     await db.end();
   }
 });
@@ -170,6 +173,12 @@ test("overlapping subscription retries count each addition once and roll back fa
     await expect(await request.delete(subscriptions, { data })).toBeOK();
     expect((await db.query(state, [userId])).rows).toEqual([]);
   } finally {
+    await db.query(`
+      DROP TRIGGER IF EXISTS reject_add ON "UserSectionSubscription";
+      DROP TRIGGER IF EXISTS reject_remove ON "UserSectionSubscription";
+      DROP FUNCTION IF EXISTS reject_second_subscription();
+      DELETE FROM "Section" WHERE (id,code) IN ((95821,'FLOW-1'),(95822,'FLOW-2'));
+    `);
     await db.end();
   }
 });

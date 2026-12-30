@@ -363,6 +363,9 @@ test("subscribed homework pages filter by role, completion, semester and inclusi
     expect(shared).not.toContain("/homework/regular");
     expect(shared).not.toContain("[TA]");
   } finally {
+    await db.query(
+      `DELETE FROM "Section" WHERE (id,code) IN ((95851,'FLOW-TA'),(95852,'FLOW-REG'))`,
+    );
     await db.end();
   }
 });
