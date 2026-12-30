@@ -1,6 +1,5 @@
+import { observedSvelteRoute } from "@/lib/api/observed-svelte-route";
 import { getPublicationImageArchiveListRoute } from "@/lib/api/routes/publication-image-archive-routes";
-import { svelteRequestHandler } from "@/lib/api/svelte-route";
-import { observedApiRoute } from "@/lib/log/api-observability";
 
 /**
  * List the current public publication images and archive status.
@@ -11,6 +10,4 @@ import { observedApiRoute } from "@/lib/log/api-observability";
  * @response 401:openApiErrorSchema
  * @response 503:openApiErrorSchema
  */
-export const GET = svelteRequestHandler(
-  observedApiRoute(getPublicationImageArchiveListRoute),
-);
+export const GET = observedSvelteRoute(getPublicationImageArchiveListRoute);

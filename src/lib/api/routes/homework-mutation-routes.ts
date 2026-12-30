@@ -1,50 +1,94 @@
+import type * as z from "zod";
 import { createHomeworkForSection } from "@/features/homeworks/server/homework-create";
+import {
+  homeworkDateError,
+  parseHomeworkDates,
+} from "@/features/homeworks/server/homework-dates";
+import {
+  deleteHomework,
+  updateHomework,
+} from "@/features/homeworks/server/homework-mutations";
 import { requireHomeworkItemById } from "@/features/homeworks/server/homework-read-model";
 import {
   badRequest,
   createdJsonResponse,
   forbidden,
   handleRouteError,
+  jsonResponse,
   notFound,
+  parseInteger,
+  parseResourceIdParam,
   parseRouteJsonBody,
   suspensionForbidden,
 } from "@/lib/api/helpers";
-import { parseCreateHomeworkInput } from "@/lib/api/routes/homework-create-input";
-import { deleteHomeworkAction } from "@/lib/api/routes/homework-delete-action";
-import { parseHomeworkId } from "@/lib/api/routes/homework-route-helpers";
-import { updateHomeworkAction } from "@/lib/api/routes/homework-update-action";
 import { getRequestLocale } from "@/lib/api/routes/request-locale";
 import {
   homeworkCreateRequestSchema,
   homeworkUpdateRequestSchema,
-} from "@/lib/api/schemas/request-schemas";
+} from "@/lib/api/schemas/request-academic-mutation-schemas";
 import { attributionFromApiPrincipal } from "@/lib/audit/principal-attribution";
 import { getAuditRequestMetadata } from "@/lib/audit/write-audit-log";
-import { requireExpectedViewer } from "@/lib/auth/api-auth";
+import { type ApiPrincipal, requireExpectedViewer } from "@/lib/auth/api-auth";
 
 type IdParams = { id: string };
 
-export async function postHomeworkRoute(request: Request) {
-  const auth = await requireExpectedViewer(request, {
+function requireHomeworkWriter(request: Request) {
+  return requireExpectedViewer(request, {
     bearerScope: { feature: "community.section-homework", action: "write" },
   });
-  if (auth instanceof Response) {
-    return auth;
-  }
-  const { userId } = auth;
-  const audit = {
-    ...attributionFromApiPrincipal(auth),
+}
+
+function homeworkAudit(request: Request, principal: ApiPrincipal) {
+  return {
+    ...attributionFromApiPrincipal(principal),
     requestId: getAuditRequestMetadata(request).requestId,
   };
+}
+
+function parseCreateHomeworkInput(
+  parsedBody: z.output<typeof homeworkCreateRequestSchema>,
+) {
+  const sectionId =
+    parsedBody.sectionId == null ? null : parseInteger(parsedBody.sectionId);
+  const sectionJwId =
+    parsedBody.sectionJwId == null
+      ? null
+      : parseInteger(parsedBody.sectionJwId);
+
+  if (
+    (parsedBody.sectionId != null && !sectionId) ||
+    (parsedBody.sectionJwId != null && !sectionJwId) ||
+    (!sectionId && !sectionJwId)
+  ) {
+    return badRequest("Invalid section");
+  }
+
+  const dates = parseHomeworkDates(parsedBody);
+  const dateError = homeworkDateError(dates);
+  if (dateError) return badRequest(dateError);
+  return {
+    ...dates,
+    description: (parsedBody.description ?? "").trim(),
+    isMajor: parsedBody.isMajor === true,
+    requiresTeam: parsedBody.requiresTeam === true,
+    sectionId,
+    sectionJwId,
+    title: parsedBody.title,
+  };
+}
+
+export async function postHomeworkRoute(request: Request) {
+  const auth = await requireHomeworkWriter(request);
+  if (auth instanceof Response) return auth;
+  const { userId } = auth;
+  const audit = homeworkAudit(request, auth);
 
   const parsedBody = await parseRouteJsonBody(
     request,
     homeworkCreateRequestSchema,
     "Invalid homework request",
   );
-  if (parsedBody instanceof Response) {
-    return parsedBody;
-  }
+  if (parsedBody instanceof Response) return parsedBody;
 
   const homeworkInput = parseCreateHomeworkInput(parsedBody);
   if (homeworkInput instanceof Response) return homeworkInput;
@@ -76,59 +120,72 @@ export async function postHomeworkRoute(request: Request) {
 }
 
 export async function patchHomeworkRoute(request: Request, params: IdParams) {
-  const id = parseHomeworkId(params);
+  const id = parseResourceIdParam(params, "homework");
   if (id instanceof Response) return id;
 
-  const auth = await requireExpectedViewer(request, {
-    bearerScope: { feature: "community.section-homework", action: "write" },
-  });
-  if (auth instanceof Response) {
-    return auth;
-  }
+  const auth = await requireHomeworkWriter(request);
+  if (auth instanceof Response) return auth;
   const { userId } = auth;
-  const audit = {
-    ...attributionFromApiPrincipal(auth),
-    requestId: getAuditRequestMetadata(request).requestId,
-  };
+  const audit = homeworkAudit(request, auth);
 
   const parsedBody = await parseRouteJsonBody(
     request,
     homeworkUpdateRequestSchema,
     "Invalid homework update",
   );
-  if (parsedBody instanceof Response) {
-    return parsedBody;
-  }
+  if (parsedBody instanceof Response) return parsedBody;
 
   try {
-    return await updateHomeworkAction(
-      id,
+    const locale = getRequestLocale(request);
+    const dates = parseHomeworkDates(parsedBody);
+    const dateError = homeworkDateError(dates);
+    if (dateError) return badRequest(dateError);
+    const { title, isMajor, requiresTeam, description } = parsedBody;
+    const result = await updateHomework({
+      homeworkId: id,
+      update: { title, isMajor, requiresTeam, description, ...dates },
       userId,
-      getRequestLocale(request),
-      parsedBody,
       audit,
-    );
+    });
+    if (!result.ok) {
+      if (result.error === "date") return badRequest(result.message);
+      if (result.error === "no_changes") return badRequest("No changes");
+      if (result.error === "not_found") return notFound();
+      if (result.error === "deleted") return forbidden("Homework deleted");
+      if (result.error === "suspended") {
+        return suspensionForbidden("reason" in result ? result.reason : null);
+      }
+      return forbidden();
+    }
+    const homework = await requireHomeworkItemById({
+      homeworkId: id,
+      locale,
+      userId,
+    });
+    return jsonResponse({ success: true, homework });
   } catch (error) {
     return handleRouteError("Failed to update homework", error);
   }
 }
 
 export async function deleteHomeworkRoute(request: Request, params: IdParams) {
-  const id = parseHomeworkId(params);
+  const id = parseResourceIdParam(params, "homework");
   if (id instanceof Response) return id;
-  const auth = await requireExpectedViewer(request, {
-    bearerScope: { feature: "community.section-homework", action: "write" },
-  });
-  if (auth instanceof Response) {
-    return auth;
-  }
+  const auth = await requireHomeworkWriter(request);
+  if (auth instanceof Response) return auth;
   const { userId } = auth;
 
   try {
-    return await deleteHomeworkAction(id, userId, {
-      ...attributionFromApiPrincipal(auth),
-      requestId: getAuditRequestMetadata(request).requestId,
+    const result = await deleteHomework({
+      audit: homeworkAudit(request, auth),
+      homeworkId: id,
+      userId,
     });
+    if (result.ok) return jsonResponse({ success: true });
+    if (result.error === "not_found") return notFound();
+    return result.error === "suspended"
+      ? suspensionForbidden("reason" in result ? result.reason : null)
+      : forbidden();
   } catch (error) {
     return handleRouteError("Failed to delete homework", error);
   }

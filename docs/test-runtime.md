@@ -3,9 +3,14 @@
 Use [Playwright Test](https://playwright.dev/docs/writing-tests) directly in
 [tests/workflows/](../tests/workflows/), with native `page`, `request`, `expect`
 and hooks. Workflows verify saved state, subsequent reads, permissions and cleanup
-through real HTTP/browser entrypoints. Use accessible roles, names and labels;
-`page.request` shares the browser session. Do not add custom fixtures, wrappers,
-source-text assertions, mocks or production test hooks.
+through real HTTP/browser entrypoints. Use accessible roles, names and labels.
+`page.request` shares the browser session. Use [shared setup](../tests/workflows/setup.ts)
+for seeded accounts and the isolated database. Keep the operation under test and its
+expected result in the workflow. Share repeated data preparation when it
+makes the scenario easier to read. Avoid custom runners, source-text
+assertions, mocks and production test hooks. Keep workflow helpers under
+`tests/workflows/`. The production stylesheet and release fingerprint ignore
+these test inputs.
 
 [Configuration](../playwright.config.ts) runs one worker against a disposable
 seeded database with restricted application roles: API journeys plus desktop and
@@ -26,43 +31,21 @@ a separate Wrangler inspector port to each preview, so both can start at once.
 Two runs in one worktree can still overwrite each other’s build, local bindings
 and Playwright traces.
 
-[CI](../.github/workflows/ci.yml) groups native Playwright shards and builds the
-shared preview in one job, in parallel with static checks. It counts the cases in each project and
-file. Each shard uses that test-list entry so Playwright only loads the file
-it needs. For example, list the second desktop case in the directory workflow
-using the same arguments as the job log.
+[CI](../.github/workflows/ci.yml) builds one preview in parallel with static
+checks. Pull requests into `dev` that only add or edit regular Markdown guides
+under `docs/` or feature and policy YAML skip the build and Playwright matrix.
+CI parses the changed YAML and keeps the static and API checks. The database
+checks in the first group run with the full matrix. Renames,
+deletions, GraphQL SDL and mixed changes run the full suite.
 
-```sh
-mkdir -p .agent-work
-printf '%s\n' '[chromium] › directory.browser.spec.ts' > .agent-work/test-list.txt
-bun run test --list --fully-parallel --test-list=.agent-work/test-list.txt --shard=2/7
-```
+Actions schedules all 24 shards without a workflow concurrency cap on the
+matrix. Each job runs Playwright once, with one worker, a private PostgreSQL
+service and a local Wrangler preview. Cases in the same shard share server
+state. Use independent records and clean up changes to shared data.
 
-CI distributes shards across up to eight concurrent jobs. Each job runs at
-most 40 cases, so 320 executions fit in one wave. At 321 cases, CI schedules
-two waves of eight jobs.
-
-Every job installs Chromium once and shares its dependencies, PostgreSQL
-service and preview across its shards. After restoring the preview, the job
-regenerates SvelteKit's TypeScript configuration for its checkout. The matrix waits for
-a successful preview upload. A missing archive fails the affected job
-without triggering a second build. Playwright and Wrangler
-start fresh for every case. They reuse compiled Node modules from the runner’s
-temporary directory for that job only.
-
-Each job runs Prisma migrations once on an empty PostgreSQL database. The
-first group compares that database with `prisma/schema.prisma` before cloning.
-`prisma migrate diff` reports a mismatch without applying SQL. PostgreSQL
-functions, triggers and policies still need workflow coverage.
-
-Each shard clones the untouched schema with `createdb --template`, applies
-the restricted role grants to its own database and seeds fresh records. Its one
-case runs with a new Worker and separate local binding storage. The shard drops
-its own database on exit, including on failure, to keep database files within the
-tmpfs budget. Failed shards leave their reports and traces in numbered directories
-in the job artifact. Later shards still run, and any failed shard fails the job.
-The CI gate checks the static job, discovery and the full matrix on a
-GitHub-hosted runner.
+To reproduce a shard, use a fresh test database and run
+`bun run test --fully-parallel --shard=1/24`. Add `--list` to inspect the
+selection without starting the preview. Failed tests retain their traces.
 
 ## Local setup
 
@@ -144,10 +127,9 @@ application `DATABASE_URL` to measure a test snapshot. Compare the same
 data before and after changes. The read-only check reports execution time
 and rejects missing limits, oversized pages and temporary writes.
 
-CI measures the same workload regardless of which Playwright case runs
-first. It clones the seeded shard before that case, adds 64 publications
-to the copy, then drops it. To reproduce with the local URLs above, run
-the following in Bash after seeding and before starting the preview.
+CI clones the seeded database into a separate database for the plan check,
+adds 64 publications, then drops the clone. To reproduce with the local URLs
+above, run this in Bash after seeding and before starting the preview.
 
 ```bash
 (

@@ -15,6 +15,7 @@ import { listUserCalendarEvents } from "./calendar-events";
 export async function listPersonalCalendarPage(
   userId: string,
   input: PaginationInput & {
+    activitiesOnly?: boolean;
     dateFrom?: string;
     dateTo?: string;
     locale?: string;
@@ -22,23 +23,22 @@ export async function listPersonalCalendarPage(
 ) {
   const range = parsePersonalCalendarRange(input);
   const { events, kinds } = await withUserDbReadSnapshot(userId, async () => {
-    const memberships = await getUserMemberships(userId);
+    // The homepage and fully covered term grids already have their academic rows.
+    const memberships = input.activitiesOnly
+      ? undefined
+      : await getUserMemberships(userId);
     const events = await listUserCalendarEvents(userId, {
       ...range,
       locale: input.locale,
       sectionContext: "compact",
+      types: input.activitiesOnly ? ["young_event"] : undefined,
       memberships,
     });
-    return { events, kinds: memberships.kinds };
+    return { events, kinds: memberships?.kinds ?? new Map() };
   });
-  const items = events.map((event) =>
-    personalCalendarItem(event, kinds, input.locale),
-  );
   const { page, pageSize, skip } = normalizePagination(input);
-  return buildPaginatedResponse(
-    items.slice(skip, skip + pageSize),
-    page,
-    pageSize,
-    items.length,
-  );
+  const items = events
+    .slice(skip, skip + pageSize)
+    .map((event) => personalCalendarItem(event, kinds, input.locale));
+  return buildPaginatedResponse(items, page, pageSize, events.length);
 }

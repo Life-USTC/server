@@ -15,7 +15,6 @@ access:
   agent: Usage guides are Web-only marketing and onboarding pages, not REST, GraphQL, or MCP capabilities.
 requirements:
 - id: usage.mobile-app-association
-  category: consistency
   rule: The public Apple app-site association identifies the native app and only its supported content
     destinations. Account authentication, administration, guides, and unsupported detail subpages stay on the Web.
   acceptance:
@@ -26,7 +25,6 @@ requirements:
     - Supported catalog, community, news, and workspace entries open the app.
     - Account, OAuth, administrative, and unsupported page paths are excluded from app routing.
 - id: usage.public-cache-admission
-  category: consistency
   rule: Anonymous HTML cache admission includes the mobile, Bot, MCP, and CLI usage guide routes.
   acceptance:
     given: Each declared usage guide URL.
@@ -34,7 +32,6 @@ requirements:
     then:
     - Every usage guide route is admitted as a public page.
 - id: usage.primary-handoffs
-  category: presentation
   rule: Usage guides expose their primary client handoff controls, including download, contact, or repository
     links appropriate to each client surface.
   acceptance:
@@ -45,7 +42,6 @@ requirements:
     - Bot exposes the Presto contact handoff and illustrative response images without leaking private command
       paths.
 - id: usage.mobile-previews
-  category: presentation
   rule: The iPhone guide shows one labeled screenshot at a time. Home, timetable, exams and grades
     match the published images in both languages. The App Store badge stays above the preview controls.
   acceptance:
@@ -57,7 +53,6 @@ requirements:
     - The screen query preserves the selected preview across reloads and browser history. Missing or
       unsupported values show the home screen.
 - id: usage.marketing-composition
-  category: presentation
   rule: Bot, MCP, and CLI marketing pages share one composition recipe — icon container, title, one-line blurb,
     primary CTA, three content-sized examples, and sequential numbered configuration steps. MCP keeps copy-endpoint as the primary
     CTA; CLI install exposes a copy affordance. MCP steps remain in reading order; terminal output preserves
@@ -69,7 +64,6 @@ requirements:
     - Each page exposes the shared marketing markers for hero and three numbered example cards.
     - MCP primary CTA copies the MCP endpoint; CLI install exposes a copy control for the install command.
 - id: usage.readable-content-layout
-  category: presentation
   rule: MCP tutorial steps follow one reading order at narrow and wide widths. Tabs remain inside their
     rail, the hero figure fits its container, and complete copyable addresses remain readable. CLI output
     preserves terminal columns; Bot examples open in an image preview that returns keyboard focus on close.
@@ -81,7 +75,6 @@ requirements:
     - Copy fields do not hide overflow; CLI preformatted output retains its column whitespace.
     - The Bot schedule image opens in a dialog and Escape returns focus to its trigger.
 - id: usage.cli-examples
-  category: presentation
   rule: The CLI guide labels its public excerpts with the release and capture date. Each example pairs
     the original command with its output, including the spacing of Han characters in terminal columns.
   acceptance:
@@ -91,7 +84,6 @@ requirements:
     - Each control copies the command alone. One bottom-right toast identifies the example and the copy button keeps its label.
     - The sample output preserves column alignment and fits the page at widths down to 320 CSS pixels.
 - id: usage.clipboard-readiness
-  category: behavior
   rule: CLI commands and MCP setup values remain readable and selectable while their copy controls load.
   acceptance:
     given: A reader opens either guide with scripts delayed or disabled.
@@ -101,7 +93,6 @@ requirements:
     - Copy controls stay disabled until they can handle a click, tap or key press.
     - Once available the first activation copies the requested text or offers manual recovery.
 - id: usage.clipboard-recovery
-  category: behavior
   rule: If the browser blocks copying a CLI command, MCP field or setup prompt, the reader can select
     the complete value and retry without leaving the guide.
   acceptance:
@@ -112,7 +103,6 @@ requirements:
     - A successful retry copies only that value and clears the fallback.
     - A late result from an earlier request cannot replace the feedback for a newer selection.
 - id: usage.bot-image-recovery
-  category: behavior
   rule: Bot example and preview image failures show localized recovery controls with retry and the original image URL.
   acceptance:
     given: Anonymous English and Chinese visits with a controlled corrupt schedule image.
@@ -122,7 +112,6 @@ requirements:
     - Explicit retry loads a new image request and returns to the successful example or preview.
     - Closing the recovered preview returns focus to the image trigger.
 - id: usage.mcp-client-navigation
-  category: behavior
   rule: The MCP tutorial client is derived from the URL client parameter. Missing or unrecognized values
     select ChatGPT; supported selections preserve browser history, scroll and keyboard focus.
   acceptance:
@@ -132,7 +121,6 @@ requirements:
     - The selected tab and tutorial panel follow the URL across direct navigation, reload and browser history.
     - Keyboard selection updates the URL and retains focus; invalid input uses the default tutorial.
 - id: usage.client-specific-completion
-  category: presentation
   rule: MCP tutorial completion instructions and examples match the selected client. Claude guidance does
     not reuse a ChatGPT success screenshot; it offers a public query and explains how to inspect its tool result.
   acceptance:
@@ -142,7 +130,6 @@ requirements:
     - Claude completion and hero contain no ChatGPT result image, and expose the public query and official guidance.
     - ChatGPT retains its own imagery and current plugin setup instructions; browser restoration returns the correct content.
 - id: usage.mcp-public-query-recovery
-  category: behavior
   rule: The MCP guide gives both web clients one copyable public section search. Completion requires a
     Life@USTC tool result and a readable answer with matching section codes and IDs. A connection label
     or an empty client tool directory alone cannot establish whether the server returned results.
@@ -157,7 +144,6 @@ requirements:
     - Advice distinguishes retrying a public read from checking a previous write and excludes credentials,
       account details and private chat links from feedback.
 - id: usage.mcp-sidebar-content-bounds
-  category: presentation
   rule: At laptop breakpoint widths, the MCP hero figure and image stay inside the padded content box
     with the sidebar expanded or collapsed. Client tabs keep symmetric vertical space and stable heights;
     tutorial text, ordered steps and complete copyable addresses stay inside their content bounds.
@@ -169,7 +155,6 @@ requirements:
     - Tab rail and trigger heights stay stable, and upper and lower spacing remain symmetric.
     - Text lines and numbered steps stay within their panel, and URL fields remain complete without overlapping copy controls.
 - id: usage.mcp-copy-feedback-lifecycle
-  category: behavior
   rule: Each successful MCP copy action owns a fresh feedback interval. Repeating a field or copying
     another field replaces the previous timer. Feedback belongs to the latest attempt even if clipboard
     completion arrives out of order; leaving the guide disposes its timer and pending feedback.
@@ -182,7 +167,6 @@ requirements:
     - An older pending copy cannot overwrite newer feedback or schedule feedback after the guide unmounts.
 capabilities:
   usage-guides:
-    title: Client Usage Guides
     auth: anon
     web:
       pages:
@@ -194,7 +178,6 @@ capabilities:
     graphql: unavailable
     mcp: unavailable
     presentation:
-      kind: fields
       views:
         web:
           primary:

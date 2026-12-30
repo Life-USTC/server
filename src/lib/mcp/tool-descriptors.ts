@@ -1,5 +1,7 @@
 import type {
+  CallToolResult,
   McpServer,
+  ServerContext,
   StandardSchemaWithJSON,
   ToolAnnotations,
 } from "@modelcontextprotocol/server";
@@ -19,7 +21,7 @@ import {
   hasMcpToolOutputSchema,
   type McpToolOutputSchema,
 } from "./tool-output-schemas";
-import { COMMON_OUTPUT_SHAPE } from "./tool-output-schemas/shared";
+import { COMMON_OUTPUT_SHAPE } from "./tool-output-schemas/builders";
 import {
   getExplicitMcpToolScopeNames,
   getRequiredMcpScopes,
@@ -34,14 +36,35 @@ type ToolSecurityScheme =
       scopes: string[];
     };
 
-type ToolDescriptorDefaults = {
-  title: string;
-  outputSchema: McpToolOutputSchema;
-  annotations: ToolAnnotations;
-  securitySchemes: ToolSecurityScheme[];
-  _meta: {
-    securitySchemes: ToolSecurityScheme[];
-  };
+type ToolInput = StandardSchemaWithJSON | Record<string, z.ZodType>;
+
+type ToolArgs<Input extends ToolInput> = Input extends StandardSchemaWithJSON
+  ? StandardSchemaWithJSON.InferOutput<Input>
+  : {
+      [Key in keyof Input]: Input[Key] extends z.ZodType
+        ? z.output<Input[Key]>
+        : never;
+    };
+
+type ToolConfig<Input extends ToolInput> = {
+  title?: string;
+  description: string;
+  inputSchema: Input;
+  annotations?: ToolAnnotations;
+  _meta?: Record<string, unknown>;
+};
+
+type ToolHandler<Args> = (
+  args: Args,
+  extra: ServerContext,
+) => CallToolResult | Promise<CallToolResult>;
+
+export type McpToolRegistrar = {
+  registerTool<Input extends ToolInput>(
+    name: string,
+    config: ToolConfig<Input>,
+    handler: ToolHandler<ToolArgs<Input>>,
+  ): void;
 };
 
 const OPEN_WORLD_WRITE_TOOLS = new Set([
@@ -64,7 +87,7 @@ const DESTRUCTIVE_WRITE_SUFFIXES = [
   "_update",
 ];
 
-const registeredToolNames = new WeakMap<McpServer, Set<string>>();
+const registeredToolCounts = new WeakMap<McpServer, number>();
 const advertisedOutputSchemas = new WeakMap<
   McpToolOutputSchema,
   StandardSchemaWithJSON
@@ -107,168 +130,173 @@ function withCompactOutputSchema(
   return advertised;
 }
 
-function humanizeToolName(name: string) {
-  return name
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
-
-function isWriteScope(scope: string) {
-  return scope.endsWith(":write");
-}
-
-function isDestructiveWriteTool(name: string) {
-  return DESTRUCTIVE_WRITE_SUFFIXES.some((suffix) => name.endsWith(suffix));
-}
-
-export function getMcpToolDescriptorDefaults(
-  name: string,
-): ToolDescriptorDefaults {
-  const isPublic = isPublicMcpTool(name);
-  const requiredScopes = getRequiredMcpScopes(name);
-  const scopes =
-    requiredScopes.length > 0 ? requiredScopes : [...PUBLIC_REST_SCOPES];
-  const isWrite = !isPublic && scopes.some(isWriteScope);
-  const title = humanizeToolName(name);
-  const securitySchemes: ToolSecurityScheme[] = isPublic
-    ? [{ type: "noauth" }]
-    : [{ type: "oauth2", scopes }];
-
+function memoizeInputJsonSchema(
+  schema: StandardSchemaWithJSON,
+): StandardSchemaWithJSON {
+  const standard = schema["~standard"];
+  const byTarget = new Map<
+    string,
+    ReturnType<typeof standard.jsonSchema.input>
+  >();
   return {
-    title,
-    outputSchema: getMcpToolOutputSchema(name),
-    annotations: {
-      title,
-      readOnlyHint: !isWrite,
-      destructiveHint: isWrite && isDestructiveWriteTool(name),
-      openWorldHint: isWrite && OPEN_WORLD_WRITE_TOOLS.has(name),
-    },
-    securitySchemes,
-    _meta: {
-      securitySchemes,
+    "~standard": {
+      ...standard,
+      jsonSchema: {
+        output: standard.jsonSchema.output,
+        input(options) {
+          const cached = byTarget.get(options.target);
+          if (cached) return cached;
+          const json = standard.jsonSchema.input(options);
+          byTarget.set(options.target, json);
+          return json;
+        },
+      },
     },
   };
 }
 
-export function installMcpToolDescriptorDefaults(server: McpServer) {
-  const registerTool = server.registerTool.bind(server);
-  const names = new Set<string>();
-  registeredToolNames.set(server, names);
-
-  server.registerTool = ((
-    ...[name, config, callback]: Parameters<McpServer["registerTool"]>
-  ) => {
-    const defaults = getMcpToolDescriptorDefaults(name);
-    const hasExplicitOutputSchema = config.outputSchema !== undefined;
-    const outputSchema = (config.outputSchema ??
-      defaults.outputSchema) as McpToolOutputSchema;
-    const mergedConfig = {
-      ...config,
-      title: config.title ?? defaults.title,
-      outputSchema: withCompactOutputSchema(outputSchema),
-      annotations: {
-        ...defaults.annotations,
-        ...config.annotations,
+function prepareMcpTool<Input extends ToolInput>(
+  name: string,
+  config: ToolConfig<Input>,
+  callback: ToolHandler<ToolArgs<Input>>,
+) {
+  const isPublic = isPublicMcpTool(name);
+  const scopes = getRequiredMcpScopes(name);
+  if (!isPublic && scopes.length === 0) scopes.push(...PUBLIC_REST_SCOPES);
+  const isWrite = !isPublic && scopes.some((scope) => scope.endsWith(":write"));
+  const title = name
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+  const securitySchemes: ToolSecurityScheme[] = isPublic
+    ? [{ type: "noauth" }]
+    : [{ type: "oauth2", scopes }];
+  const input = config.inputSchema;
+  const mergedConfig = {
+    ...config,
+    title: config.title ?? title,
+    inputSchema: memoizeInputJsonSchema(
+      "~standard" in input
+        ? (input as StandardSchemaWithJSON)
+        : z.object(input),
+    ),
+    outputSchema: withCompactOutputSchema(getMcpToolOutputSchema(name)),
+    annotations: {
+      title,
+      readOnlyHint: !isWrite,
+      destructiveHint:
+        isWrite &&
+        DESTRUCTIVE_WRITE_SUFFIXES.some((suffix) => name.endsWith(suffix)),
+      openWorldHint: isWrite && OPEN_WORLD_WRITE_TOOLS.has(name),
+      ...config.annotations,
+    },
+    _meta: {
+      ...config._meta,
+      securitySchemes: config._meta?.securitySchemes ?? securitySchemes,
+    },
+  };
+  const handler: ToolHandler<unknown> = async (args, extra) => {
+    let validatingOutput = false;
+    return runCloudflareTraceSpan(
+      "mcp.tool",
+      { "gen_ai.tool.name": name },
+      async (span) => {
+        const started = monotonicNowMs();
+        let outcome: ToolExecutionOutcome = "handler_error";
+        try {
+          return await observeMcpFeature(
+            name,
+            args,
+            extra,
+            async () => {
+              const result = await callback(args as ToolArgs<Input>, extra);
+              validatingOutput = true;
+              const mode =
+                isRecord(args) && args.mode === "full" ? "full" : "default";
+              const validationSchema = getMcpToolOutputSchemaForMode(
+                name,
+                mode,
+              );
+              if (!isRecord(result) || !isRecord(result.structuredContent)) {
+                throw new TypeError("MCP tools must return structured content");
+              }
+              const output = mcpTimeOutput(validationSchema, mode);
+              const payload = z.parse(output.schema, result.structuredContent);
+              if (!isRecord(payload) || typeof payload.success !== "boolean") {
+                throw new TypeError("MCP tool result must include success");
+              }
+              const structuredContent =
+                payload.success && output.campusTime
+                  ? {
+                      ...payload,
+                      timeHint: campusTimeHint(
+                        isRecord(args) ? args.locale : undefined,
+                      ),
+                    }
+                  : payload;
+              validatingOutput = false;
+              outcome = payload.success ? "success" : "tool_error";
+              const challenge = result._meta?.["mcp/www_authenticate"];
+              return {
+                ...(payload.success ? {} : { isError: true }),
+                ...(!payload.success &&
+                  Array.isArray(challenge) &&
+                  challenge.every((value) => typeof value === "string") && {
+                    _meta: { "mcp/www_authenticate": challenge },
+                  }),
+                structuredContent,
+                content: [
+                  { type: "text", text: JSON.stringify(structuredContent) },
+                ],
+              };
+            },
+            () => validatingOutput,
+          );
+        } catch (error) {
+          outcome = validatingOutput ? "invalid_output" : "handler_error";
+          throw error;
+        } finally {
+          span?.setAttribute("mcp.tool.outcome", outcome);
+          writeMcpToolAnalytics(name, outcome, elapsedMs(started));
+        }
       },
-      _meta: {
-        ...defaults._meta,
-        ...config._meta,
-        securitySchemes:
-          config._meta?.securitySchemes ?? defaults.securitySchemes,
-      },
-    } as unknown as typeof config;
+    );
+  };
 
-    const validatedCallback = (async (args: unknown, extra: unknown) => {
-      let validatingOutput = false;
-      return runCloudflareTraceSpan(
-        "mcp.tool",
-        { "gen_ai.tool.name": name },
-        async (span) => {
-          const started = monotonicNowMs();
-          let outcome: ToolExecutionOutcome = "handler_error";
-          try {
-            return await observeMcpFeature(
-              name,
-              args,
-              extra,
-              async () => {
-                const result = await (
-                  callback as unknown as (
-                    args: unknown,
-                    extra: unknown,
-                  ) => unknown | Promise<unknown>
-                )(args, extra);
-                validatingOutput = true;
-                const mode =
-                  isRecord(args) && args.mode === "full" ? "full" : "default";
-                const validationSchema = hasExplicitOutputSchema
-                  ? outputSchema
-                  : getMcpToolOutputSchemaForMode(name, mode);
-                if (!isRecord(result) || !isRecord(result.structuredContent)) {
-                  throw new TypeError(
-                    "MCP tools must return structured content",
-                  );
-                }
-                const output = mcpTimeOutput(validationSchema, mode);
-                const payload = z.parse(
-                  output.schema,
-                  result.structuredContent,
-                );
-                if (
-                  !isRecord(payload) ||
-                  typeof payload.success !== "boolean"
-                ) {
-                  throw new TypeError("MCP tool result must include success");
-                }
-                const structuredContent =
-                  payload.success && output.campusTime
-                    ? {
-                        ...payload,
-                        timeHint: campusTimeHint(
-                          isRecord(args) ? args.locale : undefined,
-                        ),
-                      }
-                    : payload;
-                validatingOutput = false;
-                outcome = payload.success ? "success" : "tool_error";
-                return {
-                  ...(payload.success ? {} : { isError: true }),
-                  structuredContent,
-                  content: [
-                    { type: "text", text: JSON.stringify(structuredContent) },
-                  ],
-                };
-              },
-              () => validatingOutput,
-            );
-          } catch (error) {
-            outcome = validatingOutput ? "invalid_output" : "handler_error";
-            throw error;
-          } finally {
-            span?.setAttribute("mcp.tool.outcome", outcome);
-            writeMcpToolAnalytics(name, outcome, elapsedMs(started));
-          }
-        },
-      );
-    }) as unknown as typeof callback;
+  return { mergedConfig, handler };
+}
 
-    const registered = registerTool(name, mergedConfig, validatedCallback);
-    names.add(name);
-    return registered;
-  }) as typeof server.registerTool;
+export function createMcpToolRegistry(
+  declareTools: (registrar: McpToolRegistrar) => void,
+) {
+  const register = new Map<string, (server: McpServer) => void>();
+  declareTools({
+    registerTool(name, config, handler) {
+      if (register.has(name)) throw new Error(`Duplicate MCP tool: ${name}`);
+      let tool: ReturnType<typeof prepareMcpTool> | undefined;
+      register.set(name, (server) => {
+        tool ??= prepareMcpTool(name, config, handler);
+        server.registerTool(name, tool.mergedConfig, tool.handler);
+      });
+    },
+  });
+  assertRegisteredMcpToolMetadata(new Set(register.keys()));
+
+  return (server: McpServer, onlyTool?: string) => {
+    const selected =
+      onlyTool === undefined ? undefined : register.get(onlyTool);
+    if (selected) selected(server);
+    else for (const registerTool of register.values()) registerTool(server);
+    // This is the advertised catalog size, even when a request needs one tool.
+    registeredToolCounts.set(server, register.size);
+  };
 }
 
 export function getRegisteredMcpToolCount(server: McpServer) {
-  return registeredToolNames.get(server)?.size;
+  return registeredToolCounts.get(server);
 }
 
-export function assertRegisteredMcpToolMetadata(server: McpServer) {
-  const names = registeredToolNames.get(server);
-  if (!names) {
-    throw new Error("MCP descriptor defaults must be installed before tools");
-  }
-
+function assertRegisteredMcpToolMetadata(names: Set<string>) {
   const missingScopes = Array.from(names).filter(
     (name) => !hasExplicitMcpToolScopes(name),
   );

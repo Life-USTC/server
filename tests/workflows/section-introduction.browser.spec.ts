@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test.use({ locale: "zh-CN" });
 
@@ -190,12 +190,9 @@ test("a section with only homework offers a calendar link for its dated work", a
   context,
   baseURL,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const jwId = randomInt(60_000_000, 70_000_000);
   const homeworkId = `deadline-${jwId}`;
-  await db.connect();
+  const db = await openDatabase();
   try {
     const {
       rows: [section],
@@ -471,19 +468,8 @@ test("a section with no comments uses the same single line as an empty introduct
   const invite = "还没有评论，分享你的体验与建议。";
   for (const signedIn of [false, true]) {
     if (signedIn) {
-      await expect(
-        await page.request.post("/api/auth/sign-in/email", {
-          data: {
-            email: "dev-user@debug.local",
-            password: "dev-debug-password",
-          },
-        }),
-      ).toBeOK();
-      await expect(
-        await page.request.post("/api/account/preferences", {
-          data: { locale: "zh-cn" },
-        }),
-      ).toBeOK();
+      await signIn(page.request);
+      await setLocale(page.request, "zh-cn");
       await page.reload();
     } else {
       await page.goto("/catalog/sections/9902004#comments");
@@ -569,14 +555,11 @@ test("late homework respects a reader who left the link target and the open fact
 test("section materials include the ISBN and references, and key facts stand alone without disclosures", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const jwId = randomInt(60_000_000, 70_000_000);
   const introduction = "课程包含密码协议实验。";
   const textbook = "应用密码学，示例编写组";
   const reference = "密码协议实验手册";
-  await db.connect();
+  const db = await openDatabase();
   try {
     const {
       rows: [section],
@@ -735,11 +718,8 @@ test("section views open directly and keep the course reachable", async ({
 test("a 32-instructor lab keeps a two-name summary and an expandable two-column roster", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const jwId = randomInt(70_000_000, 79_999_960);
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `WITH section AS (
@@ -775,4 +755,21 @@ test("a 32-instructor lab keeps a two-name summary and an expandable two-column 
     );
     await db.end();
   }
+});
+
+test("an exam-only timeline links to the single full exam schedule", async ({
+  page,
+}) => {
+  await page.goto("/catalog/sections/9902005#timeline");
+  const exam = page.locator("#exam-5");
+  await expect(exam).toBeInViewport();
+  await expect(page.locator("#arrangements")).not.toContainText("考试｜");
+  await expect(page.locator("#timeline")).toHaveCount(1);
+  await expect(page.locator("#timeline #exams #exam-5")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "时间线", exact: true }),
+  ).toHaveCount(0);
+  await expect(exam).toContainText("闭卷");
+  await page.goto("/catalog/sections/9902005#exam-5");
+  await expect(exam).toBeInViewport();
 });

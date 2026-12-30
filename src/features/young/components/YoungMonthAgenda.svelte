@@ -5,6 +5,7 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import type { YoungCalendarDay } from "@/features/young/lib/young-calendar";
 import type { YoungCalendarConflicts } from "@/features/young/lib/young-calendar-conflicts";
 import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
+import { campusDateRange } from "@/shared/lib/campus-range";
 import type { YoungCalendarEvent } from "../server/young-event-service";
 
 let {
@@ -162,7 +163,7 @@ function overlaps(id: string, slot: Slot) {
         <summary>{labels.ongoing} · {ongoing.length}</summary>
         {#each ongoing as event (event.youngId)}
           <a class="row" href={eventHref(event)}>
-            <span class="time">{event.startAt?.slice(5, 10)}–{event.endAt?.slice(5, 10)}</span>
+            <span class="time">{event.startAt && event.endAt ? campusDateRange(event.startAt,event.endAt,locale) : ""}</span>
             <span class="event-info">{@render eventInfo(event)}</span>
           </a>
         {/each}

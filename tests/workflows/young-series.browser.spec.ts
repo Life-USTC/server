@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase } from "./setup";
 
 const catalog = "/catalog/young-events";
 
@@ -10,16 +10,12 @@ test.describe("Young series and standalone events", () => {
   test("visitors filter by type, choose a session and return to its series", async ({
     page,
   }) => {
-    const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-    if (!connectionString)
-      throw new Error("Missing isolated workflow database");
-    const db = new Client({ connectionString });
     const ids = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
     const [series, morning, evening, standalone] = ids;
     const term = `校园采风${series.slice(0, 8)}`;
     const name = `${term}系列`;
     const sameTitle = `${term}夜景`;
-    await db.connect();
+    const db = await openDatabase();
     try {
       // The school uses code 0 for both sessions and standalone events.
       await db.query(
@@ -78,14 +74,14 @@ test.describe("Young series and standalone events", () => {
       ).toBeInViewport();
       const sessions = main.getByRole("link", { name: new RegExp(`^${term}`) });
       await expect(sessions).toHaveText([
-        /晨光.*学时公示中.*12-17 09:00.*礼堂.*公示截止.*12-20 12:05/s,
-        /夜景.*报名未开始.*12-23 16:00.*图书馆.*开始报名.*12-20 12:02/s,
+        /晨光.*学时公示中.*2026年12月17日 09:00–11:00.*礼堂.*公示截止.*12月20日 12:05/s,
+        /夜景.*报名未开始.*2026年12月23日 16:00–18:00.*图书馆.*开始报名.*12月20日 12:02/s,
       ]);
       await page.clock.fastForward(5 * 60_000);
       await expect(sessions.first()).toContainText("公示已结束");
       await expect(sessions.first()).not.toContainText("公示截止");
       await expect(sessions.last()).toHaveText(
-        /报名中.*报名截止.*12-20 12:30/s,
+        /报名中.*报名截止.*12月20日 12:30/s,
       );
 
       await sessions.last().click();

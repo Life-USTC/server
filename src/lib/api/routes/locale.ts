@@ -4,7 +4,7 @@ import {
   jsonResponse,
   parseRouteJsonBody,
 } from "@/lib/api/helpers";
-import { localeUpdateRequestSchema } from "@/lib/api/schemas/request-schemas";
+import { localeUpdateRequestSchema } from "@/lib/api/schemas/request-user-mutation-schemas";
 
 export async function postLocaleRoute(request: Request) {
   try {

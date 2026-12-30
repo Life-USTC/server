@@ -14,6 +14,7 @@ export function getPublicationPageCopy(
   const { publications, shell } = messages[locale];
   return {
     ...publications,
+    campus: messages[locale].campusUpdates,
     pageTitle: type
       ? shell.destinations[type === "notice" ? "notices" : "news"]
       : publications.pageTitle,

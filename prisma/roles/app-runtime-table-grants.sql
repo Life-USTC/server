@@ -82,6 +82,8 @@ GRANT SELECT ON TABLE
   "YoungEventOrganizationMember",
   "NotificationPreference",
   "WeatherReminder",
+  "UserCampusWatch",
+  "UserAssistant",
   "UserNoticeKeyword",
   "UserNoticeRead",
   "WorkspaceReminder",
@@ -126,6 +128,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   "HomeworkCompletion"
 TO life_ustc_runtime;
 GRANT SELECT ON TABLE "OAuthGrantUsageDaily" TO life_ustc_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "UserCampusWatch" TO life_ustc_runtime;
+ALTER POLICY "UserAssistant_owner_isolation" ON public."UserAssistant" TO life_ustc_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "UserAssistant" TO life_ustc_runtime;
 GRANT SELECT, INSERT, DELETE ON TABLE "SavedItem", "UserNoticeKeyword", "UserNoticeRead" TO life_ustc_runtime;
 GRANT SELECT, INSERT, DELETE ON TABLE "CommentReaction"
 TO life_ustc_runtime;
@@ -158,7 +163,10 @@ GRANT SELECT, INSERT, UPDATE ON TABLE "WeatherObservation"
 TO life_ustc_runtime;
 
 GRANT SELECT, INSERT, UPDATE ON TABLE "UserSuspension" TO life_ustc_runtime;
+GRANT DELETE ON "AgentRun", "AgentBudget", "CampusItem", "CampusBrief" TO life_ustc_runtime;
 GRANT SELECT, INSERT, UPDATE ON TABLE
+  "AgentRun", "AgentBudget", "PublicationAgentControl",
+  "PublicationAgentJob", "CampusBrief", "CampusItem",
   "PublicationSource",
   "Publication",
   "PublicationAnalysis",
@@ -178,6 +186,8 @@ DECLARE
   table_name text;
 BEGIN
   FOREACH table_name IN ARRAY ARRAY[
+    'AgentRun', 'AgentBudget', 'PublicationAgentControl',
+    'PublicationAgentJob', 'CampusBrief', 'CampusItem',
     'PublicationSource',
     'Publication',
     'PublicationAnalysis',

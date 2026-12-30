@@ -78,21 +78,6 @@
     font-weight: 540;
     font-size: 15px;
   }
-  .layer-option {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    min-height: 61px;
-    padding: 12px 0;
-    border-bottom: 1px solid #e6eeea;
-    cursor: pointer;
-    gap: 14px;
-  }
-  .layer-option p {
-    font-size: 12px;
-    color: var(--soft);
-    margin-top: 3px;
-  }
   .switch {
     flex-shrink: 0;
     position: relative;
@@ -166,33 +151,12 @@
   .coverage tfoot td {
     font-weight: 600;
   }
-  .file-links {
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 10px 0;
-  }
   .file {
     font-size: 12px;
     color: var(--green);
     padding: 6px 9px;
     background: var(--pearl);
     border-radius: 7px;
-  }
-  #toast {
-    position: fixed;
-    left: 50%;
-    bottom: max(32px, env(safe-area-inset-bottom));
-    transform: translateX(-50%);
-    padding: 11px 18px;
-    border-radius: 12px;
-    background: #193c36;
-    color: #fff;
-    box-shadow: 0 3px 13px #1a312528;
-    font-size: 13px;
-    z-index: 30;
-    width: max-content;
-    max-width: 90vw;
-    pointer-events: none;
   }
   @media (min-width: 1550px) {
     :scope {
@@ -201,12 +165,6 @@
     }
     .panel-top {
       padding-top: 22px;
-    }
-    .place-title h2 {
-      font-size: 25px;
-    }
-    .floor-sketch {
-      max-height: 186px;
     }
   }
   @media (max-width: 1250px) {
@@ -277,15 +235,6 @@
     #when {
       padding-inline: 6px;
       gap: 6px;
-    }
-    .place-title h2 {
-      font-size: 20px;
-    }
-    .floor-tip {
-      font-size: 10.5px;
-    }
-    .floor-tip .inline-action {
-      font-size: 11px;
     }
     .stop-select {
       padding-inline: 7px;
@@ -487,23 +436,9 @@
       scrollbar-gutter: auto;
       scrollbar-width: none;
     }
-    .place-title {
-      gap: 10px;
-      margin-top: 5px;
-      margin-bottom: 12px;
-    }
-    .place-title h2 {
-      font-size: 21px;
-    }
-    .place-title p {
-      margin-top: 1px;
-    }
     .cat-icon.big {
       width: 41px;
       height: 41px;
-    }
-    .travel-action {
-      margin: 12px 0 15px;
     }
     .travel-action .primary,
     .primary,
@@ -519,9 +454,6 @@
     .mini-rooms button {
       min-height: 35px;
     }
-    .floor-sketch {
-      max-height: 190px;
-    }
     .explore-title h2 {
       font-size: 19px;
     }
@@ -529,30 +461,6 @@
       top: 10px;
       left: 11px;
       right: 11px;
-    }
-    .map-switch {
-      padding: 3px;
-      gap: 1px;
-      border-radius: 11px;
-    }
-    .mini-mode {
-      font-size: 12px;
-      height: 30px;
-      min-width: 49px;
-      gap: 3px;
-      padding: 0 9px;
-    }
-    .mini-mode .ico {
-      width: 14px;
-      height: 14px;
-    }
-    .layer-btn {
-      height: 37px;
-      padding: 0 10px;
-      gap: 4px;
-      border-radius: 10px;
-      font-size: 12px;
-      min-width: 36px;
     }
     .tool-stack {
       padding: 2px;
@@ -610,21 +518,6 @@
     .city-scale {
       font-size: 9.5px;
       line-height: 11px;
-    }
-    .city-scale {
-      left: 12px;
-      bottom: 9px;
-      max-width: 76px;
-    }
-    .city-north {
-      top: 51px;
-      left: 11px;
-      right: auto;
-      padding: 5px 6px;
-      gap: 4px;
-      background: none;
-      border: 0;
-      box-shadow: none;
     }
     .city-label {
       font-size: 11px;
@@ -744,17 +637,8 @@
     #panel {
       flex-basis: 46%;
     }
-    .rotate-tools {
-      display: none;
-    }
     .tab {
       min-height: 39px;
-    }
-    .place-title {
-      margin-block: 4px 8px;
-    }
-    .travel-action {
-      margin-top: 7px;
     }
     .map-place:not(.picked) {
       font-size: 10.5px;
@@ -812,9 +696,6 @@
     #navtools {
       top: 56%;
       gap: 4px;
-    }
-    .rotate-tools {
-      display: none;
     }
     .panel-top {
       padding-top: 10px;
@@ -1086,33 +967,6 @@
   .place-action:hover {
     background: #e6f3eb;
   }
-  .place-actions {
-    margin: -4px 0 15px;
-  }
-  .place-action {
-    padding-inline: 6px;
-    flex: auto;
-  }
-  .place-action:first-child {
-    color: var(--green);
-  }
-  .place-info {
-    margin: 12px 0;
-  }
-  .place-info p,
-  .room-equipment p,
-  .tour-notice p {
-    font-size: 13px;
-    line-height: 1.75;
-    color: #415d57;
-  }
-  .place-info details {
-    margin-top: 6px;
-  }
-  .place-info summary {
-    font-size: 11.5px;
-    min-height: 23px;
-  }
   .place-info details:not([open]) {
     width: fit-content;
   }
@@ -1130,73 +984,8 @@
   #at-place {
     scroll-margin-top: 7px;
   }
-  .profile-floors {
-    display: grid;
-    gap: 6px;
-    padding: 11px 13px;
-    margin: 12px 0 5px;
-    background: #f6f9f7;
-    border-radius: 10px;
-  }
-  .profile-floors > div {
-    display: grid;
-    grid-template-columns: minmax(44px, auto) 1fr;
-    gap: 4px;
-    font-size: 12.5px;
-    color: #416156;
-    line-height: 1.6;
-  }
-  .profile-floors b {
-    color: #275d53;
-    font-weight: 600;
-  }
-  .tour-notice,
-  .room-equipment {
-    padding: 12px 14px;
-    background: #f2f5fb;
-    border-radius: 12px;
-    margin: 12px 0;
-  }
-  .tour-notice p {
-    font-size: 12.5px;
-    margin: 6px 0 3px;
-  }
-  .tour-notice .status-line {
-    align-items: flex-start;
-  }
-  .tour-notice strong {
-    font-size: 13.5px;
-  }
-  .room-equipment {
-    display: flex;
-    gap: 10px;
-    background: #f0f7f4;
-  }
-  .room-equipment .ico {
-    margin-top: 3px;
-    color: var(--green);
-  }
-  .room-equipment b {
-    font-size: 13px;
-  }
-  .room-equipment p {
-    margin-top: 3px;
-    font-size: 12.5px;
-  }
   dialog:has(.zoom-plan) {
     width: min(930px, calc(100% - 26px));
-  }
-  .zoom-plan .floor-board {
-    margin-top: 13px;
-    padding: 16px 10px;
-    min-height: 130px;
-  }
-  .zoom-plan .floor-sketch {
-    max-height: min(49dvh, 500px);
-    min-height: 118px;
-  }
-  .zoom-plan .mini-rooms {
-    margin-top: 12px;
   }
   #share-link {
     width: 100%;
@@ -1206,12 +995,6 @@
     padding: 10px;
   }
   @media (max-width: 800px) {
-    .place-actions {
-      margin-top: 5px;
-    }
-    .place-action {
-      min-height: 35px;
-    }
     .topic {
       min-height: 35px;
       padding-inline: 5px;
@@ -1221,10 +1004,6 @@
     .topic {
       min-width: 32px;
       padding-inline: 5px;
-    }
-    .place-action {
-      font-size: 11px;
-      gap: 3px;
     }
   }
   #ride-layer {
@@ -1378,22 +1157,6 @@
     font-size: 11.5px;
     padding: 6px 9px;
   }
-  .future-story {
-    font-size: 12.5px;
-    margin: 12px 0 0;
-    color: #175e56;
-    display: flex;
-    align-items: flex-start;
-    gap: 7px;
-    padding: 10px 12px;
-    background: #ecf5f2;
-    border-radius: 10px;
-    line-height: 1.6;
-  }
-  .future-story {
-    color: #754f20;
-    background: #fcf4e8;
-  }
   .meal-panel {
     padding: 13px;
     border: 1px solid var(--line);
@@ -1455,31 +1218,6 @@
       padding: 6px;
     }
   }
-
-  .profile-floors > div {
-    align-items: start;
-    column-gap: 9px;
-  }
-  .profile-floors .level-link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    border: 1px solid #c6dfd7;
-    background: white;
-    border-radius: 6px;
-    padding: 3px 6px;
-    color: #0c6458;
-    font-size: 12px;
-    font-weight: 650;
-    min-width: 47px;
-  }
-  .profile-floors .level-link.selected,
-  .profile-floors .level-link:hover {
-    color: white;
-    background: #11665f;
-    border-color: #11665f;
-  }
   @media (max-width: 800px) {
     .choices.chosen-filter {
       display: flex;
@@ -1490,9 +1228,6 @@
     }
     .chosen-filter .chip {
       flex-shrink: 0;
-    }
-    .profile-floors .level-link {
-      min-height: 34px;
     }
   }
 

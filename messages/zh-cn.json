@@ -1,44 +1,44 @@
 {
   "metadata": {
-    "title": "Life@USTC - 课程与日程管理",
+    "title": "Life@USTC - 科大生活，尽在一处",
     "titleTemplate": "%s - Life@USTC",
-    "description": "Life@USTC 是非官方的课程与日程管理工具。",
+    "description": "在 Life@USTC 查询课程和校园信息，管理课表、作业与考试。",
     "publicPages": {
       "/": {
-        "title": "Life@USTC - 课表与校园服务",
-        "description": "Life@USTC 提供非官方校园信息服务。查询中国科大的课程、任课教师和校车时刻表，浏览校园通知与第二课堂活动。登录后可管理个人课表、作业和考试。"
+        "title": "Life@USTC - 科大生活，尽在一处",
+        "description": "在 Life@USTC 查询中国科大的课程、任课教师和校车时刻表，浏览校园通知与第二课堂活动，管理个人课表、作业和考试。"
       },
       "/catalog/courses": {
-        "title": "中国科大课程查询 - Life@USTC",
-        "description": "按课程名称或课程号查找中国科学技术大学课程，查看课程简介、开课班级与课程讨论。"
+        "title": "Life@USTC - 课程查询",
+        "description": "按课程名称或课程号搜索中国科大课程，查看简介、开课班级与讨论。"
       },
       "/catalog/sections": {
-        "title": "中国科大开课班级与课表查询 - Life@USTC",
-        "description": "查询中国科大各学期的开课班级，查看任课教师、上课时间和教室，安排个人课表。"
+        "title": "Life@USTC - 开课班级与课表查询",
+        "description": "按学期查找中国科大的开课班级，查看任课教师、上课时间和教室。"
       },
       "/catalog/teachers": {
-        "title": "中国科大教师与授课信息查询 - Life@USTC",
-        "description": "按姓名查找中国科学技术大学教师，查看教师介绍、所授课程和开课班级。"
+        "title": "Life@USTC - 教师与授课信息查询",
+        "description": "按姓名查找中国科大教师，查看教师介绍、所授课程和开课班级。"
       },
       "/catalog/bus": {
-        "title": "中国科大校车时刻表与线路查询 - Life@USTC",
-        "description": "按出发站查询中国科学技术大学校车线路、发车时间和沿途站点，安排跨校区出行。"
+        "title": "Life@USTC - 校车时刻表与线路查询",
+        "description": "按出发站查询中国科大校车的线路、发车时间和沿途站点。出行请以学校最新通知为准。"
       },
       "/campus/map": {
-        "title": "中国科大校园地图与教室查询 - Life@USTC",
-        "description": "在中国科学技术大学三维校园地图上搜索教室、楼宇和机构，切换校区并查看合肥地铁线路。"
+        "title": "Life@USTC - 校园地图与教室查询",
+        "description": "在中国科大三维校园地图上查找教室、楼宇和机构，查看合肥地铁线路。"
       },
       "/catalog/weather": {
-        "title": "中国科大校园天气与预警 - Life@USTC",
-        "description": "查看中国科大本部和高新校区的实时天气、天气预报和气象预警。"
+        "title": "Life@USTC - 校园天气与预警",
+        "description": "查看中国科大本部和高新校区的天气实况、预报与预警。"
       },
       "/catalog/links": {
-        "title": "中国科大常用网站导航 - Life@USTC",
-        "description": "按用途查找中国科学技术大学校内服务、学习资源和校园社区的常用网址。"
+        "title": "Life@USTC - 校园常用网站导航",
+        "description": "按用途查找中国科大的校内服务、学习资源和校园社区。"
       },
       "/catalog/young-events": {
-        "title": "中国科大第二课堂活动与报名时间 - Life@USTC",
-        "description": "浏览中国科大第二课堂活动，查看活动安排、报名时间和活动详情。"
+        "title": "Life@USTC - 第二课堂活动与报名时间",
+        "description": "浏览中国科大第二课堂活动，查看活动安排与报名时间。报名请以活动平台为准。"
       },
       "/usage/mobile": {
         "title": "Life@USTC 移动应用下载与使用指南",
@@ -189,7 +189,54 @@
       "no": "否"
     }
   },
+  "assistant": {
+    "follow": "查看事项与提醒设置",
+    "title": "校园助手",
+    "intro": "查找通知、核对活动时间，也可以接着追问。",
+    "toSearch": "返回搜索",
+    "open": "开始对话",
+    "off": "校园助手暂未开放，仍可使用全站搜索。",
+    "privacy": "提问、最近 4 轮对话和相关查询结果会发送给 DeepSeek Flash。请勿输入密码、证件号码或他人隐私。回答可能有误，请核对原始通知。",
+    "storage": "此账号保留最近 10 轮对话，最后一次使用 7 天后过期。可随时清空。",
+    "consent": "同意将问题和相关资料发送给 DeepSeek",
+    "personal": "允许读取我的日历和未完成待办（可选）",
+    "details": "仅本次对话需要时读取日程标题、时间、地点和待办标题、期限，并将查询结果发送给 DeepSeek。保存待办、订阅关键词需另行确认。",
+    "public": "仅公开资料",
+    "private": "已允许读取日历和待办",
+    "erase": "清空并退出",
+    "remove": "确认清空",
+    "removeHint": "清空后将撤销授权并删除对话。已经保存的待办和关键词会保留。",
+    "cancel": "取消",
+    "examples": "可以这样问",
+    "example1": "最近有哪些实习机会？",
+    "example2": "东校区最近有什么服务变动？",
+    "example3": "明天有什么日程？",
+    "question": "提问",
+    "placeholder": "询问校园动态、活动或截止时间…",
+    "send": "发送",
+    "thinking": "正在查询，请稍候…",
+    "busy": "上一次查询尚未结束，可稍后刷新。",
+    "reload": "刷新对话",
+    "failed": "上一次查询未完成，可以修改问题后重试。",
+    "error": "处理失败，未执行新的操作。请稍后重试。",
+    "changed": "账号、授权或对话已变化，请刷新后重试。",
+    "limited": "已达使用上限，请稍后再试。",
+    "invalid": "请检查授权选项和输入内容。",
+    "me": "你",
+    "references": "可核对的来源",
+    "proposed": "待你确认",
+    "todo": "新建待办",
+    "keyword": "订阅通知关键词",
+    "noDue": "未设截止时间",
+    "save": "确认保存",
+    "dismiss": "不保存",
+    "saved": "已保存",
+    "expired": "未保存",
+    "hint": "10 分钟内确认有效。时间均为北京时间。",
+    "warning": "回答由 AI 生成，请核对来源。"
+  },
   "globalSearch": {
+    "assistant": "问校园助手",
     "title": "搜索",
     "pageTitle": "搜索",
     "pageDescription": "可在此搜索，也可使用顶部栏的搜索按钮。",
@@ -553,7 +600,7 @@
         "retryBus": "重试班次",
         "busHours": "{hours} 小时后",
         "busHoursMinutes": "{hours} 小时 {minutes} 分钟后",
-        "busServiceDay": "今天（{date}）· 从{campus}出发"
+        "busServiceDay": "{date} · 从{campus}出发"
       },
       "notices": {
         "title": "最新通知",
@@ -802,6 +849,89 @@
       "bus": "查看班车时刻",
       "teacher": "搜索教师"
     }
+  },
+  "campusReview": {
+    "title": "校园信息审核",
+    "description": "对照来源，确认摘要、适用范围与时间。只有通过审核的事项会进入校园动态。",
+    "state": {
+      "review": "待审核",
+      "approved": "已通过",
+      "queued": "排队中",
+      "running": "分析中",
+      "missing": "待补充",
+      "failed": "失败",
+      "rejected": "已退回",
+      "stale": "已变更"
+    },
+    "kind": {
+      "activity": "活动",
+      "service_change": "服务变化",
+      "deadline": "申请与截止"
+    },
+    "change": {
+      "announcement": "首次发布",
+      "update": "变更",
+      "cancelled": "取消",
+      "resolved": "已恢复"
+    },
+    "waiting": "处理队列",
+    "history": "历史文章",
+    "live": "新增文章",
+    "today": "今日运行",
+    "runDetails": "近期运行记录",
+    "input": "输入",
+    "output": "输出",
+    "tokens": "今日用量（Token）",
+    "settings": "处理设置",
+    "active": "已启用",
+    "paused": "已暂停",
+    "notConfigured": "未配置模型密钥。可以审核已有结果。",
+    "days": "回填天数",
+    "daily": "每日处理上限",
+    "settingsHint": "每十分钟检查一次新文章。回填设为 0 时只收录新修订。历史处理不会补发提醒。",
+    "start": "启用处理",
+    "save": "保存设置",
+    "pause": "暂停处理",
+    "manual": "指定文章 ID",
+    "queue": "加入队列",
+    "summary": "AI 摘要",
+    "source": "查看原文",
+    "evidence": "原文依据",
+    "poster": "查看海报",
+    "unlink": "取消关联",
+    "skip": "忽略这条事项",
+    "approve": "审核通过并发布",
+    "reject": "退回",
+    "retract": "撤回发布",
+    "retry": "重新分析",
+    "conflict": "记录已变更，或关联信息不完整。请重新检查原文和选中的事项。",
+    "saved": "已保存",
+    "noData": "当前没有相关记录",
+    "previous": "上一页",
+    "next": "下一页",
+    "loading": "尚无可审核的内容。缺少正文或海报时可在来源补全后重试。",
+    "time": "时间",
+    "place": "地点",
+    "audience": "适用人群",
+    "related": "关联事项",
+    "unknown": "未注明",
+    "linkMissing": "未匹配到对应事项，请忽略或重新分析。",
+    "highlight": "原文摘录",
+    "privacy": "不记录提示词、对话原文或工具参数。运行统计保留 30 天。",
+    "noTools": "未调用工具",
+    "archiveDone": "已扫描完当前范围",
+    "todayFailures": "今日失败",
+    "editTags": "修改文章标签",
+    "onePerLine": "每行填写一个值。",
+    "edit": "修正事项",
+    "itemTitle": "事项名称",
+    "precision": "使用校区当地时间，如 2027-01-12 或 2027-01-12 17:00。原文未注明时留空。",
+    "begins": "开始",
+    "ends": "结束或截止",
+    "tags": "标签",
+    "action": "建议操作",
+    "view": "查看",
+    "switchArticle": "切换文章"
   },
   "admin": {
     "title": "管理后台",
@@ -3172,6 +3302,7 @@
     "createdAtUpstream": "创建时间",
     "auditedAt": "审核时间",
     "updatedAtUpstream": "更新时间",
+    "relatedPublications": "相关通知",
     "sectionDescription": "活动介绍",
     "sectionTime": "时间与报名",
     "sectionPeople": "人数与学时",
@@ -3312,6 +3443,70 @@
     "dateUnknownAny": "任一时间未知",
     "dateKnownAny": "任一时间已公布"
   },
+  "campusUpdates": {
+    "title": "校园动态",
+    "description": "北京时间",
+    "view": {
+      "upcoming": "近期",
+      "changes": "变更记录",
+      "archive": "归档",
+      "all": "全部"
+    },
+    "kind": {
+      "all": "全部类型",
+      "activity": "活动",
+      "service_change": "服务变动",
+      "deadline": "申请与截止"
+    },
+    "state": {
+      "cancelled": "已取消",
+      "resolved": "已恢复",
+      "ended": "已结束",
+      "past": "往期",
+      "active": "进行中",
+      "undated": "时间待定",
+      "today": "今天",
+      "upcoming": "即将开始",
+      "due": "尚未截止"
+    },
+    "intent": {
+      "announcement": "通知",
+      "opportunity": "机会",
+      "report": "报道",
+      "guide": "指南",
+      "change": "变更",
+      "other": "其他"
+    },
+    "search": "搜索",
+    "placeholder": "搜索动态",
+    "reset": "重置",
+    "filter": "筛选类型",
+    "when": "时间范围",
+    "empty": "还没有符合条件的校园动态",
+    "more": "查看全部时间",
+    "news": "浏览新闻与公告",
+    "summary": "AI 摘要",
+    "review": "已人工审核",
+    "changed": "有更新",
+    "superseded": "本文涉及的事项有更新，请核对后续通知。",
+    "evidence": "原文依据",
+    "poster": "查看原始海报",
+    "source": "阅读原文",
+    "latest": "查看后续通知",
+    "young": "第二课堂详情",
+    "until": "截止",
+    "from": "开始",
+    "unknown": "未注明时间",
+    "place": "地点",
+    "audience": "适用",
+    "action": "办理方式",
+    "highlights": "原文摘录",
+    "next": "下一页",
+    "previous": "上一页",
+    "follow": "关注事项",
+    "updated": "已有后续通知",
+    "all": "全部动态"
+  },
   "publications": {
     "follow": "订阅关键词",
     "previewKeyword": "查看「{keyword}」的往期通知",
@@ -3437,7 +3632,34 @@
     "sourceCountOne": "{count} 个来源",
     "sourceCountOther": "{count} 个来源",
     "publicationCountOne": "{count} 篇内容",
-    "publicationCountOther": "{count} 篇内容"
+    "publicationCountOther": "{count} 篇内容",
+    "topics": "标签"
+  },
+  "campusMap": {
+    "loadFailed": "地图加载失败",
+    "reload": "重新加载",
+    "campuses": "校区",
+    "chooseCampus": "选择校区",
+    "metro": "合肥地铁",
+    "chooseMetroLine": "选择地铁线路",
+    "mapKeyboardHelp": "校园地图，可用方向键平移，加减键缩放，Home 键重置视角",
+    "mapArea": "地图范围",
+    "nearbyCampuses": "放大查看相邻校区",
+    "dateAndTime": "日期与时间",
+    "showAllAed": "查看全部 AED",
+    "campusesAndMetro": "校区、地铁、教室、校车与动态",
+    "filterPlaces": "筛选地点",
+    "virtualCampus": "中国科大虚拟校园",
+    "loadingModels": "正在载入校区模型",
+    "placeHours": "地点与开放时间",
+    "searchOtherPlaces": "搜索其他地点",
+    "searchAndDetails": "地图搜索与详情",
+    "resizePanel": "调整面板高度",
+    "searchLabel": "搜索教室、地点、机构或活动",
+    "searchPlaceholder": "搜教室、地点、机构或活动",
+    "clearSearch": "清空搜索",
+    "mapFeatures": "地图功能",
+    "collapsePanel": "收起地图面板"
   },
   "shell": {
     "campusMap": "地图",
@@ -3513,6 +3735,7 @@
         "cli": "在终端中使用 Life@USTC",
         "adminUsers": "搜索账户、调整权限并处理封禁",
         "adminModeration": "处理评论、简介、作业与封禁队列",
+        "adminCampus": "核对校园文章摘要、服务变化和活动关联",
         "adminOauth": "管理第三方 OAuth 客户端",
         "activityFavorites": "查看收藏的活动和主办方"
       },
@@ -3690,10 +3913,44 @@
       "added": "已订阅关键词",
       "removed": "已取消订阅"
     },
+    "watches": {
+      "title": "关注事项",
+      "heading": "我关注的校园事项",
+      "intro": "关注后可在个人日历和订阅日历中查看有明确日期的事项。时间变更、取消或恢复会在消息中心提示。",
+      "limit": "最多关注 {limit} 项。",
+      "schedule": "到点提醒仅发送到消息中心。活动和服务变动在开始前 1 小时提醒，申请在截止前 1 小时提醒。原文只写日期时，当天上午 9 点提醒。均为北京时间。",
+      "browse": "浏览校园动态",
+      "empty": "还没有关注的事项",
+      "unavailable": "来源已撤回或暂不可见",
+      "failed": "未能保存，请检查最新通知和关注数量后重试。",
+      "follow": "关注此事项",
+      "unfollow": "取消关注",
+      "remind": "开启提醒",
+      "mute": "关闭提醒",
+      "until": "截至",
+      "from": "开始于",
+      "unknown": "时间待定",
+      "allDay": "全天",
+      "optional": "可选提醒",
+      "reminderAt": "提醒时间",
+      "active": "已关注",
+      "closed": "已取消",
+      "restored": "已恢复",
+      "updated": "有变更",
+      "calendar": "在日历查看",
+      "kind": {
+        "activity": "校园活动",
+        "service_change": "服务变动",
+        "deadline": "申请与截止"
+      },
+      "rules": "关注和提醒规则"
+    },
     "campusKinds": {
       "weather_daily": "每日天气",
       "weather_rain_start": "开始下雨",
       "weather_rain_stop": "雨停了",
+      "watch_change": "事项变更",
+      "watch_reminder": "事项提醒",
       "keyword_notice": "关键词通知",
       "recurring": "周期提醒",
       "teachers_changed": "任课教师变更",

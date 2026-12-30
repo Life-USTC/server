@@ -126,12 +126,3 @@ export const sectionsCalendarQuerySchema = z.object({
       "Comma-separated positive Section database IDs; at most 50 unique IDs.",
     ),
 });
-
-export const userCalendarQuerySchema = z.object({
-  token: z
-    .string()
-    .trim()
-    .min(1)
-    .optional()
-    .describe("Calendar feed token for anonymous personal iCal access."),
-});

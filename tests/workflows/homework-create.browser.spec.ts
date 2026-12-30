@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { setLocale, signIn } from "./setup";
 
 for (const [surface, path, action] of [
   ["workspace", "/workspace/homeworks", "Add homework"],
@@ -7,16 +8,8 @@ for (const [surface, path, action] of [
   test(`recover a ${surface} homework draft after losing connectivity and publish it once`, async ({
     page,
   }) => {
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", {
-        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-      }),
-    ).toBeOK();
-    await expect(
-      await page.request.post("/api/account/preferences", {
-        data: { locale: "en-us" },
-      }),
-    ).toBeOK();
+    await signIn(page.request);
+    await setLocale(page.request, "en-us");
 
     await page.goto(path);
     const open = page.getByRole("button", { name: action, exact: true });

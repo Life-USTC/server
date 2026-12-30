@@ -15,124 +15,99 @@ policy_refs:
 - cases.missing-data
 requirements:
 - id: homework.entry-capabilities
-  category: presentation
   rule: Homework entrances distinguish personal progress from shared-content writes. An authenticated, resolved owner can complete or reopen their own homework even during suspension. Suspension disables shared creation and editing in both entrances; unresolved or failed identity cannot present personal mutation controls. Workspace compact details retain an exact link to canonical full details.
   acceptance:
-    given: The same isolated user reads the same homework from the workspace and section, including active, suspended, unresolved and failed identity states.
-    when: The user opens details and attempts personal completion and forbidden shared creation.
-    then:
-    - Both entrances preserve the owner's personal capability; successful completion changes only their own record and queues their calendar rebuild.
-    - Suspended shared creation is disabled with an explanation; a forged request is rejected with no business writes or queue effects.
-    - While Workspace scripts load, assignment detail links can navigate to the exact homework and personal completion stays disabled. After startup, the links can open compact details in the Workspace.
-    - Existing personal-state privacy and backend ownership controls remain in force.
+  - Compare workspace and section detail actions under active, suspended, unresolved and failed identity
+    states.
+  - Both entrances preserve the owner's personal capability; successful completion changes only their own record and queues their calendar rebuild.
+  - Suspended shared creation is disabled with an explanation; a forged request is rejected with no business writes or queue effects.
+  - While Workspace scripts load, assignment detail links can navigate to the exact homework and personal completion stays disabled. After startup, the links can open compact details in the Workspace.
+  - Existing personal-state privacy and backend ownership controls remain in force.
 - id: homework.section-edit-records
-  category: presentation
   rule: The section homework collection loads edit records only when the reader asks for them. Loading, failed and successful empty reads are distinct.
   acceptance:
-    given: A signed-in reader can see assignments and their section's edit records.
-    when: The reader opens the records, closes and reopens them during a connection failure, then retries.
-    then:
-    - While a read is pending the dialog announces loading. A failed read offers a retry in the dialog. Neither state presents older rows or claims there are no records.
-    - A successful read presents the action, actor and time for each record. Only a successful empty read shows the empty state.
-    - Section history and requested detail history return the latest 50 matching edits, ordered by descending creation time and then descending record ID. Both expose only the public actor and edit fields.
-    - A recorded title takes precedence. If the title is absent, only the matching assignment in the displayed section list can supply a clearly marked current title. No titles are added to audit metadata.
-    - Long titles and controls remain readable on narrow screens and with enlarged text. Closing abandons the read.
+  - Close and reopen the section edit records during a connection failure, then retry.
+  - While a read is pending the dialog announces loading. A failed read offers a retry in the dialog. Neither state presents older rows or claims there are no records.
+  - A successful read presents the action, actor and time for each record. Only a successful empty read shows the empty state.
+  - Section history and requested detail history return the latest 50 matching edits, ordered by descending creation time and then descending record ID. Both expose only the public actor and edit fields.
+  - A recorded title takes precedence. If the title is absent, only the matching assignment in the displayed section list can supply a clearly marked current title. No titles are added to audit metadata.
+  - Long titles and controls remain readable on narrow screens and with enlarged text. Closing abandons the read.
 - id: homework.editor-context-parity
-  category: presentation
   rule: Workspace creation, section creation and section editing share field semantics, Shanghai defaults and semester shortcut availability. A semester-end suggestion must remain in the future; manually entered historical dates remain editable. Web homework details omit edit history during server rendering and navigation. Section-wide audit history belongs to the homework collection rather than a new object's create dialog. Actual class suggestions refresh for the selected real section when its editor opens, retain at most three distinct future starts, and continue pagination past past or duplicate schedules. Failed or cancelled refreshes preserve the user's entries and cannot replace a newer section's suggestions.
   acceptance:
-    given: Matched workspace and section forms use the same section and a fixed Shanghai reference clock, including a past semester and a workspace loaded before several classes elapsed.
-    when: The viewer opens each form, selects date shortcuts, reads collection history, and retries a failed class lookup or changes section while it is pending.
-    then:
-    - Shared defaults and past-semester shortcut availability agree across create and edit; no stored deadline is rewritten.
-    - The collection history remains reachable and creation has no unrelated history action.
-    - Fresh class reads use existing bounded paginated public schedules, without enlarging the initial workspace payload or inferring recurrences.
-    - Failure offers a clear retry and manual due input; late responses cannot reset fields or replace the current section.
+  - Compare forms for the same section at a fixed Shanghai time, including a past term and elapsed classes.
+    Retry a failed class lookup or change sections while it is pending.
+  - Shared defaults and past-semester shortcut availability agree across create and edit; no stored deadline is rewritten.
+  - The collection history remains reachable and creation has no unrelated history action.
+  - Fresh class reads use existing bounded paginated public schedules, without enlarging the initial workspace payload or inferring recurrences.
+  - Failure offers a clear retry and manual due input; late responses cannot reset fields or replace the current section.
 - id: homework.section-personal-list-state
-  category: presentation
   rule: Resolved authenticated section homework lists show My status separately from shared homework
     attributes, using the same completion and deadline semantics as the workspace. Completed items
     retain their absolute due date while hiding overdue reminders; teaching assistants see No completion
     required without completion actions. Anonymous, unresolved and failed private projections do not
     present public seed data as personal pending state.
   acceptance:
-    given: An owner has completed and pending overdue homework in a subscribed section.
-    when: The owner compares workspace and section lists in both locales and viewport sizes, then
-      changes completion through the section list's existing detail entry.
-    then:
-    - Both lists show the same completion and relative deadline state, separately from major/team flags.
-    - Workspace cards, tables and details share the section list's explicit Pending, Completed and No completion required labels; missing deadlines do not replace Pending with TBD.
-    - Details show personal completion and deadline urgency only after the owning viewer projection resolves; anonymous, loading and failed projections retain published dates and flags without claiming personal state.
-    - Actual completion changes refresh the section row and preserve the absolute due date.
-    - The detail entry retains existing completion permissions and teaching-assistant exclusions.
+  - Compare section and workspace lists with completed and overdue pending work in both languages and
+    viewport sizes. Change completion from the section detail.
+  - Both lists show the same completion and relative deadline state, separately from major/team flags.
+  - Workspace cards, tables and details share the section list's explicit Pending, Completed and No completion required labels; missing deadlines do not replace Pending with TBD.
+  - Details show personal completion and deadline urgency only after the owning viewer projection resolves; anonymous, loading and failed projections retain published dates and flags without claiming personal state.
+  - Actual completion changes refresh the section row and preserve the absolute due date.
+  - The detail entry retains existing completion permissions and teaching-assistant exclusions.
 - id: homework.collection-views
-  category: presentation
   rule: Workspace homework opens in cards with an optional table. Teaching sections show the combined timeline and the full homework table on the same page. The homework anchor reaches the list directly, with the available actions beside its heading.
   acceptance:
-    given: Assignments have deadlines on both sides of midnight in Shanghai, on the same date, in another week and with no deadline.
-    when: A visitor scrolls from the timeline to the homework table or follows a direct homework link and opens a row.
-    then:
-    - All assignments appear together without a week calendar or day filter. Dated items keep their campus deadline regardless of the device time zone. Undated items remain accessible.
-    - Opening a row retains the same details and personal permissions.
-    - The timeline shows homework titles without a description preview. Readers can open the full requirements on demand.
+  - Check assignments across Shanghai midnight, within one date, in another week and with no deadline.
+  - All assignments appear together without a week calendar or day filter. Dated items keep their campus deadline regardless of the device time zone. Undated items remain accessible.
+  - Opening a row retains the same details and personal permissions.
+  - The timeline shows homework titles without a description preview. Readers can open the full requirements on demand.
 - id: homework.actor-aware-mutations
-  category: consistency
   rule: Shared homework edits attribute the service actor, and deletion carries that actor into its database transaction. Concurrent creator and moderation deletions join the first committed tombstone as successful replays, with one deletion audit event.
   acceptance:
-    given: An active creator and administrator share a homework in an isolated database with restricted runtime roles.
-    when: Both deletion services reach the database before either write can commit.
-    then:
-    - Both requests succeed, with one new deletion and one replay.
-    - The stored tombstone belongs to the winning actor and exactly one deletion audit event remains.
+  - A creator and administrator race to delete the same homework under restricted roles.
+  - Both requests succeed, with one new deletion and one replay.
+  - The stored tombstone belongs to the winning actor and exactly one deletion audit event remains.
 - id: homework.web-table-filters
-  category: presentation
   rule: Title search and the conditions panel share a draft. Course, semester, section, personal
     completion and assignment attributes allow multiple alternatives. Combine fields with description
     and Shanghai date comparisons. Filtering preserves the viewer-specific advisory and pending rules.
   acceptance:
-    given: Homework rows include overdue required work and advisory work before and after its deadline.
-    when: The viewer combines course, semester, completion and badge filters.
-    then:
-    - Multiple alternatives match within one field and independent fields intersect.
-    - Advisory items remain pending only according to the existing viewer-specific rule.
+  - Combine course, semester, completion and badge filters across required and advisory work on both
+    sides of the deadline.
+  - Multiple alternatives match within one field and independent fields intersect.
+  - Advisory items remain pending only according to the existing viewer-specific rule.
 - id: homework.database-write-boundary
-  category: authorization
   rule: PostgreSQL forces Homework row security while retaining public reads. Creation and collaborative edits require an existing unsuspended transaction actor with matching attribution. Runtime updates cannot change the creator, target, identifier or creation time. Soft deletion requires the creator or an active administrator and matching deletion attribution; deleted rows cannot be edited or restored. Ordinary application deletion remains creator-only, and administrators use the explicit moderation entry. Account deletion clears attribution while retaining shared content.
   acceptance:
-    given: An isolated database has production roles, ordinary collaborators, an administrator, suspended identities and shared homework.
-    when: Runtime transactions attempt writes and the actual services create, edit, delete, moderate and delete an account.
-    then:
-    - Missing, empty, nonexistent and suspended actors cannot write; forged creator, editor and deletion attribution is rejected.
-    - Active collaborators can edit with their own attribution; only creators or administrators can store a tombstone, which survives replay unchanged.
-    - Runtime hard deletion and changes to immutable fields are denied; public reads, foreign-key cleanup and transaction context isolation remain available.
+  - Use production database roles for direct writes, collaborator operations, moderation and account
+    cleanup.
+  - Missing, empty, nonexistent and suspended actors cannot write; forged creator, editor and deletion attribution is rejected.
+  - Active collaborators can edit with their own attribution; only creators or administrators can store a tombstone, which survives replay unchanged.
+  - Runtime hard deletion and changes to immutable fields are denied; public reads, foreign-key cleanup and transaction context isolation remain available.
 - id: homework.scoped-rest-viewer
-  category: authorization
   rule: Shared section-homework list and detail REST reads remain public while projecting only the authenticated viewer's completion. A supplied Bearer token requires a valid REST audience, active grant and community.section-homework read or write scope; rejected credentials return 401 without session or anonymous fallback. Mixed credentials use the Bearer actor, reads do not alter completion records and responses remain private and non-cacheable.
   acceptance:
-    given: A shared homework has different completion timestamps for two users with signed sessions and resource-bound OAuth tokens.
-    when: Read its canonical community list and detail through real HTTP anonymously, with a session, with scoped mixed credentials and with invalid Bearer credentials.
-    then:
-    - Anonymous responses have no completion; both routes return only the selected authenticated actor's completion and preserve its Shanghai timestamp.
-    - A list page and its total, or a detail with its requested history, use one database snapshot for the assignment, comment count, viewer role and completion. A concurrent edit must not mix old and new values.
-    - The section viewer retains the signed-in reader's membership even when the section has no assignments. Anonymous reads do not load private memberships or completions.
-    - Empty, malformed, wrong-audience, expired, unrelated-scope and inactive-grant credentials return 401 even with a valid session cookie.
-    - Completion rows remain unchanged and every response is private, no-store.
+  - Read the shared homework through anonymous, cookie and scoped Bearer requests, including mixed identities
+    and different completion timestamps.
+  - Anonymous responses have no completion; both routes return only the selected authenticated actor's completion and preserve its Shanghai timestamp.
+  - A list page and its total, or a detail with its requested history, use one database snapshot for the assignment, comment count, viewer role and completion. A concurrent edit must not mix old and new values.
+  - The section viewer retains the signed-in reader's membership even when the section has no assignments. Anonymous reads do not load private memberships or completions.
+  - Empty, malformed, wrong-audience, expired, unrelated-scope and inactive-grant credentials return 401 even with a valid session cookie.
+  - Completion rows remain unchanged and every response is private, no-store.
 - id: homework.bounded-viewer-transaction
-  category: behavior
   rule: REST, GraphQL and MCP subscribed homework lists read the viewer's roles, completions,
     visible comment counts, selected course details and any page total in one statement under
     the viewer's database context. Only selected rows load display details.
   acceptance:
-    given: A subscriber has homework with completion state, localized course context and distinct creation and update editors.
-    when: The restricted application role serves subscribed homework through REST, GraphQL and MCP.
-    then:
-    - The bounded transaction retains the authenticated completion state and subscription kind.
-    - REST retains the localized course and editor identities. GraphQL loads the section without
-      editor details. MCP retains the description and excludes editor profiles.
-    - GraphQL applies the semester, completion and inclusive date filters before pagination. Overdue teaching-assistant work is excluded only from the pending filter.
-    - Full, partial and exhausted pages retain their filtered totals and stable ordering.
+  - Under restricted roles, read subscribed homework through REST, GraphQL and MCP with localized course
+    context, completion and distinct creation and update editors.
+  - The bounded transaction retains the authenticated completion state and subscription kind.
+  - REST retains the localized course and editor identities. GraphQL loads the section without
+    editor details. MCP retains the description and excludes editor profiles.
+  - GraphQL applies the semester, completion and inclusive date filters before pagination. Overdue teaching-assistant work is excluded only from the pending filter.
+  - Full, partial and exhausted pages retain their filtered totals and stable ordering.
 - id: homework.single-delete-replay
-  category: consistency
   applies_to:
   - section-homework-tab
   expectation:
@@ -153,35 +128,21 @@ requirements:
       graphql: true
       mcp: true
   acceptance:
-    given: An isolated unsuspended owner has a fresh homework for each transport and valid resource-bound OAuth write credentials; the rate-limit boundary admits requests.
-    when: Actual REST, GraphQL and MCP requests delete the owned record without a confirmation flag and then repeat the deletion.
-    then:
-    - The first request stores deletedAt and deletedById and exactly one audit event.
-    - A replay succeeds, preserves the exact committed row and audit count, and reports alreadyDeleted where that field is part of the transport.
+  - The first request stores deletedAt and deletedById and exactly one audit event.
+  - A replay succeeds, preserves the exact committed row and audit count, and reports alreadyDeleted where that field is part of the transport.
 - id: homework.no-subscription-required
-  category: authorization
   rule: Creating homework does not require the user to be subscribed to the section first.
   acceptance:
-    given: Two active temporary users have no section subscriptions.
-    when: Each uses the real homework creation service against an isolated public section.
-    then:
-    - Both creates persist shared homework with the actual creator identity.
-    - No section subscription is required or implicitly created.
+  - Each unsubscribed contributor’s create persists shared homework with the actual creator identity.
+  - No section subscription is required or implicitly created.
 - id: homework.entity-and-completion-separated
-  category: consistency
   rule: Homework entity and homework completion state are strictly separated to prevent 'I completed it'
     from becoming 'the homework was modified'.
   acceptance:
-    given: A shared homework has a description, description history and creation audit; another user has
-      no completion yet.
-    when: Real completion writes complete, reopen and re-complete it; the creator then updates the shared
-      title and description.
-    then:
-    - Completion changes do not modify any homework field, description/history row or entity audit record.
-    - An entity edit updates the shared fields while preserving the other user’s completion identity and
-      timestamp.
+  - Completion changes do not modify any homework field, description/history row or entity audit record.
+  - An entity edit updates the shared fields while preserving the other user’s completion identity and
+    timestamp.
 - id: homework.completed-deadline-display
-  category: presentation
   applies_to:
   - cross-section-homework-summary
   expectation:
@@ -209,7 +170,6 @@ requirements:
     - Each specified visible field remains visible on each target.
     - The specified reminder is hidden when complete and restored when incomplete.
 - id: homework.teaching-assistant-completion
-  category: consistency
   applies_to:
   - cross-section-homework-summary
   - section-homework-tab
@@ -220,24 +180,17 @@ requirements:
     completion_required: false
     preserve_records: true
   acceptance:
-    given: A viewer has the specified subscription kind and an existing completion record.
-    when: Completion requirements are derived for that viewer.
-    then:
-    - The specified completionRequired value is attached.
-    - The existing completion record is preserved.
+  - The specified completionRequired value is attached.
+  - The existing completion record is preserved.
 - id: homework.mobile-status-controls
-  category: presentation
   rule: Mobile homework completion filters and the create action are directly reachable within the viewport
     with at least 44 by 44 CSS pixel targets. Filters select the owner's actual incomplete, completed or combined results.
   acceptance:
-    given: An isolated user subscribes to a section with one incomplete and one completed homework.
-    when: The actual mobile workspace renders at 320 and 390 pixels and the user selects each completion filter.
-    then:
-    - Each filter displays exactly the expected fixture homework records.
-    - Every direct filter and create control has a target at least 44 by 44 pixels, within a page without horizontal overflow.
-    - Homework opens in cards. The two view buttons select cards or a table directly.
+  - Apply each completion filter at 320 and 390 CSS pixels with both incomplete and completed homework.
+  - Each filter displays exactly the expected fixture homework records.
+  - Every direct filter and create control has a target at least 44 by 44 pixels, within a page without horizontal overflow.
+  - Homework opens in cards. The two view buttons select cards or a table directly.
 - id: homework.mobile-toolbar-priority
-  category: presentation
   applies_to:
   - cross-section-homework-summary
   expectation:
@@ -251,15 +204,9 @@ requirements:
       height: 844
     min_width: 44
     min_height: 44
-  acceptance:
-    given: The workspace homework page is open at the specified mobile viewport.
-    when: The create action is measured in the browser.
-    then:
-    - Its width and height meet the specified minimum CSS pixels.
   rationale: This requirement covers the create action touch target only. Responsive list/card layout
     and completion filters are specified independently.
 - id: homework.compact-card-list-surface
-  category: presentation
   rule: Default homework cards/lists show title, useful course subtitle, non-default major/team badges,
     due date, relative due label, completion action and a short plain-text preview of saved instructions.
     Standard/default homework has no redundant badge.
@@ -276,19 +223,12 @@ requirements:
     - On narrow screens the optional Workspace table scrolls within its own region and keeps the title and preview readable.
     - Default records have no redundant standard/default badge and compact summaries omit the full description.
 - id: homework.homework-style-guide-advisory
-  category: presentation
   rule: Homework naming/description guidance is advisory on every surface and never rejects otherwise
     valid writes.
   acceptance:
-    given: An isolated active owner supplies discouraged chapter-only wording with a course name/code
-      and an unstructured description.
-    when: Actual section create/edit and workspace create forms, REST, GraphQL and OAuth-authenticated
-      MCP submit those otherwise valid writes.
-    then:
-    - Every surface successfully persists the discouraged title and the unchanged description.
-    - Transport create/edit writes retain the same owner and edits retain the original record ID.
+  - Every surface successfully persists the discouraged title and the unchanged description.
+  - Transport create/edit writes retain the same owner and edits retain the original record ID.
 - id: homework.creator-only-delete
-  category: authorization
   applies_to:
   - section-homework-tab
   expectation:
@@ -342,31 +282,20 @@ requirements:
     - homework
     - audit
     - calendar
-  acceptance:
-    given: Each specified identity attempts to delete an active homework.
-    when: The ordinary delete service runs.
-    then:
-    - Each case returns the specified outcome.
-    - Rejected cases perform none of the specified side effects.
 - id: homework.completion-set-idempotency
-  category: consistency
   rule: Setting completed=true on an existing completion preserves its original completedAt; repeated
     single and batch completion requests are idempotent. Setting false removes the completion, and a subsequent
     true records a new completion time.
   acceptance:
-    given: Independent single and batch cases each own a database with a persisted completion and its original timestamp.
-    when: Each setter receives repeated true, false, then repeated true writes.
-    then:
-    - Repeated true preserves the original timestamp even if REST and GraphQL race on the first insert.
-    - Overlapping sets for one owner commit in order, with no partial changes after a database error.
-      A different owner can update the same homework independently.
-    - False removes completion; the next true creates a new timestamp that later retries preserve.
-    - The final persisted database timestamp matches the returned state.
-    - If deletion commits first, completing or reopening that item preserves its previous state.
-      The item reports deletion under the existing transport contract. Other eligible items in the
-      same batch still succeed. This applies to suspended owners as well.
+  - Repeated true preserves the original timestamp even if REST and GraphQL race on the first insert.
+  - Overlapping sets for one owner commit in order, with no partial changes after a database error.
+    A different owner can update the same homework independently.
+  - False removes completion; the next true creates a new timestamp that later retries preserve.
+  - The final persisted database timestamp matches the returned state.
+  - If deletion commits first, completing or reopening that item preserves its previous state.
+    The item reports deletion under the existing transport contract. Other eligible items in the
+    same batch still succeed. This applies to suspended owners as well.
 - id: homework.moderation-delete
-  category: authorization
   rationale: Successful database deletion alone cannot establish calendar freshness;
     subscriber calendar exports must also reflect the deletion.
   applies_to:
@@ -418,7 +347,6 @@ requirements:
       no calendar feed read after deletion may rebuild the expected result on demand.
     - Replay preserves the committed rows, single audit, single rebuild delivery and stored ICS.
 - id: homework.teaching-assistant-pending
-  category: consistency
   applies_to:
   - cross-section-homework-summary
   expectation:
@@ -429,27 +357,17 @@ requirements:
     at_deadline: false
     after_deadline: false
     completed: false
-  acceptance:
-    given: An incomplete homework is viewed by a subscriber of the specified kind.
-    when: Pending membership is evaluated around the deadline and after actual completion.
-    then:
-    - Every boundary returns its specified pending value.
 - id: homework.teaching-assistant-label
-  category: presentation
   rule: Authenticated personal homework views display 无需完成 / No completion required for teaching-assistant
     subscriptions. Public and anonymous views do not infer or expose a viewer's subscription kind.
   acceptance:
-    given: An isolated owner has a teaching-assistant subscription and a real section homework; anonymous
-      users have no session.
-    when: Personal workspace and section summaries/details render in Chinese and English at desktop/mobile
-      widths, followed by anonymous section and REST reads.
-    then:
-    - Personal views display the corresponding localized no-completion-required label and omit completion
-      actions.
-    - Anonymous views do not display the teaching-assistant status and REST returns neutral completion
-      state without subscription-kind disclosure.
+  - Compare Chinese and English personal views on desktop and mobile with anonymous section and REST
+    reads.
+  - Personal views display the corresponding localized no-completion-required label and omit completion
+    actions.
+  - Anonymous views do not display the teaching-assistant status and REST returns neutral completion
+    state without subscription-kind disclosure.
 - id: homework.rest-completion-batch-input
-  category: behavior
   applies_to:
   - homework-completion
   expectation:
@@ -459,14 +377,10 @@ requirements:
     inputs:
       items: {type: array, min_items: 1, max_items: 100, unique_items: true}
   acceptance:
-    given: Authenticated completion writes provide boundary-sized item arrays and duplicate homework IDs.
-    when: The real REST adapter parses each input.
-    then:
-    - Both inclusive size boundaries are accepted and out-of-range sizes rejected before writes.
-    - Repeated IDs after normalization reject the entire batch before any write.
+  - Both inclusive size boundaries are accepted and out-of-range sizes rejected before writes.
+  - Repeated IDs after normalization reject the entire batch before any write.
   rationale: Rejecting conflicting updates matches GraphQL batch behavior.
 - id: homework.graphql-completion-batch-input
-  category: behavior
   applies_to:
   - homework-completion
   expectation:
@@ -476,95 +390,64 @@ requirements:
     inputs:
       items: {type: array, min_items: 1, max_items: 100, unique_items: true}
   acceptance:
-    given: Authenticated completion writes provide boundary-sized item arrays and duplicate homework IDs.
-    when: The real GRAPHQL adapter parses each input.
-    then:
-    - Both inclusive size boundaries are accepted and out-of-range sizes rejected before writes.
-    - Repeated IDs after normalization reject the entire batch before any write.
+  - Both inclusive size boundaries are accepted and out-of-range sizes rejected before writes.
+  - Repeated IDs after normalization reject the entire batch before any write.
 - id: homework.public-section-read
-  category: authorization
   rule: Anonymous viewers can read public section homework through REST. Native MCP section-homework
     reads require an authenticated bearer with community.section-homework read authority.
   acceptance:
-    given: An isolated public section has homework with a description and another user’s private completion
-      record.
-    when: Anonymous clients read the real REST summary/detail and call the native MCP HTTP handler.
-    then:
-    - REST returns the homework identity and title; detail includes its description.
-    - Native MCP rejects the unauthenticated tool call with 401.
-    - The anonymous result does not reveal another owner’s completion state.
-    - The existing private completion remains intact.
+  - REST returns the homework identity and title; detail includes its description.
+  - Native MCP rejects the unauthenticated tool call with 401.
+  - The anonymous result does not reveal another owner’s completion state.
+  - The existing private completion remains intact.
 - id: homework.active-collaborator-write
-  category: authorization
   rule: Signed-in unsuspended users can create and update section homework.
   acceptance:
-    given: An isolated section has homework authored by one user, with another active user, an active
-      administrator and a suspended user.
-    when: Active actors use the real service and Worker REST, GraphQL and native MCP writes with
-      resource-bound OAuth or supported sessions; anonymous, read-only, suspended and invalid-target writes are attempted.
-    then:
-    - Active collaborators can create and update shared homework while preserving the original creator; returned homework identity, title, flags and timestamps match committed rows. GraphQL completion fields and REST/MCP completion objects retain their declared shapes.
-    - Suspended, unauthenticated and read-only credentials are rejected consistently; deleted, missing and wrong-JW targets cannot be edited.
-    - Rejected writes preserve homework, completion, description/history and business audit rows and produce neither cache purge-hook calls nor calendar rebuild enqueue calls.
+  - Exercise each signed transport with supported sessions and resource-bound OAuth. Include anonymous,
+    read-only, suspended and invalid-target writes.
+  - Active collaborators can create and update shared homework while preserving the original creator; returned homework identity, title, flags and timestamps match committed rows. GraphQL completion fields and REST/MCP completion objects retain their declared shapes.
+  - Suspended, unauthenticated and read-only credentials are rejected consistently; deleted, missing and wrong-JW targets cannot be edited.
+  - Rejected writes preserve homework, completion, description/history and business audit rows and produce neither cache purge-hook calls nor calendar rebuild enqueue calls.
 - id: homework.section-confirmation-account
-  category: behavior
   rule: A section homework editor or deletion confirmation stays with the account that opened it.
     If the browser signs out or switches accounts, keep the draft visible and explain how to restore
     the original account before retrying.
   acceptance:
-    given: A contributor opens the create or edit form or a deletion confirmation for their own homework.
-    when: The contributor signs out or switches accounts in another tab and then submits.
-    then:
-    - The original dialog stays open and explains the recovery. Nothing is written to homework or its business audit history.
-    - After signing in again as the original account, an explicit retry saves once with that account's attribution.
-    - REST requests without the optional browser confirmation keep their existing behavior and authorization.
+  - The original dialog stays open and explains the recovery. Nothing is written to homework or its business audit history.
+  - After signing in again as the original account, an explicit retry saves once with that account's attribution.
+  - REST requests without the optional browser confirmation keep their existing behavior and authorization.
 - id: homework.submission-window
-  category: consistency
   rule: A submission window may have open ends or equal dates. The start must never follow the deadline.
   acceptance:
-    given: An active contributor edits one or both submission dates through REST, GraphQL or MCP.
-    when: Either date changes, including concurrent changes to opposite ends of the window.
-    then:
-    - Combine the supplied fields with the latest saved dates. An explicit null clears a date. An omitted date stays unchanged.
-    - Reject an inverted window as invalid input before saving any field, description, history, audit row or calendar change.
-    - Unrelated edits to older records stay possible. A contributor can repair an invalid window.
+  - Combine the supplied fields with the latest saved dates. An explicit null clears a date. An omitted date stays unchanged.
+  - Reject an inverted window as invalid input before saving any field, description, history, audit row or calendar change.
+  - Unrelated edits to older records stay possible. A contributor can repair an invalid window.
 - id: homework.completion-owner
-  category: authorization
   rule: Each authenticated user can only manage their own homework completion state, including while
     suspended. Missing and deleted homework cannot receive completion changes and share the declared
     not-found meaning across REST, GraphQL and native MCP.
   acceptance:
-    given: Isolated owners have distinct completion states for shared homework; missing and deleted
-      targets exist, with resource-bound OAuth credentials and restricted application database services.
-    when: Actual REST, GraphQL and native MCP HTTP requests complete and reopen the same homework as
-      both owners, attempt anonymous/read-scope and missing/deleted target writes, and repeat successful
-      writes during suspension; regular and admin actors also attempt direct cross-owner RLS operations.
-    then:
-    - Only the authenticated owner's completion changes; each successful response's completed state and
-      exact completedAt instant equal the stored row, and foreign completion rows remain exactly unchanged.
-    - Suspended owner writes succeed. Missing/deleted targets return REST 404, GraphQL NOT_FOUND or native
-      MCP not_found; rejected requests preserve all completion and shared homework rows.
-    - Foreign RLS reads return no rows, cross-owner updates/deletes affect zero rows and forged-owner
-      insertion fails; only the owner's own reopen action removes their completion.
+  - Across REST, GraphQL and MCP, exercise two owners with distinct completion states, missing and deleted
+    targets, scope checks and suspended actors. Verify restricted-role cross-owner writes fail.
+  - Only the authenticated owner's completion changes; each successful response's completed state and
+    exact completedAt instant equal the stored row, and foreign completion rows remain exactly unchanged.
+  - Suspended owner writes succeed. Missing/deleted targets return REST 404, GraphQL NOT_FOUND or native
+    MCP not_found; rejected requests preserve all completion and shared homework rows.
+  - Foreign RLS reads return no rows, cross-owner updates/deletes affect zero rows and forged-owner
+    insertion fails; only the owner's own reopen action removes their completion.
 - id: homework.oauth-write-gates
-  category: authorization
   rule: Bearer-authenticated REST, GraphQL and MCP homework mutations require the action-specific OAuth
     scope.
   acceptance:
-    given: The authenticated owner has a real OAuth client/grant; tokens carry either collaborative-homework
-      write or personal-homework completion write permission.
-    when: Signed REST, signed GraphQL and a real MCP HTTP SDK client exercise create, update, delete,
-      single completion and available batch completion operations with the wrong feature scope; independent
-      cases prepare each successful operation with only its required feature scope.
-    then:
-    - A scope for the other feature cannot authorize the mutation, and rejected attempts leave homework/completion
-      data unchanged.
-    - The action-specific scope permits the intended write and produces the expected persisted title,
-      completion state and deletion attribution.
-    - MCP uses the actual HTTP scope guard and verifies signed JWTs against the real issuer’s JWKS handler;
-      the in-memory tool harness is not used to prove scope enforcement.
+  - Across signed transports, try collaborative and personal mutations with the wrong feature scope
+    and then with only the required scope.
+  - A scope for the other feature cannot authorize the mutation, and rejected attempts leave homework/completion
+    data unchanged.
+  - The action-specific scope permits the intended write and produces the expected persisted title,
+    completion state and deletion attribution.
+  - MCP uses the actual HTTP scope guard and verifies signed JWTs against the real issuer’s JWKS handler;
+    the in-memory tool harness is not used to prove scope enforcement.
 - id: homework.responsive-workspace-view
-  category: presentation
   rule: Homework starts in cards with an optional table at every width. Search, the conditions trigger
     and Apply share a single row. The panel opens with personal status, followed by courses, semesters,
     submission deadline, assignment attributes, sections, remaining dates and description. Keep edited
@@ -580,102 +463,71 @@ requirements:
     - Removing one applied condition leaves other drafts intact. The panel footer keeps Apply and Reset in reach.
     - View buttons expose their selected state and the page has no horizontal overflow.
 - id: homework.detail-secondary-content
-  category: presentation
   rule: The detail dialog presents the full homework description, additional timestamps, discussion and secondary actions.
   acceptance:
-    given: A homework has a description, publication and submission-opening timestamps and a future deadline.
-    when: The owner opens it from desktop and mobile workspace summaries.
-    then:
-    - When body text is available, compact summaries show a bounded plain-text preview. Extra timestamps and discussion content remain in details.
-    - The detail displays the actual description and both timestamp values, plus the homework discussion.
-    - The detail offers the corresponding public section link for further context and actions.
+  - When body text is available, compact summaries show a bounded plain-text preview. Extra timestamps and discussion content remain in details.
+  - The desktop and mobile detail displays the full description, publication and submission-opening timestamps, and discussion.
+  - The detail offers the corresponding public section link for further context and actions.
 - id: homework.section-style-guide
-  category: presentation
   rule: Section homework create/edit forms expose the same initially collapsed homework-naming guide as workspace creation.
   acceptance:
-    given: A signed-in Chinese-language viewer opens section homework create and edit forms on mobile.
-    when: The viewer opens, collapses and expands each naming guide.
-    then:
-    - Both forms expose the same title and description guidance with advisory wording.
-    - The guide is collapsible and the relevant create/save action remains accessible.
+  - Open, collapse and expand both naming guides in the Chinese mobile section editor.
+  - Both forms expose the same title and description guidance with advisory wording.
+  - The guide is collapsible and the relevant create/save action remains accessible.
 - id: homework.workspace-shared-editor
-  category: presentation
   rule: Workspace and section homework forms share a single-column editor with title, due date, description,
     visible major/team flags, optional timestamps and collapsed naming guidance. The workspace alone selects a section.
   acceptance:
-    given: A signed-in English-language user opens the workspace homework create dialog.
-    when: The form renders its title/details fields and submit action.
-    then:
-    - Useful title/details placeholders remain visible.
-    - The naming guide starts collapsed and can be opened without hiding the major/team controls.
-    - The redundant dialog description is absent.
-    - A long selected section name wraps with the teacher and localized semester. The native picker remains keyboard and touch accessible.
+  - Useful title/details placeholders remain visible.
+  - The naming guide starts collapsed and can be opened without hiding the major/team controls.
+  - The redundant dialog description is absent.
+  - A long selected section name wraps with the teacher and localized semester. The native picker remains keyboard and touch accessible.
 - id: homework.create-recovery
-  category: consistency
   rule: A workspace or section editor confirms creation only after its own request succeeds. A lost response can follow a committed write.
   acceptance:
-    given: A signed-in contributor has chosen a section and entered a title, details, flags and dates.
-    when: Validation fails, the connection is interrupted, or the save takes more than 15 seconds.
-    then:
-    - Keep the complete draft editable on the same page. Place the error within view beside the form actions, even when the editor is scrolled.
-    - On a 640 by 320 phone in landscape, the focused title, error and both actions fit at the same time.
-    - The workspace form must identify the account that opened it exactly once. A signed-out or switched
-      account leaves the draft open and unpublished. Explain how to restore the original account before retrying.
-    - In both editors the title, close control, deadline fields, error and actions stay reachable at 200%
-      text size. Long action labels wrap inside their buttons.
-    - A rejected submission explains the error. An unconfirmed save advises checking the list before retrying. Neither shows success or automatically repeats the write.
-    - A pending save blocks repeated submissions, Escape and outside dismissal. A late response cannot close a new draft.
-    - Confirmed creation refreshes the relevant list. Reopening the editor starts a new draft with Shanghai time defaults.
+  - A valid contributor draft fails validation, loses the connection or still awaits confirmation after
+    15 seconds.
+  - Keep the complete draft editable on the same page. Place the error within view beside the form actions, even when the editor is scrolled.
+  - On a 640 by 320 phone in landscape, the focused title, error and both actions fit at the same time.
+  - The workspace form must identify the account that opened it exactly once. A signed-out or switched
+    account leaves the draft open and unpublished. Explain how to restore the original account before retrying.
+  - In both editors the title, close control, deadline fields, error and actions stay reachable at 200%
+    text size. Long action labels wrap inside their buttons.
+  - A rejected submission explains the error. An unconfirmed save advises checking the list before retrying. Neither shows success or automatically repeats the write.
+  - A pending save blocks repeated submissions, Escape and outside dismissal. A late response cannot close a new draft.
+  - Confirmed creation refreshes the relevant list. Reopening the editor starts a new draft with Shanghai time defaults.
 - id: homework.edit-recovery
-  category: consistency
   rule: A section edit or deletion stays attached to its homework until the matching request finishes.
   acceptance:
-    given: An active contributor edits shared homework or its creator confirms deletion from the section.
-    when: The write is slow, rejected or interrupted, or the user retries after reconnecting.
-    then:
-    - Keep Save and Cancel visible separately from the scrolling fields. Preserve any unfinished comment in the detail view.
-    - While pending, prevent a second submission and dismissal. Report a rejection or unconfirmed result in the same dialog.
-    - Keep the draft or confirmation available on failure. Never retry automatically or report success for an unverified response.
-    - Send only changed fields on edit so a title change preserves another contributor's description, flags and precise deadlines.
-    - On confirmed edit, show the saved details, dates and flags. Completing the homework keeps its full description.
-    - On confirmed deletion, remove the matching homework from the list and close its details.
+  - Keep Save and Cancel visible separately from the scrolling fields. Preserve any unfinished comment in the detail view.
+  - While pending, prevent a second submission and dismissal. Report a rejection or unconfirmed result in the same dialog.
+  - Keep the draft or confirmation available on failure. Never retry automatically or report success for an unverified response.
+  - Send only changed fields on edit so a title change preserves another contributor's description, flags and precise deadlines.
+  - On confirmed edit, show the saved details, dates and flags. Completing the homework keeps its full description.
+  - On confirmed deletion, remove the matching homework from the list and close its details.
 - id: homework.transport-creator-delete
-  category: authorization
   rule: Ordinary homework deletion retains creator-only authority on REST, GraphQL and MCP; administrator
     moderation is a separate capability.
   acceptance:
-    given: An ordinary user authored homework under an isolated section; another ordinary user and an
-      administrator have valid OAuth grants.
-    when: Independently prepared Worker REST, signed GraphQL and native MCP HTTP cases attempt ordinary
-      deletion as each foreign actor and as the creator.
-    then:
-    - Foreign users and administrators are rejected through every ordinary delete surface, leaving homework
-      unchanged; the administrator denial produces no deletion audit.
-    - The creator succeeds through each surface and the stored deletion attribution names that creator.
+  - Foreign users and administrators are rejected through every ordinary delete surface, leaving homework
+    unchanged; the administrator denial produces no deletion audit.
+  - The creator succeeds through each surface and the stored deletion attribution names that creator.
 - id: homework.section-completed-deadline-display
-  category: presentation
   applies_to:
   - section-homework-tab
   rule: Completed homework in a personal section view retains due datetime, completion state and non-default
     major/team badges while hiding the deadline reminder; reopening restores the reminder.
   acceptance:
-    given: A personal section view has independently prepared incomplete and completed dated major
-      homework requiring a team.
-    when: Desktop and mobile consumers open and reopen each known detail state; separate owner mutation
-      cases complete an incomplete homework and reopen a pre-completed homework through the actual dialog.
-    then:
-    - Completion preserves the due datetime, completion status and major/team details while removing the
-      deadline reminder.
-    - The section summary continues to show the due datetime and non-default badges.
-    - Reopening the detail preserves the completed state and changing it back to incomplete restores the
-      reminder.
+  - On desktop and mobile compare both persisted states of dated, major, team-required homework. Independently
+    complete and reopen from the dialog.
+  - Completion preserves the due datetime, completion status and major/team details while removing the
+    deadline reminder.
+  - The section summary continues to show the due datetime and non-default badges.
+  - Reopening the detail preserves the completed state and changing it back to incomplete restores the
+    reminder.
 capabilities:
   cross-section-homework-summary:
-    title: Cross-Section Homework Summary
     auth: user
-    links:
-      models:
-      - Homework
     web:
       pages:
       - /workspace/homeworks
@@ -707,7 +559,6 @@ capabilities:
           section.code, description, and completion.
         - Omit semesterId for all subscribed terms or specify one current or past term.
     presentation:
-      kind: fields
       views:
         web-list:
           primary:
@@ -744,7 +595,6 @@ capabilities:
           - homeworks.isMajor
           - homeworks.requiresTeam
           - homeworks.section.course.nameCn
-          tertiary: []
       items:
       - completionStatus (completed/pending)
       - 'filter: incomplete/completed/all'
@@ -760,13 +610,7 @@ capabilities:
       - homework.mobile-toolbar-priority
       - homework.responsive-workspace-view
   section-homework-tab:
-    title: Section Homework Tab
     auth: anon
-    links:
-      models:
-      - Homework
-      ui:
-      - Context Tabs
     web:
       pages:
       - /catalog/sections/[jwId]
@@ -870,7 +714,6 @@ capabilities:
         requirement_refs:
         - homework.creator-only-delete
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -896,7 +739,6 @@ capabilities:
           - homeworks.requiresTeam
           - homeworks.completionRequired
           - section.code
-          tertiary: []
         mcp-community-section-homework-create:
           primary:
           - homework.title
@@ -905,7 +747,6 @@ capabilities:
           - homework.id
           - homework.isMajor
           - homework.requiresTeam
-          tertiary: []
         mcp-community-section-homework-update:
           primary:
           - homework.title
@@ -914,13 +755,10 @@ capabilities:
           - homework.id
           - homework.isMajor
           - homework.requiresTeam
-          tertiary: []
         mcp-community-section-homework-delete:
           primary:
           - deletedId
           - alreadyDeleted
-          secondary: []
-          tertiary: []
       items:
       - inline homework discussion
       - user completion status
@@ -935,7 +773,6 @@ capabilities:
     requirement_refs:
     - homework.creator-only-delete
   homework-governance:
-    title: Homework Governance
     auth: admin
     web: stable
     rest:
@@ -947,7 +784,6 @@ capabilities:
         method: DELETE
     mcp: unavailable
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -964,11 +800,7 @@ capabilities:
     requirement_refs:
     - homework.moderation-delete
   homework-completion:
-    title: Homework Completion
     auth: user
-    links:
-      models:
-      - Homework
     web: stable
     graphql:
       mutations:
@@ -1009,22 +841,18 @@ capabilities:
         notes:
         - Pass completed=true to mark as done, completed=false to revert to incomplete.
     presentation:
-      kind: fields
       views:
         web:
           primary:
           - homework.title
           - homework.submissionDueAt
           - homework.completed
-          secondary: []
-          tertiary: []
         mcp-workspace-homework-completion-set:
           primary:
           - completion.completed
           secondary:
           - completion.homeworkId
           - completion.completedAt
-          tertiary: []
       items:
       - Completion action.
     requirement_refs:

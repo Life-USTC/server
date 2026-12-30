@@ -63,7 +63,7 @@ export type CloudflareImageTransformer = {
     quality?: number;
   }): Promise<CloudflareImageTransformationResult>;
   transform(options: {
-    fit: "cover";
+    fit: "cover" | "scale-down";
     gravity?: "auto" | "center" | "face";
     height: number;
     width: number;

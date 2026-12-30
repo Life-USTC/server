@@ -1,13 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { removePublicationRun } from "./publication-setup";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test("readers can preview a news topic, follow new notices and remove the subscription", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const clientRunId = randomUUID();
   const sourceId = `topic-${clientRunId}`;
   const host = "notice-browser.example";
@@ -33,17 +31,10 @@ test("readers can preview a news topic, follow new notices and remove the subscr
     observedAt,
     publishedAt: observedAt,
   };
-  const signed = await page.request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(signed).toBeOK();
+  const signed = await signIn(page.request);
   const { user } = await signed.json();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "zh-cn" },
-    }),
-  ).toBeOK();
-  await db.connect();
+  await setLocale(page.request, "zh-cn");
+  const db = await openDatabase();
   try {
     await expect(
       await page.request.post(path, {
@@ -135,14 +126,7 @@ test("readers can preview a news topic, follow new notices and remove the subscr
       `DELETE FROM "UserNoticeKeyword" WHERE "userId"=$1 AND keyword IN ('校车','奖学金','校园招聘')`,
       [user.id],
     );
-    await db.query(
-      `DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN (SELECT id FROM "Publication" WHERE "sourceId"=$1)`,
-      [sourceId],
-    );
-    await db.query(`DELETE FROM "PublicationSource" WHERE id=$1`, [sourceId]);
-    await db.query(`DELETE FROM "IngestionRun" WHERE "clientRunId"=$1`, [
-      clientRunId,
-    ]);
+    await removePublicationRun(db, clientRunId, [sourceId]);
     await db.end();
   }
 });

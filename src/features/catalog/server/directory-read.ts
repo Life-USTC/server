@@ -11,14 +11,12 @@ import {
   type CatalogTableFilters,
 } from "./catalog-table-query";
 import {
-  listSectionTableSummaries,
-  listTeacherTableSummaries,
-} from "./catalog-table-read-model";
-import {
+  listSectionSummaries,
   readSectionSummaryPage,
   sectionSummaryColumns,
   sectionSummaryRelations,
 } from "./section-summary-read-model";
+import { listTeacherSummaries } from "./teacher-summary-read-model";
 
 type DirectoryInput = {
   joinedSectionIds?: number[];
@@ -35,7 +33,7 @@ export function directoryRead<T>(
   return owner ? withUserDbReadSnapshot(owner, read) : read();
 }
 
-export const directoryTeachers = listTeacherTableSummaries;
+export const directoryTeachers = listTeacherSummaries;
 
 const GROUPS_PER_PAGE = 10;
 const GROUP_PREVIEW = 5;
@@ -132,6 +130,6 @@ export async function directorySections(input: DirectoryInput) {
   const page =
     list || noSemester
       ? await readSectionSummaryPage(input)
-      : await listSectionTableSummaries(input);
+      : await listSectionSummaries(input);
   return { ...page, grouped: null };
 }

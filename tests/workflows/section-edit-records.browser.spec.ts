@@ -1,15 +1,12 @@
 import { expect, type Request, test } from "@playwright/test";
+import { signIn } from "./setup";
 
 test.use({ locale: "en-US" });
 
 test("read section edit records on demand and recover from a failed refresh", async ({
   page,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
 
   const path = "/api/community/section-homeworks/audit";
   let reads = 0;

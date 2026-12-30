@@ -1,23 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test("a user can manage private reminders and opt in to QQ without changing the inbox", async ({
   page,
   isMobile,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  const login = await page.request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(login).toBeOK();
+  const login = await signIn(page.request);
   const { user } = await login.json();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
   const preferences = "/api/workspace/notification-preferences";
   const rules = "/api/workspace/reminders";
   const noOverflow = async () => {
@@ -30,7 +20,7 @@ test("a user can manage private reminders and opt in to QQ without changing the 
     ).toBe(true);
   };
   if (isMobile) await page.setViewportSize({ width: 320, height: 720 });
-  await db.connect();
+  const db = await openDatabase();
   try {
     await page.goto("/account/settings/preferences#notifications");
     const table = page.getByRole("table", { name: "Notification channels" });

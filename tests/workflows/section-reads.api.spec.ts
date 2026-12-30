@@ -1,14 +1,11 @@
 import { randomInt } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase } from "./setup";
 
 test("a failed core or description read does not poison the next section visit", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     for (const table of ["TeacherAssignment", "Description"]) {
       const jwId = randomInt(50000000, 100000000);

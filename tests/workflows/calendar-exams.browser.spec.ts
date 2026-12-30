@@ -1,26 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test.use({ locale: "en-US", timezoneId: "America/Los_Angeles" });
 
 test("outside the selected semester the agenda keeps only published exam times", async ({
   page,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
+  await setLocale(page.request, "en-us");
 
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     // February begins on Sunday, so the overnight exam crosses a range read.
     const { rows } = await db.query<{ id: number }>(`

@@ -1,18 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase } from "./setup";
 
 test("organizer links use reviewed identities and only current public stories", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const key = randomUUID();
   const school = "fixture-young-sponsor";
   const profile = `/catalog/young-organizers/school%3A${school}`;
   const main = page.getByRole("main");
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "PublicationSource" (id,name,aliases,"updatedAt")

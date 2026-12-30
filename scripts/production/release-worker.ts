@@ -27,7 +27,7 @@ export function workerInputs(commit: string) {
     const [mode, path] = entry.split("\t");
     if (
       mode.startsWith("100644 blob ") &&
-      (/^tests\/workflows\/[\w.-]+\.spec\.ts$/.test(path) ||
+      (/^tests\/workflows\/[\w.-]+\.ts$/.test(path) ||
         /^docs\/(?:[\w./-]+\.md|(?:features|policies)\/[\w-]+\.yaml)$/.test(
           path,
         ) ||

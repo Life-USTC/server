@@ -1,214 +1,103 @@
 import { officialAcademicProfileSchema } from "@/features/catalog/lib/official-academic-profile";
 
-type UnknownRecord = Record<string, unknown>;
+type Validator = (value: unknown) => boolean;
 
-function isPlainRecord(value: unknown): value is UnknownRecord {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    return false;
-  }
+/** Require precisely the public fields, recursively, before sharing a cache record. */
+function record(fields: Record<string, Validator>): Validator {
+  const validators = Object.assign(Object.create(null), fields) as Record<
+    string,
+    Validator
+  >;
+  const count = Object.keys(fields).length;
+  return (value) => {
+    if (value === null || typeof value !== "object" || Array.isArray(value))
+      return false;
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) return false;
 
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
+    const keys = Object.keys(value);
+    const input = value as Record<string, unknown>;
+    if (keys.length !== count) return false;
+    for (const key of keys) {
+      if (!validators[key]?.(input[key])) return false;
+    }
+    return true;
+  };
 }
 
-function hasExactKeys(value: UnknownRecord, expectedKeys: readonly string[]) {
-  const keys = Object.keys(value);
-  if (keys.length !== expectedKeys.length) return false;
-  return keys.every((key) => expectedKeys.includes(key));
-}
+const string: Validator = (value) => typeof value === "string";
+const nullable =
+  (validate: Validator): Validator =>
+  (value) =>
+    value === null || validate(value);
+const arrayOf =
+  (validate: Validator): Validator =>
+  (value) =>
+    Array.isArray(value) && value.every(validate);
+const nullableString = nullable(string);
+const localizedNameFields = {
+  nameCn: string,
+  nameEn: nullableString,
+  namePrimary: string,
+  nameSecondary: nullableString,
+};
+const localizedName = record(localizedNameFields);
+const nullableName = nullable(localizedName);
+const nullableNumber = nullable(Number.isFinite);
+const sectionCount = record({
+  sections: (value) =>
+    typeof value === "number" && Number.isSafeInteger(value) && value >= 0,
+});
+const sectionFields = {
+  jwId: Number.isSafeInteger,
+  code: string,
+  teachers: arrayOf(localizedName),
+  semester: nullable(record({ nameCn: string })),
+};
+const pageFields = {
+  ...localizedNameFields,
+  id: Number.isSafeInteger,
+  _count: sectionCount,
+};
 
-function isFiniteNumber(value: unknown) {
-  return typeof value === "number" && Number.isFinite(value);
-}
+export const isCoursePageCore = record({
+  course: record({
+    ...pageFields,
+    jwId: Number.isSafeInteger,
+    code: string,
+    educationLevel: nullableName,
+    category: nullableName,
+    classType: nullableName,
+    type: nullableName,
+    sections: arrayOf(
+      record({
+        ...sectionFields,
+        campus: nullableName,
+        stdCount: nullableNumber,
+        limitCount: nullableNumber,
+      }),
+    ),
+  }),
+  officialProfile: nullable(
+    (value) => officialAcademicProfileSchema.safeParse(value).success,
+  ),
+});
 
-function isSafeInteger(value: unknown) {
-  return typeof value === "number" && Number.isSafeInteger(value);
-}
-
-function isNullableString(value: unknown) {
-  return value === null || typeof value === "string";
-}
-
-function isLocalizedName(value: unknown) {
-  if (
-    !isPlainRecord(value) ||
-    !hasExactKeys(value, ["nameCn", "nameEn", "namePrimary", "nameSecondary"])
-  ) {
-    return false;
-  }
-
-  return (
-    typeof value.nameCn === "string" &&
-    isNullableString(value.nameEn) &&
-    typeof value.namePrimary === "string" &&
-    isNullableString(value.nameSecondary)
-  );
-}
-
-function isNullableLocalizedName(value: unknown) {
-  return value === null || isLocalizedName(value);
-}
-
-function isSemesterName(value: unknown) {
-  return (
-    isPlainRecord(value) &&
-    hasExactKeys(value, ["nameCn"]) &&
-    typeof value.nameCn === "string"
-  );
-}
-
-function isCoursePageSection(value: unknown) {
-  if (
-    !isPlainRecord(value) ||
-    !hasExactKeys(value, [
-      "jwId",
-      "code",
-      "stdCount",
-      "limitCount",
-      "semester",
-      "campus",
-      "teachers",
-    ])
-  ) {
-    return false;
-  }
-
-  return (
-    isSafeInteger(value.jwId) &&
-    typeof value.code === "string" &&
-    (value.stdCount === null || isFiniteNumber(value.stdCount)) &&
-    (value.limitCount === null || isFiniteNumber(value.limitCount)) &&
-    (value.semester === null || isSemesterName(value.semester)) &&
-    (value.campus === null || isLocalizedName(value.campus)) &&
-    Array.isArray(value.teachers) &&
-    value.teachers.every(isLocalizedName)
-  );
-}
-
-function isTeacherPageSection(value: unknown) {
-  if (
-    !isPlainRecord(value) ||
-    !hasExactKeys(value, [
-      "jwId",
-      "code",
-      "credits",
-      "course",
-      "semester",
-      "teachers",
-    ])
-  ) {
-    return false;
-  }
-
-  return (
-    isSafeInteger(value.jwId) &&
-    typeof value.code === "string" &&
-    (value.credits === null || isFiniteNumber(value.credits)) &&
-    Array.isArray(value.teachers) &&
-    value.teachers.every(isLocalizedName) &&
-    isLocalizedName(value.course) &&
-    (value.semester === null || isSemesterName(value.semester))
-  );
-}
-
-function isCoursePageFacts(value: unknown) {
-  if (
-    !isPlainRecord(value) ||
-    !hasExactKeys(value, [
-      "id",
-      "jwId",
-      "code",
-      "nameCn",
-      "nameEn",
-      "namePrimary",
-      "nameSecondary",
-      "educationLevel",
-      "category",
-      "classType",
-      "type",
-      "sections",
-      "_count",
-    ])
-  ) {
-    return false;
-  }
-
-  return (
-    isSafeInteger(value.id) &&
-    isSafeInteger(value.jwId) &&
-    typeof value.code === "string" &&
-    typeof value.nameCn === "string" &&
-    isNullableString(value.nameEn) &&
-    typeof value.namePrimary === "string" &&
-    isNullableString(value.nameSecondary) &&
-    isNullableLocalizedName(value.educationLevel) &&
-    isNullableLocalizedName(value.category) &&
-    isNullableLocalizedName(value.classType) &&
-    isNullableLocalizedName(value.type) &&
-    isPlainRecord(value._count) &&
-    hasExactKeys(value._count, ["sections"]) &&
-    isSafeInteger(value._count.sections) &&
-    (value._count.sections as number) >= 0 &&
-    Array.isArray(value.sections) &&
-    value.sections.every(isCoursePageSection)
-  );
-}
-
-/** Checks the cached public course record and its normalized official profile. */
-export function isCoursePageCore(value: unknown) {
-  return (
-    isPlainRecord(value) &&
-    hasExactKeys(value, ["course", "officialProfile"]) &&
-    isCoursePageFacts(value.course) &&
-    (value.officialProfile === null ||
-      officialAcademicProfileSchema.safeParse(value.officialProfile).success)
-  );
-}
-
-/**
- * Validates the exact public teacher page core shape before it can be served
- * from an anonymous cache. Contact fields are public page fields; viewer,
- * description, subscription, and comment fields are intentionally excluded.
- */
-export function isTeacherPageCore(value: unknown) {
-  if (
-    !isPlainRecord(value) ||
-    !hasExactKeys(value, [
-      "id",
-      "nameCn",
-      "nameEn",
-      "namePrimary",
-      "nameSecondary",
-      "email",
-      "telephone",
-      "mobile",
-      "address",
-      "department",
-      "teacherTitle",
-      "sections",
-      "_count",
-    ])
-  ) {
-    return false;
-  }
-
-  return (
-    isSafeInteger(value.id) &&
-    typeof value.nameCn === "string" &&
-    isNullableString(value.nameEn) &&
-    typeof value.namePrimary === "string" &&
-    isNullableString(value.nameSecondary) &&
-    isNullableString(value.email) &&
-    isNullableString(value.telephone) &&
-    isNullableString(value.mobile) &&
-    isNullableString(value.address) &&
-    isNullableLocalizedName(value.department) &&
-    isNullableLocalizedName(value.teacherTitle) &&
-    isPlainRecord(value._count) &&
-    hasExactKeys(value._count, ["sections"]) &&
-    isSafeInteger(value._count.sections) &&
-    (value._count.sections as number) >= 0 &&
-    Array.isArray(value.sections) &&
-    value.sections.every(isTeacherPageSection)
-  );
-}
+// These contact fields are published for teachers. Extra fields cannot enter
+// the anonymous cache, even when every expected public field is present.
+export const isTeacherPageCore = record({
+  ...pageFields,
+  email: nullableString,
+  telephone: nullableString,
+  mobile: nullableString,
+  address: nullableString,
+  department: nullableName,
+  teacherTitle: nullableName,
+  sections: arrayOf(
+    record({
+      ...sectionFields,
+      course: localizedName,
+      credits: nullableNumber,
+    }),
+  ),
+});

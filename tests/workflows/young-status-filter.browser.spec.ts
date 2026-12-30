@@ -1,21 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase } from "./setup";
 
 test.use({ locale: "zh-CN" });
 
 test("Young status filters use the visible phase before paging, including sessions and organizer lists", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const prefix = randomUUID();
   const keyword = `绘画${prefix.slice(0, 8)}`;
   const catalog = "/catalog/young-events";
   const organizer =
     "/catalog/young-organizers/school%3Afixture-young-organizer-a";
-  await db.connect();
+  const db = await openDatabase();
   try {
     // Over a page of non-matches with the same raw status precede 22 open sessions.
     await db.query(

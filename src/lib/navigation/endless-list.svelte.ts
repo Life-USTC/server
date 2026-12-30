@@ -1,4 +1,5 @@
 import { onDestroy, tick, untrack } from "svelte";
+import { preloadInBackground } from "@/lib/metrics/browser-activity";
 import { goto, preloadData, snapshot } from "$app/navigation";
 import { navigating, page as routePage } from "$app/state";
 
@@ -14,7 +15,7 @@ export type EndlessScrollState = {
   readonly error: boolean;
   readonly hasMore: boolean;
   readonly nextHref: string;
-  loadMore: () => Promise<void>;
+  loadMore: (activity?: "background" | "interactive") => Promise<void>;
 };
 
 export type ListPageBoundary = { page: number } & (
@@ -123,7 +124,7 @@ export function createEndlessList<Data, Row>(options: {
             target.value.hasNextPage
           ) {
             const before = target.value.page;
-            await loadMore();
+            await loadMore("background");
             if (target.value.page === before) break;
           }
         }
@@ -137,14 +138,20 @@ export function createEndlessList<Data, Row>(options: {
     },
   });
 
-  async function loadMore() {
+  async function loadMore(
+    activity: "background" | "interactive" = "interactive",
+  ) {
     const target = current;
     const state = target.value;
     if (disposed || state.loading || !state.hasNextPage) return;
     target.value = { ...state, loading: true, error: false };
     const nextPage = state.page + 1;
     try {
-      const result = await preloadData(options.pageHref(nextPage));
+      const href = options.pageHref(nextPage);
+      const result =
+        activity === "background"
+          ? await preloadInBackground(href, () => preloadData(href))
+          : await preloadData(href);
       if (disposed || target !== current) return;
       if (result.type === "redirect") {
         await goto(result.location, {

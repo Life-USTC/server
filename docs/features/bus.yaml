@@ -17,55 +17,34 @@ access:
   agent: Can read bus timetable capabilities and manage own bus preferences.
 requirements:
 - id: bus.home-origins
-  category: behavior
-  rule: Visitors can save multiple departure campuses on this browser separately from their default journey and from other accounts.
-  acceptance:
-    given: A reader chooses a departure campus on the shuttle board.
-    when: They save it to Home and return to the homepage.
-    then:
-    - Show upcoming departures grouped by saved origin with a direct journey link or an explicit end of service message.
-    - Removing the last campus restores the default hub. Changing saved campuses never changes the saved journey.
+  rule: >-
+    Save multiple departure campuses per browser and account independently of the usual journey.
+    Home groups upcoming departures by saved origin and links to their journeys or reports end of
+    service. Removing the last origin restores the default hub.
 - id: bus.campus-journey
-  category: presentation
   rule: A journey with a known reverse direction offers the return journey for the same service date without saving a preference.
 - id: bus.published-calendar
-  category: behavior
-  rule: Read the validated bus_calendar_v1.json published by Life-USTC Static directly. No administrator
-    action, import, activation or database flag selects the public timetable. Every client uses the
-    same published release and resolves service for the requested Shanghai date.
-  acceptance:
-    given: The archive contains a previously enabled timetable and Static publishes a new calendar.
-    when: A rider checks the timetable, campus map, route list and next departure across a service change.
-    then:
-    - Refresh the public release after the five-minute result cache expires. Ignore archived records
-      except for an explicit historical versionKey. A missing key never substitutes another release.
-    - If the source is unavailable or invalid, use the last validated calendar or the bundled copy.
-      Dates without a published window remain unpublished, including gaps and dates after the last term.
-    - No administrator page or action imports, activates or deletes timetables. Public reads leave
-      the archive unchanged. Saving a preference accepts only stop IDs in the published release.
+  rule: >-
+    Every client uses the validated bus_calendar_v1.json published by Life-USTC Static for the
+    requested Shanghai date. Refresh after the five-minute result cache expires. An explicit
+    versionKey reads only that historical release. If Static fails, use the last validated or
+    bundled calendar. Coverage gaps and dates after the last published term stay unpublished. Public
+    reads preserve the archive. No admin workflow imports, activates or deletes timetables.
+    Preferences accept only published stop IDs.
 - id: bus.metro-feeders
-  category: presentation
-  rule: Include published metro feeder loops alongside intercampus shuttles in the departure picker and route directory.
-  acceptance:
-    given: A feeder has published terminal hours and an ordered stop list without individual trip times.
-    when: A rider opens the route from campus or a metro transfer.
-    then:
-    - Identify the boarding stop and display the first and last departures with their actual terminal.
-    - Keep the ordered stops and map links available. Never infer intermediate arrival times or departures.
+  rule: >-
+    Published metro loops appear beside shuttles with their boarding stop, ordered stops and map
+    links. Show published first and last times at their actual terminal. Never infer intermediate
+    trip times.
 - id: bus.journey-links
-  category: presentation
-  rule: The public shuttle board supports /catalog/bus?from=<origin ID>&to=<destination ID> with an optional Shanghai service date. An explicit valid selection takes priority over the usual journey.
-  acceptance:
-    given: The published release serves East, West and Gaoxin.
-    when: A rider opens a dated journey link, changes the departure or destination, opens a route timetable and returns.
-    then:
-    - Home and campus map links open their displayed journey and preserve an explicit service date when supplied.
-    - Browser history and the board's back controls restore the departure list or the journey from which the rider opened a detail.
-    - Reload preserves a linked selection. A valid pair remains selected when the current date lacks its service and can be viewed on another date in the same release.
-    - Unknown stops, identical endpoints and directions absent from the whole release fall back to the usual journey or departure picker.
-    - Browsing the board does not write preferences. An explicit save stores the usual journey locally for a guest and in account preferences for a signed-in rider.
+  rule: >-
+    /catalog/bus?from=<origin ID>&to=<destination ID> restores a valid journey, with its optional
+    Shanghai date, ahead of the usual journey. Home and map links preserve that selection. Back,
+    route controls and history restore the originating list or journey. Keep a release-valid pair
+    selected on a date without service. Unknown, identical or unsupported endpoints fall back to the
+    usual journey or picker. Browsing writes nothing. An explicit save uses guest browser storage or
+    the signed-in account.
 - id: bus.preference-owner-state
-  category: authorization
   applies_to:
   - bus-timetable
   expectation:
@@ -81,339 +60,165 @@ requirements:
     invalid_target_rejected: true
     denied_state_unchanged: true
     response_matches_state: true
-  acceptance:
-    given: Two isolated owners have independent preference rows and resource-bound OAuth credentials;
-      the real services use the restricted application database role.
-    when: Independent cases send real Worker REST, GraphQL and MCP HTTP requests for successful updates,
-      anonymous or read-scope rejection, invalid origin or destination IDs, and updates during suspension.
-      Each case prepares its own owners and initial preference state.
-    then:
-    - Successful writes change only the authenticated owner's row, including during suspension; the returned preference contains exactly origin, destination and showDepartedTrips with their committed values.
-    - Anonymous and insufficient-scope writes are rejected before persistence.
-    - Unknown campuses retain both owners' exact rows and produce REST 400, GraphQL BAD_USER_INPUT
-      or native MCP invalid_bus_preference according to the declared transport error shape.
+  acceptance: >-
+    Successful responses contain only committed origin, destination and showDepartedTrips. Unknown
+    campuses return REST 400, GraphQL BAD_USER_INPUT or MCP invalid_bus_preference without changing
+    rows.
 - id: bus.public-web-personal-overlay
-  category: privacy
-  rule: Public bus HTML contains public timetable data without saved user preferences.
-  acceptance:
-    given: Two isolated users have different saved destinations and departed-trip preferences; a third caller is anonymous.
-    when: Chinese and English browsers disable JavaScript and request public bus HTML and page-data, while each owner also reads the private preferences endpoint.
-    then:
-    - Public HTML has no saved preference fields; page-data contains routes/trips with null preferences and the server-rendered board uses public departure options or the explicit URL selection.
+  rule: >-
+    Public bus HTML and page data contain public routes and trips with no saved preference values,
+    including before hydration in both locales. The server uses a public departure option or an
+    explicit URL route.
 - id: bus.public-no-signin
-  category: authorization
-  rule: Bus is public campus life information; sign-in should not be a prerequisite.
-  acceptance:
-    given: An anonymous browser has no session.
-    when: It visits the public bus planner.
-    then:
-    - The response is 200 with a visible planner heading and canonical public URL.
+  rule: The canonical public planner returns 200 and its heading without sign-in.
 - id: bus.dated-service
-  category: consistency
-  rule: Dated reads resolve each line against the published calendar for the Shanghai service date. Dates
-    are inclusive. Recurring previews omit temporary extras. One release can contain independent line changes,
-    summer and winter schedules, holiday suspensions, makeup days and additional trips.
-  acceptance:
-    given: A published calendar includes two schedules for the same route, a weekend workday, a holiday,
-      a closed line and a day without a confirmed timetable.
-    when: The planner, campus map, homepage, REST, GraphQL and MCP read that calendar and look across midnight.
-    then:
-    - Resolve the service date again for every day in the seven-day lookahead, even inside one version.
-    - A dated trip retains its civil day type. The service object identifies the applied pattern, sources,
-      validity and boarding details for each line. Temporary and newly added departures are marked separately.
-    - An off pattern suspends the affected line. Unpublished dates return no trips. Neither case reuses old service.
-    - The date picker stays usable when there is no timetable. The board displays trips only for the selected
-      service date.
-    - An explicitly estimated arrival stays marked in the planner and next-departure output. An unknown
-      final arrival remains unknown even when a departure is published.
+  rule: >-
+    Resolve each route on its selected Shanghai date and each day in the seven-day lookahead. Date
+    windows are inclusive and preserve civil day type, makeup days, holidays and independent
+    changes. Service reports pattern, source, validity and boarding details. Mark temporary extras
+    and additions distinctly and omit them from recurring previews. Off and unpublished dates have
+    no stale trips. Keep the date picker usable without service and show only the selected date's
+    trips. Preserve estimates and unknown final arrivals in both planner and next-departure output.
 - id: bus.weekday-by-shanghai-time
-  category: consistency
-  rule: The shuttle board defaults to the Shanghai civil date and resolves service for the date selected by the rider.
-  acceptance:
-    given: A timetable is read immediately before and after Shanghai midnight and across weekday, Saturday and Sunday service.
-    when: The rider uses the month calendar, adjacent day buttons and Today.
-    then:
-    - The default date follows Shanghai midnight. Choosing a date applies the service and published version for that date. Today restores the automatic date.
-    - Dates without a published timetable show that state. A rider can navigate across the beginning and end of a published period.
-    - For today, the board highlights the next known boardable trip and offers an action to show earlier trips. Other dates list the scheduled trips in boarding-time order.
-    - The board distinguishes the end of today's service from a date with no scheduled service.
+  rule: >-
+    Default to the current Shanghai date and reselect its published service at midnight. Today
+    restores that automatic date. Date controls cross publication boundaries. Show today's next
+    boardable trip with an option for earlier trips, and other dates in boarding-time order.
+    Distinguish end of service, no service and unpublished schedules.
 - id: bus.shanghai-time-interpretation
-  category: consistency
-  rule: When calculating 'how long until departure', whether a trip has departed, and route ordering,
-    the workspace client interprets HH:mm times in the timetable uniformly as Shanghai Time, not changing
-    with the browser's timezone.
-  acceptance:
-    given: Two routes depart at different Shanghai HH:mm times under UTC, Shanghai and Los Angeles host
-      timezones.
-    when: The actual client planner computes departures at one fixed absolute instant.
-    then:
-    - Route order, upcoming/departed classification and positive/negative wait minutes stay identical
-      across host zones.
+  rule: >-
+    Use Shanghai HH:mm for route order, wait minutes and departed status regardless of the host
+    timezone.
 - id: bus.month-date-popover
-  category: presentation
-  rule: The date control opens a month calendar anchored in the board header.
-  acceptance:
-    given: A rider is browsing an origin, destination or route on a wide or narrow screen.
-    when: The rider opens the date control, browses the calendar, dismisses it or chooses a day.
-    then:
-    - The shared calendar used for todos, homework and shuttle journeys shows the numeric year before the numeric month. Weeks start on Sunday and day cells show only the day number.
-    - A month grid, month and year controls and a Today action appear over the board. Opening and closing the calendar leave the board in place.
-    - Escape dismisses the calendar and restores focus to the date control. Choosing a day closes the calendar and updates the service date.
-    - Adjacent day actions work from the board header. The selected date is shared by the departure picker, destination list, journeys and route timetables.
+  rule: >-
+    The header opens a shared date-picker popover with numeric year before month, Sunday-first
+    weeks, day numbers, year/month navigation and Today. Escape restores focus to the trigger.
+    Selecting a day closes the popover. Header day steps and the picker share the date across
+    origins, destinations, journeys and route timetables.
 - id: bus.destination-board
-  category: presentation
-  rule: Start with departure-stop tiles and summarize the selected date's service by reachable destination.
-  acceptance:
-    given: An origin has several reachable campuses, including stops that are intermediate on some routes.
-    when: The rider selects an origin and a destination.
-    then:
-    - Departure tiles show campus names and available map crops. The board shows one destination row per reachable campus, with its route, next or first departure, and arrival at that campus.
-    - On wide layouts the origin and destinations share a row with the selected journey or route timetable. On narrow layouts the journey and route details open in succession with a back control.
-    - The origin switch reopens the departure picker. The all-lines entry is on the departure picker.
-    - The all-lines index lists routes operating on the selected date and opens each route's timetable, including all its ordered stops.
+  rule: >-
+    Show departure tiles with campus names and available map images. Each reachable destination row
+    shows its route, next or first boarding time and arrival. Wide layouts show selection alongside
+    journey or timetable. Narrow routes stack detail screens with Back. The origin switch reopens
+    the picker. Its all-lines index lists the selected date's routes and links to each full ordered
+    timetable.
 - id: bus.sort-by-next-boardable
-  category: presentation
-  rule: Routes are sorted by the next known or explicitly estimated boardable time from the selected departure
-    stop. Unknown times never imply a boardable departure.
+  rule: >-
+    Sort routes by the next known or valid estimated boarding time at the chosen origin, including
+    intermediate stops. Preserve wait minutes and estimate flags. Unknown and passed times do not
+    become next departures. Tildes mark estimates in rows and both timetables.
   rationale: A tilde identifies an estimate permitted only under
     bus.stop-time-estimate-bounds.
-  acceptance:
-    given: Three routes serve a selected intermediate stop with a known time, an earlier bounded estimate, and an unknown time after their first-stop departures.
-    when: The actual planner reads before, between and after the boardable times, with departed trips shown and hidden.
-    then:
-    - The estimated and known departures sort by the selected stop's boarding time and carry their correct estimate flags and wait minutes.
-    - Unknown times never produce next departures; passed boarding times disappear from the next-departure list.
-    - A tilde marks estimated times in destination rows, journey details and route timetables.
 - id: bus.chronological-timetable
-  category: presentation
-  rule: A journey lists its trips in boarding-time order and includes the routes that serve the selected destination.
-  acceptance:
-    given: More than one route travels from the chosen origin to the chosen destination.
-    when: A rider opens the journey and then a trip or one of its routes.
-    then:
-    - The journey shows departure at the origin and arrival at the chosen destination, with route and boarding context. Each trip appears once. An unknown stop time shows a dash.
-    - The route actions follow the journey trips and open a timetable with stop times in full route order.
-    - Opening a trip identifies it in the corresponding route timetable.
+  rule: >-
+    A journey lists each trip once in boarding order with route, departure at origin and arrival at
+    destination. Unknown clocks show a dash. Route actions follow the journeys and open the full
+    stop sequence. Opening a trip identifies it in that route timetable.
 - id: bus.raw-data-returned
-  category: behavior
-  rule: Without serviceDate, GET /api/catalog/bus and full mode of catalog_bus_timetable_get return the selected period's recurring
-    route, stop and trip dataset without client-side route filtering or ordering. Anonymous output has
-    null preferences; authenticated preferences belong only to the caller. GraphQL per-route timetable pages preserve the same ordered day-specific trips and complete totals.
-  acceptance:
-    given: An isolated historical version has two routes, three campuses and four trips, while two owners have different saved route preferences.
-    when: Anonymous REST, full HTTP MCP, each owner's authenticated REST request and one-row GraphQL day pages read that selected version.
-    then:
-    - All responses retain the same complete route, stop and trip arrays independent of viewer preferences.
-    - Anonymous preferences are null; each authenticated REST response contains only its caller's saved preference.
-    - GraphQL weekday, Saturday and Sunday pages preserve stop order, trip positions, totals and exhausted-page emptiness against the complete REST/MCP dataset.
+  rule: >-
+    Without serviceDate, REST bus and full catalog_bus_timetable_get return the selected release's
+    complete recurring routes, stops and trips independently of preferences. Anonymous preferences
+    are null; signed-in REST adds only the caller's preference. GraphQL weekday, Saturday and Sunday
+    pages preserve stop order, trip positions, exact totals and empty terminal pages.
 - id: bus.version-topology-self-contained
-  category: consistency
-  rule: When versionKey selects a historical timetable version, routes, stops, campuses, and trips are
-    derived from that same imported schedule version rather than the latest global route topology.
-  acceptance:
-    given: An old imported version has two campuses while global latest topology has a third campus.
-    when: The actual timetable service reads the explicitly selected historical version.
-    then:
-    - Returned campuses, route stop order, trip stop identities and times all use the historical snapshot.
+  rule: >-
+    An explicit historical version supplies its own campuses, route and stop order, trip identities
+    and times.
 - id: bus.version-key-boundary
-  category: consistency
-  rule: REST, GraphQL, and MCP normalize surrounding whitespace in versionKey and then require 1-120 ASCII
-    characters matching ^[A-Za-z0-9][A-Za-z0-9._-]*$.
-  acceptance:
-    given: An isolated version has a valid 120-character key containing letters, digits, dot, underscore and hyphen.
-    when: Actual REST, GraphQL and OAuth HTTP MCP requests use its exact and whitespace-padded key, then empty, punctuation-leading, internal-whitespace, non-ASCII and 121-character inputs.
-    then:
-    - Exact and trimmed keys resolve the same historical version on all three transports.
-    - Every invalid input is rejected before querying timetable data.
+  rule: >-
+    REST, GraphQL and MCP trim versionKey and require 1–120 ASCII characters matching
+    ^[A-Za-z0-9][A-Za-z0-9._-]*$. Reject empty, punctuation-leading, internal-space, non-ASCII and
+    overlong keys before timetable queries.
 - id: bus.current-version-only
-  category: consistency
-  rule: catalog_bus_route_list only lists routes actually present in the current published timetable version;
-    it does not expose historical route IDs outside the current version. GraphQL route pages preserve that same discovery order and total.
-  acceptance:
-    given: An isolated disabled historical version adds two route records beside the published timetable.
-    when: Actual OAuth HTTP MCP route discovery and explicit historical timetable reads execute alongside the current REST timetable.
-    then:
-    - REST and MCP route discovery IDs have the same order, omit both historical-only IDs, and equal the concatenated two-row GraphQL pages with stable totals and an empty exhausted page.
-    - Explicit version selection still retrieves both historical routes.
+  rule: >-
+    REST and MCP current discovery and concatenated GraphQL pages agree on route IDs, order and
+    totals, omitting historical-only routes and allowing an empty terminal page. Explicit historical
+    selection still exposes that release's routes.
 - id: bus.public-version-metadata-omitted
-  category: presentation
-  rule: Public bus pages do not display opaque imported version keys or unlocalized version titles as
-    user-facing labels.
-  acceptance:
-    given: The imported timetable carries an opaque key and source title.
-    when: Public and signed-in pages render in Chinese and English.
-    then:
-    - Neither the opaque imported key nor the unlocalized source title is displayed.
+  rule: >-
+    Visitor and signed-in planners in both locales omit opaque keys and raw imported timetable
+    titles.
 - id: bus.responsive-route-surfaces
-  category: presentation
-  rule: Bus planner controls fit narrow viewports without page-level horizontal overflow.
-  acceptance:
-    given: The planner renders at 280, 320, 390 and 1280 CSS pixels.
-    when: The viewer opens the route controls.
-    then:
-    - The planner stays within the viewport.
+  rule: Route controls remain inside the document at 280, 320, 390 and desktop widths.
 - id: bus.home-countdown-date
-  category: presentation
-  rule: The homepage departure board names its actual current Shanghai service date. Long waits use hours
-    and remaining minutes instead of an unbounded minute count. Missing countdown facts never claim a bus
-    is departing now, and a board limited to the current service day never invents tomorrow departures.
-  acceptance:
-    given: The public hub board contains immediate, short, hourly, long and unknown waits.
-    when: The homepage projects those facts in Chinese and English on the request clock.
-    then:
-    - 59, 60, 61 and 274 minutes render as the appropriate minute or hour-plus-minute values.
-    - The service date and timetable origin remain explicit, and unknown minutes do not become departing-now.
+  rule: >-
+    Home departures name the current Shanghai service date and boarding origin. At one hour, switch
+    from minutes to hours with remaining minutes. Unknown waits show their unknown state, never
+    departing now. The day's board does not invent tomorrow's trips.
 - id: bus.canonical-compact-mode
-  category: presentation
-  rule: The default catalog_bus_timetable_get response contains counts, route/campus summaries and relevant
-    next departures. Full mode returns the complete timetable dataset.
-  acceptance:
-    given: An isolated version contains two routes, three campuses and four trips across weekday and Saturday.
-    when: Actual OAuth HTTP MCP calls read the timetable in default and full modes.
-    then:
-    - Default output has exact counts and route/campus summaries without the full trip array.
-    - With no selected journey, departures are empty and the response directs the caller to the departure tool.
-    - Full output retains matching counts and all route stops and trips.
+  rule: >-
+    Default catalog_bus_timetable_get returns exact counts, route/campus summaries and relevant
+    departures without raw trips. With no journey, return empty departures and a departure-tool
+    hint. Full mode keeps the same counts and the full route/stop/trip dataset.
 - id: bus.cache-boundaries
-  category: consistency
-  rule: Timetable REST responses containing optional viewer preferences use private caching.
-  acceptance:
-    given: Anonymous and authenticated timetable reads may carry caller preferences.
-    when: The actual REST handler serializes both responses.
-    then:
-    - Responses succeed and use private, no-store plus CDN no-store.
+  rule: >-
+    REST timetable responses carrying optional private preferences set private, no-store and CDN
+    no-store for both anonymous and signed-in readers.
 - id: bus.public-route-search-url-determined
-  category: consistency
-  rule: The public bus route-search response is determined by its URL alone. Its locale comes from the query
-    parameter and never from a request cookie or `Accept-Language`, and it declares no `Vary`.
+  rule: >-
+    Public REST route search uses URL locale alone. Cookie and Accept-Language cannot change the
+    body or service locale. Return public bus cache headers and the catalog purge tag without Vary.
   rationale: The response declares a shared-cache TTL, and Cloudflare stores a response only when its `Vary`
     is absent or `Accept-Encoding`, so the previous `Accept-Language, Cookie` value discarded every copy.
     Every payload builder behind the route discards the locale, so keying on request headers could only lose
     the cache entry while leaving the body byte-identical.
-  acceptance:
-    given: The actual route-search handler and a stubbed search service.
-    when: The same URL is requested with no headers, a locale cookie, an `Accept-Language`, both, and then
-      with an explicit `locale` query parameter.
-    then:
-    - Every response carries the public bus cache headers, the catalog cache tag and no `Vary`.
-    - All bodies are identical, and only the query parameter changes the locale the service receives.
 - id: bus.preference-hydration-write-gate
-  category: privacy
-  rule: Web preference writes remain disabled until the private preference read succeeds. Authentication
-    or read failures never overwrite stored preferences.
-  acceptance:
-    given: An isolated owner has saved preferences, and its real private read is held or replaced with a 401 or 503 response.
-    when: The browser selects a journey before hydration and after errors, then explicitly saves it after successful hydration.
-    then:
-    - Pending or failed reads produce no preference writes and leave persisted preferences unchanged.
-    - A successful read preserves the in-progress route choice. The save action stores the chosen journey.
+  rule: >-
+    Pending or failed private preference reads disable saving without overwriting stored state.
+    Successful hydration preserves the in-progress route and permits an explicit save.
 - id: bus.preference-save-recovery
-  category: behavior
-  rule: Keep the board usable during a save. Confirm the saved journey and offer recovery when confirmation fails.
-  acceptance:
-    given: A signed-in viewer has loaded personal shuttle preferences and can edit the route.
-    when: The viewer saves choices while another save is pending or the connection drops.
-    then:
-    - Saves run in order. A later save replaces any waiting choice. Browsing remains local to the board.
-    - During a save the planner shows progress. Only a matching server receipt confirms the latest choice.
-    - A failed save offers Retry save for the original journey even after the rider opens a different journey.
-    - Leaving the page discards unsent choices. A stale preference read or write after a sign-out (401) or an account switch (409) offers to reload the planner for the current viewer.
+  rule: >-
+    Queue saves in order and replace any waiting choice with the latest. Keep browsing and progress
+    visible and confirm only a matching server receipt. A failed save retries its original journey
+    after further browsing. Leaving discards unsent saves. A stale request after sign-out or account
+    switch returns 401 or 409 and offers to reload for the active viewer.
 - id: bus.request-time-planning
-  category: consistency
-  rule: Bus planner results reflect the requested time.
-  acceptance:
-    given: One cached imported timetable contains an 08:00–08:20 trip.
-    when: A rider checks departures before, during and after the trip.
-    then:
-    - Departure waits and availability reflect each request instant while the static data remains cached.
-    - After the last trip, the next available departure uses the actual service date and its wait is
-      measured from the original request, including any intervening days without service.
+  rule: >-
+    A cached timetable supplies static facts. Each request determines availability and wait at its
+    own instant, counting intervening non-service days when a next departure crosses dates.
 - id: bus.shuttle-stop-ids
-  category: behavior
-  rule: Match a class location to a shuttle stop by name. Academic campus IDs and timetable stop IDs
-    are separate identifiers, even when a number appears in both.
-  acceptance:
-    given: A visitor knows a classroom location but has used an academic campus ID outside the selected timetable.
-    when: They look up a shuttle departure or search for routes through an assistant.
-    then:
-    - REST and MCP departure responses distinguish a missing stop from an unserved route. When available,
-      identify alternatives by name and ID from the selected timetable. Never guess the intended stop.
-    - MCP route, departure and preference inputs explain stop discovery. An unknown ID points to
-      catalog_bus_route_list for the current service or catalog_bus_timetable_get with the requested
-      versionKey. An omitted optional route filter is valid.
-    - Check later service dates in the selected release for actual service. A valid trip takes priority over
-      missing-stop guidance. A timetable pinned by versionKey never substitutes a different version.
-    - For a class trip, compare a dated arrival with class start using the stated transfer time.
-      Preserve estimated times and leave the connection uncertain if arrival time is unknown.
+  rule: >-
+    Match class locations by stop name and distinguish academic campus IDs from timetable stops.
+    REST and MCP distinguish missing stops from unserved journeys and offer named alternative stop
+    IDs from the selected release without guessing. MCP route, departure and preference inputs
+    explain stop discovery via catalog_bus_route_list or catalog_bus_timetable_get with the
+    requested versionKey. Omitted optional filters are valid. A later valid service date takes
+    priority over missing-stop guidance. Never substitute a release for explicit versionKey. Compare
+    a dated shuttle arrival to class start using the stated transfer minutes. Preserve estimation,
+    and unknown arrival means the connection remains uncertain.
 - id: bus.dated-next-departure
-  category: consistency
-  rule: Automatic next-departure lookup resolves the published timetable for each service date through seven days ahead. A departure stays upcoming through its exact scheduled instant.
-  acceptance:
-    given: Friday's service has ended, Saturday has no trips for the route and Sunday's first trip leaves at 07:00.
-    when: The homepage or focused REST, GraphQL or MCP lookup reads the route.
-    then:
-    - The lookup returns Sunday's departure. Its date and time refer to the same scheduled trip.
-    - The REST nextDeparture stays upcoming when includeDeparted adds past rows to the requested-day list.
-    - REST, GraphQL and MCP expose Unix milliseconds and the Asia/Shanghai service timezone.
+  rule: >-
+    Resolve each published Shanghai service date through seven days ahead, skipping service gaps. A
+    departure is upcoming through its exact instant. REST includeDeparted adds past list rows
+    without changing nextDeparture. REST, GraphQL and MCP return epoch milliseconds for the same
+    scheduled trip and the Asia/Shanghai timezone.
 - id: bus.recent-route-precedence
-  category: presentation
-  rule: A valid usual journey saved locally is reused when no signed-in route preference is available;
-    signed-in preferences take precedence.
-  acceptance:
-    given: Local storage has a valid recent route while an isolated owner has a different saved preference.
-    when: Anonymous and authenticated browsers load the planner, followed by an invalid local route.
-    then:
-    - The anonymous planner restores the valid recent route; the signed-in preference takes precedence without overwriting local storage.
-    - Invalid local route IDs are ignored and the departure picker opens.
+  rule: >-
+    A valid account preference beats browser recents without overwriting them. Without a usable
+    account preference, use valid local recents. Invalid local stop IDs open the departure picker.
 - id: bus.primary-route-action-size
-  category: presentation
-  rule: Primary bus route actions are at least 44 CSS pixels high.
-  acceptance:
-    given: The bus planner renders at 280, 320 and 768 CSS-pixel widths.
-    when: The viewer opens route controls and inspects every primary action.
-    then:
-    - Departure tiles, destination rows and route actions meet the minimum target height. The calendar and route controls remain reachable with enlarged text.
+  rule: >-
+    Departure tiles, destination rows and route actions are at least 44 CSS pixels high at narrow
+    and tablet widths. Date and route controls remain reachable with enlarged text.
 - id: bus.stop-label-wrapping
-  category: presentation
-  rule: Campus names remain readable on small screens.
-  acceptance:
-    given: The planner renders at 280px and 390px widths.
-    when: The viewer selects a long campus name or opens a timetable with multiple intermediate stops.
-    then:
-    - Campus names wrap inside the controls. Stop times remain readable and the board fits within the viewport.
+  rule: >-
+    At 280 and 390 pixels, wrap campus names in controls and keep stop times readable without
+    horizontal document overflow.
 - id: bus.next-departures-uncached
-  category: consistency
-  rule: Time-sensitive next-departure responses are private and uncached.
-  acceptance:
-    given: A next-departure result depends on its request time.
-    when: The actual REST next-departure handler returns it.
-    then:
-    - The successful response uses private, no-store and CDN no-store.
+  rule: Time-sensitive REST next-departure replies use private, no-store and CDN no-store.
 - id: bus.route-search-public-cache
-  category: consistency
-  rule: Viewer-independent route-search responses may be publicly cached only within the freshness
-    lifetime of the selected public timetable.
-  acceptance:
-    given: Static publishes a timetable with its own bus topology.
-    when: The public REST handler reads a warm release and then the cache expires after a schedule update.
-    then:
-    - Responses declare public CDN caching and the catalog cache tag without reading viewer preferences.
-    - The warm release reuses its topology. The next refresh reads the updated topology.
+  rule: >-
+    REST route search reads the selected public topology without viewer preferences and may use CDN
+    caching only until timetable expiry. Carry the catalog purge tag. Refresh reads the updated
+    topology.
 - id: bus.stop-time-estimate-bounds
-  category: consistency
-  rule: Exact timetable stop times remain exact. A missing stop time is estimated by averaging the nearest
-    known times on each side only when both exist in nondecreasing same-day order. Single-sided, wholly
-    unknown or midnight-crossing gaps remain unknown and do not produce an upcoming departure.
-  acceptance:
-    given: Trip stop times are exact, bounded gaps, equal bounds, one-sided gaps, wholly missing or cross
-      midnight.
-    when: The actual stop-time computation and route planner process the missing middle stop.
-    then:
-    - Only valid two-sided nondecreasing times produce a marked estimate; exact times remain exact.
-    - Invalid gaps remain null and cannot become an upcoming boardable trip.
+  rule: >-
+    Keep exact stop times. An estimated gap uses the average of nearest known times on both sides
+    only when they are nondecreasing within the same day, including equal bounds. Mark estimates.
+    One-sided, entirely unknown or midnight-crossing gaps remain unknown and are ineligible
+    departures.
 capabilities:
   bus-timetable:
-    title: Bus Timetable
     auth: anon
     web:
       pages:
@@ -491,7 +296,6 @@ capabilities:
         - Unknown non-null preferred origin or destination campus IDs return a serialized validation result
           with success=false and do not write preferences.
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -511,14 +315,12 @@ capabilities:
           - campuses.namePrimary
           - counts
           - notice
-          tertiary: []
         mcp-catalog-bus-route-list:
           primary:
           - routes.descriptionPrimary
           secondary:
           - routes.id
           - routes.stops
-          tertiary: []
         mcp-catalog-bus-route-get:
           primary:
           - route.descriptionPrimary
@@ -528,25 +330,21 @@ capabilities:
           - weekday
           - saturday
           - sunday
-          tertiary: []
         mcp-workspace-bus-preferences-get:
           primary:
           - preference.preferredOriginCampusId
           - preference.preferredDestinationCampusId
           secondary:
           - preference.showDepartedTrips
-          tertiary: []
         mcp-workspace-bus-preferences-set:
           primary:
           - preference.preferredOriginCampusId
           - preference.preferredDestinationCampusId
           secondary:
           - preference.showDepartedTrips
-          tertiary: []
       items:
       - Day type and departure/arrival campus controls, reverse direction and show-departed toggle.
   bus-route-search:
-    title: Bus Route Search
     auth: anon
     web: unavailable
     rest:
@@ -563,7 +361,6 @@ capabilities:
         - Filtered discovery helper for origin/destination prompts.
         - Use catalog_bus_route_list when the caller needs the entire current route catalog.
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -581,9 +378,7 @@ capabilities:
           - originCampus.nameCn
           - destinationCampus.nameCn
           - routes.id
-          tertiary: []
   bus-next-departures:
-    title: Bus Next Departures
     auth: anon
     web:
       pages:
@@ -591,7 +386,6 @@ capabilities:
     rest:
       routes:
       - path: /api/catalog/bus/next
-        auth: anon
         notes:
         - Requires originCampusId and destinationCampusId.
         - Supports atTime, dayType, includeDeparted, limit, versionKey, and locale query parameters.
@@ -603,7 +397,6 @@ capabilities:
         - Read nextDeparture for the first upcoming trip across service dates. Reuse serviceDate,
           departureAtMs, arrivalAtMs and timeZone for time conversion and display.
       - path: /api/catalog/bus/calendar/next
-        auth: anon
         notes:
         - Uses the same selection and query parameters as /api/catalog/bus/next. Adds serviceInfo to
           annotated trips. service describes the requested day and nextService the first subsequent day
@@ -634,7 +427,6 @@ capabilities:
         - The hint explains how to resolve an unknown stop. With recognized stops it tells callers
           to query again for another date because service days and timetable versions can differ.
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -655,7 +447,6 @@ capabilities:
           - departures.route.descriptionPrimary
           - originCampus.nameCn
           - destinationCampus.nameCn
-          tertiary: []
 rationale:
 - The public board groups trips by destination for a chosen departure stop. The all-lines index also gives
   riders direct access to a complete route timetable. Day-type counts remain available through the service APIs.

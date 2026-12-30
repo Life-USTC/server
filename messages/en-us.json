@@ -1,43 +1,43 @@
 {
   "metadata": {
-    "title": "Life@USTC - Course and Schedule Management",
+    "title": "Life@USTC - Campus life, all in one place",
     "titleTemplate": "%s - Life@USTC",
-    "description": "Life@USTC is an unofficial course and schedule planner.",
+    "description": "Explore USTC courses and campus resources, and manage your timetable, assignments and exams with Life@USTC.",
     "publicPages": {
       "/": {
-        "title": "Life@USTC - schedules and campus services",
-        "description": "Life@USTC is an unofficial campus information service. Browse USTC courses, instructors, shuttle times, notices and activities. Sign in to manage your timetable, assignments and exams."
+        "title": "Life@USTC - Campus life, all in one place",
+        "description": "Find USTC courses, instructors and shuttle times, browse campus notices and events, and manage your timetable, assignments and exams with Life@USTC."
       },
       "/catalog/courses": {
-        "title": "USTC course catalog - Life@USTC",
+        "title": "Life@USTC - Course catalog",
         "description": "Search University of Science and Technology of China courses by name or code. Read descriptions, browse sections and join discussions."
       },
       "/catalog/sections": {
-        "title": "USTC class schedules and sections - Life@USTC",
+        "title": "Life@USTC - Class schedules and sections",
         "description": "Browse USTC class sections by semester and check instructors, meeting times and classrooms to plan your timetable."
       },
       "/catalog/teachers": {
-        "title": "USTC instructor directory - Life@USTC",
+        "title": "Life@USTC - Instructor directory",
         "description": "Find USTC instructors by name and explore their profiles, courses and class sections."
       },
       "/catalog/bus": {
-        "title": "USTC campus shuttle timetable - Life@USTC",
+        "title": "Life@USTC - Campus shuttle timetable",
         "description": "Choose a departure stop to check USTC shuttle routes, stops and departure times between campuses."
       },
       "/campus/map": {
-        "title": "USTC campus map and classroom finder - Life@USTC",
+        "title": "Life@USTC - Campus map and classroom finder",
         "description": "Find classrooms, buildings and departments on the 3D USTC campus map. Switch campuses and explore Hefei metro lines."
       },
       "/catalog/weather": {
-        "title": "USTC campus weather and alerts - Life@USTC",
+        "title": "Life@USTC - Campus weather and alerts",
         "description": "Check current conditions, forecasts and weather warnings for the main and Gaoxin campuses at USTC."
       },
       "/catalog/links": {
-        "title": "USTC campus links - Life@USTC",
+        "title": "Life@USTC - Campus links",
         "description": "Find links to USTC campus services, learning resources and student communities by category."
       },
       "/catalog/young-events": {
-        "title": "USTC second classroom activities - Life@USTC",
+        "title": "Life@USTC - Second classroom activities",
         "description": "Browse USTC extracurricular activities and check event details, schedules and registration windows."
       },
       "/usage/mobile": {
@@ -53,7 +53,7 @@
         "description": "Install the Life@USTC CLI, sign in and look up USTC courses, your schedule and assignments from the terminal."
       },
       "/usage/mcp": {
-        "title": "Connect Life@USTC to ChatGPT and Claude with MCP",
+        "title": "Life@USTC MCP setup for ChatGPT and Claude",
         "description": "Set up Life@USTC in an MCP client such as ChatGPT or Claude and authorize access to your schedule, assignments and campus information."
       }
     },
@@ -189,7 +189,54 @@
       "no": "No"
     }
   },
+  "assistant": {
+    "follow": "View item and reminder options",
+    "title": "Campus assistant",
+    "intro": "Find a notice, check an event time or ask a follow-up question.",
+    "toSearch": "Back to search",
+    "open": "Start conversation",
+    "off": "The assistant is unavailable. You can still use search.",
+    "privacy": "Your question, up to four previous exchanges and relevant results go to DeepSeek Flash. Leave out passwords, ID numbers and other people’s private details. Check the original notice before acting.",
+    "storage": "Your account keeps the last ten exchanges. They expire after seven days of inactivity. You can clear them at any time.",
+    "consent": "I agree to share my question and relevant information with DeepSeek",
+    "personal": "Allow access to my calendar and open tasks (optional)",
+    "details": "Only for this conversation, relevant event titles, times, locations, task titles and due dates may also go to DeepSeek. Saving a task or following a keyword requires your confirmation.",
+    "public": "Public sources only",
+    "private": "Calendar and tasks enabled",
+    "erase": "Clear and exit",
+    "remove": "Confirm deletion",
+    "removeHint": "This revokes consent and deletes the conversation. Saved tasks and keywords will stay.",
+    "cancel": "Cancel",
+    "examples": "Try asking",
+    "example1": "What internships are available?",
+    "example2": "Any recent service changes on East Campus?",
+    "example3": "What is on my calendar tomorrow?",
+    "question": "Question",
+    "placeholder": "Ask about campus news, events or deadlines…",
+    "send": "Send",
+    "thinking": "Looking up information…",
+    "busy": "A request is in progress. Refresh in a moment.",
+    "reload": "Refresh conversation",
+    "failed": "Your last question did not finish. Edit it or try again.",
+    "error": "Could not complete the request. Please try again.",
+    "changed": "The account, permission or conversation changed. Refresh and retry.",
+    "limited": "Usage limit reached. Try again later.",
+    "invalid": "Check your consent choices and input.",
+    "me": "You",
+    "references": "Sources",
+    "proposed": "Awaiting your confirmation",
+    "todo": "Create task",
+    "keyword": "Follow a notice keyword",
+    "noDue": "No due date",
+    "save": "Confirm and save",
+    "dismiss": "Dismiss",
+    "saved": "Saved",
+    "expired": "Not saved",
+    "hint": "Confirm within ten minutes. Times are in Beijing time.",
+    "warning": "AI-generated answers can be inaccurate. Check the sources."
+  },
   "globalSearch": {
+    "assistant": "Ask the assistant",
     "title": "Search",
     "pageTitle": "Search",
     "pageDescription": "Search here or use the search button in the top bar.",
@@ -553,7 +600,7 @@
         "retryBus": "Retry departures",
         "busHours": "in {hours} h",
         "busHoursMinutes": "in {hours} h {minutes} min",
-        "busServiceDay": "Today ({date}) · Departing {campus}"
+        "busServiceDay": "{date} · Departing {campus}"
       },
       "notices": {
         "title": "Latest notices",
@@ -802,6 +849,89 @@
       "bus": "Check shuttle times",
       "teacher": "Find a teacher"
     }
+  },
+  "campusReview": {
+    "title": "Campus review",
+    "description": "Check the source, audience and dates before publishing campus updates.",
+    "state": {
+      "review": "Review",
+      "approved": "Approved",
+      "queued": "Queued",
+      "running": "Running",
+      "missing": "Missing content",
+      "failed": "Failed",
+      "rejected": "Rejected",
+      "stale": "Superseded"
+    },
+    "kind": {
+      "activity": "Activity",
+      "service_change": "Service change",
+      "deadline": "Opportunity"
+    },
+    "change": {
+      "announcement": "Announcement",
+      "update": "Update",
+      "cancelled": "Cancelled",
+      "resolved": "Restored"
+    },
+    "waiting": "Processing queue",
+    "history": "Archive",
+    "live": "New arrivals",
+    "today": "Runs today",
+    "runDetails": "Recent runs",
+    "input": "Input",
+    "output": "Output",
+    "tokens": "Tokens today",
+    "settings": "Processing settings",
+    "active": "Active",
+    "paused": "Paused",
+    "notConfigured": "No model key configured. Existing proposals can still be reviewed.",
+    "days": "Archive days",
+    "daily": "Daily run limit",
+    "settingsHint": "Checks every ten minutes. Set archive days to 0 for new revisions only. Backfills do not trigger past alerts.",
+    "start": "Enable processing",
+    "save": "Save settings",
+    "pause": "Pause processing",
+    "manual": "Publication ID",
+    "queue": "Queue article",
+    "summary": "AI summary",
+    "source": "Open source",
+    "evidence": "Source evidence",
+    "poster": "Open poster",
+    "unlink": "Remove link",
+    "skip": "Skip this item",
+    "approve": "Approve and publish",
+    "reject": "Reject",
+    "retract": "Withdraw",
+    "retry": "Retry",
+    "conflict": "The record changed or the link is incomplete. Check the source and the selected items again.",
+    "saved": "Saved",
+    "noData": "No records in this view",
+    "previous": "Previous",
+    "next": "Next",
+    "loading": "Nothing to review yet. Retry when missing text or images become available.",
+    "time": "Time",
+    "place": "Place",
+    "audience": "Audience",
+    "related": "Related update",
+    "unknown": "Unspecified",
+    "linkMissing": "No matching item. Skip it or retry.",
+    "highlight": "Highlights",
+    "privacy": "Run metrics exclude prompts, conversations and tool arguments and are kept for 30 days.",
+    "noTools": "No tools",
+    "archiveDone": "Scan complete",
+    "todayFailures": "Failed today",
+    "editTags": "Edit article tags",
+    "onePerLine": "Enter one value per line.",
+    "edit": "Correct details",
+    "itemTitle": "Item title",
+    "precision": "Enter Shanghai time, e.g. 2027-01-12 or 2027-01-12 17:00. Leave unknown dates blank.",
+    "begins": "Start",
+    "ends": "End or deadline",
+    "tags": "Tags",
+    "action": "Action",
+    "view": "View",
+    "switchArticle": "Choose article"
   },
   "admin": {
     "title": "Admin",
@@ -1342,6 +1472,7 @@
     "createdAtUpstream": "Created",
     "auditedAt": "Approved",
     "updatedAtUpstream": "Updated",
+    "relatedPublications": "Related notices",
     "sectionDescription": "About this activity",
     "sectionTime": "Time and registration",
     "sectionPeople": "Attendance and hours",
@@ -1482,6 +1613,70 @@
     "dateUnknownAny": "Either date unknown",
     "dateKnownAny": "Either date known"
   },
+  "campusUpdates": {
+    "title": "Campus updates",
+    "description": "Beijing time",
+    "view": {
+      "upcoming": "Upcoming",
+      "changes": "Changes",
+      "archive": "Archive",
+      "all": "All"
+    },
+    "kind": {
+      "all": "All types",
+      "activity": "Activity",
+      "service_change": "Service change",
+      "deadline": "Deadline"
+    },
+    "state": {
+      "cancelled": "Cancelled",
+      "resolved": "Restored",
+      "ended": "Ended",
+      "past": "Past",
+      "active": "Ongoing",
+      "undated": "Date unknown",
+      "today": "Today",
+      "upcoming": "Upcoming",
+      "due": "Deadline"
+    },
+    "intent": {
+      "announcement": "Announcement",
+      "opportunity": "Opportunity",
+      "report": "Report",
+      "guide": "Guide",
+      "change": "Change",
+      "other": "Other"
+    },
+    "search": "Search",
+    "placeholder": "Search updates",
+    "reset": "Reset",
+    "filter": "Filter by type",
+    "when": "Date range",
+    "empty": "No matching campus updates",
+    "more": "Show all dates",
+    "news": "Browse news and notices",
+    "summary": "AI summary",
+    "review": "Reviewed",
+    "changed": "Updated",
+    "superseded": "Check the later notice for changes to the information below.",
+    "evidence": "Source excerpt",
+    "poster": "View original poster",
+    "source": "Read article",
+    "latest": "Read later notice",
+    "young": "Official event",
+    "until": "Due",
+    "from": "Starts",
+    "unknown": "Time unspecified",
+    "place": "Location",
+    "audience": "For",
+    "action": "Action",
+    "highlights": "Original excerpts",
+    "next": "Next",
+    "previous": "Previous",
+    "follow": "Follow item",
+    "updated": "Later notice available",
+    "all": "All updates"
+  },
   "publications": {
     "follow": "Follow keywords",
     "previewKeyword": "Past notices for “{keyword}”",
@@ -1607,7 +1802,8 @@
     "sourceCountOne": "{count} source",
     "sourceCountOther": "{count} sources",
     "publicationCountOne": "{count} publication",
-    "publicationCountOther": "{count} publications"
+    "publicationCountOther": "{count} publications",
+    "topics": "Topics"
   },
   "publicProfile": {
     "idLabel": "User",
@@ -3439,6 +3635,32 @@
       ]
     }
   },
+  "campusMap": {
+    "loadFailed": "The map could not load.",
+    "reload": "Reload map",
+    "campuses": "Campuses",
+    "chooseCampus": "Choose a campus",
+    "metro": "Hefei Metro",
+    "chooseMetroLine": "Choose a metro line",
+    "mapKeyboardHelp": "Campus map. Use the arrow keys to pan, plus and minus to zoom, and Home to reset the view.",
+    "mapArea": "Map area",
+    "nearbyCampuses": "Zoom in to nearby campuses",
+    "dateAndTime": "Date and time",
+    "showAllAed": "Show all AED locations",
+    "campusesAndMetro": "Campuses, metro, classrooms, shuttles, and updates",
+    "filterPlaces": "Filter places",
+    "virtualCampus": "USTC Virtual Campus",
+    "loadingModels": "Loading campus models",
+    "placeHours": "Place and opening hours",
+    "searchOtherPlaces": "Search for other places",
+    "searchAndDetails": "Map search and details",
+    "resizePanel": "Resize map panel",
+    "searchLabel": "Search classrooms, places, organizations, or events",
+    "searchPlaceholder": "Search map",
+    "clearSearch": "Clear search",
+    "mapFeatures": "Map features",
+    "collapsePanel": "Collapse map panel"
+  },
   "shell": {
     "campusMap": "Campus map",
     "primaryDestinations": {
@@ -3513,6 +3735,7 @@
         "cli": "Use Life@USTC from the terminal",
         "adminUsers": "Search accounts, manage roles, and handle suspensions",
         "adminModeration": "Review comment, description, homework, and suspension queues",
+        "adminCampus": "Review campus summaries, service changes and linked activities",
         "adminOauth": "Manage third-party OAuth clients",
         "activityFavorites": "View saved events and organizers"
       },
@@ -3698,10 +3921,44 @@
       "added": "Keyword followed",
       "removed": "Keyword removed"
     },
+    "watches": {
+      "title": "Following",
+      "heading": "Campus updates I follow",
+      "intro": "Dated items appear on your calendar and in your private feed. Check your inbox for changes, cancellations and service restorations.",
+      "limit": "Follow up to {limit} items.",
+      "schedule": "Optional inbox reminders arrive an hour before an activity or service change starts, or an application closes. For date-only notices, reminders arrive at 09:00 on that date. All times are Beijing time.",
+      "browse": "Browse campus updates",
+      "empty": "No followed items yet",
+      "unavailable": "Source unavailable or withdrawn",
+      "failed": "Could not save. Check the current notice and your follow limit, then retry.",
+      "follow": "Follow this item",
+      "unfollow": "Unfollow",
+      "remind": "Enable reminder",
+      "mute": "Turn off reminder",
+      "until": "Until",
+      "from": "From",
+      "unknown": "Time not specified",
+      "allDay": "All day",
+      "optional": "Optional reminder",
+      "reminderAt": "Reminder time",
+      "active": "Following",
+      "closed": "Cancelled",
+      "restored": "Service restored",
+      "updated": "Updated",
+      "calendar": "View in calendar",
+      "kind": {
+        "activity": "Activity",
+        "service_change": "Service change",
+        "deadline": "Deadline"
+      },
+      "rules": "How follows and reminders work"
+    },
     "campusKinds": {
       "weather_daily": "Daily forecast",
       "weather_rain_start": "Rain started",
       "weather_rain_stop": "Rain stopped",
+      "watch_change": "Update",
+      "watch_reminder": "Reminder",
       "keyword_notice": "Keyword alert",
       "recurring": "Recurring reminders",
       "teachers_changed": "Instructors changed",

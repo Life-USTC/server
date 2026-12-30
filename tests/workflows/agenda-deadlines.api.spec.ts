@@ -1,11 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { signIn } from "./setup";
 
 test.beforeEach(async ({ request }) => {
-  await expect(
-    await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(request);
 });
 
 test("pending deadlines move between groups at Shanghai midnight", async ({

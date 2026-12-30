@@ -1,5 +1,5 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   anchorTimeInputSchema,
   mcpLocaleInputSchema,
@@ -8,7 +8,7 @@ import {
 import { getMyOverviewAction } from "@/lib/mcp/tools/workspace/workspace-overview-action";
 import { getMySevenDaysTimelineAction } from "@/lib/mcp/tools/workspace/workspace-timeline-action";
 
-export function registerWorkspaceOverviewTools(server: McpServer) {
+export function registerWorkspaceOverviewTools(server: McpToolRegistrar) {
   server.registerTool(
     "workspace_overview_get",
     {

@@ -13,58 +13,46 @@ policy_refs:
 - cases.content-security
 requirements:
 - id: comment.attachment-database-boundary
-  category: authorization
   rule: PostgreSQL forces CommentAttachment row security. Link reads follow parent Comment visibility; existing public summary and signed-in download projections retain their authorization. An existing unsuspended author may attach only their own uploads to an active comment and detach links only from their own active comments. Administrators do not gain attachment mutation authority over other authors. Link identities and targets cannot be updated, an upload remains attached to at most one comment, and upload, account and catalog deletion retain foreign-key cleanup.
   acceptance:
-    given: An isolated PostgreSQL database uses production roles with public, login-only, softbanned and deleted comments, ordinary authors, an administrator and owned uploads.
-    when: Direct runtime transactions and real comment services read, attach, retain, replace and detach links, followed by upload and account cleanup.
-    then:
-    - Missing, empty, nonexistent and suspended actors cannot attach or detach; foreign uploads and foreign or locked parents cannot be modified.
-    - Public summaries and eligible downloads preserve visibility while direct Upload rows remain owner-only and transaction identities do not leak.
-    - Valid owner service operations preserve upload contents; immutable links, single-comment occupancy and foreign-key cleanup remain enforced.
+  - With production roles, exercise direct link operations and cleanup for deleted accounts, uploads
+    and catalog targets.
+  - Missing, empty, nonexistent and suspended actors cannot attach or detach; foreign uploads and foreign or locked parents cannot be modified.
+  - Public summaries and eligible downloads preserve visibility while direct Upload rows remain owner-only and transaction identities do not leak.
+  - Valid owner service operations preserve upload contents; immutable links, single-comment occupancy and foreign-key cleanup remain enforced.
 - id: comment.scoped-rest-viewer
-  category: authorization
   rule: Comment list, focused-thread and reply-continuation REST reads preserve anonymous and session reads. A supplied Bearer token must have a valid REST audience, active grant and community.comment read or write scope; rejected credentials return 401 without falling back to a session or anonymous viewer. Valid scoped reads use ordinary visibility, anonymous-author masking, reactions, attachments and viewer action permissions, with no administrator governance override. Responses remain private and non-cacheable.
   acceptance:
-    given: A private database has public, login-only, anonymous and owner-only softbanned comments, eleven replies, an attachment, a reaction, signed sessions and resource-bound OAuth tokens.
-    when: Read the list, focused thread and reply continuation through real HTTP with anonymous, session, scoped and invalid credentials, including mixed Bearer and Cookie identities.
-    then:
-    - Scoped reads project the Bearer actor, matching that actor's session visibility and actions while keeping anonymous identities masked.
-    - Reply continuation retains login-only replies for an authenticated reader; ordinary administrators gain no hidden-author or moderation visibility override.
-    - Empty, malformed, wrong-audience, expired, unrelated-scope and inactive-grant credentials return 401 even with a valid session cookie.
-    - Public reads remain available and every response is private, no-store.
+  - Compare anonymous, cookie and Bearer reads, including mixed identities and reply continuation past
+    the initial preview.
+  - Scoped reads project the Bearer actor, matching that actor's session visibility and actions while keeping anonymous identities masked.
+  - Reply continuation retains login-only replies for an authenticated reader; ordinary administrators gain no hidden-author or moderation visibility override.
+  - Empty, malformed, wrong-audience, expired, unrelated-scope and inactive-grant credentials return 401 even with a valid session cookie.
+  - Public reads remain available and every response is private, no-store.
 - id: comment.public-permission-recovery
-  category: authorization
   rule: Public course, section and teacher comment composers wait for their private viewer projection. Failed initial reads expose retry without enabling publication or assuming the viewer is anonymous. A successful retry does not publish; a rejected submission preserves the draft and committed comments.
   acceptance:
-    given: An authenticated browser visits each public catalog comment surface, with its initial comment read held and then failed.
-    when: The viewer retries the read, submits with its session removed at the HTTP boundary, then retries with a valid session.
-    then:
-    - No publication control is enabled before viewer resolution; the failed read exposes a usable retry.
-    - Reading and retrying send zero writes. The server rejects the cookie-less write with 401 while the draft and stored comments remain unchanged.
-    - A valid submission creates exactly one comment and renders its committed body.
+  - Publication controls stay disabled while the initial read is pending. If it fails, show retry.
+  - Reading and retrying send zero writes. The server rejects the cookie-less write with 401 while the draft and stored comments remain unchanged.
+  - A valid submission creates exactly one comment and renders its committed body.
 - id: comment.draft-recovery
-  category: behavior
   rule: Discussion drafts and their attachments stay with their author and editor. A read retry
     never resubmits a change.
   acceptance:
-    given: A reader has opened a comment, reply or edit on a signed-in page.
-    when: Another tab changes the account or an action loses its connection.
-    then:
-    - Reject stale browser posts, edits, deletions and reactions. A browser hint cannot grant
-      access or override a scoped client. Do not mix pages or replies from different viewers.
-    - Keep drafts on a failed or uncertain write, with localized guidance beside the actions.
-      A confirmed reply clears only that reply. A confirmed root post leaves an open reply intact.
-    - Prevent duplicate actions during a save. If only the refresh failed, explain that the
-      change was saved and offer a read-only retry.
-    - Retire old drafts and delayed responses when the page changes accounts or targets.
-    - Check the original browser account for attachment reservation, transfer and completion.
-      Do not fetch a file listing to estimate quota or attach a result to another draft.
-      Let the author stop a stalled transfer without closing the editor or losing text.
-    - Loading the first page of a related discussion keeps a deep-linked reply editor visible
-      even if its thread is on a later page. Subsequent pages show each comment once.
+  - During a comment, reply or edit, switch accounts in another tab or interrupt a write.
+  - Reject stale browser posts, edits, deletions and reactions. A browser hint cannot grant
+    access or override a scoped client. Do not mix pages or replies from different viewers.
+  - Keep drafts on a failed or uncertain write, with localized guidance beside the actions.
+    A confirmed reply clears only that reply. A confirmed root post leaves an open reply intact.
+  - Prevent duplicate actions during a save. If only the refresh failed, explain that the
+    change was saved and offer a read-only retry.
+  - Retire old drafts and delayed responses when the page changes accounts or targets.
+  - Check the original browser account for attachment reservation, transfer and completion.
+    Do not fetch a file listing to estimate quota or attach a result to another draft.
+    Let the author stop a stalled transfer without closing the editor or losing text.
+  - Loading the first page of a related discussion keeps a deep-linked reply editor visible
+    even if its thread is on a later page. Subsequent pages show each comment once.
 - id: comment.single-delete-replay
-  category: consistency
   applies_to:
   - object-comment-section
   expectation:
@@ -85,73 +73,45 @@ requirements:
       graphql_status: 403
       graphql_code: FORBIDDEN
   acceptance:
-    given: An isolated unsuspended owner has a fresh comment for each transport and valid resource-bound OAuth write credentials; the rate-limit boundary admits requests.
-    when: Actual REST, GraphQL and MCP requests delete the owned record without a confirmation flag and then repeat the deletion.
-    then:
-    - The first request succeeds with status=deleted and a deletion timestamp stored alongside exactly one audit event.
-    - Retries report the locked outcome, preserving the complete tombstone and the single audit event.
+  - An unsuspended owner with valid write authority and rate-limit budget can delete on each supported
+    transport without a confirmation flag.
+  - The first request succeeds with status=deleted and a deletion timestamp stored alongside exactly one audit event.
+  - Retries report the locked outcome, preserving the complete tombstone and the single audit event.
 - id: comment.attached-to-object
-  category: behavior
   rule: Comments must be attached to a specific object; no decontextualized public feed entry is provided.
   acceptance:
-    given: Real signed-session REST requests omit a target type or identifier.
-    when: Read and create comments without complete target context.
-    then:
-    - Every request returns 400 and no unattached comment is persisted.
+  - A signed REST read or create that omits target type or identifier returns 400 and stores no comment.
 - id: comment.attached-object-types
-  category: behavior
   rule: A comment target is exactly one course, section, teacher, homework, section-teacher relationship,
     or young event. Unsupported target types and nonexistent target entities cannot be used to create
     comments.
   acceptance:
-    given: Existing course, section, teacher, homework, teaching relationship and young-event targets.
-    when: Create through the real REST route for all six types, unsupported types and missing entities.
-    then:
-    - Each supported create persists exactly its one target foreign key.
-    - Unsupported types return 400; nonexistent entities return 404 without persisting comments.
+  - Each supported create persists exactly its one target foreign key.
+  - Unsupported types return 400; nonexistent entities return 404 without persisting comments.
 - id: comment.rich-content
-  category: presentation
   rule: Supports Markdown, math formulas, emoji, tables, replies, and reactions.
   acceptance:
-    given: A directly prepared comment contains bold Markdown, an emoji, a math formula and a table,
-      with a known reply and reaction from another user.
-    when: Fetch its focused thread through REST; separately create rich text through REST and observe
-      the persisted Markdown source.
-    then:
-    - The server preserves Markdown source and produces bold, emoji, KaTeX and table HTML.
-    - The thread contains the real reply and reaction count.
+  - A focused REST thread contains bold Markdown, emoji, math, a table, a reply and a reaction. Creation
+    preserves the source.
+  - The server preserves Markdown source and produces bold, emoji, KaTeX and table HTML.
+  - The thread contains the real reply and reaction count.
 - id: comment.server-rendered-markdown
-  category: presentation
   rule: Visible comment nodes retain source Markdown in body and provide sanitized server-rendered HTML
     in renderedBody, including supported campus-reference links.
-  acceptance:
-    given: Markdown contains a campus reference and script markup.
-    when: The shared comment serializer builds the viewer projection.
-    then:
-    - Source Markdown is retained; rendered HTML contains the campus link and no executable script.
 - id: comment.formatting-guide
-  category: presentation
   rule: The formatting guide serves its examples and their sanitized previews together without requiring
     the browser to load the editor or math renderer.
   acceptance:
-    given: A reader opens the formatting guide with JavaScript disabled.
-    when: The reader compares the five examples with their rendered output.
-    then:
-    - The page shows emphasis, a table, inline and display math, marked text and the centered icon.
-    - Readers can copy the public image path from the source, even when the preview reuses the smaller app icon.
+  - The examples and previews remain available with JavaScript disabled.
+  - The page shows emphasis, a table, inline and display math, marked text and the centered icon.
+  - Readers can copy the public image path from the source, even when the preview reuses the smaller app icon.
 - id: comment.markdown-font-csp
-  category: presentation
   rule: Production builds emit Markdown and KaTeX font files as same-origin assets instead of data URIs
     so every required math glyph can load under the configured font-src Content Security Policy.
   acceptance:
-    given: The production Worker serves the Markdown guide under its actual CSP.
-    when: Render math, inspect emitted CSS font URLs, and explicitly load every declared KaTeX face in
-      Chromium.
-    then:
-    - Every font URL is same-origin rather than a data URI.
-    - All declared KaTeX faces load without font CSP errors, including Size3.
+  - Every font URL is same-origin rather than a data URI.
+  - All declared KaTeX faces load without font CSP errors, including Size3.
 - id: comment.visibility-modes
-  category: authorization
   expectation:
     kind: access_policy
     operation: read_comment
@@ -163,15 +123,10 @@ requirements:
     governance_admin: all_moderation_states
     hidden_ancestors: inert_placeholders_only
   acceptance:
-    given: Public, login-only and differently owned softbanned roots coexist; the shared loader receives
-      ordinary viewers and an explicit governance administrator viewer.
-    when: The production read model queries the restricted application database.
-    then:
-    - Anonymous reads exclude login-only and hidden root bodies.
-    - Signed-in owners see only their own softbanned comments; the explicit governance administrator context
-      sees all moderation states.
+  - Anonymous reads exclude login-only and hidden root bodies.
+  - Signed-in owners see only their own softbanned comments; the explicit governance administrator context
+    sees all moderation states.
 - id: comment.shared-read-policy
-  category: authorization
   rule: Web, REST, and MCP comment reads use the same target resolution, visibility filtering, author
     masking, reactions, attachments, and viewer action projection.
   acceptance:
@@ -186,16 +141,12 @@ requirements:
     - An ordinary administrator receives no governance visibility override; anonymous MCP is rejected
       at its authentication boundary.
 - id: comment.thread-pagination
-  category: behavior
   rule: Root list pagination returns the exact viewer-visible root total independently of page size, including
     one root for visible descendants under a hidden root.
   acceptance:
-    given: Visible and hidden roots include a visible child under a hidden root.
-    when: The production read model queries the restricted application database.
-    then:
-    - The exact visible root total is two while the requested page contains one root.
+  - One of two visible roots contains an exposed child beneath a hidden root. Request one root.
+  - The exact visible root total is two while the requested page contains one root.
 - id: comment.interaction-gate
-  category: authorization
   rule: Comment writes require an authenticated, unsuspended actor and, when the operation needs an existing
     target, an active visible target. Removing one's own reaction is idempotent when the comment or that
     actor's reaction is absent; this does not bypass authentication, suspension or an existing comment's
@@ -222,7 +173,6 @@ requirements:
     - Edit responses retain the declared transport shape; returned comment bodies, public author identity and timestamps match committed rows. Reaction change flags, where exposed, match the performed change.
     - Only an unsuspended administrator can moderate through the governance route.
 - id: comment.reaction-removal-noop
-  category: behavior
   rule: A permitted request to remove the caller's reaction succeeds without effects when the comment or
     that caller's reaction does not exist. Repeated removals never delete another actor's reaction or add
     business audits. Authentication, suspension, scope and existing-target interaction checks still apply.
@@ -237,7 +187,6 @@ requirements:
     - Existing comments and reactions remain exactly unchanged, missing comments stay absent, and no business audit is added.
     - Anonymous requests return 401 and suspended requests return 403, including for missing comments; existing deleted or softbanned comments return 403 without changes.
 - id: comment.attachment-filename
-  category: presentation
   rule: In a new comment, reply or edit, completed uploads replace only the temporary attachment
     marker. The preview and success feedback show the literal filename. Long links wrap inside
     the editor on narrow screens.
@@ -248,7 +197,6 @@ requirements:
     - The displayed name matches the file and the link opens its bytes without posting the comment.
     - No temporary upload marker remains in the link.
 - id: comment.web-markdown-hydration
-  category: presentation
   rule: Web comment surfaces consume the server-provided renderedBody and do not rerun Markdown rendering
     during hydration.
   acceptance:
@@ -258,7 +206,6 @@ requirements:
     then:
     - The visible comment uses the supplied renderedBody marker rather than rerendering the source Markdown.
 - id: comment.mcp-markdown-projection
-  category: presentation
   rule: MCP full mode retains the shared serialized comment body and renderedBody. Compact modes omit
     renderedBody while retaining source Markdown, including nested replies.
   acceptance:
@@ -268,7 +215,6 @@ requirements:
     - Full mode retains renderedBody on root and nested replies.
     - Default mode omits renderedBody while preserving the same source Markdown on both levels.
 - id: comment.anonymous-author-privacy
-  category: privacy
   rule: Author anonymity is independent of audience. Anonymous comments conceal author identifiers, names,
     avatars, and profile links in ordinary reads for every viewer, including their author and administrators.
     Owner edit and delete actions remain available without exposing identity. Public contribution attribution
@@ -282,7 +228,6 @@ requirements:
     - Owner edit and delete permissions remain true without author identity.
     - Ordinary reads do not create identity-revelation audit events.
 - id: comment.read-target-nonmutation
-  category: consistency
   rule: Comment reads do not create durable targets. An existing section-teacher relationship without
     a comment target loads as an empty thread.
   acceptance:
@@ -292,29 +237,21 @@ requirements:
     - Every read succeeds with an empty thread.
     - No durable target row is created.
 - id: comment.thread-ancestry-privacy
-  category: privacy
   rule: Hidden or omitted ancestors preserve visible branches with one top-level entry per root. Their
     isAncestryPlaceholder nodes contain no body, rendered HTML, author, attachments, reactions, or enabled
     actions; status and visibility are inert public/active values.
   acceptance:
-    given: Visible branches occur beneath both a hidden root and a hidden intermediate parent.
-    when: The production read model queries the restricted application database.
-    then:
-    - Each root occurs once and visible branches remain connected.
-    - Every hidden ancestor has an inert projection without content, identity, attachments, reactions,
-      or actions.
+  - Each root occurs once and visible branches remain connected.
+  - Every hidden ancestor has an inert projection without content, identity, attachments, reactions,
+    or actions.
 - id: comment.thread-root-order
-  category: privacy
   rule: Roots are ordered by viewer-safe createdAt and id. A hidden root takes its timestamp from its
     earliest visible descendant so hidden creation dates cannot affect ordering or leak in the root projection.
   acceptance:
-    given: A hidden root is older than another root, but its first visible reply is newer.
-    when: The production read model queries the restricted application database.
-    then:
-    - The visible root sorts first.
-    - The hidden root exposes its first visible descendant date and remains structural during continuation.
+  - A hidden root predates a visible root, but the hidden root’s first visible reply is newer.
+  - The visible root sorts first.
+  - The hidden root exposes its first visible descendant date and remains structural during continuation.
 - id: comment.thread-preview-bound
-  category: behavior
   expectation:
     kind: thread_page
     operation: root_preview
@@ -322,13 +259,9 @@ requirements:
     count_structural_ancestors: false
     cursor_when_more: repliesNextCursor
   acceptance:
-    given: A public root has more than ten ordered direct replies.
-    when: The production read model queries the restricted application database.
-    then:
-    - The initial preview contains exactly the first ten replies and a continuation cursor.
-    - The eleventh reply is absent.
+  - The initial preview contains exactly the first ten replies and a continuation cursor.
+  - The eleventh reply is absent.
 - id: comment.thread-continuation-bound
-  category: behavior
   expectation:
     kind: thread_page
     operation: continue_replies
@@ -338,23 +271,17 @@ requirements:
     allow_duplicates: false
     cursor_at_end: null
   acceptance:
-    given: A public root has 45 ordered replies.
-    when: The read model continues after the ten-reply preview while an excessive page size is requested.
-    then:
-    - The next two pages contain 20 and 15 replies in order.
-    - All 45 IDs are unique across pages; the final cursor is null.
+  - For a thread with 45 replies, continue from the ten-reply preview with an excessive page size.
+  - The next two pages contain 20 and 15 replies in order.
+  - All 45 IDs are unique across pages; the final cursor is null.
 - id: comment.thread-deleted-leaves
-  category: behavior
   rule: Deleted reply leaves do not consume the reply preview budget. A deleted ancestor of visible replies
     may remain as a privacy-inert structural placeholder.
   acceptance:
-    given: Deleted leaves precede a deleted parent with a visible child and eleven visible descendants.
-    when: The production read model queries the restricted application database.
-    then:
-    - Deleted leaves are absent, while the deleted parent preserves its child structurally.
-    - Ten visible descendants consume the preview budget and the remainder continues once.
+  - Deleted leaves precede a deleted parent with a visible child and eleven visible descendants.
+  - Deleted leaves are absent, while the deleted parent preserves its child structurally.
+  - Ten visible descendants consume the preview budget and the remainder continues once.
 - id: comment.thread-focused-ancestry
-  category: behavior
   expectation:
     kind: thread_page
     operation: focus_reply
@@ -362,13 +289,10 @@ requirements:
     max_hydrated_ancestor_levels: 20
     omitted_ancestors: structural_path_to_single_root
   acceptance:
-    given: A focused reply lies 32 levels below a public root.
-    when: The production read model queries the restricted application database.
-    then:
-    - The focus and root remain present.
-    - The ancestor outside the 20-level hydration budget is a placeholder and the branch remains connected.
+  - Focus a reply 32 levels below a public root.
+  - The focus and root remain present.
+  - The ancestor outside the 20-level hydration budget is a placeholder and the branch remains connected.
 - id: comment.reply-cursor-validation
-  category: validation
   expectation:
     kind: error_response
     surface: service
@@ -379,60 +303,28 @@ requirements:
     code: invalid_cursor
     return_thread: false
   acceptance:
-    given: Two roots exist and a valid cursor is scoped to the other root.
-    when: The read model receives malformed and cross-thread cursors.
-    then:
-    - Both requests return invalid_cursor without returning thread data.
+  - A malformed cursor or a valid cursor from another root returns invalid_cursor without thread data.
 - id: comment.attachment-action-projection
-  category: privacy
   rule: Ordinary comment serialization omits attachment actions for unauthenticated viewers; eligible
     signed-in viewers receive attachment metadata and actions. Download authorization remains separately
     enforced.
-  acceptance:
-    given: A visible comment has an attachment.
-    when: The shared comment serializer builds the viewer projection.
-    then:
-    - The anonymous projection has no attachment action; the eligible signed-in projection includes it.
 - id: comment.owner-action-projection
-  category: presentation
   rule: An unsuspended authenticated author of an active visible comment receives edit, delete, reply,
     and reaction actions, without administrator moderation actions.
-  acceptance:
-    given: The viewer is the unsuspended author of an active public comment.
-    when: The shared comment serializer builds the viewer projection.
-    then:
-    - Edit, delete, reply and react are enabled; moderation is disabled.
 - id: comment.suspended-action-projection
-  category: presentation
   rule: Comment serialization disables all write and moderation actions for a suspended viewer, including
     authors and administrators.
-  acceptance:
-    given: A suspended viewer is either the author or an administrator.
-    when: The shared serializer builds the projection.
-    then:
-    - Every ordinary write and moderation action is disabled.
 - id: comment.locked-action-projection
-  category: presentation
   rule: Deleted and softbanned comments expose no ordinary edit, delete, reply, or reaction actions, including
     to their authors and administrators.
-  acceptance:
-    given: Deleted and softbanned comments are viewed by their author and an administrator.
-    when: The shared serializer builds the projection.
-    then:
-    - Every ordinary write action is disabled in all cases.
 - id: comment.target-identifiers
-  category: validation
   rule: Comment reads and creates accept targetType with its canonical target identifier or documented
     public identifier (sectionJwId, courseJwId, teacherId, homeworkId, sectionTeacherId, youngId). Young-event
     targets require a validated public youngId and never resolve an arbitrary targetId.
   acceptance:
-    given: All six supported targets have canonical IDs and documented public references.
-    when: Read and create comments through the actual REST routes using both forms.
-    then:
-    - Canonical and public identifiers return the same comment collection.
-    - Young events require youngId; targetId is rejected even alongside a valid youngId.
+  - Canonical and public identifiers return the same comment collection.
+  - Young events require youngId; targetId is rejected even alongside a valid youngId.
 - id: comment.target-not-found
-  category: behavior
   expectation:
     kind: error_response
     surface: rest
@@ -441,12 +333,8 @@ requirements:
     code: not_found
     status: 404
   acceptance:
-    given: Each supported comment target type names a nonexistent entity.
-    when: The real REST list handler resolves the public reference.
-    then:
-    - Every response returns 404 and no comment collection.
+  - A nonexistent target of any supported type returns 404 without a comment collection.
 - id: comment.rest-pagination-parameters
-  category: validation
   expectation:
     kind: pagination_parameters
     surface: rest
@@ -460,7 +348,6 @@ requirements:
     - Both lists return distinct items with stable totals and correct page/pageSize.
     - Both numeric and malformed limit values are rejected with 400.
 - id: comment.visibility-input
-  category: validation
   expectation:
     kind: input_constraints
     surface: service
@@ -468,14 +355,9 @@ requirements:
     inputs:
       visibility: {type: enum, values: [public, logged_in_only], independent_of: isAnonymous}
   acceptance:
-    given: An authenticated actor creates and updates comments under both audience modes and both anonymity
-      values.
-    when: Use supported visibility values, then submit unsupported strings, null and numeric values.
-    then:
-    - Public and login-only visibility persist independently from author anonymity.
-    - Invalid values return 400 without changing persisted content or privacy flags.
+  - Public and login-only visibility persist independently from author anonymity.
+  - Invalid values return 400 without changing persisted content or privacy flags.
 - id: comment.public-id-validation
-  category: validation
   expectation:
     kind: input_constraints
     surface: rest
@@ -492,7 +374,6 @@ requirements:
     then:
     - Every malformed public identifier returns 400 despite the valid fallback targetId.
 - id: comment.attachment-ownership
-  category: authorization
   rule: Comment creation rejects uploads that are missing, owned by another user, or already attached
     to a comment. Editing rejects such uploads except those already attached to the comment being edited.
     Invalid references return REST 400 Invalid attachments, GraphQL BAD_USER_INPUT or native MCP
@@ -512,7 +393,6 @@ requirements:
       Another comment's occupied link never changes.
     - All original upload records, object bytes and content metadata remain exactly unchanged throughout these attachment operations.
 - id: comment.batch-delete-limit
-  category: validation
   expectation:
     kind: input_constraints
     surface: rest
@@ -527,17 +407,12 @@ requirements:
     - Invalid batches return 400 without deletions.
     - Exactly fifty unique IDs succeed and the fifty-first comment stays active.
 - id: comment.batch-delete-results
-  category: behavior
   rule: Batch comment deletion returns stable per-item success, not_found, forbidden, or locked results
     and continues after an item failure.
   acceptance:
-    given: A batch interleaves owned active, missing, foreign and locked comments.
-    when: Delete through the real REST batch endpoint.
-    then:
-    - Results retain input order and return success, not_found, forbidden and locked per item.
-    - A later eligible item succeeds after earlier item failures; ineligible rows remain unchanged.
+  - Results retain input order and return success, not_found, forbidden and locked per item.
+  - A later eligible item succeeds after earlier item failures; ineligible rows remain unchanged.
 - id: comment.batch-delete-shared-policy
-  category: consistency
   rule: Every successful batch comment deletion uses the same ownership, suspension, interaction-lock,
     transaction, and audit path as single-comment deletion.
   acceptance:
@@ -552,7 +427,6 @@ requirements:
       retry cannot produce a second audit for the same deletion.
     - A suspension that commits first blocks all targets and leaves the audit log unchanged.
 - id: comment.focused-read-errors
-  category: authorization
   expectation:
     kind: error_response
     surface: rest
@@ -563,26 +437,16 @@ requirements:
       visible_row_outside_safe_thread: 403
     return_thread: false
   acceptance:
-    given: Focused IDs include a missing comment, another author's hidden row, an anonymous login-only
-      row and an owner-visible deleted leaf.
-    when: Call the real REST focused-read route under the corresponding viewer sessions.
-    then:
-    - Missing and row-security-hidden rows return 404.
-    - The database-visible deleted leaf excluded from its visible thread returns 403.
-    - Failures return no thread.
+  - Missing and row-security-hidden rows return 404.
+  - The database-visible deleted leaf excluded from its visible thread returns 403.
+  - Failures return no thread.
 - id: comment.reply-read-errors
-  category: authorization
   rule: REST reply continuation maps invalid or cross-thread cursors to 400, missing or row-security-hidden
     roots without visible descendants to 404, and database-visible inaccessible threads to 403.
   acceptance:
-    given: Continuation roots include missing, row-security-hidden and database-visible inaccessible rows.
-    when: Call the real REST continuation route, then supply malformed and cross-root cursors for an accessible
-      root.
-    then:
-    - Missing or row-security-hidden roots return 404; the owner-visible deleted leaf returns 403.
-    - Malformed and cross-root cursors return 400 without a thread.
+  - Missing or row-security-hidden roots return 404; the owner-visible deleted leaf returns 403.
+  - Malformed and cross-root cursors return 400 without a thread.
 - id: comment.mcp-pagination-parameters
-  category: behavior
   expectation:
     kind: pagination_parameters
     surface: mcp
@@ -590,13 +454,10 @@ requirements:
     inputs: [page, limit]
     results: [bounded_root_previews, continuation_cursors]
   acceptance:
-    given: A target has multiple roots and a root with thirteen replies.
-    when: Call the installed MCP list tool with page/limit and continue its preview cursor.
-    then:
-    - Pages contain distinct roots with stable totals and matching page sizes.
-    - The root preview contains ten replies; its cursor returns the remaining three once and then null.
+  - Use page and limit on multiple roots, then continue the preview of a root with thirteen replies.
+  - Pages contain distinct roots with stable totals and matching page sizes.
+  - The root preview contains ten replies; its cursor returns the remaining three once and then null.
 - id: comment.mcp-write-audit-source
-  category: consistency
   rule: Comment mutations through MCP record source=mcp in their audit metadata.
   acceptance:
     given: An authenticated MCP client creates its own comment.
@@ -605,17 +466,12 @@ requirements:
     - Each successful mutation writes the expected audit operation with source=mcp.
     - Content is not copied into audit metadata.
 - id: comment.moderation-default-status
-  category: behavior
   rule: An omitted moderation comment status selects the active queue in both REST and the moderation
     page.
   acceptance:
-    given: Active and softbanned comments coexist and the administrator has a real signed session.
-    when: Read the actual moderation REST route and page loader without a status filter.
-    then:
-    - The REST response equals explicit status=active.
-    - Both the page and REST response contain active comments exclusively.
+  - The REST response equals explicit status=active.
+  - Both the page and REST response contain active comments exclusively.
 - id: comment.governance-anonymous-author-access
-  category: authorization
   rule: Only an authenticated, currently unsuspended administrator may reveal anonymous comment identities
     through the dedicated Web or REST governance read models. Ordinary admin context is not a governance
     read.
@@ -626,29 +482,18 @@ requirements:
     - Unauthenticated requests require sign-in.
     - Non-admin and suspended callers receive no author identity.
 - id: comment.governance-anonymous-author-audit
-  category: privacy
   rule: Dedicated governance reads commit an admin_comment_identity_reveal audit entry for every anonymous
     comment returned before releasing its identity. Audit records contain the actor, comment target ID,
     and Web or REST channel, never the anonymous author identity or content.
   acceptance:
-    given: An active administrator requests an anonymous comment through both dedicated governance surfaces.
-    when: The authorized services read and audit before returning.
-    then:
-    - The administrator receives the author identity.
-    - The selected comments, related authors and REST page total share one snapshot. A concurrent
-      edit and insertion appear together on the following read.
-    - Each surface commits a corresponding audit with actor and comment ID but no author identity or content.
+  - The administrator receives the author identity.
+  - The selected comments, related authors and REST page total share one snapshot. A concurrent
+    edit and insertion appear together on the following read.
+  - Each surface commits a corresponding audit with actor and comment ID but no author identity or content.
 - id: comment.governance-anonymous-author-audit-failure
-  category: privacy
   rule: If mandatory anonymous-comment identity auditing fails, the governance read fails without returning
     identities.
-  acceptance:
-    given: The audit storage operation rejects.
-    when: Each dedicated governance comment read tries to disclose an anonymous identity.
-    then:
-    - Both reads reject and no identity result is returned.
 - id: comment.section-teacher-target-lifecycle
-  category: consistency
   rule: Comment creation materializes a durable section-teacher target only for a verified teaching assignment
     and may reactivate that assignment's retired target. Removed assignments cannot reactivate targets.
     The application database role may insert targets and update only lifecycle timestamps, not rewrite
@@ -664,23 +509,19 @@ requirements:
       pair waits through comment commit without blocking removal of a different teacher.
     - The restricted application role cannot rewrite existing target identities or delete target rows.
 - id: comment.reply-moderation-lock
-  category: consistency
   rule: Reply creation locks its visible parent for the duration of the transaction without requiring
     ownership of the parent. If moderation commits first, the reply fails; if the reply commits first,
     subsequent moderation may proceed. The lock helper accepts only an existing unsuspended actor and
     an ordinarily readable row, and confers no public comment update authority.
   acceptance:
-    given: Actual reply and administrator-moderation transactions contend on another author's public comment.
-    when: Hold each real audit write before commit in turn and observe the other production-role transaction
-      waiting on a PostgreSQL lock.
-    then:
-    - Moderation committed first prevents a reply; a reply committed first remains valid before subsequent
-      moderation.
-    - Empty, nonexistent, suspended and hidden-row actor contexts cannot obtain an unauthorized parent
-      lock.
-    - The ordinary caller still cannot update the other author's comment.
+  - Hold each real audit insert before commit while the other production-role write waits on the parent
+    comment.
+  - Moderation committed first prevents a reply; a reply committed first remains valid before subsequent
+    moderation.
+  - Empty, nonexistent, suspended and hidden-row actor contexts cannot obtain an unauthorized parent
+    lock.
+  - The ordinary caller still cannot update the other author's comment.
 - id: comment.empty-viewer-guidance
-  category: presentation
   rule: Comment empty guidance reflects authentication and suspension; an explicit read-only reason takes precedence and stays visible beside the disabled publication action in both empty and populated discussions.
   surfaces:
   - web
@@ -692,7 +533,6 @@ requirements:
     - Read-only guidance is visible without hovering or focusing a disabled button and is not repeated in the empty description.
 capabilities:
   object-comment-section:
-    title: Object Comment Section
     auth: anon
     web: stable
     graphql:
@@ -856,7 +696,6 @@ capabilities:
         auth: user
         rest_equivalent: DELETE /api/community/comments/[id]/reactions
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -880,7 +719,6 @@ capabilities:
           - data.author.name
           - data.createdAt
           - data.id
-          tertiary: []
         mcp-community-comment-replies:
           primary:
           - thread.body
@@ -888,7 +726,6 @@ capabilities:
           - thread.author.name
           - thread.createdAt
           - thread.id
-          tertiary: []
         mcp-community-comment-get:
           primary:
           - thread.body
@@ -896,33 +733,23 @@ capabilities:
           - thread.author.name
           - thread.createdAt
           - thread.id
-          tertiary: []
         mcp-community-comment-create:
           primary:
           - id
-          secondary: []
-          tertiary: []
         mcp-community-comment-update:
           primary:
           - comment.body
           secondary:
           - comment.id
-          tertiary: []
         mcp-community-comment-delete:
           primary:
           - success
-          secondary: []
-          tertiary: []
         mcp-community-comment-reaction-add:
           primary:
           - changed
-          secondary: []
-          tertiary: []
         mcp-community-comment-reaction-remove:
           primary:
           - changed
-          secondary: []
-          tertiary: []
       items:
       - canReply/canReact/canEdit/canDelete/canModerate actions
       - Copy link action
@@ -930,7 +757,6 @@ capabilities:
     - comment.interaction-gate
     - comment.visibility-modes
   comment-governance:
-    title: Comment Governance
     auth: admin
     web:
       pages:
@@ -950,7 +776,6 @@ capabilities:
         method: PATCH
     mcp: unavailable
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -971,7 +796,6 @@ capabilities:
     - comment.governance-anonymous-author-audit
     - comment.governance-anonymous-author-audit-failure
   comment-auxiliary-pages:
-    title: Comment Auxiliary Pages
     auth: anon
     web:
       pages:

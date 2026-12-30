@@ -1,3 +1,5 @@
+import { periodText } from "@/features/agent/lib/timeline";
+import { readBriefs } from "@/features/agent/server/timeline";
 import { sectionSummary } from "@/features/catalog/lib/catalog-list-display";
 import { CATALOG_SEARCH_MIN_LENGTH } from "@/features/catalog/lib/catalog-list-query";
 import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
@@ -30,7 +32,7 @@ import { sectionDetailHomeworkPath } from "@/features/section-detail/lib/section
 import { todoDetailHref } from "@/features/workspace/lib/workspace-nav";
 import type { AppLocale } from "@/i18n/config";
 import { getMessages } from "@/i18n/messages.server";
-import { withUserDbContext } from "@/lib/db/prisma";
+import { prisma, withUserDbContext } from "@/lib/db/prisma";
 import { logAppEvent } from "@/lib/log/app-logger";
 import type { PublicRuntimeCacheAnalyticsNamespace } from "@/lib/metrics/analytics-engine";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
@@ -148,7 +150,23 @@ async function searchPublicationGroups(
 ): Promise<GlobalSearchResultGroup[]> {
   const rows = await searchPublicationHeadlines(query, limit);
   if (!rows.length) return [];
-  const copy = getMessages(locale).publications;
+  const { publications: copy, campusUpdates: labels } = getMessages(locale);
+  const briefs = await readBriefs(
+    prisma,
+    rows.map((row) => row.id),
+  );
+  function status(id: string) {
+    const items = briefs.get(id)?.items;
+    if (!items?.length) return;
+    const updated = items.some((item) => item.publicationId !== id);
+    if (items.length > 1) return updated ? labels.updated : undefined;
+    const [item] = items;
+    const state = labels.state[item.state];
+    // Keep the link and publication date of the matching article. An old
+    // headline must not make the superseded schedule look current.
+    if (updated) return [labels.updated, state].join(" · ");
+    return [state, periodText(item, labels)].join(" · ");
+  }
   const from = publicationListHref({ query, fold: true });
   return [
     {
@@ -158,6 +176,7 @@ async function searchPublicationGroups(
         title: row.title,
         description: [
           copy[row.publicationType],
+          status(row.id),
           row.publishedAt && formatShanghaiDate(row.publishedAt),
           row.source,
         ]

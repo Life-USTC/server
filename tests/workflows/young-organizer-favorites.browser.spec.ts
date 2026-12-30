@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { signIn } from "./setup";
 
 test.use({ locale: "en-US" });
 
@@ -30,11 +31,7 @@ test("find a school organizer, follow it and unfollow it", async ({
       url.searchParams.get("callbackUrl") === detail,
   );
 
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
   const initial = await page.request.get(endpoint);
   await expect(initial).toBeOK();
   const original = await initial.json();

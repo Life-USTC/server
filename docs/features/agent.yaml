@@ -1,0 +1,90 @@
+kind: feature
+id: agent
+name: Campus assistant and publication review
+areas:
+- platform
+- catalog
+policy_refs:
+- interface-hierarchy
+- permission-ui
+- rendering-and-cache
+- audit
+- ui
+access:
+  anon: May only read published material.
+  user: A signed-in reader can consent to a personal assistant thread. Publication review still requires administrator access.
+  admin: May review, queue, publish and withdraw material with a recent active session.
+  agent: A trusted channel may ask about public data. The model cannot approve a publication or fetch arbitrary URLs.
+requirements:
+- id: agent.source
+  category: behavior
+  rule: Keep the immutable source revision, model proposal and reviewed projection distinct. A public projection requires approval and a still-current public revision.
+  acceptance:
+    given: An article contains announcements, a recap or only a poster.
+    when: A configured administrator enables processing or requests a retry.
+    then:
+    - Analyze bounded current text or registered images. Mark unavailable sources for attention without fabricating facts from the title.
+    - Require literal text evidence or a reference to an actual processed image. Require tool results for any linked event or earlier item.
+    - Preserve activity, deadline and service impact as distinct items with Shanghai date precision. A recap alone creates no upcoming event.
+    - Present the selected article, its proposed content and supporting evidence together. Let reviewers switch queues or open processing settings and run statistics on demand.
+    - Permit a reviewer to correct the projection, exclude an item or revoke approval. Reject stale decisions.
+    - Respect an explicit decision to unlink a session even when an earlier announcement carries the same session.
+- id: agent.queue
+  category: behavior
+  rule: The existing Worker may run independently leased jobs only after explicit activation. A historical scan never initiates reminders for old posts.
+  acceptance:
+    given: Two invocations overlap or an invocation fails.
+    when: They discover, claim, retry or finish the same version and revision.
+    then:
+    - Prefer new work over archive work, bound retries, recover expired leases and ignore late completions.
+    - Show progress, usage and failures to the administrator. Count attempts against an atomic daily allowance and retain operational metadata for 30 days.
+    - Do not record prompts, tool arguments, private text or secrets in operational metrics.
+- id: agent.trusted-channel
+  category: behavior
+  rule: The shared-secret internal endpoint is private and cannot grant a user workspace session. Expose only citations returned by its bounded read tools.
+  acceptance:
+    given: A public campus question or a publication ID.
+    when: A trusted channel submits one request.
+    then:
+    - Reject missing or malformed credentials and mixed intents before running inference.
+    - Enforce channel limits, report unavailable evidence and avoid any public cache.
+- id: agent.discovery
+  category: behavior
+  rule: Readers and assistant tools resolve an occurrence against its latest visible statement.
+  acceptance:
+    given: A published activity, deadline or interruption has changed.
+    when: Someone opens the original article, searches or browses the campus timeline.
+    then:
+    - Link to the current source, retain day precision and surface cancellation or restoration.
+    - Provide the same reviewed Young session link in the article and campus timeline. Leave unlinked activities and service notices without a session link.
+    - Exclude ended, cancelled, resolved and undated items from upcoming results. Keep history accessible.
+    - Use the same search terms in reviewed news, campus discovery and the related-item tool.
+    - Match an explicit Shanghai day and optional time against one reviewed statement, with all supplied subjects and locations on that statement. Keep literal article matches. A day-only time cannot establish a specific hour.
+    - Give analysis and conversation tools the Shanghai publication timestamp, including for an updated source, so relative dates share the reader's calendar day.
+    - A still-visible earlier date can lead to the current correction through search or history. Only the current schedule can enter upcoming results.
+- id: agent.web
+  category: behavior
+  rule: Keep private conversation state owner-only. A model response cannot execute a change.
+  acceptance:
+    given: A signed-in reader opens the assistant from search.
+    when: They consent, ask questions or confirm an action.
+    then:
+    - Keep a search draft local until submission. Require separate workspace opt-in for calendar and open to-do reads.
+    - Check current authorization before sending data. Revalidate previous article citations and resolve changes against reviewed items.
+    - Show a preview of a proposed to-do or keyword subscription. Bind confirmation to the current user, thread and version and consume it at most once within ten minutes.
+    - Keep ten exchanges, send at most four earlier exchanges as context and expire a thread after seven days of inactivity. Erasure revokes access without deleting saved objects.
+    - Reject stale completions. Allow a retry after a failed or abandoned turn and limit calls per user and across the site.
+
+- id: agent.qq
+  category: behavior
+  rule: Run QQ model steps on the same Worker with a dedicated channel credential. The host owns user authorization and execution.
+  acceptance:
+    given: A QQ adapter sends a bounded user turn, a tool continuation or normalized media.
+    when: The Worker authorizes the channel, reserves a budget and calls the model.
+    then:
+    - Reject malformed exchanges, supplied system prompts and unavailable tools. Shared conversations can only advertise public commands, command discovery and time.
+    - Verify public sources in this step. Treat a recent historical article as a pointer and resolve current public visibility again.
+    - Return a complete reply or typed host requests. Never interpret a host request as authorization or a completed change.
+    - Restrict media to fixed upstream operations and normalized bytes. Bind references to their originating scope and conversation.
+    - Bound model requests, public reads, host requests and response sizes. Use tool-free calls for summaries and private image inspection.
+    - Keep channel metrics content-free. Never accept a browser session, account ID or access grant as the channel credential.

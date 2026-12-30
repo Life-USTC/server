@@ -2,24 +2,14 @@ import { randomInt } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import { Client } from "pg";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test("welcome discards stale matches and saves only new sections before returning to the original page", async ({
   page,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
+  await setLocale(page.request, "en-us");
 
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const id = randomInt(60_000_000, 70_000_000);
   const otherId = id + 1;
   const code = `WL${id}.01`;
@@ -35,7 +25,7 @@ test("welcome discards stale matches and saves only new sections before returnin
   const next = page.getByRole("link", { name: "Continue", exact: true });
 
   let inserted = false;
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "Section" (id, "jwId", code, "courseId", "semesterId")

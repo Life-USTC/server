@@ -1,4 +1,9 @@
-import { parseIdsFilter } from "@/lib/query-filter-helpers";
+import type { Prisma } from "@/generated/prisma/client";
+import { ilike, parseIdsFilter } from "@/lib/query-filter-helpers";
+import type {
+  CourseListFilters,
+  SectionListFilters,
+} from "./course-section-filter-types";
 
 /** Keep one cache key per selection across URL, GraphQL and MCP inputs.
  * A scalar filter narrows a plural selection. A disjoint selection needs no read.
@@ -32,38 +37,58 @@ export function normalizeCatalogFilters<T extends object>(
   return filters as T;
 }
 
-export function catalogIdCondition(value: number | string | null | undefined) {
+export const normalizeCourseFilters = (filters: CourseListFilters) =>
+  normalizeCatalogFilters(filters, [
+    "educationLevelId",
+    "categoryId",
+    "classTypeId",
+  ]);
+
+export const normalizeSectionFilters = (filters: SectionListFilters) =>
+  normalizeCatalogFilters(filters, [
+    "courseId",
+    "courseJwId",
+    "semesterId",
+    "semesterJwId",
+    "campusId",
+    "departmentId",
+    "categoryId",
+    "educationLevelId",
+    "classTypeId",
+    "teacherId",
+  ]);
+
+export function buildCourseListWhere(
+  filters: CourseListFilters,
+): Prisma.CourseWhereInput | undefined {
+  const { search, educationLevelId, categoryId, classTypeId, name, code } =
+    filters;
+  const where: Prisma.CourseWhereInput = {};
+
+  if (search) {
+    where.OR = [
+      { nameCn: ilike(search) },
+      { nameEn: ilike(search) },
+      { code: ilike(search) },
+    ];
+  }
+
+  if (name)
+    where.AND = [{ OR: [{ nameCn: ilike(name) }, { nameEn: ilike(name) }] }];
+  if (code) where.code = ilike(code);
+  where.educationLevelId = catalogIdCondition(educationLevelId);
+  where.categoryId = catalogIdCondition(categoryId);
+  where.classTypeId = catalogIdCondition(classTypeId);
+  for (const key of ["educationLevelId", "categoryId", "classTypeId"] as const)
+    if (where[key] === undefined) delete where[key];
+
+  return Object.keys(where).length > 0 ? where : undefined;
+}
+function catalogIdCondition(value: number | string | null | undefined) {
   const ids = [
     ...new Set(
       parseIdsFilter(typeof value === "number" ? String(value) : value),
     ),
   ];
   return ids.length === 0 ? undefined : ids.length === 1 ? ids[0] : { in: ids };
-}
-
-/** Same numeric comparisons for table controls and shared Prisma readers. */
-export function catalogNumericCondition(
-  value: number | string | null | undefined,
-  operator = "eq",
-  maximum?: number | string | null,
-) {
-  if (value === undefined || value === null || value === "") return undefined;
-  const number = Number(value);
-  if (!Number.isFinite(number)) return undefined;
-  switch (operator) {
-    case "eq":
-      return number;
-    case "ne":
-      return { not: number };
-    case "gt":
-      return { gt: number };
-    case "gte":
-      return { gte: number };
-    case "lt":
-      return { lt: number };
-    case "lte":
-      return { lte: number };
-    case "between":
-      return { gte: number, lte: Number(maximum) };
-  }
 }

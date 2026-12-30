@@ -114,14 +114,13 @@ export type ResolvedDescriptionTarget = NonNullable<
   ReturnType<typeof resolveDescriptionTarget>
 >;
 
-export type DescriptionTargetReferenceInput = {
+type DescriptionTargetReferenceInput = {
   courseJwId?: unknown;
   homeworkId?: string;
-  rawTargetId?: unknown;
+  targetId?: unknown;
   sectionJwId?: unknown;
   targetType: DescriptionTargetType;
   teacherId?: unknown;
-  verifyExistence?: boolean;
 };
 
 export type ResolvedDescriptionTargetReference =
@@ -176,7 +175,6 @@ function targetNotFound(
 async function resolveVerifiedDescriptionTarget(
   targetType: DescriptionTargetType,
   rawTargetId: unknown,
-  verifyExistence: boolean | undefined,
 ): Promise<ResolvedDescriptionTargetReference> {
   if (typeof rawTargetId !== "string" && typeof rawTargetId !== "number") {
     return invalidTarget(targetType);
@@ -185,10 +183,8 @@ async function resolveVerifiedDescriptionTarget(
   const target = resolveDescriptionTarget(targetType, rawTargetId);
   if (!target) return invalidTarget(targetType);
 
-  if (verifyExistence) {
-    const existingTarget = await target.ensureExists();
-    if (!existingTarget) return targetNotFound(targetType, target.targetId);
-  }
+  if (!(await target.ensureExists()))
+    return targetNotFound(targetType, target.targetId);
 
   return {
     ok: true,
@@ -207,42 +203,28 @@ export async function resolveDescriptionTargetReference(
   if (input.targetType === "section" && sectionJwId) {
     const sectionId = await findSectionIdByJwId(sectionJwId);
     if (!sectionId) return targetNotFound("section", sectionJwId);
-    return resolveVerifiedDescriptionTarget(
-      "section",
-      sectionId,
-      input.verifyExistence,
-    );
+    return resolveVerifiedDescriptionTarget("section", sectionId);
   }
 
   if (input.targetType === "course" && courseJwId) {
     const courseId = await findCourseIdByJwId(courseJwId);
     if (!courseId) return targetNotFound("course", courseJwId);
-    return resolveVerifiedDescriptionTarget(
-      "course",
-      courseId,
-      input.verifyExistence,
-    );
+    return resolveVerifiedDescriptionTarget("course", courseId);
   }
 
   if (input.targetType === "teacher") {
     return resolveVerifiedDescriptionTarget(
       "teacher",
-      input.teacherId ?? input.rawTargetId,
-      input.verifyExistence,
+      input.teacherId ?? input.targetId,
     );
   }
 
   if (input.targetType === "homework") {
     return resolveVerifiedDescriptionTarget(
       "homework",
-      input.homeworkId ?? input.rawTargetId,
-      input.verifyExistence,
+      input.homeworkId ?? input.targetId,
     );
   }
 
-  return resolveVerifiedDescriptionTarget(
-    input.targetType,
-    input.rawTargetId,
-    input.verifyExistence,
-  );
+  return resolveVerifiedDescriptionTarget(input.targetType, input.targetId);
 }

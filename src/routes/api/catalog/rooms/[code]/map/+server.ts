@@ -1,10 +1,8 @@
+import { observedSvelteRouteWithParams } from "@/lib/api/observed-svelte-route";
 import { getRoomMapRoute } from "@/lib/api/routes/room-map-route";
-import { observedApiRoute } from "@/lib/log/api-observability";
 import type { RequestHandler } from "./$types";
 /**
  * Look up a room's highlighted map or an available building overview.
  */
-export const GET: RequestHandler = ({ request, params }) =>
-  observedApiRoute(() => getRoomMapRoute(request, { code: params.code }))(
-    request,
-  );
+export const GET: RequestHandler =
+  observedSvelteRouteWithParams(getRoomMapRoute);

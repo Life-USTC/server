@@ -6,6 +6,10 @@ import {
   PUBLICATION_REVISION_MAX_OBJECTS,
   publicationObjectMaxBytes,
 } from "@/features/publications/lib/publication-ingestion-limits";
+import {
+  publicationHashSchema,
+  publicationObjectReferenceSchema,
+} from "./publication-object-reference-schema";
 
 /** Crawler timestamps may be date-only or Shanghai-local naive datetimes. */
 const publicationDateTimeSchema = z
@@ -44,7 +48,6 @@ const publicationImageSourceUrlSchema = z
     const protocol = new URL(value).protocol;
     return protocol === "http:" || protocol === "https:";
   }, "Only HTTP(S) URLs are supported");
-const sha256Schema = z.string().regex(/^[a-f0-9]{64}$/);
 const contentTypeSchema = z
   .string()
   .trim()
@@ -54,8 +57,7 @@ const contentTypeSchema = z
 
 export const publicationObjectManifestSchema = z
   .strictObject({
-    kind: z.enum(["body_html", "body_markdown", "media", "asset", "raw_page"]),
-    sha256: sha256Schema,
+    ...publicationObjectReferenceSchema.shape,
     size: z
       .number()
       .int()
@@ -78,7 +80,7 @@ export const publicationObjectManifestSchema = z
  * is persisted so the public image route never trusts an arbitrary key.
  */
 export const publicationImageSourcesSchema = z
-  .record(sha256Schema, publicationImageSourceUrlSchema)
+  .record(publicationHashSchema, publicationImageSourceUrlSchema)
   .refine((value) => Object.keys(value).length <= 1_000, {
     message: "At most 1000 publication image sources are allowed",
   })
@@ -143,7 +145,7 @@ export const publicationSourceDescriptorSchema = z.strictObject({
 const publicationItemBaseSchema = {
   sourceId: sourceIdSchema,
   canonicalUrl: urlSchema,
-  revisionHash: sha256Schema,
+  revisionHash: publicationHashSchema,
   observedAt: publicationDateTimeSchema,
 };
 
@@ -169,7 +171,7 @@ const publicationItemSchema = z.union([
     imageSources: publicationImageSourcesSchema,
     imageMetadata: z
       .record(
-        sha256Schema,
+        publicationHashSchema,
         z.strictObject({
           altText: z.string().trim().max(1_000).nullable().optional(),
           title: z.string().trim().max(1_000).nullable().optional(),
@@ -220,15 +222,7 @@ export const publicationIngestionBatchRequestSchema = z
 export const publicationObjectPlanRequestSchema = z
   .strictObject({
     batchId: z.string().trim().min(1).max(200),
-    objects: z
-      .array(
-        z.strictObject({
-          kind: publicationObjectManifestSchema.shape.kind,
-          sha256: sha256Schema,
-        }),
-      )
-      .min(1)
-      .max(500),
+    objects: z.array(publicationObjectReferenceSchema).min(1).max(500),
   })
   .superRefine((payload, context) => {
     addNulCharacterIssues(payload, [], context);
@@ -237,8 +231,7 @@ export const publicationObjectPlanRequestSchema = z
 export const publicationObjectUploadParamsSchema = z
   .strictObject({
     batchId: z.string().trim().min(1).max(200),
-    kind: publicationObjectManifestSchema.shape.kind,
-    sha256: sha256Schema,
+    ...publicationObjectReferenceSchema.shape,
   })
   .superRefine((payload, context) => {
     addNulCharacterIssues(payload, [], context);
@@ -258,6 +251,6 @@ export type PublicationObjectUploadParams = z.output<
 >;
 
 export const publicationImageArchiveQuerySchema = z.strictObject({
-  after: sha256Schema.optional(),
+  after: publicationHashSchema.optional(),
   limit: z.coerce.number().int().min(1).max(60).default(60),
 });

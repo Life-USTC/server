@@ -1,30 +1,24 @@
 import type { ScheduleListFilters } from "@/features/catalog/lib/schedule-filters";
 import { listPublicSchedules } from "@/features/catalog/server/schedule-read-model";
-import { handleRouteError, parseRouteQuery } from "@/lib/api/helpers";
+import { handleRouteError } from "@/lib/api/helpers";
 import { schemaJsonResponse } from "@/lib/api/responses";
-import { resolvePublicCatalogLocale } from "@/lib/api/routes/request-locale";
-import { schedulesQuerySchema } from "@/lib/api/schemas/request-schemas";
+import { schedulesQuerySchema } from "@/lib/api/schemas/catalog-query-schemas";
 import { paginatedScheduleResponseSchema } from "@/lib/api/schemas/schedule-response-schema-core";
+import { catalogPageInput } from "./academic-read-route";
 
 export async function getSchedulesRoute(request: Request) {
   try {
-    const localeResolution = resolvePublicCatalogLocale(request);
-    if (localeResolution instanceof Response) {
-      return localeResolution;
-    }
-
-    const searchParams = new URL(request.url).searchParams;
-    const parsed = parseRouteQuery(
-      searchParams,
+    const input = catalogPageInput(
+      request,
       schedulesQuerySchema,
       "Invalid schedule query",
-      { logErrors: true },
     );
-    if (parsed instanceof Response) {
-      return parsed;
-    }
-
-    const { query: parsedQuery, pagination } = parsed;
+    if (input instanceof Response) return input;
+    const {
+      locale,
+      cacheHeaders,
+      parsed: { query: parsedQuery, pagination },
+    } = input;
     const filters = {
       sectionId: parsedQuery.sectionId,
       sectionJwId: parsedQuery.sectionJwId,
@@ -42,11 +36,11 @@ export async function getSchedulesRoute(request: Request) {
       paginatedScheduleResponseSchema,
       await listPublicSchedules({
         filters,
-        locale: localeResolution.locale,
+        locale,
         page: pagination.page,
         pageSize: pagination.pageSize,
       }),
-      { headers: localeResolution.cacheHeaders },
+      { headers: cacheHeaders },
     );
   } catch (error) {
     return handleRouteError("Failed to fetch schedules", error);

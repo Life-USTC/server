@@ -16,52 +16,35 @@ access:
     or inspect crawler ingestion data.
   user: May use the same anonymous public read surface. Crawler writes use a dedicated Worker secret and
     are not user-authenticated.
-  admin: May read the public surface. The publication crawler is a machine principal authenticated by
+  admin: May review publication proposals under agent.source. The publication crawler is a machine principal authenticated by
     a dedicated Worker secret.
   agent: A crawler submits REST ingestion requests with the X-Publication-Ingestion-Secret header. Public
     reads are anonymous REST/Web capabilities; ingestion remains a REST-only crawler exception and is
     not a Web, GraphQL, or MCP capability.
 requirements:
 - id: publications.applied-search
-  category: behavior
-  rule: News and teaching section searches avoid repeating an unchanged query as a chip while retaining clear actions and independent filters.
-  acceptance:
-    given: A reader has an applied phrase and an optional subscription keyword.
-    when: They edit the search field before submitting the form.
-    then:
-    - Distinguish the applied phrase from the draft and the keyword. Keep notice history reachable.
+  rule: >-
+    Keep the applied phrase, draft and subscription keyword distinguishable in news search. News
+    and teaching section searches omit an unchanged query chip, retain clear actions and
+    independent filters, and keep notice history reachable.
 - id: publications.navigation
-  category: presentation
-  rule: News and notices have separate navigation entries on desktop and mobile.
-  acceptance:
-    given: Both publication types have public and saved items.
-    when: A reader opens /news?type=news or /news?type=notice and searches, resets filters or changes lists.
-    then:
-    - Match the heading, active destination, results and pagination to the selected type.
-    - Keep the type when opening the source directory and returning to the list.
-    - Direct /news links without a type still show the combined list.
+  rule: >-
+    News and notices keep separate desktop and mobile navigation. The type query controls the
+    heading, active destination, results and pagination and persists across reset, list and
+    source-directory navigation. A direct link to /news without a type shows both.
 - id: publications.organizer-links
-  category: presentation
-  rule: Web list and detail source names link to a school organizer with a detail page when a reviewed link or an unambiguous exact directory match exists. A reviewed exclusion suppresses matching. Unresolved sources retain the source filter.
+  rule: >-
+    Publications link the source to an existing school organizer detail only after approval of the
+    link or an unambiguous exact directory match. A reviewed exclusion suppresses matching.
+    Ambiguous and unresolved sources link to the filtered list.
   surfaces:
   - web
-  acceptance:
-    given: Two organizations match different aliases of one source.
-    when: A visitor follows the source name on a publication.
-    then:
-    - The link filters news until a reviewed decision identifies the correct organization.
 - id: publications.public-read
-  category: authorization
-  rule: Anonymous reads expose only non-deleted publications whose effective type is news or notice; detail
-    addresses are public by publication id. Deleted publications and other are never returned.
-  acceptance:
-    given: Real ingested news, notice, other, and deleted publications.
-    when: Read public list and detail endpoints over HTTP without credentials.
-    then:
-    - Only nondeleted news and notice appear in lists and return200 detail.
-    - Other, deleted, and nonexistent detail IDs return404.
+  rule: >-
+    Anonymous list and detail expose only live current publications of effective type news or
+    notice. Detail looks up by publication ID and returns 404 for hidden, deleted or unknown
+    records.
 - id: publications.notice-analysis
-  category: behavior
   rule: Use the current source revision's news or notice type. Derive public topics by matching
     normalized names and aliases in the title, summary and opening text without subscription data.
   acceptance:
@@ -79,11 +62,21 @@ requirements:
       The preview uses that keyword alone and leaves subscriptions unchanged. Hide the shortcut
       while edits are pending and on the matching history itself.
     - A recognized question about tomorrow's shuttle can suggest 校车 while keeping the date in
-      the article search. Leave the field empty for an unresolved question such as “教学楼在哪里？”
+      the article search. Leave the field empty for an unresolved question such as “教学楼在哪里？”,
+      explicitly excluded subjects and ambiguous groups of topics.
     - Bounded, retryable backfill leaves the original type, revision hash, observation dates and outbox
       intact. A newer revision, withdrawal or newer analysis cannot be overwritten by stale work.
+- id: publications.campus-timeline
+  rule: Publish only reviewed information for visible current revisions. Keep source text, the AI summary and official Young records distinct on the Web.
+  acceptance:
+    - Link to the current statement and show the original evidence, known time precision, locations and audiences. A later cancellation or restoration takes precedence over a still-open original date.
+    - Lead with the title and relevant dates. For an open application, show the deadline and keep the full window with its evidence. Distinguish audiences before the reader follows one of several items.
+    - Offer tags and source excerpts on demand. Tie each item to its own evidence. Suppress outdated summaries and directions after a correction and retain a direct link to the later notice.
+    - Show active and upcoming items by default. Offer changes, history, kind and topic filters. Date-only deadlines stay open through their Shanghai date. Leave unknown times unspecified.
+    - The archived publication API keeps its existing shape. The review does not replace missing Markdown, introduce a public draft or modify a Young record.
+    - Add matching reviewed metadata to the same lexical candidate set before fusion, folding and pagination. Use exact approved tags in keyword history. An unavailable Vectorize binding never hides an approved match.
+    - Without an explicit date range, prefer matching items during an active window and retain expired results lower down. Keep type, organization, source and publication date constraints.
 - id: publications.public-search
-  category: behavior
   rule: Literal news search uses the visible current title, summary and canonical URL. The base lexical ranking starts with a
     full phrase in the title, followed by a phrase in another field, all terms in the title, and all terms
     across the title and summary. Source URLs only match the original query. Within each tier use
@@ -101,19 +94,14 @@ requirements:
       words from another publisher remain searchable. The public revision retains its original summary.
     - The next uncached read reflects committed edits or withdrawals. Literal results never wait for a vector index update.
 - id: publications.semantic-search
-  category: behavior
   rule: Run keyword and Vectorize retrieval concurrently for eligible short Chinese searches
     on both publication lists and global search. Send the original query to Workers AI.
   acceptance:
-    given: Current keyword-only, related-only and shared results alongside withdrawn or superseded articles.
-    when: A reader searches with or without reprint folding.
-    then:
     - Recheck visibility and filters, sum reciprocal ranks with offset 60 per article and adjust for publication age before folding and pagination.
     - For Chinese queries without a specified window, prefer recent relevant articles on both surfaces. Old matches remain accessible. Missing or future dates and recent crawls of old articles give no freshness boost.
     - Keep every lexical match. Missing bindings, inference failure or a four-second timeout leave lexical results available.
     - Subscription matching and keyword previews never use semantic similarity.
 - id: publications.campus-questions
-  category: behavior
   rule: Interpret common campus questions in the news list and the publications group in global
     search. Combine recognized topics on the current revision, optional type and Shanghai publication
     period. Keep unfamiliar names and years as required terms. An explicit type filter overrides
@@ -146,7 +134,6 @@ requirements:
       unfamiliar name cannot silently disappear. The web list suggests a primary topic when one is
       clear. A search never writes a subscription.
 - id: publications.reprint-folding
-  category: presentation
   rule: Publication lists default to unfolded rows. Explicit fold=1 groups matching normalized titles
     on the same Asia/Shanghai published day and chooses a university source first, then the most recently
     observed copy, then the lowest ID.
@@ -165,36 +152,19 @@ requirements:
     - Category totals include only readable current revisions. Withdrawals, in-place changes and
       removal of the current revision affect the next read, including on a one-item first page.
 - id: publications.reprint-fold-title-normalization
-  category: consistency
-  rule: 'Reprint grouping uses the persisted Postgres-generated title key: NFKC normalization, configured
-    invisible-character removal, whitespace collapse, and lowercase conversion. All list grouping and
-    detail sibling lookups use this same stored key.'
+  rule: >-
+    Grouping and sibling lookup share the PostgreSQL-generated key. Normalize with NFKC, remove
+    configured invisible characters, collapse whitespace and lowercase. Preserve distinct CJK
+    punctuation and identifying suffixes.
   rationale: The database is the sole producer of fold keys. No duplicate application normalization implementation
     is maintained.
-  acceptance:
-    given: Eleven ingested titles covering full-width forms, whitespace, invisible characters, and distinct
-      CJK punctuation or suffixes.
-    when: Read the actual Postgres-generated normalizedTitle column.
-    then:
-    - Every stored fold key equals its independent expected NFKC, invisible-stripped, whitespace-collapsed
-      lowercase form.
-    - Distinct CJK punctuation styles and identifying suffixes remain distinct.
 - id: publications.reprint-sibling-exposure
-  category: presentation
-  rule: A folded row representing two or more members carries foldGroup.siblingCount; an unfolded request
-    never includes foldGroup. Independent of fold, the detail response always includes alsoPublishedIn,
-    the sibling reprints sharing the same normalized title and published date, so a detail page can cross-link
-    the other sections.
-  acceptance:
-    given: Twenty-three ingested same-title/day reprints and one same-title publication on a different
-      day.
-    when: Read folded and unfolded lists and independent detail responses.
-    then:
-    - Only folded groups with multiple members expose siblingCount, excluding the representative itself.
-    - The detail includes all twenty-two other same-title/day siblings with source links and excludes
-      itself and the different-day publication; singleton detail has an empty array.
+  rule: >-
+    Unfolded rows omit foldGroup. Only folded rows with multiple members carry siblingCount,
+    excluding the representative. Every detail includes alsoPublishedIn regardless of fold. Include
+    all same-title and same-date siblings with source links, excluding the current publication. A
+    singleton has an empty array.
 - id: publications.image-reference-probe-protocol
-  category: consistency
   expectation:
     kind: response_headers
     value: sha256-v2
@@ -212,24 +182,13 @@ requirements:
     unmatched_cache_control: no-store
     image_probe: trusted_writer_random_valid_hash
     image_probe_fetches_origin: false
-  acceptance:
-    given: A trusted writer and anonymous readers have managed image and media references.
-    when: They read full and conditional matches, plus valid unmatched digests from both endpoints.
-    then:
-    - Each endpoint returns only its declared header with sha256-v2 on its listed statuses, including 206 for media.
-    - Random valid unmatched hashes return 404 with no-store; a trusted image-hash probe does not fetch an origin.
 - id: publications.public-object-read
-  category: authorization
   rule: Object reads require a verified or linked object associated with the current non-tombstone revision
     of a non-deleted news or notice publication. The server derives its content-addressed key, checks
     that relationship, and returns not found when the permitted object or bytes are missing.
   rationale: Public cache lifetime and removal freshness require a consistent delivery policy; historical
     revision links do not independently authorize a fresh origin read.
   acceptance:
-    given: A current public revision linked to a real uploaded object in local workerd R2.
-    when: Read anonymously, then vary object status/key, publication deletion/type/current revision, revision
-      tombstone/type, and stored byte presence/size/type.
-    then:
     - Only verified or linked objects authorized by the current live public revision are readable.
     - Ineligible relationships, noncanonical keys, missing bytes, or mismatched storage metadata return
       404, including conditional requests.
@@ -242,23 +201,13 @@ requirements:
     - Ingestion verifies an eligible reference against a pending media claim. A valid direct upload may
       restore the original bytes at the media key.
 - id: publications.publication-markdown
-  category: presentation
-  rule: Detail loads a verified body_markdown object from R2 and returns bodyMarkdown or null, never substituting
-    bodyText. body_html remains archived. Publication holds discovery fields; content and provenance live
-    on revisions. Lists select summaries and object links; detail adds images with local proxy URLs and
-    revision alt/title/caption.
-  acceptance:
-    given: A pending or linked Markdown manifest and actual local workerd R2 storage, with separate bodyText
-      and archived HTML.
-    when: Read production detail and list projections before/after upload, with missing/wrong-size/wrong-type
-      stored bytes, and with a later HTML-only revision.
-    then:
-    - Detail returns the actual verified Markdown bytes or null; it never substitutes bodyText or archived
-      HTML.
-    - Lists contain summaries and object links without bodyText/bodyMarkdown/rawMetadata. Detail adds
-      local image proxy URLs and revision image metadata.
+  rule: >-
+    Public lists return summaries and object links without bodyText, bodyMarkdown or rawMetadata.
+    Detail returns the verified body_markdown bytes from R2 or null with missing, unverified or
+    mismatched bytes. Detail includes local image URLs and revision alt text, titles and captions.
+    Discovery fields belong to the publication. Details and provenance belong to the revision.
+    body_html remains archived and neither it nor bodyText substitutes for Markdown.
 - id: publications.server-rendered-markdown
-  category: presentation
   rule: Public detail returns renderedBodyHtml from the shared sanitized Markdown renderer and revision image
     annotation. Web and native readers use this same result, preserving source block order, captions, tables
     and formulas without losing literal clock times or ordinary colon text. Only matching verified files on the
@@ -266,10 +215,6 @@ requirements:
     when the complete table agrees with the Markdown. No archived markup enters the result.
     The field is empty when bodyMarkdown is unavailable. Lists do not include rendered bodies.
   acceptance:
-    given: A current publication has verified Markdown with an inline image, revision metadata, a table and a formula;
-      another publication has bodyText but no Markdown.
-    when: Read the actual public detail and list routes over HTTP.
-    then:
     - Detail retains bodyMarkdown and returns sanitized HTML with the inline image and plain-text caption in source order.
     - A link containing only a registered image opens that same image on the platform if the destination
       matches the exact source URL or differs only by UTF-8 percent encoding of non-ASCII path characters.
@@ -334,16 +279,11 @@ requirements:
       destination. Private revision metadata is never returned.
     - List rows do not include rendered bodies.
 - id: publications.markdown-presentation
-  category: presentation
   rule: The public Web detail annotates sanitized Markdown with plain-text image captions and revision
     image metadata, preserves the source body order, and displays structured author/reporter/editor/original-publisher
     attribution and attachment names. It never renders bodyText in place of unavailable bodyMarkdown.
     When a visible registered inline image fails, the article remains readable and offers a reader-initiated retry of failed images.
   acceptance:
-    given: Real publication revisions, Markdown and image objects in local R2, attribution fields, an attachment,
-      and a revision without Markdown.
-    when: Open both detail pages in desktop and mobile browsers.
-    then:
     - Body blocks preserve source order; image metadata and captions render as plain text without active HTML.
     - A publication whose only body image is displayed as its cover shows that image once without an
       empty-body message. A gallery retains its opening cover and remaining inline images. A genuinely
@@ -417,17 +357,12 @@ requirements:
       A successful retry restores the link. Retrying re-requests only visible failed registered images, once per
       deliberate action. Loaded, hidden and unregistered images do not trigger the retry notice.
 - id: publications.attribution-label-filter
-  category: presentation
   rule: Detail attribution omits crawler site/栏目 placeholders, bare punctuation, and URL-only values so
     source and date remain the primary metadata hierarchy.
   acceptance:
-    given: Revision attribution strings that include useful labels and site/栏目 noise.
-    when: The shared attribution cleaner evaluates each value.
-    then:
     - Useful labels are retained.
     - Site, column, home, unknown, punctuation-only, and URL-only values are dropped.
 - id: publications.archived-web-summaries
-  category: presentation
   rule: Web lists, including keyword and grouped results, and detail pages omit a verified site
     description only when both publisher and complete text match. A detail page omits a category
     identical to its title. Public API responses retain the archived values.
@@ -446,17 +381,12 @@ requirements:
       localized publication type, publisher and publication date if present.
     - The public API still returns the original revision, summary and category.
 - id: publications.list-summary-url-truncate
-  category: presentation
   rule: News list rows omit empty summaries and truncate long URL-like summaries so row height stays even
     without repeating the source-directory destination already owned by the sidebar.
   acceptance:
-    given: Titles with empty, duplicate, URL-only, and long embedded-URL summaries.
-    when: The shared list-summary helper evaluates each case.
-    then:
     - Empty and URL-only summaries are omitted.
     - Long embedded URLs are shortened and marked for a single-line clamp.
 - id: publications.source-directory-global-search
-  category: presentation
   rule: The source directory has one global name-and-host search across organization groups, data-column filters for source identity, host, publication count and last publication date, and an organization-level multi-select above the table. Search and column drafts take effect together through one Apply filters action. Its header remains reachable after an empty result, and the same group anchors work on mobile and desktop.
   rationale: One semantic table owns the global search and organization row groups, so each existing
     level-* fragment has one target. Compact views keep Item cards inside those groups while reusing
@@ -464,41 +394,27 @@ requirements:
   surfaces:
   - web
   acceptance:
-    given: Sources in university and office groups populate the public directory.
-    when: A browser follows a group anchor, applies searches for one source and an unmatched value, then clears and reapplies the search at 390 and 1280 pixels.
-    then:
     - Exactly one search input appears in the table header and filters across all groups.
     - Organization multi-select and numeric publication-count comparisons remain draft until the one page-level Apply filters action; an empty numeric result retains the column controls for recovery.
     - The original group fragment targets the visible group, and clearing an unmatched search restores both groups without horizontal document overflow.
 - id: publications.source-directory-last-published
-  category: presentation
   rule: The source directory never shows the empty-state never-published label when a source already has
     readable content but no dated revision; empty sources may still show that label.
   acceptance:
-    given: Sources with a dated revision, with content but a null lastPublishedAt, and with zero content.
-    when: The shared last-published label helper evaluates each case.
-    then:
     - Dated revisions format to a date.
     - Content without a date omits the never-published label.
     - Empty sources keep the never-published label.
 - id: publications.publication-images
-  category: presentation
   rule: Ingestion registers image identities as the SHA-256 of the exact source URL, and detail exposes
     /api/publications/images/{hash}. Public image reads require a matching registry identity linked to
     a current non-tombstone revision of a non-deleted news or notice publication; historical links alone
     do not authorize archived bytes.
   acceptance:
-    given: A registered exact mixed-case URL with query parameters and real archived image bytes in local
-      workerd R2.
-    when: Read the exact hash, attempt a hash of a normalized URL, ingest a mismatched URL/hash mapping,
-      then move the publication to a revision without that image.
-    then:
     - The exact registered identity reads successfully; a changed URL identity does not.
     - A mismatched registry mapping rejects without creating the wrong identity.
     - Archived bytes become unreadable when only a historical revision links them, including conditional
       requests.
 - id: publications.image-origin-policy
-  category: authorization
   rule: Image origin fetches and every redirect allow the registered exact public hostname, USTC, or source
     allowed hosts; blocked hosts win. IP/local hosts, credentials, custom ports, and non-HTTP(S) URLs
     are rejected before an origin fetch.
@@ -510,7 +426,6 @@ requirements:
     - Forbidden initial origins make no fetch. Allowed redirect targets are fetched and returned; forbidden
       targets are never fetched and failures are not cached.
 - id: publications.image-response-validation
-  category: validation
   rule: Worker origin fetches must return nonempty raster images of at most 10 MiB, including when the
     origin does not provide a length. Larger publication images use authenticated byte uploads or the
     standalone archiver. Non-raster, empty, unsuccessful, or oversized responses are rejected. Streaming
@@ -528,7 +443,6 @@ requirements:
     - Streaming overflow cancels after bounded over-read; exactly 10 MiB succeeds and is archived.
     - The JPEG response and its archived copy use image/jpeg. The HTML response fails raster validation.
 - id: publications.image-archive
-  category: consistency
   rule: Successful image origin responses are archived in R2 with finite response cache lifetimes. Later
     authorized reads reuse the archive and provider ETag for conditional requests. An authorized URL
     may reference one direct archived raster up to 10 MiB in the same namespace if both original and
@@ -600,17 +514,11 @@ requirements:
     - Later reads and conditional 304 use the archived bytes and ETag without fetching the origin again
       or advertising immutable caching.
 - id: publications.public-cache
-  category: consistency
-  rule: Successful public list/detail responses are JSON with browser max-age=0, shared-cache max-age=120
-    and stale-while-revalidate=300 seconds. Missing records return404 with no-store and no success cache policy.
-  acceptance:
-    given: An actual ingested public record and a nonexistent record ID.
-    when: Anonymous HTTP clients read the list and both detail addresses.
-    then:
-    - Successful JSON reads expose the exact bounded browser/shared cache policy without setting a cookie.
-    - Missing detail returns404 and no-store.
+  rule: >-
+    Successful public JSON list and detail reads set browser max-age=0, shared-cache max-age=120
+    and stale-while-revalidate=300 seconds without a cookie. Missing detail returns 404 with
+    no-store.
 - id: publications.object-cache-revalidation
-  category: consistency
   rule: Content-addressed object bytes may be stored by browsers but require origin revalidation before
     reuse. CDN responses use no-store. ETag matches return304 only while the object remains eligible through
     a current public revision; withdrawn objects return404/no-store even with a previously valid ETag.
@@ -627,14 +535,10 @@ requirements:
       even if an unscoped URL remains readable through the second.
     - Once only hidden and historical links remain, both ordinary and conditional reads return 404 with no-store.
 - id: publications.audio-video-ranges
-  category: behavior
   rule: A GET for a verified audio or video media object or attachment can stream one byte range
     after the normal current-public-revision and object validation. Full and partial responses retain
     the same safe content disposition and require browser revalidation. CDN storage remains disabled.
   acceptance:
-    given: A public article links verified audio or video objects, including a named video attachment.
-    when: Read the published objects over HTTP with Range, If-Range and If-None-Match.
-    then:
     - Closed, open-ended and suffix ranges return 206 with the exact requested bytes and range headers.
     - Unsatisfiable single byte ranges return 416 with the total size. Unsupported, malformed and multiple
       ranges use the ordinary response.
@@ -643,7 +547,6 @@ requirements:
     - Named video attachments keep their content disposition and publication-scoped authorization.
       Withdrawn and unverified objects return 404 without exposing their range or validator.
 - id: publications.object-content-disposition
-  category: privacy
   rule: Verified image/audio/video media objects may render inline. Other objects download with a generated
     kind-and-hash filename. For an asset scoped by the publication query parameter, verify the current public
     relationship and derive a bounded, sanitized name from its metadata, link text or article title.
@@ -652,10 +555,6 @@ requirements:
     Office, RTF or MP4 signature in the first 8 KiB of a verified asset can correct its extension
     while keeping the original Content-Type.
   acceptance:
-    given: Stored objects include hostile filenames, incorrectly labeled Office and video attachments,
-      ordinary text, a PDF and a ZIP with conflicting Office markers.
-    when: Public object routes stream the verified bytes.
-    then:
     - Only supported media MIME families render inline; other cases receive generated safe attachment names.
     - Content-Type and nosniff match the object and hostile filenames cannot add response headers.
     - Scoped asset downloads carry a UTF-8 filename with a safe extension. Shared files can have different
@@ -701,7 +600,6 @@ requirements:
       Word-family extension for a matching stem. Preserve emphasis, authored captions and other links.
     - Returned bytes equal the verified stored fixture.
 - id: publications.read-transport-boundary
-  category: behavior
   rule: The current product needs a public website preview plus public REST for read/list/detail, the
     source directory, and controlled object delivery. GraphQL and MCP are intentionally not added for
     publications, including the source registry, until a separate client contract requires them; this
@@ -718,7 +616,6 @@ requirements:
     - The executable GraphQL schema has no publication types and rejects publication/source queries.
     - MCP discovery contains no publication tools and rejects a publication-list tool name.
 - id: publications.service-auth
-  category: authorization
   rule: Ingestion writes require the X-Publication-Ingestion-Secret header, compared against the Worker
     secret PUBLICATION_INGESTION_SECRET with a timing-safe comparison. Missing or invalid configuration
     returns the same generic 401 response, and the secret is never logged or returned.
@@ -731,19 +628,14 @@ requirements:
     - Every unauthorized case returns the same generic 401 Unauthorized response and creates no batch.
     - The dedicated header succeeds when configured and the returned payload contains no secret.
 - id: publications.service-principal
-  category: authorization
   rule: All crawler batches, runs, and object claims use the stable service:publication-crawler principal
     key. The service principal has no User row, OAuth grant, or administrator flag; this key scopes ownership
     and idempotency.
   acceptance:
-    given: A real runtime-role ingestion service and an isolated batch with an object manifest.
-    when: Ingest the batch and inspect committed batch, run, object-claim, and user records.
-    then:
     - The exact service:publication-crawler principal owns the batch and run; both principalId fields
       are null.
     - The object claim belongs to that batch and no User row represents the service key.
 - id: publications.source-registration
-  category: behavior
   rule: Every batch carries source descriptors, either the full id/name/organizationLevel/allowedHosts/seedUrls
     form or the minimal id/name form. The server upserts them in the same transaction, normalizing organizationLevel
     to the registry enum and reusing persisted host restrictions and the persisted level for minimal descriptors,
@@ -757,7 +649,6 @@ requirements:
     - The minimal descriptor updates the name but retains persisted level and host restrictions.
     - Permitted items commit; blocked/outside hosts and disabled/discovery-only sources reject.
 - id: publications.identity
-  category: consistency
   rule: A publication is identified by (sourceId, canonicalUrl). A revision is identified by (publicationId,
     revisionHash), and each revision owns its object links. Reporter, editor and originalPublisher are
     distinct nullable revision fields. Per-revision image metadata (altText/title/caption) and attachment
@@ -777,7 +668,6 @@ requirements:
     - New revisions retain separate metadata while reusing the shared object and image identities; another
       source produces another publication.
 - id: publications.revision-ownership
-  category: consistency
   rule: A publication's current revision must belong to that publication.
   acceptance:
     given: Two publications each have revision history.
@@ -786,7 +676,6 @@ requirements:
     - A pointer to another publication's revision cannot commit.
     - Removing the current revision clears its pointer and preserves the publication and its identity.
 - id: publications.revision-ordering
-  category: consistency
   rule: observedAt is the source observation time. An older observation never overwrites the current revision;
     equal timestamps use the revision hash as a deterministic tie-breaker. A date-only or timezone-less
     crawler timestamp is interpreted as Asia/Shanghai local time before persistence.
@@ -797,7 +686,6 @@ requirements:
     - Date-only and timezone-less inputs persist as independently expected Shanghai-local instants.
     - Older observations cannot replace the current revision; equal-time larger hash wins.
 - id: publications.missing-only-repair
-  category: consistency
   rule: An explicit revisionPolicy=missingOnly repair batch creates publications that are absent but never moves an existing publication's current revision or observation fields. Ordinary batches omit revisionPolicy and retain observedAt ordering. Redelivery of an already current revision still re-registers missing object claims.
   acceptance:
     given: An existing publication and a missing-only batch containing different stale content with a later observation timestamp, followed by a missing-only batch for a new canonical URL.
@@ -806,7 +694,6 @@ requirements:
     - Existing title, current revision and revision count remain unchanged and the stale item is reported unchanged.
     - The previously missing publication is created normally.
 - id: publications.tombstones
-  category: consistency
   rule: 'Deletion is explicit: a tombstone item creates a tombstone revision for an existing publication
     and marks it deleted. Tombstoning an unknown publication is an idempotent no-op reported as unchanged
     with null publication and revision ids. A tombstone applied to an existing publication is reported
@@ -818,7 +705,6 @@ requirements:
     - Unknown deletion is unchanged with null publication/revision IDs and creates no publication.
     - Existing deletion is updated, sets deletedAt, and installs a tombstone revision.
 - id: publications.batch-idempotency
-  category: consistency
   rule: Batch identity is scoped by principalKey and batchId. Replaying the same canonical payload returns
     the stored result without reapplying writes; reusing the pair with another digest returns 409. clientRunId
     is likewise scoped by principalKey.
@@ -829,7 +715,6 @@ requirements:
     - Replay returns200 and exactly the stored result.
     - Changed content returns409; only one batch, run, and revision exist.
 - id: publications.batch-size
-  category: validation
   expectation:
     kind: json_body_limit
     surface: rest
@@ -844,14 +729,9 @@ requirements:
   rationale: The body-byte budget bounds memory independently of the per-batch item count; clients split
     oversized batches.
   acceptance:
-    given: The real ingestion HTTP route and valid machine credentials.
-    when: Post an exactly8MiB JSON body and an8MiB+1 body; separately feed an endless stream directly
-      to the Worker route.
-    then:
     - The inclusive byte boundary succeeds; the oversized request returns413 without persisting its batch.
     - The direct streaming route returns413 and cancels the stream after bounded over-read.
 - id: publications.partial-item-rejection
-  category: consistency
   rule: A source or item validation error is returned as a per-item rejected result and does not roll
     back other valid items in the batch. Batch-level identity, manifest, and database failures remain
     errors.
@@ -862,7 +742,6 @@ requirements:
     - The valid item is created while the invalid item is rejected.
     - Only the accepted publication and revision persist.
 - id: publications.objects
-  category: consistency
   rule: The server generates content-addressed object keys from registered manifests. Metadata may arrive
     before bytes. Planning permits only claims belonging to the accepted caller batch and distinguishes
     already verified objects from objects requiring upload. An authenticated Worker PUT verifies the declared
@@ -886,7 +765,6 @@ requirements:
     - If a previously staged part disappears or an in-flight upload observes a changed session,
       the client can retry the same batch. A matching verified final object can still confirm a replay.
 - id: publications.unchanged-objects
-  category: consistency
   rule: An unchanged item still re-registers its object claims against the current batch so a redelivery
     under a new batchId can plan uploads. When a claimed object has no verified bytes (status other than
     verified or linked), the item result carries objectsNeedingUpload entries ({ kind, sha256 }) and the
@@ -904,7 +782,6 @@ requirements:
       verified content.
     - After all uploads finish, redelivery omits objectsNeedingUpload and preserves the revision identity.
 - id: publications.outbox
-  category: consistency
   rule: Accepted revisions write a durable PublicationEventOutbox row in the same transaction. A future
     Queue consumer may derive work from this outbox; the ingestion path does not claim delivery until
     a real publisher exists.
@@ -919,7 +796,6 @@ requirements:
     - Outbox failure rolls back source/run/batch/publication/revision writes and leaves prior publication
       and outbox state unchanged.
 - id: publications.content-type
-  category: validation
   rule: The first accepted content type for an object kind and SHA-256 is canonical. Later equivalent
     MIME labels cannot change its key, size, canonical delivery type, or revision identity. Plans, authenticated
     PUT validation, and object reads use the canonical content type.
@@ -934,22 +810,15 @@ requirements:
     - PUT requires the canonical type. Conflicting sizes reject without silently rewriting pending or
       linked object metadata.
 - id: publications.required-upload-headers
-  category: validation
   rule: An upload plan returns the authenticated on-site Worker PUT URL and its required Content-Type
     header. The registered manifest determines object kind, SHA-256 and storage key; callers cannot override
     them through metadata headers. Upload plans never return R2 credentials or presigned URLs.
   acceptance:
-    given: A registered manifest and authenticated production object-plan route backed by local workerd
-      R2.
-    when: Inspect the exact plan and upload with missing, incorrect, or parameterized Content-Type, invalid
-      credentials, or forged metadata headers.
-    then:
     - The plan returns only the onsite authenticated PUT URL and canonical Content-Type, with no storage
       credentials.
     - Invalid credentials or Content-Type cannot write bytes. Forged metadata headers cannot override
       kind, SHA-256, or the generated storage key.
 - id: publications.source-registry
-  category: behavior
   rule: PublicationSource is the registry of who publishes. organizationLevel is a closed enum (university,
     office, department, college, center, research, service, program, society, journal, student, wechat, unknown)
     whose declaration order is the directory's display order. The crawler owns the upstream vocabulary,
@@ -957,16 +826,10 @@ requirements:
     The directory lists enabled, non-discovery-only sources, including one that has published nothing
     yet.
   acceptance:
-    given: Sources ingested with every known organization level plus an unrecognized or absent level,
-      including enabled sources with no publications.
-    when: Read the actual source directory and filter options after disabling one source and marking another
-      discovery-only.
-    then:
     - Known levels normalize case and whitespace; unknown and absent levels persist as unknown.
     - Only enabled non-discovery sources appear, including empty sources with zero counts and null lastPublishedAt.
     - Groups follow the declared enum order and public projections omit crawler-private fields.
 - id: publications.wechat-sources
-  category: behavior
   rule: WeChat official accounts share an article host. Each account has its own stable source ID
     under the WeChat official accounts group. Public visibility and withdrawal rules apply unchanged.
   acceptance:
@@ -979,7 +842,6 @@ requirements:
       summary and links to the original. It never presents that summary as the article body.
     - A full article uses the standard publication renderer. Withdrawn items remain unavailable.
 - id: publications.wechat-subscriptions
-  category: behavior
   rule: Expose the public WeChat archive as one RSS 2.0 channel per enabled, non-discovery
     account and one OPML 2.0 subscription list. The feed describes the limits of the archive.
     It contains at most the first twenty articles in the ordinary account list order.
@@ -1000,7 +862,6 @@ requirements:
     - A matching ETag permits revalidation. Changed or withdrawn content is reflected on the
       next origin read, using the same shared-cache lifetime as public publication metadata.
 - id: publications.wechat-campus-report
-  category: behavior
   rule: A metadata-only WeChat web detail may link to one separately dated, publicly visible campus
     report. Keep the original source, WeChat link, API representation and same-day reprint groups intact.
   acceptance:
@@ -1018,28 +879,19 @@ requirements:
     - Omit suggestions on weak or ambiguous evidence, no remaining public copy, or over eight candidates.
       No report body replaces the original and the suggestion stays out of the public API.
 - id: publications.object-size-limit
-  category: validation
   rule: The inclusive object manifest limit is 2,147,483,647 bytes for asset and media and 32 MiB for body_html,
     body_markdown and raw_page. These bounds are separate from the ingestion JSON body limit.
   acceptance:
-    given: Otherwise valid ingestion items with manifests for each object kind.
-    when: The batch route receives each kind's maximum object size and one byte more.
-    then:
     - Exactly 2,147,483,647 bytes is accepted for asset and media.
     - Exactly 32 MiB is accepted for body_html, body_markdown and raw_page.
     - One byte above the limit for the kind is rejected.
 - id: publications.revision-object-count
-  category: validation
   rule: A single revision accepts up to 200 object manifests including its bodies and attachments.
     A subsequent revision replaces the current object links, so a collection must fit in one revision.
   acceptance:
-    given: A public notice contains a large collection of distinct documents.
-    when: The crawler submits 201 manifests, retries the same batch ID with 200, and replays the accepted batch.
-    then:
     - The server rejects the oversized collection without recording a batch.
     - The corrected request and replay return the same receipt. The revision links and batch claims cover all 200 objects.
 - id: publications.batch-item-count
-  category: validation
   applies_to:
   - publication-ingestion
   expectation:
@@ -1049,14 +901,10 @@ requirements:
     inputs:
       items: {type: array, min_items: 1, max_items: 100, unique_items: false}
   acceptance:
-    given: An ingestion batch otherwise satisfies its source and item schema.
-    when: The declared request schema parses empty, 100-item and 101-item batches.
-    then:
     - The empty batch is rejected.
     - 100 items are accepted.
     - 101 items are rejected.
 - id: publications.ingestion-query-budget
-  category: behavior
   rule: Publication and revision decisions retain input order while state reads and object, image,
     claim, link, initial current-revision pointer, and event registration use bulk operations within one batch transaction. A 50-item
     batch with three objects and ten images per item uses at most 150 database queries on first ingestion
@@ -1069,7 +917,6 @@ requirements:
     - Replay returns the stored result, revisions remain unique, and each batch owns all 150 object claims.
     - An unchanged revision reuses matching image and object links without writing them again.
 - id: publications.transaction-timeout
-  category: consistency
   rule: A timed-out ingestion transaction returns its failure without immediately repeating the same
     work on the server. Serialization conflicts may retry at most three times; client redelivery retains
     batch identity and canonical payload idempotency.
@@ -1080,16 +927,11 @@ requirements:
     - A timeout is returned after the first attempt without writes.
     - Serialization conflicts may retry, with a maximum of three attempts.
 - id: publications.manifest-content-type
-  category: validation
   rule: Object manifests require a bare MIME type. MIME parameters such as charset are rejected.
   acceptance:
-    given: A valid object manifest uses text/html.
-    when: The input parser receives the bare MIME value and text/html with a charset parameter.
-    then:
     - The bare MIME value is accepted.
     - The parameterized value is rejected.
 - id: publications.public-list-filters
-  category: behavior
   rule: Public lists support type=news|notice, query, page, pageSize, and source/organizationLevel facets.
     Comma-separated and repeated list forms select the same values; duplicates collapse before the20-unique-source
     limit. Source and organization-level facets intersect.
@@ -1109,29 +951,20 @@ requirements:
       undated articles. An out-of-range Web page redirects to the last page with its filters intact,
       including page numbers beyond the database integer range. Empty results use page one.
 - id: publications.filter-draft-toolbar
-  category: presentation
   rule: News filters use search, common type, More source/organization/fold fields, and URL-applied chips in that order. These controls share one native GET draft, one Apply and adjacent Reset. Type edits and closing More do not submit or discard the draft. Pending and superseded responses preserve newer edits; explicit Reset, history and unrelated navigation initialize the target URL state.
   acceptance:
-    given: An isolated public list has news/notices in multiple sources and organization levels, with more than one page.
-    when: Desktop and mobile users edit fields, close/reopen More, apply through Enter or its real portaled submitter, and continue editing while actual GET responses are delayed or superseded.
-    then:
     - One native form submits the current draft; no early type navigation or separate More/search submission path remains. The submitter remains attached through native FormData construction.
     - Source alternatives retain OR semantics and type/organization conditions intersect; fold, repeated/canonical URLs, page reset, unknown filters, endless append and detail return retain their existing rules.
     - Applied chips describe only the target URL and preserve complete readable labels; dirty fields are explicitly marked unapplied. Native chip removal changes only its own intent, preserving other dirty fields and explicit empty/multiselect choices. Modified/new-tab clicks do not alter the current draft.
     - Reset/history follow their target URL; incremental loading does not clear drafts.
 - id: publications.public-empty-state
-  category: presentation
   rule: An empty News result distinguishes no public publications from no matches within an existing public collection. A bounded existence read reuses the complete public visibility predicate, excluding deleted, tombstoned, missing-current and nonpublic publication/revision records. Without a search, publication dates descend with undated records last. Folded lists keep the same representative rules.
   acceptance:
-    given: Isolated databases contain no rows, only hidden rows, or public news/notices filtered to an unknown source or unmatched query.
-    when: The public page reads each empty result and users recover through its retained controls.
-    then:
     - Hidden rows do not change the no-public-data result or expose their titles; public data with no matching rows offers a distinct no-match message and Reset.
     - Existence uses one bounded public-only read rather than an unfiltered count. Reads preserve stored data.
     - No sorting affordance claims unsupported order changes; the visible fixed order matches actual reads and fold behavior is unchanged.
 capabilities:
   publication-read:
-    title: Public publication list, detail, and verified object read
     auth: anon
     web: stable
     graphql: unavailable
@@ -1146,7 +979,7 @@ capabilities:
           Optional keyword uses publications.notice-analysis.
         - Supports source, organizationLevel, query, page, and pageSize filters. source and organizationLevel
           accept a list in either the comma-separated or the repeated-parameter form (see source-filtering).
-          query searches the indexed canonical URL, title and summary fields and understands campus
+          query searches the indexed canonical URL, title, summary, and approved campus details and understands campus
           questions using current analysis. Raw crawler metadata and archive HTML are never exposed.
         - 'Optional fold=1 (issue #1068, opt-in, default off) groups reprints of the same article across
           sections by normalized title and published date, returning one representative row per group
@@ -1180,7 +1013,6 @@ capabilities:
           ports, private/local hosts, non-raster responses, oversized bodies, and origin failures are
           rejected without caching.
     presentation:
-      kind: fields
       views:
         web-list:
           primary:
@@ -1217,7 +1049,6 @@ capabilities:
       items:
       - Verified Markdown content, sanitized media and attachment links.
   publication-source-directory:
-    title: Public publication source directory
     auth: anon
     web: stable
     graphql: unavailable
@@ -1237,7 +1068,6 @@ capabilities:
         - organizationLevel uses the same documented registry vocabulary in directory, list, and detail
           responses; unknown upstream values normalize to unknown.
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -1252,7 +1082,6 @@ capabilities:
       items:
       - Organization-level groups link to the filtered publication list.
   publication-ingestion:
-    title: Crawler publication batch ingestion
     auth: internal
     web: unavailable
     graphql: unavailable

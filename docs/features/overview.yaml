@@ -21,57 +21,35 @@ access:
     should return consistent overview information.
 requirements:
 - id: overview.bot-notice
-  category: presentation
-  rule: The homepage introduces the QQ bot with a short localized link to /usage/bot and a separate dismiss button.
-  acceptance:
-    given: A visitor opens the homepage with browser storage available.
-    when: They follow the link, return home and dismiss the notice.
-    then:
-    - The link opens the public Bot guide without requiring sign-in.
-    - The notice stays hidden on subsequent visits in that browser.
+  rule: >-
+    Show a localized homepage notice linking to the public /usage/bot guide. Its separate dismiss
+    button hides it on later visits in the same browser.
 - id: overview.legacy-tab-links
-  category: behavior
-  rule: Home and workspace tab bookmarks resolve to the same canonical module routes and preserve unrelated query parameters.
-  acceptance:
-    given: An old home or workspace link selects bus, links or notifications by tab.
-    when: A browser requests the bookmark.
-    then:
-    - A single redirect targets /catalog/bus, /catalog/links or /workspace/notifications with the tab parameter removed. The destination enforces its usual access rules.
+  rule: >-
+    Legacy home and workspace tabs redirect once to /catalog/bus, /catalog/links or
+    /workspace/notifications. Remove the tab selector, preserve unrelated query values and apply the
+    destination's ordinary access rules.
 - id: overview.public-web-analytics
-  category: privacy
-  rule: On the configured public origin, load Google Analytics only after the visitor opts
-    in to website analytics. Keep the Google tag in a separate document with a fixed URL and
-    no application content or referrer, including when Enhanced Measurement is on. Report fixed
-    home, search, course and section page groups and bounded interaction details. Do not associate
-    Google Analytics with site accounts or enable Google signals or ad personalization.
-  acceptance:
-    given: A public page, a configured GA4 web stream and a browser with no saved choice.
-    when: Decline, opt in from the privacy policy, search, navigate, then withdraw consent.
-    then:
-    - An unset or declined choice, Do Not Track, Global Privacy Control, a missing or invalid
-      measurement ID or a different origin starts no Google tag. The site remains usable.
-    - After consent, each completed supported page visit reports a fixed page group and title.
-      Engagement time only includes visible, focused intervals. Query changes do not repeat a page view.
-      A 90% scroll, outbound click and download click each count at most once per view.
-    - Record completed site navigation between eligible views by page group and action, including
-      back and forward. Ignore typing, fragments and history outside the site.
-    - Count each completed global search once by page or dialog, public result count and outcome.
-      Report failures separately. Only send a preset term for a whole-query match in a fixed
-      public vocabulary. Count public selections by category and one-based position within it.
-      Exclude workspace results from counts and clicks. Do not replay searches on opt-in.
-    - For public course and section filters, count the first edit in each cycle and each valid
-      submission by fixed form ID. Never send form contents, arbitrary input, link targets,
-      raw URLs, entity IDs, account identities or authorization data. Personal lists, private
-      pages, errors and authorization callbacks do not run the tag.
-    - The short prompt offers equal allow and decline choices and links to the privacy policy
-      from public pages. Opening the policy leaves consent unchanged. Its controls stay available
-      after a choice so the visitor can turn detailed analytics off or back on.
-    - Both locales explain cookies, purposes and controls. Preserve earlier refusals and ask
-      again before expanding an earlier grant. The browser remembers the new choice.
-      Withdrawal stops reporting across open tabs and expires site analytics cookies.
-      These cookies have a maximum lifetime of 90 days.
+  rule: >-
+    On the configured public origin, enable Google Analytics only after opt-in with a valid stream.
+    Do Not Track, Global Privacy Control, no choice or refusal prevent loading. Host the tag in a
+    fixed separate document without app content or referrer, even with Enhanced Measurement. Disable
+    Google signals and ad personalization. Never link analytics to accounts. Report completed home,
+    search, course and section views by fixed group and title, counting focused visible engagement
+    only. Query edits do not create new views. Scroll at 90%, outbound click and download count at
+    most once per view. Report completed navigation, including Back and Forward, without typing,
+    fragments or off-site history. Count each completed page or dialog search once with public
+    result count and outcome. Report failures separately. A preset term is allowed only for a
+    whole-query match in the fixed public vocabulary. Count public selections by category and
+    one-based rank. Exclude workspace results and never replay searches after opt-in. Public course
+    and section filter metrics count the first edit per cycle and each valid submit by form ID.
+    Exclude text, field values, raw URLs, destinations, entity IDs, identities and auth data.
+    Personal routes, private pages, errors and callbacks do not run the tag. The localized consent
+    prompt offers equal choices and links to Privacy without changing consent. Explain purposes,
+    cookies and controls in both locales. Preserve refusals and reconfirm expanded grants. Permanent
+    consent controls remember choices. Withdrawal stops reporting across tabs and expires analytics
+    cookies. Those cookies last no more than 90 days.
 - id: overview.decision-page
-  category: presentation
   requirement_refs: [overview.activity-date-groups]
   expectation:
     kind: home_layout
@@ -89,70 +67,41 @@ requirements:
     preserve_positions_during_sign_in: false
     guest_sign_in_links: [sections, courses, teachers]
     guest_shortcuts: [websites, mobile_app]
+    heading_search: none
     sidebar: complete_directory
-  acceptance:
-    given: An anonymous visitor opens the homepage at desktop and mobile widths.
-    when: The visitor reads the campus information, the campus services and the sidebar directory, switches layouts and reloads.
-    then:
-    - Guests see departures first and one teaching-section directory entry. Signed-in visitors see their schedule before departures.
-    - The chosen preset controls panel order and survives reload. Guests and signed-in visitors can restore the default columns.
-    - Sign-in retains keyboard focus on public notices. A failed personal download leaves the public cards and website directory available. Retry only reloads the private panels.
-    - At 320 CSS pixels with 200% text, headings, links, campus information and layout controls
-      stay inside their own cards and controls for guests and signed-in visitors.
-    - Edit mode supports dragging any of the six card headers from the default layout or a preset. Dropping outside a card or cancelling leaves the order unchanged.
-    - Moving a card keeps keyboard focus on its move control, switching direction at either end.
-    - Resolving the viewer and rearranging panels preserve each public board read for the current visit.
-    - Pin controls are separate from website links. A failed pin keeps its previous state and the open schedule tab.
+  acceptance: >-
+    Guests see departures first and one teaching-section directory link. Signed-in viewers see
+    schedule first. Presets survive reload and both audiences can reset their layout. Sign-in
+    retains notice focus. Failed personal reads preserve public cards and links and retry only those
+    private panels. At 320 CSS pixels and 200% text, card contents and controls stay within their
+    bounds. All six card headers are draggable. Escape and drops outside a card preserve order.
+    Keyboard moves retain focus on the move control, switching direction at an edge. Reordering and
+    resolving identity do not reread public boards during the current visit. Separate pin and
+    website actions. A failed pin preserves prior state and the open schedule tab.
 - id: overview.home-section-recovery
-  category: behavior
-  rule: Homepage sections isolate bounded reads and distinguish timeout from exception in sanitized
-    home.section.degraded events. A failed public editorial section makes the entire HTML representation
-    ineligible for shared caching; a successful empty section remains eligible. Notices, activities, weather and bus
-    each offer a retry that reads only that module through a no-store endpoint. The full news and notices
-    entry remains available during failure. Request success must not be described as a source update time.
-  acceptance:
-    given: An owned database contains a public current notice and a bus timetable.
-    when: A real table lock exhausts the homepage notice budget, then read permissions fail and recover.
-    then:
-    - The rest of the homepage stays usable, timeout and exception are observed, and degraded HTML is not retained by the shared SSR cache admission boundary.
-    - The homepage and its individual retries finish sending their fallback while the read remains blocked beyond its 1.5-second budget. The Worker releases the database client when the late read settles.
-    - Module retries recover the actual notice, activity and bus read after the failure is removed, without application business writes.
-    - Chinese and English desktop and mobile visitors retain the working archive and article links.
+  rule: >-
+    Each public module has its own 1.5-second read budget and no-store retry. Timeout and exception
+    log different sanitized home.section.degraded details. Return fallback while the read is still
+    blocked and release its database client when it settles. A failed public editorial module
+    prevents shared HTML storage. A successful empty one remains cacheable. Recovery reloads only
+    notices, activities, weather or bus as requested, without business writes. Keep archive and
+    article links usable in both locales and responsive layouts. Request success never substitutes
+    for source update time.
 - id: overview.home-activity-recovery
-  category: behavior
-  rule: A failed public campus-activity summary has its own no-store retry. Retrying preserves the
-    existing activity grouping and date semantics and does not re-read notices, weather or bus.
-  acceptance:
-    given: An owned database has a current public activity and its runtime SELECT permission is revoked.
-    when: The homepage degrades, then permission is restored and the visitor retries the activities module.
-    then:
-    - The actual activity and its working detail link recover without a page reload.
-    - The browser makes only the activities-module request and the activity's persisted facts remain unchanged.
+  rule: >-
+    Retry a failed activity summary through its no-store module route without reload, writes or
+    rereading other modules. Restore the current activity grouping, dates and detail links.
 - id: overview.home-weather-recovery
-  category: behavior
-  rule: A cold homepage weather module retries independently after its actual weather cache becomes
-    available. Reading cached weather preserves source facts and fetchedAt and never writes observation history.
-  acceptance:
-    given: The private Worker has no weather snapshots and renders its unavailable weather state.
-    when: The existing fixture warms both campus keys in the public KV namespace and the visitor clicks the weather retry control.
-    then:
-    - Both actual campus snapshots appear and the browser requests only the weather module.
-    - A missing Shanghai date leaves the current range blank. The first few hours use the same rolling
-      24-hour window as the campus weather page, including a reading exactly on the hour.
-    - Original fetchedAt and snapshot facts remain identical in KV, and observation history remains unchanged.
+  rule: >-
+    A cold weather retry reads only weather. Show both cached campuses, keeping source facts and
+    fetchedAt unchanged and writing no observation history. Use the weather page's rolling 24-hour
+    window even at the exact hour. A missing Shanghai date leaves the current range blank.
 - id: overview.deadline-state-labels
-  category: presentation
-  rule: Home urgency and focus items retain their actual due date and explicitly label incomplete due
-    homework and todos as overdue using the task-list instant contract. Completed items, advisory homework,
-    missing deadlines and future deadlines must not receive an overdue badge.
-  acceptance:
-    given: An owner has an incomplete overdue todo and a homework deadline later today.
-    when: Chinese and English desktop and mobile visitors read the homepage and follow the task link.
-    then:
-    - The old todo carries the overdue label and original date; the future homework has no overdue label.
-    - The direct task destination remains reachable and agrees with the task state.
+  rule: >-
+    Home urgency and focus keep actual due dates and exact task links. Label eligible incomplete
+    tasks overdue by the due instant. Completed items, advisory homework, unknown and future
+    deadlines have no badge.
 - id: overview.activity-date-groups
-  category: behavior
   expectation:
     kind: ordered_page
     operation: public_home_activities
@@ -170,207 +119,93 @@ requirements:
     max_per_group: 5
     order: [start, youngId]
     display_limits: shared_compact_and_wide
-    display_dates: actual_range_or_known_start_only
+    display_dates: day_heading_or_range_with_long_activity_end_date
     unknown_start_destination: catalog_unknown_date_view
-  acceptance:
-    given: Future and ongoing long ranges, concrete sessions, start-only facts, midnight controls and invalid dates.
-    when: The home reads its two bounded activity groups under the application database role.
-    then:
-    - Concrete sessions survive the limit independently of earlier long ranges, with deterministic ties.
-    - Linked activity titles use the same ticket icon and wrapping as the activity directory.
-    - Shanghai-midnight classification and all original activity timestamps remain accurate without writes.
+  acceptance: >-
+    Render linked titles with the same ticket icon and wrapping as the activity directory. Concrete
+    sessions keep their own limit and actual times under Shanghai day headings. Long ongoing ranges
+    can show an end-date summary with the full range in detail. Classifying rows at midnight writes
+    nothing and leaves original timestamps unchanged.
 - id: overview.public-notice-headlines
-  category: behavior
-  rule: The home notice summary reads only a bounded prefix of public current publication headlines,
-    preserving list visibility and ordering without counting the archive or fetching attachment metadata.
-    Empty and failed reads remain distinct; the full publication list retains its pagination contract.
-  acceptance:
-    given: Public, deleted, tombstoned, non-public and undated publications with tied publication dates.
-    when: The home headline reader requests the latest rows under the application database role.
-    then:
-    - The selected headline facts match the public list prefix, including current revision titles and stable ordering.
-    - No total count or publication object query is issued, and empty results remain empty.
+  rule: >-
+    Read just a bounded prefix of public current notice headlines, retaining visibility, revision
+    title and stable order. Skip total counts and publication-object reads. Distinguish empty from
+    failure and preserve full list pagination.
 - id: overview.legacy-preview-week
-  category: behavior
-  rule: Legacy overview links redirect to / while preserving overviewWeek. The private
-    homepage projection includes the requested preview week without changing the snapshot's current-day focus.
-  acceptance:
-    given: An isolated subscriber has one class on the snapshot date and another two weeks later.
-    when: The browser follows the legacy overview route with and without the later preview week.
-    then:
-    - Both requests arrive at / with their original date parameters.
-    - The later class is included only when its preview week is requested, while the focus stays on the current class.
+  rule: >-
+    Legacy overview links redirect to / with overviewWeek preserved. The owner preview adds classes
+    for the requested week while the primary focus still uses today's clock.
 - id: overview.now-next-first
-  category: presentation
-  rule: 'The overview focus is selected from today and the next six Shanghai calendar days: first the
-    current incomplete timed event, then an overdue incomplete homework/todo from today, then the next
-    incomplete item in timeline order. If none is actionable, no focus item is selected.'
-  acceptance:
-    given: The seven-day agenda includes an ongoing event, overdue homework, completed todo, next session
-      and tomorrow exam.
-    when: The real overview agenda builder and focus selector choose the next action.
-    then:
-    - Current events precede today overdue tasks; those precede the next incomplete item.
-    - Later days are eligible within the seven Shanghai calendar-day agenda, and an all-completed agenda
-      returns no action.
+  rule: >-
+    Within today and the next six Shanghai dates, choose the current incomplete timed item first,
+    then a due incomplete task from today, then the next incomplete timeline item. With none
+    eligible, omit focus.
 - id: overview.current-semester-priority
-  category: presentation
-  rule: The overview prioritizes actionable events from every subscribed Section within its rolling
-    date window, including still-relevant events from past terms, personal todos and independently subscribed
-    activities. Current-semester context and history links follow actionable content; no current-term
-    subscriptions must not replace the overview. The semester calendar remains scoped to its selected term.
-  acceptance:
-    given: An isolated owner has a historical Section with a current makeup class and deadline, a personal
-      todo and an independently subscribed activity, with and without an additional current-term subscription.
-    when: Chinese and English overview pages render at class, deadline, todo and activity times on desktop
-      and mobile.
-    then:
-    - The historical class, homework and activity remain eligible for the focus card, and the personal todo
-      remains visible in the action stack.
-    - With only historical subscriptions, the term context and history links follow the focus instead of
-      replacing it.
+  rule: >-
+    Actionable historical subscribed courses, task deadlines, personal todos and directly saved
+    activities remain eligible in the rolling overview window. Term context and links follow
+    actionable content even without current subscriptions. The semester calendar remains scoped to
+    its selected term.
 - id: overview.homework-todo-layered
-  category: presentation
-  rule: 'Homework and todo deadline groups use Shanghai calendar days: due today, due in the next three
-    days excluding today, and all pending. The first two groups are disjoint. Undated pending items remain
-    in all-pending only; completed items are excluded from every pending group.'
-  acceptance:
-    given: Homework and todos cover the preceding day, both today boundaries, next three days, fourth
-      day, no deadline and completed state.
-    when: The real homework and todo bucket functions run under UTC, Shanghai and Los Angeles process
-      time zones.
-    then:
-    - Today and upcoming-three-day buckets are disjoint and use Shanghai dates.
-    - The upcoming bucket begins tomorrow at 00:00 and ends before the fourth day at 00:00.
-    - Undated pending items appear only in all-pending; completed items appear in none of the pending
-      buckets.
+  rule: >-
+    Separate today's deadlines from the next three days, from tomorrow 00:00 through the fourth
+    day's 00:00 exclusive in Shanghai. Undated pending tasks appear only in all-pending and
+    completed tasks in none of these lists.
 - id: overview.compact-snapshot
-  category: consistency
-  rule: Compact overview counts, sample selection, membership roles, task state and visible homework
-    comment counts reflect one snapshot of the signed-in viewer. Read catalog details for the selected
-    samples in the same snapshot. Counts-only requests skip sample details.
-  acceptance:
-    given: A member has pending homework with visible and hidden comments, and a task due in the same window.
-    when: The member becomes a teaching assistant and completes homework and a task while a homework
-      title changes and a visible comment is deleted during an overview read.
-    then:
-    - The first response keeps the original role, title, counts, visible comment count and pending items together.
-    - The next request sees all committed changes together.
-    - A counts-only request returns the same totals without reading sample comments or catalog details.
+  rule: >-
+    Membership roles, selected titles, pending state, counts, comment visibility and sample catalog
+    facts share one committed snapshot. Changes become visible together on a subsequent read.
+    Counts-only returns the same totals without sample comments or catalog details.
 - id: overview.upcoming-exam-counts
-  category: behavior
-  rule: Upcoming exam counts are shared between the workspace web navigation, REST overview, and MCP overview.
-    They include known-date exams until the exclusive completion cutoff in exam.completion-time-zone,
-    including an overnight exam that started yesterday. Undated exams do not enter the count.
-  acceptance:
-    given: An isolated subscriber has ended, date-unknown, all-day, ongoing, later-today and tomorrow exams.
-    when: Real session shell navigation, REST, GraphQL and OAuth HTTP MCP overview reads run at the same
-      reference time.
-    then:
-    - All four surfaces report the same four upcoming exams.
-    - REST and MCP samples contain exactly the known-date all-day, ongoing, later-today and tomorrow records.
+  rule: >-
+    Workspace Web navigation and overview, REST and MCP share upcoming exam counts. Include
+    known-date all-day, overnight, ongoing and future exams until their exclusive cutoff under
+    exam.completion-time-zone. Undated exams are excluded. REST and MCP samples use the same
+    eligibility.
 - id: overview.historical-subscriptions-remain-discoverable
-  category: presentation
-  rule: A zero current-semester subscription count must not be presented as no course history when total
-    subscriptions remain; web and assistant surfaces must offer a path to past-term sections, homework,
-    schedules, and exams.
-  acceptance:
-    given: An isolated owner has a historical section with homework, a schedule and an exam, and no current-term subscriptions.
-    when: Desktop and mobile users follow the actual overview history links, then an OAuth MCP client reads the snapshot, subscriptions and semester-filtered personal lists.
-    then:
-    - Every web history link displays the owner's historical record, including the mobile calendar agenda.
-    - The MCP snapshot reports one total and zero current-term subscriptions; the subscription list preserves the past semester.
-    - Personal homework, schedule and exam tools return the historical section for its semester and no records for the current semester.
+  rule: >-
+    When current term has no subscriptions but earlier terms do, Web links still reach historical
+    sections, homework, schedule and exams, including the mobile agenda. MCP snapshot keeps both
+    counts and scoped lists resolve the historical semester without assigning its data to the
+    current term.
 - id: overview.focused-extracts-share-window
-  category: consistency
-  rule: With the same atTime and default inputs, the workspace snapshot, next-class and deadline tools
-    use the same seven-day horizon. Explicit supported horizon arguments override only the requested tool's
-    window.
-  acceptance:
-    given: An isolated subscriber has a next class and deadlines immediately before, at and within the
-      default seven-day range, exactly at its exclusive end and one day later.
-    when: Actual OAuth HTTP MCP snapshot, next-class and deadline tools run in default and full modes
-      with a fixed atTime, then the deadline tool receives explicit one- and nine-day windows.
-    then:
-    - Snapshot and next-class agree; a class beyond seven days is absent from both.
-    - Default full deadline lists match the snapshot, include the start and exclude the seven-day end.
-    - Explicit deadline windows change only that call and leave the snapshot unchanged.
+  rule: >-
+    Given the same atTime, snapshot, next-class and deadline tools share a seven-day default window.
+    Include its start and exclude its end. Default full deadlines match snapshot, while an explicit
+    supported horizon changes only that request.
 - id: overview.workspace-card-priority
-  category: presentation
-  rule: Workspace cards present the actionable title, type, known time, status and direct destination
-    before the secondary date, weekday and context. Missing source time is omitted rather than inferred
-    from the ordering value.
-  acceptance:
-    given: An isolated subscriber has a current class and an upcoming homework deadline.
-    when: Desktop and mobile overview focus cards render at class and homework times.
-    then:
-    - The title, type, time and status are individually visible before the date, weekday and context.
-    - The card's direct link opens the precise class or homework destination.
+  rule: >-
+    Show individual actionable title, type, known time, status and exact destination before
+    supporting date, weekday and context. Keep unknown times absent.
 - id: overview.public-html-viewer-independent
-  category: privacy
-  rule: Public homepage HTML and page data contain no viewer identity, personal counts or private workspace
-    state. The homepage load never reads the authenticated viewer, so a signed-in request renders the same
-    public page and resolves its own overview on the client instead of embedding private state in public discovery.
-  acceptance:
-    given: Two isolated session owners have different task and subscription state.
-    when: Their homepage requests are followed by anonymous Chinese and English HTML and decoded page-data requests with no browser JavaScript.
-    then:
-    - Signed-in requests render the public homepage without either owner's task titles or counts in the response body.
-    - Anonymous homepage HTML and page-data expose neither owner's identity or task titles and contain no personal navigation projection.
+  rule: >-
+    Public homepage HTML and page data omit viewer IDs, task titles, counts and private navigation
+    for all visitors. The loader does not read user state. Signed-in browser hydration resolves its
+    own overview.
 - id: overview.personal-next-action-page
-  category: presentation
-  rule: The default signed-in layout starts with Today's schedule in Shanghai time. The View calendar
-    link beside the date opens that calendar day. The next seven days are available in the same card
-    with the same underlying event range.
-  acceptance:
-    given: A subscriber has an ongoing class, a subscribed activity, homework and personal tasks.
-    when: The subscriber switches between Today and Next 7 days by keyboard or touch.
-    then:
-    - Today shows times, titles and available locations in chronological order, with ongoing and overdue items marked.
-    - In both views linked titles show the same icons as the personal calendar. Homework and exams
-      show the course name below the title in smaller text when available.
-    - Next 7 days covers today and the next six Shanghai dates. The current focus precedes outstanding
-      deadlines and upcoming events. Completed tasks are absent from both views.
-    - Selecting a todo in either view opens that exact task even when another has the same title.
-    - Switching views or moving the schedule card keeps its loaded events. A reload restores the
-      layout and starts on Today.
+  rule: >-
+    Start the signed-in layout on Today in Shanghai time with a link to that day's calendar. Show
+    chronological times, titles and locations, with ongoing and overdue labels. Next 7 days adds the
+    next six campus dates from the same loaded data, with focus before deadlines and upcoming
+    events. Both omit completed work, use personal calendar icons and show available course names
+    below homework and exams. A todo opens its exact record even with duplicate titles. View
+    switches and card moves keep loaded events. Reload restores layout and starts on Today.
 - id: overview.workspace-card-disambiguation
-  category: presentation
-  rule: Course, section, campus and relevant priority context remain available to distinguish similarly
-    named objects without crowding the title.
-  acceptance:
-    given: Two subscribed sections share one course title but have different codes and campus rooms, and two same-title todos have different priorities.
-    when: Desktop and mobile overviews render each class as current.
-    then:
-    - Focus and upcoming rows retain the exact section code and campus while keeping the course title separate; the focused class is not duplicated.
-    - Both same-title todos retain their individual high/low priority labels.
+  rule: >-
+    Separate course title from section code and campus. Do not duplicate the focused class in
+    upcoming items. Show each same-title todo's own priority.
 - id: overview.compact-operational-fields
-  category: presentation
-  rule: Compact workspace cards and default MCP output omit platform audit timestamps and repeated parent
-    objects.
-  acceptance:
-    given: An isolated owner has a dated todo, homework and exam.
-    when: The actual OAuth HTTP MCP default overview and signed desktop/mobile cards render.
-    then:
-    - MCP samples retain operational IDs, titles, times and offering context but omit audit timestamps and repeated nested child collections.
-    - Visible cards omit audit labels and timestamps.
+  rule: >-
+    Compact cards and default MCP retain IDs, titles, times and offering context while omitting
+    audit timestamps and repeated parent or child collections.
 - id: overview.activity-owner-transition
-  category: privacy
-  rule: The homepage overview and activity reads and rendered state are keyed by the authenticated owner as well as locale
-    and dates. Every homepage navigation refreshes the session identity. Changing owner clears the previous owner’s activities, cancels pending requests and rejects
-    late results. An unresolved activity read shows loading rather than claiming the agenda is empty.
-  acceptance:
-    given: Two isolated owners have different ongoing subscribed activities, and the first owner’s overview or activity response
-      is either already displayed or held after the real server has answered.
-    when: Session cookies change and same-document workspace navigation loads the second owner at the same
-      locale and date range, then the first owner’s held response is released.
-    then:
-    - The second owner triggers a fresh read and displays only their own activity; a DOM observer detects
-      no frame combining the second owner’s workspace with the first owner’s activity.
-    - A pending or failed activity read keeps known classes and tasks visible and suppresses empty
-      schedule messages. Retry repeats only the failed read. Removing the session clears personal content.
+  rule: >-
+    Key overview and activity reads by owner, locale and dates. Refresh identity on every home
+    navigation. On owner change cancel previous requests, clear their state and fetch the new owner.
+    Ignore late results and never render mixed owners. While activity is unavailable or pending,
+    keep known classes and tasks visible without an empty claim. Retry only the failed read.
+    Sign-out clears all personal content.
 - id: overview.card-order
-  category: presentation
   applies_to:
   - authenticated-overview
   expectation:
@@ -383,29 +218,17 @@ requirements:
     - focus
     - urgency
     - upcoming
-  acceptance:
-    given: A signed-in visitor has an ongoing event, upcoming items, due tasks and older overdue work.
-    when: The visitor opens Next 7 days in the schedule card.
-    then:
-    - Both languages follow this order at 390 and 1280 pixels without horizontal page overflow.
-    - The focus spans the full card. The two lists sit side by side when both fit and stack in a narrow card.
-    - Today's deadlines precede the backlog. Earlier deadlines keep their original dates, most recent first.
-      A control reveals all remaining overdue tasks when the preview is full.
-    - Each item appears once. Calendar, homework, todo and exam destinations remain reachable.
-      The separate shortcuts card keeps the position chosen in the layout editor.
+  acceptance: >-
+    At 390 and 1280 pixels in both locales, focus spans the card. Urgency and upcoming sit side by
+    side when they fit and stack otherwise. Today's deadlines lead overdue items with original
+    dates, newest first. Offer a control for the remaining overdue backlog. Show each task once,
+    retain calendar, assignment, todo and exam links and leave shortcuts in their saved position.
 - id: overview.omit-empty-bands
-  category: presentation
-  rule: The weekly view omits empty urgency and upcoming lists. When the selected view is empty,
-    one short message appears once the activity read succeeds. Term context follows the schedule.
-  acceptance:
-    given: An authenticated owner has no actionable dated items.
-    when: The overview completes its real activity read at desktop and mobile widths in both locales.
-    then:
-    - Today and Next 7 days each show an empty message specific to the selected range.
-    - Someone with historical subscriptions still has links to earlier sections, homework,
-      calendars and exams. A new visitor has actions for finding sections.
+  rule: >-
+    Omit empty urgency and upcoming groups. After successful activity load, one message describes
+    the selected empty Today or Next 7 days range. Keep historical task and calendar links when
+    available, or section setup for new users.
 - id: overview.native-actionable-projection
-  category: privacy
   applies_to:
   - authenticated-overview
   expectation:
@@ -441,36 +264,22 @@ requirements:
       subscriptions/totalCount: true
       subscriptions/currentSemesterCount: true
     concealed_source_values: true
-  acceptance:
-    given: Two isolated owners have different todo state and one has a historical TA subscription, class, exam, homework and activity.
-    when: Scoped REST callers read the actionable overview at a fixed Shanghai instant.
-    then:
-    - The response uses the shared seven-day action ordering and complete deadline groups, retaining undated pending work and historical context.
-    - Homework and todo deadlines use the personal calendar's exact-item links, keeping private todo selection in the URL fragment.
-    - TA homework due exactly at the anchor or earlier and completed work are excluded, while future and undated TA work remain.
-    - Only the declared projection is returned, without account data, a calendar feed credential or the other owner's state.
-    - English requests localize course and teacher labels while preserving section codes, custom places and source exam-mode text.
+  acceptance: >-
+    Use the common seven-day focus, urgency and upcoming ordering and complete deadline groups.
+    Undated pending and historical context remain. Homework and todo links select the exact task
+    through personal calendar destinations, with private todo selection in the fragment. Omit
+    completed items and TA homework due at or before the anchor; retain future and undated TA tasks.
+    Exclude account data, private calendar credentials and foreign state. English localizes course
+    and Teacher names without changing section codes, custom places or source exam-mode text.
 - id: overview.native-read-authorization
-  category: authorization
-  rule: GET /api/workspace/overview/actionable accepts an authenticated session or a valid workspace.overview:read
-    Bearer token. A supplied malformed, invalid or insufficient-scope Bearer returns 401 even with a valid session cookie.
-    Successful reads are private and no-store; invalid atTime values return 400. This route does not expose a calendar feed credential.
-  acceptance:
-    given: An isolated owner has a session and resource-bound OAuth grant.
-    when: Anonymous, cookie, narrowly scoped and invalid Bearer requests reach the real HTTP endpoint.
-    then:
-    - Only the session and correctly scoped token receive the private owner projection; denied Bearers do not fall back to the cookie.
+  rule: >-
+    GET /api/workspace/overview/actionable uses owner session or correctly scoped
+    workspace.overview:read bearer. An invalid or under-scoped bearer returns 401 without cookie
+    fallback. Invalid atTime returns 400. Successful replies are private and no-store and expose no
+    feed credential.
 capabilities:
   authenticated-overview:
-    title: Authenticated Workspace Overview
     auth: user
-    links:
-      models:
-      - User
-      - Section
-      - Homework
-      - Todo
-      - Exam
     web:
       pages:
       - /
@@ -507,7 +316,6 @@ capabilities:
       fields:
       - parent: Workspace
         name: overview
-        auth: user
         required_scopes:
         - workspace.overview:read
         rest_equivalent: GET /api/workspace/overview
@@ -527,7 +335,6 @@ capabilities:
         - Default/full samples contain dueTodos[], dueHomeworks[], and upcomingExams[] from the same compact
           overview read operation.
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -551,7 +358,6 @@ capabilities:
           secondary:
           - items.time
           - items.detail
-          tertiary: []
         mcp-workspace-overview-get:
           primary:
           - overview.pendingHomeworksCount
@@ -562,7 +368,6 @@ capabilities:
           - samples.dueTodos
           - samples.dueHomeworks
           - samples.upcomingExams
-          tertiary: []
       items:
       - Focus action, merged overdue and due-today list, then one seven-day upcoming list with no cross-band duplicate items. Empty bands are omitted; term/history context is conditional and shortcuts follow decisions.
     requirement_refs:
@@ -571,17 +376,9 @@ capabilities:
     - user.shell-viewer
     - overview.historical-subscriptions-remain-discoverable
   workspace-shell-navigation:
-    title: Workspace Shell Navigation Summary
     description: Private Web-only projection used to hydrate viewer identity and workspace sidebar counts
       without adding a public API surface.
     auth: user
-    links:
-      models:
-      - UserSectionSubscription
-      - Schedule
-      - Homework
-      - Todo
-      - Exam
     web:
       pages:
       - /
@@ -596,29 +393,19 @@ capabilities:
     graphql: unavailable
     mcp: unavailable
     presentation:
-      kind: fields
       views:
         web:
           primary:
           - navigation.title
           secondary:
           - navigation.count
-          tertiary: []
     requirement_refs:
     - rendering-and-cache.personal-overlays-4
     - rendering-and-cache.personal-overlays-5
     - user.shell-viewer
     - overview.historical-subscriptions-remain-discoverable
   workspace-snapshot:
-    title: Assistant Workspace Snapshot & Focused Extracts
     auth: user
-    links:
-      models:
-      - User
-      - Section
-      - Homework
-      - Todo
-      - Exam
     web: unavailable
     rest: unavailable
     mcp:
@@ -649,7 +436,6 @@ capabilities:
         - Default and full modes share the window, pagination and records. Full mode includes extra
           fields on the same records.
     presentation:
-      kind: fields
       views:
         mcp-workspace-snapshot-get:
           primary:
@@ -660,12 +446,9 @@ capabilities:
           - upcomingDeadlines
           - todos
           - bus
-          tertiary: []
         mcp-workspace-schedule-next:
           primary:
           - nextClass
-          secondary: []
-          tertiary: []
         mcp-workspace-deadline-list:
           primary:
           - deadlines.at
@@ -673,27 +456,23 @@ capabilities:
           secondary:
           - deadlines.payload
           - total
-          tertiary: []
     requirement_refs:
     - rendering-and-cache.personal-overlays-4
     - rendering-and-cache.personal-overlays-5
     - user.shell-viewer
     - overview.historical-subscriptions-remain-discoverable
   anonymous-overview:
-    title: Anonymous Homepage
     auth: anon
     web:
       pages:
       - /
     presentation:
-      kind: fields
       views:
         web:
           primary:
           - catalog.title
           secondary:
           - catalog.description
-          tertiary: []
       items:
       - Public introduction links to course, section and teacher discovery.
     requirement_refs:

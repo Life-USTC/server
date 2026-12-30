@@ -127,46 +127,6 @@ export const teacherPublicListSelect = {
   },
 } satisfies Prisma.TeacherSelect;
 
-export const sectionSummarySelect = {
-  id: true,
-  jwId: true,
-  code: true,
-  credits: true,
-  stdCount: true,
-  limitCount: true,
-  courseId: true,
-  semesterId: true,
-  campusId: true,
-  openDepartmentId: true,
-  course: {
-    select: {
-      id: true,
-      jwId: true,
-      code: true,
-      ...persistedLocalizedNameSelect,
-    },
-  },
-  semester: {
-    select: {
-      id: true,
-      jwId: true,
-      nameCn: true,
-      code: true,
-    },
-  },
-  campus: {
-    select: {
-      id: true,
-      jwId: true,
-      ...persistedLocalizedNameSelect,
-      code: true,
-    },
-  },
-  teachers: {
-    select: teacherPublicIdentitySelect,
-  },
-} as const satisfies Prisma.SectionSelect;
-
 /** Stable public section identity and course/semester context for child records. */
 export const sectionPublicContextSelect = {
   id: true,
@@ -188,45 +148,6 @@ export const sectionPublicContextSelect = {
   },
 } as const satisfies Prisma.SectionSelect;
 
-/** Lightweight section include for list/match scenarios. */
-export const sectionCompactInclude = {
-  course: {
-    include: {
-      educationLevel: true,
-      category: true,
-      classify: true,
-      classType: true,
-      gradation: true,
-      type: true,
-    },
-  },
-  semester: true,
-  campus: true,
-  openDepartment: true,
-  teachers: { select: teacherPublicIdentitySelect },
-} satisfies Prisma.SectionInclude;
-
-/** Common include object for sections. */
-export const sectionInclude = {
-  course: {
-    include: {
-      educationLevel: true,
-      category: true,
-      classify: true,
-      classType: true,
-      gradation: true,
-      type: true,
-    },
-  },
-  semester: true,
-  campus: true,
-  openDepartment: true,
-  examMode: true,
-  teachLanguage: true,
-  teachers: { select: teacherPublicIdentitySelect },
-  adminClasses: true,
-} satisfies Prisma.SectionInclude;
-
 /** Common include object for courses. */
 export const courseInclude = {
   educationLevel: true,
@@ -236,6 +157,35 @@ export const courseInclude = {
   gradation: true,
   type: true,
 } satisfies Prisma.CourseInclude;
+
+/** Public catalog Section shape without unbounded child collections. */
+export const sectionCatalogInclude = {
+  course: {
+    include: courseInclude,
+  },
+  semester: true,
+  campus: true,
+  openDepartment: true,
+  examMode: true,
+  teachLanguage: true,
+} satisfies Prisma.SectionInclude;
+
+/** Lightweight section include for list/match scenarios. */
+export const sectionCompactInclude = {
+  course: { include: courseInclude },
+  semester: true,
+  campus: true,
+  openDepartment: true,
+  teachers: { select: teacherPublicIdentitySelect },
+} satisfies Prisma.SectionInclude;
+
+/** Common include object for sections. */
+export const sectionInclude = {
+  ...sectionCompactInclude,
+  examMode: true,
+  teachLanguage: true,
+  adminClasses: true,
+} satisfies Prisma.SectionInclude;
 
 /** Public catalog teacher detail (no postcode, qq, wechat, or age). */
 export const teacherPublicDetailSelect = {
@@ -262,18 +212,6 @@ export const teacherPublicDetailSelect = {
     },
   },
 } satisfies Prisma.TeacherSelect;
-
-/** Public catalog Section shape without unbounded child collections. */
-export const sectionCatalogInclude = {
-  course: {
-    include: courseInclude,
-  },
-  semester: true,
-  campus: true,
-  openDepartment: true,
-  examMode: true,
-  teachLanguage: true,
-} satisfies Prisma.SectionInclude;
 
 export const courseDetailInclude = {
   ...courseInclude,

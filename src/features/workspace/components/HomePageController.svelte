@@ -161,6 +161,9 @@ function applyLayout(next: HomeTile[] | null) {
   {:else}
     <Item.Group rows>
       {#each items as item, index (item.key)}
+        {#if item.dayHeading && item.dayHeading !== items[index - 1]?.dayHeading}
+          <h3 class={["pt-2 text-sm font-medium leading-snug", index >= HOME_COMPACT_ITEM_COUNT && "hidden lg:block"]}>{item.dayHeading}</h3>
+        {/if}
         <Item.Root
           class={["min-h-12 min-w-0 px-0", index >= HOME_COMPACT_ITEM_COUNT && "hidden lg:flex"]}
           size="sm"
@@ -171,7 +174,7 @@ function applyLayout(next: HomeTile[] | null) {
                 <Item.Title class="block w-full min-w-0 line-clamp-none wrap-anywhere">
                   <ModelLabel {model}>{item.title}</ModelLabel>
                 </Item.Title>
-                {#if item.dateLabel}<span class="record-meta min-w-0 tabular-nums @min-[16rem]/home-card:text-end">{item.dateLabel}</span>{/if}
+                {#if item.dateLabel}<span title={item.exactDate} class="record-meta min-w-0 text-balance tabular-nums @min-[16rem]/home-card:text-end">{item.dateLabel}</span>{/if}
                 {#if item.meta}<Item.Description class="col-span-full line-clamp-none">{item.meta}</Item.Description>{/if}
               </Item.Content>
             </a>
@@ -321,7 +324,7 @@ function applyLayout(next: HomeTile[] | null) {
               {@const group = activities.filter((item) => item.crossDay === crossDay)}
               {#if group.length}
                 <div class="grid min-w-0 gap-1">
-                  {#if crossDay || activities.some((item) => item.crossDay)}<h3 class="text-sm font-medium leading-snug">{crossDay ? info.activities.crossDay : info.activities.upcoming}</h3>{/if}
+                  {#if crossDay || !group[0]?.dayHeading}<h3 class="text-sm font-medium leading-snug">{crossDay ? info.activities.crossDay : info.activities.upcoming}</h3>{/if}
                   {@render itemList(compactLists ? group.slice(0, 2) : group, info.activities.empty, "activity")}
                 </div>
               {/if}

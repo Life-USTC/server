@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase } from "./setup";
 
 test("the public snapshot follows only committed global catalog imports", async ({
   request,
@@ -15,16 +15,13 @@ test("the public snapshot follows only committed global catalog imports", async 
     expect(response.headers()["cloudflare-cdn-cache-control"]).toBe("no-store");
     return response.json();
   };
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const pending = `purge:catalog:${crypto.randomUUID()}`;
   const first = randomBytes(32).toString("hex");
   const next = randomBytes(32).toString("hex");
   const insert = `INSERT INTO "StaticImportState"
     (id, "snapshotSha256", "snapshotGeneratedAt", "transformRevision", "updatedAt")
     VALUES ($1, $2, '2026-12-14 23:59:59.999', 2, now())`;
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(insert, [pending, next]);
     expect(await readSnapshot()).toEqual({ snapshot: null });

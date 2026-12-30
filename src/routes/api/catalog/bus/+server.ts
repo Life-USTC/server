@@ -1,9 +1,8 @@
+import { observedSvelteRoute } from "@/lib/api/observed-svelte-route";
 import { getBusRoute } from "@/lib/api/routes/bus";
-import { svelteRequestHandler } from "@/lib/api/svelte-route";
-import { observedApiRoute } from "@/lib/log/api-observability";
 import type { RequestHandler } from "./$types";
 
-const ordinaryGET = svelteRequestHandler(observedApiRoute(getBusRoute));
+const ordinaryGET = observedSvelteRoute(getBusRoute);
 
 /**
  * Query shuttle buses.

@@ -25,7 +25,7 @@ function modernShanghaiIso(input: Date) {
   return time === null ? null : new Date(time).toISOString();
 }
 
-function modernShanghaiDayStartMs(input: Date) {
+export function modernShanghaiDayStartMs(input: Date) {
   const localTime = modernShanghaiLocalTimeMs(input);
   return localTime === null ? null : input.getTime() - (localTime % 86_400_000);
 }

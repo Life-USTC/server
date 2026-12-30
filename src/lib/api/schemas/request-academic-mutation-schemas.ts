@@ -1,7 +1,8 @@
 import * as z from "zod";
 import {
-  homeworkDateInputSchema,
+  homeworkDateFields,
   homeworkDescriptionInputSchema,
+  homeworkFlags,
   homeworkTitleSchema,
 } from "@/features/homeworks/lib/homework-schema";
 import {
@@ -19,11 +20,8 @@ export const matchSectionCodesRequestSchema = z.object({
 const homeworkCreateBaseRequestSchema = z.object({
   title: homeworkTitleSchema,
   description: homeworkDescriptionInputSchema,
-  publishedAt: homeworkDateInputSchema,
-  submissionStartAt: homeworkDateInputSchema,
-  submissionDueAt: homeworkDateInputSchema,
-  isMajor: z.boolean().optional(),
-  requiresTeam: z.boolean().optional(),
+  ...homeworkDateFields,
+  ...homeworkFlags,
 });
 
 export const homeworkCreateRequestSchema = z.union([
@@ -63,18 +61,5 @@ export const homeworkCompletionBatchRequestSchema = z
     },
   );
 
-export const homeworkUpdateRequestSchema = z.object({
-  title: homeworkTitleSchema.optional(),
-  description: homeworkDescriptionInputSchema,
-  publishedAt: homeworkDateInputSchema,
-  submissionStartAt: homeworkDateInputSchema,
-  submissionDueAt: homeworkDateInputSchema,
-  isMajor: z.boolean().optional(),
-  requiresTeam: z.boolean().optional(),
-});
-
-export type MatchSectionCodesRequest = z.infer<
-  typeof matchSectionCodesRequestSchema
->;
-
-export type HomeworkCreateRequest = z.infer<typeof homeworkCreateRequestSchema>;
+export const homeworkUpdateRequestSchema =
+  homeworkCreateBaseRequestSchema.partial({ title: true });

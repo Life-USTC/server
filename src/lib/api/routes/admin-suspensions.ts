@@ -8,15 +8,17 @@ import {
   createdJsonResponse,
   jsonResponse,
   notFound,
+  parseResourceIdParam,
   parseRouteJsonBody,
   suspensionForbidden,
   unauthorized,
 } from "@/lib/api/helpers";
 import { withAdminApiRoute } from "@/lib/api/routes/admin-route-auth";
-import { adminCreateSuspensionRequestSchema } from "@/lib/api/schemas/request-schemas";
+import { adminCreateSuspensionRequestSchema } from "@/lib/api/schemas/request-admin-mutation-schemas";
 import { logAdminSecurityEvent } from "@/lib/audit/security-events";
 import { getAuditRequestMetadata } from "@/lib/audit/write-audit-log";
-import { type IdParams, parseIdParam } from "./admin-shared";
+
+type IdParams = { id: string };
 
 export async function getAdminSuspensionsRoute(request: Request) {
   return withAdminApiRoute(
@@ -77,9 +79,8 @@ export async function patchAdminSuspensionRoute(
     request,
     "Failed to lift suspension",
     async (admin) => {
-      const parsed = parseIdParam(params, "suspension");
-      if (parsed instanceof Response) return parsed;
-      const id = parsed.id;
+      const id = parseResourceIdParam(params, "suspension");
+      if (id instanceof Response) return id;
 
       const result = await liftAdminSuspension(admin.userId, id, {
         channel: "rest",

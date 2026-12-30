@@ -4,63 +4,48 @@ import { courseSchema } from "@/lib/api/schemas/academic-course-response-schemas
 import { subscribedExamSchema } from "@/lib/api/schemas/academic-exam-response-schemas";
 import { campusSchema } from "@/lib/api/schemas/academic-location-response-schemas";
 import { sectionBaseSchema } from "@/lib/api/schemas/academic-section-base-response-schemas";
-import { sectionCompactSchema } from "@/lib/api/schemas/academic-section-response-schemas";
 import { departmentSchema } from "@/lib/api/schemas/academic-teacher-response-schemas";
 import { homeworkItemSchema } from "@/lib/api/schemas/homeworks-response-schemas";
 import {
+  sectionCodeSemesterSchema,
   todoCountsSchema,
   todoItemSchema,
 } from "@/lib/api/schemas/misc-response-schema-core";
-import { subscribedScheduleEntrySchema } from "@/lib/api/schemas/schedule-response-schema-core";
+import {
+  scheduleTeacherParticipationSchema,
+  subscribedScheduleEntrySchema,
+} from "@/lib/api/schemas/schedule-response-schema-core";
 import {
   uploadSummarySchema,
   uploadsListResponseSchema,
 } from "@/lib/api/schemas/uploads-response-schemas";
 
+import { exactSuccessOutput, objectOutputSchema } from "./builders";
 import {
-  collectionOutputSchema,
-  compactCampusSchema,
-  compactCourseSchema,
-  compactDepartmentSchema,
+  compactCourseReferenceSchema,
+  compactSectionIdentitySchema,
+  compactSectionWithCampusDepartmentSchema,
+  compactSemesterLabelSchema,
   compactSemesterSchema,
-  exactSuccessOutput,
-  objectOutputSchema,
-} from "./builders";
+} from "./catalog-context-schemas";
 import {
+  compactCatalogTeacherSchema,
   compactExamBatchSchema,
   compactExamSchema,
   compactPersistedTeacherSchema,
   compactScheduleSchema,
-  compactScheduleSectionSchema,
-  compactScheduleTeacherSchema,
   compactTeacherIdentitySchema,
-  compactTeacherTitleSchema,
+  sectionCompactMcpSchema,
 } from "./catalog-schemas";
-import {
-  compactHomeworkSchema,
-  compactHomeworkSectionSchema,
-} from "./community-schemas";
+import { compactHomeworkSchema } from "./community-schemas";
 
 export const compactWorkspaceScheduleTeacherSchema =
-  compactScheduleTeacherSchema.extend({
-    teacherTitle: compactTeacherTitleSchema.nullable(),
-    _count: z.strictObject({ sections: z.number().int() }),
-  });
+  compactCatalogTeacherSchema;
 
-export const compactSubscriptionSectionSchema = z.strictObject({
-  id: z.number().int(),
-  jwId: z.number().int(),
-  code: z.string(),
-  campusId: z.number().int().nullable(),
-  openDepartmentId: z.number().int().nullable(),
-  course: compactCourseSchema,
-  semester: compactSemesterSchema.nullable(),
-  campus: compactCampusSchema
-    .omit({ latitude: true, longitude: true })
-    .nullable(),
-  openDepartment: compactDepartmentSchema.nullable(),
-  teachers: z.array(compactPersistedTeacherSchema),
-});
+const compactSubscriptionSectionSchema =
+  compactSectionWithCampusDepartmentSchema.extend({
+    teachers: z.array(compactPersistedTeacherSchema),
+  });
 
 export const compactLocalizedSubscriptionSectionSchema =
   compactSubscriptionSectionSchema.extend({
@@ -84,38 +69,13 @@ export const subscriptionFullCourseSchema = courseSchema.extend({
   type: persistedLocalizedLabelSchema.nullable(),
 });
 
-export const subscriptionFullSectionSchema = z.strictObject({
-  ...sectionCompactSchema.shape,
-  semester: compactSemesterSchema.nullable(),
-});
+export const subscriptionFullSectionSchema = sectionCompactMcpSchema;
 
-export const compactWorkspaceHomeworkSectionSchema =
-  compactHomeworkSectionSchema.extend({
-    campus: compactCampusSchema
-      .omit({ latitude: true, longitude: true })
-      .nullable(),
-    openDepartment: compactDepartmentSchema.nullable(),
-  });
-
-export const compactTodoSchema = todoItemSchema
-  .pick({
-    id: true,
-    title: true,
-    priority: true,
-    dueAt: true,
-    completed: true,
-    createdAt: true,
-    updatedAt: true,
-  })
-  .extend({
-    content: todoItemSchema.shape.content.optional(),
-  })
-  .partial()
-  .strict();
+export const compactTodoSchema = todoItemSchema.partial().strict();
 
 export const compactWorkspaceHomeworkSchema = compactHomeworkSchema
   .omit({ createdBy: true, updatedBy: true, deletedBy: true })
-  .extend({ section: compactWorkspaceHomeworkSectionSchema });
+  .extend({ section: compactSectionWithCampusDepartmentSchema });
 
 export const workspaceHomeworkFullSectionSchema = sectionBaseSchema.extend({
   course: subscriptionFullCourseSchema,
@@ -143,85 +103,70 @@ export const calendarSubscriptionBriefSchema = z.strictObject({
   note: z.string(),
 });
 
-export const calendarSectionSummarySchema = z.strictObject({
-  kind: subscriptionKindSchema,
-  id: z.number().int(),
-  jwId: z.number().int(),
-  code: z.string(),
-  course: z.strictObject({
-    jwId: z.number().int(),
-    code: z.string(),
-    namePrimary: z.string(),
-    nameSecondary: z.string().nullable(),
-  }),
-  semester: z
-    .strictObject({
-      id: z.number().int(),
-      jwId: z.number().int(),
-      code: z.string(),
-      nameCn: z.string(),
-    })
-    .nullable(),
-});
+export const calendarSectionSummarySchema = compactSectionIdentitySchema
+  .pick({ id: true, jwId: true, code: true })
+  .extend({
+    kind: subscriptionKindSchema,
+    course: compactCourseReferenceSchema.pick({
+      jwId: true,
+      code: true,
+      namePrimary: true,
+      nameSecondary: true,
+    }),
+    semester: compactSemesterLabelSchema.nullable(),
+  });
 
 export const calendarSubscriptionReadSchema =
   calendarSubscriptionBriefSchema.extend({
     currentSemesterSections: z.array(calendarSectionSummarySchema),
   });
 
+export const fullSubscriptionWithKindSchema =
+  subscriptionFullSectionSchema.extend({
+    kind: subscriptionKindSchema,
+  });
+export const compactSubscriptionWithKindSchema =
+  compactLocalizedSubscriptionSectionSchema.extend({
+    kind: subscriptionKindSchema,
+  });
+
 export const fullCalendarSubscriptionMutationSchema =
   calendarSubscriptionBriefSchema.extend({
-    sections: z.array(
-      subscriptionFullSectionSchema.extend({ kind: subscriptionKindSchema }),
-    ),
+    sections: z.array(fullSubscriptionWithKindSchema),
   });
 
 export const fullCalendarSubscriptionReadSchema =
   calendarSubscriptionReadSchema.extend({
-    currentSemesterSections: z.array(
-      subscriptionFullSectionSchema.extend({ kind: subscriptionKindSchema }),
-    ),
+    currentSemesterSections: z.array(fullSubscriptionWithKindSchema),
   });
 
-export const importSemesterSummarySchema = z.strictObject({
-  id: z.number().int(),
-  nameCn: z.string().nullable(),
-  code: z.string().nullable(),
-});
-
-export const compactWorkspaceExamSectionSchema =
-  compactScheduleSectionSchema.extend({
-    campus: compactCampusSchema
-      .omit({ latitude: true, longitude: true })
-      .nullable(),
-    openDepartment: compactDepartmentSchema.nullable(),
-  });
+export const importSemesterSummarySchema = sectionCodeSemesterSchema;
 
 export const compactWorkspaceScheduleSchema = compactScheduleSchema.extend({
-  section: compactScheduleSectionSchema,
+  section: compactSectionIdentitySchema,
   teachers: z.array(compactWorkspaceScheduleTeacherSchema),
   teacherParticipations: z.array(
-    z.strictObject({
+    scheduleTeacherParticipationSchema.extend({
       teacher: compactWorkspaceScheduleTeacherSchema,
-      periods: z.number().nullable(),
-      exerciseClass: z.boolean().nullable(),
     }),
   ),
 });
 
 export const compactWorkspaceExamSchema = compactExamSchema.extend({
-  section: compactWorkspaceExamSectionSchema,
+  section: compactSectionWithCampusDepartmentSchema,
   examBatch: compactExamBatchSchema.nullable(),
+});
+
+const subscriptionFailureSchema = z.strictObject({
+  success: z.literal(false),
+  error: z.string(),
+  message: z.string(),
 });
 
 export function calendarFeedOutputSchema(subscriptionSchema: z.ZodType) {
   return z.union([
     exactSuccessOutput({ subscription: subscriptionSchema, hint: z.string() }),
-    z.strictObject({
-      success: z.literal(false),
-      error: z.string(),
-      message: z.string(),
-    }),
+    subscriptionFailureSchema,
   ]);
 }
 
@@ -244,11 +189,7 @@ export function subscriptionImportOutputSchema(subscriptionSchema: z.ZodType) {
       alreadySubscribedCount: z.number().int().nonnegative(),
       subscription: subscriptionSchema.nullable(),
     }),
-    z.strictObject({
-      success: z.literal(false),
-      error: z.string(),
-      message: z.string(),
-    }),
+    subscriptionFailureSchema,
   ]);
 }
 
@@ -263,11 +204,11 @@ export const subscribedExamMcpSchema = subscribedExamSchema.extend({
 });
 export const todoListMcpSchema = objectOutputSchema({
   counts: todoCountsSchema,
-  todos: collectionOutputSchema(compactTodoSchema),
+  todos: z.array(compactTodoSchema),
 });
 
 export const uploadListMcpSchema = objectOutputSchema({
-  data: collectionOutputSchema(uploadSummarySchema),
+  data: z.array(uploadSummarySchema),
   pagination: uploadsListResponseSchema.shape.pagination,
   meta: uploadsListResponseSchema.shape.meta,
 });

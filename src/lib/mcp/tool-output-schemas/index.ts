@@ -31,6 +31,11 @@ import {
   youngOrganizerSubscriptionListSchema,
   youngOrganizerSubscriptionStateSchema,
 } from "@/lib/api/schemas/young-workspace-schemas";
+import {
+  type McpToolOutputSchema,
+  objectOutputSchema,
+  objectOutputSchemaFromApi,
+} from "./builders";
 import { busModeOutputSchemas, busToolOutputSchemas } from "./bus";
 import {
   catalogAcademicModeOutputSchemas,
@@ -42,17 +47,12 @@ import {
   communityToolOutputSchemas,
 } from "./community";
 import {
-  type McpToolOutputSchema,
-  objectOutputSchema,
-  objectOutputSchemaFromApi,
-} from "./shared";
-import {
   workspaceAcademicModeOutputSchemas,
   workspaceNonAcademicModeOutputSchemas,
   workspaceToolOutputSchemas,
 } from "./workspace";
 
-export type { McpToolOutputSchema } from "./shared";
+export type { McpToolOutputSchema } from "./builders";
 
 const academicModeOutputSchemas = {
   ...catalogAcademicModeOutputSchemas,

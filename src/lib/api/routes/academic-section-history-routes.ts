@@ -1,53 +1,48 @@
+import { paginatedSectionHistoryResponseSchema } from "@/features/catalog/lib/section-history-response-schemas";
 import type { SectionHistoryScope } from "@/features/catalog/server/section-history-read-model";
-import { handleRouteError, notFound, parseRouteQuery } from "@/lib/api/helpers";
+import { notFound } from "@/lib/api/helpers";
 import { schemaJsonResponse } from "@/lib/api/responses";
-import { catalogSectionHistoryQuerySchema } from "@/lib/api/schemas/request-schemas";
-import { paginatedSectionHistoryResponseSchema } from "@/lib/api/schemas/response-schemas";
-import {
-  parseJwIdRouteParam,
-  parseResourceIdRouteParam,
-} from "./academic-route-helpers";
-import { resolvePublicCatalogLocale } from "./request-locale";
+import { catalogSectionHistoryQuerySchema } from "@/lib/api/schemas/catalog-query-schemas";
+import { catalogPageInput } from "./academic-read-route";
+import { parseAcademicRouteId } from "./academic-route-helpers";
+import { readRoute } from "./read-route";
 
 async function getSectionHistoryRoute(
   request: Request,
   scope: SectionHistoryScope,
 ) {
-  const locale = resolvePublicCatalogLocale(request);
-  if (locale instanceof Response) return locale;
-  const parsed = parseRouteQuery(
-    new URL(request.url).searchParams,
-    catalogSectionHistoryQuerySchema,
-    "Invalid section history query",
-    { logErrors: true },
-  );
-  if (parsed instanceof Response) return parsed;
-  try {
-    const { listSectionHistory } = await import(
-      "@/features/catalog/server/section-history-read-model"
-    );
-    const history = await listSectionHistory({
-      scope,
-      locale: locale.locale,
-      pagination: parsed.pagination,
-    });
-    if (!history)
-      return notFound(
-        scope.kind === "course" ? "Course not found" : "Teacher not found",
+  return readRoute(
+    catalogPageInput(
+      request,
+      catalogSectionHistoryQuerySchema,
+      "Invalid section history query",
+    ),
+    "Failed to fetch section history",
+    async ({ locale, cacheHeaders, parsed }) => {
+      const { listSectionHistory } = await import(
+        "@/features/catalog/server/section-history-read-model"
       );
-    return schemaJsonResponse(paginatedSectionHistoryResponseSchema, history, {
-      headers: locale.cacheHeaders,
-    });
-  } catch (error) {
-    return handleRouteError("Failed to fetch section history", error);
-  }
+      const history = await listSectionHistory({
+        scope,
+        locale,
+        pagination: parsed.pagination,
+      });
+      return history
+        ? schemaJsonResponse(paginatedSectionHistoryResponseSchema, history, {
+            headers: cacheHeaders,
+          })
+        : notFound(
+            scope.kind === "course" ? "Course not found" : "Teacher not found",
+          );
+    },
+  );
 }
 
 export function getCourseSectionHistoryRoute(
   request: Request,
   params: { jwId: string },
 ) {
-  const jwId = parseJwIdRouteParam(params, "course ID");
+  const jwId = parseAcademicRouteId(params.jwId, "course ID");
   return jwId instanceof Response
     ? jwId
     : getSectionHistoryRoute(request, { kind: "course", jwId });
@@ -57,7 +52,7 @@ export function getTeacherSectionHistoryRoute(
   request: Request,
   params: { id: string },
 ) {
-  const id = parseResourceIdRouteParam(params, "teacher ID");
+  const id = parseAcademicRouteId(params.id, "teacher ID");
   return id instanceof Response
     ? id
     : getSectionHistoryRoute(request, { kind: "teacher", id });

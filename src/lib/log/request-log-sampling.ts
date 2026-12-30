@@ -13,11 +13,15 @@ export function shouldLogSampledSuccess(
   if (!Number.isFinite(samplePercent) || samplePercent <= 0) return false;
   if (samplePercent >= 100) return true;
 
+  return requestSampleHash(requestId) % 100 < samplePercent;
+}
+
+export function requestSampleHash(requestId: string) {
   let hash = 0;
-  for (let index = 0; index < requestId.length; index += 1) {
+  for (let index = 0; index < requestId.length; index++) {
     hash = (hash * 31 + requestId.charCodeAt(index)) >>> 0;
   }
-  return hash % 100 < samplePercent;
+  return hash;
 }
 
 export function shouldLogSuccessfulRequest(input: {

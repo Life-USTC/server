@@ -1,11 +1,19 @@
 import { resolveCourseIdByJwId } from "@/features/catalog/server/course-jw-id";
 import { prisma } from "@/lib/db/prisma";
+import {
+  type CommentStageCounter,
+  countCommentStageQuery,
+} from "./comment-stage-analytics";
 import type {
   CommentTargetReferenceInput,
   ResolvedCommentTargetReference,
   UnresolvedCommentTargetReference,
 } from "./comment-target-types";
-import { type CommentTargetType, resolveCommentTarget } from "./comment-utils";
+import {
+  type CommentTargetMetadataSource,
+  type CommentTargetType,
+  resolveCommentTarget,
+} from "./comment-utils";
 
 export function invalidTarget(
   targetType: CommentTargetType,
@@ -53,6 +61,7 @@ async function resolveVerifiedTarget(
     | "verifyExistence"
     | "youngId"
   >,
+  metadata?: CommentTargetMetadataSource,
 ): Promise<ResolvedCommentTargetReference> {
   const target = await resolveCommentTarget({
     allowDirectSectionTeacherId: input.allowDirectSectionTeacherId,
@@ -67,7 +76,65 @@ async function resolveVerifiedTarget(
   if (!target) return invalidTarget(targetType);
   if (!target.verified) return targetNotFound(targetType, rawTargetId);
 
-  return { ok: true, target, targetType };
+  return {
+    ok: true,
+    target: metadata ? { ...target, targetMetadata: metadata } : target,
+    targetType,
+  };
+}
+
+export function resolvedTarget(
+  input: CommentTargetReferenceInput,
+  id: number | string,
+  metadata?: CommentTargetMetadataSource,
+) {
+  return resolveVerifiedTarget(
+    input.targetType,
+    id,
+    {
+      ...input,
+      youngId:
+        input.includeTargetMetadata && input.targetType !== "young-event"
+          ? undefined
+          : input.youngId,
+      verifyExistence: false,
+    },
+    metadata,
+  );
+}
+
+export async function resolveYoungCommentTarget(
+  input: CommentTargetReferenceInput,
+  counter?: CommentStageCounter,
+): Promise<ResolvedCommentTargetReference> {
+  if (
+    String(input.rawTargetId ?? "").trim() ||
+    typeof input.youngId !== "string" ||
+    !input.youngId.trim()
+  ) {
+    return invalidTarget("young-event");
+  }
+  countCommentStageQuery(counter);
+  const youngEvent = await prisma.youngEvent.findUnique({
+    where: { youngId: input.youngId.trim() },
+    select: {
+      id: true,
+      youngId: true,
+      name: Boolean(input.includeTargetMetadata),
+    },
+  });
+  if (!youngEvent) return targetNotFound("young-event", input.youngId);
+  const { id, ...metadata } = youngEvent;
+  return resolvedTarget(
+    {
+      ...input,
+      sectionId: input.includeTargetMetadata ? undefined : input.sectionId,
+      teacherId: input.includeTargetMetadata ? undefined : input.teacherId,
+      youngId: youngEvent.youngId,
+    },
+    id,
+    input.includeTargetMetadata ? { youngEvent: metadata } : undefined,
+  );
 }
 
 export async function resolveCommentTargetReferenceWithoutListMetadata(
@@ -78,13 +145,13 @@ export async function resolveCommentTargetReferenceWithoutListMetadata(
   if (input.targetType === "section" && sectionJwId) {
     const sectionId = await findSectionIdByJwId(sectionJwId);
     if (!sectionId) return targetNotFound("section", sectionJwId);
-    return resolveVerifiedTarget("section", sectionId, input);
+    return resolvedTarget(input, sectionId);
   }
 
   if (input.targetType === "course" && courseJwId) {
     const courseId = await findCourseIdByJwId(courseJwId);
     if (!courseId) return targetNotFound("course", courseJwId);
-    return resolveVerifiedTarget("course", courseId, input);
+    return resolvedTarget(input, courseId);
   }
 
   if (input.targetType === "teacher") {
@@ -101,31 +168,6 @@ export async function resolveCommentTargetReferenceWithoutListMetadata(
       input.homeworkId ?? input.rawTargetId,
       input,
     );
-  }
-
-  if (input.targetType === "young-event") {
-    if (
-      input.rawTargetId !== undefined &&
-      input.rawTargetId !== null &&
-      String(input.rawTargetId).trim().length > 0
-    ) {
-      return invalidTarget("young-event");
-    }
-    if (
-      typeof input.youngId !== "string" ||
-      input.youngId.trim().length === 0
-    ) {
-      return invalidTarget("young-event");
-    }
-    const youngEvent = await prisma.youngEvent.findUnique({
-      where: { youngId: input.youngId.trim() },
-      select: { id: true, youngId: true },
-    });
-    if (!youngEvent) return targetNotFound("young-event", input.youngId);
-    return resolveVerifiedTarget("young-event", youngEvent.id, {
-      ...input,
-      youngId: youngEvent.youngId,
-    });
   }
 
   if (input.targetType === "section-teacher") {

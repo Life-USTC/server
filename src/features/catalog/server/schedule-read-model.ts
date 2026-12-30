@@ -1,4 +1,3 @@
-import type { SectionPublicContextDto } from "@/features/catalog/lib/academic-section-list-response-schemas";
 import { SECTION_SCHEDULE_MAX_LIMIT } from "@/features/catalog/lib/catalog-list-query";
 import {
   buildScheduleDateWhere,
@@ -13,9 +12,6 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import {
-  type ScheduleEntryDto,
-  type SectionScheduleEntryDto,
-  type SectionScheduleWithContextDto,
   scheduleEntrySchema,
   sectionScheduleEntrySchema,
   sectionScheduleWithContextSchema,
@@ -28,43 +24,14 @@ import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 import { serializeScheduleGroupTimeFields } from "@/shared/lib/schedule-serialization";
 import {
   toCampusDto,
+  toCourseBaseDto,
+  toSectionBaseDto,
   toSectionPublicContextDto,
+  toSectionSemesterDto,
 } from "./academic-summary-dto-mappers";
 import { cachedCatalogListRead } from "./catalog-list-cache";
 
-export const publicScheduleInclude = {
-  room: {
-    include: {
-      building: {
-        include: {
-          campus: true,
-        },
-      },
-      roomType: true,
-    },
-  },
-  teacherParticipations: {
-    select: {
-      periods: true,
-      exerciseClass: true,
-      teacher: { select: scheduleTeacherSelect },
-    },
-    orderBy: { teacherId: "asc" },
-  },
-  section: {
-    include: {
-      course: true,
-      semester: true,
-    },
-  },
-  scheduleGroup: true,
-} as const satisfies Prisma.ScheduleInclude;
-
-export type PublicScheduleRecord = Prisma.ScheduleGetPayload<{
-  include: typeof publicScheduleInclude;
-}>;
-
-export const sectionScheduleInclude = {
+const sectionScheduleInclude = {
   room: {
     include: {
       building: {
@@ -86,13 +53,20 @@ export const sectionScheduleInclude = {
   scheduleGroup: true,
 } as const satisfies Prisma.ScheduleInclude;
 
-export type SectionScheduleRecord = Prisma.ScheduleGetPayload<{
+type SectionScheduleRecord = Prisma.ScheduleGetPayload<{
   include: typeof sectionScheduleInclude;
 }>;
 
-function toScheduleBaseDto(
-  input: PublicScheduleRecord | SectionScheduleRecord,
-) {
+const publicScheduleInclude = {
+  ...sectionScheduleInclude,
+  section: { include: { course: true, semester: true } },
+} as const satisfies Prisma.ScheduleInclude;
+
+type PublicScheduleRecord = Prisma.ScheduleGetPayload<{
+  include: typeof publicScheduleInclude;
+}>;
+
+function toScheduleBaseDto(input: SectionScheduleRecord) {
   return {
     id: input.id,
     periods: input.periods,
@@ -118,7 +92,7 @@ function toScheduleBaseDto(
 }
 
 export function toScheduleRoomDto(
-  input: NonNullable<PublicScheduleRecord["room"]>,
+  input: NonNullable<SectionScheduleRecord["room"]>,
   locale: AppLocale,
 ) {
   return {
@@ -155,7 +129,7 @@ export function toScheduleRoomDto(
 }
 
 function toScheduleTeacherDto(
-  input: PublicScheduleRecord["teacherParticipations"][number]["teacher"],
+  input: SectionScheduleRecord["teacherParticipations"][number]["teacher"],
   locale: AppLocale,
 ) {
   return {
@@ -175,7 +149,7 @@ function toScheduleTeacherDto(
   };
 }
 
-function toScheduleGroupDto(input: PublicScheduleRecord["scheduleGroup"]) {
+function toScheduleGroupDto(input: SectionScheduleRecord["scheduleGroup"]) {
   return {
     id: input.id,
     jwId: input.jwId,
@@ -188,7 +162,27 @@ function toScheduleGroupDto(input: PublicScheduleRecord["scheduleGroup"]) {
   };
 }
 
-/** Shared construction for schedule DTOs; callers validate their final schema. */
+function buildSectionScheduleEntryDto(
+  input: SectionScheduleRecord,
+  locale: AppLocale,
+) {
+  const teacherParticipations = input.teacherParticipations.map(
+    ({ teacher, periods, exerciseClass }) => ({
+      teacher: toScheduleTeacherDto(teacher, locale),
+      periods,
+      exerciseClass,
+    }),
+  );
+  return {
+    ...toScheduleBaseDto(input),
+    room: input.room ? toScheduleRoomDto(input.room, locale) : null,
+    teachers: teacherParticipations.map(({ teacher }) => teacher),
+    teacherParticipations,
+    scheduleGroup: toScheduleGroupDto(input.scheduleGroup),
+  };
+}
+
+/** Shared construction for schedule DTOs. Callers validate the final shape. */
 type PublishedSection = Omit<
   PublicScheduleRecord["section"],
   "officialProfile" | "course"
@@ -200,141 +194,18 @@ type PublishedSection = Omit<
 };
 
 export function buildScheduleEntryDto(
-  input: Omit<PublicScheduleRecord, "section"> & { section: PublishedSection },
+  input: SectionScheduleRecord & { section: PublishedSection },
   locale: AppLocale,
 ) {
-  const teachers = input.teacherParticipations.map(({ teacher }) =>
-    toScheduleTeacherDto(teacher, locale),
-  );
   return {
-    ...toScheduleBaseDto(input),
-    room: input.room ? toScheduleRoomDto(input.room, locale) : null,
-    teachers,
-    teacherParticipations: input.teacherParticipations.map(
-      ({ periods, exerciseClass }, index) => ({
-        teacher: teachers[index],
-        periods,
-        exerciseClass,
-      }),
-    ),
+    ...buildSectionScheduleEntryDto(input, locale),
     section: {
-      id: input.section.id,
-      jwId: input.section.jwId,
-      retiredAt: input.section.retiredAt
-        ? toShanghaiIsoString(input.section.retiredAt)
-        : null,
-      code: input.section.code,
-      bizTypeId: input.section.bizTypeId,
-      credits: input.section.credits,
-      period: input.section.period,
-      requiredWeeks: input.section.requiredWeeks,
-      catalogAdminClasses: input.section.catalogAdminClasses,
-      periodsPerWeek: input.section.periodsPerWeek,
-      timesPerWeek: input.section.timesPerWeek,
-      stdCount: input.section.stdCount,
-      limitCount: input.section.limitCount,
-      graduateAndPostgraduate: input.section.graduateAndPostgraduate,
-      dateTimePlaceText: input.section.dateTimePlaceText,
-      dateTimePlacePersonText: input.section.dateTimePlacePersonText,
-      actualPeriods: input.section.actualPeriods,
-      theoryPeriods: input.section.theoryPeriods,
-      practicePeriods: input.section.practicePeriods,
-      experimentPeriods: input.section.experimentPeriods,
-      machinePeriods: input.section.machinePeriods,
-      designPeriods: input.section.designPeriods,
-      testPeriods: input.section.testPeriods,
-      scheduleState: input.section.scheduleState,
-      suggestScheduleWeeks: input.section.suggestScheduleWeeks,
-      suggestScheduleWeekInfo: input.section.suggestScheduleWeekInfo,
-      scheduleJsonParams: input.section.scheduleJsonParams,
-      selectedStdCount: input.section.selectedStdCount,
-      remark: input.section.remark,
-      scheduleRemark: input.section.scheduleRemark,
-      courseId: input.section.courseId,
-      semesterId: input.section.semesterId,
-      campusId: input.section.campusId,
-      examModeId: input.section.examModeId,
-      openDepartmentId: input.section.openDepartmentId,
-      teachLanguageId: input.section.teachLanguageId,
-      roomTypeId: input.section.roomTypeId,
-      course: {
-        id: input.section.course.id,
-        jwId: input.section.course.jwId,
-        code: input.section.course.code,
-        ...toLocalizedNameDto(input.section.course, locale),
-        categoryId: input.section.course.categoryId,
-        classTypeId: input.section.course.classTypeId,
-        classifyId: input.section.course.classifyId,
-        educationLevelId: input.section.course.educationLevelId,
-        gradationId: input.section.course.gradationId,
-        typeId: input.section.course.typeId,
-      },
-      semester: input.section.semester
-        ? {
-            id: input.section.semester.id,
-            jwId: input.section.semester.jwId,
-            nameCn: input.section.semester.nameCn,
-            code: input.section.semester.code,
-            startDate: input.section.semester.startDate
-              ? toShanghaiIsoString(input.section.semester.startDate)
-              : null,
-            endDate: input.section.semester.endDate
-              ? toShanghaiIsoString(input.section.semester.endDate)
-              : null,
-          }
-        : null,
+      ...toSectionBaseDto(input.section),
+      course: toCourseBaseDto(input.section.course, locale),
+      semester: toSectionSemesterDto(input.section.semester),
     },
-    scheduleGroup: toScheduleGroupDto(input.scheduleGroup),
   };
 }
-
-export function toScheduleEntryDto(
-  input: PublicScheduleRecord,
-  locale: AppLocale,
-): ScheduleEntryDto {
-  return scheduleEntrySchema.parse(buildScheduleEntryDto(input, locale));
-}
-
-export function toSectionScheduleEntryDto(
-  input: SectionScheduleRecord,
-  locale: AppLocale,
-): SectionScheduleEntryDto {
-  return sectionScheduleEntrySchema.parse({
-    ...toScheduleBaseDto(input),
-    room: input.room ? toScheduleRoomDto(input.room, locale) : null,
-    teachers: input.teacherParticipations.map(({ teacher }) =>
-      toScheduleTeacherDto(teacher, locale),
-    ),
-    teacherParticipations: input.teacherParticipations.map(
-      ({ teacher, periods, exerciseClass }) => ({
-        teacher: toScheduleTeacherDto(teacher, locale),
-        periods,
-        exerciseClass,
-      }),
-    ),
-    scheduleGroup: toScheduleGroupDto(input.scheduleGroup),
-  });
-}
-
-export function toSectionScheduleWithContextDto(
-  input: SectionScheduleRecord,
-  section: SectionPublicContextDto,
-  locale: AppLocale,
-): SectionScheduleWithContextDto {
-  return sectionScheduleWithContextSchema.parse({
-    ...toSectionScheduleEntryDto(input, locale),
-    section,
-  });
-}
-
-export const sectionScheduleListInclude = {
-  ...sectionScheduleInclude,
-  section: {
-    include: {
-      course: true,
-    },
-  },
-} as const satisfies Prisma.ScheduleInclude;
 
 export async function listPublicSchedules(input: {
   filters: ScheduleListFilters;
@@ -371,7 +242,7 @@ export async function listPublicSchedules(input: {
       return {
         ...result,
         data: result.data.map((schedule) =>
-          toScheduleEntryDto(schedule, locale),
+          scheduleEntrySchema.parse(buildScheduleEntryDto(schedule, locale)),
         ),
       };
     },
@@ -391,9 +262,8 @@ export async function getSectionSchedulesByJwId(input: {
     ? normalizePagination(input.pagination)
     : undefined;
   const dateWhere = buildScheduleDateWhere(input);
-  const sectionWithSchedules = await getPrisma(
-    input.locale ?? DEFAULT_LOCALE,
-  ).section.findUnique({
+  const locale = input.locale ?? DEFAULT_LOCALE;
+  const sectionWithSchedules = await getPrisma(locale).section.findUnique({
     where: { jwId: input.sectionJwId },
     select: {
       ...sectionPublicContextSelect,
@@ -402,9 +272,7 @@ export async function getSectionSchedulesByJwId(input: {
         : undefined,
       schedules: {
         where: dateWhere,
-        include: input.includeSection
-          ? sectionScheduleListInclude
-          : sectionScheduleInclude,
+        include: sectionScheduleInclude,
         orderBy: [{ date: "asc" }, { startTime: "asc" }, { id: "asc" }],
         skip: pagination?.skip,
         take: pagination?.pageSize ?? input.limit ?? SECTION_SCHEDULE_MAX_LIMIT,
@@ -419,19 +287,13 @@ export async function getSectionSchedulesByJwId(input: {
     _count,
     ...rawSection
   } = sectionWithSchedules;
-  const section = toSectionPublicContextDto(
-    rawSection,
-    input.locale ?? DEFAULT_LOCALE,
-  );
-  const schedules = (rawSchedules as SectionScheduleRecord[]).map((schedule) =>
-    input.includeSection
-      ? toSectionScheduleWithContextDto(
-          schedule,
-          section,
-          input.locale ?? DEFAULT_LOCALE,
-        )
-      : toSectionScheduleEntryDto(schedule, input.locale ?? DEFAULT_LOCALE),
-  );
+  const section = toSectionPublicContextDto(rawSection, locale);
+  const schedules = rawSchedules.map((schedule) => {
+    const dto = buildSectionScheduleEntryDto(schedule, locale);
+    return input.includeSection
+      ? sectionScheduleWithContextSchema.parse({ ...dto, section })
+      : sectionScheduleEntrySchema.parse(dto);
+  });
 
   return {
     found: true as const,

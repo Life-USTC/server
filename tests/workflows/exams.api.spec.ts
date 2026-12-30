@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { authorizeNativeClient } from "./oauth-setup";
+import { openDatabase, signIn } from "./setup";
 
 type ExamFact = {
   id: number;
@@ -12,18 +13,11 @@ test("opening signed exams leaves personal calendar links to the pages that offe
   request,
 }) => {
   const email = "dev-user@debug.local";
-  await expect(
-    await request.post("/api/auth/sign-in/email", {
-      data: { email, password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
+  await signIn(request);
   const read =
     'SELECT "calendarFeedToken" AS token FROM "User" WHERE email = $1';
   const restore = 'UPDATE "User" SET "calendarFeedToken" = $2 WHERE email = $1';
-  await db.connect();
+  const db = await openDatabase();
   try {
     const initial = (await db.query(read, [email])).rows[0].token;
     try {
@@ -61,11 +55,7 @@ test("read the complete owned exam collection through signed REST and GraphQL", 
   const subscriptions = "/api/workspace/subscriptions";
   const owned = [772120261206561, 9904004, 9904001, 9904003];
 
-  await expect(
-    await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(request);
   const offering = await request.get("/api/catalog/sections/9902002");
   await expect(offering).toBeOK();
   const { id } = await offering.json();
@@ -76,14 +66,7 @@ test("read the complete owned exam collection through signed REST and GraphQL", 
   });
 
   try {
-    await expect(
-      await administrator.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-admin@debug.local",
-          password: "dev-admin-password",
-        },
-      }),
-    ).toBeOK();
+    await signIn(administrator, "admin");
     await expect(
       await request.delete(subscriptions, { data: subscription }),
     ).toBeOK();
@@ -178,86 +161,13 @@ test("read the complete owned exam collection through signed REST and GraphQL", 
 
       await test.step("exhaust the same collection using a GraphQL resource token", async () => {
         const resource = `${baseURL}/api/graphql`;
-        const redirectUri = `${baseURL}/`;
         const scope = "workspace.exam:read";
-        const registration = await request.post("/api/auth/oauth2/register", {
-          data: {
-            application_type: "native",
-            client_name: "Exam workflow",
-            redirect_uris: [redirectUri],
-            token_endpoint_auth_method: "none",
-            grant_types: ["authorization_code"],
-            response_types: ["code"],
-            scope,
-          },
+        const { token } = await authorizeNativeClient(request, {
+          baseURL,
+          resource,
+          scope,
+          clientName: "Exam workflow",
         });
-        await expect(registration).toBeOK();
-        const { client_id: clientId } = await registration.json();
-        const verifier = `${crypto.randomUUID()}${crypto.randomUUID()}`;
-        const challenge = Buffer.from(
-          await crypto.subtle.digest(
-            "SHA-256",
-            new TextEncoder().encode(verifier),
-          ),
-        ).toString("base64url");
-        const state = crypto.randomUUID();
-        const authorization = await request.get("/api/auth/oauth2/authorize", {
-          params: {
-            response_type: "code",
-            client_id: clientId,
-            redirect_uri: redirectUri,
-            scope,
-            state,
-            prompt: "consent",
-            code_challenge: challenge,
-            code_challenge_method: "S256",
-            resource,
-          },
-          maxRedirects: 0,
-        });
-        expect(authorization.status()).toBe(302);
-        const consentUrl = new URL(authorization.headers().location, baseURL);
-        expect(consentUrl.pathname).toBe("/oauth/authorize");
-        await expect(await request.get(consentUrl.href)).toBeOK();
-        const consent = await request.post(
-          new URL("?/consent", consentUrl).href,
-          {
-            headers: { accept: "application/json" },
-            form: {
-              accept: "true",
-              scope,
-              scopeSelectionEnabled: "true",
-              scopes: scope,
-              oauthQuery: consentUrl.searchParams.toString(),
-            },
-            maxRedirects: 0,
-          },
-        );
-        await expect(consent).toBeOK();
-        const action = await consent.json();
-        expect(action).toMatchObject({
-          type: "redirect",
-          status: 303,
-          location: expect.any(String),
-        });
-        const callback = new URL(action.location, baseURL);
-        expect(`${callback.origin}${callback.pathname}`).toBe(redirectUri);
-        expect(callback.searchParams.get("state")).toBe(state);
-        const code = callback.searchParams.get("code");
-        expect(code).toBeTruthy();
-        const tokenResponse = await request.post("/api/auth/oauth2/token", {
-          form: {
-            grant_type: "authorization_code",
-            client_id: clientId,
-            code: code ?? "",
-            code_verifier: verifier,
-            redirect_uri: redirectUri,
-            resource,
-          },
-        });
-        await expect(tokenResponse).toBeOK();
-        const { access_token: token } = await tokenResponse.json();
-        expect(token).toBeTruthy();
 
         const bearer = await playwright.request.newContext({
           extraHTTPHeaders: { authorization: `Bearer ${token}` },
@@ -316,16 +226,8 @@ test("read the complete owned exam collection through signed REST and GraphQL", 
 test("exam overviews, calendar overlaps and feeds respect published Shanghai times", async ({
   request,
 }) => {
-  await expect(
-    await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString)
-    throw new Error("A private workflow database is required");
-  const db = new Client({ connectionString });
-  await db.connect();
+  await signIn(request);
+  const db = await openDatabase();
   try {
     const { rows } = await db.query<{ id: number }>(`
       INSERT INTO "Exam" ("jwId", "sectionId", "examDate", "startTime", "endTime")

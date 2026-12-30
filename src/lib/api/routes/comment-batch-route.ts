@@ -4,8 +4,8 @@ import {
   jsonResponse,
   parseRouteJsonBody,
 } from "@/lib/api/helpers";
-import { commentBatchDeleteRequestSchema } from "@/lib/api/schemas/request-schemas";
-import { commentBatchDeleteResponseSchema } from "@/lib/api/schemas/response-schemas";
+import { commentBatchDeleteResponseSchema } from "@/lib/api/schemas/comments-response-schemas";
+import { commentBatchDeleteRequestSchema } from "@/lib/api/schemas/request-comment-mutation-schemas";
 import { attributionFromApiPrincipal } from "@/lib/audit/principal-attribution";
 import { getAuditRequestMetadata } from "@/lib/audit/write-audit-log";
 import { requireAuthPrincipal } from "@/lib/auth/api-auth";

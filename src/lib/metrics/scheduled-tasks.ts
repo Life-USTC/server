@@ -5,6 +5,7 @@ export const scheduledTasks = {
   eventDestinations: "event-destinations",
   personalReminders: "personal-reminders",
   publicationEmbeddings: "publication-embeddings",
+  publicationAgent: "publication-agent",
   publicationAnalysis: "publication-analysis",
   uploadPendingCleanup: "upload-pending-cleanup",
   weatherGaoxin: "weather-refresh-ustc-gaoxin",

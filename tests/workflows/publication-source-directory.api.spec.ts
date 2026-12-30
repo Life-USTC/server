@@ -1,19 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase } from "./setup";
 
 test("directory counts and dates follow the current readable revisions", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const id = `directory-${randomUUID()}`;
   const empty = `${id}-empty`;
   const disabled = `${id}-disabled`;
   const discovery = `${id}-discovery`;
   const ids = [id, empty, disabled, discovery];
-  await db.connect();
+  const db = await openDatabase();
   try {
     const deepPageTotal = async (filter: string) => {
       const response = await request.get(

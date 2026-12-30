@@ -252,6 +252,12 @@ const GROUPS: ReadonlyArray<{
         label: (nav) => nav.admin.users,
       },
       {
+        href: "/admin/campus",
+        icon: FileTextIcon,
+        id: "adminCampus",
+        label: (nav) => nav.admin.campus,
+      },
+      {
         href: "/admin/moderation",
         icon: GavelIcon,
         id: "adminModeration",

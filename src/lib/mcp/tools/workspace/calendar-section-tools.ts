@@ -1,5 +1,5 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   mcpLocaleInputSchema,
   mcpModeInputSchema,
@@ -10,7 +10,7 @@ import {
   subscribeMySectionsByCodesTool,
 } from "./calendar-section-tool-handlers";
 
-export function registerCalendarSectionTools(server: McpServer) {
+export function registerCalendarSectionTools(server: McpToolRegistrar) {
   server.registerTool(
     "catalog_section_calendar_feed_get",
     {

@@ -1,23 +1,17 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 test.use({ locale: "en-US" });
 
 test("rename a passkey, cancel deletion, then delete the named key once", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  const login = await page.request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(login).toBeOK();
+  const login = await signIn(page.request);
   const { user } = await login.json();
   const id = crypto.randomUUID();
   const original = "Phone $&";
   const saved = "Lab_$&_{name}_Physics2026WednesdayEvening1830EastCampus";
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "Passkey"

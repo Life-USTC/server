@@ -72,7 +72,7 @@ export function createCommentReader(input: CommentPanelContext) {
     );
   }
 
-  async function pages(keys: string[], page = 1) {
+  async function pages(keys: string[], page = 1, background = false) {
     const request = deadline();
     const entries = await loadCommentsForTargets({
       signal: request,
@@ -80,6 +80,7 @@ export function createCommentReader(input: CommentPanelContext) {
       showAllTargets: input.showAllTargets,
       page,
       targetKeys: keys,
+      background,
     });
     request.throwIfAborted();
     if (!entries.length) throw new Error("No discussion target");
@@ -123,6 +124,8 @@ export function createCommentReader(input: CommentPanelContext) {
         requested
           .slice(start, start + MAX_CONCURRENT_TARGETS)
           .map((state) => state.target.key),
+        1,
+        true,
       );
     }
   }

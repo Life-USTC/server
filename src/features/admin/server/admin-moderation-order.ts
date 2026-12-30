@@ -10,7 +10,7 @@ const columns = {
 
 // Keep the same descending keys (including PostgreSQL's NULLS FIRST) in
 // the Prisma Web queues and the paged REST projections. ID breaks ties.
-function descending<const T extends keyof typeof columns>(...keys: T[]) {
+function descending(...keys: (keyof typeof columns)[]) {
   return {
     prisma: keys.map((key) => ({ [key]: "desc" as const })),
     sql: Prisma.join(

@@ -1,18 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase } from "./setup";
 
 test("a public profile groups contributions by Shanghai day and excludes deleted comments", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const path = "/api/community/users/dev-user";
   const initial = await request.get(path);
   await expect(initial).toBeOK();
   const before = await initial.json();
   const ids = Array.from({ length: 3 }, () => crypto.randomUUID());
-  await db.connect();
+  const db = await openDatabase();
   try {
     const { rows } = await db.query(
       `

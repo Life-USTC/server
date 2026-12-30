@@ -7,17 +7,17 @@ import {
   getRequestSearchParams,
   jsonResponse,
   notFound,
+  parseResourceIdParam,
   parseRouteJsonBody,
   parseRouteQuery,
 } from "@/lib/api/helpers";
 import { withAdminApiRoute } from "@/lib/api/routes/admin-route-auth";
-import {
-  adminUpdateUserRequestSchema,
-  adminUsersQuerySchema,
-} from "@/lib/api/schemas/request-schemas";
+import { adminUsersQuerySchema } from "@/lib/api/schemas/admin-query-schemas";
+import { adminUpdateUserRequestSchema } from "@/lib/api/schemas/request-admin-mutation-schemas";
 import { logAdminSecurityEvent } from "@/lib/audit/security-events";
 import { getAuditRequestMetadata } from "@/lib/audit/write-audit-log";
-import { type IdParams, parseIdParam } from "./admin-shared";
+
+type IdParams = { id: string };
 
 export async function getAdminUsersRoute(request: Request) {
   return withAdminApiRoute(
@@ -57,8 +57,8 @@ export async function patchAdminUserRoute(request: Request, params: IdParams) {
     request,
     "Failed to update user",
     async (admin) => {
-      const parsed = parseIdParam(params, "user");
-      if (parsed instanceof Response) return parsed;
+      const id = parseResourceIdParam(params, "user");
+      if (id instanceof Response) return id;
       const parsedBody = await parseRouteJsonBody(
         request,
         adminUpdateUserRequestSchema,
@@ -66,15 +66,10 @@ export async function patchAdminUserRoute(request: Request, params: IdParams) {
       );
       if (parsedBody instanceof Response) return parsedBody;
 
-      const result = await updateAdminUser(
-        admin.userId,
-        parsed.id,
-        parsedBody,
-        {
-          channel: "rest",
-          requestId: getAuditRequestMetadata(request).requestId,
-        },
-      );
+      const result = await updateAdminUser(admin.userId, id, parsedBody, {
+        channel: "rest",
+        requestId: getAuditRequestMetadata(request).requestId,
+      });
       if (!result.ok) {
         if (result.reason === "invalid_username")
           return badRequest("Invalid username");

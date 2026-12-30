@@ -1,13 +1,15 @@
-import { hash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import {
+  publicationIngestionHeaders as ingestionHeaders,
+  openPublicationBindings,
+  registerPublications,
+  publicationDigest as sha256,
+} from "./publication-setup";
 
-const ingestionHeaders = {
-  "X-Publication-Ingestion-Secret": "local-publication-workflow",
-};
 const capability = { "x-publication-media-image-references": "sha256-v2" };
 const noCache = { "cache-control": "private, no-store" };
 const batches = "/api/ingestion/publications/batches";
-const sha256 = (value: Buffer | string) => hash("sha256", value, "hex");
 
 for (const declared of ["image/png", "image/jpeg"])
   test(`read a managed PNG through an independently authorized ${declared} media object`, async ({
@@ -31,33 +33,22 @@ for (const declared of ["image/png", "image/jpeg"])
     const suffix = `sha256/${digest.slice(0, 2)}/${digest}`;
     const mediaKey = `publications/media/${suffix}`;
     const imageKey = `publications/images/${suffix}`;
-    const batch = {
-      protocolVersion: "1",
-      producerVersion: "playwright",
-      clientRunId: id,
-      sources: [{ id, name: "Media image references", allowedHosts: [host] }],
-    };
-    const created = await request.post(batches, {
-      headers: ingestionHeaders,
-      data: {
-        ...batch,
-        batchId: id,
-        observedAt,
-        items: [
-          {
-            sourceId: id,
-            canonicalUrl,
-            publicationType: "news",
-            title: "Publication with a shared image",
-            observedAt,
-            revisionHash: sha256(id),
-            objects: [{ ...claim, contentType: declared, size: bytes.length }],
-          },
-        ],
-      },
-    });
-    await expect(created).toBeOK();
-    const [{ publicationId }] = (await created.json()).results;
+    const source = { id, name: "Media image references", allowedHosts: [host] };
+    const [{ publicationId }] = await registerPublications(
+      request,
+      id,
+      source,
+      observedAt,
+      [
+        {
+          canonicalUrl,
+          publicationType: "news",
+          title: "Publication with a shared image",
+          revisionHash: sha256(id),
+          objects: [{ ...claim, contentType: declared, size: bytes.length }],
+        },
+      ],
+    );
     expect(publicationId).toEqual(expect.any(String));
     const plan = () =>
       request.post("/api/ingestion/publications/objects/plan", {
@@ -70,12 +61,7 @@ for (const declared of ["image/png", "image/jpeg"])
     expect(probe.status()).toBe(404);
     expect(probe.headers()).toMatchObject({ ...capability, ...noCache });
 
-    const { getPlatformProxy } = await import("wrangler");
-    const worker = await getPlatformProxy<Cloudflare.Env>({
-      configPath: "wrangler.dev.jsonc",
-      remoteBindings: false,
-      persist: { path: ".agent-work/playwright/v3" },
-    });
+    const worker = await openPublicationBindings();
     const bucket = worker.env.R2_PUBLICATIONS;
     try {
       const imageOptions = {
@@ -234,7 +220,10 @@ for (const declared of ["image/png", "image/jpeg"])
       const withdrawn = await request.post(batches, {
         headers: ingestionHeaders,
         data: {
-          ...batch,
+          protocolVersion: "1",
+          producerVersion: "playwright",
+          clientRunId: id,
+          sources: [source],
           batchId: `${id}-withdrawn`,
           observedAt: withdrawnAt,
           items: [

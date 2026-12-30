@@ -1,85 +1,22 @@
-import { handleRouteError, notFound, parseRouteQuery } from "@/lib/api/helpers";
-import { schemaJsonResponse } from "@/lib/api/responses";
-import { parseResourceIdRouteParam } from "@/lib/api/routes/academic-route-helpers";
-import { resolvePublicCatalogLocale } from "@/lib/api/routes/request-locale";
-import { teachersQuerySchema } from "@/lib/api/schemas/request-schemas";
-import {
-  paginatedTeacherResponseSchema,
-  teacherDetailSchema,
-} from "@/lib/api/schemas/response-schemas";
+import { teacherDetailSchema } from "@/features/catalog/lib/academic-section-list-response-schemas";
+import { paginatedTeacherResponseSchema } from "@/lib/api/schemas/academic-paginated-response-schemas";
+import { teachersQuerySchema } from "@/lib/api/schemas/catalog-query-schemas";
+import { academicDetailRoute, academicListRoute } from "./academic-read-route";
 
-export async function getTeachersRoute(request: Request) {
-  const localeResolution = resolvePublicCatalogLocale(request);
-  if (localeResolution instanceof Response) {
-    return localeResolution;
-  }
+const teacherReads = () =>
+  import("@/features/catalog/server/teacher-summary-read-model");
 
-  const searchParams = new URL(request.url).searchParams;
-  const parsed = parseRouteQuery(
-    searchParams,
-    teachersQuerySchema,
-    "Invalid teacher query",
-    { logErrors: true },
-  );
-  if (parsed instanceof Response) {
-    return parsed;
-  }
+export const getTeachersRoute = academicListRoute({
+  subject: "teacher",
+  querySchema: teachersQuerySchema,
+  responseSchema: paginatedTeacherResponseSchema,
+  read: async (query) => (await teacherReads()).listTeacherSummaries(query),
+});
 
-  const { query, pagination } = parsed;
-  const {
-    locale: _locale,
-    page: _page,
-    pageSize: _pageSize,
-    ...filters
-  } = query;
-  const { cacheHeaders, locale } = localeResolution;
-
-  try {
-    const { listTeacherSummaries } = await import(
-      "@/features/catalog/server/course-section-queries"
-    );
-    const result = await listTeacherSummaries({
-      filters,
-      locale,
-      pagination,
-    });
-    return schemaJsonResponse(paginatedTeacherResponseSchema, result, {
-      headers: cacheHeaders,
-    });
-  } catch (error) {
-    return handleRouteError("Failed to fetch teachers", error);
-  }
-}
-
-export async function getTeacherDetailRoute(
-  request: Request,
-  params: { id: string },
-) {
-  try {
-    const parsedId = parseResourceIdRouteParam(params, "teacher ID");
-    if (parsedId instanceof Response) return parsedId;
-
-    const localeResolution = resolvePublicCatalogLocale(request);
-    if (localeResolution instanceof Response) {
-      return localeResolution;
-    }
-
-    const { findTeacherDetailById } = await import(
-      "@/features/catalog/server/course-section-queries"
-    );
-    const teacher = await findTeacherDetailById(
-      parsedId,
-      localeResolution.locale,
-    );
-
-    if (!teacher) {
-      return notFound("Teacher not found");
-    }
-
-    return schemaJsonResponse(teacherDetailSchema, teacher, {
-      headers: localeResolution.cacheHeaders,
-    });
-  } catch (error) {
-    return handleRouteError("Failed to fetch teacher", error);
-  }
-}
+export const getTeacherDetailRoute = academicDetailRoute({
+  subject: "Teacher",
+  responseSchema: teacherDetailSchema,
+  idKey: "id",
+  read: async (id, locale) =>
+    (await teacherReads()).findTeacherDetailById(id, locale),
+});

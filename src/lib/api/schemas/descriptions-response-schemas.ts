@@ -1,5 +1,8 @@
 import * as z from "zod";
+import { publicUserIdentitySchema } from "./public-user-identity-schema";
 import { dateTimeSchema } from "./response-schema-primitives";
+
+const descriptionEditorSchema = publicUserIdentitySchema.strip().nullable();
 
 const descriptionBaseSchema = z.object({
   id: z.string(),
@@ -31,14 +34,7 @@ export const descriptionHistoryEntrySchema = descriptionEditBaseSchema
     nextContent: true,
   })
   .extend({
-    editor: z
-      .object({
-        id: z.string(),
-        name: z.string().nullable(),
-        image: z.string().nullable(),
-        username: z.string().nullable(),
-      })
-      .nullable(),
+    editor: descriptionEditorSchema,
   });
 
 export const descriptionDetailSchema = descriptionBaseSchema
@@ -47,12 +43,5 @@ export const descriptionDetailSchema = descriptionBaseSchema
     id: z.string().nullable(),
     updatedAt: dateTimeSchema.nullable(),
     renderedHtml: z.string(),
-    lastEditedBy: z
-      .object({
-        id: z.string(),
-        name: z.string().nullable(),
-        image: z.string().nullable(),
-        username: z.string().nullable(),
-      })
-      .nullable(),
+    lastEditedBy: descriptionEditorSchema,
   });

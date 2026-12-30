@@ -15,15 +15,7 @@ type ReactionInput = {
   userId: string;
 };
 
-export function createCommentReaction(input: ReactionInput) {
-  return changeReaction(input, "add");
-}
-
-export function deleteCommentReaction(input: ReactionInput) {
-  return changeReaction(input, "remove");
-}
-
-async function changeReaction(
+export async function changeCommentReaction(
   { auditMetadata, commentId, type, userId }: ReactionInput,
   operation: "add" | "remove",
 ) {

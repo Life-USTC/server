@@ -2,7 +2,7 @@ import { runCloudflareTraceSpan } from "@/lib/adapters/cloudflare-runtime";
 import { handleRouteError, parseRouteSearchParams } from "@/lib/api/helpers";
 import { schemaJsonResponse } from "@/lib/api/responses";
 import { getRequestLocale } from "@/lib/api/routes/request-locale";
-import { subscribedSchedulesQuerySchema } from "@/lib/api/schemas/request-schemas";
+import { subscribedSchedulesQuerySchema } from "@/lib/api/schemas/misc-query-schemas";
 import { subscribedSchedulesResponseSchema } from "@/lib/api/schemas/schedule-response-schema-core";
 import { requireAuth } from "@/lib/auth/api-auth";
 

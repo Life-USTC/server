@@ -109,7 +109,7 @@ function phraseSearch({ query, fold }: PublicationReadFilters) {
   };
 }
 
-function periodFilter(period: PublicationPeriod) {
+export function periodFilter(period: PublicationPeriod) {
   const today = shanghaiDayjs().startOf("day");
   const week = today.subtract((today.day() + 6) % 7, "day");
   const month = today.startOf("month");

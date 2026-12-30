@@ -3,32 +3,16 @@ id: audit
 title: Audit events and retention
 requirements:
 - id: audit.writer-1
-  category: privacy
-  topic: writer
-  rule: AuditLog is the authoritative store of security and business audit events. Operational logs and
-    derived activity projections do not replace its records.
-  acceptance:
-    given: A real authorization has committed an audit event.
-    when: The runtime reads its derived account activity and emits an unrelated operational log.
-    then:
-    - The activity references the same AuditLog event; the authoritative row retains safe attribution
-      and metadata.
-    - Operational logging does not create or replace audit events.
+  rule: >-
+    AuditLog owns security and business audit history. Derived account activity references the
+    original event with safe attribution and metadata. Operational logging neither creates nor
+    replaces audit records.
 - id: audit.writer-2
-  category: privacy
-  topic: writer
-  rule: Business mutations whose audit action declares an atomic trail commit the domain change and AuditLog
-    row in one transaction; an audit insertion failure rolls back that change.
-  acceptance:
-    given: An owner has an active persisted comment.
-    when: The actual deletion use-case encounters a database failure at audit insertion, then retries
-      successfully.
-    then:
-    - Audit failure rolls back the comment mutation with no audit event.
-    - The retry commits both the deletion and exactly one event.
+  rule: >-
+    A mutation with an atomic audit trail commits its domain change and one audit event together.
+    Audit insertion failure rolls both back. A successful retry commits the change and exactly one
+    event.
 - id: audit.writer-4
-  category: privacy
-  topic: writer
   expectation:
     kind: retention
     operation: maintain_audit_log_retention
@@ -36,64 +20,29 @@ requirements:
     attribution_days: 90
     event_days: 400
     boundary: inclusive
-  acceptance:
-    given: Persisted audit rows one millisecond before, exactly at, and one millisecond after each declared
-      age threshold.
-    when: The actual restricted maintenance role runs retention with an injected maintenance clock.
-    then:
-    - At network_days, ipAddress and userAgent are cleared; at attribution_days, oauthGrantId, sessionId,
-      and requestId are cleared; at event_days, the entire row is deleted.
-    - Each boundary is inclusive; younger rows retain the corresponding fields. Event identity, actor,
-      and safe metadata survive until event expiry.
-  applies_to:
-  - writer
+  acceptance: >-
+    At the inclusive network threshold clear ipAddress and userAgent. At the attribution threshold
+    clear oauthGrantId, sessionId and requestId. At the event threshold delete the row. Younger
+    records retain the corresponding fields. Event identity, actor and safe metadata survive until
+    expiry.
 - id: audit.auth-hook-failure-isolation
-  category: privacy
-  topic: writer
-  rule: Authentication lifecycle hooks write audit events after the authentication transaction commits.
-    An audit logging failure is contained and produces a safe operational diagnostic without rolling back
-    an already committed sign-in or leaking credentials. After five retries, exhausted audit messages
-    reach the same terminal queue as calendar refresh failures. The consumer records a diagnostic with
-    an allowlisted type, platform message ID and attempt count when available, then acknowledges the
-    message. An unrecognized envelope carries no type or payload into logs.
-  acceptance:
-    given: A registered passkey user signs out and a user-scoped database constraint rejects their next
-      sign-in audit insert.
-    when: The real browser completes passkey sign-in while the Worker audit queue encounters the database
-      failure.
-    then:
-    - Sign-in reaches the account page and creates one persistent session that the authenticated session
-      endpoint accepts, while the audit row remains absent during failure.
-    - Actual Worker diagnostics identify an audit database-write retry and its distinct validated action
-      categories without session credentials, passkey names, user profile values, or audit metadata.
-    - Removing the constraint lets the real queue persist one successful audit for that same session.
+  rule: >-
+    Authentication hooks queue audit writes after commit. If audit insertion fails, a passkey
+    sign-in still reaches the account page and its new session is usable. The retry logs a validated
+    action category without credentials, passkey names, profile values or audit metadata. A
+    successful retry records one event for that session. After five retries, an exhausted audit
+    reaches the shared terminal queue for audit and calendar refresh. Log only allowlisted envelope
+    type, platform message ID and attempt count when present, then acknowledge. Unknown envelopes
+    contribute no type or payload.
 - id: audit.retention-maintenance-cadence
-  category: privacy
-  topic: writer
-  rule: Audit retention maintenance is scheduled every six hours. A failed or incomplete cleanup is reported
-    rather than treated as a completed retention run.
-  acceptance:
-    given: The actual Worker configuration and scheduled handler are loaded with a controlled maintenance
-      boundary.
-    when: The configured six-hour cron runs with complete, incomplete and failed audit retention results.
-    then:
-    - The configured cron is 23 */6 * * *.
-    - Only complete maintenance records success; incomplete or failed runs reject and report scheduled.task.error.
+  rule: >-
+    Run retention at 23 */6 * * *. Record success only for complete maintenance. Incomplete or
+    failed runs reject and report scheduled.task.error.
 - id: audit.retention-maintenance-authority
-  category: authorization
-  topic: writer
-  rule: Audit retention cleanup is performed only through the maintenance-only SECURITY DEFINER function.
-    Ordinary application and authentication database roles cannot invoke cleanup or delete audit history
-    directly.
-  acceptance:
-    given: Separate application, authentication, and maintenance database role connections.
-    when: Each role attempts cleanup and direct audit deletion; the function definition is inspected.
-    then:
-    - Only the maintenance role can execute the SECURITY DEFINER cleanup function; runtime roles cannot
-      call it or directly delete audit rows.
+  rule: >-
+    Only the maintenance role may execute the retention SECURITY DEFINER function. Application and
+    authentication roles cannot run cleanup or directly delete audit rows.
 - id: audit.action-comment-create
-  category: privacy
-  topic: actions
   expectation:
     kind: audit_event
     action: comment_create
@@ -102,15 +51,7 @@ requirements:
     required: [actor, target]
     mcp_metadata: {source: mcp}
     content: excluded
-  acceptance:
-    given: An authenticated MCP user has a persisted course target and no comment from this operation.
-    when: The user invokes the create-comment tool with private fixture content, then the test reads the
-      persisted comment and audit event.
-    then:
-    - Creation records the object and actor without the comment text.
 - id: audit.action-comment-edit
-  category: privacy
-  topic: actions
   expectation:
     kind: audit_event
     action: comment_edit
@@ -119,15 +60,7 @@ requirements:
     required: [actor, target]
     mcp_metadata: {source: mcp}
     content: excluded
-  acceptance:
-    given: An authenticated MCP user owns a persisted active comment on a course.
-    when: The user invokes the edit-comment tool with replacement private content, then the test reads
-      the changed comment and audit event.
-    then:
-    - Editing records the author and target without the replacement text.
 - id: audit.action-comment-delete
-  category: privacy
-  topic: actions
   expectation:
     kind: audit_event
     action: comment_delete
@@ -136,15 +69,8 @@ requirements:
     required: [actor, target]
     source: safe_transport_value_when_available
     content: excluded
-  acceptance:
-    given: An authenticated MCP user owns a persisted active comment on a course.
-    when: The user invokes the delete-comment tool, then the test reads the deleted comment state and
-      audit event.
-    then:
-    - Deletion records the MCP source without the deleted text.
+  acceptance: An MCP deletion records source=mcp.
 - id: audit.action-comment-react
-  category: privacy
-  topic: actions
   expectation:
     kind: audit_event
     action: comment_react
@@ -154,34 +80,15 @@ requirements:
     mcp_metadata: {source: mcp}
     content: excluded
     unchanged_operation: no_event
-  acceptance:
-    given: An authenticated MCP user can view an active comment and has no reaction on it.
-    when: The user adds a reaction twice and removes it twice through MCP, reading persisted reaction
-      and audit rows after each operation.
-    then:
-    - Adding and removing the reaction each record one event.
-    - Unchanged repeated add/remove operations add no audit event.
 - id: audit.action-description-edit
-  category: privacy
-  topic: actions
   expectation:
     kind: transaction_effects
     action: description_edit
     commit_together: [description, edit_history, audit_event]
     audit_failure: rollback_all
     unchanged_content: no_history_or_audit_event
-  acceptance:
-    given: An authenticated MCP user can edit a persisted course whose description and edit history are
-      initially unchanged.
-    when: A database constraint rejects the audit insertion for a description edit; the user retries after
-      that constraint is removed and then repeats the identical content.
-    then:
-    - Audit insertion failure rolls back description and edit-history writes.
-    - A successful change persists the description, one edit-history row, and one content-free audit event;
-      an identical retry adds neither history nor audit rows.
+  acceptance: A changed description records one content-free audit event.
 - id: audit.action-upload-delete
-  category: privacy
-  topic: actions
   expectation:
     kind: transaction_effects
     action: upload_delete
@@ -190,404 +97,172 @@ requirements:
     commit_together: [upload_metadata, audit_event]
     audit_failure: retain_metadata
     source: safe_transport_value_when_available
-  acceptance:
-    given: An authenticated owner has uploaded real content and authorized an MCP client to delete uploads.
-    when: An owner-scoped database constraint rejects the deletion audit; the owner retries through MCP
-      after removing the constraint and repeats the completed deletion.
-    then:
-    - Storage deletion succeeds before the transaction, but audit failure preserves upload metadata and
-      commits no audit event.
-    - A successful retry deletes metadata and commits exactly one event with actor, upload target, OAuth
-      client and grant, size, and source=mcp, without content, filename, storage key, or credentials.
-    - Repeating the completed deletion returns not_found and adds no event.
+  acceptance: >-
+    A successful MCP retry after failed audit insertion commits metadata deletion and one event with
+    actor, target, OAuth client and grant, size and source=mcp. Exclude content, filename, key and
+    credentials. Replaying a completed deletion returns not_found and adds no event.
 - id: audit.action-admin-user-suspend
-  category: privacy
-  topic: actions
   expectation:
     kind: transaction_effects
     action: admin_user_suspend
     commit_together: [suspension, audit_event]
     audit_failure: preserve_previous_suspension
-  acceptance:
-    given: An administrator replaces an isolated user's existing active suspension through the real REST
-      endpoint.
-    when: An actor-scoped database constraint rejects the audit insertion, then the administrator retries
-      after the constraint is removed.
-    then:
-    - Audit failure leaves the previous suspension unchanged and commits neither a replacement nor an
-      audit row.
-    - Success lifts the previous suspension, creates one active replacement, and records one event identifying
-      the administrator and subject with only reasonProvided metadata, excluding reason, note, and credentials.
+  acceptance: >-
+    Replacing an active suspension lifts it and creates one replacement. The event identifies
+    administrator and subject and carries only reasonProvided as metadata. Exclude reason, note and
+    credentials.
 - id: audit.action-admin-user-unsuspend
-  category: privacy
-  topic: actions
   expectation:
     kind: transaction_effects
     action: admin_user_unsuspend
     commit_together: [suspension, audit_event]
     audit_failure: preserve_suspension
-  acceptance:
-    given: An administrator lifts an isolated user's active suspension through the real REST endpoint.
-    when: An actor-scoped database constraint rejects the audit insertion, then the administrator retries
-      after the constraint is removed.
-    then:
-    - Audit failure leaves the suspension unchanged and commits no audit row.
-    - Success records the lift time and administrator and commits one event identifying the subject and
-      suspension, excluding reason, note, user profile values, and credentials.
-    - Concurrent retries that observe an already lifted record add no duplicate transition event.
+  acceptance: >-
+    The lift records its time and administrator. One event identifies the subject and suspension
+    without reason, note, profile values or credentials. Concurrent retries of a lifted suspension
+    add no event.
 - id: audit.action-admin-comment-moderate
-  category: privacy
-  topic: actions
   expectation:
     kind: transaction_effects
     action: admin_comment_moderate
     commit_together: [comment_moderation, audit_event]
-  acceptance:
-    given: An administrator hides an isolated user's active comment through the real REST endpoint.
-    when: An actor-scoped database constraint rejects the audit insertion, then the administrator retries
-      after the constraint is removed.
-    then:
-    - Audit failure preserves the complete previous comment and commits no audit row.
-    - Success persists hidden status, moderation time, administrator, and note, and commits one event
-      identifying the actor, author, and comment with only status and moderationNoteProvided metadata.
-    - The event excludes comment content, moderation note, user profile values, and credentials.
+  acceptance: >-
+    Audit failure preserves the previous comment. A successful hide persists status, time, moderator
+    and note and records one event for actor, author and comment. Metadata has only status and
+    moderationNoteProvided. Exclude comment content, note, profile values and credentials.
 - id: audit.action-admin-description-moderate
-  category: privacy
-  topic: actions
   expectation:
     kind: transaction_effects
     action: admin_description_moderate
     commit_together: [description, edit_history, audit_event]
     audit_failure: rollback_all
-  acceptance:
-    given: An administrator updates an isolated course description through the moderation REST endpoint.
-    when: An actor-scoped database constraint rejects the audit insertion, then the administrator retries
-      after the constraint is removed.
-    then:
-    - Audit failure preserves the previous description and editor and commits neither edit history nor
-      audit.
-    - Success persists the new content and editor, creates one history record with the actual previous
-      and next content, and commits one event containing only changedFields=content metadata.
-    - The audit event excludes previous and next content, user profile values, and credentials.
+  acceptance: >-
+    A successful edit persists the editor, records the previous and next content in history, and
+    adds one event with changedFields=content. Neither content version, profile values nor
+    credentials appear in the audit metadata.
 - id: audit.action-admin-user-role-update
-  category: privacy
-  topic: actions
   expectation:
     kind: transaction_effects
     action: admin_user_role_update
     commit_together: [user, audit_event]
     audit_metadata: changed_fields_only
-  acceptance:
-    given: An administrator grants administrator access to an isolated ordinary user through REST.
-    when: An actor-scoped database constraint rejects the audit insertion, then the administrator retries
-      after the constraint is removed and repeats the unchanged grant.
-    then:
-    - Audit failure preserves the complete previous user record and commits no event.
-    - Success changes administrator access and commits one event identifying actor and subject with exactly
-      changedFields=isAdmin metadata, excluding profile values and credentials.
-    - Repeating the unchanged grant adds no event and never creates a profile-update audit.
+  acceptance: >-
+    Audit failure leaves the user unchanged. A changed administrator grant records one actor/subject
+    event with changedFields=isAdmin only. Omit profile values and credentials. An unchanged grant
+    records no event and never generates a profile-update event.
 - id: audit.action-admin-user-profile-update
-  category: privacy
-  topic: actions
   expectation:
     kind: audit_event
     action: admin_user_profile_update
     changed_fields: names_only
     field_values: excluded
-  acceptance:
-    given: An administrator changes an isolated user's name and username through REST.
-    when: An actor-scoped database constraint rejects the audit insertion, then the administrator retries
-      after the constraint is removed and repeats the unchanged update.
-    then:
-    - Audit failure preserves the complete previous user record and commits no event.
-    - Success changes both profile fields and commits one actor-and-subject event containing exactly the
-      name and username field names, excluding all previous and next values and credentials.
-    - An unchanged retry adds no event and never creates a role-update audit.
+  acceptance: >-
+    Audit failure leaves the user unchanged. An update records one actor/subject event with only the
+    names of fields that changed. Exclude credentials. An unchanged update records no event and
+    never generates a role-update event.
 - id: audit.action-admin-oauth-client-create
-  category: privacy
-  topic: actions
-  rule: Admin creates an OAuth client. Client secrets and redirect URI values are never stored in audit
-    metadata.
-  acceptance:
-    given: A recently authenticated administrator supplies a private client name and redirect URI.
-    when: The real admin action creates a confidential client through the provider.
-    then:
-    - The persisted client and one audit event have matching IDs.
-    - Audit metadata contains changed field names, never client secret, client name or redirect URI values.
+  rule: >-
+    A recently authenticated administrator's confidential client creation records one event with its
+    client ID and changed field names. Exclude client name, secret and redirect URI values.
 - id: audit.action-admin-oauth-client-delete
-  category: privacy
-  topic: actions
-  rule: Admin deletes an OAuth client after confirmation.
-  acceptance:
-    given: A recently authenticated administrator has a client and submits its confirmed delete form.
-    when: The real delete action runs and the same deletion is retried.
-    then:
-    - The client is deleted and exactly one successful event records its ID and administrator.
-    - The retry reports not found without producing another event or leaking the secret.
+  rule: >-
+    A recently authenticated administrator's confirmed delete records client ID and actor once.
+    Repeating it returns not found without an additional event or secret disclosure.
 - id: audit.action-homework-create
-  category: privacy
-  topic: actions
-  rule: Records actor, verified transport/OAuth attribution, target, sectionId, and changedFields without
-    title or description content.
-  acceptance:
-    given: An isolated user completes device authorization for a resource-bound homework-write bearer
-      and has a persisted OAuth consent grant.
-    when: The real REST create endpoint writes a private title and description while a database CHECK
-      first rejects homework audit insertion, then after the CHECK is removed.
-    then:
-    - Audit failure rolls back homework creation; retry commits the homework, description, edit history,
-      and one audit event.
-    - The event contains the verified actor, REST channel, client ID, grant ID, section, and changed fields,
-      without title, content, token, cookie, or personal identity values.
+  rule: >-
+    Create homework, description, edit history and one audit event atomically. Record actor,
+    homework and section identity, verified transport, OAuth client and grant and changed fields.
+    Exclude title, content, credentials and private profile values.
 - id: audit.action-homework-update
-  category: privacy
-  topic: actions
-  rule: Records the collaborative editor and changed field names in the same transaction as the update.
-  acceptance:
-    given: A homework belongs to another creator and an isolated collaborative editor has a real resource-bound
-      homework-write bearer.
-    when: The REST update endpoint changes title and description with audit insertion rejected by a CHECK,
-      then retries after the CHECK is removed.
-    then:
-    - The failed attempt preserves the original title and absent description; the retry commits both changes
-      and identifies the collaborative editor.
-    - One event records the verified client/grant attribution, section and changed-field names while omitting
-      the private title and description.
+  rule: >-
+    Commit the collaborative update and one audit event in the same transaction. A failed audit
+    insert preserves the old title and description. Record the editor, section, verified client
+    and grant and changed field names without title or description values.
 - id: audit.action-homework-delete
-  category: privacy
-  topic: actions
-  rule: Records the creator/admin actor and target without retaining a title snapshot.
-  acceptance:
-    given: An isolated homework creator has a real resource-bound homework-write bearer and an active
-      homework with a private title.
-    when: The REST delete endpoint runs with a CHECK rejecting the audit event, then retries after the
-      CHECK is removed.
-    then:
-    - Audit failure preserves the active homework; retry commits deletedAt and exactly one successful
-      event.
-    - The event identifies the creator, target, verified client/grant and section; metadata contains no
-      title snapshot or private content.
+  rule: >-
+    Set deletedAt and record one event atomically. Identify creator or admin actor, target, verified
+    client and grant and section. Omit title snapshots and private content.
 - id: audit.action-webhook-login
-  category: privacy
-  topic: actions
-  rule: Internal debug login aid (not a product surface). When enabled in a private environment, audit
-    metadata records the lookup mode only; secrets and session tokens are never stored.
-  acceptance:
-    given: Private debug login is explicitly enabled with a secret and an existing user.
-    when: The real Better Auth webhook endpoint authenticates by email and by user ID.
-    then:
-    - Both issued cookies resolve to real persisted sessions.
-    - Each event contains only the lookup mode in metadata, excluding the secret, user email and session
-      tokens.
+  rule: >-
+    The private debug login may provision sessions by configured email or user ID lookup. Audit
+    metadata contains only the lookup mode, without the secret, email, session token or other
+    credentials.
 - id: audit.action-account-create
-  category: privacy
-  topic: actions
-  rule: Records successful account provisioning after the user transaction commits. Credentials, tokens,
-    and request bodies are excluded.
-  acceptance:
-    given: The actual Better Auth internal adapter and production hooks operate through the authentication
-      database role.
-    when: OAuth provisioning first fails during provider-account insertion, then succeeds with valid credentials.
-    then:
-    - Failed provisioning commits neither the user nor its audit event.
-    - An independent database connection observes the committed user and provider account before the real
-      audit hook writes exactly one account_create event.
-    - Audit excludes provider credentials, private profile data and request content.
+  rule: >-
+    After successful OAuth user and provider-account provisioning commits, record one account_create
+    event. Failed provisioning writes neither user nor event. Omit provider credentials, private
+    profile data and request bodies.
 - id: audit.action-account-sign-in
-  category: privacy
-  topic: actions
-  rule: Records successful sign-in after the session transaction commits without copying the session token.
-  acceptance:
-    given: An isolated user registered a real browser passkey, then signed out with no remaining sessions.
-    when: The browser completes passkey sign-in and the test reads its new committed session and audit
-      event.
-    then:
-    - Exactly one successful sign-in event names the user and the new persisted session.
-    - The event contains neither the session token nor the private passkey name.
+  rule: >-
+    After session commit, record one successful sign-in event with user and new session ID. Exclude
+    the session token and any private passkey name.
 - id: audit.action-account-sign-out
-  category: privacy
-  topic: actions
-  rule: Records successful sign-out after the session transaction commits.
-  acceptance:
-    given: An isolated account has a valid persisted session and signed session cookie.
-    when: The production Better Auth sign-out endpoint handles that cookie, after which the test reads
-      the session and account-sign-out audit rows.
-    then:
-    - Exactly one successful persisted audit row identifies the actor and target without copying private
-      field or token values.
+  rule: >-
+    Record one sign-out event with actor and target after the session transaction commits. Do not
+    copy private fields or token values.
 - id: audit.action-account-profile-update
-  category: privacy
-  topic: actions
-  rule: Records successful profile changes with an allowlisted changed-field list, never field values
-    or request bodies.
-  acceptance:
-    given: An isolated account has a valid session and an existing display name.
-    when: The production Better Auth update-user endpoint receives a new private display name, after which
-      the test reads the user and profile-update audit rows.
-    then:
-    - Exactly one successful persisted audit row identifies the actor and target without copying private
-      field or token values.
+  rule: >-
+    Record one successful profile update with actor, target and allowlisted changed field names.
+    Omit field values, tokens and request bodies.
 - id: audit.action-account-credential-update
-  category: privacy
-  topic: actions
-  rule: Records successful credential changes with changed-field names only; password and token values
-    are excluded.
-  acceptance:
-    given: An isolated signed-in user has a valid password account and a recent session.
-    when: The production change-password endpoint replaces its password; subsequent real sign-in attempts
-      use the old and new passwords.
-    then:
-    - The persisted password hash changes; the old password fails with 401 and the new password succeeds.
-    - One successful credential-update event records only changedFields=password, omitting passwords,
-      hashes, and the session cookie.
+  rule: >-
+    After a password change, the old password returns 401 and the new password signs in. Record one
+    credential-update event with changedFields=password only, omitting passwords, hashes and
+    cookies.
 - id: audit.action-account-link
-  category: privacy
-  topic: actions
-  rule: Records successful linking for the authenticated user after commit, excluding provider credentials
-    and tokens.
-  acceptance:
-    given: An existing user has a real authentication session and a pending provider account link.
-    when: The actual Better Auth adapter links within its database transaction, first with invalid then
-      valid credentials.
-    then:
-    - Failed linking leaves no account or event.
-    - The real hook sees the account committed through an independent connection and writes exactly one
-      account_link event with provider name only.
+  rule: >-
+    A failed provider link writes neither account nor event. Write one account_link event for the
+    authenticated user after commit, with provider name only and no credentials or tokens.
 - id: audit.action-account-unlink
-  category: privacy
-  topic: actions
-  rule: Records successful provider unlinking after commit, excluding provider credentials and tokens.
-  acceptance:
-    given: An isolated account has two linked providers and a valid session; the provider being removed
-      has a private access token.
-    when: The production Better Auth unlink-account endpoint receives that provider account ID, after
-      which the test reads the provider and unlink audit rows.
-    then:
-    - Exactly one successful persisted audit row identifies the actor and target without copying private
-      field or token values.
+  rule: >-
+    A successful unlink records one actor and target event after commit. Exclude provider tokens and
+    private field values.
 - id: audit.action-account-delete
-  category: privacy
-  topic: actions
-  rule: Records denial or failure while the user exists. The success row deliberately omits the deleted
-    user's raw identifier.
-  acceptance:
-    given: An isolated signed-in user submits the real account-settings deletion action with a private
-      extra form field.
-    when: An old session denies the request, a fixture-only PostgreSQL foreign key then forces deletion
-      to roll back, and a final retry successfully deletes the user.
-    then:
-    - Denied and failure audit rows identify the existing subject and actor; failed deletion preserves
-      the user and does not persist a success row.
-    - Successful deletion removes the user and sessions, persists one success row without actor, subject,
-      or target identifiers, and clears the deleted user's raw identifier from the earlier audit rows.
-    - Audit records contain no email, name, signed session cookie, or private form value.
+  rule: >-
+    A refused old session or rolled-back account deletion records the existing actor and subject and
+    preserves the user. Successful deletion removes the user and sessions, clears prior audit
+    attribution to the raw user ID and writes one success row without actor, subject or target IDs.
+    Exclude email, name, session cookies and private form content in every outcome.
 - id: audit.action-account-passkey-create
-  category: privacy
-  topic: actions
-  rule: Records committed passkey registration from the final endpoint result, excluding attestation,
-    credential material, and request bodies.
-  acceptance:
-    given: An isolated signed-in user has no passkeys and a real browser virtual WebAuthn authenticator.
-    when: The account settings form completes WebAuthn registration and the test reads the committed passkey
-      and audit rows.
-    then:
-    - One successful registration event identifies the user and committed passkey.
-    - Audit rows omit the public key, credential ID, private name, session cookie, and email.
+  rule: >-
+    After committed registration record one event with user and passkey IDs. Exclude the public key,
+    credential ID, attestation, private name, session cookie, email and request body.
 - id: audit.action-account-passkey-update
-  category: privacy
-  topic: actions
-  rule: Records committed passkey updates using only the passkey identifier and safe request context.
-  acceptance:
-    given: An isolated signed-in user has a real browser-registered passkey and recent session.
-    when: The production passkey update endpoint receives a new private name and the test reads the persisted
-      passkey and audit row.
-    then:
-    - The committed name changes and one successful audit event identifies the passkey and user.
-    - Audit rows omit the name, key material, credential ID, session cookie, and email.
+  rule: >-
+    After a passkey rename record one event with user and key IDs and safe request context. Omit the
+    name, key material, credential ID, session cookie and email.
 - id: audit.action-account-passkey-delete
-  category: privacy
-  topic: actions
-  rule: Records committed passkey deletion using only the passkey identifier and safe request context.
-  acceptance:
-    given: An isolated signed-in user has a real browser-registered passkey and a usable password account
-      that permits removal.
-    when: The production passkey deletion endpoint removes the key and the test reads the passkey table
-      and audit row.
-    then:
-    - The key is absent and one successful deletion event identifies the removed passkey and user.
-    - Audit rows omit the name, key material, credential ID, session cookie, and email.
+  rule: >-
+    After authorized passkey removal record one event with user and removed key IDs and safe request
+    context. Omit the name, key material, credential ID, session cookie and email.
 - id: audit.action-account-session-revoke
-  category: privacy
-  topic: actions
-  rule: Records successful current-user session revocation after commit without copying session tokens.
-  acceptance:
-    given: An isolated signed-in user has one active browser session and a second persisted session.
-    when: The production revoke-session endpoint receives the second session token.
-    then:
-    - Only the selected session is removed and one successful audit event names its ID and user.
-    - Neither session token nor the signed cookie appears in the audit rows.
+  rule: >-
+    Revoke only the selected owned session. After commit, record one event with its ID and user,
+    excluding both session tokens and the signed cookie.
 - id: audit.action-account-calendar-token-create
-  category: privacy
-  topic: actions
-  rule: Records successful token creation without storing the calendar feed token value.
-  acceptance:
-    given: An isolated signed-in user has a null calendar-feed token and a recent session.
-    when: Two real workspace subscription page requests request the private feed and the test reads the
-      persisted token and audit events.
-    then:
-    - A token is persisted and exactly one successful creation event names the actor and calendar-feed
-      target.
-    - Repeated reads do not add creation events; token values, session cookies, and email are absent from
-      the audit rows.
+  rule: >-
+    The first authorized feed-token creation persists a token and one event with actor and feed
+    target. Later reads add no events. Exclude token values, cookies and email.
 - id: audit.action-account-calendar-token-rotate
-  category: privacy
-  topic: actions
-  rule: Records denied, failed, and successful rotation without storing old or new token values.
-  acceptance:
-    given: An isolated signed-in user has an existing calendar token and a persisted session.
-    when: The real settings action runs with an old session, then a fresh session while a database CHECK
-      rejects token writes, then after the constraint is removed.
-    then:
-    - The three attempts return 403, 500, and 303 with denied, failure, and success audit outcomes.
-    - Refused and failed attempts retain the old token; success changes it. Neither token, session cookie,
-      email, nor private request body appears in audit rows.
+  rule: >-
+    Return 403 and a denial for an old session, 500 and a failure if the write rolls back, or 303
+    and success for committed rotation. Only a successful attempt replaces the token. Exclude both
+    token values, cookies, email and request content in all audit rows.
 - id: audit.action-oauth-authorization-grant
-  category: privacy
-  topic: actions
-  rule: Records a grant atomically with authorization state and verification-code creation, excluding
-    codes, tokens, state, and request bodies.
-  acceptance:
-    given: A user and public client have no consent or authorization code.
-    when: The real consent service first encounters a database audit-write failure and then succeeds.
-    then:
-    - Failure preserves the empty state; success commits consent, its bound verification code and exactly
-      one grant event.
-    - The event contains safe IDs, changed field names and counts, excluding codes, tokens, state and
-      redirect values.
+  rule: >-
+    Commit consent, its bound verification code and one grant event together. An audit failure
+    leaves the prior state. Record safe IDs, changed field names and counts. Exclude credentials,
+    code, state, redirect values and request bodies.
 - id: audit.action-oauth-authorization-update
-  category: privacy
-  topic: actions
-  rule: Records an authorization scope change atomically with authorization state using scope counts and
-    changed-field names only.
-  acceptance:
-    given: A consent has access, refresh and device credentials.
-    when: The real scope-reduction service first encounters a database audit failure and then succeeds.
-    then:
-    - Failure preserves consent, every credential and existing audit state.
-    - Success changes scopes and generation with one event containing only safe attribution, scope count
-      and changed field names.
+  rule: >-
+    Commit a scope and generation change with one event identifying safe attribution, scope count
+    and changed field names only. Audit failure preserves consent, existing credentials and audit
+    state.
 - id: audit.action-oauth-authorization-revoke
-  category: privacy
-  topic: actions
-  rule: Records revocation atomically with authorization deletion using safe identifiers and counts only.
-  acceptance:
-    given: A consent has one access token, refresh token and device code.
-    when: The real revocation service first encounters a database audit failure, then succeeds and is
-      retried.
-    then:
-    - Failure restores consent and all credentials.
-    - Success deletes the authorization and credentials with exactly one event containing safe IDs and
-      deletion counts; retry creates no extra event.
+  rule: >-
+    Delete consent, access and refresh tokens and device codes with one revocation event containing
+    safe IDs and deletion counts only. Audit failure preserves all state. Replaying a completed
+    revoke adds no event.
 audit_actions:
 - action: comment_create
   triggers:
@@ -760,8 +435,3 @@ audit_actions:
     DELETE: ["/api/auth/oauth2/consent"]
     form: settings_authorization
   requirement_refs: [audit.action-oauth-authorization-revoke]
-topics:
-- id: writer
-  title: Writer
-- id: actions
-  title: Audit event contracts

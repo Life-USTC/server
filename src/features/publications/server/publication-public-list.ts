@@ -1,6 +1,10 @@
 import { prisma } from "@/lib/db/prisma";
 import { observeDatabaseOperation } from "@/lib/metrics/database-operation";
-import { normalizePagination, type PaginationInput } from "@/lib/pagination";
+import {
+  buildPaginatedResponse,
+  normalizePagination,
+  type PaginationInput,
+} from "@/lib/pagination";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { relatedRevisions } from "./publication-embeddings";
 import {
@@ -106,6 +110,7 @@ export async function listPublicationPreviews(
     | {
         id: string;
         groupSize: bigint;
+        revisionId: string;
         publicationType: "news" | "notice";
         topics: string[];
         source: PublicPublicationSource;
@@ -132,6 +137,7 @@ export async function listPublicationPreviews(
         topics: row.topics,
         source: row.source,
         revision: {
+          id: row.revisionId,
           title,
           summary: publicationListSummary(row.source.id, title, row.summary),
           publishedAt: row.publishedAt,
@@ -142,14 +148,19 @@ export async function listPublicationPreviews(
     ];
   });
   const { pageSize, skip } = pagination;
-  const total = Number(rows[0].total);
-  const lastPage = Math.max(1, Math.ceil(total / pageSize));
+  const counted = buildPaginatedResponse(
+    data,
+    page,
+    pageSize,
+    Number(rows[0].total),
+  );
+  const { total, totalPages: lastPage } = counted.pagination;
   return {
     data,
     redirectPage: page > lastPage ? lastPage : null,
     pagination:
       filters.fold || filters.query
-        ? { page, pageSize, total, totalPages: lastPage }
+        ? counted.pagination
         : { page, pageSize, hasNextPage: total > skip + pageSize },
   };
 }
@@ -173,13 +184,7 @@ async function queryPublicationPage(
   );
   const data = rows.flatMap((row) => {
     if (row.publicationId === null) return [];
-    const mapped = mapPublication({
-      id: row.publicationId,
-      canonicalUrl: row.canonicalUrl,
-      publicationType: row.visiblePublicationType,
-      source: row.source,
-      currentRevision: row,
-    });
+    const mapped = mapPublication(row);
     if (!mapped) return [];
     return [{ ...mapped, ...foldGroup(row.groupSize) }];
   });
@@ -231,13 +236,10 @@ export async function listPublications(
   const filters = input.filters ?? {};
   const { data, total } = await queryPublicationPage(filters, pagination);
 
-  return {
+  return buildPaginatedResponse(
     data,
-    pagination: {
-      page: pagination.page,
-      pageSize: pagination.pageSize,
-      total,
-      totalPages: Math.max(1, Math.ceil(total / pagination.pageSize)),
-    },
-  };
+    pagination.page,
+    pagination.pageSize,
+    total,
+  );
 }

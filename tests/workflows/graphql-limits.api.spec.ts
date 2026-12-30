@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { signIn } from "./setup";
 
 const endpoint = "/api/graphql";
 const headers = {
@@ -170,14 +171,7 @@ test("GraphQL limits introspection depth in development and disables discovery i
   }`;
   for (const audience of ["anonymous", "signed in"]) {
     if (audience === "signed in") {
-      await expect(
-        await request.post("/api/auth/sign-in/email", {
-          data: {
-            email: "dev-user@debug.local",
-            password: "dev-debug-password",
-          },
-        }),
-      ).toBeOK();
+      await signIn(request);
       const account = await request.post(endpoint, {
         headers,
         data: { query: "{ account { __typename } }" },

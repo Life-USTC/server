@@ -1,6 +1,6 @@
 import type { RequestHandler } from "@sveltejs/kit";
+import { observedSvelteRouteWithParams } from "@/lib/api/observed-svelte-route";
 import { archivePublicationImageRoute } from "@/lib/api/routes/publication-image-archive-routes";
-import { observedApiRoute } from "@/lib/log/api-observability";
 
 /**
  * Archive a publication image while limiting upstream requests to the
@@ -17,7 +17,7 @@ import { observedApiRoute } from "@/lib/log/api-observability";
  * @response 502:publicationImageArchiveErrorSchema
  * @response 503:openApiErrorSchema
  */
-export const POST: RequestHandler = ({ request, params }) =>
-  observedApiRoute(() =>
+export const POST: RequestHandler = observedSvelteRouteWithParams(
+  (request, params) =>
     archivePublicationImageRoute(request, params.hash, { sameHostOnly: true }),
-  )(request);
+);

@@ -28,8 +28,6 @@ export type SectionPageScheduleRows = {
   instructors: (Label & {
     scheduleId: number;
     teacherId: number;
-    periods: number | null;
-    exerciseClass: boolean | null;
   })[];
 };
 
@@ -62,8 +60,7 @@ export const SECTION_PAGE_SCHEDULES_SQL = `
     'schedules', COALESCE((SELECT json_agg(row_to_json(m)) FROM schedules m), '[]'::json),
     'instructors', COALESCE((
       SELECT json_agg(json_build_object(
-        'scheduleId', p."A", 'teacherId', p."B", 'nameCn', t."nameCn", 'nameEn', t."nameEn",
-        'periods', p.periods, 'exerciseClass', p."exerciseClass"
+        'scheduleId', p."A", 'teacherId', p."B", 'nameCn', t."nameCn", 'nameEn', t."nameEn"
       ) ORDER BY p.position)
       FROM schedule_participations p
       JOIN "Teacher" t ON t.id = p."B"
@@ -75,31 +72,13 @@ export function toSectionPageSchedules(
   { schedules, instructors }: SectionPageScheduleRows,
   locale: AppLocale,
 ) {
-  type Participation = {
-    periods: number | null;
-    exerciseClass: boolean | null;
-    teacher: { id: number } & ReturnType<typeof toLocalizedNameDto>;
-  };
-  const teachersBySchedule = new Map<number, Participation[]>();
-  for (const {
-    scheduleId,
-    teacherId,
-    nameCn,
-    nameEn,
-    periods,
-    exerciseClass,
-  } of instructors) {
-    const participation = {
-      periods,
-      exerciseClass,
-      teacher: {
-        id: teacherId,
-        ...toLocalizedNameDto({ nameCn, nameEn }, locale),
-      },
-    };
+  type Teacher = ReturnType<typeof toLocalizedNameDto> & { id: number };
+  const teachersBySchedule = new Map<number, Teacher[]>();
+  for (const { scheduleId, teacherId, ...name } of instructors) {
+    const teacher = { id: teacherId, ...toLocalizedNameDto(name, locale) };
     const group = teachersBySchedule.get(scheduleId);
-    if (group) group.push(participation);
-    else teachersBySchedule.set(scheduleId, [participation]);
+    if (group) group.push(teacher);
+    else teachersBySchedule.set(scheduleId, [teacher]);
   }
 
   return schedules.map(({ room, ...schedule }) => ({
@@ -115,6 +94,6 @@ export function toSectionPageSchedules(
           toLocalizedCampusName(room.building.campus, locale),
       },
     },
-    teacherParticipations: teachersBySchedule.get(schedule.id) ?? [],
+    teachers: teachersBySchedule.get(schedule.id) ?? [],
   }));
 }

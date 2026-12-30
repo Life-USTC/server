@@ -1,7 +1,24 @@
 import { z } from "zod";
 import { sectionHistoryEntrySchema } from "@/features/catalog/lib/section-history-response-schemas";
+import { courseSchema } from "@/lib/api/schemas/academic-course-response-schemas";
+import {
+  paginatedCourseResponseSchema,
+  paginatedSectionResponseSchema,
+  paginatedTeacherResponseSchema,
+} from "@/lib/api/schemas/academic-paginated-response-schemas";
+import {
+  courseDetailSchema,
+  sectionSummarySchema,
+  teacherDetailSchema,
+} from "@/lib/api/schemas/academic-section-response-schemas";
+import { teacherListSchema } from "@/lib/api/schemas/academic-teacher-response-schemas";
+import { matchSectionCodesResponseSchema } from "@/lib/api/schemas/misc-response-schema-core";
 import { paginationSchema } from "@/lib/api/schemas/response-schema-primitives";
 import { roomMapResponseSchema } from "@/lib/api/schemas/room-map-schemas";
+import {
+  paginatedScheduleResponseSchema,
+  sectionScheduleWithContextSchema,
+} from "@/lib/api/schemas/schedule-response-schema-core";
 import { weatherSnapshotResponseSchema } from "@/lib/api/schemas/weather-response-schemas";
 import {
   paginatedYoungEventResponseSchema,
@@ -11,40 +28,36 @@ import {
   youngOrganizerSummarySchema,
 } from "@/lib/api/schemas/young-event-schemas";
 import {
+  exactFailureOutputSchema,
+  exactSuccessOutput,
+  type McpToolOutputSchema,
+  objectOutputSchema,
+} from "./builders";
+import {
+  compactCourseSchema,
+  compactSemesterSchema,
+} from "./catalog-context-schemas";
+import {
   compactCatalogExamSchema,
   compactCatalogTeacherSchema,
-  compactCourseSchema,
-  compactLocalizedSubscriptionSectionSchema,
   compactMatchSectionSchema,
   compactPublicScheduleSchema,
   compactScopedScheduleSchema,
   compactSectionContextSchema,
   compactSectionDetailSchema,
   compactSectionSummarySchema,
-  compactSemesterSchema,
   compactTeacherDetailSchema,
   courseDetailMcpSchema,
-  courseDetailSchema,
-  courseSchema,
-  exactFailureOutputSchema,
-  exactSuccessOutput,
   fullCatalogExamSchema,
-  type McpToolOutputSchema,
-  matchSectionCodesResponseSchema,
-  objectOutputSchema,
   paginatedCourseDefaultMcpSchema,
   paginatedCourseFullMcpSchema,
-  paginatedCourseResponseSchema,
   paginatedScheduleDefaultMcpSchema,
   paginatedScheduleFullMcpSchema,
-  paginatedScheduleResponseSchema,
   paginatedSectionDefaultMcpSchema,
   paginatedSectionFullMcpSchema,
-  paginatedSectionResponseSchema,
   paginatedSemesterMcpSchema,
   paginatedTeacherDefaultMcpSchema,
   paginatedTeacherFullMcpSchema,
-  paginatedTeacherResponseSchema,
   scheduleEntryMcpSchema,
   sectionCalendarFeedOutputSchema,
   sectionCompactMcpSchema,
@@ -52,13 +65,12 @@ import {
   sectionDetailMcpSchema,
   sectionGetDefaultSchema,
   sectionGetFullSchema,
-  sectionScheduleWithContextSchema,
-  sectionSummarySchema,
-  subscriptionFullSectionSchema,
   teacherDetailMcpSchema,
-  teacherDetailSchema,
-  teacherListSchema,
-} from "./shared";
+} from "./catalog-schemas";
+import {
+  compactLocalizedSubscriptionSectionSchema,
+  subscriptionFullSectionSchema,
+} from "./workspace-schemas";
 
 export const weatherNoDataSchema = z.strictObject({
   success: z.literal(true),

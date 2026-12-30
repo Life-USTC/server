@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 test.use({ locale: "en-US", timezoneId: "America/Los_Angeles" });
 
@@ -8,11 +8,8 @@ test("browse the unlisted campus exam calendar across sections and months", asyn
   isMobile,
   baseURL,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString || !baseURL)
-    throw new Error("Missing workflow environment");
-  const db = new Client({ connectionString });
-  await db.connect();
+  if (!baseURL) throw new Error("Missing workflow base URL");
+  const db = await openDatabase();
   try {
     const { rows } = await db.query<{ id: number }>(`
       INSERT INTO "Section" ("jwId", code, "courseId", "semesterId")
@@ -103,14 +100,7 @@ test("browse the unlisted campus exam calendar across sections and months", asyn
         "date",
       );
 
-      await expect(
-        await page.request.post("/api/auth/sign-in/email", {
-          data: {
-            email: "dev-user@debug.local",
-            password: "dev-debug-password",
-          },
-        }),
-      ).toBeOK();
+      await signIn(page.request);
       await page
         .context()
         .addCookies([{ name: "NEXT_LOCALE", value: "zh-cn", url: baseURL }]);

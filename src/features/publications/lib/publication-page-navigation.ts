@@ -18,16 +18,17 @@ export function noticeHistoryHref(keyword: string) {
   return publicationListHref({ type: "notice", keyword, fold: true });
 }
 
-/** Only the public list can be a detail page's return destination. */
+/** Only the public lists can be detail page return destinations. */
 export function publicationReturnHref(
   from: string | null,
   type?: PublicationListFilters["type"],
 ) {
   const fallback = publicationListHref({ type });
-  if (!from || (from !== "/news" && !from.startsWith("/news?")))
+  if (!from || !["/news", "/news/campus"].includes(from.split("?")[0]))
     return fallback;
   const target = new URL(from, "https://publication.invalid");
-  if (target.pathname !== "/news") return fallback;
+  if (target.pathname !== "/news" && target.pathname !== "/news/campus")
+    return fallback;
   return `${target.pathname}${target.search}`;
 }
 

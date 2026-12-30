@@ -37,10 +37,10 @@ import {
 import { createYoungEventClock } from "../lib/young-event-clock.svelte";
 import {
   youngDateRange,
-  youngDateTime,
   youngEventCapacity,
   youngLegacyOrganizerLabel,
   youngMentionsUnionTicketing,
+  youngTimestamp,
 } from "../lib/young-event-display";
 import { youngEventStatus } from "../lib/young-event-status";
 import { youngDetailHref } from "../lib/young-navigation";
@@ -59,12 +59,13 @@ type Props = {
     youngEvents: AppPageCopy["youngEvents"];
   };
   event: YoungWebEventDetail;
+  publications: { id: string; title: string }[];
   locations: ReturnType<typeof eventDestinations>["entries"];
   locale: AppLocale;
   source: YoungSourceFreshness;
 };
 
-let { copy, event, locale, source, locations }: Props = $props();
+let { copy, event, locale, source, locations, publications }: Props = $props();
 
 let CommentsPanel = $state<
   | typeof import("@/features/comments/components/CommentsPanel.svelte").default
@@ -185,10 +186,12 @@ const showTicketing = $derived(
       </div>
       <dl class="grid empty:hidden grid-cols-[fit-content(36%)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm leading-5 [&>dt]:text-muted-foreground [&>dd]:[overflow-wrap:anywhere] [&>dd]:tabular-nums" >
         {#if event.startAt}
-          <dt>{youngCopy.eventTime}</dt><dd>{youngDateRange(event.startAt,event.endAt,youngCopy)}</dd>
+          <dt>{youngCopy.eventTime}</dt><dd>{youngDateRange(event.startAt,event.endAt,youngCopy, locale)}</dd>
         {/if}
-        {#if !perSession && event.requiresSignup !== false && event.applyEndAt}
-          <dt>{youngCopy.signupDeadline}</dt><dd>{youngDateTime(event.applyEndAt)}</dd>
+        {#if !perSession && event.requiresSignup !== false && event.applyStartAt}
+          <dt>{youngCopy.signupWindow}</dt><dd>{youngDateRange(event.applyStartAt,event.applyEndAt,youngCopy,locale)}</dd>
+        {:else if !perSession && event.requiresSignup !== false && event.applyEndAt}
+          <dt>{youngCopy.signupDeadline}</dt><dd>{youngTimestamp(event.applyEndAt,locale)}</dd>
         {/if}
         {#if locations.length}
           <dt>{youngCopy.location}</dt>
@@ -223,6 +226,14 @@ const showTicketing = $derived(
         {/if}
         {#if event.hours != null}
           <dt>{youngCopy.hours}</dt><dd>{event.hours}</dd>
+        {/if}
+        {#if publications.length}
+          <dt>{youngCopy.relatedPublications}</dt>
+          <dd class="grid gap-1">
+            {#each publications as publication (publication.id)}
+              <a class="w-fit text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={`/news/${encodeURIComponent(publication.id)}`}>{publication.title}</a>
+            {/each}
+          </dd>
         {/if}
       </dl>
       <YoungSourceNotice {source} labels={youngCopy} />
@@ -305,12 +316,12 @@ const showTicketing = $derived(
                       <YoungEventStatus status={phase} />
                     </div>
                     <p class="record-meta wrap-anywhere">
-                      <span class="tabular-nums">{youngDateRange(session.startAt, session.endAt, youngCopy) ?? youngCopy.timeline.undated}</span>
+                      <span class="tabular-nums">{youngDateRange(session.startAt, session.endAt, youngCopy, locale) ?? youngCopy.timeline.undated}</span>
                       {#if session.location} · {session.location}{/if}
                     </p>
                     {#if phase.milestone}
                       <p class="text-xs text-muted-foreground tabular-nums">
-                        {phase.milestone.label} · <time datetime={phase.milestone.at}>{youngDateTime(phase.milestone.at)}</time>
+                        {phase.milestone.label} · <time datetime={phase.milestone.at}>{youngTimestamp(phase.milestone.at,locale)}</time>
                       </p>
                     {/if}
                   </Item.Content>

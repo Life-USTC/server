@@ -12,8 +12,6 @@ import {
 import { buildCatalogDetailHeader } from "@/features/catalog/lib/course-detail-display";
 import { PUBLIC_DETAIL_SECTION_PREVIEW_LIMIT } from "@/features/catalog/server/academic-query-includes";
 import { catalogNotFound } from "@/features/catalog/server/catalog-not-found";
-import { getCoursePage } from "@/features/catalog/server/course-page-data";
-import { getTeacherPage } from "@/features/catalog/server/teacher-page-data";
 import { emptyDescriptionPayload } from "@/features/descriptions/server/description-payload";
 import {
   getDescriptionPayload,
@@ -28,6 +26,7 @@ import {
   getCourseDetailCopy,
   getTeacherDetailCopy,
 } from "./catalog-detail-copy";
+import { getCoursePage, getTeacherPage } from "./catalog-page-core";
 import { parseSectionHistoryPage } from "./catalog-section-history-pagination";
 
 type CourseDetailPageInput = {
@@ -44,31 +43,55 @@ type TeacherDetailPageInput = {
   url: URL;
 };
 
+function readDetailParams(
+  {
+    locals,
+    request,
+    url,
+  }: Pick<CourseDetailPageInput, "locals" | "request" | "url">,
+  rawId: string,
+  kind: "courses" | "teachers",
+) {
+  const segment = url.pathname.split("/")[4];
+  const detailSection =
+    segment !== "overview" && isCatalogDetailTab(segment)
+      ? segment
+      : "introduction";
+  const target = resolveCatalogDetailTabQueryRedirect(request, kind);
+  if (target) redirect(308, target);
+  const id = Number(rawId);
+  if (!Number.isInteger(id)) catalogNotFound(locals.locale, kind);
+  const sectionsPage = parseSectionHistoryPage(
+    url.searchParams.get("sectionsPage"),
+  );
+  return { segment, detailSection, id, sectionsPage };
+}
+
+function readDetailDescription(
+  kind: "course" | "teacher",
+  id: number,
+  viewer: ReturnType<typeof createAnonymousViewerContext>,
+) {
+  return runCloudflareTraceSpan(
+    "catalog.detail.description",
+    { "catalog.detail.kind": kind },
+    () => getDescriptionPayload(kind, id, viewer, { includeHistory: false }),
+  );
+}
+
 async function loadCourseDetailPageData({
   locals,
   params,
   request,
   url,
 }: CourseDetailPageInput) {
-  const segment = url.pathname.split("/")[4];
-  const detailSection =
-    segment !== "overview" && isCatalogDetailTab(segment)
-      ? segment
-      : "introduction";
-  const tabQueryRedirect = resolveCatalogDetailTabQueryRedirect(
-    request,
-    "courses",
-  );
-  if (tabQueryRedirect) {
-    redirect(308, tabQueryRedirect);
-  }
-
+  const {
+    segment,
+    detailSection,
+    id: jwId,
+    sectionsPage,
+  } = readDetailParams({ locals, request, url }, params.jwId, "courses");
   const copy = getCourseDetailCopy(locals.locale);
-  const jwId = Number(params.jwId);
-  if (!Number.isInteger(jwId)) catalogNotFound(locals.locale, "courses");
-  const sectionsPage = parseSectionHistoryPage(
-    url.searchParams.get("sectionsPage"),
-  );
   const [core, descriptionRead] = await Promise.all([
     runCloudflareTraceSpan(
       "catalog.detail.core",
@@ -114,14 +137,7 @@ async function loadCourseDetailPageData({
     course.id > 0 && live?.courseId === course.id
       ? { description: live.description, history: [], viewer }
       : detailSection === "introduction"
-        ? await runCloudflareTraceSpan(
-            "catalog.detail.description",
-            { "catalog.detail.kind": "course" },
-            () =>
-              getDescriptionPayload("course", course.id, viewer, {
-                includeHistory: false,
-              }),
-          )
+        ? await readDetailDescription("course", course.id, viewer)
         : emptyDescriptionPayload(viewer);
   const socialMetadata = buildSocialMetadata({
     canonicalPath: url.pathname,
@@ -185,25 +201,12 @@ async function loadTeacherDetailPageData({
   request,
   url,
 }: TeacherDetailPageInput) {
-  const segment = url.pathname.split("/")[4];
-  const detailSection =
-    segment !== "overview" && isCatalogDetailTab(segment)
-      ? segment
-      : "introduction";
-  const tabQueryRedirect = resolveCatalogDetailTabQueryRedirect(
-    request,
+  const { detailSection, id, sectionsPage } = readDetailParams(
+    { locals, request, url },
+    params.id,
     "teachers",
   );
-  if (tabQueryRedirect) {
-    redirect(308, tabQueryRedirect);
-  }
-
   const copy = getTeacherDetailCopy(locals.locale);
-  const id = Number(params.id);
-  if (!Number.isInteger(id)) catalogNotFound(locals.locale, "teachers");
-  const sectionsPage = parseSectionHistoryPage(
-    url.searchParams.get("sectionsPage"),
-  );
   const teacher = await runCloudflareTraceSpan(
     "catalog.detail.core",
     { "catalog.detail.kind": "teacher" },
@@ -219,14 +222,7 @@ async function loadTeacherDetailPageData({
   const displayName = catalogPrimaryName(teacher);
   const descriptionData =
     detailSection === "introduction"
-      ? await runCloudflareTraceSpan(
-          "catalog.detail.description",
-          { "catalog.detail.kind": "teacher" },
-          () =>
-            getDescriptionPayload("teacher", teacher.id, viewer, {
-              includeHistory: false,
-            }),
-        )
+      ? await readDetailDescription("teacher", teacher.id, viewer)
       : emptyDescriptionPayload(viewer);
   const socialMetadata = buildSocialMetadata({
     canonicalPath: url.pathname,

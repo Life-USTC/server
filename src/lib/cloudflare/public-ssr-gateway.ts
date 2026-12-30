@@ -194,6 +194,7 @@ const DYNAMIC_OR_PRIVATE_ROOTS = [
   "/account",
   "/admin",
   "/api",
+  "/assistant",
   "/catalog",
   "/community",
   "/media/avatars",

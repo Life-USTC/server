@@ -1,78 +1,78 @@
+import { runCloudflareTraceSpan } from "@/lib/adapters/cloudflare-runtime";
 import { prisma } from "@/lib/db/prisma";
 import { parseInteger } from "@/lib/integers";
 import {
   createCommentStageCounter,
-  markCommentStageCountsUnknown,
   observeCommentStage,
 } from "./comment-stage-analytics";
 import { resolveCommentListTargetReference } from "./comment-target-list-resolution";
 import type {
-  CommentTargetReferenceInput,
+  CommentTargetInput,
   ResolvedCommentMutationTarget,
-  ResolvedCommentTargetReference,
 } from "./comment-target-types";
 import {
   invalidTarget,
   resolveCommentTargetReferenceWithoutListMetadata,
+  resolveYoungCommentTarget,
   targetNotFound,
 } from "./comment-target-verify-resolution";
 
 export type {
-  CommentTargetReferenceInput,
+  CommentTargetInput,
   ResolvedCommentMutationTarget,
-  ResolvedCommentTargetReference,
 } from "./comment-target-types";
 
-export async function resolveCommentTargetReference(
-  input: CommentTargetReferenceInput,
-): Promise<ResolvedCommentTargetReference> {
-  const sectionJwId = parseInteger(input.sectionJwId);
-  const courseJwId = parseInteger(input.courseJwId);
-
-  if (input.includeTargetMetadata) {
-    const counter = createCommentStageCounter({
-      dbContext: "none",
-      dbLabel: "app",
-    });
-    return observeCommentStage({
-      counter,
-      stage: "target.resolve",
-      work: async () => {
-        const resolved = await resolveCommentListTargetReference(
-          input,
-          sectionJwId,
-          courseJwId,
-          counter,
-        );
-        if (resolved) return resolved;
-
-        // The legacy verification path has database work outside the local
-        // operation counter. Do not publish a partial count for it.
-        markCommentStageCountsUnknown(counter);
-        return resolveCommentTargetReferenceWithoutListMetadata(
-          input,
-          sectionJwId,
-          courseJwId,
-        );
-      },
-    });
-  }
-
-  return resolveCommentTargetReferenceWithoutListMetadata(
-    input,
-    sectionJwId,
-    courseJwId,
+export function resolveCommentListTarget({
+  targetId,
+  ...target
+}: CommentTargetInput) {
+  const counter = createCommentStageCounter({
+    dbContext: "none",
+    dbLabel: "app",
+  });
+  return runCloudflareTraceSpan(
+    "target.resolve",
+    { targetType: target.targetType },
+    () =>
+      observeCommentStage({
+        counter,
+        stage: "target.resolve",
+        work: () =>
+          resolveCommentListTargetReference(
+            {
+              ...target,
+              rawTargetId: targetId,
+              allowDirectSectionTeacherId: true,
+              includeTargetMetadata: true,
+              verifyExistence: true,
+            },
+            parseInteger(target.sectionJwId),
+            parseInteger(target.courseJwId),
+            counter,
+          ),
+      }),
   );
 }
 
-export async function resolveCommentMutationTargetReference(
-  input: CommentTargetReferenceInput,
-): Promise<ResolvedCommentMutationTarget> {
-  const resolved = await resolveCommentTargetReference({
-    ...input,
+export async function resolveCommentMutationTargetReference({
+  targetId,
+  ...target
+}: CommentTargetInput): Promise<ResolvedCommentMutationTarget> {
+  const input = {
+    ...target,
+    rawTargetId: targetId,
     allowDirectSectionTeacherId: true,
     verifyExistence: true,
-  });
+    includeTargetMetadata: false,
+  };
+  const resolved =
+    input.targetType === "young-event"
+      ? await resolveYoungCommentTarget(input)
+      : await resolveCommentTargetReferenceWithoutListMetadata(
+          input,
+          parseInteger(input.sectionJwId),
+          parseInteger(input.courseJwId),
+        );
 
   if (!resolved.ok) return resolved;
   if (input.targetType !== "section-teacher") {

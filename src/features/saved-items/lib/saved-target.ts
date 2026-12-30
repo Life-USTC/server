@@ -18,7 +18,6 @@ export type EventReminders = {
   remindDeadline: boolean;
   remindStart: boolean;
 };
-export type SavedItemState = SavedTarget & { saved: boolean };
 
 export function savedTargetPath({ type, id }: SavedTarget) {
   if (type === "room") return roomDestination(id).href;

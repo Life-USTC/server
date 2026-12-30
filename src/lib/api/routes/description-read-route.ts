@@ -1,7 +1,4 @@
-import {
-  type DescriptionTargetType,
-  resolveDescriptionTargetReference,
-} from "@/features/descriptions/server/description-targets";
+import { resolveDescriptionTargetReference } from "@/features/descriptions/server/description-targets";
 import {
   badRequest,
   handleRouteError,
@@ -9,7 +6,7 @@ import {
   notFound,
   parseRouteSearchParams,
 } from "@/lib/api/helpers";
-import { descriptionsQuerySchema } from "@/lib/api/schemas/request-schemas";
+import { descriptionsQuerySchema } from "@/lib/api/schemas/content-query-schemas";
 import { resolveOptionalApiUserId } from "@/lib/auth/api-auth";
 import { getViewerContext } from "@/lib/auth/viewer-context";
 
@@ -24,15 +21,7 @@ export async function getDescriptionRoute(request: Request) {
     return badRequest("Invalid target");
   }
 
-  const target = await resolveDescriptionTargetReference({
-    courseJwId: parsedQuery.courseJwId,
-    homeworkId: parsedQuery.homeworkId,
-    rawTargetId: parsedQuery.targetId,
-    sectionJwId: parsedQuery.sectionJwId,
-    targetType: parsedQuery.targetType as DescriptionTargetType,
-    teacherId: parsedQuery.teacherId,
-    verifyExistence: true,
-  });
+  const target = await resolveDescriptionTargetReference(parsedQuery);
   if (!target.ok && target.error === "target_not_found") {
     return notFound("Target not found");
   }

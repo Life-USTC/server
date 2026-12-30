@@ -2,15 +2,14 @@ import { setHomeworkCompletions } from "@/features/homeworks/server/homework-com
 import {
   handleRouteError,
   jsonResponse,
-  parseRouteInput,
+  parseResourceIdParam,
   parseRouteJsonBody,
 } from "@/lib/api/helpers";
 import { updateHomeworkCompletionAction } from "@/lib/api/routes/homework-completion-action";
 import {
   homeworkCompletionBatchRequestSchema,
   homeworkCompletionRequestSchema,
-  resourceIdPathParamsSchema,
-} from "@/lib/api/schemas/request-schemas";
+} from "@/lib/api/schemas/request-academic-mutation-schemas";
 import { requireAuth } from "@/lib/auth/api-auth";
 
 type IdParams = { id: string };
@@ -19,15 +18,8 @@ export async function putHomeworkCompletionRoute(
   request: Request,
   params: IdParams,
 ) {
-  const parsedParams = parseRouteInput(
-    params,
-    resourceIdPathParamsSchema,
-    "Invalid homework ID",
-  );
-  if (parsedParams instanceof Response) {
-    return parsedParams;
-  }
-  const id = parsedParams.id;
+  const id = parseResourceIdParam(params, "homework");
+  if (id instanceof Response) return id;
 
   const auth = await requireAuth(request, {
     bearerScope: { feature: "workspace.homework", action: "write" },

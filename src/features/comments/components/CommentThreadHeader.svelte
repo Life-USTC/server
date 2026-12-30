@@ -59,10 +59,10 @@ $: author = commentAuthorName(comment, commentCopy.anonymousLabel);
       </div>
       <div class="mt-1 flex flex-wrap items-center gap-2 text-muted-foreground text-xs">
         <a class="wrap-anywhere hover:underline" href={`#comment-${comment.id}`}>
-          {formatTime(comment.createdAt)}
+          <time datetime={comment.createdAt} title={comment.createdAt}>{formatTime(comment.createdAt)}</time>
         </a>
         {#if comment.updatedAt !== comment.createdAt}
-          <span>{commentCopy.editedLabel} {formatTime(comment.updatedAt)}</span>
+          <span>{commentCopy.editedLabel} <time datetime={comment.updatedAt} title={comment.updatedAt}>{formatTime(comment.updatedAt)}</time></span>
         {/if}
       </div>
     </div>

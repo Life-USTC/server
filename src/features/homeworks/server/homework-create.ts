@@ -24,22 +24,14 @@ export async function resolveSectionIdForHomeworkCreate(input: {
   sectionId: number | null;
   sectionJwId: number | null;
 }) {
-  if (input.sectionJwId == null) {
-    if (input.sectionId == null) {
-      return { ok: false as const, error: "not_found" as const };
-    }
-    const section = await prisma.section.findUnique({
-      where: { id: input.sectionId },
-      select: { id: true },
-    });
-    if (!section) {
-      return { ok: false as const, error: "not_found" as const };
-    }
-    return { ok: true as const, sectionId: section.id };
-  }
-
+  const { sectionId, sectionJwId } = input;
+  if (sectionJwId == null && sectionId == null)
+    return { ok: false as const, error: "not_found" as const };
   const section = await prisma.section.findUnique({
-    where: { jwId: input.sectionJwId },
+    where:
+      sectionJwId != null
+        ? { jwId: sectionJwId }
+        : { id: sectionId ?? undefined },
     select: { id: true },
   });
   if (!section) {

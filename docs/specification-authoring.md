@@ -1,46 +1,53 @@
 # Editing specifications
 
-Read the relevant feature in [features/](features/) and follow its `policy_refs`
-to shared requirements. Product requirements describe intended behavior;
-executable tests demonstrate observed behavior.
+Read the relevant [feature](features/) and its linked [policies](policies/).
+Features own behavior and permissions. Policies own shared rules. Use
+[decisions](decisions/) for architectural choices.
 
-- Put feature behavior and permissions in `features/<id>.yaml`, shared rules in
-  `policies/`, and architectural decisions in `decisions/`.
-- Keep requirement IDs stable and unique. Link to the owning requirement instead
-  of repeating it. Use `rationale` to explain a decision.
-- Use `expectation.kind` and typed fields for repeated operations, limits,
-  ordering and failure behavior. Include units in field names and distinguish
-  omission from invalid input. Use `rule` for behavior that needs prose.
-- Reference shared expectations through `requirement_refs`. Keep protocol
-  defaults with the owning protocol and link to them from feature capabilities.
-- State acceptance in terms of inputs and observable outcomes. Keep test file
-  names and individual assertions out of requirements; workflows may cover
-  several requirements together.
-- Keep model and wire shapes in [Prisma](../prisma/schema.prisma),
-  [OpenAPI](../public/openapi.generated.json), and the
-  [GraphQL SDL](graphql/schema.graphql), instead of duplicating their schemas.
+- Keep each requirement's `id` stable and unique. Give it either a `rule` or a
+  typed `expectation` with a `kind`, according to the shared product schema.
+  Link related requirements with `requirement_refs`.
+- State inputs, outcomes and failure behavior at the owning requirement.
+  Describe unique edge cases in the rule, or use a short `acceptance` sentence
+  or list when an outcome needs separate explanation. Keep a scenario when its
+  starting state and action change the outcome. Leave fixture setup and test execution
+  steps in the tests. Avoid restating an expected result that is already
+  covered by a rule or typed field.
+- Use capability bindings for supported surfaces, authorization differences
+  and cross-surface equivalence. A binding inherits its capability's auth
+  unless it declares a different value. A capability with exactly one binding
+  per surface already pairs those operations. Name explicit counterparts when
+  a capability covers multiple operations. Field views need only the relevant
+  priority groups. Omit empty groups and duplicated titles or topic indexes.
+- Use `rationale` for a reason or trade-off needed to understand a decision.
+  Describe what remains true today.
+- Use [Prisma](../prisma/schema.prisma), the
+  [REST contract](../public/openapi.generated.json),
+  [GraphQL SDL](graphql/schema.graphql) and the executable MCP registry for
+  model and wire schemas. Feature specs record the semantics those shapes
+  alone cannot express.
 
 ## Typed inputs
 
-Use one `input_constraints` expectation for the inputs governed by the same
-operation. Put the operation on each input when it differs. For a shared
-contract across protocols, map each surface to its operation under `operations`.
+Use one `input_constraints` expectation for the inputs governed by an
+operation. Map surfaces through `operations` when they share the constraint.
 
 ```yaml
-expectation:
-  kind: input_constraints
-  operations:
-    rest: GET /api/workspace/schedules
-    mcp: workspace_schedule_list
-  inputs:
-    weekday: { type: integer, minimum: 1, maximum: 7, required: false }
-    limit: { type: integer, minimum: 1, maximum: 300, default: 150 }
+- id: schedule.example
+  expectation:
+    kind: input_constraints
+    operations:
+      rest: GET /api/workspace/schedules
+      mcp: workspace_schedule_list
+    inputs:
+      weekday: { type: integer, minimum: 1, maximum: 7, required: false }
+      limit: { type: integer, minimum: 1, maximum: 300, default: 150 }
 ```
 
-Bounds are inclusive. A default applies only to omitted input. Omit a field
-when the requirement leaves it unspecified. Use `min_length` and `max_length`
-for strings, `min_items` and `max_items` for arrays, and `values` for enums.
-Keep the accepted and rejected boundary cases in the owning feature.
+Bounds are inclusive. A default applies only to omitted input. Use units in
+field names and distinguish omission from invalid input. Use `min_length`
+and `max_length` for strings, `min_items` and `max_items` for arrays, and
+`values` for enums.
 
-Interface snapshot generation and compatibility checks:
-[Contributing](../CONTRIBUTING.md).
+See [Contributing](../CONTRIBUTING.md) for contract snapshots and
+[Testing business workflows](test-runtime.md) for behavioral verification.

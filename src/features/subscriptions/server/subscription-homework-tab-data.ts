@@ -18,9 +18,7 @@ export async function getHomeworksTabData(
 ) {
   const scope = await resolveSubscriptionScope(userId, options);
   const [sections, homeworks] = await Promise.all([
-    listSubscribedSectionOptions(userId, locale, {
-      sectionIds: scope.sectionIds,
-    }),
+    listSubscribedSectionOptions(scope.sectionIds, locale),
     listWorkspaceAssignments(scope.subscriptionKinds, {
       locale,
       sectionIds: scope.sectionIds,

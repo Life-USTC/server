@@ -1,4 +1,3 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { DESCRIPTION_CONTENT_MAX_LENGTH } from "@/features/descriptions/lib/description-limits";
 import {
@@ -11,6 +10,7 @@ import { upsertDescriptionContent } from "@/features/descriptions/server/descrip
 import { getResolvedDescriptionPayload } from "@/features/descriptions/server/descriptions-server";
 import { attributionFromMcpAuthInfo } from "@/lib/audit/principal-attribution";
 import { getViewerContext } from "@/lib/auth/viewer-context";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   getUserId,
   jsonToolResult,
@@ -61,9 +61,7 @@ const descriptionUpsertInputSchema = descriptionTargetInputSchema.extend({
     ),
 });
 
-type DescriptionTargetInput = z.infer<typeof descriptionTargetInputSchema>;
-
-export function registerDescriptionTools(server: McpServer) {
+export function registerDescriptionTools(server: McpToolRegistrar) {
   server.registerTool(
     "community_description_get",
     {
@@ -74,7 +72,7 @@ export function registerDescriptionTools(server: McpServer) {
     },
     async (args, extra) => {
       const mode = resolveMcpMode(args.mode);
-      const resolved = await resolveDescriptionTargetForTool(args, true);
+      const resolved = await resolveDescriptionTargetReference(args);
       if (!resolved.ok) {
         return jsonToolResult(unresolvedDescriptionTargetPayload(resolved), {
           mode,
@@ -109,7 +107,7 @@ export function registerDescriptionTools(server: McpServer) {
     },
     async (args, extra) => {
       const mode = resolveMcpMode(args.mode);
-      const resolved = await resolveDescriptionTargetForTool(args, true);
+      const resolved = await resolveDescriptionTargetReference(args);
       if (!resolved.ok) {
         return jsonToolResult(unresolvedDescriptionTargetPayload(resolved), {
           mode,
@@ -117,8 +115,6 @@ export function registerDescriptionTools(server: McpServer) {
       }
 
       const userId = getUserId(extra.http?.authInfo);
-      const targetType = resolved.targetType;
-      const content = args.content.trim();
       const result = await upsertDescriptionContent({
         auditMetadata: {
           ...(extra.http?.authInfo
@@ -126,9 +122,8 @@ export function registerDescriptionTools(server: McpServer) {
             : null),
           source: "mcp",
         },
-        content,
-        targetId: resolved.targetId,
-        targetType,
+        content: args.content,
+        resolved,
         userId,
       });
 
@@ -154,21 +149,6 @@ export function registerDescriptionTools(server: McpServer) {
       );
     },
   );
-}
-
-async function resolveDescriptionTargetForTool(
-  input: DescriptionTargetInput,
-  verifyExistence: boolean,
-) {
-  return resolveDescriptionTargetReference({
-    courseJwId: input.courseJwId,
-    homeworkId: input.homeworkId,
-    rawTargetId: input.targetId,
-    sectionJwId: input.sectionJwId,
-    targetType: input.targetType,
-    teacherId: input.teacherId,
-    verifyExistence,
-  });
 }
 
 function descriptionTargetPayload(
@@ -239,15 +219,6 @@ function descriptionUpsertErrorPayload(
       found: false,
       error: "target_not_found",
       message: "Description target was not found",
-    };
-  }
-
-  if (result.error === "invalid_target") {
-    return {
-      success: false,
-      found: false,
-      error: "invalid_target",
-      message: "Missing or invalid description target",
     };
   }
 

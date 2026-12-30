@@ -1,150 +1,134 @@
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import { getPrisma } from "@/lib/db/prisma";
 import {
-  groupByField,
-  withSubscribedSections,
-} from "./subscription-read-model-shared";
-import {
-  mapWorkspaceExamRow,
-  mapWorkspaceScheduleRow,
-  subscriptionScheduleDateFilter,
-} from "./subscription-workspace-section-mapping";
-import type { SectionWithRelations } from "./subscription-workspace-types";
+  examRoomSelect,
+  sectionExam,
+  sectionExamSelect,
+  sectionIdentity,
+  sectionIdentitySelect,
+  sectionOrder,
+} from "./subscription-section-projections";
 
 export async function listSubscribedWorkspaceSections(
-  userId: string,
+  sectionIds: readonly number[],
   {
     locale = DEFAULT_LOCALE,
     dateFrom,
     dateTo,
     detailSemesterIds,
-    sectionIds,
   }: {
     locale?: string;
     dateFrom?: Date;
     dateTo?: Date;
     detailSemesterIds?: readonly number[];
-    sectionIds?: readonly number[];
   } = {},
-): Promise<SectionWithRelations[]> {
-  return withSubscribedSections(
-    userId,
-    async (ids) => {
-      const localizedPrisma = getPrisma(locale);
+) {
+  if (!sectionIds.length) return [];
 
-      const dateFilter = subscriptionScheduleDateFilter({ dateFrom, dateTo });
-      const detailSemesterIdFilter = detailSemesterIds
-        ? Array.from(new Set(detailSemesterIds))
-        : null;
-      const shouldLoadDetails =
-        detailSemesterIdFilter === null || detailSemesterIdFilter.length > 0;
-      const detailSemesterWhere =
-        detailSemesterIdFilter && detailSemesterIdFilter.length > 0
-          ? { section: { semesterId: { in: detailSemesterIdFilter } } }
-          : {};
+  const localized = getPrisma(locale);
+  const selectedIds = { in: [...sectionIds] };
+  const date = dateFrom || dateTo ? { gte: dateFrom, lte: dateTo } : undefined;
+  // Only hydrated details use the chosen term. Section identities still drive
+  // the semester picker and course labels for all active subscriptions.
+  const detailWhere = {
+    sectionId: selectedIds,
+    section: {
+      retiredAt: null,
+      semesterId: detailSemesterIds
+        ? { in: [...new Set(detailSemesterIds)] }
+        : undefined,
+    },
+  };
+  const loadDetails = detailSemesterIds?.length !== 0;
 
-      const [sectionRows, scheduleRows, examRows] = await Promise.all([
-        localizedPrisma.section.findMany({
-          where: { id: { in: ids }, retiredAt: null },
+  const [sections, schedules, exams] = await Promise.all([
+    localized.section.findMany({
+      where: { id: selectedIds, retiredAt: null },
+      orderBy: sectionOrder,
+      select: {
+        ...sectionIdentitySelect,
+        course: { select: { namePrimary: true } },
+        semester: { select: { id: true } },
+      },
+    }),
+    loadDetails
+      ? localized.schedule.findMany({
+          where: { ...detailWhere, date },
           select: {
             id: true,
-            jwId: true,
-            code: true,
-            course: { select: { namePrimary: true } },
-            semester: { select: { id: true } },
-          },
-          orderBy: [{ semester: { jwId: "desc" } }, { code: "asc" }],
-        }),
-        shouldLoadDetails
-          ? localizedPrisma.schedule.findMany({
-              where: {
-                sectionId: { in: ids },
-                section: { retiredAt: null },
-                ...detailSemesterWhere,
-                ...(dateFilter ? { date: dateFilter } : {}),
-              },
+            sectionId: true,
+            date: true,
+            weekIndex: true,
+            startTime: true,
+            endTime: true,
+            customPlace: true,
+            room: {
               select: {
-                id: true,
-                sectionId: true,
-                date: true,
-                weekIndex: true,
-                startTime: true,
-                endTime: true,
-                customPlace: true,
-                room: {
+                namePrimary: true,
+                building: {
                   select: {
                     namePrimary: true,
-                    building: {
-                      select: {
-                        namePrimary: true,
-                        campus: { select: { namePrimary: true } },
-                      },
-                    },
+                    campus: { select: { namePrimary: true } },
                   },
                 },
-                teacherParticipations: {
-                  select: { teacher: { select: { namePrimary: true } } },
-                },
               },
-              orderBy: [{ date: "asc" }, { startTime: "asc" }],
-            })
-          : Promise.resolve([]),
-        shouldLoadDetails
-          ? localizedPrisma.exam.findMany({
-              where: {
-                sectionId: { in: ids },
-                section: { retiredAt: null },
-                ...detailSemesterWhere,
-              },
-              select: {
-                id: true,
-                sectionId: true,
-                examDate: true,
-                startTime: true,
-                endTime: true,
-                examType: true,
-                examTakeCount: true,
-                examMode: true,
-                examRooms: {
-                  select: { room: true, count: true },
-                  orderBy: { room: "asc" },
-                },
-              },
-              orderBy: [
-                { examDate: "asc" },
-                { startTime: "asc" },
-                { jwId: "asc" },
-              ],
-            })
-          : Promise.resolve([]),
-      ]);
+            },
+            teacherParticipations: {
+              select: { teacher: { select: { namePrimary: true } } },
+            },
+          },
+          orderBy: [{ date: "asc" }, { startTime: "asc" }],
+        })
+      : [],
+    loadDetails
+      ? localized.exam.findMany({
+          where: detailWhere,
+          select: {
+            ...sectionExamSelect,
+            sectionId: true,
+            examRooms: { select: examRoomSelect, orderBy: { room: "asc" } },
+          },
+          orderBy: [{ examDate: "asc" }, { startTime: "asc" }, { jwId: "asc" }],
+        })
+      : [],
+  ]);
 
-      const schedulesBySectionId = groupByField(
-        scheduleRows,
-        "sectionId",
-        (row) =>
-          mapWorkspaceScheduleRow({
-            ...row,
-            teachers: row.teacherParticipations.map(({ teacher }) => teacher),
-          }),
-      );
+  const schedulesBySection = Map.groupBy(schedules, (row) => row.sectionId);
+  const examsBySection = Map.groupBy(exams, (row) => row.sectionId);
 
-      const examsBySectionId = groupByField(
-        examRows,
-        "sectionId",
-        mapWorkspaceExamRow,
-      );
-
-      return sectionRows.map((section) => ({
-        id: section.id,
-        jwId: section.jwId,
-        code: section.code,
-        course: { namePrimary: section.course.namePrimary },
-        semester: section.semester,
-        schedules: schedulesBySectionId.get(section.id) ?? [],
-        exams: examsBySectionId.get(section.id) ?? [],
-      }));
-    },
-    sectionIds,
-  );
+  return sections.map((section) => ({
+    ...sectionIdentity(section),
+    course: { namePrimary: section.course.namePrimary },
+    semester: section.semester && { id: section.semester.id },
+    schedules: (schedulesBySection.get(section.id) ?? []).map((schedule) => {
+      const { room } = schedule;
+      const building = room?.building;
+      const campus = building?.campus;
+      return {
+        id: schedule.id,
+        date: schedule.date,
+        weekIndex: schedule.weekIndex,
+        startTime: schedule.startTime,
+        endTime: schedule.endTime,
+        customPlace: schedule.customPlace,
+        room: room && {
+          namePrimary: room.namePrimary,
+          building: building
+            ? {
+                namePrimary: building.namePrimary,
+                campus: campus ? { namePrimary: campus.namePrimary } : null,
+              }
+            : null,
+        },
+        teachers: schedule.teacherParticipations.map(({ teacher }) => ({
+          namePrimary: teacher.namePrimary,
+        })),
+      };
+    }),
+    exams: (examsBySection.get(section.id) ?? []).map(sectionExam),
+  }));
 }
+
+export type SectionWithRelations = Awaited<
+  ReturnType<typeof listSubscribedWorkspaceSections>
+>[number] & { badge?: string };

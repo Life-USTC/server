@@ -1,13 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 test("a comment follows the committed teaching assignment across retirement and rollback", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const url = "/api/community/comments";
   const data = {
     targetType: "section-teacher",
@@ -16,11 +14,7 @@ test("a comment follows the committed teaching assignment across retirement and 
     body: "Teaching assignment",
   };
   try {
-    await expect(
-      await request.post("/api/auth/sign-in/email", {
-        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-      }),
-    ).toBeOK();
+    await signIn(request);
     await db.query(`
       INSERT INTO "Section"(id, "jwId", code, "courseId", "semesterId") VALUES (95901, 950901, 'TEACH', 1, 1);
       INSERT INTO "_SectionTeachers"("A", "B") VALUES (95901, 1);
@@ -95,11 +89,7 @@ test("a pending comment holds only its own teaching assignment until commit", as
   await db.connect();
   await importer.connect();
   try {
-    await expect(
-      await request.post("/api/auth/sign-in/email", {
-        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-      }),
-    ).toBeOK();
+    await signIn(request);
     await db.query(
       `INSERT INTO "_SectionTeachers"("A","B") VALUES (2, 1), (2, 2) ON CONFLICT DO NOTHING`,
     );

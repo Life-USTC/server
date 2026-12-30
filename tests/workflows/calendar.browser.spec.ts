@@ -1,24 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { ageSession } from "./session-setup";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test("check the account before rotating a calendar link after signing in again", async ({
   page,
   isMobile,
   playwright,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const signIn = async (email: string, password: string) => {
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", {
-        data: { email, password },
-      }),
-    ).toBeOK();
-    await expect(
-      await page.request.post("/api/account/preferences", {
-        data: { locale: isMobile ? "zh-cn" : "en-us" },
-      }),
-    ).toBeOK();
+  const signInForLayout = async (actor: "user" | "admin") => {
+    await signIn(page.request, actor);
+    await setLocale(page.request, isMobile ? "zh-cn" : "en-us");
   };
   const calendarLink = async () => {
     const tab = await page.context().newPage();
@@ -32,7 +23,7 @@ test("check the account before rotating a calendar link after signing in again",
     }
   };
 
-  await signIn("dev-user@debug.local", "dev-debug-password");
+  await signInForLayout("user");
   const original = await calendarLink();
   const session = await page.request.get("/api/auth/get-session");
   await expect(session).toBeOK();
@@ -46,16 +37,11 @@ test("check the account before rotating a calendar link after signing in again",
     name: isMobile ? "确认轮换" : "Rotate link",
   });
   await rotate.click();
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const subscriber = await playwright.request.newContext();
   try {
     // The page stays open while the recent sign-in window elapses.
-    const aged = await db.query(
-      `UPDATE "Session" SET "createdAt" = NOW() - INTERVAL '16 minutes' WHERE id = $1`,
-      [id],
-    );
-    expect(aged.rowCount).toBe(1);
+    await ageSession(db, id);
     await confirm.click();
     await expect(dialog.getByRole("alert")).toContainText(
       isMobile ? "退出并重新登录" : "sign out and sign in again",
@@ -66,7 +52,7 @@ test("check the account before rotating a calendar link after signing in again",
     await expect(
       await page.request.post("/api/auth/sign-out", { data: {} }),
     ).toBeOK();
-    await signIn("dev-admin@debug.local", "dev-admin-password");
+    await signInForLayout("admin");
     const current = await calendarLink();
     expect(current !== original).toBe(true);
     await confirm.click();
@@ -99,19 +85,8 @@ test("calendar feed includes a saved task and rotating its link revokes the old 
   playwright,
 }) => {
   test.setTimeout(180_000);
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: {
-        email: "dev-user@debug.local",
-        password: "dev-debug-password",
-      },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
+  await setLocale(page.request, "en-us");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/workspace/subscriptions?calendarLink=1");
   const dialog = page.getByRole("dialog");
@@ -374,16 +349,8 @@ test("calendar links keep course names below assignments and exams across semest
   page,
   isMobile,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: isMobile ? "zh-cn" : "en-us" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
+  await setLocale(page.request, isMobile ? "zh-cn" : "en-us");
   const calendar = "/workspace/calendar?calendarDay=2026-05-02";
   const assignment = page.getByRole("link", { name: /实验报告与误差分析/ });
   const course = isMobile ? "环境微生物学" : "Environmental Microbiology";
@@ -429,16 +396,8 @@ test("calendar links keep course names below assignments and exams across semest
 test("select a calendar day by keyboard and return to its agenda", async ({
   page,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
+  await setLocale(page.request, "en-us");
   await page.goto(
     "/workspace/calendar?calendarSemester=1&calendarView=day&calendarDay=2026-04-30",
   );
@@ -489,16 +448,8 @@ test("retry an incomplete calendar before reporting that a day is empty", async 
   page,
   context,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
+  await setLocale(page.request, "en-us");
   await page.goto(
     "/workspace/calendar?calendarView=month&calendarMonth=2026-05&calendarDay=2026-04-30",
   );

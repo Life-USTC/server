@@ -1,9 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
-import type { AppLocale } from "@/i18n/config";
-import { DEFAULT_LOCALE } from "@/i18n/config";
-import { prisma } from "@/lib/db/prisma";
 import { pageTotalSql } from "@/lib/db/sql-page";
-import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
+import type { normalizePagination } from "@/lib/pagination";
 import {
   buildCatalogTableQuery,
   type CatalogTableKind,
@@ -12,18 +9,13 @@ import {
 type TableListInput = {
   joinedSectionIds?: number[];
   filters: Record<string, string | number | number[] | null | undefined>;
-  locale?: AppLocale;
-  pagination: { page: number; pageSize: number };
 };
 
 // Keep the ordered IDs and the exact total in one statement. Callers can
 // join the page directly to its public display fields.
 export function catalogIdPageSql(
   kind: CatalogTableKind,
-  {
-    filters: input,
-    joinedSectionIds,
-  }: Pick<TableListInput, "filters" | "joinedSectionIds">,
+  { filters: input, joinedSectionIds }: TableListInput,
   pagination: ReturnType<typeof normalizePagination>,
 ) {
   const filters = Object.fromEntries(
@@ -31,11 +23,24 @@ export function catalogIdPageSql(
       .filter(([, value]) => value != null)
       .map(([key, value]) => [key, String(value)]),
   );
-  const { id, from, where, orderBy, singlePass } = buildCatalogTableQuery(
-    kind,
-    filters,
-    joinedSectionIds,
+  return orderedCatalogIdsSql(
+    buildCatalogTableQuery(kind, filters, joinedSectionIds),
+    pagination,
   );
+}
+
+type OrderedSelection = {
+  id: Prisma.Sql;
+  from: Prisma.Sql;
+  where: Prisma.Sql;
+  orderBy: Prisma.Sql;
+  singlePass?: boolean;
+};
+
+export function orderedCatalogIdsSql(
+  { id, from, where, orderBy, singlePass }: OrderedSelection,
+  pagination: ReturnType<typeof normalizePagination>,
+) {
   const eligible = Prisma.sql`FROM ${from} WHERE ${where}`;
   // Reuse the relation scan for the page and exact total. Only keep the
   // selected IDs. Simpler predicates can stop early on an ordered index.
@@ -62,31 +67,4 @@ export function catalogIdPageSql(
     )
     SELECT ids, ${total} AS total FROM page
   `;
-}
-
-/** Compatibility for relation-count predicates unsupported by Prisma WhereInput. */
-export async function readAggregateFilteredCatalogRows<
-  T extends { id: number },
->(
-  kind: CatalogTableKind,
-  input: TableListInput,
-  readRows: (ids: number[], locale: AppLocale) => Promise<T[]>,
-) {
-  const { locale = DEFAULT_LOCALE } = input;
-  const pagination = normalizePagination(input.pagination);
-  const [page] = await prisma.$queryRaw<{ ids: number[]; total: bigint }[]>(
-    catalogIdPageSql(kind, input, pagination),
-  );
-  const rows = page.ids.length ? await readRows(page.ids, locale) : [];
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  const data = page.ids.flatMap((id) => {
-    const row = byId.get(id);
-    return row ? [row] : [];
-  });
-  return buildPaginatedResponse(
-    data,
-    pagination.page,
-    pagination.pageSize,
-    Number(page.total),
-  );
 }

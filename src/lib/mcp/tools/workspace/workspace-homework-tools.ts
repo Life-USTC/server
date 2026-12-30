@@ -1,6 +1,6 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { listSubscribedHomeworkItems } from "@/features/subscriptions/server/subscription-homework-page";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   getUserId,
   jsonToolResult,
@@ -10,7 +10,7 @@ import {
 } from "@/lib/mcp/tools/_shared/helpers";
 import { setMyHomeworkCompletionTool } from "./workspace-homework-completion-tool";
 
-export function registerWorkspaceHomeworkTools(server: McpServer) {
+export function registerWorkspaceHomeworkTools(server: McpToolRegistrar) {
   server.registerTool(
     "workspace_homework_list",
     {

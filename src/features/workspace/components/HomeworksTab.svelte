@@ -24,7 +24,7 @@ import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-su
 import { savedSectionsPath } from "@/lib/navigation/directory";
 import { referenceDate as workspaceReferenceDate } from "../lib/overview-dates";
 import {
-  filterHomeworkTable,
+  filterWorkspaceTable,
   homeworkTableFields,
 } from "../lib/workspace-task-table-filters";
 import HomeworksCollection from "./HomeworksCollection.svelte";
@@ -66,9 +66,11 @@ const canWriteShared = $derived(
 const referenceDate = $derived(workspaceReferenceDate(signedData.referenceNow));
 let homeworkItems = $derived(signedData.homeworks?.homeworkSummaries ?? []);
 let applied = $state<Record<string, string>>({ completion: "incomplete" });
-const fields = $derived(homeworkTableFields(copy, homeworkItems));
+const fields = $derived(
+  homeworkTableFields(copy, homeworkItems, referenceDate),
+);
 const filteredHomeworkItems = $derived(
-  filterHomeworkTable(homeworkItems, fields, applied, referenceDate),
+  filterWorkspaceTable(homeworkItems, fields, applied),
 );
 const hasHomeworkItems = $derived(homeworkItems.length > 0);
 const showClearHomeworkFilter = $derived(

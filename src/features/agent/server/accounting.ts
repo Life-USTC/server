@@ -1,0 +1,87 @@
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import { formatShanghaiDate } from "@/lib/time/shanghai-format";
+import { type AgentMeter, createMeter } from "./meter";
+
+export class BudgetExceeded extends Error {}
+export type Budget = { bucket: string; limit: number };
+
+export async function reserve(
+  tx: Prisma.TransactionClient,
+  budget: Budget,
+  now: Date,
+) {
+  const day = formatShanghaiDate(now);
+  if (!Number.isSafeInteger(budget.limit) || budget.limit <= 0)
+    throw new BudgetExceeded();
+  const reserved = await tx.$executeRaw`
+   INSERT INTO "AgentBudget" ("bucket","day",runs) VALUES (${budget.bucket},${day}::date,1)
+   ON CONFLICT ("bucket","day") DO UPDATE SET runs="AgentBudget".runs+1
+   WHERE "AgentBudget".runs<${budget.limit}
+ `;
+  if (!reserved) throw new BudgetExceeded();
+}
+
+export async function measured<T>(
+  db: PrismaClient,
+  options: {
+    id?: string;
+    purpose: string;
+    version: number;
+    budgets: Budget[];
+    model?: string;
+  },
+  execute: (meter: AgentMeter) => Promise<T>,
+) {
+  const { purpose, version } = options;
+  const id = options.id ?? crypto.randomUUID();
+  const now = new Date();
+  const meter = createMeter(options.model);
+  await db.$transaction(async (tx) => {
+    for (const budget of options.budgets) await reserve(tx, budget, now);
+    await tx.agentRun.create({
+      data: {
+        id,
+        purpose,
+        version,
+        model: meter.model,
+        status: "running",
+        tools: [],
+      },
+    });
+  });
+  let status = "failed";
+  try {
+    const result = await execute(meter);
+    status = "complete";
+    return result;
+  } finally {
+    await db.agentRun.update({
+      where: { id },
+      data: {
+        status,
+        tools: meter.trace,
+        elapsedMs: Math.max(0, Date.now() - now.getTime()),
+        finishedAt: new Date(),
+        inputTokens: meter.usage.input,
+        cachedTokens: meter.usage.cached,
+        outputTokens: meter.usage.output,
+      },
+    });
+  }
+}
+
+export async function expireUsage(db: PrismaClient, now = new Date()) {
+  const before = new Date(+now - 30 * 86400000);
+  await db.agentRun.updateMany({
+    where: { status: "running", startedAt: { lt: new Date(+now - 600000) } },
+    data: { status: "abandoned", finishedAt: now },
+  });
+  await db.agentRun.deleteMany({
+    where: { startedAt: { lt: before } },
+    limit: 1000,
+  });
+  await db.agentBudget.deleteMany({
+    where: { day: { lt: before } },
+    limit: 1000,
+  });
+}

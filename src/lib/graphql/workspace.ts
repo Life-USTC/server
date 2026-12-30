@@ -106,384 +106,29 @@ type ExamParent = {
 
 type OverviewParent = Awaited<ReturnType<typeof getCompactOverview>>;
 
-const READ_SCOPES = {
-  profile: { feature: "account.profile", action: "read" },
-  clientActivity: { feature: "account.client-activity", action: "read" },
-  overview: { feature: "workspace.overview", action: "read" },
-  notifications: { feature: "workspace.notification", action: "read" },
-  todos: { feature: "workspace.todo", action: "read" },
-  subscribedSections: { feature: "workspace.subscription", action: "read" },
-  homeworks: { feature: "workspace.homework", action: "read" },
-  schedules: { feature: "workspace.schedule", action: "read" },
-  exams: { feature: "workspace.exam", action: "read" },
-} as const satisfies Record<string, GraphqlScopeRequirement>;
-
-function requireViewerUserId(
+export function requireGraphqlWorkspaceRead(
   context: GraphqlContext,
-  requirement: GraphqlScopeRequirement,
+  feature: GraphqlScopeRequirement["feature"],
 ) {
-  return requireGraphqlScope(context.principal, requirement).userId;
+  return requireGraphqlScope(context.principal, { feature, action: "read" });
 }
 
 function optionalInstant(value: string | null | undefined, field: string) {
   return value == null ? undefined : parseGraphqlDateTimeInstant(value, field);
 }
 
-function optionalShanghaiDate(value: string | null | undefined, field: string) {
-  return value == null
-    ? undefined
-    : normalizeGraphqlShanghaiCalendarDate(value, field);
-}
-
-function instantRange(
-  from: string | null | undefined,
-  to: string | null | undefined,
-  fromField: string,
-  toField: string,
+function filterDateRange<Field extends string>(
+  filter: Partial<Record<Field, string | null>> | null | undefined,
+  [from, to]: [Field, Field],
+  parse = normalizeGraphqlShanghaiCalendarDate,
 ) {
-  const dateFrom = optionalInstant(from, fromField);
-  const dateTo = optionalInstant(to, toField);
+  const start = filter?.[from];
+  const end = filter?.[to];
+  const dateFrom = start == null ? undefined : parse(start, from);
+  const dateTo = end == null ? undefined : parse(end, to);
   validateGraphqlDateRange(dateFrom, dateTo);
   return { dateFrom, dateTo };
 }
-
-function shanghaiDateRange(
-  from: string | null | undefined,
-  to: string | null | undefined,
-  fromField: string,
-  toField: string,
-) {
-  const dateFrom = optionalShanghaiDate(from, fromField);
-  const dateTo = optionalShanghaiDate(to, toField);
-  validateGraphqlDateRange(dateFrom, dateTo);
-  return { dateFrom, dateTo };
-}
-
-export const graphqlScopeTypeDefs = /* GraphQL */ `
-  enum TodoPriority {
-    LOW
-    MEDIUM
-    HIGH
-  }
-
-  input TodoFilter {
-    completed: Boolean
-    priority: TodoPriority
-    dueAfter: DateTime
-    dueBefore: DateTime
-  }
-
-  input HomeworkFilter {
-    completed: Boolean
-    dueAtFrom: DateTime
-    dueAtTo: DateTime
-    semesterId: Int
-  }
-
-  input ScheduleFilter {
-    dateFrom: DateTime
-    dateTo: DateTime
-    weekday: Int
-    semesterId: Int
-  }
-
-  input ExamFilter {
-    dateFrom: DateTime
-    dateTo: DateTime
-    includeDateUnknown: Boolean = true
-    semesterId: Int
-  }
-
-  type UserProfile {
-    id: ID!
-    email: String
-    username: String
-    name: String!
-    image: String
-    isAdmin: Boolean
-    createdAt: DateTime!
-    updatedAt: DateTime!
-  }
-
-  type WorkspaceOverview {
-    atTime: DateTime!
-    today: Date!
-    homeworkWindowEnd: DateTime!
-    incompleteTodos: Int!
-    completedTodos: Int!
-    overdueTodos: Int!
-    pendingHomeworks: Int!
-    dueSoonHomeworks: Int!
-    todaySchedules: Int!
-    upcomingExams: Int!
-  }
-
-  type Todo {
-    id: ID!
-    title: String!
-    content: String
-    priority: TodoPriority!
-    completed: Boolean!
-    dueAt: DateTime
-    createdAt: DateTime!
-    updatedAt: DateTime!
-  }
-
-  type TodoPage {
-    items: [Todo!]!
-    pageInfo: PageInfo!
-  }
-
-  type Homework {
-    id: ID!
-    title: String!
-    isMajor: Boolean!
-    requiresTeam: Boolean!
-    completionRequired: Boolean!
-    publishedAt: DateTime
-    submissionStartAt: DateTime
-    submissionDueAt: DateTime
-    createdAt: DateTime!
-    updatedAt: DateTime!
-    completed: Boolean!
-    completedAt: DateTime
-    commentCount: Int!
-    section: Section!
-  }
-
-  type HomeworkPage {
-    items: [Homework!]!
-    pageInfo: PageInfo!
-  }
-
-  type ScheduleRoom {
-    id: Int!
-    jwId: Int!
-    code: String!
-    nameCn: String!
-    nameEn: String
-  }
-
-  type ScheduleGroup {
-    id: Int!
-    jwId: Int!
-    no: Int!
-    isDefault: Boolean!
-  }
-
-  type ScheduleTeacherParticipation {
-    teacher: Teacher!
-    periods: Float
-    exerciseClass: Boolean
-  }
-
-  type ScheduleTeacherParticipationPage {
-    items: [ScheduleTeacherParticipation!]!
-    pageInfo: PageInfo!
-  }
-
-  type Schedule {
-    id: Int!
-    periods: Float!
-    date: Date
-    weekday: Int!
-    startTime: Int!
-    endTime: Int!
-    experiment: String
-    customPlace: String
-    lessonType: String
-    weekIndex: Int!
-    startUnit: Int!
-    endUnit: Int!
-    room: ScheduleRoom
-    teachers(page: PageInput): TeacherPage!
-    teacherParticipations(page: PageInput): ScheduleTeacherParticipationPage!
-    scheduleGroup: ScheduleGroup!
-    section: Section!
-  }
-
-  type SchedulePage {
-    items: [Schedule!]!
-    pageInfo: PageInfo!
-  }
-
-  type ExamBatch {
-    id: Int!
-    nameCn: String!
-    nameEn: String
-  }
-
-  type ExamRoom {
-    id: Int!
-    room: String!
-    count: Int!
-  }
-
-  type ExamRoomPage {
-    items: [ExamRoom!]!
-    pageInfo: PageInfo!
-  }
-
-  type ExamMonitor {
-    jwId: Int!
-    nameCn: String
-    nameEn: String
-  }
-
-  type Exam {
-    id: Int!
-    """Original school identifier as a decimal string, including large identifiers."""
-    sourceJwId: ID!
-    """Legacy 32-bit key. For larger school identifiers this is the negative local exam ID."""
-    jwId: Int!
-    examType: Int
-    startTime: Int
-    endTime: Int
-    examDate: Date
-    examTakeCount: Int
-    examMode: String
-    grades: String
-    adminClassNames: String
-    monitors: [ExamMonitor!]
-    examBatch: ExamBatch
-    examRooms(page: PageInput): ExamRoomPage!
-    section: Section!
-  }
-
-  type ExamPage {
-    items: [Exam!]!
-    pageInfo: PageInfo!
-  }
-
-  type Account {
-    profile: UserProfile!
-    clientActivity(cursor: String, limit: Int = 30): AccountClientActivityPage!
-  }
-
-  type AccountClientActivity {
-    id: ID!
-    action: String!
-    outcome: String!
-    channel: String!
-    createdAt: DateTime!
-    targetType: String
-  }
-
-  type AccountClientActivityPage {
-    items: [AccountClientActivity!]!
-    nextCursor: String
-  }
-
-  type SubscribedSection {
-    kind: SubscriptionKind!
-    section: Section!
-  }
-
-  type SubscribedSectionPage {
-    items: [SubscribedSection!]!
-    pageInfo: PageInfo!
-  }
-
-  type SavedItemState {
-    type: String!
-    id: ID!
-    saved: Boolean!
-  }
-
-  type SavedItem {
-    type: String!
-    id: ID!
-    title: String!
-    subtitle: String
-    path: String!
-    savedAt: DateTime!
-  }
-
-  type SavedItemPage {
-    items: [SavedItem!]!
-    pageInfo: PageInfo!
-  }
-
-  type NoticeKeywordState {
-    keyword: String!
-    subscribed: Boolean!
-  }
-
-  type WorkspaceReminder {
-    id: Int!
-    version: Int!
-    text: String!
-    frequency: String!
-    weekday: Int
-    timeOfDay: String!
-    cronExpression: String
-    timezone: String!
-    endDate: String
-    paused: Boolean!
-    nextAt: DateTime
-  }
-  type WorkspaceReminderPage {
-    items: [WorkspaceReminder!]!
-    pageInfo: PageInfo!
-  }
-  type WorkspaceWeatherReminders {
-    version: Int!
-    dailyEnabled: Boolean!
-    dailyTime: String!
-    dailyCampus: String!
-    dailyQQ: Boolean!
-    rainEnabled: Boolean!
-    rainCampus: String!
-    rainQQ: Boolean!
-  }
-  type WorkspaceNotificationPreference {
-    channel: String!
-    categories: [String!]!
-    version: Int!
-    changesSince: DateTime
-  }
-  type WorkspaceNotification {
-    id: ID!
-    kind: String!
-    title: String!
-    body: String!
-    bodyEn: String
-    href: String
-    sourceId: ID
-    youngId: String
-    organizerId: ID
-    startsAt: DateTime
-    endsAt: DateTime
-    location: String
-    roomCode: String
-    coveredAt: DateTime
-    createdAt: DateTime!
-    readAt: DateTime
-    expiresAt: DateTime
-  }
-
-  type WorkspaceNotificationPage {
-    items: [WorkspaceNotification!]!
-    pageInfo: PageInfo!
-  }
-
-  type Workspace {
-    """Bookmarks only. Types: section, course, teacher, event, publication, room."""
-    savedItems(type: String, search: String, page: PageInput): SavedItemPage!
-    savedItem(type: String!, id: ID!): SavedItemState!
-    noticeKeywords: [String!]!
-    reminders(page: PageInput): WorkspaceReminderPage!
-    weatherReminders: WorkspaceWeatherReminders!
-    notificationPreferences: [WorkspaceNotificationPreference!]!
-    notifications(unread: Boolean = false, delivery: Boolean = false, page: PageInput): WorkspaceNotificationPage!
-    overview(atTime: DateTime): WorkspaceOverview!
-    todos(filter: TodoFilter, page: PageInput): TodoPage!
-    subscribedSections(page: PageInput): SubscribedSectionPage!
-    homeworks(filter: HomeworkFilter, page: PageInput): HomeworkPage!
-    schedules(filter: ScheduleFilter, page: PageInput): SchedulePage!
-    exams(filter: ExamFilter, page: PageInput): ExamPage!
-  }
-`;
 
 export function graphqlAuthenticatedScopeResolver(
   _parent: unknown,
@@ -528,10 +173,11 @@ export const graphqlScopeResolvers = {
       schedule: ScheduleParent,
       args: { page?: GraphqlPageInput | null },
     ) {
-      return paginateGraphqlArray(
-        schedule.teacherParticipations.map(({ teacher }) => teacher),
+      const { data, pagination } = paginateGraphqlArray(
+        schedule.teacherParticipations,
         args.page,
       );
+      return { data: data.map(({ teacher }) => teacher), pagination };
     },
   },
   Exam: {
@@ -566,10 +212,7 @@ export const graphqlScopeResolvers = {
       _args: unknown,
       context: GraphqlContext,
     ) {
-      const principal = requireGraphqlScope(
-        context.principal,
-        READ_SCOPES.profile,
-      );
+      const principal = requireGraphqlWorkspaceRead(context, "account.profile");
       const userId = principal.userId;
       const profile = await findAuthenticatedUserProfileById(userId);
       if (!profile) {
@@ -591,9 +234,9 @@ export const graphqlScopeResolvers = {
       args: { cursor?: string | null; limit?: number | null },
       context: GraphqlContext,
     ) {
-      const principal = requireGraphqlScope(
-        context.principal,
-        READ_SCOPES.clientActivity,
+      const principal = requireGraphqlWorkspaceRead(
+        context,
+        "account.client-activity",
       );
       if (principal.kind !== "oauth") {
         throw new GraphqlAuthError(
@@ -641,7 +284,10 @@ export const graphqlScopeResolvers = {
       args: { atTime?: string | null },
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, READ_SCOPES.overview);
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.overview",
+      ).userId;
       return getCompactOverview(userId, {
         atTime: optionalInstant(args.atTime, "atTime"),
         includeSamples: false,
@@ -653,10 +299,10 @@ export const graphqlScopeResolvers = {
       args: { page?: GraphqlPageInput | null },
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, {
-        feature: "workspace.reminder",
-        action: "read",
-      });
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.reminder",
+      ).userId;
       return listWorkspaceReminders(userId, normalizeGraphqlPage(args.page));
     },
     savedItems(
@@ -668,10 +314,10 @@ export const graphqlScopeResolvers = {
       },
       context: GraphqlContext,
     ) {
-      const principal = requireGraphqlScope(context.principal, {
-        feature: "workspace.saved-item",
-        action: "read",
-      });
+      const principal = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.saved-item",
+      );
       const parsed = savedItemQuery.safeParse({
         type: args.type ?? undefined,
         search: args.search ?? undefined,
@@ -698,10 +344,10 @@ export const graphqlScopeResolvers = {
       args: { type: string; id: string },
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, {
-        feature: "workspace.saved-item",
-        action: "read",
-      });
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.saved-item",
+      ).userId;
       const parsed = savedTarget.safeParse(args);
       if (!parsed.success)
         throw new GraphQLError("Invalid saved item target", {
@@ -718,10 +364,10 @@ export const graphqlScopeResolvers = {
       _args: unknown,
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, {
-        feature: "workspace.notice-keyword",
-        action: "read",
-      });
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.notice-keyword",
+      ).userId;
       return (await listNoticeKeywords(userId)).keywords;
     },
     weatherReminders(
@@ -729,10 +375,10 @@ export const graphqlScopeResolvers = {
       _args: unknown,
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, {
-        feature: "workspace.notification-preference",
-        action: "read",
-      });
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.notification-preference",
+      ).userId;
       return getWeatherReminders(userId);
     },
     async notificationPreferences(
@@ -740,10 +386,10 @@ export const graphqlScopeResolvers = {
       _args: unknown,
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, {
-        feature: "workspace.notification-preference",
-        action: "read",
-      });
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.notification-preference",
+      ).userId;
       return (await listNotificationPreferences(userId)).channels;
     },
     notifications(
@@ -755,7 +401,10 @@ export const graphqlScopeResolvers = {
       },
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, READ_SCOPES.notifications);
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.notification",
+      ).userId;
       return listWorkspaceNotifications(userId, {
         ...normalizeGraphqlPage(args.page),
         unread: args.unread ?? false,
@@ -771,12 +420,14 @@ export const graphqlScopeResolvers = {
       },
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, READ_SCOPES.todos);
-      const { dateFrom: dueAfter, dateTo: dueBefore } = instantRange(
-        args.filter?.dueAfter,
-        args.filter?.dueBefore,
-        "dueAfter",
-        "dueBefore",
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.todo",
+      ).userId;
+      const { dateFrom: dueAfter, dateTo: dueBefore } = filterDateRange(
+        args.filter,
+        ["dueAfter", "dueBefore"],
+        parseGraphqlDateTimeInstant,
       );
       const filters: TodoListFilters = {
         ...(args.filter?.completed != null
@@ -799,10 +450,10 @@ export const graphqlScopeResolvers = {
       args: { page?: GraphqlPageInput | null },
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(
+      const userId = requireGraphqlWorkspaceRead(
         context,
-        READ_SCOPES.subscribedSections,
-      );
+        "workspace.subscription",
+      ).userId;
       return listSubscribedMembershipPage(userId, {
         locale: context.locale,
         pagination: normalizeGraphqlPage(args.page),
@@ -816,12 +467,14 @@ export const graphqlScopeResolvers = {
       },
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, READ_SCOPES.homeworks);
-      const { dateFrom: dueAtFrom, dateTo: dueAtTo } = instantRange(
-        args.filter?.dueAtFrom,
-        args.filter?.dueAtTo,
-        "dueAtFrom",
-        "dueAtTo",
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.homework",
+      ).userId;
+      const { dateFrom: dueAtFrom, dateTo: dueAtTo } = filterDateRange(
+        args.filter,
+        ["dueAtFrom", "dueAtTo"],
+        parseGraphqlDateTimeInstant,
       );
       return listSubscribedHomeworkPage(userId, {
         ...(args.filter?.completed != null
@@ -845,13 +498,14 @@ export const graphqlScopeResolvers = {
       },
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, READ_SCOPES.schedules);
-      const { dateFrom, dateTo } = shanghaiDateRange(
-        args.filter?.dateFrom,
-        args.filter?.dateTo,
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.schedule",
+      ).userId;
+      const { dateFrom, dateTo } = filterDateRange(args.filter, [
         "dateFrom",
         "dateTo",
-      );
+      ]);
       return listSubscribedSchedulePage(userId, {
         dateFrom,
         dateTo,
@@ -872,13 +526,14 @@ export const graphqlScopeResolvers = {
       },
       context: GraphqlContext,
     ) {
-      const userId = requireViewerUserId(context, READ_SCOPES.exams);
-      const { dateFrom, dateTo } = shanghaiDateRange(
-        args.filter?.dateFrom,
-        args.filter?.dateTo,
+      const userId = requireGraphqlWorkspaceRead(
+        context,
+        "workspace.exam",
+      ).userId;
+      const { dateFrom, dateTo } = filterDateRange(args.filter, [
         "dateFrom",
         "dateTo",
-      );
+      ]);
       return listSubscribedExamPage(userId, {
         dateFrom,
         dateTo,

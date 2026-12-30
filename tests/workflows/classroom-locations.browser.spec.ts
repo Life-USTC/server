@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { signIn } from "./setup";
 
 test.use({ locale: "en-US" });
 
@@ -52,11 +53,7 @@ test("campus map bookmarks follow the selected classroom", async ({
   page,
   isMobile,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
   const code = isMobile ? "3A103" : "3A104";
   const endpoint = `/api/workspace/saved-items/room/${code}`;
   await expect(await page.request.delete(endpoint)).toBeOK();

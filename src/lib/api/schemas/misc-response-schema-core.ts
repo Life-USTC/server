@@ -1,10 +1,8 @@
 import * as z from "zod";
+import { sectionCompactSchema } from "@/features/catalog/lib/academic-section-list-response-schemas";
 import { subscriptionKindSchema } from "@/features/subscriptions/lib/subscription-kind";
 import { todoPrioritySchema } from "@/features/todos/lib/todo-schema";
-import {
-  busCampusSchema,
-  sectionCompactSchema,
-} from "./academic-response-schema-core";
+import { busCampusSchema } from "./academic-location-response-schemas";
 import { dateTimeSchema } from "./response-schema-primitives";
 
 export const viewerContextSchema = z.object({
@@ -59,13 +57,24 @@ export const calendarSubscriptionAppendResponseSchema =
 export const calendarSubscriptionRemoveResponseSchema =
   calendarSubscriptionResponseSchema;
 
+export const sectionCodeSemesterSchema = z.strictObject({
+  id: z.number().int(),
+  nameCn: z.string().nullable(),
+  code: z.string().nullable(),
+});
+
+const sectionCodeResolutionSchema = z.strictObject({
+  semester: sectionCodeSemesterSchema,
+  matchedCodes: z.array(z.string()),
+  unmatchedCodes: z.array(z.string()),
+  suggestions: z.record(z.string(), z.array(z.string())),
+  sections: z.array(sectionCompactSchema),
+  total: z.number().int().nonnegative(),
+});
+
 export const calendarSubscriptionImportResponseSchema = z.strictObject({
   success: z.boolean(),
-  semester: z.strictObject({
-    id: z.number().int(),
-    nameCn: z.string().nullable(),
-    code: z.string().nullable(),
-  }),
+  semester: sectionCodeSemesterSchema,
   matchedCodes: z.array(z.string()),
   unmatchedCodes: z.array(z.string()),
   ambiguousCodes: z.array(z.string()),
@@ -77,28 +86,15 @@ export const calendarSubscriptionImportResponseSchema = z.strictObject({
   subscription: calendarSubscriptionSchema.nullable(),
 });
 
-const calendarSubscriptionResolvedSectionsSchema = z.strictObject({
-  semester: z
-    .strictObject({
-      id: z.number().int(),
-      nameCn: z.string().nullable(),
-      code: z.string().nullable(),
-    })
-    .nullable(),
-  matchedCodes: z.array(z.string()),
-  unmatchedCodes: z.array(z.string()),
-  matchedSectionIds: z.array(z.number().int().min(1)),
-  unmatchedSectionIds: z.array(z.number().int().min(1)),
-  suggestions: z.record(z.string(), z.array(z.string())),
-  sections: z.array(sectionCompactSchema),
-  total: z.number().int().nonnegative(),
-});
-
 export const calendarSubscriptionQueryResponseSchema =
-  calendarSubscriptionResolvedSectionsSchema;
+  sectionCodeResolutionSchema.extend({
+    semester: sectionCodeSemesterSchema.nullable(),
+    matchedSectionIds: z.array(z.number().int().min(1)),
+    unmatchedSectionIds: z.array(z.number().int().min(1)),
+  });
 
 export const calendarSubscriptionBatchResponseSchema =
-  calendarSubscriptionResolvedSectionsSchema.extend({
+  calendarSubscriptionQueryResponseSchema.extend({
     action: z.enum(["add", "remove"]),
     addedCount: z.number().int().nonnegative(),
     removedCount: z.number().int().nonnegative(),
@@ -106,18 +102,7 @@ export const calendarSubscriptionBatchResponseSchema =
     subscription: calendarSubscriptionSchema.nullable(),
   });
 
-export const matchSectionCodesResponseSchema = z.strictObject({
-  semester: z.strictObject({
-    id: z.number().int(),
-    nameCn: z.string().nullable(),
-    code: z.string().nullable(),
-  }),
-  matchedCodes: z.array(z.string()),
-  unmatchedCodes: z.array(z.string()),
-  suggestions: z.record(z.string(), z.array(z.string())),
-  sections: z.array(sectionCompactSchema),
-  total: z.number().int().nonnegative(),
-});
+export const matchSectionCodesResponseSchema = sectionCodeResolutionSchema;
 
 export const workspaceLinkPinResponseSchema = z.object({
   pinnedSlugs: z.array(z.string()),

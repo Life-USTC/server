@@ -4,8 +4,9 @@ import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { personalCalendar } from "@/features/calendar/lib/personal-calendar.svelte";
 import { calendarTimelineItemsForDay } from "@/features/workspace/lib/calendar-display-timeline";
-import { calendarEventsForDay } from "@/features/workspace/lib/calendar-event-groups";
+import { calendarEventsByDay } from "@/features/workspace/lib/calendar-event-groups";
 import { selectedCalendarDay } from "@/features/workspace/lib/calendar-navigation";
+import { campusWatchesByDay } from "@/features/workspace/lib/campus-calendar";
 import { personalTimelineByDay } from "@/features/workspace/lib/personal-calendar-timeline";
 import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-types";
 import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
@@ -14,9 +15,10 @@ import { savedSectionsPath } from "@/lib/navigation/directory";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import {
   campusMonthGridKeys,
-  formatCampusDate,
+  resolveCampusDate,
   toCampusDateKey,
 } from "@/lib/time/campus-date";
+import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
 import { goto } from "$app/navigation";
 import { page } from "$app/state";
 import CalendarTabToolbar from "./CalendarTabToolbar.svelte";
@@ -54,24 +56,26 @@ function selectDay(day: string) {
   );
 }
 
+const termDays = $derived.by(() => {
+  const range = calendar?.semesterRange;
+  return new Set(
+    range && hasWorkspaceSubscriptions(signedData)
+      ? dates.filter((day) => range.first <= day && day <= range.last)
+      : [],
+  );
+});
 const personal = personalCalendar(() =>
   currentOwner
     ? {
         ownerId: signedData.navStats.user.id,
         locale,
+        activitiesOnly: termDays.size === dates.length,
         from: dates[0],
         to: dates[dates.length - 1],
       }
     : null,
 );
 
-const termDays = $derived(
-  new Set(
-    hasWorkspaceSubscriptions(signedData)
-      ? calendar?.semesterWeeks?.flat()
-      : [],
-  ),
-);
 const personalDays = $derived(
   personalTimelineByDay(personal.items, dates[0], dates[dates.length - 1], {
     termDays,
@@ -80,25 +84,37 @@ const personalDays = $derived(
     courseNamesBySection: calendar?.courseNamesBySection,
   }),
 );
-const days = $derived(
-  dates.map((key) => {
-    const inTerm = termDays.has(key);
+const academicEvents = $derived(calendar && calendarEventsByDay(calendar));
+const campusDays = $derived(
+  campusWatchesByDay(signedData.calendarWatches ?? [], dates, copy.campus),
+);
+const labeledDates = $derived.by(() => {
+  const shortDate = createShanghaiDateTimeFormatter(locale, {
+    month: "short",
+    day: "numeric",
+  });
+  const weekday = createShanghaiDateTimeFormatter(locale, { weekday: "long" });
+  return dates.map((key) => {
+    const date = resolveCampusDate(key);
     return {
       key,
-      dateLabel: formatCampusDate(key, key, locale, {
-        month: "short",
-        day: "numeric",
-      }),
-      weekdayLabel: formatCampusDate(key, key, locale, { weekday: "long" }),
+      dateLabel: date ? shortDate.format(date) : key,
+      weekdayLabel: date ? weekday.format(date) : key,
       isToday: key === today,
+    };
+  });
+});
+const days = $derived(
+  labeledDates.map((day) => {
+    const { key } = day;
+    return {
+      ...day,
       events: [
-        ...(inTerm && calendar
-          ? calendarTimelineItemsForDay(
-              calendarEventsForDay(calendar, key),
-              copy,
-            )
+        ...(termDays.has(key) && academicEvents
+          ? calendarTimelineItemsForDay(academicEvents(key), copy)
           : []),
         ...(personalDays.get(key) ?? []),
+        ...(campusDays.get(key) ?? []),
       ].sort((a, b) => a.sort - b.sort),
     };
   }),

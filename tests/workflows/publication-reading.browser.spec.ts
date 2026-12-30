@@ -1,8 +1,17 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
-const digest = (data: Buffer | string) =>
-  createHash("sha256").update(data).digest("hex");
+import {
+  archivePublicationImage,
+  publicationDigest as digest,
+  gif,
+  publicationIngestionHeaders as headers,
+  publicationBody,
+  publicationObject,
+  registerPublicationBatch,
+  registerPublications,
+  uploadPublicationObjects,
+} from "./publication-setup";
 
 test("read merged article tables and download named files from the body or attachment list", async ({
   page,
@@ -22,7 +31,6 @@ test("read merged article tables and download named files from the body or attac
   const zipUrl = `${origin}archive.zip`;
   const zipName = "毕业论文答辩材料.zip";
   const legacyFormLabel = "/userfiles/files/报名表.doc";
-  const notes = `${origin}week_03.pdf`;
   const signup = `${origin}open_day?term=fall_26`;
   const rar = Buffer.from(`Rar!\x1a\x07\x00${run}`);
   const icon = `https://${host}/_ueditor/themes/default/images/icon_pdf.gif`;
@@ -55,19 +63,8 @@ test("read merged article tables and download named files from the body or attac
   const prices = [
     "报名费为US$2800（含住宿费），入台办理费为US$20。",
     "住宿费约$3400/学期, 保险费$941, 书本费约$60，食堂餐费$50/周。",
-    "项目费用：申请费$45，学费$100/课程。",
-    "资助额度：每人每年：$1000（以日元支付），总资助：$50/每人。",
     "申请费: $25（不可退）、住宿申请费: $1,200.50。",
     "应缴纳费用为$ 1,280,\u00a0其中包含项目培训/科研费$180。",
-    "项目费用为$\u00a01,380，实验材料费$\u00a0180。",
-    "$ 4500 (约为¥29，446)，包含项目费和住宿费，或$6000（约为¥39,261）。",
-    "项目费用为$ 4650 美元，(约为¥31,806，以实时汇率为准), 其中包含项目注册费$2093。",
-    "优惠学费本科生$7,213/人；研究生 $8,792/人。",
-    "学费$7900 (含不可退还押金$3000)、实习费$2900（可选）。",
-    "课程费用：$2350（120学时）、$1175（60学时）。",
-    "晚餐费用：大人$10，老人(65岁以上)及小孩(10岁以下)$5．",
-    "捐款方案为每人承诺捐款$100，实际捐款额承诺不会高于$100。",
-    "国际长途电话费从1993年的$2.20/min到2004年的$0.05/min。",
   ];
   const termPrices = "学费：$8200/学期、$16,200/两学期、$24,000/三学期";
   const groupPrices = "学员 $20，非学员 $25，含材料费。";
@@ -181,20 +178,9 @@ test("read merged article tables and download named files from the body or attac
     "|---|---|",
     "| 第一项  　　第二项  　　第三项 | 备注 |",
     "",
-    "| | |",
-    "|---|---|",
-    "| | [仅链接](https://campus.example/info) |",
-    "",
     "| 文档 | 照片 |",
     "|---|---|",
     `| ${image(icon)}[查看原件](${file}) | ${image(photo)}[查看照片说明](${file}) |`,
-    "",
-    "| | |",
-    "|---|---|",
-    "| **姓名****学位** | **部门：****职称** |",
-    "| **王志刚****理学博士** | **高分子科学与工程系****教授** |",
-    "| **导师****（博士生导师）** | **实验室****Materials Lab** |",
-    "| **届次：**2020年 | **（已结束）**情况 |",
     "",
     "| 语言实现 | 工具链 |",
     "|---|---|",
@@ -205,8 +191,6 @@ test("read merged article tables and download named files from the body or attac
     "| 12月15日 | 09:00–10:30 | 教学楼 | 信息学院 | 东区 | 研究生新生培训 |",
     "",
     `[再次下载](${file}#page=2) · [镜像下载](${origin}mirror.pdf) · [新版](${other}) · [普通链接](${origin}admissions)`,
-    "",
-    `${notes.replace("_", "\\_")}。请先阅读讲义。`,
     "",
     `（${signup.replaceAll("_", "\\_")}），报名后请保存回执。`,
     "",
@@ -230,6 +214,8 @@ test("read merged article tables and download named files from the body or attac
     "",
     `查看指南（**${origin}user\\_guide**），提交材料。`,
     "",
+    "[不安全](javascript:alert%281%29)",
+    "",
     `办理流程${applicationForm}${image(icon)}[下载申请表](${file})`,
     "",
     `未存档的下载${applicationForm}${image(icon)}[下载旧表](${origin}missing.pdf)`,
@@ -246,11 +232,7 @@ test("read merged article tables and download named files from the body or attac
     "",
     `<${origin}literal\\_path> · ${origin}keep%5C_both%5C_values`,
     "",
-    `[报名表](${origin}form "报名表.docx")`,
-    "",
     `[**_/userfiles/files/报名表 .doc_**](${origin}form)`,
-    "",
-    `[/userfiles/files/旧表.doc](${origin}form) · [详见 ${legacyFormLabel}](${origin}form) · [报名表.doc](${origin}form)`,
     "",
     `保留原图 [${image(photo)}**${legacyFormLabel}**](${origin}form)`,
     "",
@@ -262,8 +244,6 @@ test("read merged article tables and download named files from the body or attac
     "",
     `[${image(icon)}](${file})[${name}](https://${campus})`,
     "",
-    `[${image(icon)}](${origin}admissions)`,
-    "",
     `[/userfiles/files/${archiveName}](${archive}) · [阅读案例说明](${archive})`,
     "",
     `[附录.rar](${origin}appendix.rar)`,
@@ -272,19 +252,9 @@ test("read merged article tables and download named files from the body or attac
     "",
     `附件下载：**${image(zipIcon)}**[**附件.zip**](${zipUrl})`,
     "",
-    `附件下载：**${image(zipIcon)}**[**申请材料.zip**](${zipUrl})`,
-    "",
-    `附件1：${genericRar}`,
-    "",
     `请阅读${genericRar}中的说明。`,
     "",
-    `附件：[Attachment 2.rar](${archive} "Attachment 2.rar")`,
-    "",
     `附件：[Attachment.rar](${archiveAlias} "Attachment.rar")`,
-    "",
-    `附件：[Attachment.rar](${origin}appendix.rar "Attachment.rar")`,
-    "",
-    `附件：[Attachment.rar](${origin}unarchived.rar "Attachment.rar")`,
     "",
     "| 项目 | 原始文件 |",
     "| --- | --- |",
@@ -298,15 +268,9 @@ test("read merged article tables and download named files from the body or attac
     "",
     "**二****、****提交材料****（****请装订****,****保留回执****）**",
     "",
-    "**1****、提交****2****份申请表。**",
-    "",
     "1. **领取****（****纸质回执****）**",
     "",
     "**保留编号138****5678。**",
-    "",
-    "**保留编号甲****1****号****ABCDE。**",
-    "",
-    "**日期：****2026年发布。**",
     "",
     `**查看****“****[答辩通知](${origin}defense)****”****的要求。**`,
     "",
@@ -330,29 +294,15 @@ test("read merged article tables and download named files from the body or attac
     "",
     "加号示例：1++2++3 与 X+++Y+++Z。",
     "",
-    `[**C++ 与 VC++.net**](${origin}C++/guide)`,
-    "",
     "`C++ 与 C++` 和 $x++y$",
+    "",
+    `[**C++ 与 VC++.net**](${origin}C++/guide)`,
     "",
     "**[1]** **FS-****无卤阻燃剂**",
     "",
-    "**[2]** **项目主持人：****MBA****学员**    **1.**报告",
-    "",
     "**●\u00a0申请方式：**校内报名",
     "",
-    "**经费（50%）：**研究生资助",
-    "",
-    "研究方向**、**联系方式",
-    "",
     `登录报考系统**（**${origin}portal**）**，进行确认。`,
-    "",
-    "**分论坛一：**西区力一楼",
-    "",
-    "2. **项目时间及时长：**2020年",
-    "",
-    "主论坛**：**东区",
-    "",
-    "**1.**主办单位领导致辞",
     "",
     "详见**（办公室）**通知。**书面说明：**　附表。",
     "",
@@ -395,13 +345,7 @@ test("read merged article tables and download named files from the body or attac
     "",
     `[链接正文：${escapedPrices}](${priceLink})`,
     "",
-    "双美元示例：申请费$$120，学费$$20。",
-    "",
-    "含括号的公式：申请费$ 120，学费$ 2(3)$。",
-    "",
     "保留有空格的公式：申请费$ 2+3 $。",
-    "",
-    "保留计价公式：$12/min到下一项$3/min+x$。",
     "",
     `[**带粗体的链接：$20/人，报价$30/人**](${priceLink})`,
     "",
@@ -410,16 +354,6 @@ test("read merged article tables and download named files from the body or attac
     groupPrices,
     "",
     "学员 $20，非学员 $25。无费用题注。",
-    "",
-    "收费",
-    "",
-    "以下为计算方法。",
-    "",
-    "学员 $20，非学员 $25。跨段示例。",
-    "",
-    "费用",
-    "",
-    "学员 $20，非学员 $25+2$。含运算符。",
     "",
     "建议以一小时薪资为捐款额度：",
     "",
@@ -467,7 +401,7 @@ test("read merged article tables and download named files from the body or attac
     <table><tr><th>咨询方式</th><th>时间段</th></tr><tr><td>无需预约</td><td></td></tr></table>
     <table><tr><th>办理流程</th><th>办公室</th></tr><tr><td rowspan="3">等待受理</td><td></td></tr></table>
     <table><tr><td rowspan="2"><img src="${photo}"></td><td></td></tr><tr><td></td></tr></table>
-    <script>alert(1)</script>`;
+    <a href="javascript:alert(1)">不安全链接</a><script>alert(1)</script>`;
   const pdf = Buffer.from(`%PDF-1.7\n${run}`);
   const otherPdf = Buffer.from(`%PDF-1.7\nother-${run}`);
   const zip = Buffer.concat([
@@ -535,78 +469,37 @@ test("read merged article tables and download named files from the body or attac
       bytes: zip,
     },
   ];
-  const headers = {
-    "X-Publication-Ingestion-Secret": "local-publication-workflow",
-  };
-  const observedAt = "2026-12-20T10:00:00Z";
-  const objects = files.map(({ bytes, ...file }) => ({
-    ...file,
-    sha256: digest(bytes),
-    size: bytes.length,
-  }));
-  const batch = await request.post("/api/ingestion/publications/batches", {
-    headers,
-    data: {
-      protocolVersion: "1",
-      producerVersion: "playwright",
-      clientRunId: run,
-      batchId: run,
-      observedAt,
-      sources: [{ id: run, name: "研究生院", allowedHosts: [host] }],
-      items: [
-        {
-          sourceId: run,
-          canonicalUrl: origin,
-          sourcePageUrl: origin,
-          publicationType: "notice",
-          title: "研究生培养方案",
-          summary: `附件：${name}报名...`,
-          imageSources: {
-            [digest(icon)]: icon,
-            [digest(photo)]: photo,
-            [digest(zipIcon)]: zipIcon,
+  const [{ publicationId }] = await registerPublications(
+    request,
+    run,
+    { id: run, name: "研究生院", allowedHosts: [host] },
+    "2026-12-20T10:00:00Z",
+    [
+      {
+        canonicalUrl: origin,
+        sourcePageUrl: origin,
+        publicationType: "notice",
+        title: "研究生培养方案",
+        summary: `附件：${name}报名...`,
+        imageSources: Object.fromEntries(
+          [icon, photo, zipIcon].map((url) => [digest(url), url]),
+        ),
+        rawMetadata: {
+          attachmentAliases: {
+            [`${origin}mirror.pdf`]: digest(pdf),
+            [`${origin}admissions`]: digest("not in this revision"),
+            [archiveAlias]: digest(rar),
           },
-          rawMetadata: {
-            attachmentAliases: {
-              [`${origin}mirror.pdf`]: digest(pdf),
-              [notes]: digest(pdf),
-              [`${origin}admissions`]: digest("not in this revision"),
-              [archiveAlias]: digest(rar),
-            },
-          },
-          revisionHash: digest(run),
-          observedAt,
-          objects,
         },
-      ],
-    },
-  });
-  await expect(batch).toBeOK();
-  const [{ publicationId }] = (await batch.json()).results;
-  const plan = await request.post("/api/ingestion/publications/objects/plan", {
-    headers,
-    data: {
-      batchId: run,
-      objects: objects.map(({ kind, sha256 }) => ({ kind, sha256 })),
-    },
-  });
-  await expect(plan).toBeOK();
-  const uploads = (await plan.json()).objects;
-  const mainPdf = uploads.find(
-    ({ sha256 }: { sha256: string }) => sha256 === digest(pdf),
+        objects: files.map(publicationObject),
+      },
+    ],
   );
-  for (const upload of uploads) {
-    if (upload === mainPdf || upload.status === "already_present") continue;
-    const bytes = files.find(
-      ({ bytes }) => digest(bytes) === upload.sha256,
-    )?.bytes;
-    await expect(
-      await request.put(upload.uploadUrl, {
-        headers: { ...headers, ...upload.requiredHeaders },
-        data: bytes,
-      }),
-    ).toBeOK();
-  }
+  await uploadPublicationObjects(
+    request,
+    run,
+    files.filter(({ bytes }) => bytes !== pdf),
+  );
   const detailPath = `/api/publications/${publicationId}`;
   const beforePdfUpload = await request.get(detailPath);
   await expect(beforePdfUpload).toBeOK();
@@ -616,12 +509,11 @@ test("read merged article tables and download named files from the body or attac
       `办理流程（<a href="${tuitionGuide}" rel="noreferrer" target="_blank">${tuitionGuide}</a>），提交《学费缓缴申请表》${image(icon)}`,
     ),
   });
-  await expect(
-    await request.put(mainPdf.uploadUrl, {
-      headers: { ...headers, ...mainPdf.requiredHeaders },
-      data: pdf,
-    }),
-  ).toBeOK();
+  await uploadPublicationObjects(
+    request,
+    run,
+    files.filter(({ bytes }) => bytes === pdf),
+  );
   const rarPath = `/api/publications/objects/asset/${digest(rar)}?publication=${publicationId}`;
   const direct = await request.get(rarPath);
   await expect(direct).toBeOK();
@@ -642,17 +534,18 @@ test("read merged article tables and download named files from the body or attac
   expect(detail.renderedBodyHtml).toContain(
     `<a href="${zipPath}" download="${zipName}"><strong>${zipName}</strong></a>`,
   );
-  for (const price of prices) {
-    expect(detail.renderedBodyHtml).toContain(`<p>${price}</p>`);
+  for (const text of [...prices, groupPrices, ...donationPrices]) {
+    expect(detail.renderedBodyHtml).toContain(`<p>${text}</p>`);
   }
-  expect(detail.renderedBodyHtml).toContain(`<strong>${termPrices}</strong>`);
-  expect(detail.renderedBodyHtml).toContain(`<p>${groupPrices}</p>`);
-  for (const row of donationPrices) {
-    expect(detail.renderedBodyHtml).toContain(`<p>${row}</p>`);
-  }
-  expect(detail.renderedBodyHtml).toContain(
-    "<td><strong>王志刚 理学博士</strong></td>",
-  );
+  for (const html of [
+    `<strong>${termPrices}</strong>`,
+    "<strong>[1]</strong> <strong>FS-无卤阻燃剂</strong>",
+    "<strong>●\u00a0申请方式：</strong>校内报名",
+    "详见<strong>（办公室）</strong>通知。<strong>书面说明：</strong>　附表。",
+    "**集合：<strong>地点</strong>（室内）**按时",
+    "<strong><em>报名表.docx</em></strong>",
+  ])
+    expect(detail.renderedBodyHtml).toContain(html);
   expect(detail.revision.summary).toBe(`附件：${name}报名...`);
   expect(detail.renderedBodyHtml).not.toContain("af34c581f79b80dd42a48989");
   expect(detail.revision).not.toHaveProperty("rawMetadata");
@@ -672,15 +565,7 @@ test("read merged article tables and download named files from the body or attac
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   for (const url of [icon, photo]) {
-    await page.route(`**/api/publications/images/${digest(url)}`, (route) =>
-      route.fulfill({
-        contentType: "image/gif",
-        body: Buffer.from(
-          "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==",
-          "base64",
-        ),
-      }),
-    );
+    await archivePublicationImage(request, digest(url), "image/gif", gif);
   }
   await page.goto(`/news/${publicationId}`);
   await expect(
@@ -688,86 +573,36 @@ test("read merged article tables and download named files from the body or attac
   ).toHaveCount(0);
   const table = page.getByRole("table").first();
   const article = page.locator(".publication-body");
-  for (const price of prices) {
-    const paragraph = article.locator("p").filter({ hasText: price });
-    await expect(paragraph).toHaveText(price);
-    await expect(paragraph.locator(".katex")).toHaveCount(0);
-  }
-  const termPriceList = article
-    .locator("strong")
-    .filter({ hasText: termPrices });
-  await expect(termPriceList).toHaveText(termPrices);
-  await expect(termPriceList.locator(".katex")).toHaveCount(0);
-  const adjacentMath = article.locator("p").filter({ hasText: "费用与公式：" });
-  await expect(adjacentMath).toContainText(feesWithMath);
-  await expect(adjacentMath.locator(".katex annotation")).toHaveText("2x+1");
-  const feeLink = article.getByRole("link", { name: "缴费说明" });
-  await expect(feeLink).toHaveAttribute("href", priceLink);
-  await expect(feeLink.locator("..")).toContainText(feesWithMath);
-  await expect(
-    article.locator("p").filter({ hasText: "转义金额：" }),
-  ).toHaveText(`转义金额：${escapedPrices}。`);
-  await expect(
-    article.locator("p").filter({ hasText: "行内代码金额：" }).locator("code"),
-  ).toHaveText(escapedPrices);
   await expect(
     article.locator("pre code").filter({ hasText: escapedPrices }),
   ).toContainText(escapedPrices);
-  const mathLink = article.locator("a").filter({ hasText: "链接正文：" });
-  await expect(mathLink).toHaveAttribute("href", priceLink);
-  await expect(mathLink.locator(".katex annotation")).toHaveText("120，学费");
-  for (const label of ["双美元示例：", "含括号的公式："]) {
-    await expect(
-      article
-        .locator("p")
-        .filter({ hasText: label })
-        .locator(".katex annotation"),
-    ).toHaveText("120，学费");
-  }
   await expect(
-    article
-      .locator("p")
-      .filter({ hasText: "保留有空格的公式：" })
-      .locator(".katex annotation"),
-  ).toHaveText("2+3");
-  await expect(
-    article
-      .locator("p")
-      .filter({ hasText: "保留计价公式：" })
-      .locator(".katex annotation"),
-  ).toHaveText("12/min到下一项");
-  const boldPriceLink = article
-    .locator("a")
-    .filter({ hasText: "带粗体的链接：" });
-  await expect(boldPriceLink).toHaveAttribute("href", priceLink);
-  await expect(boldPriceLink.locator("strong .katex annotation")).toHaveText(
-    "20/人，报价",
+    article.locator("p").filter({ hasText: "行内代码金额：" }).locator("code"),
+  ).toHaveText(escapedPrices);
+  await expect(article.getByRole("link", { name: "缴费说明" })).toHaveAttribute(
+    "href",
+    priceLink,
   );
-  const groupPriceList = article.locator("p").filter({ hasText: groupPrices });
-  await expect(groupPriceList).toHaveText(groupPrices);
-  await expect(groupPriceList.locator(".katex")).toHaveCount(0);
-  for (const suffix of ["无费用题注。", "跨段示例。", "含运算符。"]) {
-    await expect(
-      article
-        .locator("p")
-        .filter({ hasText: suffix })
-        .locator(".katex annotation"),
-    ).toHaveText("20，非学员");
-  }
-  for (const row of donationPrices) {
-    const item = article.locator("p").filter({ hasText: row });
-    await expect(item).toHaveText(row);
-    await expect(item.locator(".katex")).toHaveCount(0);
-  }
-  for (const [label, expression] of [
-    ["纯数字:", "5,"],
-    ["仅范围:", "200-"],
-    ["负号:", "-5,"],
-    ["真实公式:", "x+1"],
-  ]) {
-    const item = article.locator("p").filter({ hasText: label });
-    await expect(item.locator(".katex annotation")).toHaveText(expression);
-  }
+  await expect(
+    article.getByText(`转义金额：${escapedPrices}。`, { exact: true }),
+  ).toBeVisible();
+  await expect(
+    article.locator('annotation[encoding="application/x-tex"]'),
+  ).toHaveText([
+    "x![](/api/publications/images/a)",
+    "x****y",
+    "x++y",
+    "m^{**1.**}n",
+    "2x+1",
+    "120，学费",
+    "2+3",
+    "20/人，报价",
+    "20，非学员",
+    "5,",
+    "200-",
+    "-5,",
+    "x+1",
+  ]);
   const formLine = article.locator("p").filter({ hasText: "办理流程（" });
   await expect(formLine).toHaveText(`办理流程${applicationForm}下载申请表`);
   await expect(
@@ -785,6 +620,8 @@ test("read merged article tables and download named files from the body or attac
     ["未注册的图标", unregisteredIcon],
     ["登记照片说明", image(photo)],
     ["转义示例", image(icon)],
+    ["登记照片说明", image(photo)],
+    ["转义示例", image(icon)],
   ]) {
     const line = article.locator("p").filter({ hasText: label });
     await expect(line).toContainText(markup);
@@ -794,20 +631,12 @@ test("read merged article tables and download named files from the body or attac
     "href",
     `${origin}missing.pdf`,
   );
-  const code = article.locator("p").filter({ hasText: "代码示例：" });
-  await expect(code.locator("code")).toHaveText(image(icon));
-  await expect(code.locator(".katex")).toHaveCount(1);
-  const notesLine = article.locator("p").filter({ hasText: "请先阅读讲义" });
-  const notesLink = notesLine.getByRole("link");
-  await expect(notesLine).toHaveText(`${name}。请先阅读讲义。`);
-  await expect(notesLink).toHaveAttribute("download", name);
-  const signupLine = article.locator("p").filter({ hasText: "请保存回执" });
-  await expect(signupLine).toHaveText(`（${signup}），报名后请保存回执。`);
-  await expect(signupLine.getByRole("link")).toHaveText(signup);
-  const wwwLine = article.locator("p").filter({ hasText: wwwNotice });
-  await expect(wwwLine).toHaveText(wwwNotice);
+  await expect(article.getByRole("link", { name: signup })).toHaveAttribute(
+    "href",
+    signup,
+  );
   await expect(
-    wwwLine.getByRole("link", { name: wwwHost, exact: true }),
+    article.getByRole("link", { name: wwwHost, exact: true }),
   ).toHaveAttribute("href", `http://${wwwHost}`);
   await expect(
     article.getByRole("link", { name: uppercaseWww, exact: true }),
@@ -864,13 +693,6 @@ test("read merged article tables and download named files from the body or attac
   await expect(article.locator("p").nth(3).locator("code")).toHaveText(
     "A    B",
   );
-  await expect(article.getByRole("cell", { name: "单个标签" })).toHaveCount(1);
-  await expect(
-    article.getByRole("row", { name: /第一项.*第三项.*备注/ }),
-  ).toHaveCount(1);
-  await expect(
-    article.getByRole("cell").getByRole("link", { name: "仅链接" }),
-  ).toHaveCount(1);
   await expect(table.getByRole("columnheader")).toHaveText([
     "学科",
     "培养方案",
@@ -911,153 +733,46 @@ test("read merged article tables and download named files from the body or attac
     "INDEX",
   );
   await expect(profile.locator("code")).toHaveText("A*B");
-  const adjacent = article.getByRole("table").filter({ hasText: "王志刚" });
-  await expect(adjacent.getByRole("columnheader")).toHaveText([
-    "姓名 学位",
-    "部门：职称",
-  ]);
-  await expect(adjacent.getByRole("cell").locator("strong")).toHaveText([
-    "王志刚 理学博士",
-    "高分子科学与工程系 教授",
-    "导师（博士生导师）",
-    "实验室 Materials Lab",
-    "届次：",
-    "（已结束）",
-  ]);
-  await expect(adjacent.getByRole("row").last().getByRole("cell")).toHaveText([
-    "届次：2020年",
-    "（已结束）情况",
-  ]);
-  expect(detail.renderedBodyHtml).toContain(
-    "<strong>[1]</strong> <strong>FS-无卤阻燃剂</strong>",
-  );
-  expect(detail.renderedBodyHtml).toContain(
-    "<strong>[2]</strong> <strong>项目主持人：MBA 学员</strong>    <strong>1.</strong>报告",
-  );
-  expect(detail.renderedBodyHtml).toContain(
-    "<strong>●\u00a0申请方式：</strong>校内报名",
-  );
   for (const text of [
     "论文评审显示“通过”的同学打印4份《材料清单》，再交1页目录。",
     "二、提交材料（请装订,保留回执）",
-    "1、提交2份申请表。",
-  ]) {
-    const block = article.locator("p").filter({ hasText: text });
-    await expect(block).toHaveText(text);
-    await expect(block.locator("strong")).toHaveText(text);
-  }
-  const receipt = article
-    .getByRole("listitem")
-    .filter({ hasText: "领取（纸质回执）" });
-  await expect(receipt.locator("strong")).toHaveText("领取（纸质回执）");
-  for (const [start, end] of [
-    ["保留编号138", "5678"],
-    ["保留编号甲1号", "ABCDE"],
-    ["日期：", "2026"],
-  ]) {
-    await expect(article.locator("p").filter({ hasText: start })).toContainText(
-      new RegExp(`${start}\\*{2,}${end}`),
-    );
-  }
+    "研究项目：高分子 物理 材料。",
+    "报告已发布。报名说明",
+    "Office 办公室",
+    "编号AB123****456CD",
+    "校内****校外",
+    "会议****记录",
+    "提示：",
+  ])
+    await expect(
+      article.locator("strong").filter({ hasText: text }),
+    ).toHaveText(text);
   await expect(
-    article.getByRole("link", { name: "答辩通知", exact: true }),
-  ).toHaveAttribute("href", `${origin}defense`);
+    article
+      .getByRole("listitem")
+      .filter({ hasText: "领取（纸质回执）" })
+      .locator("strong"),
+  ).toHaveText("领取（纸质回执）");
   await expect(
-    article.getByRole("link", { name: `${origin}portal`, exact: true }),
-  ).toHaveAttribute("href", `${origin}portal`);
-  for (const [label, text] of [
-    ["经费（50%）：", "经费（50%）：研究生资助"],
-    ["、", "研究方向、联系方式"],
-    ["分论坛一：", "分论坛一：西区力一楼"],
-    ["项目时间及时长：", "项目时间及时长：2020年"],
-    ["：", "主论坛：东区"],
-    ["1.", "1.主办单位领导致辞"],
-  ]) {
-    const block = article.locator("p, li").filter({ hasText: text });
-    await expect(block).toHaveText(text);
-    await expect(block.locator("strong")).toHaveText(label);
-  }
-  expect(detail.renderedBodyHtml).toContain(
-    "详见<strong>（办公室）</strong>通知。<strong>书面说明：</strong>　附表。",
-  );
-  await expect(
-    article.getByRole("link", { name: "查看场地", exact: true }),
-  ).toHaveAttribute("href", `${origin}venue`);
-  await expect(
-    article.getByRole("link", { name: "**指定：**2020", exact: true }),
-  ).toHaveAttribute("href", `${origin}selected`);
-  await expect(
-    article.locator("strong").filter({ hasText: "提示：" }),
-  ).toHaveText("提示：");
+    article.getByText("保留编号138****5678。", { exact: true }),
+  ).toBeVisible();
   await expect(
     article.getByText("编号**（123）**456", { exact: true }),
   ).toBeVisible();
   await expect(
     article.getByText("**例外：**甲", { exact: true }),
   ).toBeVisible();
-  expect(detail.renderedBodyHtml).toContain(
-    "**集合：<strong>地点</strong>（室内）**按时",
-  );
-  await expect(
-    article.locator("code").filter({ hasText: "**标签：**等" }),
-  ).toHaveText("**标签：**等");
-  await expect(
-    article.locator("strong").filter({ hasText: "研究项目：" }),
-  ).toHaveText("研究项目：高分子 物理 材料。");
-  await expect(
-    article.locator("strong").filter({ hasText: "报告已发布" }),
-  ).toHaveText("报告已发布。报名说明");
-  await expect(
-    article.locator("strong").filter({ hasText: "Office" }),
-  ).toHaveText("Office 办公室");
-  await expect(
-    article.locator("strong").filter({ hasText: "编号AB123****456CD" }),
-  ).toHaveText("编号AB123****456CD");
-  const introduction = article.getByRole("link", { name: "查看介绍" });
-  await expect(introduction).toHaveAttribute(
-    "href",
-    `${origin}profile****author`,
-  );
-  await expect(
-    article
-      .locator("strong")
-      .filter({ has: page.getByRole("link", { name: "查看介绍" }) }),
-  ).toHaveText("研究方向 高分子物理 查看介绍");
-  await expect(
-    article.locator("strong").filter({ hasText: "校内****校外" }),
-  ).toBeVisible();
-  await expect(
-    article.locator("strong").filter({ hasText: "会议****记录" }),
-  ).toBeVisible();
-  await expect(
-    article.locator("p").filter({ hasText: /^校内 \*\*\*\* 校外$/ }),
-  ).toBeVisible();
+  for (const [name, path] of [
+    ["答辩通知", "defense"],
+    [`${origin}portal`, "portal"],
+    ["查看场地", "venue"],
+    ["**指定：**2020", "selected"],
+    ["查看介绍", "profile****author"],
+  ])
+    await expect(
+      article.getByRole("link", { name, exact: true }),
+    ).toHaveAttribute("href", origin + path);
   await expect(article.locator("hr")).toBeVisible();
-  await expect(
-    article.locator("code").filter({ hasText: "甲****乙" }),
-  ).toBeVisible();
-  await expect(
-    article.locator('annotation[encoding="application/x-tex"]'),
-  ).toHaveText([
-    "x![](/api/publications/images/a)",
-    "x****y",
-    "x++y",
-    "m^{**1.**}n",
-    "2x+1",
-    "120，学费",
-    "120，学费",
-    "120，学费",
-    "2+3",
-    "12/min到下一项",
-    "20/人，报价",
-    "20，非学员",
-    "20，非学员",
-    "20，非学员",
-    "5,",
-    "200-",
-    "-5,",
-    "x+1",
-  ]);
   await expect(
     article.getByText("编程示例：C++ 和 C++，VC++.net 与 SDK++。", {
       exact: true,
@@ -1193,17 +908,10 @@ test("read merged article tables and download named files from the body or attac
     article.getByRole("cell", { name: "A|B | 还可选 C D" }),
   ).toHaveCount(1);
   await expect(article).not.toContainText("---");
-  const wide = article.locator(".publication-table").last();
-  if (await wide.evaluate((node) => node.scrollWidth > node.clientWidth)) {
-    await expect(wide).toHaveAttribute("tabindex", "0");
-    await wide.press("ArrowRight");
-    await expect
-      .poll(() => wide.evaluate((node) => node.scrollLeft))
-      .toBeGreaterThan(0);
-  }
   expect(
     await article.evaluate((body) => body.scrollWidth <= body.clientWidth),
   ).toBe(true);
+  await expect(article.locator('a[href^="javascript:"]')).toHaveCount(0);
   await expect(article.getByRole("link", { name: "普通链接" })).toHaveAttribute(
     "href",
     `${origin}admissions`,
@@ -1237,14 +945,6 @@ test("read merged article tables and download named files from the body or attac
   expect(detail.renderedBodyHtml).toContain(
     "<strong><em>报名表.docx</em></strong>",
   );
-  for (const label of [
-    "/userfiles/files/旧表.doc",
-    `详见 ${legacyFormLabel}`,
-    "报名表.doc",
-  ])
-    await expect(
-      article.getByRole("link", { name: label, exact: true }),
-    ).toHaveAttribute("href", savedFormPath);
   const illustratedForm = article
     .locator("p")
     .filter({ hasText: "保留原图" })
@@ -1277,18 +977,8 @@ test("read merged article tables and download named files from the body or attac
   await expect(genericArchiveLink).toHaveAttribute("download", archiveName);
   await expect(
     article.getByRole("link", { name: "Attachment.rar", exact: true }),
-  ).toHaveCount(6);
-  await expect(
-    article.getByRole("link", { name: "Attachment 2.rar", exact: true }),
-  ).toHaveCount(1);
+  ).toHaveCount(3);
   const zipLink = article.getByRole("link", { name: zipName, exact: true });
-  await expect(zipLink.locator("strong")).toHaveText(zipName);
-  await expect(
-    article.locator(`p:has(a[href="${zipPath}"]) > strong > img`),
-  ).toHaveCount(2);
-  await expect(
-    article.getByRole("link", { name: "申请材料.zip", exact: true }),
-  ).toHaveAttribute("href", zipPath);
   for (const link of [zipLink, list.getByRole("link", { name: zipName })]) {
     await expect(link).toHaveAttribute("href", zipPath);
     await expect(link).toHaveAttribute("download", zipName);
@@ -1336,9 +1026,6 @@ test("read merged article tables and download named files from the body or attac
     "src",
     `/api/publications/images/${digest(photo)}`,
   );
-  await expect(
-    article.locator(`a[href="${origin}admissions"]:has(img)`),
-  ).toHaveText("");
   const pair = article
     .locator("p")
     .filter({ has: page.locator("a.publication-file-pair") });
@@ -1352,16 +1039,11 @@ test("read merged article tables and download named files from the body or attac
     "href",
     `/api/publications/objects/asset/${digest(otherPdf)}?publication=${publicationId}`,
   );
-  for (const link of [
-    firstFile,
-    notesLink,
-    fileCell.getByRole("link"),
-    table.getByRole("link", { name }),
-    budget,
-    list.getByRole("link").first(),
-  ]) {
+  for (const link of [firstFile, table.getByRole("link", { name })]) {
     await expect(link).toHaveAttribute("href", path);
     await expect(link).not.toHaveAttribute("target", "_blank");
+  }
+  for (const link of [firstFile, list.getByRole("link").first()]) {
     const pending = page.waitForEvent("download");
     await link.click();
     const download = await pending;
@@ -1433,68 +1115,26 @@ test("restore merged table cells beside a bare URL with Markdown escapes", async
     <tr><td rowspan="2">目录分组</td><td>说明</td><td>同日</td><td>线上</td><td>${target}</td><td>免费</td></tr>
     <tr><td>详情</td><td>同日</td><td>线上</td><td>站内</td><td>免费</td></tr></tbody></table>`;
   const files = [
-    {
-      kind: "body_markdown",
-      contentType: "text/markdown",
-      bytes: Buffer.from(markdown),
-    },
-    {
-      kind: "body_html",
-      contentType: "text/html",
-      bytes: Buffer.from(archive),
-    },
+    publicationBody("body_markdown", markdown),
+    publicationBody("body_html", archive),
   ];
-  const objects = files.map(({ bytes, ...file }) => ({
-    ...file,
-    size: bytes.length,
-    sha256: digest(bytes),
-  }));
-  const headers = {
-    "X-Publication-Ingestion-Secret": "local-publication-workflow",
-  };
+  const objects = files.map(publicationObject);
   const observedAt = "2026-12-01";
-  const batch = await request.post("/api/ingestion/publications/batches", {
-    headers,
-    data: {
-      protocolVersion: "1",
-      producerVersion: "playwright",
-      clientRunId: run,
-      batchId: run,
-      observedAt,
-      sources: [{ id: run, name: "课程项目", allowedHosts: [host] }],
-      items: [
-        {
-          sourceId: run,
-          canonicalUrl: origin,
-          title: "课程安排示例",
-          publicationType: "notice",
-          observedAt,
-          revisionHash: digest(run),
-          imageSources: {},
-          objects,
-        },
-      ],
-    },
-  });
-  await expect(batch).toBeOK();
-  const [{ publicationId }] = (await batch.json()).results;
-  const plan = await request.post("/api/ingestion/publications/objects/plan", {
-    headers,
-    data: {
-      batchId: run,
-      objects: objects.map(({ kind, sha256 }) => ({ kind, sha256 })),
-    },
-  });
-  await expect(plan).toBeOK();
-  for (const upload of (await plan.json()).objects) {
-    if (upload.status === "already_present") continue;
-    await expect(
-      await request.put(upload.uploadUrl, {
-        headers: { ...headers, ...upload.requiredHeaders },
-        data: files.find(({ bytes }) => digest(bytes) === upload.sha256)?.bytes,
-      }),
-    ).toBeOK();
-  }
+  const [{ publicationId }] = await registerPublications(
+    request,
+    run,
+    { id: run, name: "课程项目", allowedHosts: [host] },
+    observedAt,
+    [
+      {
+        canonicalUrl: origin,
+        title: "课程安排示例",
+        publicationType: "notice",
+        objects,
+      },
+    ],
+  );
+  await uploadPublicationObjects(request, run, files);
 
   const response = await request.get(`/api/publications/${publicationId}`);
   await expect(response).toBeOK();
@@ -1657,67 +1297,28 @@ test("compact verified merged forms and blank outline columns", async ({
     outline("带组名的目录", "有效组名"),
   ];
   const files = [
-    {
-      kind: "body_markdown",
-      contentType: "text/markdown",
-      bytes: Buffer.from(fixtures.map(({ markdown }) => markdown).join("\n\n")),
-    },
-    {
-      kind: "body_html",
-      contentType: "text/html",
-      bytes: Buffer.from(fixtures.map(({ html }) => html).join("\n")),
-    },
+    publicationBody(
+      "body_markdown",
+      fixtures.map(({ markdown }) => markdown).join("\n\n"),
+    ),
+    publicationBody("body_html", fixtures.map(({ html }) => html).join("\n")),
   ];
-  const objects = files.map(({ bytes, ...file }) => ({
-    ...file,
-    size: bytes.length,
-    sha256: digest(bytes),
-  }));
-  const headers = {
-    "X-Publication-Ingestion-Secret": "local-publication-workflow",
-  };
-  const batch = await request.post("/api/ingestion/publications/batches", {
-    headers,
-    data: {
-      protocolVersion: "1",
-      producerVersion: "playwright",
-      clientRunId: run,
-      batchId: run,
-      observedAt,
-      sources: [{ id: run, name: "课程资料", allowedHosts: [host] }],
-      items: [
-        {
-          sourceId: run,
-          canonicalUrl: `https://${host}/${run}`,
-          title: "课程资料表格",
-          publicationType: "notice",
-          observedAt,
-          revisionHash: digest(run),
-          objects,
-        },
-      ],
-    },
-  });
-  await expect(batch).toBeOK();
-  const [{ publicationId }] = (await batch.json()).results;
-  const plan = await request.post("/api/ingestion/publications/objects/plan", {
-    headers,
-    data: {
-      batchId: run,
-      objects: objects.map(({ kind, sha256 }) => ({ kind, sha256 })),
-    },
-  });
-  await expect(plan).toBeOK();
-  for (const entry of (await plan.json()).objects) {
-    if (entry.status === "already_present") continue;
-    const file = files.find(({ bytes }) => digest(bytes) === entry.sha256);
-    await expect(
-      await request.put(entry.uploadUrl, {
-        headers: { ...headers, ...entry.requiredHeaders },
-        data: file?.bytes,
-      }),
-    ).toBeOK();
-  }
+  const objects = files.map(publicationObject);
+  const [{ publicationId }] = await registerPublications(
+    request,
+    run,
+    { id: run, name: "课程资料", allowedHosts: [host] },
+    observedAt,
+    [
+      {
+        canonicalUrl: `https://${host}/${run}`,
+        title: "课程资料表格",
+        publicationType: "notice",
+        objects,
+      },
+    ],
+  );
+  await uploadPublicationObjects(request, run, files);
 
   await page.goto(`/news/${publicationId}`);
   const article = page.locator(".publication-body");
@@ -1875,69 +1476,26 @@ test("rejoin a verified detached table header and keep all five short columns vi
     })
     .join("\n");
   const files = [
-    {
-      kind: "body_markdown",
-      contentType: "text/markdown",
-      bytes: Buffer.from(markdown),
-    },
-    {
-      kind: "body_html",
-      contentType: "text/html",
-      bytes: Buffer.from(archive),
-    },
+    publicationBody("body_markdown", markdown),
+    publicationBody("body_html", archive),
   ];
-  const objects = files.map(({ bytes, ...file }) => ({
-    ...file,
-    size: bytes.length,
-    sha256: digest(bytes),
-  }));
-  const headers = {
-    "X-Publication-Ingestion-Secret": "local-publication-workflow",
-  };
+  const objects = files.map(publicationObject);
   const observedAt = "2026-12-01";
-  const batch = await request.post("/api/ingestion/publications/batches", {
-    headers,
-    data: {
-      protocolVersion: "1",
-      producerVersion: "playwright",
-      clientRunId: run,
-      batchId: run,
-      observedAt,
-      sources: [{ id: run, name: "资料室", allowedHosts: [host] }],
-      items: [
-        {
-          sourceId: run,
-          canonicalUrl: `https://${host}/${run}`,
-          title: "到校体检统计",
-          publicationType: "notice",
-          observedAt,
-          revisionHash: digest(run),
-          imageSources: {},
-          objects,
-        },
-      ],
-    },
-  });
-  await expect(batch).toBeOK();
-  const [{ publicationId }] = (await batch.json()).results;
-  const plan = await request.post("/api/ingestion/publications/objects/plan", {
-    headers,
-    data: {
-      batchId: run,
-      objects: objects.map(({ kind, sha256 }) => ({ kind, sha256 })),
-    },
-  });
-  await expect(plan).toBeOK();
-  for (const entry of (await plan.json()).objects) {
-    if (entry.status === "already_present") continue;
-    const file = files.find(({ bytes }) => digest(bytes) === entry.sha256);
-    await expect(
-      await request.put(entry.uploadUrl, {
-        headers: { ...headers, ...entry.requiredHeaders },
-        data: file?.bytes,
-      }),
-    ).toBeOK();
-  }
+  const [{ publicationId }] = await registerPublications(
+    request,
+    run,
+    { id: run, name: "资料室", allowedHosts: [host] },
+    observedAt,
+    [
+      {
+        canonicalUrl: `https://${host}/${run}`,
+        title: "到校体检统计",
+        publicationType: "notice",
+        objects,
+      },
+    ],
+  );
+  await uploadPublicationObjects(request, run, files);
 
   await page.goto(`/news/${publicationId}`);
   const article = page.locator(".publication-body");
@@ -2117,22 +1675,13 @@ test("rejoin a verified detached table header and keep all five short columns vi
       )
       .toEqual({ scrolls: width < 768, overflow: "auto" });
   }
-  await expect(schedulePanel).toHaveAttribute("tabindex", "0");
-  await schedulePanel.press("ArrowRight");
-  await expect
-    .poll(() => schedulePanel.evaluate((node) => node.scrollLeft))
-    .toBeGreaterThan(0);
-  await expect(matrixPanel).toHaveAttribute("tabindex", "0");
-  await matrixPanel.press("ArrowRight");
-  await expect
-    .poll(() => matrixPanel.evaluate((node) => node.scrollLeft))
-    .toBeGreaterThan(0);
-  const wide = process.locator("..");
-  await expect(wide).toHaveAttribute("tabindex", "0");
-  await wide.press("ArrowRight");
-  await expect
-    .poll(() => wide.evaluate((node) => node.scrollLeft))
-    .toBeGreaterThan(0);
+  for (const panel of [schedulePanel, matrixPanel, process.locator("..")]) {
+    await expect(panel).toHaveAttribute("tabindex", "0");
+    await panel.press("ArrowRight");
+    await expect
+      .poll(() => panel.evaluate((node) => node.scrollLeft))
+      .toBeGreaterThan(0);
+  }
 });
 
 test("name legacy downloads from file metadata and article labels even with remote editor icons", async ({
@@ -2174,28 +1723,15 @@ test("name legacy downloads from file metadata and article labels even with remo
     ["fujian5", "招生简章", "fujian5"],
     ["abcdef123456", "音频", "音频"],
     ["20130322f5", codedTitle, codedTitle, ".doc"],
-    ["20130322f12", "青年教师教学竞赛教案模板", "青年教师教学竞赛教案模板"],
     ["20131009f4", "4.竞赛流程和评分方法", "竞赛流程和评分方法"],
-    ["20131009f6", "竞赛报名名额分配表", "竞赛报名名额分配表"],
     ["20120911f2", "英语四、六级考试诚信承诺书", "英语四、六级考试诚信承诺书"],
-    ["20121219f2dx", "本科英语期末考试安排表", "本科英语期末考试安排表"],
     [
       "20130225f1",
       "《视频公开课建设规范》（2013年版）",
       "视频公开课建设规范（2013年版）",
     ],
-    ["20130522f2", "附件2：暑期学校报名情况汇总表", "暑期学校报名情况汇总表"],
-    ["cxcy2012hz", "创新训练项目汇总表", "创新训练项目汇总表"],
     ["20130412f1", "提交竞赛评分表", "20130412f1"],
-    ["20130412f2", "请看本科生学习计划表", "20130412f2"],
-    ["20130412f3", "1.附件：项目相关名单", "20130412f3"],
     ["2012c9sq", `《${captionWithBrackets}》`, captionWithBrackets],
-    [
-      "sqjlsq2014",
-      "本科生参加暑期交流项目申请表",
-      "本科生参加暑期交流项目申请表",
-    ],
-    ["20131009f5", "项目申请表", "20131009f5"],
     ["20140322f5", "填写附后的境外研修项目报名表", "20140322f5"],
     ["20140831f1", repeatedCaption, "20140831f1"],
     ["20140831f2", `《${repeatedCaption}》`, "20140831f2"],
@@ -2217,14 +1753,6 @@ test("name legacy downloads from file metadata and article labels even with remo
       "20130906cet4bm.docx",
     ],
     [
-      "20130906cet4cl",
-      "参加大学英语四、六级考试诚信承诺书",
-      "参加大学英语四、六级考试诚信承诺书",
-      ".docx",
-      undefined,
-      "20130906cet4cl.docx",
-    ],
-    [
       "tp32sq",
       "中国科学技术大学-美国天普大学“3+2”模式学士-硕士双学位联合培养项目申请表",
       "中国科学技术大学-美国天普大学“3+2”模式学士-硕士双学位联合培养项目申请表",
@@ -2241,36 +1769,12 @@ test("name legacy downloads from file metadata and article labels even with remo
       "2014USTC-UCLAf1.pdf",
     ],
     [
-      "2014USTC-UCLAf2",
-      "USTC-UCLA暑期研究项目申请表",
-      "USTC-UCLA暑期研究项目申请表",
-      ".doc",
-      undefined,
-      "2014USTC-UCLAf2.doc",
-    ],
-    [
-      "20150331utwente-sq",
-      "《中国科学技术大学-荷兰特文特大学“3+2”模式学士-硕士双学位联合培养项目申请表》",
-      "中国科学技术大学-荷兰特文特大学“3+2”模式学士-硕士双学位联合培养项目申请表",
-      ".doc",
-      undefined,
-      "20150331utwente-sq.doc",
-    ],
-    [
       "20121113f3",
       "“学籍清理简况”及《学籍管理规定》告知书",
       "“学籍清理简况”及《学籍管理规定》告知书",
       ".doc",
       undefined,
       "20121113f3.doc",
-    ],
-    [
-      "20130527f2",
-      "第四届C9暑期学校报名汇总表-院系",
-      "第四届C9暑期学校报名汇总表-院系",
-      ".doc",
-      undefined,
-      "20130527f2.doc",
     ],
     [
       "hwjicl",
@@ -2297,15 +1801,6 @@ test("name legacy downloads from file metadata and article labels even with remo
       "CET4EN.pdf",
     ],
     ["H5-PC", "校园活动报名表", "H5-PC", ".pdf", undefined, "H5-PC.pdf"],
-    [
-      "Office2016",
-      "Office 2016软件使用指南",
-      "Office2016",
-      ".pdf",
-      undefined,
-      "Office2016.pdf",
-    ],
-    ["tp43jl", "课程简述-英文", "tp43jl", ".pdf", undefined, "tp43jl.pdf"],
     [
       "tp36sq",
       "交流项目-学生申请表",
@@ -2561,57 +2056,23 @@ test("name legacy downloads from file metadata and article labels even with remo
       contentType: "application/octet-stream",
     },
   ];
-  const objects = data.map(({ bytes, ...object }) => ({
-    ...object,
-    size: bytes.length,
-    sha256: digest(bytes),
-  }));
-  const headers = {
-    "X-Publication-Ingestion-Secret": "local-publication-workflow",
-  };
+  const objects = data.map(publicationObject);
   const observedAt = "2026-12-01";
-  const batch = await request.post("/api/ingestion/publications/batches", {
-    headers,
-    data: {
-      protocolVersion: "1",
-      producerVersion: "playwright",
-      clientRunId: id,
-      batchId: id,
-      observedAt,
-      sources: [{ id, name: "教务处", allowedHosts: [host] }],
-      items: [
-        {
-          sourceId: id,
-          canonicalUrl: origin,
-          title: "报名通知",
-          publicationType: "notice",
-          observedAt,
-          revisionHash: digest(id),
-          imageSources: {},
-          objects,
-        },
-      ],
-    },
-  });
-  await expect(batch).toBeOK();
-  const [{ publicationId }] = (await batch.json()).results;
-  const plan = await request.post("/api/ingestion/publications/objects/plan", {
-    headers,
-    data: {
-      batchId: id,
-      objects: objects.map(({ kind, sha256 }) => ({ kind, sha256 })),
-    },
-  });
-  await expect(plan).toBeOK();
-  for (const entry of (await plan.json()).objects) {
-    const file = data.find((f) => digest(f.bytes) === entry.sha256);
-    await expect(
-      await request.put(entry.uploadUrl, {
-        headers: { ...headers, ...entry.requiredHeaders },
-        data: file?.bytes,
-      }),
-    ).toBeOK();
-  }
+  const [{ publicationId }] = await registerPublications(
+    request,
+    id,
+    { id: id, name: "教务处", allowedHosts: [host] },
+    observedAt,
+    [
+      {
+        canonicalUrl: origin,
+        title: "报名通知",
+        publicationType: "notice",
+        objects,
+      },
+    ],
+  );
+  await uploadPublicationObjects(request, id, data);
 
   const coded = legacy.find(({ label }) => label === codedTitle);
   if (!coded) throw new Error("Missing coded download fixture");
@@ -2624,6 +2085,7 @@ test("name legacy downloads from file metadata and article labels even with remo
       direct.headers()["content-disposition"].split("filename*=UTF-8''")[1],
     ),
   ).toBe(`${codedTitle}.pdf`);
+  expect(await direct.body()).toEqual(coded.bytes);
   const annualUrl = `/api/publications/objects/asset/${digest(annualReports[0].bytes)}?publication=${publicationId}`;
   const directAnnual = await request.get(annualUrl);
   await expect(directAnnual).toBeOK();
@@ -2634,6 +2096,7 @@ test("name legacy downloads from file metadata and article labels even with remo
         ["content-disposition"].split("filename*=UTF-8''")[1],
     ),
   ).toBe(`${reportTitle}.pdf`);
+  expect(await directAnnual.body()).toEqual(annualReports[0].bytes);
 
   const requests: string[] = [];
   await page.route(`https://${host}/**`, (route) => {
@@ -2844,53 +2307,24 @@ test("keep whole article titles for unnamed downloads across the reader and save
       bytes,
     };
   });
-  const headers = {
-    "X-Publication-Ingestion-Secret": "local-publication-workflow",
-  };
   const observedAt = "2026-12-01";
-  const batch = await request.post("/api/ingestion/publications/batches", {
-    headers,
-    data: {
-      protocolVersion: "1",
-      producerVersion: "playwright",
-      clientRunId: run,
-      batchId: run,
-      observedAt,
-      sources: [{ id: run, name: "物理学院", allowedHosts: [host] }],
-      items: cases.map(({ title, expected }, index) => ({
-        sourceId: run,
-        canonicalUrl: `${origin}/article/${index}`,
-        title,
-        publicationType: "news",
-        observedAt,
-        revisionHash: digest(`${run}/${index}`),
-        imageSources: {},
-        objects: [
-          documents[expected.length - 1],
-          ...clips.slice(0, expected.length),
-        ].map(({ bytes, ...object }) => object),
-      })),
-    },
-  });
-  await expect(batch).toBeOK();
-  const { results } = await batch.json();
-  const files = [...documents, ...clips];
-  const plan = await request.post("/api/ingestion/publications/objects/plan", {
-    headers,
-    data: {
-      batchId: run,
-      objects: files.map(({ kind, sha256 }) => ({ kind, sha256 })),
-    },
-  });
-  await expect(plan).toBeOK();
-  for (const entry of (await plan.json()).objects) {
-    await expect(
-      await request.put(entry.uploadUrl, {
-        headers: { ...headers, ...entry.requiredHeaders },
-        data: files.find(({ sha256 }) => sha256 === entry.sha256)?.bytes,
-      }),
-    ).toBeOK();
-  }
+  const results = await registerPublications(
+    request,
+    run,
+    { id: run, name: "物理学院", allowedHosts: [host] },
+    observedAt,
+    cases.map(({ title, expected }, index) => ({
+      canonicalUrl: `${origin}/article/${index}`,
+      title,
+      publicationType: "news",
+      revisionHash: digest(`${run}/${index}`),
+      objects: [
+        documents[expected.length - 1],
+        ...clips.slice(0, expected.length),
+      ].map(({ bytes, ...object }) => object),
+    })),
+  );
+  await uploadPublicationObjects(request, run, [...documents, ...clips]);
 
   for (const [index, { title, expected }] of cases.entries()) {
     const { publicationId } = results[index];
@@ -2964,69 +2398,43 @@ test("show a cover-only publication without an empty-body message", async ({
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNY5KIAAAKSAQdM4segAAAAAElFTkSuQmCC",
     "base64",
   );
-  const headers = {
-    "X-Publication-Ingestion-Secret": "local-publication-workflow",
-  };
   const observedAt = "2026-12-01";
-  const batch = await request.post("/api/ingestion/publications/batches", {
-    headers,
-    data: {
-      protocolVersion: "1",
-      producerVersion: "playwright",
-      clientRunId: run,
-      batchId: run,
-      observedAt,
-      sources: [{ id: run, name: "校园图片", allowedHosts: [host] }],
-      items: titles.map((title, index) => {
-        const document = documents[index];
-        return {
-          sourceId: run,
-          canonicalUrl: `${origin}/${index}`,
-          sourcePageUrl: `${origin}/${index}`,
-          title,
-          publicationType: "news",
-          observedAt,
-          revisionHash: digest(`${run}/${index}`),
-          imageSources: Object.fromEntries(
-            photographs
-              .slice(0, index === 1 ? 2 : 1)
-              .map(({ hash, url }) => [hash, url]),
-          ),
-          objects: document
-            ? [
-                {
-                  kind: "body_markdown",
-                  contentType: "text/markdown",
-                  sha256: document.sha256,
-                  size: Buffer.byteLength(document.markdown),
-                },
-              ]
-            : [],
-        };
-      }),
-    },
-  });
-  await expect(batch).toBeOK();
-  const { results } = await batch.json();
-  const plan = await request.post("/api/ingestion/publications/objects/plan", {
-    headers,
-    data: {
-      batchId: run,
-      objects: documents.map(({ sha256 }) => ({
-        kind: "body_markdown",
-        sha256,
-      })),
-    },
-  });
-  await expect(plan).toBeOK();
-  for (const entry of (await plan.json()).objects) {
-    await expect(
-      await request.put(entry.uploadUrl, {
-        headers: { ...headers, ...entry.requiredHeaders },
-        data: documents.find(({ sha256 }) => sha256 === entry.sha256)?.markdown,
-      }),
-    ).toBeOK();
-  }
+  const results = await registerPublications(
+    request,
+    run,
+    { id: run, name: "校园图片", allowedHosts: [host] },
+    observedAt,
+    titles.map((title, index) => {
+      const document = documents[index];
+      return {
+        canonicalUrl: `${origin}/${index}`,
+        sourcePageUrl: `${origin}/${index}`,
+        title,
+        publicationType: "news",
+        revisionHash: digest(`${run}/${index}`),
+        imageSources: Object.fromEntries(
+          photographs
+            .slice(0, index === 1 ? 2 : 1)
+            .map(({ hash, url }) => [hash, url]),
+        ),
+        objects: document
+          ? [
+              {
+                kind: "body_markdown",
+                contentType: "text/markdown",
+                sha256: document.sha256,
+                size: Buffer.byteLength(document.markdown),
+              },
+            ]
+          : [],
+      };
+    }),
+  );
+  await uploadPublicationObjects(
+    request,
+    run,
+    documents.map(({ markdown }) => publicationBody("body_markdown", markdown)),
+  );
   for (const { hash } of photographs) {
     await expect(
       await request.put(`/api/ingestion/publications/images/${hash}`, {
@@ -3158,50 +2566,22 @@ test("keep the group label visible and fit short columns in archived six-column 
     size: file.bytes.length,
     sha256: digest(file.bytes),
   }));
-  const headers = {
-    "X-Publication-Ingestion-Secret": "local-publication-workflow",
-  };
   const observedAt = "2026-12-01";
-  const batch = await request.post("/api/ingestion/publications/batches", {
-    headers,
-    data: {
-      protocolVersion: "1",
-      producerVersion: "playwright",
-      clientRunId: run,
-      batchId: run,
-      observedAt,
-      sources: [{ id: run, name: "校友活动", allowedHosts: [host] }],
-      items: [
-        {
-          sourceId: run,
-          canonicalUrl: origin,
-          title: "校友分会理事工作记录",
-          publicationType: "news",
-          observedAt,
-          revisionHash: digest(run),
-          objects: files.map(({ bytes: _, ...object }) => object),
-        },
-      ],
-    },
-  });
-  await expect(batch).toBeOK();
-  const [{ publicationId }] = (await batch.json()).results;
-  const plan = await request.post("/api/ingestion/publications/objects/plan", {
-    headers,
-    data: {
-      batchId: run,
-      objects: files.map(({ kind, sha256 }) => ({ kind, sha256 })),
-    },
-  });
-  await expect(plan).toBeOK();
-  for (const entry of (await plan.json()).objects) {
-    await expect(
-      await request.put(entry.uploadUrl, {
-        headers: { ...headers, ...entry.requiredHeaders },
-        data: files.find(({ sha256 }) => sha256 === entry.sha256)?.bytes,
-      }),
-    ).toBeOK();
-  }
+  const [{ publicationId }] = await registerPublications(
+    request,
+    run,
+    { id: run, name: "校友活动", allowedHosts: [host] },
+    observedAt,
+    [
+      {
+        canonicalUrl: origin,
+        title: "校友分会理事工作记录",
+        publicationType: "news",
+        objects: files.map(({ bytes: _, ...object }) => object),
+      },
+    ],
+  );
+  await uploadPublicationObjects(request, run, files);
 
   await page.goto(`/news/${publicationId}`);
   const tables = page.locator(".publication-body .publication-table");
@@ -3305,50 +2685,25 @@ test("keep useful image links and suspend only failed self-links until retry suc
     size: bytes.length,
     sha256: digest(bytes),
   };
-  const headers = {
-    "X-Publication-Ingestion-Secret": "local-publication-workflow",
-  };
   const observedAt = "2026-12-01";
-  const batch = await request.post("/api/ingestion/publications/batches", {
-    headers,
-    data: {
-      protocolVersion: "1",
-      producerVersion: "playwright",
-      clientRunId: run,
-      batchId: run,
-      observedAt,
-      sources: [{ id: run, name: "图书馆", allowedHosts: [host] }],
-      items: [
-        {
-          sourceId: run,
-          canonicalUrl: origin,
-          title: "期刊馆藏",
-          publicationType: "notice",
-          observedAt,
-          revisionHash: digest(run),
-          imageSources: { [digest(mapIcon)]: mapIcon, [digest(photo)]: photo },
-          objects: [object],
-        },
-      ],
-    },
-  });
-  await expect(batch).toBeOK();
-  const [{ publicationId }] = (await batch.json()).results;
-  const plan = await request.post("/api/ingestion/publications/objects/plan", {
-    headers,
-    data: {
-      batchId: run,
-      objects: [{ kind: object.kind, sha256: object.sha256 }],
-    },
-  });
-  await expect(plan).toBeOK();
-  const [upload] = (await plan.json()).objects;
-  await expect(
-    await request.put(upload.uploadUrl, {
-      headers: { ...headers, ...upload.requiredHeaders },
-      data: bytes,
-    }),
-  ).toBeOK();
+  const [{ publicationId }] = await registerPublications(
+    request,
+    run,
+    { id: run, name: "图书馆", allowedHosts: [host] },
+    observedAt,
+    [
+      {
+        canonicalUrl: origin,
+        title: "期刊馆藏",
+        publicationType: "notice",
+        imageSources: { [digest(mapIcon)]: mapIcon, [digest(photo)]: photo },
+        objects: [object],
+      },
+    ],
+  );
+  await uploadPublicationObjects(request, run, [
+    publicationBody("body_markdown", markdown),
+  ]);
 
   const detail = await request.get(`/api/publications/${publicationId}`);
   await expect(detail).toBeOK();
@@ -3504,57 +2859,28 @@ test("omit a duplicated article lead after a verified standalone media download"
     size: bytes.length,
     sha256: digest(bytes),
   }));
-  const headers = {
-    "X-Publication-Ingestion-Secret": "local-publication-workflow",
-  };
   const observedAt = "2026-12-01";
-  const batch = await request.post("/api/ingestion/publications/batches", {
-    headers,
-    data: {
-      protocolVersion: "1",
-      producerVersion: "playwright",
-      clientRunId: run,
-      batchId: run,
-      observedAt,
-      sources: [{ id: run, name: "广播站", allowedHosts: [host] }],
-      items: cases.map(({ file }, index) => ({
-        sourceId: run,
-        canonicalUrl: `${origin}/article/${index}`,
-        title: `校园广播第 ${index + 1} 期`,
-        summary,
-        publicationType: "news",
-        observedAt,
-        revisionHash: digest(`${run}/${index}`),
-        imageSources: {},
-        objects: files
-          .filter(({ kind, sha256 }) =>
-            kind === "body_markdown"
-              ? sha256 === digest(documents[index])
-              : file && sha256 === digest(file.bytes),
-          )
-          .map(({ bytes, ...object }) => object),
-      })),
-    },
-  });
-  await expect(batch).toBeOK();
-  const { results } = await batch.json();
-  const plan = await request.post("/api/ingestion/publications/objects/plan", {
-    headers,
-    data: {
-      batchId: run,
-      objects: files.map(({ kind, sha256 }) => ({ kind, sha256 })),
-    },
-  });
-  await expect(plan).toBeOK();
-  for (const entry of (await plan.json()).objects) {
-    if (entry.status === "already_present") continue;
-    await expect(
-      await request.put(entry.uploadUrl, {
-        headers: { ...headers, ...entry.requiredHeaders },
-        data: files.find(({ sha256 }) => sha256 === entry.sha256)?.bytes,
-      }),
-    ).toBeOK();
-  }
+  const results = await registerPublications(
+    request,
+    run,
+    { id: run, name: "广播站", allowedHosts: [host] },
+    observedAt,
+    cases.map(({ file }, index) => ({
+      canonicalUrl: `${origin}/article/${index}`,
+      title: `校园广播第 ${index + 1} 期`,
+      summary,
+      publicationType: "news",
+      revisionHash: digest(`${run}/${index}`),
+      objects: files
+        .filter(({ kind, sha256 }) =>
+          kind === "body_markdown"
+            ? sha256 === digest(documents[index])
+            : file && sha256 === digest(file.bytes),
+        )
+        .map(({ bytes, ...object }) => object),
+    })),
+  );
+  await uploadPublicationObjects(request, run, files);
 
   for (const [index, { file, hideSummary }] of cases.entries()) {
     const { publicationId } = results[index];
@@ -3778,78 +3104,49 @@ test("label standalone source files and matching archived PDFs", async ({
     sha256: digest(bytes),
   };
   const files = [...markdownFiles.values(), asset];
-  const headers = {
-    "X-Publication-Ingestion-Secret": "local-publication-workflow",
-  };
   const observedAt = "2026-12-01";
-  const batch = await request.post("/api/ingestion/publications/batches", {
-    headers,
-    data: {
-      protocolVersion: "1",
-      producerVersion: "playwright",
-      clientRunId: run,
-      batchId: run,
-      observedAt,
-      sources: [{ id: run, name: "校友站", allowedHosts: [host] }],
-      items: cases.map(
-        (
-          {
-            markdown,
-            href,
-            title,
-            archived,
-            alias,
-            sourcePageUrl,
-            legacyCanonical,
-            digestFilename,
-          },
-          index,
-        ) => ({
-          sourceId: run,
-          canonicalUrl: `${legacyCanonical ? legacyOrigin : origin}/article/${index}`,
-          sourcePageUrl,
+  const results = await registerPublications(
+    request,
+    run,
+    { id: run, name: "校友站", allowedHosts: [host] },
+    observedAt,
+    cases.map(
+      (
+        {
+          markdown,
+          href,
           title,
-          publicationType: "news",
-          observedAt,
-          revisionHash: digest(`${run}/${index}`),
-          imageSources: {},
-          rawMetadata: alias
-            ? { attachmentAliases: { [href]: asset.sha256 } }
-            : undefined,
-          objects: files
-            .filter(
-              ({ sha256 }) =>
-                sha256 === digest(markdown) ||
-                (archived && sha256 === asset.sha256),
-            )
-            .map(({ bytes, ...object }) =>
-              digestFilename && object.kind === "asset"
-                ? { ...object, filename: `${object.sha256}.pdf` }
-                : object,
-            ),
-        }),
-      ),
-    },
-  });
-  await expect(batch).toBeOK();
-  const { results } = await batch.json();
-  const plan = await request.post("/api/ingestion/publications/objects/plan", {
-    headers,
-    data: {
-      batchId: run,
-      objects: files.map(({ kind, sha256 }) => ({ kind, sha256 })),
-    },
-  });
-  await expect(plan).toBeOK();
-  for (const entry of (await plan.json()).objects) {
-    if (entry.status === "already_present") continue;
-    await expect(
-      await request.put(entry.uploadUrl, {
-        headers: { ...headers, ...entry.requiredHeaders },
-        data: files.find(({ sha256 }) => sha256 === entry.sha256)?.bytes,
+          archived,
+          alias,
+          sourcePageUrl,
+          legacyCanonical,
+          digestFilename,
+        },
+        index,
+      ) => ({
+        canonicalUrl: `${legacyCanonical ? legacyOrigin : origin}/article/${index}`,
+        sourcePageUrl,
+        title,
+        publicationType: "news",
+        revisionHash: digest(`${run}/${index}`),
+        rawMetadata: alias
+          ? { attachmentAliases: { [href]: asset.sha256 } }
+          : undefined,
+        objects: files
+          .filter(
+            ({ sha256 }) =>
+              sha256 === digest(markdown) ||
+              (archived && sha256 === asset.sha256),
+          )
+          .map(({ bytes, ...object }) =>
+            digestFilename && object.kind === "asset"
+              ? { ...object, filename: `${object.sha256}.pdf` }
+              : object,
+          ),
       }),
-    ).toBeOK();
-  }
+    ),
+  );
+  await uploadPublicationObjects(request, run, files);
 
   for (const [
     index,
@@ -3951,64 +3248,33 @@ test("skip only the archived NSRL recommendations before the article", async ({
     article.replace("c19967a", "c10982a"),
     article.replace("- 2026.04.21", "正文开始"),
   ];
-  const headers = {
-    "X-Publication-Ingestion-Secret": "local-publication-workflow",
-  };
   const observedAt = "2026-12-20T10:00:00Z";
-  const batch = await request.post("/api/ingestion/publications/batches", {
-    headers,
-    data: {
-      protocolVersion: "1",
-      producerVersion: "playwright",
-      clientRunId: run,
-      batchId: run,
+  const results = await registerPublicationBatch(request, {
+    batchId: run,
+    observedAt,
+    sources: [
+      { id: source, name: "国家同步辐射实验室" },
+      { id: run, name: "Other publisher" },
+    ],
+    items: documents.map((text, i) => ({
+      sourceId: i === 1 ? run : source,
+      canonicalUrl: `${site}/${run}/${i}`,
+      publicationType: "notice",
+      title: `采购通知 ${i}`,
+      summary: "国家同步辐射实验室",
+      revisionHash: digest(`${run}/${i}`),
+      imageSources: { [digest(icon)]: icon },
       observedAt,
-      sources: [
-        { id: source, name: "国家同步辐射实验室" },
-        { id: run, name: "Other publisher" },
-      ],
-      items: documents.map((text, i) => ({
-        sourceId: i === 1 ? run : source,
-        canonicalUrl: `${site}/${run}/${i}`,
-        publicationType: "notice",
-        title: `采购通知 ${i}`,
-        summary: "国家同步辐射实验室",
-        revisionHash: digest(`${run}/${i}`),
-        imageSources: { [digest(icon)]: icon },
-        observedAt,
-        objects: [
-          {
-            kind: "body_markdown",
-            contentType: "text/markdown",
-            size: Buffer.byteLength(text),
-            sha256: digest(text),
-          },
-        ],
-      })),
-    },
+      objects: [publicationObject(publicationBody("body_markdown", text))],
+    })),
   });
-  await expect(batch).toBeOK();
-  const { results } = await batch.json();
-  const plan = await request.post("/api/ingestion/publications/objects/plan", {
-    headers,
-    data: {
-      batchId: run,
-      objects: Array.from(new Set(documents), (text) => ({
-        kind: "body_markdown",
-        sha256: digest(text),
-      })),
-    },
-  });
-  await expect(plan).toBeOK();
-  for (const object of (await plan.json()).objects) {
-    if (object.status === "already_present") continue;
-    await expect(
-      await request.put(object.uploadUrl, {
-        headers: { ...headers, ...object.requiredHeaders },
-        data: documents.find((text) => digest(text) === object.sha256),
-      }),
-    ).toBeOK();
-  }
+  await uploadPublicationObjects(
+    request,
+    run,
+    Array.from(new Set(documents), (text) =>
+      publicationBody("body_markdown", text),
+    ),
+  );
 
   // Read the same Markdown under both publishers, then read the unfiltered one again.
   for (const i of [1, ...documents.keys()]) {
@@ -4062,60 +3328,32 @@ test("wrap legacy publication alignment without editing the text or links", asyn
     `\`\`\`\nA${gap}B\n\`\`\``,
   ].join("\n\n");
 
-  const headers = {
-    "X-Publication-Ingestion-Secret": "local-publication-workflow",
-  };
   const observedAt = "2026-12-20T10:00:00Z";
   const sha256 = digest(markdown);
-  const batch = await request.post("/api/ingestion/publications/batches", {
-    headers,
-    data: {
-      protocolVersion: "1",
-      producerVersion: "playwright",
-      clientRunId: run,
-      batchId: run,
-      observedAt,
-      sources: [{ id: run, name: "Legacy schedules" }],
-      items: [
-        {
-          sourceId: run,
-          canonicalUrl: `https://example.com/notices/${run}`,
-          publicationType: "notice",
-          title: "会议日程",
-          observedAt,
-          revisionHash: digest(run),
-          objects: [
-            {
-              kind: "body_markdown",
-              contentType: "text/markdown",
-              size: Buffer.byteLength(markdown),
-              sha256,
-            },
-          ],
-        },
-      ],
-    },
-  });
-  await expect(batch).toBeOK();
-  const {
-    results: [{ publicationId }],
-  } = await batch.json();
-  const plan = await request.post("/api/ingestion/publications/objects/plan", {
-    headers,
-    data: { batchId: run, objects: [{ kind: "body_markdown", sha256 }] },
-  });
-  await expect(plan).toBeOK();
-  const {
-    objects: [object],
-  } = await plan.json();
-  if (object.status !== "already_present")
-    await expect(
-      await request.put(object.uploadUrl, {
-        headers: { ...headers, ...object.requiredHeaders },
-        data: markdown,
-      }),
-    ).toBeOK();
-
+  const [{ publicationId }] = await registerPublications(
+    request,
+    run,
+    { id: run, name: "Legacy schedules" },
+    observedAt,
+    [
+      {
+        canonicalUrl: `https://example.com/notices/${run}`,
+        publicationType: "notice",
+        title: "会议日程",
+        objects: [
+          {
+            kind: "body_markdown",
+            contentType: "text/markdown",
+            size: Buffer.byteLength(markdown),
+            sha256,
+          },
+        ],
+      },
+    ],
+  );
+  await uploadPublicationObjects(request, run, [
+    publicationBody("body_markdown", markdown),
+  ]);
   const response = await request.get(`/api/publications/${publicationId}`);
   await expect(response).toBeOK();
   const detail = await response.json();

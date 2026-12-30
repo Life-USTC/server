@@ -14,6 +14,7 @@ import SearchField from "#lib/components/SearchField.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { formatShanghaiDate } from "#lib/time/shanghai-format.js";
+import { isClosed, isPast } from "@/features/agent/lib/timeline";
 import {
   publicationFilterIds,
   publicationFilterLevels,
@@ -25,9 +26,8 @@ import {
   publicationListHref,
 } from "@/features/publications/lib/publication-page-navigation";
 import {
-  asksForShuttleTimetable,
-  mainPublicationTopic,
   publicationQuery,
+  subscriptionSubject,
 } from "@/features/publications/lib/publication-query";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import { publicSearchAliases } from "@/features/search/lib/public-search";
@@ -53,7 +53,6 @@ let {
   data: PublicationListPageData;
   endless: EndlessScrollState;
 } = $props();
-const embeddedUrl = /https?:\/\/\S+/iu;
 let filtersOpen = $state(false);
 let ready = $state(false);
 onMount(() => {
@@ -71,37 +70,19 @@ const searchLabels = $derived(
           interpretation.type &&
           copy[interpretation.type],
         ...interpretation.topics.filter(
-          (topic) => topic !== "奖学金" || !interpretation?.award,
+          (topic) => !interpretation?.text.includes(topic),
         ),
         interpretation.text,
         interpretation.focus && copy.searchFocus[interpretation.focus],
       ].filter(Boolean)
     : [],
 );
-const suggestedKeyword = $derived.by(() => {
-  if (appliedFilters.keyword) return appliedFilters.keyword;
-  if (interpretation?.award) return interpretation.award;
-  if (interpretation?.eventName)
-    return noticeKeyword.safeParse(interpretation.eventName).data;
-  // Never offer a whole question as a literal subscription. For a campus
-  // or audience qualifier, suggest the subject, then let the reader confirm.
-  if (interpretation?.topics.length) {
-    return mainPublicationTopic(interpretation.topics);
-  }
-  const query = appliedFilters.query;
-  if (!query) return;
-  if (asksForShuttleTimetable(query, interpretation)) return "校车";
-  const phrase = interpretation?.text ?? query;
-  // A punctuation-only rewrite can still leave a whole question. A type or
-  // period can delimit a real subject, as in “最近有哪些量子讲座通知？”.
-  const subject =
-    interpretation?.type || interpretation?.period ? phrase : query;
-  if (
-    /[？?]|有没有|有哪些|怎么|什么|如何|几点|在哪|能不能|[吗呢]$/u.test(subject)
-  )
-    return;
-  return noticeKeyword.safeParse(phrase).data;
-});
+const suggestedKeyword = $derived(
+  appliedFilters.keyword ??
+    noticeKeyword.safeParse(
+      subscriptionSubject(appliedFilters.query ?? "", interpretation),
+    ).data,
+);
 const subscriptionHref = $derived(
   "/workspace/notice-keywords" +
     (suggestedKeyword
@@ -294,24 +275,21 @@ function removeFilter(event: MouseEvent, href: string) {
         disabled={!ready}
         onremove={removeFilter}
       />
-      {#if searchLabels.length}
-        <p class="text-sm text-muted-foreground [overflow-wrap:anywhere]">{copy.searchInterpretation} {searchLabels.join(" · ")}</p>
-      {/if}
-      {#if aliases.length}
-        <p class="text-sm text-muted-foreground">{copy.alsoSearch} {aliases.join(" · ")}</p>
-      {/if}
-      {#if suggestedKeyword && !dirty}
-        {@const keyword = suggestedKeyword}
-        {@const historyHref = noticeHistoryHref(keyword)}
-        {#if historyHref !== publicationListHref(appliedFilters)}
-          <p class="flex min-w-0 flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground">
-            <a class="max-w-full py-0.5 text-primary-text underline-offset-4 hover:underline [overflow-wrap:anywhere]"
-              href={historyHref} data-sveltekit-preload-data={false}>
-              {copy.previewKeyword.replace("{keyword}", () => keyword)}
-            </a>
-
-          </p>
-        {/if}
+      {#if !dirty}
+        <div class="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-muted-foreground [overflow-wrap:anywhere] empty:hidden">
+          {#if searchLabels.length}
+            <span>{copy.searchInterpretation} {searchLabels.join(" · ")}</span>
+          {/if}
+          {#if aliases.length}<span>{copy.alsoSearch} {aliases.join(" · ")}</span>{/if}
+          {#if suggestedKeyword}
+            {@const historyHref = noticeHistoryHref(suggestedKeyword)}
+            {#if historyHref !== publicationListHref(appliedFilters)}
+              <a class="text-primary-text underline-offset-4 hover:underline" href={historyHref} data-sveltekit-preload-data={false}>
+                {copy.previewKeyword.replace("{keyword}", () => suggestedKeyword)}
+              </a>
+            {/if}
+          {/if}
+        </div>
       {/if}
     </div>
   {/snippet}
@@ -321,37 +299,42 @@ function removeFilter(event: MouseEvent, href: string) {
     {:else}
       <ul class="record-list" aria-label={copy.pageTitle}>
         {#each data.publications.data as item (item.id)}
-          {@const summary = item.revision.summary}
-          <li class="record-row relative pe-12!">
+          {@const reviewed = item.reviewed}
+          {@const summary = reviewed?.updated ? "" : (reviewed?.summary ?? item.revision.summary)}
+          {@const state = reviewed?.state}
+          {@const status = reviewed?.updated && !isClosed(state) ? copy.campus.updated : state && copy.campus.state[state]}
+          {@const topics = [...new Set([...item.topics, ...(reviewed?.tags ?? [])])]}
+          <li class="record-row relative gap-1.5 py-4">
             <div class="absolute top-2 end-0"><SaveButton compact type="publication" id={item.id} name={item.revision.title} /></div>
-            <h2 class="record-title min-w-0">
+            <h2 class="record-title min-w-0 pe-11 text-pretty text-base leading-6">
+              {#if status}
+                <span class={["me-1 text-sm", state === "cancelled" ? "text-destructive-text" : isPast(state) ? "text-muted-foreground" : "text-primary-text"]}>{status}</span>
+              {/if}
               <a class="hover:underline" href={publicationDetailHref(item.id, returnHref)}>{item.revision.title}</a>
             </h2>
-            <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 record-meta">
+            <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 record-meta md:gap-x-3">
               {#if !data.filters.type}<PublicationTypeBadge type={item.publicationType} {copy} />{/if}
-              <a class="min-w-0 hover:underline [overflow-wrap:anywhere]" href={item.organizerHref ?? publicationListHref({ type: data.filters.type, source: [item.source.id] })}>{item.source.name}</a>
-              <span>{copy.organizationLevelLabels[item.source.organizationLevel]}</span>
+              <a class="min-w-0 hover:underline [overflow-wrap:anywhere]" title={copy.organizationLevelLabels[item.source.organizationLevel]} href={item.organizerHref ?? publicationListHref({ type: data.filters.type, source: [item.source.id] })}>{item.source.name}</a>
               {#if item.revision.publishedAt}<span>{formatShanghaiDate(item.revision.publishedAt)}</span>{/if}
               {#if item.revision.updatedAtSource && (!item.revision.publishedAt || formatShanghaiDate(item.revision.updatedAtSource) !== formatShanghaiDate(item.revision.publishedAt))}
                 <span>{copy.updatedAt}: {formatShanghaiDate(item.revision.updatedAtSource)}</span>
               {/if}
+              {#if topics.length}
+                <details class="min-w-0 open:basis-full">
+                  <summary class="cursor-pointer hover:text-foreground">{copy.topics}</summary>
+                  <div class="mt-1 flex flex-wrap gap-x-3 text-sm text-primary-text [overflow-wrap:anywhere]">
+                    {#each topics as keyword (keyword)}
+                      <a class="py-0.5 hover:underline underline-offset-4" href={publicationListHref(item.topics.includes(keyword)?{...data.filters,keyword}:{query:keyword,fold:true})}>#{keyword}</a>
+                    {/each}
+                  </div>
+                </details>
+              {/if}
               {#if item.foldGroup}<Badge variant="secondary">{(item.foldGroup.siblingCount === 1 ? copy.foldSiblingCountOne : copy.foldSiblingCount).replace("{count}", String(item.foldGroup.siblingCount))}</Badge>{/if}
             </div>
             {#if summary}
-              <p
-                class="min-w-0 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere] {embeddedUrl.test(summary)
-                  ? 'line-clamp-1'
-                  : 'line-clamp-2'}"
-              >
-                {summary}
+              <p class="line-clamp-2 min-w-0 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+                {#if reviewed}{copy.campus.summary} · {/if}{summary}
               </p>
-            {/if}
-            {#if item.topics.length}
-              <div class="flex flex-wrap gap-x-3 text-sm text-primary-text">
-                {#each item.topics.slice(0,3) as keyword (keyword)}
-                  <a class="py-0.5 hover:underline underline-offset-4" href={publicationListHref({...data.filters, keyword})}>#{keyword}</a>
-                {/each}
-              </div>
             {/if}
           </li>
         {/each}

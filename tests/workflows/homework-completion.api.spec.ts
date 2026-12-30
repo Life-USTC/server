@@ -1,22 +1,17 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
 import { sectionViewerPath } from "@/lib/navigation/internal-routes";
+import { expectBlockedQuery, expectQueueLength } from "./database-locks";
+import { openDatabase, signIn } from "./setup";
 
 test("concurrent REST and GraphQL completion retries share the first timestamp", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const id = "homework-replay";
   const batch = "/api/workspace/homeworks/completions";
   const single = `/api/workspace/homeworks/${id}/completion`;
   try {
-    const login = await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    });
-    await expect(login).toBeOK();
+    const login = await signIn(request);
     const userId = (await login.json()).user.id;
     await db.query(
       `INSERT INTO "Homework"(id, title, "updatedAt","sectionId")
@@ -25,16 +20,8 @@ test("concurrent REST and GraphQL completion retries share the first timestamp",
     );
     // Keep the first insert pending until the other channel has also entered its write.
     await db.query('BEGIN; LOCK TABLE "HomeworkCompletion" IN SHARE MODE');
-    const waiting = `WITH RECURSIVE queue(pid) AS (
-      SELECT pg_backend_pid()
-      UNION
-      SELECT l.pid FROM queue q JOIN pg_locks l ON q.pid = ANY(pg_blocking_pids(l.pid))
-      WHERE NOT l.granted
-    ) SELECT count(*)::int - 1 AS waiting FROM queue`;
     const rest = request.put(single, { data: { completed: true } });
-    await expect
-      .poll(async () => (await db.query(waiting)).rows[0].waiting)
-      .toBe(1);
+    await expectQueueLength(db, 1);
     const graphql = request.post("/api/graphql", {
       data: {
         query:
@@ -43,9 +30,7 @@ test("concurrent REST and GraphQL completion retries share the first timestamp",
       },
     });
     try {
-      await expect
-        .poll(async () => (await db.query(waiting)).rows[0].waiting)
-        .toBe(2);
+      await expectQueueLength(db, 2);
     } finally {
       await db.query("COMMIT");
     }
@@ -83,14 +68,10 @@ test("concurrent REST and GraphQL completion retries share the first timestamp",
     const reopen = request.put(batch, {
       data: { items: items.map((item) => ({ ...item, completed: false })) },
     });
-    await expect
-      .poll(async () => (await db.query(waiting)).rows[0].waiting)
-      .toBe(1);
+    await expectQueueLength(db, 1);
     const repeat = request.put(batch, { data: { items: items.toReversed() } });
     try {
-      await expect
-        .poll(async () => (await db.query(waiting)).rows[0].waiting)
-        .toBe(2);
+      await expectQueueLength(db, 2);
     } finally {
       await db.query("COMMIT");
     }
@@ -124,16 +105,10 @@ test("concurrent REST and GraphQL completion retries share the first timestamp",
 test("completion batches preserve order and other owners, and roll back unexpected errors", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const batch = "/api/workspace/homeworks/completions";
   try {
-    const login = await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    });
-    await expect(login).toBeOK();
+    const login = await signIn(request);
     const userId = (await login.json()).user.id;
     await db.query(`
       INSERT INTO "Homework"(id,title,"updatedAt","sectionId","deletedAt")
@@ -210,14 +185,8 @@ test("completion batches preserve order and other owners, and roll back unexpect
 test("a pending deletion wins over completion and reopening, including for a suspended owner", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
-  const signed = await request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(signed).toBeOK();
+  const db = await openDatabase();
+  const signed = await signIn(request);
   const userId = (await signed.json()).user.id;
   const items = [
     { homeworkId: "pending-reopen", completed: false },
@@ -251,16 +220,7 @@ test("a pending deletion wins over completion and reopening, including for a sus
       data: { items },
     });
     try {
-      await expect
-        .poll(
-          async () =>
-            (
-              await db.query(`SELECT EXISTS(
-        SELECT FROM pg_locks WHERE NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid))
-      ) AS waiting`)
-            ).rows[0].waiting,
-        )
-        .toBe(true);
+      await expectBlockedQuery(db);
     } finally {
       await db.query("COMMIT");
     }
@@ -296,15 +256,9 @@ test("a pending deletion wins over completion and reopening, including for a sus
 test("subscribed homework pages filter by role, completion, semester and inclusive deadlines before counting", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const signed = await request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-  });
-  await expect(signed).toBeOK();
+  const signed = await signIn(request, "admin");
   const { user } = await signed.json();
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(`
       INSERT INTO "Section"(id,"jwId",code,"courseId","semesterId")
@@ -409,6 +363,9 @@ test("subscribed homework pages filter by role, completion, semester and inclusi
     expect(shared).not.toContain("/homework/regular");
     expect(shared).not.toContain("[TA]");
   } finally {
+    await db.query(
+      `DELETE FROM "Section" WHERE (id,code) IN ((95851,'FLOW-TA'),(95852,'FLOW-REG'))`,
+    );
     await db.end();
   }
 });
@@ -418,13 +375,8 @@ test("section homework keeps empty memberships, public summaries and bounded edi
   playwright,
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString || !baseURL)
-    throw new Error("Missing isolated workflow environment");
-  const login = await request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(login).toBeOK();
+  if (!baseURL) throw new Error("Missing isolated workflow base URL");
+  const login = await signIn(request);
   const userId = (await login.json()).user.id;
   const read = async (client: typeof request, path: string) => {
     const response = await client.get(path);
@@ -433,8 +385,7 @@ test("section homework keeps empty memberships, public summaries and bounded edi
   };
   const jwId = 9902005;
   const id = crypto.randomUUID();
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const guest = await playwright.request.newContext({ baseURL });
   try {
     const {

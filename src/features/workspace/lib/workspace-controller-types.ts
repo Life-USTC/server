@@ -104,12 +104,9 @@ export type WorkspaceOverviewLinkItem = CatalogLinkItem;
 export type WorkspaceOverviewData = WorkspaceRecord & {
   currentTermName: string | null;
   calendar?: WorkspaceCalendarData | null;
-  dueToday: WorkspaceHomeworkItem[];
-  hasAnySelection?: boolean;
   hasCurrentTermSelection: boolean;
   overviewLinks: WorkspaceOverviewLinkItem[];
   pendingHomeworks: WorkspaceHomeworkItem[];
-  todaySessions: WorkspaceSessionItem[];
 };
 
 export type WorkspaceCalendarPreviewData = WorkspaceRecord & {
@@ -126,8 +123,7 @@ export type WorkspaceCalendarData = WorkspaceCalendarPreviewData & {
   courseNamesBySection?: Record<number, string>;
   activeCalendarSemesterId?: number | null;
   activeCalendarSemesterName?: string | null;
-  calendarSemesterNavList?: Array<{ id: number; name?: string | null }>;
-  semesterWeeks?: string[][];
+  semesterRange?: { first: string; last: string };
 };
 
 export type WorkspaceHomeworksData = WorkspaceRecord & {
@@ -193,6 +189,7 @@ export type WorkspaceNavStats = WorkspaceRecord & {
 export type WorkspacePageData = WorkspaceRecord &
   WorkspaceTabLabels & {
     homeworkCapabilities?: HomeworkCapabilities;
+    calendarWatches?: import("./campus-calendar").CalendarWatch[];
     calendarSubscriptionUrl?: string | null;
     calendarLinkState?: "ready" | "reauthenticate" | "unavailable";
     homeworks?: WorkspaceHomeworksData | null;
@@ -243,9 +240,6 @@ export type SignedWorkspaceData<
   >;
 };
 
-export type HomeworkItem = NonNullable<
-  SignedWorkspaceData["homeworks"]
->["homeworkSummaries"][number];
 export type TodoItem = NonNullable<SignedWorkspaceData["todos"]>[number];
 export type SubscriptionsData = NonNullable<
   SignedWorkspaceData["subscriptions"]

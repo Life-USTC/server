@@ -2,6 +2,68 @@ import { expect, test } from "@playwright/test";
 
 test.use({ locale: "zh-CN" });
 
+test("the shell marks a foreground page and its automatic refresh separately", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "webdriver", { value: false });
+  });
+  await page.clock.install();
+  const shellReads: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/_internal/shell-bootstrap"))
+      shellReads.push(request.headers()["x-life-activity"]);
+  });
+  const bootstrapped = page.waitForResponse("**/_internal/shell-bootstrap");
+  await page.goto("/catalog/courses");
+  expect((await bootstrapped).request().headers()["x-life-activity"]).toBe(
+    "interactive",
+  );
+  await expect(page.locator("[data-shell-sign-in]")).toBeVisible();
+
+  async function setVisibility(value: DocumentVisibilityState) {
+    await page.evaluate((visibility) => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: visibility,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, value);
+  }
+
+  await setVisibility("hidden");
+  await page.clock.fastForward(31_000);
+  expect(shellReads).toEqual(["interactive"]);
+
+  const refreshed = page.waitForResponse("**/_internal/shell-bootstrap");
+  await setVisibility("visible");
+  expect((await refreshed).request().headers()["x-life-activity"]).toBe(
+    "background",
+  );
+});
+
+test("browser automation marks same-origin requests as development", async ({
+  page,
+}) => {
+  const bootstrapped = page.waitForResponse("**/_internal/shell-bootstrap");
+  await page.goto("/catalog/courses");
+  expect(await page.evaluate(() => navigator.webdriver)).toBe(true);
+  expect((await bootstrapped).request().headers()["x-life-activity"]).toBe(
+    "development",
+  );
+
+  const visit = page.waitForRequest("**/_internal/visit");
+  await page.evaluate(async () => {
+    await fetch("/_internal/visit", {
+      method: "POST",
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      headers: { "x-life-visit-seconds": "1" },
+    });
+  });
+  expect((await visit).headers()["x-life-activity"]).toBeUndefined();
+});
+
 test("an anonymous visit reports one duration without the address or session", async ({
   page,
   isMobile,

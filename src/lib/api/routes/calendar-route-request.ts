@@ -4,19 +4,12 @@ import {
 } from "@/features/calendar/server/calendar-section-ids";
 import {
   badRequest,
-  invalidParamResponse,
   parseInteger,
-  parseRouteInput,
   parseRouteSearchParams,
 } from "@/lib/api/helpers";
-import {
-  jwIdPathParamsSchema,
-  sectionsCalendarQuerySchema,
-  userCalendarPathParamsSchema,
-} from "@/lib/api/schemas/request-schemas";
+import { sectionsCalendarQuerySchema } from "@/lib/api/schemas/content-query-schemas";
 
-export function parseSectionsCalendarIds(request: Request) {
-  const { searchParams } = new URL(request.url);
+export function parseSectionsCalendarIds(searchParams: URLSearchParams) {
   const parsedQuery = parseRouteSearchParams(
     searchParams,
     sectionsCalendarQuerySchema,
@@ -48,10 +41,9 @@ export function parseSectionsCalendarIds(request: Request) {
 }
 
 export function canonicalSectionsCalendarUrl(
-  request: Request,
+  url: URL,
   sectionIds: readonly number[],
 ) {
-  const url = new URL(request.url);
   const canonicalIds = sectionIds.join(",");
   if (
     url.searchParams.size === 1 &&
@@ -63,36 +55,4 @@ export function canonicalSectionsCalendarUrl(
   url.search = "";
   url.searchParams.set("sectionIds", canonicalIds);
   return url;
-}
-
-export function parseSectionCalendarJwId(params: { jwId: string }) {
-  const parsedParams = parseRouteInput(
-    params,
-    jwIdPathParamsSchema,
-    "Invalid section JW ID",
-  );
-  if (parsedParams instanceof Response) {
-    return invalidParamResponse("section JW ID");
-  }
-
-  const sectionJwId = parseInteger(parsedParams.jwId);
-
-  if (sectionJwId === null) {
-    return invalidParamResponse("section JW ID");
-  }
-
-  return sectionJwId;
-}
-
-export function parseUserCalendarRawUserId(params: { userId: string }) {
-  const parsedParams = parseRouteInput(
-    params,
-    userCalendarPathParamsSchema,
-    "Invalid user ID",
-  );
-  if (parsedParams instanceof Response) {
-    return invalidParamResponse("user ID");
-  }
-
-  return parsedParams.userId;
 }

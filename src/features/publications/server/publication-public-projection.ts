@@ -6,7 +6,7 @@ import {
   type PublicationRevision,
 } from "@/generated/prisma/client";
 import { projectionColumns } from "@/lib/db/sql-literals";
-import { publicationObjectKey } from "./publication-ingestion-service";
+import { publicationObjectKey } from "./publication-ingestion-keys";
 import type {
   PublicPublicationListItem,
   PublicPublicationObject,
@@ -61,14 +61,6 @@ export type PublicPublicationRevision = Pick<
   objectLinks: PublicPublicationObjectLink[];
 };
 
-type PublicPublicationRecord = Pick<
-  Publication,
-  "id" | "canonicalUrl" | "publicationType"
-> & {
-  source: PublicPublicationSource;
-  currentRevision: PublicPublicationRevision;
-};
-
 export type SummaryRow = PublicPublicationRevision & {
   publicationId: string;
   canonicalUrl: string;
@@ -110,7 +102,7 @@ function objectReadUrl(kind: string, sha256: string) {
   return `/api/publications/objects/${kind}/${sha256}`;
 }
 
-export function mapObjectLink(link: PublicPublicationObjectLink) {
+function mapObjectLink(link: PublicPublicationObjectLink) {
   const object = link.object;
   if (
     !object ||
@@ -163,25 +155,23 @@ function mapRevisionSummary(revision: PublicPublicationRevision) {
 }
 
 export function mapPublication(
-  record: PublicPublicationRecord,
+  row: SummaryRow,
 ): PublicPublicationListItem | null {
-  const revision = record.currentRevision;
+  const { publicationId, canonicalUrl, visiblePublicationType, source } = row;
   if (
-    !revision ||
-    revision.isTombstone ||
-    !isPublicPublicationType(record.publicationType) ||
-    !isPublicPublicationType(revision.publicationType)
-  ) {
+    row.isTombstone ||
+    !isPublicPublicationType(visiblePublicationType) ||
+    !isPublicPublicationType(row.publicationType)
+  )
     return null;
-  }
 
   return {
-    id: record.id,
-    canonicalUrl: record.canonicalUrl,
-    publicationType: record.publicationType,
-    topics: revision.analysis?.topics ?? [],
-    source: record.source,
-    revision: mapRevisionSummary(revision),
-    objects: mapObjects(revision),
+    id: publicationId,
+    canonicalUrl,
+    publicationType: visiblePublicationType,
+    topics: row.analysis?.topics ?? [],
+    source,
+    revision: mapRevisionSummary(row),
+    objects: mapObjects(row),
   };
 }

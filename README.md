@@ -83,6 +83,37 @@ Object classes. Preview serves the last build. Dev and preview both use port
 For specifications, API contracts and contribution workflow, read
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Measure active accounts
+
+The Worker counts verified interactive requests for DAU and retention. The QQ
+delivery route counts as polling even when a client requests interactive
+attribution. A manual inbox read can still count as active. Periodic work, automatic
+refreshes and development or test requests have separate aggregate counters.
+Raw feature calls and account lifecycle totals keep their original scope.
+
+First-party clients can send `X-Life-Activity` with `interactive`, `background`
+or `development` on requests to this origin. The hint affects only analytics.
+Without a hint, the shell bootstrap and sync-prone reads from the verified
+legacy iOS client count as background. Normal API reads keep their existing
+eligibility. Never infer testing from an administrator role or polling frequency.
+
+For production checks, mark requests before signing in or registering.
+Use `X-Life-Activity: development` in scripts, or set the session cookie
+`__Host-life-activity=development; Secure; Path=/; SameSite=Lax` on the site
+in a dedicated test browser. Apply it before the first page load, including
+for browser automation. The WebDriver hint covers application fetches only.
+Document loads and sign-in redirects need the cookie or an explicit test
+account. Remove the cookie to resume ordinary attribution.
+For dedicated accounts the optional Worker secret `ACCOUNT_ACTIVITY_TEST_USER_IDS`
+accepts comma-separated account IDs. Keep it out of source control.
+Test traffic takes precedence over polling and background labels.
+A development or test Worker with analytics enabled uses this classification
+automatically. Local previews normally have no analytics binding.
+
+The dashboard uses `account_reach_v2` for both registration and activity.
+Historical v1 counts include automation and cannot be reclassified. Retention
+requires complete dates in one Shanghai month under the same definition.
+
 ## Check website analytics
 
 Only the configured public origin offers Google Analytics. Visitors opt in
@@ -125,3 +156,102 @@ Other searches omit `search_term`. No private results contribute to counts or
 selections. For breakdowns by parameters without a built-in dimension, a
 property editor must register [event-scoped custom dimensions](https://support.google.com/analytics/answer/14239696)
 or numeric custom metrics. Sending a parameter does not create a reporting field.
+
+## Internal campus agent
+
+The existing Worker serves `POST /_internal/agent` for trusted channels. Set
+`CAMPUS_AGENT_SECRET` to a dedicated random secret shared with the Bot and
+`DEEPSEEK_API_KEY` only on the Worker. Without either secret it returns 503.
+Send the channel secret in `X-Campus-Agent-Key` over HTTPS. Never embed it in
+a browser or mobile client. There is no user session or workspace access.
+
+- Send `{"question":"今天图书馆有什么讲座？"}` for a single public lookup.
+  The answer includes paths derived from actual tool results.
+- Send `{"publicationId":"<public ID>"}` for candidate summaries, tags and
+  campus items with revision evidence under `proposal`. This preview records
+  usage only. It does not approve items or notify readers.
+
+The Worker sends the question or public source material and relevant tool results to
+DeepSeek Flash. Limit access to trusted operators and apply channel quotas.
+Each response includes tool names and aggregate token usage on successful
+inference. The runtime allows three read calls and four model requests per run.
+
+### Publication processing
+
+Apply the database migration and runtime grants first. Set the model key as a
+Worker secret. The channel secret is only needed for trusted channel requests.
+The existing ten-minute schedule checks the database control for this version.
+A recent, active administrator starts or pauses it at `/admin/campus`.
+Start with a small daily allowance and zero archive days. Select an article ID
+to queue a sample or specify how many days to backfill. Manual and archive work
+are ineligible for alerts. Pausing stops claims and lets in-flight work finish.
+
+Each revision and version has one job. New work has priority. A two-minute
+lease guards the final write. At most three attempts run before manual retry.
+Each invocation handles at most 24 claims and stops starting work after two
+minutes. Text over 16,000 characters waits for review. For sparse text, the
+Worker can send up to eight registered images totaling 5 MiB to the same
+[vision model](https://api-docs.deepseek.com/guides/vision/). Read the poster
+when reviewing OCR. A valid image reference alone cannot guarantee accuracy.
+
+Check the original article, dates, audience and event match, correct fields,
+then approve or reject. A later revision needs fresh review. Approved items
+are distinct from official Young records. Withdrawing a brief removes its
+items. The dashboard shows counts, recent tool names and token use. The
+operational ledger expires after 30 days. The channel limit is 500 runs per
+Shanghai day. Processing has its own adjustable allowance of 200 by default.
+See [campus agent requirements](docs/features/agent.yaml).
+
+### Web assistant
+
+Apply the `UserAssistant` migration and refresh the runtime grants. Set
+`WEB_AGENT_ENABLED=true` and the Worker secret `DEEPSEEK_API_KEY` to offer
+`/assistant` from `/search`. Model access defaults to off. The public channel
+credential cannot open or read a Web thread. When model access is off,
+owners can still review outstanding previews and erase the thread.
+
+Each account has one private thread. Starting it requires permission to send
+the question, up to four earlier exchanges and relevant tool results to
+DeepSeek. A separate opt-in allows limited calendar and open to-do reads.
+The assistant can preview a new to-do or notice keyword. A signed-in reader
+must confirm the stored proposal within ten minutes. Clearing the thread
+revokes access. Existing to-dos and subscriptions remain in the workspace.
+
+The Worker keeps ten exchanges for up to seven days since last use. Daily
+maintenance deletes expired threads without reading their contents. A turn
+allows four model requests and six read operations in 45 seconds. A stale
+attempt releases its claim after 75 seconds. The Shanghai-day limits are
+20 attempts per account and 500 site-wide. Check `AgentRun` rows with
+`purpose = 'web'` for timing, tool names, usage and completion status.
+
+### QQ conversations
+
+The same Worker can run the full QQ adapter in addition to the single-question
+channel. Apply the Agent ledger migrations and grants. Set `DEEPSEEK_API_KEY`
+on the Worker and a dedicated random `QQ_AGENT_SECRET` of at least 32 characters
+on both ends. Keep it separate from the model and public channel keys. The
+routes return 503 when disabled. Enable `BOT_AGENT_RUNTIME=worker` on the
+[Bot](https://github.com/Life-USTC/bot) only after this Worker is available
+at its trusted HTTPS origin. Drain pending jobs before switching modes. To
+disable, switch the Bot back first, then remove the QQ secret.
+
+- `POST /_internal/agent/qq` accepts a version 1 envelope with message history,
+  mode, tool names and an optional command manual. Send `X-QQ-Agent-Key`,
+  `X-QQ-Version: 1`, `X-QQ-Scope` (`direct` or `shared`) and the adapter's
+  opaque `X-QQ-Lane` and `X-QQ-Turn` identifiers. Each step can make four model
+  requests and six total reads or host requests within 60 seconds.
+  `reply` includes verified source paths. `handoff` requests a named host
+  operation. Only the Bot can authorize, confirm, execute and deliver it.
+- `POST /_internal/agent/qq/media` accepts bounded octet streams with
+  `X-QQ-Media`, `X-QQ-Extension` and a known length. The adapter prepares the
+  bytes. The Worker sends them to DeepSeek for transcription (8 MiB and
+  120 seconds of audio), document recognition or file upload (25 MiB).
+  A media request has 150 seconds. File references are signed for the
+  originating conversation and can become invalid on key rotation.
+- Tell users that history, text including names, tool results and submitted
+  materials can go to DeepSeek. Native file uploads use the same retention
+  policy as the Bot's direct path and can remain until deleted. The Worker
+  retains no QQ chat transcript. Check `AgentRun` purposes beginning with
+  `qq_` for timing, tool names, token counts and status. Limits per Shanghai
+  day are 5,000 channel steps, 500 media steps, 200 steps per conversation
+  and 24 per job. Budget reservations include failures and resumed steps.

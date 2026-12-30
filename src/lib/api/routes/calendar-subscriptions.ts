@@ -21,7 +21,7 @@ import {
   calendarSubscriptionBatchRequestSchema,
   calendarSubscriptionQueryRequestSchema,
   calendarSubscriptionRemoveRequestSchema,
-} from "@/lib/api/schemas/request-schemas";
+} from "@/lib/api/schemas/request-user-mutation-schemas";
 import { requireAuth, requireAuthPrincipal } from "@/lib/auth/api-auth";
 import {
   runWithWorkspaceRouteAttribution,

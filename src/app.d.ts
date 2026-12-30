@@ -4,6 +4,14 @@ import type { AppSession } from "@/lib/auth/session";
 declare global {
   namespace App {
     interface PageState {
+      atlas?: string;
+      level?: number;
+      venuePage?: boolean;
+      mapView?: import("@/features/campus-map/engine/atlas-types").MapReturnView;
+      returnView?:
+        | import("@/features/campus-map/engine/atlas-types").MapReturnView
+        | null;
+      assistantDraft?: { owner: string; query: string };
       todoSource?: import("@/features/todos/lib/source").TodoSource;
     }
     interface Error {

@@ -38,6 +38,12 @@ export type PublicationListPageData = {
       "id" | "publicationType" | "source" | "foldGroup" | "topics"
     > & {
       organizerHref?: string;
+      reviewed?: {
+        summary: string;
+        tags: string[];
+        state?: keyof PublicationPageCopy["campus"]["state"];
+        updated: boolean;
+      };
       revision: Pick<
         PublicPublicationListItem["revision"],
         "title" | "summary" | "publishedAt" | "updatedAtSource"

@@ -92,6 +92,7 @@ import {
   ANALYTICS_DOCUMENT_PATH,
   analyticsDocument,
 } from "./lib/metrics/analytics-document";
+import { writeAccountReachCoverage } from "./lib/metrics/analytics-engine";
 import { observeHttpFeature } from "./lib/metrics/feature-http-operation";
 import { MAP_ACTION_PATH } from "./lib/metrics/map-action";
 import { scheduledTasks } from "./lib/metrics/scheduled-tasks";
@@ -651,10 +652,12 @@ export default {
             route: edgeObservation.route,
           });
 
-          return runWithObservability(() =>
-            observeHttpFeature(request, requestId, () =>
-              handleFetch(request, env, context, requestId, edgeObservation),
-            ),
+          return runWithObservability(
+            () =>
+              observeHttpFeature(request, requestId, () =>
+                handleFetch(request, env, context, requestId, edgeObservation),
+              ),
+            request,
           );
         },
         context,
@@ -794,6 +797,15 @@ export default {
             );
             return indexEventDestinations(prisma);
           }),
+          run(scheduledTasks.publicationAgent, async () => {
+            const key = env.DEEPSEEK_API_KEY?.trim();
+            if (!key) return;
+            const { runPublicationJobs } = await import(
+              "./features/agent/server/jobs"
+            );
+            const { campusData } = await import("./features/agent/server/data");
+            return runPublicationJobs(prisma, campusData, key);
+          }),
           run(scheduledTasks.publicationAnalysis, async () => {
             const { backfillPublicationAnalysis } = await import(
               "./features/publications/server/publication-backfill"
@@ -801,6 +813,8 @@ export default {
             return backfillPublicationAnalysis(prisma);
           }),
           run(scheduledTasks.favoriteSnapshot, async () => {
+            // Coverage is independent of both traffic and snapshot availability.
+            writeAccountReachCoverage();
             const { refreshFavoriteSnapshot } = await import(
               "./lib/metrics/favorite-snapshot"
             );
@@ -840,6 +854,11 @@ export default {
               "Audit retention did not finish within its batch limit",
             );
           }
+          // The maintenance role can delete expired conversations and can
+          // only select the expiry column. It cannot read questions or replies.
+          await maintenancePrisma.$executeRaw`
+            DELETE FROM "UserAssistant" WHERE "expiresAt"<=(statement_timestamp() AT TIME ZONE 'UTC')
+          `;
           const youngObservations =
             await maintainYoungObservationRetention(maintenancePrisma);
           return {

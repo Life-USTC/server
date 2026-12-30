@@ -641,16 +641,19 @@
   }
   #mapview .motion-map {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
+    top: 0;
+    left: 0;
+    max-width: none;
+    transform-origin: 0 0;
     pointer-events: none;
   }
-  #mapview.motion-render :is(#surround, #paper, #scene, .city-transport) {
+  #mapview.motion-render #labels {
+    overflow: visible;
+  }
+  #mapview.motion-render :is(#surround, #paper, #scene) {
     visibility: hidden;
   }
-  #mapview.motion-detail #scene,
-  #mapview.motion-detail canvas.city-transport {
+  #mapview.motion-detail #scene {
     visibility: visible;
   }
   #mapview #scene {
@@ -1058,14 +1061,52 @@
     z-index: 20;
   }
   #floor-view.map-floors {
-    inset: 50% 12px auto auto;
-    transform: translateY(-50%);
+    inset: 62px 12px 32px;
+    background: transparent;
+    box-shadow: none;
+    border: none;
+    padding: 0;
+    backdrop-filter: none;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: end;
+    justify-content: center;
+    gap: 10px;
+    overflow: visible;
+  }
+  #floor-view :is(.floor-stack, .floor-tools) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
     width: 46px;
-    padding: 5px;
-    max-height: calc(100% - 110px);
-    overflow: auto;
+    padding: 4px;
+    border: 1px solid #dee7e5;
+    box-shadow: 0 3px 12px #394e4b24;
     background: #fff;
     border-radius: 14px;
+    pointer-events: auto;
+    min-height: 0;
+  }
+  #floor-view .floor-tools {
+    flex-shrink: 0;
+  }
+  #floor-view.map-floors nav {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    touch-action: pan-y;
+  }
+  @media (max-width: 800px), (max-height: 620px) {
+    #floor-view .floor-tools {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: auto;
+      flex-direction: row;
+    }
   }
   #floor-view.map-floors :is(header, nav) {
     display: flex;
@@ -1105,10 +1146,20 @@
   .station-info .exit-key:hover {
     background: #ebf4ff;
   }
+  /* Draw focus on the actual room with a non-scaling stroke. An outline on
+     the parent SVG group grows with zoom and can cover the room number. */
+  #room-layer .room-shape:focus {
+    outline: none;
+  }
   #room-layer .room-shape:is(:hover, :focus-visible) polygon {
     stroke: #006477;
     stroke-width: 2;
     fill: #44b6c340;
+  }
+  #room-layer .room-shape[tabindex]:focus-visible polygon {
+    stroke: #074f66;
+    stroke-width: 3;
+    stroke-dasharray: 5 2;
   }
   #room-layer text {
     font-weight: 700;
@@ -1148,12 +1199,12 @@
       }
     }
   }
-  #mapview[data-mode="2d"] #room-layer polygon {
+  #room-layer.paper-plan .room-shape polygon {
     fill: #c5e8e7;
     stroke: #739ca0;
     stroke-width: 0.2;
   }
-  #mapview[data-mode="2d"] #room-layer .current polygon {
+  #room-layer.paper-plan .current polygon {
     fill: #00767c;
   }
   #search-dock {
@@ -1372,7 +1423,7 @@
   #room-layer [aria-hidden="true"] .room-shape polygon {
     pointer-events: none;
   }
-  #mapview[data-mode="2d"] #room-layer .deck-edge {
+  #room-layer.paper-plan .deck-edge {
     fill: #ece2cf;
   }
   .feeder-switch {
@@ -1415,5 +1466,107 @@
   }
   #venue-pin.stop-pin .feeder-link small {
     margin-top: 0;
+  }
+}
+
+@scope (#atlas) {
+  #floor-view.map-floors .circle-button {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+  #floor-view .floor-guide {
+    color: var(--green);
+  }
+  dialog.floor-info {
+    padding: 20px 22px 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    font-size: 14px;
+    line-height: 1.6;
+    text-align: left;
+    user-select: text;
+  }
+  .floor-info .info-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-block-end: 12px;
+  }
+  .floor-info h2 {
+    margin: 0;
+    font-size: 18px;
+  }
+  .floor-info h3 {
+    margin: 16px 0 6px;
+    font-size: 14px;
+  }
+  .floor-info p {
+    margin: 9px 0;
+  }
+  .floor-info .plan-caution {
+    font-size: 13px;
+    color: var(--soft);
+  }
+  .floor-info .text-link {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    color: var(--green);
+    min-height: 32px;
+  }
+  .floor-legend:not(:empty) {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 12px 0;
+  }
+  .floor-legend span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .floor-legend svg {
+    width: 20px;
+    height: 20px;
+  }
+  .facility rect {
+    stroke: white;
+    stroke-width: 1;
+  }
+  .facility.entry rect {
+    fill: #146448;
+  }
+  .facility.stairs rect {
+    fill: #884615;
+  }
+  .facility.lift rect {
+    fill: #345991;
+  }
+}
+
+@scope (html[data-theme="dark"] #atlas) {
+  #room-layer .deck-edge {
+    stroke: #aebcc4;
+  }
+  #room-layer.paper-plan .deck-edge {
+    fill: #414f59;
+  }
+  #room-layer.paper-plan .room-shape polygon {
+    fill: #315d63;
+    stroke: #99bebb;
+  }
+  #room-layer.paper-plan .current polygon {
+    fill: #16757e;
+  }
+  #room-layer .room-shape text {
+    fill: #f2ffff;
+  }
+  #room-layer .room-shape polygon {
+    stroke: #aed0ca;
+  }
+  #room-layer .room-shape[tabindex]:is(:hover, :focus-visible) polygon {
+    stroke: white;
   }
 }

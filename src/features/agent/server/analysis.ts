@@ -1,0 +1,148 @@
+import { hash } from "node:crypto";
+import * as z from "zod";
+import { parseDateInput } from "@/lib/time/parse-date-input";
+import { nextShanghaiMidnightMs } from "@/lib/time/shanghai-format";
+
+export const ANALYSIS_VERSION = 1;
+const term = z.string().trim().min(1).max(80);
+const excerpt = z.string().trim().min(1).max(300);
+const stamp = z.string().trim().min(10).max(35).nullable();
+export const evidenceImage = z.string().regex(/^[a-f0-9]{64}$/);
+export const itemKind = z.enum(["activity", "service_change", "deadline"]);
+export const statement = z.strictObject({
+  kind: itemKind,
+  change: z.enum(["announcement", "update", "cancelled", "resolved"]),
+  related: z.string().min(1).max(80).nullable(),
+  title: z.string().trim().min(1).max(160),
+  start: stamp,
+  end: stamp,
+  locations: z.array(term).max(20),
+  audiences: z.array(term).max(12),
+  tags: z.array(term).max(10),
+  action: excerpt.nullable(),
+  evidence: excerpt,
+  imageId: evidenceImage.nullable(),
+  youngId: term.nullable(),
+});
+export const analysis = z.strictObject({
+  summary: z.string().trim().min(1).max(400),
+  intent: z.enum([
+    "announcement",
+    "opportunity",
+    "report",
+    "guide",
+    "change",
+    "other",
+  ]),
+  tags: z.array(term).max(12),
+  highlights: z.array(excerpt).max(4),
+  items: z.array(statement).max(12),
+});
+export const proposal = analysis.extend({
+  imageIds: z.array(evidenceImage).max(8),
+});
+export type Proposal = z.infer<typeof proposal>;
+export type Statement = z.infer<typeof statement>;
+
+export function itemInterval({ start, end }: Pick<Statement, "start" | "end">) {
+  function parse(value: string | null) {
+    if (value === null) return null;
+    const parsed = parseDateInput(
+      value.length === 10 ? `${value}T00:00` : value,
+    );
+    if (!parsed) throw new Error("Invalid campus date");
+    return parsed;
+  }
+  const startsAt = parse(start);
+  let endsAt = parse(end);
+  const startDay = start?.length === 10;
+  const endDay = end?.length === 10;
+  // Store the exclusive boundary of an inclusive last day, never an invented cutoff hour.
+  if (endsAt && endDay) endsAt = new Date(nextShanghaiMidnightMs(endsAt));
+  if (
+    startsAt &&
+    endsAt &&
+    (endsAt < startsAt || (endDay && +endsAt === +startsAt))
+  )
+    throw new Error("Invalid campus interval");
+  return { startsAt, endsAt, startDay, endDay };
+}
+
+function normalized(text: string) {
+  return text.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
+}
+export function occurrenceId(
+  item: Statement,
+  revisionId: string,
+  position: number,
+) {
+  if (item.related) return item.related;
+  if (item.youngId) return `young:${item.youngId}`;
+  const { startsAt, endsAt, startDay, endDay } = itemInterval(item);
+  // Keep unknown times distinct. Similarity alone cannot establish identity.
+  const identity =
+    startsAt || endsAt
+      ? [
+          item.kind,
+          normalized(item.title),
+          startsAt,
+          endsAt,
+          startDay,
+          endDay,
+          item.locations.map(normalized).sort(),
+          item.audiences.map(normalized).sort(),
+        ]
+      : [revisionId, position];
+  return hash("sha256", JSON.stringify(identity), "hex");
+}
+
+export const analysisTask = [
+  "逐篇分析公开原文。summary 用一两句话给出最重要的信息，优先说明受影响的人、时间、地点和应做的事，力求不超过 100 字，避免穷举。提取摘要、用途、多维标签和最多四条逐字连续原文高亮。时间使用上海本地 ISO 8601，精确到天时只写 YYYY-MM-DD，依据发布时间理解相对日期，未知填 null。不要用发布日期、届别或历史节点代替有效时间。",
+  "按独立时间、地点和人群拆分事项。activity 为可参加的活动，service_change 为服务影响，deadline 为可行动的机会及申请窗口。仅提及或回顾不建立事项。action 仅限原文写明的行动。tags 是本事项的主题词。不要推断未给出的报名资格。",
+  "每个 activity 先查 search_events。只有同一主题且同一场次才填工具给出的 youngId，否则 null。新事项 change 为 announcement，related 为 null。变更、取消、恢复先查 search_items，related 仅限同一事项的 occurrence，查不到填 null。不要因地点相同就合并。",
+  "evidence 必须逐字复制支持该事项的一段连续正文。使用海报时 imageId 填图像对应的编号，evidence 抄录海报关键文字，highlights 仍只取文字正文，无正文时必须为空数组。其余 imageId 为 null。不要包含私人联系方式、会议口令等敏感值。",
+].join("\n");
+
+export function verifyProposal(
+  value: unknown,
+  source: {
+    body: string;
+    imageIds: string[];
+    events: Set<string>;
+    related: Map<string, string>;
+    tools: string[];
+  },
+) {
+  const result = analysis.parse(value);
+  // Highlights are optional. Omit unverifiable snippets (including OCR)
+  // without discarding items that have their own verified references.
+  result.highlights = [
+    ...new Set(result.highlights.filter((text) => source.body.includes(text))),
+  ];
+  for (const item of result.items) {
+    if (item.change === "announcement" && item.related)
+      throw Error("unexpected relation");
+    itemInterval(item);
+    if (
+      item.imageId
+        ? !source.imageIds.includes(item.imageId)
+        : !source.body.includes(item.evidence)
+    )
+      throw Error("unverified evidence");
+    if (
+      item.youngId !== null &&
+      (item.kind !== "activity" || !source.events.has(item.youngId))
+    )
+      throw Error("unverified event evidence");
+    if (item.kind === "activity" && !source.tools.includes("search_events"))
+      throw Error("missing lookup");
+    if (item.related !== null && source.related.get(item.related) !== item.kind)
+      throw Error("unverified relation");
+    if (
+      item.change !== "announcement" &&
+      !source.tools.includes("search_items")
+    )
+      throw Error("missing related lookup");
+  }
+  return { ...result, imageIds: source.imageIds };
+}

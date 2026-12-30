@@ -70,11 +70,11 @@ export async function searchRooms(
   locale: AppLocale,
   limit: number,
 ): Promise<GlobalSearchResultGroup> {
-  const matches = await getRoomMapDirectory(locale, search);
+  const matches = await getRoomMapDirectory(locale, search, limit);
   const copy = getMessages(locale).roomMap;
   return {
     type: "rooms",
-    items: matches.slice(0, limit).map((room) => ({
+    items: matches.map((room) => ({
       id: `room:${room.code}`,
       title: room.code,
       description: roomMatchDescription(room, copy.floorName),

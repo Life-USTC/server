@@ -16,113 +16,50 @@ access:
     operations through the shared schema and resolver-level feature scopes.
 requirements:
 - id: graphql.weather-observation-provenance
-  category: behavior
-  rule: Catalog weather exposes current.source and nullable current.observedAt from the shared weather
-    snapshot, preserving the distinction between an Amap observation and modeled Open-Meteo conditions.
-  acceptance:
-    given: A campus snapshot includes source and an actual observation timestamp.
-    when: An anonymous GraphQL caller selects current source and observedAt.
-    then:
-    - The selected fields match the shared snapshot without substituting fetchedAt.
+  rule: >-
+    Catalog weather preserves current.source and nullable current.observedAt from the shared
+    snapshot. Distinguish Amap observations from Open-Meteo models and never substitute fetchedAt.
 - id: graphql.scoped-mutations
-  category: authorization
-  rule: Every personal mutation requires authentication, the matching feature:write OAuth scope for bearer
-    callers, and the shared per-user mutation rate-limit action key used by REST and MCP. Trusted session
-    callers receive the equivalent first-party access.
-  acceptance:
-    given: Every executable business Mutation resolver and its registered feature write scope.
-    when: Anonymous, read-only OAuth, trusted-session, and matching-write OAuth principals invoke every
-      resolver.
-    then:
-    - Anonymous and read-only principals are rejected before consuming mutation budgets.
-    - Session and write-scope callers reach the shared per-user feature action budget before input validation
-      or business services.
-    - Batch fields use the stricter batch-write action key.
+  rule: >-
+    Personal mutations require authentication and the matching feature write scope for bearers.
+    Anonymous and read-only callers fail before rate limiting. Trusted sessions and scoped bearers
+    use the same per-user action as REST and MCP before input validation or writes. Batch mutations
+    use the stricter batch limit.
 - id: graphql.todo-batch-results
-  category: behavior
-  rule: Todo completion and deletion batches return ordered per-item results while preserving ownership
-    isolation.
-  acceptance:
-    given: An owner and another user have todos, plus a nonexistent target.
-    when: GraphQL performs independently prepared completion and deletion batches.
-    then:
-    - Owned items change successfully; foreign and missing items return NOT_FOUND, and foreign data remains
-      unchanged.
+  rule: >-
+    Todo completion and deletion report ordered results. Owned items change and missing or foreign
+    items return NOT_FOUND without changing foreign records.
 - id: graphql.homework-batch-results
-  category: behavior
-  rule: Homework completion batches retain per-item success, DELETED and NOT_FOUND outcomes.
-  acceptance:
-    given: Active, deleted and missing homework targets.
-    when: GraphQL completes all targets in one batch.
-    then:
-    - Each result matches its input target and contains the correct completion state or error.
+  rule: >-
+    Homework completion reports the correct completion state, DELETED or NOT_FOUND for each input
+    target.
 - id: graphql.subscription-batch-results
-  category: behavior
-  rule: GraphQL subscription import uses the shared owner-scoped add/remove service and preserves matched/unmatched
-    code results.
-  acceptance:
-    given: A signed user and known and unknown section codes.
-    when: GraphQL adds and removes subscriptions in independently prepared cases.
-    then:
-    - Results report matching codes and affected counts, and the database reflects only the requested
-      membership changes.
+  rule: >-
+    GraphQL subscription import uses the shared owner-scoped service. Add and remove report matched
+    and unmatched codes and affected counts, and commit only the requested membership changes.
 - id: graphql.comment-batch-results
-  category: behavior
-  rule: Comment deletion batches return ordered success or ownership-failure results independently for
-    each target.
-  acceptance:
-    given: An owner and another user each have a comment.
-    when: GraphQL deletes both in one batch.
-    then:
-    - The owned comment succeeds and the foreign comment returns FORBIDDEN.
+  rule: >-
+    Every comment deletion reports its own result in input order. Owned deletions succeed and
+    foreign comments return FORBIDDEN.
 - id: graphql.pin-batch-order
-  category: behavior
-  rule: Workspace pin batches preserve input order, including repeated slugs.
-  acceptance:
-    given: A signed owner has no pinned mail link.
-    when: GraphQL pins then unpins mail in one batch.
-    then:
-    - The final pinned list is empty and the response reports the shared maximum pin count.
+  rule: >-
+    Workspace pin batches apply slugs in input order, including repetitions. Pinning and then
+    unpinning the same slug restores its absent state. Returns report the shared maximum pin count.
 - id: graphql.pin-batch-failure
-  category: behavior
-  rule: Workspace pin batches validate every slug before writes, then execute sequentially without rollback
-    or automatic retry; a caller retry can repeat earlier successful operations.
-  acceptance:
-    given: A signed-in owner sends a GraphQL pin batch and a database constraint can reject a later pin.
-    when: An invalid slug or a later write failure occurs, followed by a caller retry.
-    then:
-    - Invalid input produces zero primitive writes.
-    - A later failure leaves the earlier effect intact; retry invokes that earlier operation again in
-      order.
+  rule: >-
+    Validate every slug before any pin write. Execute sequentially and retain earlier effects after
+    a later failure. The server does not retry. A caller retry may repeat earlier successful
+    operations in order.
 - id: graphql.batch-unique-ids
-  category: validation
-  rule: Todo completion/delete, homework completion and comment-delete batches reject duplicate normalized
-    target IDs before calling feature mutation services.
-  acceptance:
-    given: All four ID-target GraphQL resolvers receive repeated IDs with and without surrounding whitespace.
-    when: The authenticated resolvers pass their shared rate limit and validate inputs.
-    then:
-    - Every duplicate batch returns BAD_USER_INPUT before any feature mutation service is called.
+  rule: >-
+    Todo completion/delete, homework completion and comment-delete batches return BAD_USER_INPUT for
+    duplicate trimmed IDs before calling feature services.
 - id: graphql.single-endpoint
-  category: behavior
-  rule: GraphQL HTTP requests use /api/graphql with GET, POST, and OPTIONS handlers.
-  acceptance:
-    given: The real GraphQL route exports and anonymous metadata query.
-    when: GET, POST and OPTIONS invoke the exported HTTP route.
-    then:
-    - GET and POST execute the query at /api/graphql; OPTIONS returns a successful preflight.
+  rule: >-
+    GET and POST execute GraphQL at /api/graphql. OPTIONS returns the preflight response.
 - id: graphql.production-discovery
-  category: behavior
-  rule: The GraphiQL interactive IDE is available in development only and is not served by the production
-    GraphQL endpoint.
-  acceptance:
-    given: Development and production handlers receive HTML IDE requests.
-    when: The actual GraphQL HTTP handler processes the request.
-    then:
-    - Development serves the IDE, production does not.
-    - Production still executes a public GET query.
+  rule: GraphiQL is development-only. Production still executes public GET queries.
 - id: graphql.request-budgets
-  category: validation
   expectation:
     kind: json_body_limit
     surface: graphql
@@ -132,117 +69,55 @@ requirements:
     code: REQUEST_TOO_LARGE
     before:
     - execution
-  acceptance:
-    given: A valid UTF-8 GraphQL JSON request reaches the 65536-byte boundary.
-    when: The actual GraphQL HTTP handler processes the request.
-    then:
-    - A 65536-byte body is processed.
-    - A 65537-byte body returns413 REQUEST_TOO_LARGE.
 - id: graphql.graphql-operation-runner
-  category: behavior
-  rule: MCP accepts exactly one GraphQL document or registered operation ID and executes the selected
-    operation.
+  rule: >-
+    The MCP runner executes exactly one supplied GraphQL document or registered operation ID.
+    Supplying both or neither returns BAD_USER_INPUT.
   rationale: Validation parity is owned by graphql.mcp-validation-parity; confirmation by graphql.mcp-mutation-confirmation;
     shared resolver authorization and safe error projection remain governed by graphql.scoped-query-auth,
     graphql.scoped-mutations, and graphql.safe-errors.
-  acceptance:
-    given: A live MCP client and a valid public query/registered operation.
-    when: The runner receives neither, both, or exactly one operation source.
-    then:
-    - Neither and both are BAD_USER_INPUT; either single source executes successfully.
 - id: graphql.graphql-operation-prompt
-  category: presentation
-  rule: MCP exposes plan_graphql_operation, which embeds the canonical SDL and document-free registered-operation
-    manifest and guides one bounded graphql_operation_run call, including minimum scopes, explicit mutation
-    confirmation, and timeout-safe retry behavior.
-  acceptance:
-    given: A real MCP client connected to the application server.
-    when: The client requests the registered GraphQL planning prompt.
-    then:
-    - The prompt embeds the exact canonical SDL and document-free manifest.
-    - Guidance requires one bounded call, minimum challenged scopes, explicit mutation confirmation and
-      state inspection after timeout or cancellation.
+  rule: >-
+    MCP plan_graphql_operation embeds the canonical SDL and document-free manifest. It guides one
+    bounded graphql_operation_run call, minimum challenged scopes, explicit write confirmation and
+    current-state inspection after timeout or cancellation.
 - id: graphql.mutation-timeout-ambiguity
-  category: consistency
-  rule: A GraphQL timeout or caller cancellation stops waiting for the result but cannot guarantee rollback
-    after a mutation resolver has started. The final state is indeterminate; clients must inspect current
-    state and must not blindly retry a mutation.
-  acceptance:
-    given: A started mutation whose resolver is held pending before its side effect.
-    when: HTTP and registered MCP requests time out or are cancelled before the resolver is released.
-    then:
-    - Each transport stops waiting while the resolver remains pending.
-    - Releasing the already-started resolver still permits its side effect, so timeout or cancellation
-      does not establish rollback.
+  rule: >-
+    GraphQL timeout or cancellation stops waiting while an already-started mutation may still
+    commit. Clients inspect current state before retrying.
 - id: graphql.registered-operation-coverage
-  category: consistency
   rule: The registered-operation manifest covers current public Query root fields, each Workspace or Account
     field, and ordinary business Mutation root fields. Authentication and OAuth protocol operations, administrator
     governance, upload byte transfer, GraphQL subscriptions, and introspection are excluded.
   rationale: Registered operations are current discoverability and call-construction conveniences, not
     a promise to preserve retired operations.
 - id: graphql.upload-workflow-boundary
-  category: privacy
-  rule: GraphQL and registered MCP upload operations exchange metadata and an authenticated on-site PUT
-    URL; raw file bytes remain outside both transports. Completion follows the shared uploaded-object
-    lease lifecycle.
-  acceptance:
-    given: A signed owner, an empty upload inventory and object storage.
-    when: HTTP and registered MCP reject raw-byte fields, then create, complete, rename and delete an
-      upload using a separately completed PUT lease.
-    then:
-    - Unknown bytes/file fields are rejected before reservation or storage changes.
-    - The workflow URL points to the on-site object endpoint; completion records the authoritative stored
-      size, and rename/delete update owner metadata.
+  rule: >-
+    GraphQL and registered MCP exchange upload metadata and an authenticated on-site object PUT URL.
+    Reject raw file and byte fields before reservation or storage changes. Completion follows the
+    shared lease and records authoritative stored size. Rename and delete update owned metadata.
 - id: graphql.upload-ownership
-  category: authorization
-  rule: Upload rename, delete and completion mutations enforce the shared owner boundary.
-  acceptance:
-    given: Another user owns an upload and a completed pending reservation.
-    when: An authenticated GraphQL writer tries to rename, delete or complete those objects.
-    then:
-    - All attempts reject without disclosing private filenames, changing records or deleting the stored
-      object.
+  rule: >-
+    Rename, delete and completion require upload ownership. Foreign attempts expose no filename and
+    change neither metadata nor stored objects.
 - id: graphql.upload-suspension
-  category: authorization
-  rule: Active suspension denies every GraphQL upload mutation, including registered MCP operations.
-  acceptance:
-    given: A suspended owner has an uploaded file and pending reservation.
-    when: HTTP and registered MCP invoke create-session, complete-session, rename and delete.
-    then:
-    - Every mutation returns FORBIDDEN and existing upload and reservation records remain unchanged.
+  rule: >-
+    Active suspension returns FORBIDDEN for every GraphQL upload mutation, including registered MCP,
+    without changing uploads or reservations.
 - id: graphql.upload-quota
-  category: validation
-  rule: Upload session creation and completion enforce the shared total quota; completion uses authoritative
-    object size rather than trusting the reservation.
-  acceptance:
-    given: An owner is at quota, then frees one byte and reserves it.
-    when: GraphQL creates a reservation and completes it after storage reports two bytes.
-    then:
-    - At-quota creation rejects; the one-byte reservation succeeds after space is freed.
-    - Completion rejects the larger stored object without creating upload metadata or exceeding the quota.
+  rule: >-
+    Creation and completion enforce the shared quota. At quota, even a one-byte reservation fails.
+    Completion uses stored object size and rejects an object exceeding the remaining quota without
+    creating upload metadata.
 - id: graphql.upload-audit
-  category: consistency
-  rule: Successful GraphQL upload deletion records the shared upload_delete audit with actor, target,
-    transport and OAuth provenance.
-  acceptance:
-    given: An OAuth writer owns a stored upload.
-    when: GraphQL deletes the upload successfully.
-    then:
-    - Metadata is removed and exactly one audit records actor/subject, upload target, OAuth client/grant,
-      graphql channel and deleted size.
+  rule: >-
+    Successful upload deletion removes metadata and records one shared upload_delete event with
+    actor, subject, upload target, OAuth client and grant, graphql channel and size.
 - id: graphql.upload-storage-delete-failure
-  category: behavior
-  rule: Upload storage deletion failure returns SERVICE_UNAVAILABLE and preserves metadata when the object
-    still exists.
-  acceptance:
-    given: An owner has a stored upload whose object deletion fails.
-    when: GraphQL invokes uploadDelete.
-    then:
-    - The HTTP response is503 with SERVICE_UNAVAILABLE and no private storage exception text.
-    - The upload metadata and object remain, and no success audit is written.
+  rule: >-
+    Storage deletion failure returns HTTP 503 with SERVICE_UNAVAILABLE. Preserve the object,
+    metadata and audit state. Omit private exception details.
 - id: graphql.pagination
-  category: validation
   expectation:
     kind: pagination
     surface: graphql
@@ -256,16 +131,10 @@ requirements:
     minimum: 1
     maximum: 100
     out_of_range: reject
-  acceptance:
-    given: Owner-scoped workspace data and nested schedule/exam collections.
-    when: The HTTP handler executes every core workspace page at default, minimum, maximum and invalid
-      boundaries.
-    then:
-    - Defaults are page 1/pageSize 20; page and pageSize 1-100 are accepted and 0/101 rejected.
-    - Nested teaching history instructors, schedule teachers/participations and exam rooms preserve page metadata and cap 101-item inputs
-      at the requested 20 or 100.
+  acceptance: >-
+    Nested instructor, participation and exam room pages preserve page metadata and cap the returned
+    items at pageSize.
 - id: graphql.search-boundary
-  category: validation
   expectation:
     kind: input_constraints
     surface: graphql
@@ -275,18 +144,10 @@ requirements:
     - mcp
     inputs:
       search: {type: string, min_length: 2, max_length: 200}
-  acceptance:
-    given: Search strings sit below, at, and above the2-200-character bounds.
-    when: The GraphQL search validator parses them.
-    then:
-    - Lengths2 and200 are accepted.
-    - Lengths1 and201 are rejected.
 - id: graphql.resolver-boundary
-  category: consistency
   rule: Resolvers call feature-owned services only; they do not issue internal HTTP requests or access
     Prisma directly.
 - id: graphql.request-cache
-  category: consistency
   expectation:
     kind: cache_policy
     scope:
@@ -294,255 +155,124 @@ requirements:
     visibility: request
     batch: true
     reuse_across_requests: false
-  acceptance:
-    given: One request loads duplicate entity keys and a later request loads the same key.
-    when: The production DataLoaders batch their feature-service requests.
-    then:
-    - The first request performs one batch and caches duplicates.
-    - The next request performs a new read.
+  acceptance: >-
+    Repeated reads batch and reuse entities within one request. A new request reads them again.
 - id: graphql.safe-errors
-  category: privacy
-  rule: Expected authentication, authorization, bad-input, not-found, rate-limit, and availability GraphQLErrors
-    retain stable codes and status metadata across HTTP and the MCP registered runner; only trusted GraphQLErrors
-    pass the allowlist, while unexpected or forged resolver failures are masked without internal details.
-  acceptance:
-    given: Trusted error codes and forged, nested, cyclic, or unexpected resolver failures.
-    when: The production HTTP handler and MCP registered runner execute the same feature resolver failure.
-    then:
-    - All six safe classifications preserve messages, codes and transport status metadata.
-    - Unexpected or forged failures become INTERNAL_SERVER_ERROR without private details.
+  rule: >-
+    Trusted GraphQLErrors for authentication, authorization, bad input, not found, limits and
+    availability keep their message, code and status in HTTP and registered MCP. Unexpected or
+    forged failures become INTERNAL_SERVER_ERROR without private details.
 - id: graphql.variable-errors
-  category: privacy
-  rule: When a supplied GraphQL variable cannot be coerced, the response identifies the variable
-    and expected input without copying the rejected value or adjacent draft fields. A corrected
-    variable uses the same public spelling in all three transports.
-  acceptance:
-    given: A signed-in user submits an invalid date, scalar, enum, or object in an edit.
-    when: HTTP, a registered MCP operation, and an MCP document process the same variables,
-      then the user confirms a corrected priority.
-    then:
-    - Each response names the affected variable and gives a type or format correction. A nested date
-      error identifies the date field and explains the timezone requirement.
-    - The rejected draft stays out of the response and the existing record remains unchanged.
-    - A confirmed registered update accepts the public priority enum and a subsequent read shows
-      the selected priority.
+  rule: >-
+    Coercion failures name the affected variable or nested field and explain the expected input,
+    including timezone for dates. They never copy rejected values or nearby draft fields and leave
+    data unchanged. A corrected public spelling works in every supported transport, including
+    registered enum writes.
 - id: graphql.semantic-observability
-  category: privacy
-  rule: Each attempted HTTP or MCP GraphQL operation records one sanitized semantic observation with its
-    operation name and type, top-level field count, estimated cost, duration, GraphQL error count, internal
-    error count, auth mode, and server request ID. Expected parse, validation, authorization, and domain
-    errors remain informational while INTERNAL_SERVER_ERROR outcomes use error severity; raw documents,
-    variables, credentials, argument values, and error details are excluded.
-  acceptance:
-    given: Successful, expected-error, and internal-error operations through production HTTP and the registered
-      MCP runner.
-    when: Each request executes with private query variables, error details and request credentials.
-    then:
-    - Exactly one semantic Analytics observation records the operation and bounded counts.
-    - Structured log severity is informational for expected outcomes and error for internal failures.
-    - Operation metadata includes its server request ID and excludes private inputs and error details.
+  rule: >-
+    Each attempted HTTP or MCP GraphQL operation emits one sanitized observation containing
+    operation name/type, field count, cost, duration, error counts, auth mode and server request ID.
+    Expected parse, validation, authorization and domain failures log at info. INTERNAL_SERVER_ERROR
+    logs at error. Exclude raw documents, variables, credentials, argument values and private
+    errors.
 - id: graphql.scoped-query-auth
-  category: authorization
-  rule: Each protected Workspace and Account child field independently checks its required OAuth feature
-    scope for bearer principals. A missing feature scope returns the exact required scope without granting
-    partial authority to another feature.
-  acceptance:
-    given: Real GraphQL bearer grants with matching, missing-profile, and incomplete multi-field scopes.
-    when: The HTTP handler executes selected protected child fields.
-    then:
-    - Matching fields return the authenticated data; every missing feature produces a 403 with its exact
-      required scope.
+  rule: >-
+    Each protected Workspace or Account field independently checks the bearer grant. Insufficient
+    scope returns 403 identifying only the exact feature scope required by that field.
 - id: graphql.workspace-ownership
-  category: authorization
-  rule: Workspace collections derive ownership from the authenticated user relation in feature services
-    and never accept sectionIds or internal visibility or shape flags from GraphQL inputs.
-  acceptance:
-    given: Two real users with distinct todos and section subscriptions.
-    when: Each user reads the workspace through a signed authoritative session, and callers try internal
-      ownership/shape inputs.
-    then:
-    - Core workspace collections contain only the authenticated user's records or subscribed sections.
-    - Workspace field arguments and filter schemas do not accept userId, sectionIds or internal visibility/shape
-      switches.
+  rule: >-
+    Workspace queries return owned records or subscribed sections for the authenticated user. Inputs
+    cannot supply userId, sectionIds or internal visibility and shape switches.
 - id: graphql.homework-completion-requirement
-  category: consistency
-  rule: Workspace.homeworks and community homework create/update payloads expose completionRequired from
-    the viewer's current subscription kind, including their registered MCP projections. Teaching assistants
-    require no completion, while actual completion records and deadline-based pending semantics remain
-    intact.
+  rule: >-
+    Workspace.homeworks and community homework create/update results expose completionRequired for
+    the current membership in GraphQL and registered MCP. Assistants need no completion and their
+    pending list excludes completed and past-due homework. Ordinary subscribers retain their
+    incomplete work. Membership changes preserve completed/completedAt and never rewrite completion
+    records.
   rationale: Community has no homework query root. Collaborative homework mutations return the shared
     Homework type; this contract applies to those payloads and workspace reads.
-  acceptance:
-    given: A teaching assistant and regular subscriber share homework with past, future and absent deadlines;
-      only the assistant has one actual completion.
-    when: Registered GraphQL list/create/update operations run, then the assistant changes to auditor.
-    then:
-    - All three Homework projections expose completionRequired=false for the assistant and retain completed/completedAt.
-    - Assistant pending results exclude past-deadline homework and actual completions; regular subscriber
-      pending results retain their incomplete homework.
-    - Changing subscription kind updates completionRequired without rewriting any completion record.
 - id: graphql.zoned-datetime
-  category: consistency
-  rule: DateTime accepts only valid ISO 8601 datetimes with an explicit Z or numeric timezone offset,
-    with identical coercion for variables and inline literals.
-  acceptance:
-    given: Variables and inline literals contain valid zoned dates, impossible dates, zone-less dates,
-      and non-string values.
-    when: The real DateTime scalar coerces both forms.
-    then:
-    - Valid zoned values retain their instant representation.
-    - Invalid forms reject consistently.
+  rule: >-
+    DateTime accepts valid ISO 8601 with Z or numeric offset. Variables and literals preserve the
+    same instant and reject invalid or unzoned inputs consistently.
 - id: graphql.schema-evolution
-  category: consistency
-  rule: The current executable GraphQL schema must exactly match the canonical SDL snapshot; CI fails
-    on snapshot drift.
-  acceptance:
-    given: The executable schema and committed SDL snapshot are available.
-    when: The real generated SDL is compared with the canonical file.
-    then:
-    - The documents match exactly.
+  rule: >-
+    CI compares the executable GraphQL schema to the canonical SDL and fails on any difference.
 - id: graphql.room-maps
-  category: behavior
-  rule: 'Catalog.roomMap(code: String!): RoomMap! provides public room map lookup with highlighted, overview,
-    or unavailable status.'
-  acceptance:
-    given: Highlighted, overview, and unavailable results from the feature-owned room-map lookup.
-    when: An anonymous query selects all RoomMap fields.
-    then:
-    - The GraphQL result preserves the status, public URLs, nullable metadata and requested code for each
-      supported outcome.
+  rule: >-
+    Catalog.roomMap accepts nonnull code and returns the requested code,
+    highlighted/overview/unavailable status, public URLs and nullable map metadata.
 - id: graphql.subscription-kind
-  category: behavior
-  rule: Workspace.subscribedSections returns SubscribedSectionPage with { kind, section } items. subscriptionKindUpdate
-    edits existing owner-scoped membership only.
-  acceptance:
-    given: Only the owner has an existing regular section membership.
-    when: Both users invoke registered subscription kind updates; the owner queries the registered membership
-      list.
-    then:
-    - The owner can change among all three kinds and receives typed kind/section page items.
-    - The nonmember receives NOT_FOUND and cannot create or modify the owner membership.
+  rule: >-
+    Workspace.subscribedSections returns SubscribedSectionPage with kind and section per item.
+    subscriptionKindUpdate changes an existing owned membership among the three kinds. A nonmember
+    gets NOT_FOUND without creating or modifying a subscription.
 - id: graphql.young-event-subscriptions
-  category: behavior
-  rule: Young activity subscription mutations and state/list queries use the authenticated owner and preserve
-    reminder preferences.
-  acceptance:
-    given: Two signed user contexts and a public event.
-    when: GraphQL subscribes one user, reads both users, and unsubscribes independently.
-    then:
-    - Only the owner sees their subscription and explicit reminder preferences; another user cannot remove
-      it.
+  rule: >-
+    Activity subscription mutations and reads apply only to the authenticated owner, including
+    reminder preferences. Foreign owners neither see nor remove the subscription.
 - id: graphql.young-organizer-subscriptions
-  category: behavior
-  rule: Young organizer subscriptions use the authenticated owner and do not imply event subscriptions.
-  acceptance:
-    given: Two user contexts and one public organizer.
-    when: GraphQL follows, reads and unfollows the organizer.
-    then:
-    - State and list fields agree, foreign state remains empty, and organizer following creates no event
-      subscription.
+  rule: >-
+    Organizer following state and list agree for the owner, remain hidden from other users and do
+    not create event subscriptions.
 - id: graphql.workspace-notifications
-  category: authorization
-  rule: Workspace.notifications and workspaceNotificationRead implement notifications.inbox with independent
-    workspace.notification read and write grants. Young operations stay scoped to activity rows.
-  acceptance:
-    given: An owner has a mixture of schedule changes and activity notices.
-    when: Two readers list the inbox, filter unread items and mark one notice read.
-    then:
-    - IDs, visible counts, delivery fields and acknowledgements agree with the same owner's REST and MCP views.
-    - A different owner cannot acknowledge the item. An activity grant cannot access the combined feed.
-    - Combined inbox queries and acknowledgements require additional reminder access for private occurrences.
-    - Workspace.savedItems, Workspace.savedItem and savedItemSet enforce saved-items.owner-state.
-      Reading requires workspace.saved-item read access. A change requires write access.
-      Classes additionally require workspace.subscription and events and organizers require
-      workspace.young-subscription for the requested action. Apply grants before mixed-list pagination.
-    - Workspace.noticeKeywords and workspaceNoticeKeywordSet require workspace.notice-keyword read and write
-      respectively. Keyword matches in the combined inbox additionally require keyword read access.
-    - Versioned workspaceReminderCreate, workspaceReminderUpdate and workspaceReminderDelete and the
-      Workspace.reminders list enforce notifications.personal-reminders with workspace.reminder grants.
-      Cron rules take cronExpression instead of a clock. They return the original five-field schedule,
-      the first selected daily clock, the rule time zone and the next eligible instant.
-    - Workspace.notificationPreferences and workspaceNotificationPreferenceSet enforce notifications.channels
-      with separate workspace.notification-preference read and write access.
-    - Workspace.weatherReminders and workspaceWeatherRemindersSet enforce notifications.weather and use
-      those same preference grants. Changing a rule does not grant a client access to deliveries.
+  rule: >-
+    Workspace.notifications and workspaceNotificationRead follow notifications.inbox with
+    independent workspace.notification read/write scopes. IDs, counts, delivery fields and
+    acknowledgements agree with REST and MCP for the same owner. Activity-only grants cannot read
+    the combined inbox. Foreign users cannot mark owned rows. Private occurrences also require
+    reminder access and keyword matches require keyword read. Workspace.savedItems,
+    Workspace.savedItem and savedItemSet follow saved-items.owner-state with workspace.saved-item
+    scopes. Class, event and organizer items also need the matching workspace.subscription or
+    workspace.young-subscription grant before pagination. Workspace.noticeKeywords and
+    workspaceNoticeKeywordSet use workspace.notice-keyword read/write. Workspace.reminders and
+    versioned workspaceReminderCreate, workspaceReminderUpdate and workspaceReminderDelete follow
+    notifications.personal-reminders under workspace.reminder grants. Cron accepts cronExpression
+    instead of a clock and returns the original five-field spec, first daily clock, time zone and
+    next eligible instant. Workspace.notificationPreferences and workspaceNotificationPreferenceSet
+    follow notifications.channels with separate workspace.notification-preference grants.
+    Workspace.weatherReminders and workspaceWeatherRemindersSet follow notifications.weather and use
+    the same preference grants. Editing rules does not grant deliveries.
 - id: graphql.young-reminders
-  category: behavior
-  rule: GraphQL exposes the shared owner-scoped activity reminders with deduplicated delivery and owner-only
-    read state.
-  acceptance:
-    given: An owner subscribes an event within its signup-deadline and start reminder windows.
-    when: GraphQL refreshes the inbox repeatedly and both users try to mark a reminder read.
-    then:
-    - Exactly the two due reminders appear with stable IDs; the other inbox is empty.
-    - A foreign mark returns success=false without changing readAt; the owner mark removes the reminder
-      from unread results.
+  rule: >-
+    Expose each due owner reminder once with a stable ID. A foreign mark returns success=false and
+    leaves readAt unchanged. An owner mark removes it from unread results.
 - id: graphql.young-daily-digests
-  category: behavior
-  rule: GraphQL exposes the shared completed-day organizer digest once per owner and organizer, without
-    implicitly subscribing events.
-  acceptance:
-    given: An owner followed before the previous Shanghai day and the organizer published an upcoming
-      event during that day.
-    when: GraphQL reads both users’ inboxes repeatedly.
-    then:
-    - One stable organizer_digest appears only for the follower and no event subscription is created.
+  rule: >-
+    An organizer_digest appears once per follower and organizer on the completed day with stable
+    identity. It creates no event subscription.
 - id: graphql.young-calendar
-  category: behavior
-  rule: GraphQL date-range calendars expose full subscribed event metadata for the authenticated owner
-    and requested Shanghai days.
-  acceptance:
-    given: Only one of two users subscribes an event spanning Shanghai midnight.
-    when: GraphQL queries both overlapping Shanghai dates and the day after the event ends.
-    then:
-    - The owner receives event type, ID, exact start instant, end and location only within the requested
-      day.
-    - Both overlapping dates include the same event; the day after its end is empty. The other user receives no private calendar event.
+  rule: >-
+    Return subscribed event type, ID, exact start and end instants and location only for the owner
+    and requested Shanghai days. Include the same event on every day it overlaps, excluding the
+    following day.
 - id: graphql.source-metadata
-  category: consistency
-  rule: YoungEvent exposes the same typed upstream participation requirements, audience and eligibility
-    metadata, and opaque source identifiers as REST and MCP. These metadata arrays are non-null, while
-    unknown scalar values are null.
+  rule: >-
+    YoungEvent preserves the typed upstream participation rules, audience, eligibility metadata and
+    opaque source IDs used in REST and MCP. Arrays are nonnull and unknown scalars stay null.
+    Private account and participation state are not queryable.
   rationale: These published upstream fields describe event requirements and intended audiences, not a
     private user's registration or participation state. Existing published source metadata and advertised
     public contact information remain available. Source identifiers do not establish Life@USTC account
     identity or authorize access to nonpublic account contact details.
-  acceptance:
-    given: Known and unknown upstream audience/eligibility metadata plus unrelated private account properties.
-    when: An anonymous GraphQL event query selects its declared metadata fields.
-    then:
-    - The result preserves exact scalar/source-ID values, empty arrays, and null unknowns.
-    - Private account and participation-state properties are not queryable.
 - id: graphql.young-activity-detail-projection
-  category: behavior
-  rule: YoungEvent reads the raw source value only when the requested fields include rawJson.
-    The registered activity detail v1 selects that field. Version 2 requests structured activity
-    facts, registration requirements and sanitized prose.
-  acceptance:
-    given: An event with structured public metadata and a compatibility source payload.
-    when: A reader runs the registered activity detail operations or selects the source through
-      an alias or fragment.
-    then:
-    - Version 1 and explicit source selections return the JSON string.
-    - Version 2 and selections of structured fields omit the source payload from the database read.
+  rule: >-
+    Read the raw source JSON string only when selecting rawJson, including registered activity
+    detail v1. Version 2 selects typed facts, registration requirements and sanitized prose without
+    reading raw JSON.
 - id: graphql.scoped-queries.community-read-boundary
-  category: authorization
-  rule: Community exposes user profiles, comment lists, focused threads, reply pages and shared descriptions.
-    A signed-out visitor sees public content. Sessions retain the reader's ordinary permissions. OAuth
-    queries require community.comment:read or community.description:read for the requested field.
-    A bearer without the required scope cannot fall back to public access.
+  rule: >-
+    Community exposes public user profiles, comment lists, focused threads, reply continuation and
+    descriptions. REST and GraphQL agree on reader visibility, hidden counts, author privacy and
+    edit permissions. Focus cannot reveal hidden comments. Reply continuation belongs to its root
+    and accepts 1 to 20 replies. History is empty unless includeHistory is true. Exclude moderator
+    authority. Bearer access requires the requested community.comment:read or
+    community.description:read scope. Missing grants return FORBIDDEN with the exact scope and do
+    not fall back to anonymous access.
   applies_to:
   - scoped-queries
-  acceptance:
-    given: A discussion contains public and signed-in-only comments, replies and an edited description.
-    when: A visitor, author, administrator or scoped client reads the same target.
-    then:
-    - Visibility, hidden counts, author privacy and edit permissions match the ordinary REST reads.
-    - A focused read cannot reveal a hidden comment. Reply continuation is bound to its root and accepts 1 to 20 replies.
-    - Description history is empty unless includeHistory is true. Ordinary queries expose no moderation authority.
-    - A missing OAuth permission returns FORBIDDEN with the required feature scope.
 - id: graphql.request-single-operation
-  category: validation
   expectation:
     kind: request_limit
     surface: graphql
@@ -550,13 +280,8 @@ requirements:
     metric: operations
     maximum: 1
     reject_arrays: true
-  acceptance:
-    given: A JSON array contains two GraphQL operation requests.
-    when: The actual GraphQL HTTP handler processes the request.
-    then:
-    - The request is rejected before domain execution.
+  acceptance: Reject before domain execution.
 - id: graphql.request-depth
-  category: validation
   expectation:
     kind: request_limit
     surface: graphql
@@ -564,13 +289,8 @@ requirements:
     metric: selection_depth
     maximum: 8
     before: resolvers
-  acceptance:
-    given: An otherwise small document nests beyond eight levels.
-    when: The actual GraphQL HTTP handler processes the request.
-    then:
-    - A depth-specific validation error is returned before domain execution.
+  acceptance: Report a depth-specific validation failure.
 - id: graphql.request-top-level
-  category: validation
   expectation:
     kind: request_limit
     surface: graphql
@@ -578,56 +298,32 @@ requirements:
     metric: top_level_fields
     maximum: 10
     expand_fragments: true
-  acceptance:
-    given: The document sits at the allowed structural boundary and then exceeds it.
-    when: The actual GraphQL handler applies production parser and validation plugins.
-    then:
-    - The declared numeric limit is enforced independently of other budgets.
-    - Over-limit input fails before domain execution.
+  acceptance: Apply this budget independently before domain execution.
 - id: graphql.request-aliases
-  category: validation
   expectation:
     kind: request_limit
     surface: graphql
     scope: document
     metric: aliases
     maximum: 15
-  acceptance:
-    given: The document sits at the allowed structural boundary and then exceeds it.
-    when: The actual GraphQL handler applies production parser and validation plugins.
-    then:
-    - The declared numeric limit is enforced independently of other budgets.
-    - Over-limit input fails before domain execution.
+  acceptance: Apply this budget independently before domain execution.
 - id: graphql.request-directives
-  category: validation
   expectation:
     kind: request_limit
     surface: graphql
     scope: document
     metric: directives
     maximum: 10
-  acceptance:
-    given: The document sits at the allowed structural boundary and then exceeds it.
-    when: The actual GraphQL handler applies production parser and validation plugins.
-    then:
-    - The declared numeric limit is enforced independently of other budgets.
-    - Over-limit input fails before domain execution.
+  acceptance: Apply this budget independently before domain execution.
 - id: graphql.request-tokens
-  category: validation
   expectation:
     kind: request_limit
     surface: graphql
     scope: document
     metric: lexical_tokens
     maximum: 1000
-  acceptance:
-    given: The document sits at the allowed structural boundary and then exceeds it.
-    when: The actual GraphQL handler applies production parser and validation plugins.
-    then:
-    - The declared numeric limit is enforced independently of other budgets.
-    - Over-limit input fails before domain execution.
+  acceptance: Apply this budget independently before domain execution.
 - id: graphql.request-cost
-  category: validation
   expectation:
     kind: request_limit
     surface: graphql
@@ -636,26 +332,13 @@ requirements:
     maximum: 5000
     before: resolvers
     weight_by: effective_pageSize_including_variables
-  acceptance:
-    given: Paginated fields use a variable pageSize that exceeds the operation cost budget.
-    when: The actual GraphQL HTTP handler processes the request.
-    then:
-    - The cost ceiling is5000.
-    - A cost-specific validation failure occurs before the catalog service is called.
+  acceptance: Report a cost-specific validation failure.
 - id: graphql.client-activity-cost
-  category: consistency
-  rule: Account.clientActivity is priced like every other paginated field, by the rows its page returns
-    — the limit the selection states, or the schema's declared limit default when it states none.
+  rule: >-
+    Price Account.clientActivity by the effective page size, using the schema default when omitted.
   rationale: The field is cursor-paginated with a limit argument rather than PageInput, so it priced at
     multiplier 1 and a full 50-row page scored the same as a single scalar.
-  acceptance:
-    given: The production cost model and the Account.clientActivity selection.
-    when: The operation omits limit, states the schema default, and states the maximum.
-    then:
-    - An omitted limit prices identically to the declared default.
-    - The stated maximum prices proportionally to its row count.
 - id: graphql.request-timeout
-  category: validation
   expectation:
     kind: error_response
     surface: graphql
@@ -664,53 +347,23 @@ requirements:
     timeout_ms: 5000
     effect: stop_waiting
     code: REQUEST_TIMEOUT
-  acceptance:
-    given: A GraphQL HTTP query has entered a resolver that remains pending.
-    when: The production handler reaches its five-second deadline.
-    then:
-    - The response reports REQUEST_TIMEOUT without waiting for the resolver result.
 - id: graphql.production-introspection
-  category: authorization
-  rule: Production GraphQL requests cannot introspect the schema.
-  acceptance:
-    given: An anonymous production request asks for __schema.
-    when: The actual GraphQL HTTP handler processes the request.
-    then:
-    - The response contains a validation error and no schema data.
+  rule: Production introspection returns a validation error without schema data.
 - id: graphql.request-principal
-  category: authorization
-  rule: The GraphQL principal is resolved once per request and reused by independently scoped resolver
-    fields.
-  acceptance:
-    given: A GraphQL context serves fields requiring different feature scopes.
-    when: The real context and resolver authorization use one verified bearer principal.
-    then:
-    - Token verification runs exactly once; the session fallback is not queried.
+  rule: >-
+    Resolve and verify the principal once per request. Bearer requests do not query the session
+    fallback. Reuse the principal for independently scoped fields.
 - id: graphql.response-no-store
-  category: privacy
-  rule: GraphQL HTTP responses, including successful public reads, are marked no-store.
-  acceptance:
-    given: An unauthenticated request asks for public catalog data.
-    when: The actual GraphQL HTTP handler processes the request.
-    then:
-    - The successful response contains the expected public data and Cache-Control:no-store.
+  rule: All GraphQL HTTP responses, including public successes, set Cache-Control no-store.
 - id: graphql.schema-change-review
-  category: consistency
   rule: Pull requests compare the canonical snapshot with the base schema and require explicit graphql-breaking-approved
     acknowledgement for changes classified as breaking or dangerous by GraphQL.js, except optional argument and optional input-field additions. Approval skips only the base-schema gate. Intentional
     breaking changes update current contracts and clients without compatibility shims.
 - id: graphql.calendar-date-filter-normalization
-  category: consistency
-  rule: Schedule and exam DateTime filters normalize to the Asia/Shanghai calendar day before querying
-    date-only database columns.
-  acceptance:
-    given: Equivalent zoned instants and an instant across Shanghai midnight.
-    when: The executable GraphQL schedule and exam resolvers process DateTime variables.
-    then:
-    - Both feature services receive the Shanghai day as UTC midnight, together with the authenticated
-      user ID.
+  rule: >-
+    Normalize schedule and exam filters to the Shanghai calendar day and pass it as UTC midnight to
+    date-only queries with the authenticated user ID.
 - id: graphql.registered-operation-timeout
-  category: validation
   expectation:
     kind: error_response
     surface: mcp
@@ -719,84 +372,36 @@ requirements:
     timeout_ms: 5000
     effect: stop_waiting
     code: REQUEST_TIMEOUT
-  acceptance:
-    given: A registered query has entered a resolver that remains pending.
-    when: The production runner passes its5000ms deadline.
-    then:
-    - It rejects with REQUEST_TIMEOUT at the five-second boundary.
 - id: graphql.anonymous-roots
-  category: authorization
-  rule: Anonymous requests receive null for Query.account and Query.workspace; public catalog and community
-    roots remain readable.
-  acceptance:
-    given: Real production-role data and the relevant anonymous or signed-session principal.
-    when: The HTTP handler evaluates protected and public root fields.
-    then:
-    - The response respects the principal boundary and returns only the permitted root data.
+  rule: >-
+    Anonymous Query.account and Query.workspace return null. Catalog and Community remain public.
 - id: graphql.session-query-authority
-  category: authorization
-  rule: Trusted-origin cookie sessions use their authenticated first-party authority to read Account and
-    Workspace fields without OAuth scopes.
-  acceptance:
-    given: Real production-role data and the relevant anonymous or signed-session principal.
-    when: The HTTP handler evaluates protected and public root fields.
-    then:
-    - The response respects the principal boundary and returns only the permitted root data.
+  rule: >-
+    Trusted-origin cookie sessions use their first-party authority for Account and Workspace reads
+    without OAuth scopes.
 - id: graphql.mcp-mutation-confirmation
-  category: validation
-  rule: Every GraphQL mutation submitted through MCP requires confirmed=true before executing its feature
-    write, whether supplied as an arbitrary document or a registered operation. Confirmation records intent;
-    ordinary feature write scopes and target ownership remain independently required.
-  acceptance:
-    given: In-memory MCP SDK clients with injected owner write, owner read-only and other-user write principals
-      invoke real restricted-role resolvers for arbitrary and registered todo operations.
-    when: Creation is submitted with missing, false, and true confirmation; confirmed requests also attempt
-      a read-only creation and deletion of another user's todo.
-    then:
-    - Missing/false confirmation returns CONFIRMATION_REQUIRED with no persisted row.
-    - Explicit confirmation persists exactly one owner-scoped row.
-    - Confirmed read-only creation returns FORBIDDEN with no row; confirmed foreign deletion returns NOT_FOUND
-      and preserves the exact owned row. HTTP token verification is covered by its separate transport owner.
+  rule: >-
+    Arbitrary and registered MCP GraphQL mutations require confirmed=true. Missing or false
+    confirmation returns CONFIRMATION_REQUIRED without writes. Confirmed requests still need feature
+    write scope and ownership. A read-only create returns FORBIDDEN and a foreign delete returns
+    NOT_FOUND with no change.
 - id: graphql.mcp-validation-parity
-  category: validation
-  rule: Arbitrary MCP GraphQL documents enforce the production schema validation and request budgets used
-    by HTTP. Registered operations reject undeclared variables, oversized variable bodies, and invalid
-    field inputs.
-  acceptance:
-    given: Malformed, introspective, over-wide, over-aliased, over-directed, over-token, over-cost, and
-      invalid-page documents.
-    when: The same documents are sent to production HTTP and the live MCP runner; registered calls also
-      receive invalid variable envelopes.
-    then:
-    - Both document transports reject the invalid requests.
-    - Registered operations reject extra variables, oversized variable bodies, and invalid page sizes.
+  rule: >-
+    Arbitrary MCP GraphQL documents use production HTTP validation and budgets. Registered
+    operations reject undeclared variables, oversized variable bodies and invalid field inputs
+    including page sizes.
 - id: graphql.section-source-metadata
-  category: presentation
-  rule: Section exposes requiredWeeks and catalogAdminClasses localized names independently of ID-backed
-    administrative classes.
-  acceptance:
-    given: A section with required weeks, localized class names, and unrelated class membership fields.
-    when: An anonymous GraphQL section query reads source metadata.
-    then:
-    - Required weeks and localized class names are preserved exactly.
-    - CatalogClassName exposes only localized names.
+  rule: >-
+    Section preserves requiredWeeks and catalogAdminClasses apart from administrative class IDs.
+    CatalogClassName exposes localized names only.
 - id: graphql.exam-source-metadata
-  category: presentation
-  rule: Exam exposes grades, adminClassNames and monitors containing only school IDs and localized names,
-    matching REST/MCP catalog records. School IDs must not be treated as Life@USTC account identifiers
-    or reveal nonpublic account contact details.
-  acceptance:
-    given: An exam with published school IDs/localized monitor names and unrelated account/contact properties.
-    when: An authorized workspace query reads exam metadata.
-    then:
-    - Grades, class names, school IDs and localized monitor names are preserved.
-    - Exam.sourceJwId returns the original decimal school identifier as an ID. The legacy Exam.jwId
-      returns the same number through 2147483647. For larger values it returns the negative local
-      Exam.id, keeping legacy keys distinct from positive school identifiers.
-    - ExamMonitor exposes only jwId/nameCn/nameEn and excludes private account/contact properties.
+  rule: >-
+    Exam grades, adminClassNames and monitors agree with REST and MCP. sourceJwId returns the exact
+    decimal school ID as GraphQL ID. Legacy jwId uses the same number through 2147483647, then
+    negative local Exam.id. ExamMonitor exposes only school jwId, nameCn and nameEn. These IDs do
+    not identify Life@USTC accounts or expose contact fields.
 capabilities:
   public-query-endpoint:
-    title: Public Queries and Scoped Personal Mutations
     auth: anon
     graphql: stable
     presentation:
@@ -811,7 +416,6 @@ capabilities:
       - GraphQL-audience bearer tokens require matching feature scopes
       - MCP executes arbitrary documents or compatible registered-operation IDs with resolver-level scopes
   scoped-queries:
-    title: Authenticated Workspace and Account Queries
     auth: user
     graphql:
       queries:
@@ -840,7 +444,6 @@ capabilities:
       - workspace.subscribedSections / workspace.homeworks
       - workspace.schedules / workspace.exams
   schema-resources:
-    title: Schema Resources
     auth: user
     mcp:
       resources:
@@ -854,7 +457,6 @@ capabilities:
         description: Versioned registered GraphQL operation metadata, including variables, exact scopes,
           and safety hints without documents.
   operation-planning-prompt:
-    title: GraphQL Operation Planning Prompt
     auth: user
     mcp:
       prompts:
@@ -862,7 +464,6 @@ capabilities:
         description: Injects the canonical schema and safe operation manifest before composing a bounded
           GraphQL tool call.
   registered-operation-runner:
-    title: GraphQL Operation Runner
     auth: user
     mcp:
       tools:

@@ -1,15 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase } from "./setup";
 
 test("a reader can discover, import and revalidate separate WeChat archive channels", async ({
   page,
   request,
   baseURL,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const id = `wechat-${randomUUID()}`;
   const empty = `${id}-empty`;
   const hidden = [`${id}-disabled`, `${id}-discovery`, `${id}-office`];
@@ -18,7 +15,7 @@ test("a reader can discover, import and revalidate separate WeChat archive chann
   const original = "https://mp.weixin.qq.com/s?mid=23456&idx=1";
   const channelPath = `/news/sources/${id}/feed.xml`;
   const opmlPath = "/news/sources/wechat.opml";
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "PublicationSource"

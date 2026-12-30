@@ -9,6 +9,7 @@ import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { createCampusTimestampFormatter } from "@/lib/time/shanghai-format";
 import { formatMessage } from "@/shared/lib/format-message";
+import { formatSmartDateTime } from "@/shared/lib/smart-date-format";
 import { page } from "$app/state";
 import {
   type CommentDraft,
@@ -66,6 +67,17 @@ const locale = $derived(page.data.locale ?? "zh-cn");
 const labels = $derived(getCommentsCopy(locale));
 const copy = $derived(labels.comments);
 const formatTime = $derived(createCampusTimestampFormatter(locale));
+let commentNow = $state(Date.now());
+const commentTime = $derived.by(() => {
+  const now = commentNow;
+  const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  return (value: string) => {
+    const minutes = Math.floor((now - Date.parse(value)) / 60000);
+    if (minutes >= 0 && minutes < 60)
+      return relative.format(-minutes, "minute");
+    return formatSmartDateTime(value, now, locale);
+  };
+});
 const signInHref = $derived(signInHrefForPage(page.url));
 const resolved = $derived(
   resolveCommentTargets({
@@ -161,6 +173,7 @@ const scroller = createCommentHashScroller({
   waitForDom: tick,
 });
 onMount(() => {
+  const clock = setInterval(() => (commentNow = Date.now()), 60000);
   const detach = on(
     window,
     "hashchange",
@@ -171,6 +184,7 @@ onMount(() => {
       void scroller.scrollToHashComment();
   });
   return () => {
+    clearInterval(clock);
     lifetime.abort();
     detach();
     scroller.clear();
@@ -330,7 +344,7 @@ function reveal(element: HTMLElement) {
         commentCopy={copy}
         {busy}
         {copyCommentLink}
-        {formatTime}
+        formatTime={commentTime}
         {openDeleteDialog}
         {startEdit}
         {toggleReply}

@@ -1,4 +1,5 @@
 import { error } from "@sveltejs/kit";
+import { readBriefs } from "@/features/agent/server/timeline";
 import { publicationLocations } from "@/features/campus-map/server/publication-locations";
 import { publicationPoster } from "@/features/publications/lib/publication-image-metadata";
 import { findCampusReport } from "@/features/publications/server/publication-campus-report";
@@ -7,14 +8,17 @@ import { getPublicationPageCopy } from "@/features/publications/server/publicati
 import { getPublicPublicationById } from "@/features/publications/server/publication-public-read-service";
 import { publicationDetailSummary } from "@/features/publications/server/publication-summary";
 import { publicationOrganizerHrefs } from "@/features/young/server/organizer-profile";
+import { recordPublicDataDeadline } from "@/lib/cache/public-data-freshness";
+import { prisma } from "@/lib/db/prisma";
 import { updateSocialMetadata } from "@/lib/social-metadata";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async (event) => {
-  const [layoutData, publication] = await Promise.all([
+  const [layoutData, publication, briefs] = await Promise.all([
     event.parent(),
     getPublicPublicationById(event.params.id),
+    readBriefs(prisma, [event.params.id]),
   ]);
   const copy = getPublicationPageCopy(event.locals.locale);
   if (!publication) {
@@ -22,6 +26,10 @@ export const load: PageServerLoad = async (event) => {
   }
 
   const { revision } = publication;
+  const candidate = briefs.get(publication.id);
+  const brief = candidate?.revisionId === revision.id ? candidate : undefined;
+  if (brief?.items.some((item) => item.youngId))
+    recordPublicDataDeadline(Date.now());
   const poster = publicationPoster(
     publication,
     copy.openImage,
@@ -40,6 +48,7 @@ export const load: PageServerLoad = async (event) => {
   return {
     publication: {
       id: publication.id,
+      brief,
       mapLinks: publicationLocations(revision),
       publicationType: publication.publicationType,
       topics: publication.topics,

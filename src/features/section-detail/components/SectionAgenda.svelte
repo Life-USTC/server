@@ -1,5 +1,5 @@
 <script lang="ts">
-import { onMount } from "svelte";
+import { onMount, type Snippet } from "svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
@@ -23,6 +23,7 @@ import { sectionLocation } from "./SectionCalendarTab.svelte";
 import SectionTimeline from "./SectionTimeline.svelte";
 
 let {
+  examSchedule,
   events,
   homeworks,
   semesterEnd,
@@ -33,6 +34,7 @@ let {
   showPersonalStatus,
   selectHomework,
 }: {
+  examSchedule?: Snippet;
   events: SectionCalendarEvent[];
   homeworks: SectionHomework[];
   semesterEnd: Date | string | null | undefined;
@@ -60,10 +62,20 @@ onMount(() => {
 });
 </script>
 
-{#if agenda.items.length}
-  <SectionTimeline items={agenda.items} today={agenda.today} {locale} {sectionCopy} {itemContent} />
-{:else if personalReady}
-  <CollectionEmpty variant="quiet" description={sectionCopy.emptyTimeline} />
+{#if examSchedule && agenda.items.length && agenda.items.every((item) => item.kind === "exam")}
+  <div id="timeline" class="min-w-0 scroll-mt-4">
+    {@render examSchedule()}
+  </div>
+{:else}
+  {@render examSchedule?.()}
+  <section id="timeline" aria-labelledby="section-timeline-heading" class="grid min-w-0 scroll-mt-4 grid-cols-1 gap-1">
+    <h2 id="section-timeline-heading" class="section-heading">{sectionCopy.timelineHeading}</h2>
+    {#if agenda.items.length}
+      <SectionTimeline items={agenda.items} today={agenda.today} {locale} {sectionCopy} {itemContent} />
+    {:else if personalReady}
+      <CollectionEmpty variant="quiet" description={sectionCopy.emptyTimeline} />
+    {/if}
+  </section>
 {/if}
 
 {#snippet itemContent(item: AgendaItem)}

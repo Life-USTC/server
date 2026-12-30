@@ -1,4 +1,3 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
   getSavedItemState,
@@ -13,6 +12,7 @@ import {
   savedItemType,
   savedTarget,
 } from "@/features/saved-items/server/schema";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   getUserId,
   jsonToolResult,
@@ -33,7 +33,7 @@ function missingScope() {
   });
 }
 
-export function registerSavedItems(server: McpServer) {
+export function registerSavedItems(server: McpToolRegistrar) {
   server.registerTool(
     "workspace_saved_item_list",
     {

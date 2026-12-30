@@ -1,3 +1,4 @@
+import { reviewedSignals } from "@/features/agent/server/reviewed-search";
 import { publicationQuery } from "@/features/publications/lib/publication-query";
 import { PUBLICATION_SOURCE_UNIVERSITY_LEVEL } from "@/features/publications/lib/publication-source-levels";
 import { Prisma } from "@/generated/prisma/client";
@@ -5,7 +6,11 @@ import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import type { RelatedRevision } from "./publication-embeddings";
 import type { PublicationReadFilters } from "./publication-public-types";
 import { visibleCandidateSql } from "./publication-public-visibility";
-import { publicationSearch, semanticConstraints } from "./publication-search";
+import {
+  periodFilter,
+  publicationSearch,
+  semanticConstraints,
+} from "./publication-search";
 
 export type RankedFilters = PublicationReadFilters & {
   related?: RelatedRevision[];
@@ -51,14 +56,44 @@ export function publicationMatches(
     ? Prisma.sql`p."currentRevisionId"=ANY(${filters.lexicalIds}::text[])`
     : search.condition;
   const freshness = publicationFreshness(filters);
-  // Shift the lowest lexical tier (-1) to zero for multiplicative scoring.
-  // Hybrid ranking applies the factor once, after combining both ranks.
+  const q = filters.query;
+  const parsed = q ? publicationQuery(q, filters.type) : undefined;
+  const includeReviewed = q && !publicationCategory(q);
+  // Preserve explicit publication windows, source filters and type. Reviewed
+  // facts add an independent lexical candidate set, even on vector timeout.
+  const signals = includeReviewed
+    ? Prisma.sql`
+    reviewed AS (${reviewedSignals(q, new Date())}),
+    candidates AS (
+      SELECT p.id ${from} AND ${condition} ${candidates}
+      UNION
+      SELECT p.id FROM reviewed r JOIN "Publication" p ON p."currentRevisionId"=r."revisionId"
+      JOIN "PublicationSource" s ON s.id=p."sourceId"
+      WHERE r.hit AND ${visibleCandidateSql(filters)}
+      ${parsed?.type && !filters.type ? Prisma.sql`AND p."publicationType"=${parsed.type}::"PublicationType"` : Prisma.empty}
+      ${parsed?.period ? Prisma.sql`AND ${periodFilter(parsed.period)}` : Prisma.empty}
+      ${candidates}
+    ),`
+    : Prisma.empty;
+  const recent = freshness ?? Prisma.sql`1::float8`;
+  const weight =
+    includeReviewed && !parsed?.period && !filters.keyword
+      ? Prisma.sql`CASE r.availability WHEN 1 THEN 1.25::float8 WHEN -1 THEN 0.45 * (${recent}) ELSE ${recent} END`
+      : recent;
+  const evidence = includeReviewed
+    ? Prisma.sql`GREATEST(CASE WHEN r.hit THEN 1 ELSE -1 END,${search.score})`
+    : search.score;
   const lexicalScore =
-    !filters.related && freshness
-      ? Prisma.sql`(1 + (${search.score})) * ${freshness}`
-      : search.score;
-  const lexical = Prisma.sql`SELECT ${fields}, ${lexicalScore} AS score
-        ${from} AND ${condition} ${candidates}`;
+    !filters.related && includeReviewed
+      ? Prisma.sql`(1 + (${evidence})) * (${weight})`
+      : evidence;
+  const signalJoin = includeReviewed
+    ? Prisma.sql`LEFT JOIN reviewed r ON r."revisionId"=p."currentRevisionId"`
+    : Prisma.empty;
+  const lexical = includeReviewed
+    ? Prisma.sql`SELECT ${fields},${lexicalScore} AS score
+    FROM candidates c JOIN "Publication" p ON p.id=c.id JOIN "PublicationSource" s ON s.id=p."sourceId" ${signalJoin}`
+    : Prisma.sql`SELECT ${fields}, ${lexicalScore} AS score ${from} AND ${condition} ${candidates}`;
   const filtered = filters.related
     ? Prisma.sql`
     lexical AS (${lexical}),
@@ -77,8 +112,8 @@ export function publicationMatches(
       SELECT id, sum(1.0::float8/(60+position)) * max(weight) AS score
       FROM ranks GROUP BY id
     ), filtered AS (
-      SELECT ${fields}, f.score * ${freshness ?? Prisma.sql`1`} AS score FROM fused f JOIN "Publication" p ON p.id=f.id
-      JOIN "PublicationSource" s ON s.id=p."sourceId"
+      SELECT ${fields}, f.score * (${weight}) AS score FROM fused f JOIN "Publication" p ON p.id=f.id
+      JOIN "PublicationSource" s ON s.id=p."sourceId" ${signalJoin}
     )`
     : Prisma.sql`filtered AS (${lexical})`;
   // The stored title is already normalized. Group by exact bytes to avoid
@@ -101,7 +136,7 @@ export function publicationMatches(
       ) ranked
       WHERE choice = 1`
     : Prisma.sql`SELECT id, "publishedAt", "lastSeenAt", 1::bigint AS "groupSize", score AS relevance FROM filtered`;
-  return Prisma.sql`WITH ${filtered}, matches AS (${matches})`;
+  return Prisma.sql`WITH ${signals} ${filtered}, matches AS (${matches})`;
 }
 
 export const matchOrder = Prisma.sql`m.relevance DESC, m."publishedAt" DESC NULLS LAST, m."lastSeenAt" DESC, m.id ASC`;

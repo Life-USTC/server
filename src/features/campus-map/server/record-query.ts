@@ -1,7 +1,7 @@
 import { publicPublicationWhereSql } from "@/features/publications/server/publication-public-visibility";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
-import { clean, publicationTerms } from "../engine/room-code.js";
+import { clean, publicationTerms } from "../engine/room-code";
 import { eventMapVersion } from "./event-index";
 import { locationTerms } from "./locations";
 

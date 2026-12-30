@@ -1,16 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test.use({ locale: "en-US" });
 
 test("order concrete sessions before pagination and only offer open signups with a deadline", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const key = crypto.randomUUID().replaceAll("-", "");
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "YoungEvent" ("youngId",name,"isActive","rawJson","startAt","applyStartAt","applyEndAt","requiresSignup","signupStatusCode","categoryCode")
@@ -55,16 +52,8 @@ test("order concrete sessions before pagination and only offer open signups with
 test("empty schedule links directly to bulk saving and never hides personal todos", async ({
   page,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await signIn(page.request, "admin");
+  await setLocale(page.request, "en-us");
   for (const tab of ["calendar", "homeworks", "exams"]) {
     await page.goto("/workspace/" + tab);
     const setup = page.getByRole("link", { name: "Save sections in bulk" });
