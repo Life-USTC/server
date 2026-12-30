@@ -1,3 +1,4 @@
+import { activityDirectoryCopy } from "@/features/activities/lib/directory-copy";
 import { loadYoungEventsPage } from "@/features/young/server/young-page-load";
 import type { PageServerLoad } from "./$types";
 
@@ -20,7 +21,7 @@ export const load: PageServerLoad = async (event) => {
         "/activities/long-term",
         parent.socialMetadata.canonicalUrl,
       ).href,
-      title: `长时间活动 - Life@USTC`,
+      title: `${activityDirectoryCopy(data.locale).longTerm} - Life@USTC`,
     },
   };
 };

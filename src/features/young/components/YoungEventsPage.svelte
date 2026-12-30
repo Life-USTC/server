@@ -74,7 +74,7 @@ let {
   organizers,
   endless,
   source,
-  view = "single",
+  view,
 }: Props = $props();
 
 const activitySource = $derived(
@@ -134,13 +134,9 @@ const title = $derived(
   organizerScope
     ? youngCopy.title
     : view === "long-term"
-      ? locale === "en-us"
-        ? "Long-term activities"
-        : "长时间活动"
+      ? directoryCopy.longTerm
       : view === "series"
-        ? locale === "en-us"
-          ? "Activity series"
-          : "系列活动"
+        ? directoryCopy.series
         : directoryCopy.title,
 );
 function orderHref(order: string) {
@@ -149,7 +145,7 @@ function orderHref(order: string) {
   if (order) params.set("order", order);
   else params.delete("order");
   if (order === "closing") params.delete("status");
-  return appPage.url.pathname + (params.size ? "?" + params : "");
+  return appPage.url.pathname + (params.size ? `?${params}` : "");
 }
 const commonLabels = $derived(copy.common);
 
@@ -255,10 +251,10 @@ function eventStatusFor(event: ActivityDirectoryRow) {
     {#if !organizerScope}
       <div class="grid min-w-0 gap-2">
         <DirectoryTabs />
-        <nav aria-label="活动类型" class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <a class:font-semibold={view === "single"} class:text-primary-text={view === "single"} href="/activities">单次活动</a>
-          <a class:font-semibold={view === "long-term"} class:text-primary-text={view === "long-term"} href="/activities/long-term">长时间活动</a>
-          <a class:font-semibold={view === "series"} class:text-primary-text={view === "series"} href="/activities/series">系列活动</a>
+        <nav aria-label={directoryCopy.type} class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          {#each [["single", "/activities", directoryCopy.single], ["long-term", "/activities/long-term", directoryCopy.longTerm], ["series", "/activities/series", directoryCopy.series]] as [type, href, label] (type)}
+            <a aria-current={view === type ? "page" : undefined} class="hover:underline aria-[current=page]:font-semibold aria-[current=page]:text-primary-text" {href}>{label}</a>
+          {/each}
         </nav>
       </div>
     {/if}
@@ -312,7 +308,7 @@ function eventStatusFor(event: ActivityDirectoryRow) {
           {#each group.events as event (activityRowId(event))}
             {@const registrationText = registration(event)}
             {@const eventStatus = eventStatusFor(event)}
-            <article class="flex h-28 min-w-0 items-start gap-3 overflow-hidden rounded-lg border bg-card p-4 shadow-sm" role="listitem">
+            <article class="flex min-h-28 min-w-0 items-start gap-3 rounded-lg border bg-card p-4 shadow-sm" role="listitem">
               <a class="group min-w-0 flex-1" href={activityHref(activityRowId(event))}>
                 <ActivityCardContent
                   title={event.name}

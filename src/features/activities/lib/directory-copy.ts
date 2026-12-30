@@ -7,6 +7,10 @@ export function activityDirectoryCopy(locale: string) {
     description: en
       ? "Browse Second Classroom sessions and activities announced by the university."
       : "查看第二课堂和学校、院系发布的活动。",
+    type: en ? "Activity type" : "活动类型",
+    single: en ? "Single-day activities" : "单次活动",
+    longTerm: en ? "Long-term activities" : "长时间活动",
+    series: en ? "Activity series" : "系列活动",
     source: en ? "Activity source" : "活动来源",
     all: en ? "All sources" : "全部来源",
     young: en ? "Second Classroom" : "第二课堂",
