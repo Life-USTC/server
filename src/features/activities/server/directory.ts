@@ -141,6 +141,7 @@ function noticeSupportsFilters(input: YoungEventListInput) {
       ? [input.category]
       : [];
   return (
+    input.activityView !== "series" &&
     (categories.length === 0 ||
       categories.includes(youngCategories.standalone)) &&
     !input.module &&
@@ -214,6 +215,19 @@ function noticeStatusFilter(input: YoungEventListInput, now: Date) {
   ) IN (${Prisma.join(matching)})`;
 }
 
+function noticeViewFilter(view: YoungEventListInput["activityView"]) {
+  if (view !== "single" && view !== "long-term") return Prisma.empty;
+  const spansDays = Prisma.sql`COALESCE(
+    ((i."startsAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Shanghai')::date <>
+    (((i."endsAt" - CASE WHEN i."endDay" THEN INTERVAL '1 millisecond'
+      ELSE INTERVAL '0 milliseconds' END) AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Shanghai')::date,
+    false
+  )`;
+  return view === "long-term"
+    ? Prisma.sql`AND ${spansDays}`
+    : Prisma.sql`AND NOT ${spansDays}`;
+}
+
 function noticeScope(input: YoungEventListInput, now: Date) {
   const table = input.tableFilters ?? {};
   const query = table.search?.trim() || input.search?.trim();
@@ -235,6 +249,7 @@ function noticeScope(input: YoungEventListInput, now: Date) {
       ${active} AS active, ${preferred} AS preferred
     FROM (${standaloneActivitiesSql()}) i
     WHERE true
+      ${noticeViewFilter(input.activityView)}
       ${query ? Prisma.sql`AND ${itemSearch(query, !range.hasRange)}` : Prisma.empty}
       ${table.location ? Prisma.sql`AND array_to_string(i.locations, ' · ') ILIKE ${`%${table.location}%`}` : Prisma.empty}
       ${input.dateUnknown === true ? Prisma.sql`AND i."startsAt" IS NULL` : Prisma.empty}

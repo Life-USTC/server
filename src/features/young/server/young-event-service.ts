@@ -16,6 +16,7 @@ import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 import { youngWebCategory } from "../lib/young-event-category";
 import { youngEventConflictIntervals } from "../lib/young-event-conflict-intervals";
 import type { YoungEventStatusFacts } from "../lib/young-event-status";
+import type { YoungEventsView } from "../lib/young-event-view";
 import { youngModuleLabel } from "../lib/young-module";
 import {
   readYoungCalendarFacts,
@@ -28,7 +29,7 @@ import { readYoungDepartmentNames } from "./young-organizer-service";
 import {
   noticeDeadline,
   readWebEventContext,
-  readYoungStatusPage,
+  readYoungFilteredPage,
   withYoungStatusFacts,
   type YoungStatusFilter,
   youngStatusSelect,
@@ -161,6 +162,7 @@ export type YoungEventListInput = PaginationInput & {
   /** Validated Web table presentation filters; public API inputs stay unchanged. */
   tableFilters?: Record<string, string>;
   tableStatusLabels?: Omit<YoungStatusFilter, "text">;
+  activityView?: YoungEventsView;
   active?: boolean | null;
   dateUnknown?: boolean | null;
   category?: string | null;
@@ -575,8 +577,8 @@ async function readYoungEventRows(
       take: limit,
     });
 
-  if (status) {
-    const ids = await readYoungStatusPage(db, query, status, skip, take, now);
+  if (status || (query.activityView && query.activityView !== "series")) {
+    const ids = await readYoungFilteredPage(db, query, status, skip, take, now);
     if (!ids.length) return [];
     const rows = await read({ youngId: { in: ids } }, 0, ids.length);
     const byId = new Map(rows.map((row) => [row.youngId, row]));
@@ -724,6 +726,7 @@ export async function listYoungEvents(
         }
       : undefined;
 
+  const needsSnapshot = searching || Boolean(status || query.activityView);
   const [result, source] = await Promise.all([
     cachedCatalogRuntimeData(
       "catalog:young-events-list",
@@ -734,6 +737,7 @@ export async function listYoungEvents(
             ? "summary-window-v5"
             : "summary-v4",
         webList,
+        activityView: query.activityView,
         status: status ? [status.locale, status.text, status.order] : undefined,
         preferred,
         where,
@@ -744,7 +748,7 @@ export async function listYoungEvents(
       }),
       getCanonicalOrigin(),
       () =>
-        readYoungSearch(searching || Boolean(status), async (db) => {
+        readYoungSearch(needsSnapshot, async (db) => {
           if (mode === "window") {
             const records = await readYoungEventRows(
               db,

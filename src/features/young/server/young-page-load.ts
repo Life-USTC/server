@@ -34,10 +34,7 @@ import {
 import type { AppPageLoadEvent } from "@/lib/shell/page-load-types";
 import { tableFilterValues } from "@/lib/table-filters";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
-import {
-  matchesYoungEventsView,
-  type YoungEventsView,
-} from "../lib/young-event-view";
+import type { YoungEventsView } from "../lib/young-event-view";
 import { organizerProfile } from "./organizer-profile";
 import {
   listYoungOrganizerOptions,
@@ -99,11 +96,8 @@ export async function loadYoungEventsPage({
     ...eventPageFilters(url.searchParams),
     dateUnknown: parseActiveParam(url.searchParams.get("dateUnknown")),
   };
-  if (view) {
-    const category = view === "series" ? "系列项目" : "单次项目";
-    filters.category = filters.category ?? category;
-    tableFilters.category ??= encodeURIComponent(category);
-  }
+  // The global activity search links to the root directory with a search term.
+  const activityView = view === "single" && filters.search ? undefined : view;
   tableFilters.startAtOp = "gte";
   if (filters.organizerId) tableFilters.organizerId = filters.organizerId;
   const page = parsePositivePage(url.searchParams.get("page"));
@@ -116,6 +110,7 @@ export async function loadYoungEventsPage({
         tableFilters,
         tableStatusLabels: { locale: locals.locale, copy: copy.youngEvents },
         ...filters,
+        activityView,
         page,
         pageSize: CATALOG_PAGE_SIZE,
       },
@@ -128,10 +123,8 @@ export async function loadYoungEventsPage({
   return {
     copy,
     locale: locals.locale,
-    data: view
-      ? result.data.filter((event) => matchesYoungEventsView(event, view))
-      : result.data,
-    view,
+    data: result.data,
+    view: activityView,
     activitySource,
     pagination: result.pagination,
     filters,

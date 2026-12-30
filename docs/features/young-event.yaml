@@ -24,6 +24,7 @@ requirements:
     when: A visitor opens /activities, /activities/calendar, search or a related activity.
     then:
     - Merge public activities before pagination. Present one entry per session with links to the supporting articles.
+    - Filter the single-day, long-term, and series lists before pagination. A search from the root activity directory includes all activity types, and the series list includes both series and their sessions.
     - Preserve date precision and reserve credits, quotas and signup controls for the catalog.
     - Use the same activity title, period, venue and source layout in both lists and calendars. Keep dates intact when rows wrap.
     - Open the same activity dialog and linkable detail page from both sources. Share the identity, facts, actions and linked publications. Only show enrollment details when the official record supplies them.
