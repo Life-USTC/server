@@ -1,6 +1,6 @@
 import client from "@prisma/client/package.json";
+import prisma from "@prisma/prisma7/package.json";
 import { CryptoHasher } from "bun";
-import prisma from "prisma/package.json";
 
 const digest = (text: string) =>
   new CryptoHasher("sha256").update(text).digest("hex");
