@@ -1,15 +1,17 @@
-import "dotenv/config";
-import { defineConfig } from "prisma/config";
+import {
+  defineConfig as definePostgresConfig,
+  postgres16,
+  postgresDriver,
+  prisma7Schema,
+} from "@prisma/orm-postgres/config";
+import { definePrismaConfig } from "prisma/config";
 
-export default defineConfig({
-  schema: "prisma/schema.prisma",
-  typedSql: { path: "prisma/sql" },
-  migrations: {
-    path: "prisma/migrations",
-    seed: "sh prisma/seed.sh",
-  },
-  datasource: {
-    // Generation is offline; commands that connect still require DATABASE_URL.
-    url: process.env.DATABASE_URL,
-  },
+// This config supports live-schema inspection. The Prisma 7 config still owns
+// migration and drift checks, including indexes this client cannot represent.
+export default definePrismaConfig({
+  orm: definePostgresConfig({
+    contract: prisma7Schema("prisma/schema.prisma", {
+      requiredCapabilities: [...postgres16, ...postgresDriver],
+    }),
+  }),
 });

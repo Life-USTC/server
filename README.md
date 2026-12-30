@@ -22,7 +22,7 @@ bun install --frozen-lockfile && bun run hooks:install
 cp .env.example .env
 docker compose -f docker-compose.dev.yml up --detach --wait
 bun run db:migrate:deploy
-ALLOW_DATABASE_SEED=true bunx prisma db seed
+ALLOW_DATABASE_SEED=true bunx prisma7 db seed
 bun run dev            # http://127.0.0.1:3000
 bun run check          # formatting, lint and type checks
 ```
@@ -55,6 +55,7 @@ both Prisma clients without a database. `dev`, `build` and `check` refresh these
 outputs after schema or binding changes. Generated files in `src/generated/`,
 `.svelte-kit/`, `node_modules/$app/` and `worker-configuration.d.ts` stay out of Git.
 Database migration and seeding are explicit, separate operations.
+See [Prisma commands](docs/test-runtime.md#prisma-commands) for schema inspection and TypedSQL checks.
 
 Use `bun run prepare` to regenerate both Prisma clients. PostgreSQL enforces
 the partial unique indexes in `prisma/schema.prisma`. Prisma 7.10 omits their

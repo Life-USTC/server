@@ -205,9 +205,11 @@ jobs:
           createdb --maintenance-db="$maintenance" life_ustc_fixture
           DATABASE_URL="$fixture" bun run db:migrate:deploy
           if [[ "$WORKFLOW_GROUP" == 1 ]]; then
-            DATABASE_URL="$fixture" bun x --no-install prisma migrate diff \
+            DATABASE_URL="$fixture" bun x --no-install prisma7 migrate diff \
               --from-config-datasource --to-schema prisma/schema.prisma --exit-code
             DATABASE_URL="$fixture" bun run sql:check
+            DO_NOT_TRACK=1 bun run --silent db:inspect --db "$fixture" --json |
+              jq -e '.ok == true and (.result.schema.namespaces.public.tables | has("Course") and has("Publication"))' >/dev/null
           fi
           psql "$fixture" -X --set=ON_ERROR_STOP=1 \
             --set=database_name=life_ustc_fixture \

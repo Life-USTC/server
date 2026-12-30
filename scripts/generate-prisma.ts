@@ -24,7 +24,7 @@ await Bun.write(path, client);
 const refresh = process.argv.includes("--sql");
 const check = process.argv.includes("--check-sql");
 try {
-  await Bun.$`prisma generate --schema ${path} ${refresh || check ? ["--sql"] : []}`;
+  await Bun.$`prisma7 generate --schema ${path} ${refresh || check ? ["--sql"] : []}`;
 } finally {
   await Bun.file(path).delete();
 }

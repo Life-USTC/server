@@ -50,13 +50,33 @@ bun run test --list --fully-parallel --test-list=.agent-work/test-list.txt --sha
 Up to eight jobs run concurrently, with at most 40 cases in each job. Each job
 uses the shared preview, installs Chromium once and prepares one PostgreSQL
 template with migrations, restricted roles and seeded data. The first group
-checks Prisma schema drift and TypedSQL against the migrated database before
-bootstrapping it.
+checks Prisma 7 schema drift and TypedSQL against the migrated database before
+bootstrapping it. It also runs a read-only Prisma 8 schema inspection on
+that database.
 
 Each shard clones that fixture, copies its database-level grants and starts a
 fresh Worker with private binding storage. The template is closed to connections
 before cloning. Each shard drops its database on exit. Failed shards retain
 their reports and traces and fail the job after the remaining cases run.
+
+## Prisma commands
+
+Use `prisma7` for schema changes, migrations and client generation. It reads
+`prisma7.config.ts` and stays at the same version as the Worker and Node clients.
+Run the existing `db:migrate:deploy`, `sql:generate` and `sql:check` scripts
+to apply migrations and verify TypedSQL.
+
+Prisma 8 can inspect the migrated schema without modifying the database. Point
+it explicitly at a disposable development database:
+
+```bash
+bun run --silent db:inspect --db "$FUNCTION_OWNER_DATABASE_URL"
+```
+
+Prisma 8.0.1 cannot emit an equivalent contract from the full schema. Its
+Prisma 7 schema reader rejects partial indexes and indexes with explicit
+operator classes. Keep those declarations in `prisma/schema.prisma`, and use
+Prisma 7 for drift checks and deploys until the new tooling supports them.
 
 ## Local setup
 
@@ -90,7 +110,7 @@ export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH="$AUTH_DATA
 export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE="$MAINTENANCE_DATABASE_URL"
 export DEV_ADMIN_PASSWORD=dev-admin-password DEV_DEBUG_PASSWORD=dev-debug-password
 DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bun run db:migrate:deploy
-DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bun x --no-install prisma migrate diff \
+DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bun x --no-install prisma7 migrate diff \
   --from-config-datasource --to-schema prisma/schema.prisma --exit-code
 psql "$FUNCTION_OWNER_DATABASE_URL" -X --set=ON_ERROR_STOP=1 \
   --set=database_name=life_ustc_test \
