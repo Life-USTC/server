@@ -17,7 +17,7 @@ const sourceLine = $derived([source, ...facts].filter(Boolean).join(" · "));
 
 <span class="grid w-full min-w-0 max-w-full gap-y-0.5">
   <span class="@container/activity-card-row flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-    <span class="record-title w-0 min-w-0 flex-1 group-hover:underline group-hover:underline-offset-4 @max-[16rem]/activity-card-row:w-full @max-[16rem]/activity-card-row:flex-none @max-[16rem]/activity-card-row:[&_svg]:me-0" data-slot="item-title">
+    <span class="record-title w-0 min-w-0 flex-1 group-hover:underline group-hover:underline-offset-4 @max-[16rem]/activity-card-row:w-full @max-[16rem]/activity-card-row:flex-none @max-[16rem]/activity-card-row:[&_svg]:me-px" data-slot="item-title">
       <ModelLabel model="activity"><span class="line-clamp-2">{title}</span></ModelLabel>
     </span>
     {#if status}
