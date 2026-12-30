@@ -254,10 +254,7 @@ test("independent announcements keep their own evidence and share one Young sess
   page,
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const youngId = randomUUID();
   const detail = `/activities/${youngId}`;
   const title = `星夜观测${youngId.slice(0, 6)}`;

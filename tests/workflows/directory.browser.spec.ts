@@ -339,9 +339,7 @@ test("Young module filters preserve old links and show full names on lists and c
 test("the activity directory and calendar share sessions and notice activities", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
+  const db = await openDatabase();
   const [youngId, sourceId, publicationId, occurrence] = Array.from(
     { length: 4 },
     () => randomUUID(),
@@ -352,7 +350,6 @@ test("the activity directory and calendar share sessions and notice activities",
   const calendar = "/activities/calendar?view=month&date=2027-02-19";
   const query = `search=${keyword}`;
   const noticeId = `notice-${occurrence}`;
-  await db.connect();
   try {
     await db.query(
       `INSERT INTO "YoungEvent" ("youngId", name, "isActive", "startAt", "endAt", location, "rawJson")
