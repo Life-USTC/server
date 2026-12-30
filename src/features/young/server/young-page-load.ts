@@ -102,11 +102,7 @@ export async function loadYoungEventsPage({
   if (view) {
     const category = view === "series" ? "系列项目" : "单次项目";
     filters.category = filters.category ?? category;
-    if (filters.active === undefined)
-      filters.dateFrom = filters.dateFrom ?? new Date();
     tableFilters.category ??= encodeURIComponent(category);
-    if (filters.active === undefined)
-      tableFilters.startAt ??= formatShanghaiDate(new Date());
   }
   tableFilters.startAtOp = "gte";
   if (filters.organizerId) tableFilters.organizerId = filters.organizerId;

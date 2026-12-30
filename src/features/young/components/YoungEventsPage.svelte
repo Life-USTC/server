@@ -10,11 +10,22 @@ import ActivityCardContent from "@/features/activities/components/ActivityCardCo
 import ActivityFollow from "@/features/activities/components/ActivityFollow.svelte";
 import { activityHref } from "@/features/activities/lib/activity";
 import { activityDirectoryCopy } from "@/features/activities/lib/directory-copy";
-import { activityRowId } from "@/features/activities/lib/directory-display";
+import {
+  activityRowId,
+  activityRowSource,
+} from "@/features/activities/lib/directory-display";
 import { activityListTime } from "@/features/activities/lib/list-time";
 import type { ActivityDirectoryRow } from "@/features/activities/server/directory";
 import { publicSearchAliases } from "@/features/search/lib/public-search";
+import YoungEventStatus from "@/features/young/components/YoungEventStatus.svelte";
+import {
+  youngCategoryLabel,
+  youngSessionCount,
+} from "@/features/young/lib/young-event-category";
+import { createYoungEventClock } from "@/features/young/lib/young-event-clock.svelte";
+import { youngEventStatus } from "@/features/young/lib/young-event-status";
 import type {
+  YoungEventSummary,
   YoungOrganizerSummary,
   YoungSourceFreshness,
 } from "@/features/young/server/young-event-service";
@@ -139,8 +150,12 @@ const commonLabels = $derived(copy.common);
 const descriptionParts = $derived(
   youngCopy.description.split(youngCopy.platformName),
 );
+const now = createYoungEventClock(() =>
+  data.filter((event): event is YoungEventSummary => !("activityId" in event)),
+);
 const groups = $derived.by(() => {
   const grouped = groupYoungEventsByStartDate(data, (event) => event.startAt);
+  if (tableFilters.order) return grouped;
   return grouped.sort((a, b) => {
     if (!a.key) return 1;
     if (!b.key) return -1;
@@ -163,6 +178,23 @@ function registration(event: ActivityDirectoryRow) {
   return event.appliedCount == null
     ? null
     : `${youngCopy.appliedCount} ${event.appliedCount}`;
+}
+function facts(event: ActivityDirectoryRow) {
+  if ("activityId" in event) return [];
+  const category = youngCategoryLabel(event.category, youngCopy);
+  const categoryFact =
+    event.sessionCount == null
+      ? category
+      : `${category} · ${youngSessionCount(event.sessionCount, youngCopy)}`;
+  return [
+    categoryFact,
+    event.seriesName ? `${youngCopy.seriesParent} · ${event.seriesName}` : null,
+  ].filter((value): value is string => Boolean(value));
+}
+function status(event: ActivityDirectoryRow) {
+  return "activityId" in event
+    ? null
+    : youngEventStatus(event, now(), youngCopy);
 }
 </script>
 
@@ -240,14 +272,20 @@ function registration(event: ActivityDirectoryRow) {
         <div class="grid min-w-0 gap-2">
           {#each group.events as event (activityRowId(event))}
             {@const registrationText = registration(event)}
+            {@const eventStatus = status(event)}
             <article class="flex h-28 min-w-0 items-start gap-3 overflow-hidden rounded-lg border bg-card p-4 shadow-sm" role="listitem">
               <a class="group min-w-0 flex-1" href={activityHref(activityRowId(event))}>
                 <ActivityCardContent
                   title={event.name}
+                  source={directoryCopy[activityRowSource(event)]}
                   time={eventTime(event).join(" ")}
                   location={event.location}
-                  facts={registrationText ? [registrationText] : []}
-                />
+                  facts={[...facts(event), ...(registrationText ? [registrationText] : [])]}
+                >
+                  {#snippet status()}
+                    {#if (eventStatus)}<YoungEventStatus status={eventStatus} />{/if}
+                  {/snippet}
+                </ActivityCardContent>
               </a>
               <ActivityFollow compact activityId={activityRowId(event)} {locale} title={event.name} />
             </article>
