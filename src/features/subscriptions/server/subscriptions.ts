@@ -3,10 +3,7 @@ export { resolveCalendarSubscriptionSections } from "./subscription-section-reso
 export {
   appendUserSectionSubscriptions,
   batchUpdateUserSectionSubscriptions,
-  hasUserSubscribedSectionByJwId,
   importUserSectionSubscriptionsByCodes,
   removeUserSectionSubscriptions,
   setUserSectionSubscriptionByJwId,
-  subscribeUserToSectionByJwId,
-  unsubscribeUserFromSectionByJwId,
 } from "./subscription-write-model";

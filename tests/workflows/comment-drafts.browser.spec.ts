@@ -1,23 +1,17 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test("replying from a restored account keeps a separate comment and its attachment", async ({
   page,
   request,
   isMobile,
 }) => {
-  const owner = {
-    email: "dev-user@debug.local",
-    password: "dev-debug-password",
-  };
   const reference = crypto.randomUUID();
   const question = `What time is the tutorial? ${reference}`;
   const reply = "Wednesday at 10.";
   const filename = `handout-${reference}.txt`;
   const comments = "/api/community/comments";
-  await expect(
-    await request.post("/api/auth/sign-in/email", { data: owner }),
-  ).toBeOK();
+  await signIn(request);
   const original = await request.post(comments, {
     data: { targetType: "teacher", targetId: 1, body: question },
   });
@@ -27,14 +21,8 @@ test("replying from a restored account keeps a separate comment and its attachme
   let uploadId: string | undefined;
   let replyId: string | undefined;
   try {
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", { data: owner }),
-    ).toBeOK();
-    await expect(
-      await page.request.post("/api/account/preferences", {
-        data: { locale: "en-us" },
-      }),
-    ).toBeOK();
+    await signIn(page.request);
+    await setLocale(page.request, "en-us");
     if (isMobile) await page.setViewportSize({ width: 390, height: 819 });
     await page.goto(`/catalog/teachers/1/comments#comment-${id}`);
     if (isMobile)
@@ -117,14 +105,7 @@ test("replying from a restored account keeps a separate comment and its attachme
     ).toBeOK();
     await send.click();
     await expect(message).toContainText("Signed out.");
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-admin@debug.local",
-          password: "dev-admin-password",
-        },
-      }),
-    ).toBeOK();
+    await signIn(page.request, "admin");
     await send.click();
     await expect(message).toContainText("Account changed.");
     await expect(message).toBeInViewport({ ratio: 1 });
@@ -134,9 +115,7 @@ test("replying from a restored account keeps a separate comment and its attachme
     await expect(before).toBeOK();
     expect((await before.json()).thread).toMatchObject([{ id, replies: [] }]);
 
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", { data: owner }),
-    ).toBeOK();
+    await signIn(page.request);
     const posted = page.waitForResponse(
       (r) =>
         new URL(r.url()).pathname === comments &&
@@ -181,23 +160,13 @@ test("replying from a restored account keeps a separate comment and its attachme
 test("section discussions load related pages while preserving the linked reply draft", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const login = await page.request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(login).toBeOK();
+  const login = await signIn(page.request);
   const { user } = await login.json();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
-  const db = new Client({ connectionString });
+  await setLocale(page.request, "en-us");
   const prefix = crypto.randomUUID();
   const question = `${prefix}-25`;
   const continuation = Promise.withResolvers<void>();
-  await db.connect();
+  const db = await openDatabase();
   try {
     // Focus a course thread beyond its first twenty roots on the section page.
     const seeded = await db.query(

@@ -4,14 +4,15 @@ import {
   resolveDescriptionTargetReference,
 } from "@/features/descriptions/server/description-targets";
 import { upsertDescriptionContent } from "@/features/descriptions/server/description-upsert";
-import { attributionFromGraphqlPrincipal } from "@/lib/audit/principal-attribution";
-import { getAuditRequestMetadata } from "@/lib/audit/write-audit-log";
 import type { GraphqlContext } from "../context";
 import { validateOptionalGraphqlId } from "../input-boundaries";
 import { badMutationInput, mutationNotFound } from "../mutation-errors";
 import { requireGraphqlMutation } from "../mutation-guard";
 import { rejectExplicitNullFields, requireMutationId } from "../mutation-input";
-import { handleDescriptionFailure } from "./shared";
+import {
+  graphqlCommunityAuditMetadata,
+  handleDescriptionFailure,
+} from "./shared";
 
 type UpsertDescriptionInput = {
   content: string;
@@ -53,7 +54,6 @@ export const descriptionMutationResolvers = {
         `content must not exceed ${DESCRIPTION_CONTENT_MAX_LENGTH} characters.`,
       );
     }
-    const content = input.content.trim();
 
     const target = await resolveDescriptionTargetReference({
       courseJwId: validateOptionalGraphqlId(input.courseJwId, "courseJwId"),
@@ -61,14 +61,13 @@ export const descriptionMutationResolvers = {
         input.homeworkId == null
           ? undefined
           : requireMutationId(input.homeworkId, "homeworkId"),
-      rawTargetId:
+      targetId:
         input.targetId == null
           ? undefined
           : requireMutationId(input.targetId, "targetId"),
       sectionJwId: validateOptionalGraphqlId(input.sectionJwId, "sectionJwId"),
       targetType: input.targetType,
       teacherId: validateOptionalGraphqlId(input.teacherId, "teacherId"),
-      verifyExistence: true,
     });
     if (!target.ok) {
       if (target.error === "target_not_found") {
@@ -78,14 +77,9 @@ export const descriptionMutationResolvers = {
     }
 
     const result = await upsertDescriptionContent({
-      auditMetadata: {
-        ...getAuditRequestMetadata(context.request),
-        ...attributionFromGraphqlPrincipal(principal),
-        source: "graphql",
-      },
-      content,
-      targetId: target.targetId,
-      targetType: target.targetType,
+      auditMetadata: graphqlCommunityAuditMetadata(context.request, principal),
+      content: input.content,
+      resolved: target,
       userId: principal.userId,
     });
     if (!result.ok) handleDescriptionFailure(result);

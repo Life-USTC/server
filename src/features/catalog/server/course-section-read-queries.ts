@@ -24,8 +24,10 @@ import {
   toCampusDto,
   toCourseDetailDto,
   toCourseDto,
+  toSectionBaseDto,
   toSectionCompactDto,
   toSectionPublicContextDto,
+  toSectionSemesterDto,
 } from "./academic-summary-dto-mappers";
 import { toOfficialAcademicProfile } from "./official-academic-profile";
 
@@ -74,48 +76,6 @@ type SectionDetailRecord = Prisma.SectionGetPayload<{
   include: ReturnType<typeof sectionDetailInclude>;
 }>;
 
-function sectionBaseDto(input: SectionDetailRecord) {
-  return {
-    id: input.id,
-    jwId: input.jwId,
-    retiredAt: input.retiredAt ? toShanghaiIsoString(input.retiredAt) : null,
-    code: input.code,
-    bizTypeId: input.bizTypeId,
-    credits: input.credits,
-    period: input.period,
-    requiredWeeks: input.requiredWeeks,
-    catalogAdminClasses: input.catalogAdminClasses,
-    periodsPerWeek: input.periodsPerWeek,
-    timesPerWeek: input.timesPerWeek,
-    stdCount: input.stdCount,
-    limitCount: input.limitCount,
-    graduateAndPostgraduate: input.graduateAndPostgraduate,
-    dateTimePlaceText: input.dateTimePlaceText,
-    dateTimePlacePersonText: input.dateTimePlacePersonText,
-    actualPeriods: input.actualPeriods,
-    theoryPeriods: input.theoryPeriods,
-    practicePeriods: input.practicePeriods,
-    experimentPeriods: input.experimentPeriods,
-    machinePeriods: input.machinePeriods,
-    designPeriods: input.designPeriods,
-    testPeriods: input.testPeriods,
-    scheduleState: input.scheduleState,
-    suggestScheduleWeeks: input.suggestScheduleWeeks,
-    suggestScheduleWeekInfo: input.suggestScheduleWeekInfo,
-    scheduleJsonParams: input.scheduleJsonParams,
-    selectedStdCount: input.selectedStdCount,
-    remark: input.remark,
-    scheduleRemark: input.scheduleRemark,
-    courseId: input.courseId,
-    semesterId: input.semesterId,
-    campusId: input.campusId,
-    examModeId: input.examModeId,
-    openDepartmentId: input.openDepartmentId,
-    teachLanguageId: input.teachLanguageId,
-    roomTypeId: input.roomTypeId,
-  };
-}
-
 function namedValueDto(
   input: { id: number; nameCn: string; nameEn: string | null } | null,
   locale: AppLocale,
@@ -128,26 +88,13 @@ function toSectionDetailDto(
   locale: AppLocale,
 ): SectionDetailDto {
   return sectionDetailSchema.parse({
-    ...sectionBaseDto(input),
+    ...toSectionBaseDto(input),
     officialProfile:
       input.officialProfile === undefined
         ? undefined
         : toOfficialAcademicProfile(input.officialProfile),
     course: toCourseDto(input.course, locale),
-    semester: input.semester
-      ? {
-          id: input.semester.id,
-          jwId: input.semester.jwId,
-          nameCn: input.semester.nameCn,
-          code: input.semester.code,
-          startDate: input.semester.startDate
-            ? toShanghaiIsoString(input.semester.startDate)
-            : null,
-          endDate: input.semester.endDate
-            ? toShanghaiIsoString(input.semester.endDate)
-            : null,
-        }
-      : null,
+    semester: toSectionSemesterDto(input.semester),
     campus: toCampusDto(input.campus, locale),
     openDepartment: input.openDepartment
       ? {

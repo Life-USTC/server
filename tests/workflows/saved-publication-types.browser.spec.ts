@@ -1,18 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase } from "./setup";
 
 test.use({ locale: "en-US" });
 
 test("saved news and notices have separate results and page counts", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const source = `saved-types-${randomUUID()}`;
   const email = "dev-user@debug.local";
-  await db.connect();
+  const db = await openDatabase();
   try {
     await expect(
       await page.request.post("/api/auth/sign-in/email", {

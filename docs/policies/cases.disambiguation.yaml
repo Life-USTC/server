@@ -3,30 +3,15 @@ id: cases.disambiguation
 title: 'Cross-feature scenarios: disambiguation'
 requirements:
 - id: cases.disambiguation.duplicate-course-names-1
-  category: behavior
-  topic: duplicate-course-names
-  rule: Course search and course-list results display the localized course name and public course code, so
-    courses with identical names remain distinguishable.
-  acceptance:
-    given: Two isolated courses share identical Chinese and English names but have distinct public codes.
-    when: An anonymous browser opens the course list and global search in both locales at desktop and mobile widths.
-    then:
-    - Both results display the localized shared name and their distinct public course codes.
-    - Each course-list result links to its own course detail.
+  rule: >-
+    Show localized names and distinct public codes in course search and lists even when the names
+    match. Each list result links to its own course.
 - id: cases.disambiguation.multiple-sections-same-course-1
-  category: behavior
-  topic: multiple-sections-same-course
-  rule: Section search, course-detail offerings, and subscription match/import results display section code
-    and semester alongside course identity. Missing semester data uses an explicit unknown label rather than
-    a fabricated current semester. The parent course is not assigned one inferred semester.
-  acceptance:
-    given: One named course has two sections in Spring 2026, one in Fall 2025, and one with no semester.
-    when: A browser searches the course, reads desktop and mobile course offerings, and matches and imports the two Spring sections in Chinese and English.
-    then:
-    - Search and course offerings retain each section code and its actual semester; missing semester is explicitly unknown or unavailable.
-    - The import confirmation shows each matching section code, course name, and selected semester before subscribing to the two distinct sections.
-    - Course-level facts and the public course API do not assign a single inferred semester.
-    - The resulting subscriptions link to the selected teaching sections and retain the course identity.
+  rule: >-
+    Section search, course offerings and subscription confirmation show the course, distinct section
+    code and actual semester. Missing semester data shows Unknown. A course summary does not infer
+    one semester from its offerings. Import links to the selected sections and preserves course
+    identity.
 refs:
 - feature: course
   capability: course-list
@@ -34,14 +19,5 @@ refs:
   capability: section-list
 - feature: subscription
   capability: batch-subscribe-by-codes
-topics:
-- id: duplicate-course-names
-  title: Duplicate course names
-- id: multiple-sections-same-course
-  title: Multiple sections same course
-- id: required-disambiguation-contexts
-  title: Required disambiguation contexts
-- id: scenario-guidance
-  title: Scenario guidance
 rationale:
 - Public course/section codes and semester labels distinguish records whose localized names are identical.

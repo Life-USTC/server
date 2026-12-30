@@ -3,12 +3,14 @@ import {
   badRequest,
   jsonResponse,
   notFound,
+  parseResourceIdParam,
   parseRouteJsonBody,
 } from "@/lib/api/helpers";
 import { withAdminApiRoute } from "@/lib/api/routes/admin-route-auth";
-import { adminModerateDescriptionRequestSchema } from "@/lib/api/schemas/request-schemas";
+import { adminModerateDescriptionRequestSchema } from "@/lib/api/schemas/request-admin-mutation-schemas";
 import { getAuditRequestMetadata } from "@/lib/audit/write-audit-log";
-import { type IdParams, parseIdParam } from "./admin-shared";
+
+type IdParams = { id: string };
 
 export async function patchAdminDescriptionRoute(
   request: Request,
@@ -18,9 +20,8 @@ export async function patchAdminDescriptionRoute(
     request,
     "Failed to update description",
     async (admin) => {
-      const parsed = parseIdParam(params, "description");
-      if (parsed instanceof Response) return parsed;
-      const id = parsed.id;
+      const id = parseResourceIdParam(params, "description");
+      if (id instanceof Response) return id;
       const parsedBody = await parseRouteJsonBody(
         request,
         adminModerateDescriptionRequestSchema,

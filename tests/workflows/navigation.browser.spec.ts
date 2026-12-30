@@ -1,19 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { setLocale, signIn } from "./setup";
 
 test("search, account and workspace navigation remain reachable at double text size", async ({
   page,
   isMobile,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
+  await setLocale(page.request, "en-us");
   await page.setViewportSize(
     isMobile ? { width: 667, height: 375 } : { width: 768, height: 900 },
   );
@@ -217,16 +210,8 @@ test("saved events and classes open within their own directories", async ({
   page,
   isMobile,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
+  await setLocale(page.request, "en-us");
   await page.goto("/workspace/subscriptions/activities");
   await expect(page).toHaveURL("/activities?list=saved&include=organizers");
   const selection = page.locator(
@@ -272,11 +257,7 @@ test("daily destinations stay one sidebar click away across modules", async ({
   page,
   isMobile,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
   await page.goto("/catalog/sections/9902001");
   const nav = page.locator("[data-shell-navigation]");
   const menu = page.locator("[data-topbar-menu]");
@@ -342,11 +323,7 @@ test("settings and administration keep local and daily destinations together", a
   page,
   isMobile,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request, "admin");
   for (const path of [
     "/account/settings/profile",
     "/admin/moderation?tab=homeworks",

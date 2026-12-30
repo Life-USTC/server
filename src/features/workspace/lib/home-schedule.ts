@@ -1,7 +1,7 @@
 import type { PersonalCalendarItem } from "@/features/calendar/lib/personal-calendar-client";
 import { addCampusDays, toCampusDateKey } from "@/lib/time/campus-date";
 import { calendarTimelineItemsForDay } from "./calendar-display-timeline";
-import { calendarEventsForDay } from "./calendar-event-groups";
+import { calendarEventsByDay } from "./calendar-event-groups";
 import { referenceDate } from "./overview-dates";
 import { overviewDeadlineOverdue } from "./overview-deadline";
 import {
@@ -36,8 +36,9 @@ export function homeSchedule(
     todayKey,
     addCampusDays(todayKey, 6),
   );
+  const eventsOnDay = calendarEventsByDay(calendar);
   const days = buildWorkspaceAgendaDays(todayKey, (key) => {
-    const events = calendarEventsForDay(calendar, key);
+    const events = eventsOnDay(key);
     const items: WorkspaceTimelineItem[] = calendarTimelineItemsForDay(
       events,
       data.copy,
@@ -68,10 +69,8 @@ export function homeSchedule(
     .sort((a, b) => Date.parse(a.at ?? "") - Date.parse(b.at ?? ""))[0];
   const focus = workspaceFocusItem({
     currentEventKey:
-      currentWorkspaceTimedEventKey(
-        calendarEventsForDay(calendar, todayKey),
-        currentTime,
-      ) ?? ongoing?.id,
+      currentWorkspaceTimedEventKey(eventsOnDay(todayKey), currentTime) ??
+      ongoing?.id,
     currentTime,
     days,
     todayKey,

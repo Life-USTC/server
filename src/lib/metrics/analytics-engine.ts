@@ -20,6 +20,7 @@ import type {
   PageSsrClass,
 } from "@/lib/metrics/page-request-attribution";
 import type { RouteId } from "$app/types";
+import type { AccountActivity } from "./account-activity";
 import { FEATURE_OPERATION_LABELS } from "./feature-operation-labels";
 import { scheduledTaskName } from "./scheduled-tasks";
 import {
@@ -48,7 +49,7 @@ const FEATURE_ANALYTICS_ALLOWED = {
 
 type ApiRequestAnalyticsInput = {
   authMode: string;
-  event: "finish" | "error";
+  event: Label<typeof API_EVENTS>;
   ioObservedDurationMs: number;
   method: string;
   route: string;
@@ -61,7 +62,7 @@ type PageRequestAnalyticsInput = {
   authMode: "anonymous" | "authenticated";
   authSignalPresence: PageAuthSignalPresence;
   catalogDetailTab: PageCatalogDetailTab;
-  event: "finish" | "error";
+  event: Label<typeof API_EVENTS>;
   ioObservedDurationMs: number;
   locale: string;
   method: string;
@@ -121,7 +122,7 @@ type OAuthEventAnalyticsInput = {
 
 type AuditWriteAnalyticsInput = {
   action: string;
-  event: "success" | "error";
+  event: Label<typeof OUTCOMES>;
   ioObservedDurationMs: number;
   targetType?: string;
 };
@@ -140,77 +141,16 @@ type StorageOperationAnalyticsInput = {
   size?: number | null;
 };
 
-export type PublicRuntimeCacheAnalyticsNamespace =
-  | "api:metadata"
-  | "api:semesters"
-  | "catalog:current-semester"
-  | "catalog:semester-section-index"
-  | "catalog:room-map-directory"
-  | "catalog:young-source"
-  | "catalog:young-events-list"
-  | "catalog:young-event-detail"
-  | "catalog:young-event-categories"
-  | "catalog:young-organizer-counts"
-  | "catalog:young-organizers-list"
-  | "catalog:young-organizer-detail"
-  | "catalog:young-organizer-options"
-  | "sitemap"
-  | `page:section-detail:overview:${AppLocale}`
-  | `search:catalog:v${5 | 6}:${AppLocale}`
-  | `bus:timetable:${AppLocale}`
-  | `catalog:${
-      | "courses"
-      | "schedules"
-      | "sections"
-      | "teachers"}-list:${AppLocale}`
-  | `catalog:${"course" | "section" | "teacher"}-detail:${AppLocale}`
-  | `catalog:${"courses" | "sections" | "teachers"}-filter-options:${AppLocale}`
-  | `${
-      | "api:courses"
-      | "api:courses-list"
-      | "api:sections"
-      | "api:sections-list"
-      | "api:teachers"
-      | "api:teachers-list"
-      | "page:course-detail"
-      | "page:course-list"
-      | "page:courses-list"
-      | "page:section-detail"
-      | "page:section-list"
-      | "page:sections-list"
-      | "page:teacher-detail"
-      | "page:teacher-list"
-      | "page:teachers-list"}:${AppLocale}`;
+type Label<T> = T extends ReadonlySet<infer Value> ? Value : never;
 
-export type PublicRuntimeCacheAnalyticsReason =
-  | "cache_put_rejected"
-  | "entry_expired"
-  | "envelope_invalid"
-  | "key_missing"
-  | "none"
-  | "response_build_failed"
-  | "result_invalid"
-  | "scheduler_unavailable"
-  | "task_scheduling_failed";
+export type PublicRuntimeCacheAnalyticsNamespace =
+  | Label<typeof CACHE_FIXED_NAMESPACES>
+  | `${(typeof CACHE_LOCALE_NAMESPACE_PREFIXES)[number]}:${AppLocale}`;
+
+export type PublicRuntimeCacheAnalyticsReason = Label<typeof CACHE_REASONS>;
 
 type CacheEventAnalyticsInput = {
-  event:
-    | "colo_hit"
-    | "colo_miss"
-    | "colo_read_error"
-    | "colo_write_complete"
-    | "colo_write_error"
-    | "colo_write_skip"
-    | "hit"
-    | "kv_hit"
-    | "kv_miss"
-    | "kv_read_error"
-    | "kv_write_complete"
-    | "kv_write_error"
-    | "kv_write_skip"
-    | "load_error"
-    | "load_success"
-    | "miss";
+  event: Label<typeof CACHE_EVENTS>;
   ioObservedDurationMs: number;
   namespace: PublicRuntimeCacheAnalyticsNamespace;
   reason?: PublicRuntimeCacheAnalyticsReason;
@@ -219,26 +159,14 @@ type CacheEventAnalyticsInput = {
 };
 
 type CalendarFeedCacheAnalyticsInput = {
-  feed: "user";
-  status:
-    | "fresh"
-    | "miss"
-    | "refresh_error"
-    | "refresh_success"
-    | "stale"
-    | "store_error";
+  feed: Label<typeof CALENDAR_FEEDS>;
+  status: Label<typeof CALENDAR_CACHE_STATUSES>;
   storeSize: number;
   ttlMs: number;
 };
 
 type CalendarExportRebuildAnalyticsInput = {
-  status:
-    | "enqueue_error"
-    | "enqueued"
-    | "error"
-    | "ok"
-    | "refresh_error"
-    | "store_error";
+  status: Label<typeof CALENDAR_REBUILD_STATUSES>;
 };
 
 type GraphqlOperationAnalyticsInput = {
@@ -260,9 +188,9 @@ export type QueueBatchAnalyticsInput = {
   invalid: number;
   maxAgeMs: number;
   maxAttempts: number;
-  outcome: "error" | "partial" | "retry" | "success";
+  outcome: Label<typeof QUEUE_OUTCOMES>;
   processed: number;
-  queue: "audit" | "calendar" | "unknown";
+  queue: Label<typeof QUEUE_NAMES>;
   retried: number;
   messageType: string;
 };
@@ -294,81 +222,49 @@ type DatabaseEventAnalyticsInput = {
 export type ScheduledTaskAnalyticsInput = {
   /** Safe error class name; omit for successful invocations. */
   errorName?: string;
-  event: "error" | "finish" | "unknown";
+  event: Label<typeof SCHEDULED_EVENTS>;
   ioObservedDurationMs: number;
   task: string;
 };
 
-export type WorkspaceOverviewStage = "agenda" | "todo_summary";
+export type WorkspaceOverviewStage = Label<typeof WORKSPACE_OVERVIEW_STAGES>;
+export type WorkspaceRouteName = keyof typeof ROUTE_STAGES;
+export type WorkspaceRouteStage<R extends WorkspaceRouteName> = Label<
+  (typeof ROUTE_STAGES)[R]
+>;
+export type CommentsStage = Label<typeof COMMENTS_STAGES>;
+export type WorkspaceStage = Label<typeof WORKSPACE_STAGES>;
+export type DbStageContext = Label<typeof DB_STAGE_CONTEXTS>;
+export type WorkspaceDbStageContext = Label<typeof WORKSPACE_DB_STAGE_CONTEXTS>;
+export type DbStageLabel = Label<typeof DB_STAGE_LABELS>;
+export type WorkspaceStageCountState = Label<
+  typeof WORKSPACE_STAGE_COUNT_STATES
+>;
 
-export type WorkspaceRouteName = "homeworks" | "subscriptions_current";
-
-export type WorkspaceHomeworksRouteStage =
-  "audit" | "auth" | "item_state" | "read" | "section_ids" | "viewer";
-
-export type WorkspaceSubscriptionsCurrentRouteStage = "auth" | "read";
-
-export type CommentsStage =
-  | "target.resolve"
-  | "viewer.context"
-  | "comments.root"
-  | "comments.descendants"
-  | "comments.summaries"
-  | "target.payload";
-
-export type WorkspaceStage =
-  "recent_session" | "user_context" | "nav_stats" | "tab";
-
-export type DbStageContext = "none" | "rls";
-export type WorkspaceDbStageContext = DbStageContext | "mixed";
-export type DbStageLabel = "app" | "auth" | "maintenance";
-export type WorkspaceStageCountState = "known" | "unknown";
-
-export type CommentsStageAnalyticsInput = {
-  dbContext: DbStageContext;
+type DatabaseStage<Stage, Context> = {
+  dbContext: Context;
+  dbLabel: DbStageLabel;
   dbQueryCount: number;
   dbTransactionCount: number;
   durationMs: number;
   loadedCount?: number;
-  outcome: "error" | "success";
+  outcome: Label<typeof OUTCOMES>;
   rootCount?: number;
-  stage: CommentsStage;
-  dbLabel: DbStageLabel;
-};
-
-export type WorkspaceStageAnalyticsInput = {
-  countState: WorkspaceStageCountState;
-  dbContext: WorkspaceDbStageContext;
-  dbQueryCount: number;
-  dbTransactionCount: number;
-  durationMs: number;
-  loadedCount?: number;
-  outcome: "error" | "success";
-  rootCount?: number;
-  stage: WorkspaceStage;
-  subscribedSectionCount?: number;
-  dbLabel: DbStageLabel;
+  stage: Stage;
 };
 
 type WorkspaceOverviewStageAnalyticsInput = {
   ioObservedDurationMs: number;
   stage: WorkspaceOverviewStage;
-  status: "error" | "success";
+  status: Label<typeof OUTCOMES>;
 };
 
-type WorkspaceRouteStageAnalyticsInput =
-  | {
-      ioObservedDurationMs: number;
-      route: "homeworks";
-      stage: WorkspaceHomeworksRouteStage | "db_context";
-      status: "error" | "success";
-    }
-  | {
-      ioObservedDurationMs: number;
-      route: "subscriptions_current";
-      stage: WorkspaceSubscriptionsCurrentRouteStage | "db_context";
-      status: "error" | "success";
-    };
+export type WorkspaceRouteStageAnalyticsInput<R extends WorkspaceRouteName> = {
+  ioObservedDurationMs: number;
+  route: R;
+  stage: WorkspaceRouteStage<NoInfer<R>>;
+  status: Label<typeof OUTCOMES>;
+};
 
 function statusClass(status: number) {
   if (!Number.isInteger(status) || status < 100 || status > 599) {
@@ -463,12 +359,16 @@ const API_AUTH_MODES = new Set([
   "session",
   "unknown",
 ]);
-const API_EVENTS = new Set(["error", "finish"]);
-const AUDIT_EVENTS = new Set(["error", "success"]);
-const QUEUE_NAMES = new Set(["audit", "calendar", "unknown"]);
+const API_EVENTS = new Set(["error", "finish"] as const);
+const QUEUE_NAMES = new Set(["audit", "calendar", "unknown"] as const);
 const QUEUE_MESSAGE_TYPES = new Set(["audit-log.write.v1", "unknown"]);
-const QUEUE_OUTCOMES = new Set(["error", "partial", "retry", "success"]);
-const SCHEDULED_EVENTS = new Set(["error", "finish", "unknown"]);
+const QUEUE_OUTCOMES = new Set([
+  "error",
+  "partial",
+  "retry",
+  "success",
+] as const);
+const SCHEDULED_EVENTS = new Set(["error", "finish", "unknown"] as const);
 const RUNTIME_ISSUE_FAMILIES = [
   ["admin.", "admin"],
   ["audit-", "audit"],
@@ -488,7 +388,6 @@ const RUNTIME_ISSUE_FAMILIES = [
   ["worker.", "worker"],
   ["workspace.", "workspace"],
 ] as const;
-const PAGE_EVENTS = new Set(["error", "finish"]);
 const PAGE_LOCALES = new Set(APP_LOCALES);
 const PAGE_AUTH_MODES = new Set(["anonymous", "authenticated"]);
 const PAGE_SSR_CLASSES = new Set(["dynamic-ssr", "public-ssr"]);
@@ -522,7 +421,7 @@ const CACHE_EVENTS = new Set([
   "load_error",
   "load_success",
   "miss",
-]);
+] as const);
 const CACHE_REASONS = new Set([
   "cache_put_rejected",
   "entry_expired",
@@ -533,7 +432,7 @@ const CACHE_REASONS = new Set([
   "result_invalid",
   "scheduler_unavailable",
   "task_scheduling_failed",
-]);
+] as const);
 const CACHE_FIXED_NAMESPACES = new Set([
   "api:metadata",
   "api:semesters",
@@ -549,7 +448,7 @@ const CACHE_FIXED_NAMESPACES = new Set([
   "catalog:young-organizer-detail",
   "catalog:young-organizer-options",
   "sitemap",
-]);
+] as const);
 const CACHE_LOCALE_NAMESPACE_PREFIXES = [
   "api:courses",
   "api:courses-list",
@@ -580,14 +479,14 @@ const CACHE_LOCALE_NAMESPACE_PREFIXES = [
   "page:teachers-list",
   "search:catalog:v5",
   "search:catalog:v6",
-];
+] as const;
 const CACHE_NAMESPACES = new Set<string>([
   ...CACHE_FIXED_NAMESPACES,
   ...CACHE_LOCALE_NAMESPACE_PREFIXES.flatMap((prefix) =>
     APP_LOCALES.map((locale) => `${prefix}:${locale}`),
   ),
 ]);
-const CALENDAR_FEEDS = new Set(["user"]);
+const CALENDAR_FEEDS = new Set(["user"] as const);
 const CALENDAR_CACHE_STATUSES = new Set([
   "fresh",
   "miss",
@@ -595,7 +494,7 @@ const CALENDAR_CACHE_STATUSES = new Set([
   "refresh_success",
   "stale",
   "store_error",
-]);
+] as const);
 const CALENDAR_REBUILD_STATUSES = new Set([
   "enqueue_error",
   "enqueued",
@@ -603,20 +502,20 @@ const CALENDAR_REBUILD_STATUSES = new Set([
   "ok",
   "refresh_error",
   "store_error",
-]);
-const WORKSPACE_OVERVIEW_STAGES = new Set(["agenda", "todo_summary"]);
-const WORKSPACE_ROUTES = new Set(["homeworks", "subscriptions_current"]);
-const WORKSPACE_HOMEWORK_STAGES = new Set([
-  "audit",
-  "auth",
-  "db_context",
-  "item_state",
-  "read",
-  "section_ids",
-  "viewer",
-]);
-const WORKSPACE_SUBSCRIPTIONS_STAGES = new Set(["auth", "db_context", "read"]);
-const WORKSPACE_STAGE_STATUSES = new Set(["error", "success"]);
+] as const);
+const WORKSPACE_OVERVIEW_STAGES = new Set(["agenda", "todo_summary"] as const);
+const ROUTE_STAGES = {
+  homeworks: new Set([
+    "audit",
+    "auth",
+    "db_context",
+    "item_state",
+    "read",
+    "section_ids",
+    "viewer",
+  ] as const),
+  subscriptions_current: new Set(["auth", "db_context", "read"] as const),
+};
 const COMMENTS_STAGES = new Set([
   "target.resolve",
   "viewer.context",
@@ -624,18 +523,18 @@ const COMMENTS_STAGES = new Set([
   "comments.descendants",
   "comments.summaries",
   "target.payload",
-]);
+] as const);
 const WORKSPACE_STAGES = new Set([
   "recent_session",
   "user_context",
   "nav_stats",
   "tab",
-]);
-const DB_STAGE_CONTEXTS = new Set(["none", "rls"]);
-const WORKSPACE_DB_STAGE_CONTEXTS = new Set(["none", "rls", "mixed"]);
-const WORKSPACE_STAGE_COUNT_STATES = new Set(["known", "unknown"]);
-const DB_STAGE_LABELS = new Set(["app", "auth", "maintenance"]);
-const DB_STAGE_OUTCOMES = new Set(["error", "success"]);
+] as const);
+const DB_STAGE_CONTEXTS = new Set(["none", "rls"] as const);
+const WORKSPACE_DB_STAGE_CONTEXTS = new Set(["none", "rls", "mixed"] as const);
+const WORKSPACE_STAGE_COUNT_STATES = new Set(["known", "unknown"] as const);
+const DB_STAGE_LABELS = new Set(["app", "auth", "maintenance"] as const);
+const OUTCOMES = new Set(["error", "success"] as const);
 const OAUTH_EVENTS = new Set([
   "better-auth.error",
   "better-auth.response",
@@ -799,23 +698,6 @@ function workerRouteFamily(route: string) {
   return "unknown";
 }
 
-function apiRouteFamily(route: string) {
-  return resolveApiRouteFamily(route);
-}
-
-function cacheNamespace(namespace: string) {
-  return finiteEnum(namespace, CACHE_NAMESPACES);
-}
-
-function workspaceRouteStage(route: string, stage: string) {
-  if (!WORKSPACE_ROUTES.has(route)) return "unknown";
-  const stages =
-    route === "homeworks"
-      ? WORKSPACE_HOMEWORK_STAGES
-      : WORKSPACE_SUBSCRIPTIONS_STAGES;
-  return finiteEnum(stage, stages);
-}
-
 function oauthPathFamily(path: string) {
   const pathname = path.split(/[?#]/, 1)[0] ?? path;
   if (pathname.includes("/.well-known/")) return "well-known";
@@ -968,19 +850,41 @@ function writeAnalyticsDataPoint(
 // lifecycle totals or favorite changes with it, even within the same request.
 export function getAccountReachWriter() {
   const dataset = getCloudflareAnalyticsEngineDataset();
-  const secret = getCloudflareRuntimeContext()?.env?.ACCOUNT_ACTIVITY_KEY;
+  const env = getCloudflareRuntimeContext()?.env;
+  const secret = env?.ACCOUNT_ACTIVITY_KEY;
   if (!dataset || typeof secret !== "string" || secret.trim().length < 64)
     return;
 
+  const development =
+    env?.NODE_ENV === "development" || env?.NODE_ENV === "test";
+  const testAccounts = env?.ACCOUNT_ACTIVITY_TEST_USER_IDS;
   // Capture the binding while the request is current. Streaming responses
   // may release their request scope before the cleanup callback runs.
   return (
     kind: "active" | "registered",
     userId: string,
     occurredAt: number,
+    activity: AccountActivity,
   ) => {
     if (!userId) return;
     try {
+      const excluded =
+        development ||
+        (typeof testAccounts === "string" &&
+          testAccounts.split(",").some((id) => id.trim() === userId))
+          ? "development"
+          : activity;
+      if (excluded !== "interactive") {
+        writeAnalyticsDataPoint(
+          {
+            indexes: [`account-excluded:${excluded}`],
+            blobs: ["account_activity_excluded_v1", excluded, kind],
+            doubles: [1],
+          },
+          dataset,
+        );
+        return;
+      }
       writeAnalyticsDataPoint(
         accountReachPoint(secret.trim(), kind, userId, occurredAt),
         dataset,
@@ -991,13 +895,25 @@ export function getAccountReachWriter() {
   };
 }
 
-export function writeAccountCreatedAnalytics(userId: string) {
+export function writeAccountReachCoverage() {
+  if (!getAccountReachWriter()) return;
+  writeAnalyticsDataPoint({
+    indexes: ["account-coverage"],
+    blobs: ["account_reach_coverage_v2"],
+    doubles: [1],
+  });
+}
+
+export function writeAccountCreatedAnalytics(
+  userId: string,
+  activity: AccountActivity,
+) {
   writeAnalyticsDataPoint({
     indexes: ["account-lifecycle"],
     blobs: ["account_lifecycle_v1", "created"],
     doubles: [1],
   });
-  getAccountReachWriter()?.("registered", userId, Date.now());
+  getAccountReachWriter()?.("registered", userId, Date.now(), activity);
 }
 
 export function writeAccountDeletedAnalytics() {
@@ -1115,7 +1031,7 @@ export function writeWorkerRequestAnalytics(
 }
 
 export function writeApiRequestAnalytics(input: ApiRequestAnalyticsInput) {
-  const routeFamily = apiRouteFamily(input.route);
+  const routeFamily = resolveApiRouteFamily(input.route);
   writeAnalyticsDataPoint({
     indexes: [`api:${routeFamily}`],
     blobs: [
@@ -1138,7 +1054,7 @@ export function writePageRequestAnalytics(input: PageRequestAnalyticsInput) {
     indexes: [`page:${route}`],
     blobs: [
       "page_request_v2",
-      finiteEnum(input.event, PAGE_EVENTS),
+      finiteEnum(input.event, API_EVENTS),
       route,
       safeHttpMethod(input.method),
       statusClass(input.status),
@@ -1250,7 +1166,7 @@ export function writeAuditWriteAnalytics(input: AuditWriteAnalyticsInput) {
     indexes: [`audit:${action}`],
     blobs: [
       "audit_write_v2",
-      finiteEnum(input.event, AUDIT_EVENTS),
+      finiteEnum(input.event, OUTCOMES),
       action,
       targetType,
     ],
@@ -1315,7 +1231,7 @@ export function writeStorageOperationAnalytics(
 
 export function writeCacheEventAnalytics(input: CacheEventAnalyticsInput) {
   const event = finiteEnum(input.event, CACHE_EVENTS);
-  const namespace = cacheNamespace(input.namespace);
+  const namespace = finiteEnum(input.namespace, CACHE_NAMESPACES);
   const reason = finiteEnum(input.reason ?? "none", CACHE_REASONS);
   writeAnalyticsDataPoint({
     indexes: [`cache:${namespace}`],
@@ -1351,7 +1267,7 @@ export function writeWorkspaceOverviewStageAnalytics(
   input: WorkspaceOverviewStageAnalyticsInput,
 ) {
   const stage = finiteEnum(input.stage, WORKSPACE_OVERVIEW_STAGES);
-  const status = finiteEnum(input.status, WORKSPACE_STAGE_STATUSES);
+  const status = finiteEnum(input.status, OUTCOMES);
   writeAnalyticsDataPoint({
     indexes: [`workspace:overview:${stage}`],
     blobs: ["workspace_overview_stage_v1", stage, status],
@@ -1359,12 +1275,18 @@ export function writeWorkspaceOverviewStageAnalytics(
   });
 }
 
-export function writeWorkspaceRouteStageAnalytics(
-  input: WorkspaceRouteStageAnalyticsInput,
+export function writeWorkspaceRouteStageAnalytics<R extends WorkspaceRouteName>(
+  input: WorkspaceRouteStageAnalyticsInput<R>,
 ) {
-  const route = finiteEnum(input.route, WORKSPACE_ROUTES);
-  const stage = workspaceRouteStage(input.route, input.stage);
-  const status = finiteEnum(input.status, WORKSPACE_STAGE_STATUSES);
+  const route =
+    typeof input.route === "string" && Object.hasOwn(ROUTE_STAGES, input.route)
+      ? input.route
+      : "unknown";
+  const stage =
+    route === "unknown"
+      ? "unknown"
+      : finiteEnum(input.stage, ROUTE_STAGES[route]);
+  const status = finiteEnum(input.status, OUTCOMES);
   writeAnalyticsDataPoint({
     indexes: [`workspace:${route}:${stage}`],
     blobs: ["workspace_route_stage_v1", route, stage, status],
@@ -1373,12 +1295,12 @@ export function writeWorkspaceRouteStageAnalytics(
 }
 
 export function writeCommentsStageAnalytics(
-  input: CommentsStageAnalyticsInput,
+  input: DatabaseStage<CommentsStage, DbStageContext>,
 ) {
   const stage = finiteEnum(input.stage, COMMENTS_STAGES);
   const dbContext = finiteEnum(input.dbContext, DB_STAGE_CONTEXTS);
   const dbLabel = finiteEnum(input.dbLabel, DB_STAGE_LABELS);
-  const outcome = finiteEnum(input.outcome, DB_STAGE_OUTCOMES);
+  const outcome = finiteEnum(input.outcome, OUTCOMES);
   writeAnalyticsDataPoint({
     indexes: [`comments:${stage}`],
     blobs: ["comments_stage_v1", stage, dbContext, dbLabel, outcome],
@@ -1393,13 +1315,16 @@ export function writeCommentsStageAnalytics(
 }
 
 export function writeWorkspaceStageAnalytics(
-  input: WorkspaceStageAnalyticsInput,
+  input: DatabaseStage<WorkspaceStage, WorkspaceDbStageContext> & {
+    countState: WorkspaceStageCountState;
+    subscribedSectionCount?: number;
+  },
 ) {
   const stage = finiteEnum(input.stage, WORKSPACE_STAGES);
   const countState = finiteEnum(input.countState, WORKSPACE_STAGE_COUNT_STATES);
   const dbContext = finiteEnum(input.dbContext, WORKSPACE_DB_STAGE_CONTEXTS);
   const dbLabel = finiteEnum(input.dbLabel, DB_STAGE_LABELS);
-  const outcome = finiteEnum(input.outcome, DB_STAGE_OUTCOMES);
+  const outcome = finiteEnum(input.outcome, OUTCOMES);
   const counts =
     countState === "unknown"
       ? [0, 0, 0, 0, 0]
@@ -1470,7 +1395,7 @@ export function writeDatabaseOperationAnalytics(input: {
     blobs: [
       "database_operation_v1",
       operation,
-      finiteEnum(input.outcome, DB_STAGE_OUTCOMES),
+      finiteEnum(input.outcome, OUTCOMES),
     ],
     doubles: [input.ioObservedDurationMs],
   });

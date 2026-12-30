@@ -18,7 +18,6 @@ access:
   agent: Avatar delivery is browser and REST navigation; MCP and GraphQL do not stream avatar bytes.
 requirements:
 - id: media.avatar-current-reference
-  category: authorization
   rule: Avatar delivery checks the owning profile's current image or available picture references on every
     request. Removed references, missing or deleted owners, malformed avatar IDs, and missing objects return
     404 without serving stale cached bytes.
@@ -30,7 +29,6 @@ requirements:
     - Valid references return image/webp bytes with no-store cache semantics.
     - After reference removal or object deletion, every request returns 404.
 - id: media.avatar-upload-boundary
-  category: validation
   rule: Avatar processing accepts nonempty JPG, PNG, WebP, or AVIF files of at most 5 MiB and rejects unsupported
     types, empty files, and oversized files before transform or storage.
   acceptance:
@@ -41,7 +39,6 @@ requirements:
     - Unsupported, empty, and oversized files fail before storage.
 capabilities:
   profile-avatar:
-    title: Profile Avatar Delivery
     auth: anon
     web: unavailable
     rest:

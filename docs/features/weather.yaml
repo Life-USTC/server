@@ -15,7 +15,6 @@ access:
   agent: Can read weather snapshots for USTC campus locations.
 requirements:
 - id: weather.current-observation-provenance
-  category: behavior
   rule: Current weather identifies its selected source. Amap observedAt is its valid reporttime interpreted
     in Asia/Shanghai, not fetchedAt. Missing or malformed report times remain absent; modeled Open-Meteo
     current data never receives an observedAt. REST, GraphQL and MCP retain this provenance.
@@ -30,7 +29,6 @@ requirements:
     - Absent or invalid times and modeled current weather do not claim an actual observation timestamp.
     - All machine transports preserve the selected source and available observation time.
 - id: weather.public-no-signin
-  category: authorization
   rule: REST and GraphQL weather reads are anonymous; the MCP weather tool is viewer-independent under
     the platform MCP endpoint authentication policy.
   acceptance:
@@ -39,7 +37,6 @@ requirements:
     then:
     - Each transport returns the current weather successfully without user context.
 - id: weather.two-locations-only
-  category: presentation
   applies_to:
   - weather
   expectation:
@@ -69,7 +66,6 @@ requirements:
     - Desktop shows both campus panels in order with localized headings and charts.
     - Mobile shows a dual tab control switching between the same campuses without stacking both forecasts.
 - id: weather.amap-primary
-  category: behavior
   rule: Current conditions prefer an available Amap current observation and otherwise use an available
     Open-Meteo current observation. If neither exists, current.temperature is null and condition is unknown;
     successful forecast-only responses never imply 0°C current weather.
@@ -81,7 +77,6 @@ requirements:
     - Missing Amap current falls back to actual Open-Meteo current; missing observations from both yield
       null temperature and unknown condition.
 - id: weather.usable-measurements
-  category: behavior
   rule: A reading requires a finite temperature. A daily range needs a valid date and both bounds.
     Normalize each hourly measurement at its original index before omitting incomplete points.
     Empty refreshes never replace an existing cache entry or create a history row.
@@ -94,7 +89,6 @@ requirements:
     - Hourly points stay aligned with their conditions and precipitation, in chronological order.
     - An empty refresh has the same unavailability behavior and request budget as a failed refresh.
 - id: weather.rolling-hourly-forecast
-  category: behavior
   rule: The shared weather service returns available hourly points in [request time, request time + 24
     hours), including points on the following Shanghai day. Every weather surface consumes this projected
     snapshot.
@@ -105,7 +99,6 @@ requirements:
     - Exactly the points in the next half-open 24-hour window are returned.
     - The cached full series is not mutated and no provider call is needed.
 - id: weather.raw-extensions-preserved
-  category: behavior
   rule: Provider response payloads are preserved under extensions in REST and MCP full weather snapshots,
     including unknown provider fields. MCP default mode omits extensions while retaining canonical weather values.
     Extensions contain provider response data, not request credentials or URLs.
@@ -118,7 +111,6 @@ requirements:
     - REST and MCP full preserve both original JSON payloads exactly alongside normalized current conditions.
     - MCP default omits extensions without changing normalized current weather.
 - id: weather.cache-and-history
-  category: consistency
   expectation:
     kind: cache_freshness
     surface: service
@@ -141,7 +133,6 @@ requirements:
     - Expired or invalid/future hits refresh through providers.
     - A failed refresh returns unavailable rather than relabeling the stale snapshot.
 - id: weather.location-key-boundary
-  category: consistency
   rule: REST, GraphQL, and MCP accept only the canonical locationKey values ustc-main and ustc-gaoxin;
     unknown keys are rejected as bad input.
   acceptance:
@@ -150,7 +141,6 @@ requirements:
     then:
     - Every boundary rejects the key as bad input before reading the weather cache.
 - id: weather.location-provider-mapping
-  category: behavior
   rule: Amap requests use adcode 340100 for main campuses and 340104 for Gaoxin; Open-Meteo uses coordinates
     (31.826,117.27) and (31.839,117.094), respectively. Forecast times use Asia/Shanghai.
   acceptance:
@@ -160,7 +150,6 @@ requirements:
     - Main requests adcode 340100 and coordinates 31.826,117.27; Gaoxin requests 340104 and 31.839,117.094.
     - Open-Meteo requests Asia/Shanghai and its unzoned hourly times receive +08:00.
 - id: weather.hourly-forecast-expiry
-  category: behavior
   rule: Unavailable or expired hourly data is empty; past hourly points never masquerade as the current
     forecast window.
   acceptance:
@@ -169,7 +158,6 @@ requirements:
     then:
     - No past hourly point appears in the result.
 - id: weather.weather-observation-history
-  category: consistency
   rule: Successful refreshes persist the first merged snapshot and provider payloads for each campus and
     fetchedAt hour; later refreshes in that hour leave the existing observation intact.
   acceptance:
@@ -179,7 +167,6 @@ requirements:
     - The first timestamped snapshot and raw provider payload persist once for that campus/hour.
     - A later refresh returns new data without rewriting the historical observation.
 - id: weather.weather-refresh-budget
-  category: consistency
   rule: Scheduled weather refreshes run every 20 minutes for ustc-main and every 30 minutes for ustc-gaoxin.
     Each delivery bypasses cached snapshots and makes at most two Amap requests and one Open-Meteo request,
     with no application retries. One nominal day therefore schedules 240 Amap and 120 Open-Meteo requests.
@@ -192,7 +179,6 @@ requirements:
     - Both campus schedules dispatch their correct location, producing 72 and 48 refreshes and exactly 240 Amap and 120 Open-Meteo requests.
     - Scheduled runs bypass reads from cache; failures do not retry provider requests or persist failed snapshots.
 - id: weather.hourly-provider-supplement
-  category: behavior
   rule: Hourly forecasts and precipitation fields come from Open-Meteo and remain aligned with their timestamps.
   acceptance:
     given: Open-Meteo supplies seven days of hourly values including precipitation.
@@ -200,7 +186,6 @@ requirements:
     then:
     - Every timestamp remains aligned with its temperature, condition, precipitation probability and amount.
 - id: weather.daily-provider-fallback
-  category: behavior
   rule: Daily forecasts prefer complete Amap casts; if none are usable, available Open-Meteo daily forecasts
     are used.
   acceptance:
@@ -209,7 +194,6 @@ requirements:
     then:
     - Complete Amap days win. Absent or incomplete casts fall back to Open-Meteo daily values.
 - id: weather.provider-attribution
-  category: behavior
   rule: The snapshot providers list includes only providers contributing selected current, hourly or daily
     data; provider request success alone does not count.
   acceptance:
@@ -218,7 +202,6 @@ requirements:
     then:
     - Only providers supplying selected current, hourly or daily values appear.
 - id: weather.campus-day-display
-  category: presentation
   rule: Show each campus’s own update time, distinguish reported and modeled conditions and use the
     Shanghai calendar day for the current range and Today label. Send only display data to the browser.
   acceptance:
@@ -230,7 +213,6 @@ requirements:
     - A single available hour is readable without operating a slider.
     - Raw provider extensions remain available through REST and full MCP reads and stay out of the page.
 - id: weather.missing-current-display
-  category: presentation
   rule: The weather page displays an em dash for unknown current temperature rather than a numeric zero.
   acceptance:
     given: The weather page receives a valid snapshot whose current temperature is null.
@@ -239,7 +221,6 @@ requirements:
     - The temperature is displayed as an em dash.
 capabilities:
   weather:
-    title: Campus Weather
     auth: anon
     web:
       pages:
@@ -268,7 +249,6 @@ capabilities:
         - Default mode returns the merged snapshot without provider extensions; full mode returns the
           complete payload including raw provider extensions.
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -293,7 +273,6 @@ capabilities:
           secondary:
           - current.temperature
           - current.condition.text
-          tertiary: []
       items:
       - Hourly temperature and precipitation probability share one full-width plot; details respond to hover, touch
         and keyboard focus.

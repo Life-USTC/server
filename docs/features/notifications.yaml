@@ -15,13 +15,9 @@ access:
   agent: Resource-bound grants for the unified inbox are independent of activity-only grants.
 requirements:
 - id: notifications.favorite-changes
-  category: behavior
   rule: Joining a section or tracking an event starts with the current facts. Compare the final state of a
     committed transaction for that section or event. An import never addresses a personal delivery channel.
   acceptance:
-    given: Readers join different sections and track an event. One reader leaves a section and rejoins it.
-    when: The source replaces or moves records, repeats a batch, rolls a change back or restores a previous value.
-    then:
     - Start silently and never carry pending notices across a break in membership or tracking.
     - The star starts or stops the same class, event or organizer updates as the corresponding subscription action. Other saved targets do not start reminders.
     - Affected regular, audit and teaching assistant subscribers see the section status, teacher, timetable,
@@ -32,13 +28,9 @@ requirements:
     - Only necessary public fields enter the shared change history. Consumers advance cursors atomically
       with personal messages. A completed sweep may remove changes consumed by all active subscriptions.
 - id: notifications.reminders
-  category: behavior
   rule: An approaching class starts within 30 minutes. A timed exam, incomplete required homework or
     unfinished personal task is due within 24 hours. Class and exam clocks use campus local time.
   acceptance:
-    given: Upcoming items include unknown clocks, multiple rooms, completed tasks and a teaching assistant.
-    when: Scheduled refresh or the owner opens the inbox before and after a change.
-    then:
     - The threshold is inclusive. Expired items, invalid start times and unnecessary submissions never prompt.
     - A changed room still creates a change notice after a countdown. Remaining countdowns keep their
       identity and reflect the latest locations. Completed, removed and rescheduled items lose obsolete prompts.
@@ -51,13 +43,9 @@ requirements:
       Withdrawals and parallel class alternatives have no implied room. Only published codes qualify for
       maps. A list of exam venues describes the entire section and never assigns an individual seat.
 - id: notifications.personal-reminders
-  category: behavior
   rule: The owner manages private daily, weekly or five-field cron reminders with an IANA time zone and optional inclusive
     local end date. The server computes and persists each due occurrence once.
   acceptance:
-    given: The same owner manages a reminder through the web and a linked client. A second user knows its ID.
-    when: Both clients retry creates, edit, pause, resume and delete rules or refresh near a scheduled minute.
-    then:
     - A creation UUID belongs to one owner and one set of inputs. Repeating it cannot add a duplicate.
       Stale versions cannot overwrite a newer edit. Foreign updates and deletes look like missing rules.
     - Cron uses local minute, hour, day of month, month and weekday. Allow lists, ranges, positive steps,
@@ -78,12 +66,8 @@ requirements:
     - Agents need workspace.reminder read or write access for rules. Personal text in a combined inbox
       additionally requires the respective notification grant. Existing grants alone cannot expose this text.
 - id: notifications.follow-campus
-  category: behavior
   rule: A signed-in reader may follow up to 100 reviewed occurrences. Reminders are a separate opt-in.
   acceptance:
-    given: An owner follows a deadline, activity or interruption and another user knows its public ID.
-    when: The source changes, an opted-in reminder comes due or the reader unfollows.
-    then:
     - Bind changes to the current session and displayed revision. Serialize follows and preserve the first start time.
     - Show only the latest visible live change approved after following, for 30 days. Remove withdrawn entries and let the owner unfollow an unavailable source.
     - Remind one hour before a timed start or deadline and at 09:00 Shanghai time on a day-only date.
@@ -91,13 +75,9 @@ requirements:
     - Share current visibility and one read key between the feed, badge and receipt.
       Exclude these rows from delegated, QQ and delivery views. Do not grant new scopes.
 - id: notifications.notice-keywords
-  category: behavior
   rule: An owner may subscribe to up to 20 distinct normalized campus topics or literal phrases of
     2 to 40 characters. Only matching new public notices enter the personal inbox.
   acceptance:
-    given: A reader follows 校车, 高新校区 and a custom phrase. Another reader has no subscriptions.
-    when: A matching notice is published, reprinted, edited or withdrawn. The reader marks it read or unfollows.
-    then:
     - Repeating a follow preserves its original start time. 班车 and 校车 share one subscription.
       A literal phrase matches the same text as publication topic history, including literal percent and underscore.
     - Require first platform insertion after the subscription and a publication date on or after its Shanghai day.
@@ -112,13 +92,9 @@ requirements:
       Combined inbox reads and acknowledgements also require keyword read access to include these rows.
       Delivery mode and QQ exclude them. Existing grants and channel choices are unchanged.
 - id: notifications.channels
-  category: behavior
   rule: Each owner controls classes, exams, homework, tasks, activities and organizers, academic changes
     and personal reminders separately for the inbox, QQ and future iOS delivery.
   acceptance:
-    given: A signed-in reader has a linked QQ account with either older source grants or a unified inbox grant.
-    when: The reader edits a channel while a linked client reads its delivery list.
-    then:
     - Inbox categories start enabled. Hiding a category filters the bell, counts, list and read access together
       without marking its history read or muting QQ. The iOS column starts off and stores choices only.
     - QQ starts with the five original categories. Personal reminders require opt-in and the corresponding
@@ -130,13 +106,10 @@ requirements:
     - Replacing one channel requires its current version and leaves other channels untouched. A conflict
       prompts a fresh read. Saving preferences does not grant delivery authorization to any application.
 - id: notifications.weather
-  category: behavior
-  rule: The platform owns the Shanghai daily forecast and observed rain transitions. Each rule starts
-    off. An active rule creates an inbox notice and can also deliver the same occurrence to QQ.
+  rule: The platform owns the Shanghai daily forecast and observed rain transitions. The daily rule uses
+    the owner's selected time and campuses. The rain rule observes one selected campus. Both start off.
+    An active rule creates an inbox notice and can also deliver the same occurrence to QQ.
   acceptance:
-    given: An owner chooses a daily time and campuses or one campus for rain observations.
-    when: Settings change, scheduled jobs overlap or weather data becomes unavailable.
-    then:
     - Require the current version and notification preference access. Only a unified notification
       grant can receive weather. The QQ adapter requests application/vnd.life-ustc.qq-notifications+json.
       The original JSON representation omits weather and its scheduling metadata.
@@ -148,13 +121,9 @@ requirements:
     - Editing, disabling or reading an occurrence suppresses pending QQ retries. Editing the other
       rule leaves this rule and its rain baseline intact.
 - id: notifications.inbox
-  category: authorization
   rule: The signed inbox lists one owner's campus, activity and personal records together, newest creation time then
     descending ID. Reading the list never marks any item read.
   acceptance:
-    given: Two owners have interleaved notices and a client holds only an activity or read grant.
-    when: The owners read pages, filter unread items and acknowledge one item across supported transports.
-    then:
     - The page, totals and bell agree on unexpired visible rows. Only the requested owner's read state changes.
     - Retrying a visible activity, campus or personal acknowledgement preserves the first read time
       and does not rewrite the record. Hidden, expired or foreign items return the missing-item response.
@@ -169,7 +138,6 @@ requirements:
       the covering change predates consent or its category is disabled.
 capabilities:
   workspace-notice-keyword-list:
-    title: List followed notice keywords
     auth: user
     web:
       pages:
@@ -182,17 +150,13 @@ capabilities:
       queries:
       - name: noticeKeywords
         parent: Workspace
-        required_scopes:
-        - workspace.notice-keyword:read
-        mcp_equivalent: workspace_notice_keyword_list
+        required_scopes: [workspace.notice-keyword:read]
     mcp:
       tools:
       - name: workspace_notice_keyword_list
-        rest_equivalent: GET /api/workspace/notice-keywords
     requirement_refs:
     - notifications.notice-keywords
   workspace-notice-keyword-set:
-    title: Follow or remove one notice keyword
     auth: user
     web:
       pages:
@@ -205,17 +169,13 @@ capabilities:
       mutations:
       - name: workspaceNoticeKeywordSet
         parent: Mutation
-        required_scopes:
-        - workspace.notice-keyword:write
-        mcp_equivalent: workspace_notice_keyword_set
+        required_scopes: [workspace.notice-keyword:write]
     mcp:
       tools:
       - name: workspace_notice_keyword_set
-        rest_equivalent: PUT /api/workspace/notice-keywords
     requirement_refs:
     - notifications.notice-keywords
   workspace-notification-qq:
-    title: List pending QQ deliveries
     auth: user
     rest:
       routes:
@@ -226,7 +186,6 @@ capabilities:
     - notifications.reminders
     - notifications.personal-reminders
   workspace-weather-reminders-get:
-    title: Read weather reminders
     auth: user
     web:
       pages:
@@ -239,17 +198,13 @@ capabilities:
       queries:
       - name: weatherReminders
         parent: Workspace
-        required_scopes:
-        - workspace.notification-preference:read
-        mcp_equivalent: workspace_weather_reminders_get
+        required_scopes: [workspace.notification-preference:read]
     mcp:
       tools:
       - name: workspace_weather_reminders_get
-        rest_equivalent: GET /api/workspace/weather-reminders
     requirement_refs:
     - notifications.weather
   workspace-weather-reminders-set:
-    title: Set weather reminders
     auth: user
     web:
       pages:
@@ -262,17 +217,13 @@ capabilities:
       mutations:
       - name: workspaceWeatherRemindersSet
         parent: Mutation
-        required_scopes:
-        - workspace.notification-preference:write
-        mcp_equivalent: workspace_weather_reminders_set
+        required_scopes: [workspace.notification-preference:write]
     mcp:
       tools:
       - name: workspace_weather_reminders_set
-        rest_equivalent: PUT /api/workspace/weather-reminders
     requirement_refs:
     - notifications.weather
   workspace-notification-preferences-get:
-    title: Read notification preferences
     auth: user
     web:
       pages:
@@ -285,17 +236,13 @@ capabilities:
       queries:
       - name: notificationPreferences
         parent: Workspace
-        required_scopes:
-        - workspace.notification-preference:read
-        mcp_equivalent: workspace_notification_preferences_get
+        required_scopes: [workspace.notification-preference:read]
     mcp:
       tools:
       - name: workspace_notification_preferences_get
-        rest_equivalent: GET /api/workspace/notification-preferences
     requirement_refs:
     - notifications.channels
   workspace-notification-preference-set:
-    title: Set notification preferences
     auth: user
     web:
       pages:
@@ -308,17 +255,13 @@ capabilities:
       mutations:
       - name: workspaceNotificationPreferenceSet
         parent: Mutation
-        required_scopes:
-        - workspace.notification-preference:write
-        mcp_equivalent: workspace_notification_preference_set
+        required_scopes: [workspace.notification-preference:write]
     mcp:
       tools:
       - name: workspace_notification_preference_set
-        rest_equivalent: PUT /api/workspace/notification-preferences
     requirement_refs:
     - notifications.channels
   workspace-reminder-list:
-    title: List recurring reminders
     auth: user
     web:
       pages:
@@ -331,17 +274,13 @@ capabilities:
       queries:
       - name: reminders
         parent: Workspace
-        required_scopes:
-        - workspace.reminder:read
-        mcp_equivalent: workspace_reminder_list
+        required_scopes: [workspace.reminder:read]
     mcp:
       tools:
       - name: workspace_reminder_list
-        rest_equivalent: GET /api/workspace/reminders
     requirement_refs:
     - notifications.personal-reminders
   workspace-reminder-create:
-    title: Create a recurring reminder
     auth: user
     web:
       pages:
@@ -354,17 +293,13 @@ capabilities:
       mutations:
       - name: workspaceReminderCreate
         parent: Mutation
-        required_scopes:
-        - workspace.reminder:write
-        mcp_equivalent: workspace_reminder_create
+        required_scopes: [workspace.reminder:write]
     mcp:
       tools:
       - name: workspace_reminder_create
-        rest_equivalent: POST /api/workspace/reminders
     requirement_refs:
     - notifications.personal-reminders
   workspace-reminder-update:
-    title: Update a recurring reminder
     auth: user
     web:
       pages:
@@ -377,17 +312,13 @@ capabilities:
       mutations:
       - name: workspaceReminderUpdate
         parent: Mutation
-        required_scopes:
-        - workspace.reminder:write
-        mcp_equivalent: workspace_reminder_update
+        required_scopes: [workspace.reminder:write]
     mcp:
       tools:
       - name: workspace_reminder_update
-        rest_equivalent: PUT /api/workspace/reminders/[id]
     requirement_refs:
     - notifications.personal-reminders
   workspace-reminder-delete:
-    title: Delete a recurring reminder
     auth: user
     web:
       pages:
@@ -400,17 +331,13 @@ capabilities:
       mutations:
       - name: workspaceReminderDelete
         parent: Mutation
-        required_scopes:
-        - workspace.reminder:write
-        mcp_equivalent: workspace_reminder_delete
+        required_scopes: [workspace.reminder:write]
     mcp:
       tools:
       - name: workspace_reminder_delete
-        rest_equivalent: DELETE /api/workspace/reminders/[id]
     requirement_refs:
     - notifications.personal-reminders
   workspace-notification-list:
-    title: List campus notifications
     auth: user
     web:
       pages:
@@ -423,13 +350,10 @@ capabilities:
       queries:
       - name: notifications
         parent: Workspace
-        required_scopes:
-        - workspace.notification:read
-        mcp_equivalent: workspace_notification_list
+        required_scopes: [workspace.notification:read]
     mcp:
       tools:
       - name: workspace_notification_list
-        rest_equivalent: GET /api/workspace/notifications
     requirement_refs:
     - notifications.favorite-changes
     - notifications.channels
@@ -438,7 +362,6 @@ capabilities:
     - notifications.inbox
     - notifications.notice-keywords
   workspace-notification-read:
-    title: Mark a campus notification read
     auth: user
     web:
       pages:
@@ -451,13 +374,10 @@ capabilities:
       mutations:
       - name: workspaceNotificationRead
         parent: Mutation
-        required_scopes:
-        - workspace.notification:write
-        mcp_equivalent: workspace_notification_read
+        required_scopes: [workspace.notification:write]
     mcp:
       tools:
       - name: workspace_notification_read
-        rest_equivalent: POST /api/workspace/notifications/[id]/read
     requirement_refs:
     - notifications.inbox
     - notifications.notice-keywords

@@ -5,7 +5,7 @@ import type { OpenApiDocument } from "@/features/api-docs/lib/docs-navigation";
 import { apiHelp, apiShortcuts } from "./help";
 import { apiHelpLink } from "./help-link";
 
-test("help links reach every published API operation and resolve local schema references", () => {
+test("help links reach every published API operation and resolve local references", () => {
   const spec: OpenApiDocument = JSON.parse(
     readFileSync(
       new URL("../../../public/openapi.generated.json", import.meta.url),
@@ -43,13 +43,12 @@ test("help links reach every published API operation and resolve local schema re
     }
     if (!remaining.delete(path)) continue;
     assert.deepEqual(help.operations, spec.paths[path]);
-    for (const [, name] of JSON.stringify(help).matchAll(
-      /"#\/components\/schemas\/([^"]+)"/g,
+    for (const [, kind, name] of JSON.stringify(help).matchAll(
+      /"#\/components\/([^/]+)\/([^"]+)"/g,
     )) {
       assert.ok(
-        help.components?.schemas &&
-          Object.hasOwn(help.components.schemas, name),
-        `${path} misses ${name}`,
+        Object.hasOwn(help.components?.[kind] ?? {}, name),
+        `${path} misses ${kind}/${name}`,
       );
     }
   }

@@ -49,11 +49,14 @@ export function publicationSourcePredicates(filters: VisibilityFilters) {
 // Database equivalent of the public keyword normalization for reviewed tags.
 // Preserve the human-facing capitalization and spacing in the projection.
 const aliases = JSON.stringify(Object.fromEntries(publicationTopicNames));
-export function approvedTagSql(tags: Prisma.Sql, keyword: Prisma.Sql) {
+export const normalizedTagSql = Prisma.sql`lower(btrim(regexp_replace(normalize(tag,NFKC),'[[:space:]]+',' ','g')))`;
+export const tagTopicSql = Prisma.sql`(${aliases}::jsonb->>v.term)`;
+
+function approvedTagSql(keyword: string) {
   return Prisma.sql`EXISTS (
-   SELECT 1 FROM unnest(${tags}) tag
-   CROSS JOIN LATERAL (VALUES (lower(btrim(regexp_replace(normalize(tag,NFKC),'[[:space:]]+',' ','g'))))) v(term)
-   WHERE v.term=${keyword} OR (${aliases}::jsonb->>v.term)=${keyword}
+   SELECT 1 FROM unnest(tags) tag
+   CROSS JOIN LATERAL (VALUES (${normalizedTagSql})) v(term)
+   WHERE v.term=${keyword} OR ${tagTopicSql}=${keyword}
  )`;
 }
 
@@ -76,8 +79,8 @@ export function publicPublicationSqlPredicates(
     publication.push(Prisma.sql`(EXISTS (
       SELECT 1 FROM "PublicationAnalysis" a WHERE a."revisionId"=p."currentRevisionId" AND ${match}
     ) OR p."currentRevisionId" IN (
-      SELECT "revisionId" FROM "CampusBrief" WHERE ${approvedTagSql(Prisma.sql`tags`, Prisma.sql`${filters.keyword}`)}
-      UNION ALL SELECT "revisionId" FROM "CampusItem" WHERE ${approvedTagSql(Prisma.sql`tags`, Prisma.sql`${filters.keyword}`)}
+      SELECT "revisionId" FROM "CampusBrief" WHERE ${approvedTagSql(filters.keyword)}
+      UNION ALL SELECT "revisionId" FROM "CampusItem" WHERE ${approvedTagSql(filters.keyword)}
     ))`);
   }
   const { ids, level } = publicationSourcePredicates(filters);

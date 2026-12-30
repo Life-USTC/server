@@ -2,9 +2,8 @@ import type { AuthInfo } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { commentMcpTargetMutationInputSchema } from "@/features/comments/lib/comment-target-input-schemas";
 import {
+  changeCommentReaction,
   createComment,
-  createCommentReaction,
-  deleteCommentReaction,
   deleteOwnComment,
   updateOwnComment,
 } from "@/features/comments/server/comment-mutations";
@@ -53,28 +52,15 @@ function mcpCommentAuditMetadata(authInfo?: AuthInfo) {
 }
 
 export async function createCommentTool(
-  args: CommentCreateInput,
+  { mode: requestedMode, ...body }: CommentCreateInput,
   extra: ToolExtra,
 ) {
-  const mode = resolveMcpMode(args.mode);
+  const mode = resolveMcpMode(requestedMode);
   const userId = getUserId(extra.http?.authInfo);
   const result = await createComment({
-    attachmentIds: args.attachmentIds,
+    ...body,
     auditMetadata: mcpCommentAuditMetadata(extra.http?.authInfo),
-    content: args.body,
-    courseJwId: args.courseJwId,
-    homeworkId: args.homeworkId,
-    isAnonymous: args.isAnonymous === true,
-    parentId: args.parentId,
-    rawTargetId: args.targetId,
-    sectionId: args.sectionId,
-    sectionJwId: args.sectionJwId,
-    sectionTeacherId: args.sectionTeacherId,
-    targetType: args.targetType,
-    teacherId: args.teacherId,
     userId,
-    visibility: args.visibility ?? "public",
-    youngId: args.youngId,
   });
 
   if (!result.ok) {
@@ -128,52 +114,29 @@ export async function deleteOwnCommentTool(
   return jsonToolResult({ success: true }, { mode: resolvedMode });
 }
 
-export async function addCommentReactionTool(
-  { commentId, mode, type }: z.infer<typeof commentReactionInputSchema>,
-  extra: ToolExtra,
-) {
-  const resolvedMode = resolveMcpMode(mode);
-  const userId = getUserId(extra.http?.authInfo);
-  const result = await createCommentReaction({
-    auditMetadata: mcpCommentAuditMetadata(extra.http?.authInfo),
-    commentId,
-    type,
-    userId,
-  });
-
-  if (!result.ok) {
-    return jsonToolResult(commentMutationErrorPayload(result), {
-      mode: resolvedMode,
-    });
-  }
-
-  return jsonToolResult(
-    { success: true, changed: result.changed },
-    { mode: resolvedMode },
-  );
+function commentReactionTool(operation: "add" | "remove") {
+  return async (
+    { commentId, mode, type }: z.infer<typeof commentReactionInputSchema>,
+    extra: ToolExtra,
+  ) => {
+    const resolvedMode = resolveMcpMode(mode);
+    const result = await changeCommentReaction(
+      {
+        auditMetadata: mcpCommentAuditMetadata(extra.http?.authInfo),
+        commentId,
+        type,
+        userId: getUserId(extra.http?.authInfo),
+      },
+      operation,
+    );
+    return jsonToolResult(
+      result.ok
+        ? { success: true, changed: result.changed }
+        : commentMutationErrorPayload(result),
+      { mode: resolvedMode },
+    );
+  };
 }
 
-export async function removeCommentReactionTool(
-  { commentId, mode, type }: z.infer<typeof commentReactionInputSchema>,
-  extra: ToolExtra,
-) {
-  const resolvedMode = resolveMcpMode(mode);
-  const userId = getUserId(extra.http?.authInfo);
-  const result = await deleteCommentReaction({
-    auditMetadata: mcpCommentAuditMetadata(extra.http?.authInfo),
-    commentId,
-    type,
-    userId,
-  });
-
-  if (!result.ok) {
-    return jsonToolResult(commentMutationErrorPayload(result), {
-      mode: resolvedMode,
-    });
-  }
-
-  return jsonToolResult(
-    { success: true, changed: result.changed },
-    { mode: resolvedMode },
-  );
-}
+export const addCommentReactionTool = commentReactionTool("add");
+export const removeCommentReactionTool = commentReactionTool("remove");

@@ -1,0 +1,503 @@
+@scope (html[data-theme="dark"] #atlas) {
+  :scope {
+    --ink: var(--foreground);
+    --ink2: var(--foreground);
+    --soft: var(--muted-foreground);
+    --soft2: var(--muted-foreground);
+    --gray: #9eb2b5;
+    --green: #8edcd3;
+    --green-dark: #b1eee7;
+    --deep: var(--green);
+    --edge: #35484e;
+    --line: #2d3e43;
+    --paper: #182327;
+    --pearl: #202e32;
+    --mint: #203d3e;
+    --wash: var(--mint);
+    --map-ground: #121e24;
+    --map-raised: #26383d;
+    --map-active: #205052;
+    --map-active-text: #e0fffa;
+    --map-warning: #f4c689;
+    --map-warning-background: #392d23;
+    --shadow: 0 2px 4px #090e1270, 0 6px 18px #090e1266;
+    background: var(--paper);
+    color-scheme: dark;
+  }
+
+  #mapview,
+  #mapview[data-mode="city"],
+  #mapview[data-scope="all"],
+  #mapview[data-scope="core"],
+  #mapview[data-scope="city"] {
+    background: var(--map-ground);
+  }
+
+  /* Keep floating controls and browser top-layer surfaces readable over the map. */
+  #top,
+  #panel,
+  .panel-top,
+  .venue-tabs,
+  dialog,
+  #map-menu,
+  #map-calendar,
+  #filter-menu,
+  #search-dock,
+  #ranges,
+  #inset,
+  #venue-pin,
+  #venue-pin::before,
+  #venue-search,
+  #legendbox,
+  #map-callout,
+  #floor-view :is(.floor-stack, .floor-tools),
+  #modal:has(.place-cover),
+  #modal:has(.place-cover) #modal-inner,
+  .open-plan,
+  .plan-detail,
+  .floatbar .layer-btn,
+  .circle-button,
+  .map-switch,
+  .layer-btn,
+  .overview-tool,
+  .tool-stack,
+  .city-north,
+  .fineprint,
+  .loading .loading-mark {
+    background: var(--paper);
+    border-color: var(--edge);
+    color: var(--ink);
+  }
+  #mapview .floatbar > button {
+    background: var(--paper);
+    border-color: var(--edge);
+    box-shadow: var(--shadow);
+    color: var(--green-dark);
+  }
+  #mapview .floatbar > #aed-tool {
+    color: #f49da8;
+  }
+  #mapview .floatbar > #aed-tool:is(:hover, [aria-pressed="true"]),
+  #mapview .aed-tag {
+    background: #952e43;
+    border-color: #f49da8;
+    color: #fff;
+  }
+  #aed-tool[aria-pressed="true"] {
+    box-shadow: 0 0 0 3px var(--paper);
+  }
+  #mapview:focus-visible,
+  :is(a, button, input, select, summary):focus-visible {
+    outline-color: var(--green);
+  }
+  .search-box:focus-within,
+  #panel .search-box:focus-within,
+  #search-dock:focus-within {
+    border-color: var(--green);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--green) 23%, transparent);
+  }
+  .search-box,
+  .search-box:focus-within,
+  #panel .search-box,
+  #panel .search-box:focus-within,
+  .datetime input,
+  kbd,
+  #map-menu button,
+  #content .stop-select,
+  .stop-select,
+  .stop-context,
+  .floor-button,
+  #floor-view nav button,
+  .mini-rooms button,
+  .class-card .mini-rooms button,
+  .mini-rooms [data-do="trip"],
+  .lesson-week button,
+  .rail-title button,
+  .board-routes .route-choice,
+  .feeder-switch button,
+  #map-calendar .quick-hours button,
+  .profile-floors,
+  .profile-floors .level-link,
+  .service-period,
+  .room-equipment,
+  .tour-notice,
+  .place-cover,
+  .meal-panel,
+  .trip-clock,
+  .plan-label,
+  .zoom-controls,
+  .chip,
+  .time-chip,
+  .badge,
+  .date-badge,
+  .badge.muted,
+  .notice-count,
+  .pin-restaurant,
+  :scope:not(.expanded) .open-plan {
+    background: var(--pearl);
+    border-color: var(--edge);
+    color: var(--ink);
+  }
+  #search-dock .search-box,
+  #search-dock .search-box:focus-within {
+    background: transparent;
+    box-shadow: none;
+  }
+  #inset canvas {
+    background: var(--map-ground);
+  }
+  #handle span,
+  .tool + .tool::before,
+  .ride-node.beyond:not(:last-child)::before {
+    background: var(--edge);
+  }
+  .floor-board,
+  .zoom-plan .floor-board {
+    background: var(--map-ground);
+    border-color: var(--edge);
+  }
+
+  /* Secondary typography also appears in dialogs and inside buttons. */
+  summary,
+  .campus,
+  .back-btn,
+  .tool,
+  .mini-mode,
+  .range,
+  .place-title p,
+  #search::placeholder,
+  #map-menu h3,
+  #map-calendar .month-board span,
+  #map-calendar .time-title,
+  .notice-card p,
+  .availability p,
+  .stop-context p,
+  .room-equipment p,
+  .tour-notice p,
+  .place-info p,
+  .place-cover p,
+  .venue-summary p,
+  .venue-summary .description,
+  .venue-tabs button,
+  .room-agenda .lesson-items > p,
+  .agenda-lead,
+  .lesson-week button small,
+  .lesson-time span,
+  .lesson-title small,
+  .span-time,
+  .rail-group h4,
+  .station-info p,
+  .station-info h4,
+  .transport-source,
+  .transport-hits h3,
+  .station-result small,
+  .station-result svg,
+  .rail-stops span,
+  .rail-stops > div,
+  .rail-times,
+  .ride-summary,
+  .beyond .node-button,
+  .slim-note,
+  .slim-row > em,
+  .slim-row > .ico:last-child,
+  .datetime label,
+  .notice-actions .source,
+  .boarding,
+  .coverage table,
+  .attribution,
+  .fineprint a,
+  .fineprint button,
+  #scale,
+  .city-scale,
+  .inset-bottom small,
+  .meal-row p,
+  .meal-row small,
+  .feeder-link small,
+  .pin-hours,
+  .pin-close,
+  .aed-info,
+  #panel .panel-top #fold-panel,
+  #venue-pin.stop-pin p {
+    color: var(--soft);
+  }
+  #scale,
+  .city-scale {
+    color: var(--ink);
+    text-shadow:
+      0 1px 3px var(--map-ground),
+      0 0 5px var(--map-ground);
+  }
+  .section-title h3,
+  .span-time b,
+  .stop-select select,
+  .lesson-time b,
+  .lesson-link,
+  .rail-times > b,
+  .service-period > div,
+  .profile-floors > div,
+  .pin-hours strong,
+  .shortcut,
+  .node-button,
+  .board-choice {
+    color: var(--ink);
+  }
+  .shortcut:hover,
+  .slim-row:hover,
+  .slim-close:hover,
+  .slim-action:not(.emphasis):hover,
+  .result:hover,
+  .station-result:hover,
+  .rail-title button:hover,
+  .date-badge:hover,
+  #map-menu button:hover,
+  #map-calendar button:hover,
+  #when:hover,
+  #fold-panel:hover,
+  #venue-search:hover,
+  .class-card .mini-rooms button:hover,
+  .lesson-week button:hover,
+  .lesson-room:hover,
+  .board-choice:hover,
+  .pin-restaurant:hover,
+  .pin-restaurant:focus-visible,
+  .pin-open:hover,
+  .pin-close:hover,
+  .station-info .exit-key:hover {
+    background-color: var(--map-raised);
+    color: var(--green-dark);
+  }
+  .secondary,
+  .note,
+  .study,
+  .quick-entry,
+  .quick-entry:first-child,
+  .quick-entry:nth-child(n + 2),
+  .neighbor,
+  .place-action,
+  .place-action:first-child,
+  .lesson-room,
+  .class-more,
+  .back-ride,
+  .alternate,
+  .story-point.on,
+  .board-choice.boarding,
+  .node-button:hover,
+  .ride-node.selected,
+  #content .trip-highlight,
+  #map-calendar .now,
+  #map-calendar button[aria-pressed="true"],
+  #map-menu button.active,
+  #place-filter.on,
+  #place-filter:hover,
+  #filter-menu button:is(:hover, [aria-pressed="true"]),
+  .range.chosen,
+  .range:hover,
+  #mapview .tool:hover,
+  .layer-btn:hover,
+  .mini-mode:not(.chosen):hover {
+    background: var(--mint);
+    border-color: var(--edge);
+    color: var(--green-dark);
+  }
+  .primary,
+  .primary:hover,
+  .slim-action.emphasis,
+  .slim-action.emphasis:hover,
+  .floor-button.on,
+  #floor-view nav button.on,
+  .class-card .mini-rooms button.on,
+  .mini-rooms [data-do="trip"].on,
+  .lesson-week button.active,
+  .time-chip.on,
+  .chip.on,
+  .board-routes .current,
+  .feeder-switch button[aria-pressed="true"],
+  .profile-floors .level-link.selected,
+  .profile-floors .level-link:hover,
+  .mini-mode.chosen,
+  #mapview .map-switch .chosen,
+  #mapview .floatbar > button:hover,
+  #mapview .floatbar > button[aria-expanded="true"],
+  :scope[data-tab="network"] #mapview #layer-tool,
+  :scope[data-tab="network"] #layer-tool button {
+    background: var(--map-active);
+    border-color: #4e8884;
+    color: var(--map-active-text);
+  }
+  .lesson-week button.active small {
+    color: var(--map-active-text);
+  }
+  .class-more:hover,
+  .place-action:hover,
+  .neighbor:hover,
+  .secondary:hover,
+  .chip:hover,
+  .time-chip:hover,
+  .floor-button:hover,
+  .mini-rooms button:hover {
+    background-color: var(--map-raised);
+  }
+  #place-filter,
+  #filter-menu button,
+  .slim-row > .ico:first-child,
+  .board-choice :is(span, small),
+  .profile-floors b,
+  .station-info summary,
+  .campus-glyph,
+  .feeder-link,
+  .feeder .inline-action,
+  .stop-context strong,
+  .via,
+  .file,
+  summary:hover,
+  #map-calendar .today,
+  .lesson-link:hover {
+    color: var(--green);
+  }
+  .switch:checked {
+    background: var(--map-active);
+  }
+  #map-menu #tabs {
+    border-top-color: var(--edge);
+  }
+  .cat-icon,
+  .place-title .cat-icon {
+    background: color-mix(in srgb, var(--cat, var(--green)) 28%, var(--paper));
+    color: color-mix(in srgb, var(--cat, var(--green)) 40%, white);
+  }
+  .badge.ok {
+    background: #20392d;
+    color: #a4e7b7;
+  }
+  .badge.warn,
+  .badge.alert,
+  .availability:has(.alert),
+  .note.soft,
+  .slim-note.warn,
+  .status-warning,
+  #content .estimate,
+  #content .geo-stop-hint,
+  .estimate,
+  .future-story {
+    background: var(--map-warning-background);
+    border-color: #5f4936;
+    color: var(--map-warning);
+  }
+  .availability:has(.alert) p,
+  .note.soft .ico,
+  .rail-times small,
+  .ride-node.alight .node-tag,
+  .time-chip sup {
+    color: var(--map-warning);
+  }
+  .aed-info b,
+  .place-cover svg {
+    color: #f49da8;
+  }
+  .exit-list b,
+  .exit-key {
+    background: #183447;
+    border-color: #425770;
+    color: #a8d5ff;
+  }
+
+  /* Labels are part of the map scene and need their own contrast. */
+  .map-place,
+  .map-place.light,
+  .map-place:hover,
+  .city-label,
+  .city-label:hover,
+  .district-tag {
+    background: var(--paper);
+    border-color: var(--edge);
+    box-shadow:
+      0 1px 4px #08101480,
+      0 0 0 1px var(--edge);
+    color: var(--ink);
+  }
+  .map-place::before {
+    background: var(--paper);
+  }
+  .map-place .ico {
+    color: color-mix(in srgb, var(--tone, var(--green)) 42%, #fff);
+  }
+  .map-place.picked .ico {
+    color: var(--map-warning);
+  }
+  .district-tag.hot,
+  .district-tag:hover,
+  #mapview .map-place.picked,
+  #mapview .map-place.picked::after,
+  .city-label.current,
+  .city-label.current:hover {
+    background: var(--map-active);
+    border-color: #4e8884;
+    color: var(--map-active-text);
+  }
+  .city-label.end {
+    background: #734324;
+    border-color: #ae7852;
+    color: #fff1de;
+  }
+  #labels .street-name,
+  #mapview .map-place.roof-name,
+  #mapview .map-place.roof-name:hover {
+    background: transparent;
+    box-shadow: none;
+    color: var(--ink);
+    text-shadow: none;
+    -webkit-text-stroke-color: var(--map-ground);
+  }
+  #labels .street-name:hover {
+    color: var(--green-dark);
+  }
+  #mapview .map-preview {
+    background: var(--paper);
+    border-color: var(--edge);
+    box-shadow: var(--shadow);
+    color: var(--soft);
+  }
+  .map-preview b,
+  .map-preview strong {
+    color: var(--ink);
+  }
+  #campus-labels > svg path {
+    stroke: #77b9b2;
+  }
+  #campus-labels > svg circle {
+    fill: #5aaea5;
+    stroke: var(--map-ground);
+  }
+  #ride-layer .city-svg [stroke="white"],
+  #ride-layer .city-svg [stroke="#fff"] {
+    stroke: var(--map-ground);
+  }
+}
+
+@scope (#atlas:lang(en)) {
+  #map-menu button,
+  #filter-menu button,
+  #ranges button,
+  .feeder-switch button {
+    overflow-wrap: anywhere;
+  }
+  #map-menu button {
+    padding-inline: 4px;
+  }
+  #filter-menu button svg {
+    flex: none;
+  }
+  #ranges {
+    max-width: calc(100% - 16px);
+    white-space: normal;
+  }
+  .district-tag {
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 450px) {
+    #map-menu #campuses {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+}

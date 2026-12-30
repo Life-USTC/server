@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { openDatabase } from "./setup";
 
 test("global campus questions preserve the requested teacher, course, link and original text", async ({
   request,
@@ -188,9 +189,6 @@ test("news search ranks public matches and follows revisions and withdrawals", a
 test("news matches article summaries without matching hidden publisher labels", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const site = "中国科学技术大学教务处主页";
   const other = randomUUID();
   const articles = [
@@ -201,7 +199,7 @@ test("news matches article summaries without matching hidden publisher labels", 
     { title: "新生指南", summary: site, source: other },
     { title: "网址索引", summary: "USTC", source: "welcome" },
   ].map((article) => ({ ...article, id: randomUUID() }));
-  await db.connect();
+  const db = await openDatabase();
   try {
     const sources = await db.query<{ id: string }>(
       `INSERT INTO "PublicationSource" (id, name, "updatedAt")

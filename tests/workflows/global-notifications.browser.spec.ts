@@ -1,30 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test("the global inbox shows a specific activity change and clears its unread badge", async ({
   page,
   isMobile,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const youngId = randomUUID();
   const favorite = `/api/workspace/young-event-subscriptions/${youngId}`;
   await page.goto("/catalog/young-events");
   await expect(page.locator("[data-shell-inbox]")).toHaveCount(0);
-  const login = await page.request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(login).toBeOK();
+  const login = await signIn(page.request);
   const { user } = await login.json();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
 
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "YoungEvent" ("youngId", name, location, "isActive", "rawJson", "startAt", "endAt")
@@ -142,22 +133,12 @@ test("the bell includes a committed schedule change before the first inbox read"
   page,
   isMobile,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  const auth = await page.request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(auth).toBeOK();
+  const auth = await signIn(page.request);
   const { user } = await auth.json();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "zh-cn" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "zh-cn");
   if (isMobile) await page.setViewportSize({ width: 320, height: 720 });
   const data = { sectionIds: [81251] };
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(`
       INSERT INTO "Section"(id,"jwId",code,"courseId","semesterId") VALUES(81251,981251,'INBOX.01',1,1);
@@ -233,16 +214,9 @@ for (const view of ["all", "unread"]) {
     if (!connectionString)
       throw new Error("Missing isolated workflow database");
     const db = new Client({ connectionString });
-    const login = await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    });
-    await expect(login).toBeOK();
+    const login = await signIn(page.request);
     const { user } = await login.json();
-    await expect(
-      await page.request.post("/api/account/preferences", {
-        data: { locale: "en-us" },
-      }),
-    ).toBeOK();
+    await setLocale(page.request, "en-us");
     const baseline = await page.request.get(
       "/api/workspace/notifications?unread=true",
     );

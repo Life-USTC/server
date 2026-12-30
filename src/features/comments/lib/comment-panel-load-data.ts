@@ -10,6 +10,7 @@ import {
   commentsListResponseSchema,
   commentThreadResponseSchema,
 } from "@/lib/api/schemas/comments-response-schemas";
+import { ACTIVITY_HEADER } from "@/lib/metrics/activity-header";
 import {
   commentTargetCanLoad,
   commentTargetSearchParams,
@@ -31,12 +32,14 @@ export type CommentTargetLoadState = {
  */
 export async function loadCommentsForTargets({
   signal,
+  background,
   page = 1,
   showAllTargets,
   targetKeys,
   targets,
 }: {
   signal: AbortSignal;
+  background?: boolean;
   page?: number;
   showAllTargets: boolean;
   targetKeys?: string[];
@@ -53,7 +56,7 @@ export async function loadCommentsForTargets({
         const params = commentTargetSearchParams(target);
         params.set("pageSize", "20");
         params.set("page", String(page));
-        const response = await loadCommentPage(params, signal);
+        const response = await loadCommentPage(params, signal, background);
         return {
           comments: response.data.map((comment) =>
             withCommentContext(comment, target, showAllTargets),
@@ -173,10 +176,17 @@ function sortCommentNodes(
     });
 }
 
-async function loadCommentPage(params: URLSearchParams, signal: AbortSignal) {
+async function loadCommentPage(
+  params: URLSearchParams,
+  signal: AbortSignal,
+  background = false,
+) {
   const result = await apiClient.GET(
     `/api/community/comments?${params.toString()}`,
-    { signal },
+    {
+      signal,
+      ...(background ? { headers: { [ACTIVITY_HEADER]: "background" } } : {}),
+    },
   );
   if (!result.response.ok) throw new Error("Invalid comment response");
   const parsed = commentsListResponseSchema.safeParse(result.data);

@@ -23,11 +23,17 @@ import type {
   courseInclude,
   sectionCompactInclude,
   sectionPublicContextSelect,
-  sectionSummarySelect,
   teacherPublicDetailSelect,
   teacherPublicListSelect,
 } from "@/features/catalog/server/academic-query-includes";
-import type { Campus, Prisma, Section } from "@/generated/prisma/client";
+import type {
+  Campus,
+  Course,
+  Prisma,
+  Section,
+  Semester,
+  Teacher,
+} from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { toLocalizedCampusName } from "@/lib/academic-campus";
 import { toLocalizedNameDto } from "@/lib/localized-name";
@@ -51,9 +57,27 @@ export type SectionCompactRecord = Omit<
   "officialProfile" | "course"
 > & { course: CourseSummaryRecord };
 
-export type SectionSummaryRecord = Prisma.SectionGetPayload<{
-  select: typeof sectionSummarySelect;
-}>;
+export type SectionSummaryRecord = Pick<
+  Section,
+  | "id"
+  | "jwId"
+  | "code"
+  | "credits"
+  | "stdCount"
+  | "limitCount"
+  | "courseId"
+  | "semesterId"
+  | "campusId"
+  | "openDepartmentId"
+> & {
+  course: Pick<Course, "id" | "jwId" | "code" | "nameCn" | "nameEn">;
+  semester: Pick<Semester, "id" | "jwId" | "code" | "nameCn"> | null;
+  campus: Pick<Campus, "id" | "jwId" | "code" | "nameCn" | "nameEn"> | null;
+  teachers: Pick<
+    Teacher,
+    "id" | "jwId" | "code" | "personId" | "nameCn" | "nameEn"
+  >[];
+};
 
 export type SectionPublicContextRecord = Prisma.SectionGetPayload<{
   select: typeof sectionPublicContextSelect;
@@ -79,11 +103,11 @@ function toCourseRelationDto(
     : null;
 }
 
-export function toCourseDto(
-  input: CourseSummaryRecord,
+export function toCourseBaseDto(
+  input: Omit<Course, "officialProfile" | "officialCatalogOnly">,
   locale: AppLocale,
-): CourseDto {
-  return courseSchema.parse({
+) {
+  return {
     id: input.id,
     jwId: input.jwId,
     code: input.code,
@@ -94,6 +118,15 @@ export function toCourseDto(
     educationLevelId: input.educationLevelId,
     gradationId: input.gradationId,
     typeId: input.typeId,
+  };
+}
+
+export function toCourseDto(
+  input: CourseSummaryRecord,
+  locale: AppLocale,
+): CourseDto {
+  return courseSchema.parse({
+    ...toCourseBaseDto(input, locale),
     category: toCourseRelationDto(input.category, locale),
     classType: toCourseRelationDto(input.classType, locale),
     classify: toCourseRelationDto(input.classify, locale),
@@ -103,7 +136,7 @@ export function toCourseDto(
   });
 }
 
-function sectionBaseDto(input: Omit<Section, "officialProfile">) {
+export function toSectionBaseDto(input: Omit<Section, "officialProfile">) {
   return {
     id: input.id,
     jwId: input.jwId,
@@ -145,7 +178,7 @@ function sectionBaseDto(input: Omit<Section, "officialProfile">) {
   };
 }
 
-function semesterDto(input: SectionCompactRecord["semester"]) {
+export function toSectionSemesterDto(input: SectionCompactRecord["semester"]) {
   return input
     ? {
         id: input.id,
@@ -189,9 +222,9 @@ export function toSectionCompactDto(
   locale: AppLocale,
 ): SectionCompactDto {
   return sectionCompactSchema.parse({
-    ...sectionBaseDto(input),
+    ...toSectionBaseDto(input),
     course: toCourseDto(input.course, locale),
-    semester: semesterDto(input.semester),
+    semester: toSectionSemesterDto(input.semester),
     campus: toCampusDto(input.campus, locale),
     openDepartment: input.openDepartment
       ? {
@@ -215,8 +248,8 @@ export function toCourseDetailDto(
   return courseDetailSchema.parse({
     ...toCourseDto(input, locale),
     sections: input.sections.map((section) => ({
-      ...sectionBaseDto(section),
-      semester: semesterDto(section.semester),
+      ...toSectionBaseDto(section),
+      semester: toSectionSemesterDto(section.semester),
       campus: toCampusDto(section.campus, locale),
       teachers: section.teachers.map((teacher) =>
         teacherIdentityDto(teacher, locale),
@@ -333,9 +366,9 @@ export function toTeacherDetailDto(
   return teacherDetailSchema.parse({
     ...toTeacherListDto(input, locale),
     sections: input.sections.map((section) => ({
-      ...sectionBaseDto(section),
+      ...toSectionBaseDto(section),
       course: toCourseDto(section.course, locale),
-      semester: semesterDto(section.semester),
+      semester: toSectionSemesterDto(section.semester),
     })),
   });
 }

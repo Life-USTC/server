@@ -1,21 +1,22 @@
 import type { McpServer } from "@modelcontextprotocol/server";
-import { lexicographicSortSchema, printSchema } from "graphql";
+import schemaSdl from "../../../docs/graphql/schema.graphql?raw";
 import {
   GRAPHQL_OPERATIONS_RESOURCE_URI,
   GRAPHQL_SCHEMA_RESOURCE_URI,
 } from "./constants";
-import { publicGraphqlOperationsManifest } from "./operations";
-import { graphqlSchema } from "./schema";
 
-export const graphqlSchemaSdl = `${printSchema(
-  lexicographicSortSchema(graphqlSchema),
-)}\n`;
+// The same SDL defines the executable schema and this public resource.
+export { schemaSdl };
 
-export const graphqlOperationsManifest = `${JSON.stringify(
-  publicGraphqlOperationsManifest,
-  null,
-  2,
-)}\n`;
+let graphqlOperationsManifest: Promise<string> | undefined;
+
+export function getGraphqlOperationsManifest() {
+  graphqlOperationsManifest ??= import("./operations").then(
+    ({ createPublicGraphqlOperationsManifest }) =>
+      `${JSON.stringify(createPublicGraphqlOperationsManifest(), null, 2)}\n`,
+  );
+  return graphqlOperationsManifest;
+}
 
 export function registerGraphqlResources(server: McpServer) {
   server.registerResource(
@@ -31,7 +32,7 @@ export function registerGraphqlResources(server: McpServer) {
         {
           uri: uri.href,
           mimeType: "text/plain",
-          text: graphqlSchemaSdl,
+          text: schemaSdl,
         },
       ],
     }),
@@ -46,12 +47,12 @@ export function registerGraphqlResources(server: McpServer) {
         "Versioned registered GraphQL operation metadata and safety capabilities. Operation documents are never exposed.",
       mimeType: "application/json",
     },
-    (uri) => ({
+    async (uri) => ({
       contents: [
         {
           uri: uri.href,
           mimeType: "application/json",
-          text: graphqlOperationsManifest,
+          text: await getGraphqlOperationsManifest(),
         },
       ],
     }),

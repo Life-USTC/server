@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 const keywords = "/api/workspace/notice-keywords";
 const topicMedia = "application/vnd.life-ustc.publications+json";
@@ -10,18 +10,11 @@ const batches = "/api/ingestion/publications/batches";
 const headers = {
   "X-Publication-Ingestion-Secret": "local-publication-workflow",
 };
-const login = {
-  data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-};
-
 test("source types, topic history and subscriptions follow the current public revision", async ({
   request,
   playwright,
   baseURL,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const other = await playwright.request.newContext({
     baseURL,
     extraHTTPHeaders: { origin: baseURL ?? "" },
@@ -77,14 +70,9 @@ test("source types, topic history and subscriptions follow the current public re
       })
     ).status(),
   ).toBe(401);
-  const signed = await request.post("/api/auth/sign-in/email", login);
-  await expect(signed).toBeOK();
+  const signed = await signIn(request);
   const { user } = await signed.json();
-  await expect(
-    await other.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(other, "admin");
   const feed = async (params: Record<string, boolean> = {}) => {
     const response = await request.get(inbox, {
       params: { pageSize: 100, ...params },
@@ -108,7 +96,7 @@ test("source types, topic history and subscriptions follow the current public re
     persist: { path: ".agent-work/playwright/v3" },
   });
   let analysisKey: string | undefined;
-  await db.connect();
+  const db = await openDatabase();
   try {
     const ingested = await request.post(batches, { headers, data: first });
     await expect(ingested).toBeOK();
@@ -529,14 +517,11 @@ test("source types, topic history and subscriptions follow the current public re
 test("identical headlines retain the type supplied for each revision", async ({
   request,
 }) => {
-  const db = new Client({
-    connectionString: process.env.FUNCTION_OWNER_DATABASE_URL,
-  });
   const clientRunId = randomUUID();
   const host = "source-types.example";
   const title = "关于本科生奖学金申请的通知";
   const observedAt = new Date().toISOString();
-  await db.connect();
+  const db = await openDatabase();
   try {
     const response = await request.post(batches, {
       headers,
@@ -589,14 +574,10 @@ test("identical headlines retain the type supplied for each revision", async ({
 test("keyword changes reject invalid phrases, stale viewers and concurrent overflows", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  const signed = await request.post("/api/auth/sign-in/email", login);
-  await expect(signed).toBeOK();
+  const signed = await signIn(request);
   const { user } = await signed.json();
   const prefix = randomUUID().slice(0, 8);
-  await db.connect();
+  const db = await openDatabase();
   try {
     const data = { keyword: prefix, subscribed: true };
     expect(

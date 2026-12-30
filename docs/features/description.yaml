@@ -12,7 +12,6 @@ policy_refs:
 - audit
 requirements:
 - id: description.database-write-boundary
-  category: authorization
   rule: PostgreSQL forces row security on Description and DescriptionEdit while keeping content and history public. Collaborative inserts and updates require an existing, unsuspended transaction actor and matching editor attribution. Runtime writers cannot reassign an existing description target, delete descriptions, or rewrite or delete history. Account deletion preserves content and history while clearing the deleted user's attribution.
   acceptance:
     given: An isolated production-role database has public descriptions, ordinary collaborators, missing and suspended actors, and a fresh deletion-authorizing session.
@@ -22,7 +21,6 @@ requirements:
     - Active collaborators and users with expired or lifted suspensions can write with their own attribution; successful and failed transactions do not retain actor context.
     - Targets and existing history remain immutable to runtime writers, while anonymous reads and account-deletion SetNull behavior remain available.
 - id: description.scoped-rest-viewer
-  category: authorization
   rule: Description REST reads preserve public content and edit history while projecting current session or explicitly scoped OAuth viewer permissions. A supplied Bearer token requires a valid REST audience, active grant and community.description read or write scope; rejected credentials return 401 without session or anonymous fallback. Reads report current suspension, do not change description history and remain private and non-cacheable.
   acceptance:
     given: A shared description has a named editor and persisted history; signed sessions and resource-bound tokens belong to an active user and a currently suspended user.
@@ -32,7 +30,6 @@ requirements:
     - Empty, malformed, wrong-audience, expired, unrelated-scope and inactive-grant credentials return 401 without reading as the Cookie actor.
     - The history count is unchanged and responses are private, no-store.
 - id: description.moderation-content-bound
-  category: validation
   applies_to:
   - description-governance
   expectation:
@@ -49,7 +46,6 @@ requirements:
     - Empty content, surrounding whitespace, and exactly 4000 code units are preserved in the response, stored description and edit history with one moderation audit.
     - Content with 4001 code units is rejected without changing the description, its history or moderation audits.
 - id: description.homework-calendar-invalidation
-  category: consistency
   rule: A committed homework description write enqueues a calendar export rebuild for its section after
     the changed content is visible. This includes initial homework creation and administrator moderation.
     Unchanged collaborative retries enqueue the same rebuild so a previously failed
@@ -62,7 +58,6 @@ requirements:
     - Each request schedules the correct section.
     - A separate database read observes committed content before the rebuild callback.
 - id: description.public-cache-invalidation
-  category: consistency
   rule: A committed course, section, or teacher description write invalidates its cached public HTML and
     structured data only after the content is committed. Administrator moderation follows the same invalidation
     contract. A same-content retry repeats failed invalidation without creating another edit history entry.
@@ -82,7 +77,6 @@ requirements:
       and preserves the exact single edit history and audit entries.
     - Independent moderation clears its cached fragment, preserves prior history and audit rows, and appends one moderation history entry and audit.
 - id: description.public-web-personal-overlay
-  category: consistency
   rule: Public course, teacher, and section SSR retains description text and structured data with an anonymous
     viewer. Hydration obtains current viewer permissions from the private descriptions API; a failed read
     remains retryable.
@@ -96,7 +90,6 @@ requirements:
     - A failed private permission read preserves public text and offers retry without editing controls.
     - Retry reads current authenticated permissions and enables the editor.
 - id: description.supplement-not-comment
-  category: behavior
   rule: Object pages present the shared Markdown supplement separately from the comment thread. The supplement
     displays its last editor and edit time.
   rationale: Descriptions organize collaboratively maintained information; comments express individual
@@ -110,7 +103,6 @@ requirements:
       The target's name and link identify the course, section, teacher or homework being edited.
     - The supplement displays its real last editor and edit date.
 - id: description.attached-object-types
-  category: behavior
   rule: Descriptions attach only to courses, sections, teachers, and homework. The target must resolve
     to an existing entity before a description is created or updated.
   acceptance:
@@ -122,7 +114,6 @@ requirements:
     - Supported references resolve to the matching target.
     - Unsupported types fail validation and nonexistent entities cannot resolve as valid targets.
 - id: description.platform-maintained
-  category: authorization
   rule: Descriptions are collaboratively maintained supplements. The interface identifies the last editor
     without loading prior revisions and must not present ordinary user edits as university-verified information.
   rationale: A review or institutional-verification workflow is not currently part of this capability.
@@ -133,7 +124,6 @@ requirements:
     - The interface shows the current content and editor, without prior versions.
     - It exposes no university-verified or official-approval label for the ordinary edit.
 - id: description.server-rendered-markdown
-  category: presentation
   rule: Description serialization retains source Markdown in content and provides sanitized server-rendered
     HTML in renderedHtml, including supported campus-reference links.
   acceptance:
@@ -142,7 +132,6 @@ requirements:
     then:
     - Source Markdown remains intact; rendered HTML includes the campus link and no executable script.
 - id: description.failed-write-invalidation
-  category: consistency
   applies_to:
   - object-description-section
   expectation:
@@ -176,7 +165,6 @@ requirements:
     then:
     - Neither public invalidation nor calendar enqueue runs.
 - id: description.editor-permission-gate
-  category: presentation
   rule: The description editor neither opens nor submits until current viewer permissions authorize editing.
   acceptance:
     given: The current permission state is unavailable or the viewer changes while a request is pending.
@@ -184,7 +172,6 @@ requirements:
     then:
     - Neither editor-open state nor a save request is produced.
 - id: description.editor-stale-save
-  category: consistency
   rule: A description save response belonging to an earlier viewer session cannot alter the current editor
     state or trigger a success callback.
   acceptance:
@@ -193,7 +180,6 @@ requirements:
     then:
     - A stale save cannot refresh, close the current editor, or invoke success.
 - id: description.editor-recovery
-  category: behavior
   rule: A catalog introduction stays with the account that opened the editor. Submitting clears
     the draft only after the server confirms the save. Checking a saved edit never repeats the write.
   acceptance:
@@ -209,7 +195,6 @@ requirements:
       allowing another edit. Never replace public content with permissions from a different account.
     - Keep the recovery message and controls readable on narrow phones and at enlarged text sizes.
 - id: description.editor-stale-permissions
-  category: consistency
   rule: A description permission refresh belonging to an earlier viewer session cannot update the current
     viewer or description state.
   acceptance:
@@ -218,7 +203,6 @@ requirements:
     then:
     - Neither viewer nor description is updated from the stale result.
 - id: description.web-markdown-hydration
-  category: presentation
   rule: Web description surfaces consume server-provided renderedHtml without rerunning Markdown rendering
     during hydration.
   acceptance:
@@ -228,7 +212,6 @@ requirements:
     then:
     - The visible supplement uses renderedHtml rather than rerendering its source.
 - id: description.mcp-markdown-projection
-  category: presentation
   rule: MCP full mode retains the shared description payload including renderedHtml; compact modes omit
     renderedHtml while retaining source Markdown.
   acceptance:
@@ -238,7 +221,6 @@ requirements:
     - Full mode retains renderedHtml.
     - Default mode omits renderedHtml while preserving identical source content.
 - id: description.unchanged-write-history
-  category: consistency
   applies_to:
   - object-description-section
   expectation:
@@ -255,7 +237,6 @@ requirements:
     then:
     - The result has updated=false; no edit history or audit entry is written.
 - id: description.target-identifiers
-  category: validation
   rule: Description reads and writes accept targetType with targetId or the documented sectionJwId, courseJwId,
     teacherId, or homeworkId public identifier.
   acceptance:
@@ -267,7 +248,6 @@ requirements:
     - Canonical and public identifiers resolve to the same database target.
     - Public course and section identifiers use their JW lookup.
 - id: description.target-not-found
-  category: behavior
   expectation:
     kind: error_response
     surface: rest
@@ -281,7 +261,6 @@ requirements:
     then:
     - Each response has status 404 and the standard Target not found JSON error.
 - id: description.concurrent-first-write
-  category: consistency
   rule: Concurrent first description writes to the same target resolve to one durable description with
     a stable create/update result and preserve each successful DescriptionEdit operation. A previousContent
     snapshot reflects the content observed by its transaction and need not represent a total order of
@@ -293,7 +272,6 @@ requirements:
     - Exactly one description exists.
     - Both successful writes preserve their edit history and audit records.
 - id: description.moderation-atomicity
-  category: consistency
   rule: Administrator description moderation commits content, DescriptionEdit, and admin_description_moderate
     audit entries atomically through the shared governance service.
   acceptance:
@@ -303,7 +281,6 @@ requirements:
     - Audit failure leaves content and edit history unchanged.
     - Success commits content, editor, history, and moderation audit together.
 - id: description.rest-pagination-parameters
-  category: validation
   expectation:
     kind: pagination_parameters
     surface: rest
@@ -321,7 +298,6 @@ requirements:
     - Both pages contain distinct descriptions and total=2.
     - Both numeric and malformed limit values return 400.
 - id: description.editor-authorization
-  category: authorization
   rule: Authenticated unsuspended users may collaboratively edit descriptions. Missing or suspended actors
     cannot write. Administrator moderation requires an unsuspended administrator using the governance
     surface and records the moderation audit action.
@@ -336,7 +312,6 @@ requirements:
       audit actions.
 capabilities:
   object-description-section:
-    title: Object Description Section
     auth: anon
     web: stable
     graphql:
@@ -380,7 +355,6 @@ capabilities:
         - description.target-identifiers
         - description.concurrent-first-write
     presentation:
-      kind: fields
       views:
         web-content:
           primary:
@@ -398,7 +372,6 @@ capabilities:
           - description.id
           - description.lastEditedBy.name
           - description.lastEditedAt
-          tertiary: []
         mcp-community-description-set:
           primary:
           - description.content
@@ -406,7 +379,6 @@ capabilities:
           - description.id
           - description.lastEditedBy.name
           - description.lastEditedAt
-          tertiary: []
       items:
       - Edit control follows the current permission state.
     requirement_refs:
@@ -418,7 +390,6 @@ capabilities:
     - description.editor-stale-save
     - description.editor-recovery
   description-governance:
-    title: Description Governance
     auth: admin
     web:
       pages:
@@ -434,7 +405,6 @@ capabilities:
         - description.moderation-atomicity
     mcp: unavailable
     presentation:
-      kind: fields
       views:
         web:
           primary:

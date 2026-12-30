@@ -1,11 +1,7 @@
+import { observedSvelteRouteWithParams } from "@/lib/api/observed-svelte-route";
 import { getYoungEventDetailRoute } from "@/lib/api/routes/young-event-routes";
-import { observedApiRoute } from "@/lib/log/api-observability";
 import type { RequestHandler } from "./$types";
 
-/**
- * Get a second-classroom (Young) signup event.
- */
-export const GET: RequestHandler = ({ request, params }) =>
-  observedApiRoute(() =>
-    getYoungEventDetailRoute(request, { youngId: params.youngId }),
-  )(request);
+export const GET: RequestHandler = observedSvelteRouteWithParams(
+  getYoungEventDetailRoute,
+);

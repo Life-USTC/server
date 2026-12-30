@@ -5,16 +5,10 @@ import {
 } from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { authorizeNativeClient } from "./oauth-setup";
+import { openDatabase, signIn } from "./setup";
 
 const listing = "/api/workspace/saved-items";
-const login = {
-  data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-};
-
-const emptyAccount = {
-  data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-};
-
 test("favorites are private, idempotent and share class membership and event reminders", async ({
   request,
   playwright,
@@ -31,15 +25,13 @@ test("favorites are private, idempotent and share class membership and event rem
     await request.get(section),
   ])
     expect(response.status()).toBe(401);
-  await expect(
-    await request.post("/api/auth/sign-in/email", emptyAccount),
-  ).toBeOK();
+  await signIn(request, "admin");
   const other = await playwright.request.newContext({
     baseURL,
     extraHTTPHeaders: { origin: baseURL ?? "" },
   });
   try {
-    await expect(await other.post("/api/auth/sign-in/email", login)).toBeOK();
+    await signIn(other);
     const classes = "/api/workspace/subscriptions/current";
     const activities = "/api/workspace/young-event-subscriptions";
     const previousClasses = await (await request.get(classes)).json();
@@ -215,19 +207,12 @@ test("favorites are private, idempotent and share class membership and event rem
 test("the private calendar drops a removed event even when its organizer stays saved", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const loginResult = await request.post(
-    "/api/auth/sign-in/email",
-    emptyAccount,
-  );
-  await expect(loginResult).toBeOK();
+  const loginResult = await signIn(request, "admin");
   const { user } = await loginResult.json();
-  const db = new Client({ connectionString });
   const id = "dev-scenario-young-event";
   const star = `${listing}/event/${id}`;
   const host = `${listing}/organizer/dev-scenario-young-organizer`;
-  await db.connect();
+  const db = await openDatabase();
   try {
     // Use the feed created by the same page that offers the private link.
     await expect(await request.get("/catalog/sections?list=saved")).toBeOK();
@@ -267,9 +252,7 @@ test("the private calendar drops a removed event even when its organizer stays s
 test("organizer favorites share both existing follow routes without subscribing to their events", async ({
   request,
 }) => {
-  await expect(
-    await request.post("/api/auth/sign-in/email", emptyAccount),
-  ).toBeOK();
+  await signIn(request, "admin");
   const organizers = "/api/workspace/young-organizer-subscriptions";
   const events = "/api/workspace/young-event-subscriptions";
   const before = await (await request.get(events)).json();
@@ -356,17 +339,13 @@ test("organizer favorites share both existing follow routes without subscribing 
 test("tied bookmarks count a section once and search only the selected directory", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing disposable database");
-  const signed = await request.post("/api/auth/sign-in/email", emptyAccount);
-  await expect(signed).toBeOK();
+  const signed = await signIn(request, "admin");
   const owner = (await signed.json()).user.id;
-  const db = new Client({ connectionString });
   const prefix = randomUUID();
   const code = "LAB_50%\\A";
   const section = randomInt(100_000_000, 200_000_000);
   const jwId = section + 1;
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "Section" (id, "jwId", code, "courseId")
@@ -453,15 +432,12 @@ test("tied bookmarks count a section once and search only the selected directory
 test("a retracted article immediately leaves bookmark results and can still be removed", async ({
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing disposable database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const sourceId = `saved-${randomUUID()}`,
     host = "bookmarks.example",
     observedAt = new Date().toISOString();
   try {
-    await expect(await request.post("/api/auth/sign-in/email", login)).toBeOK();
+    await signIn(request);
     const ingested = await request.post("/api/ingestion/publications/batches", {
       headers: {
         "X-Publication-Ingestion-Secret": "local-publication-workflow",
@@ -592,8 +568,7 @@ test("delegated bookmark access follows the resource and saved-item grant across
   playwright,
   baseURL,
 }) => {
-  await expect(await request.post("/api/auth/sign-in/email", login)).toBeOK();
-  const redirectUri = `${baseURL}/`;
+  await signIn(request);
   const path = `${listing}/teacher/1`;
   const item = { type: "teacher", id: "1" };
   const event = { type: "event", id: "dev-scenario-young-event" };
@@ -615,89 +590,12 @@ test("delegated bookmark access follows the resource and saved-item grant across
     ] as const) {
       const resource = `${baseURL}/api/${endpoint}`;
       const young = scope.includes("workspace.young-subscription:write");
-      const registration = await request.post("/api/auth/oauth2/register", {
-        data: {
-          application_type: "native",
-          client_name: "Private bookmark workflow",
-          redirect_uris: [redirectUri],
-          token_endpoint_auth_method: "none",
-          grant_types: ["authorization_code"],
-          response_types: ["code"],
-          scope,
-        },
+      const { token } = await authorizeNativeClient(request, {
+        baseURL,
+        resource,
+        scope,
+        clientName: "Private bookmark workflow",
       });
-      await expect(registration).toBeOK();
-      const { client_id: clientId } = await registration.json();
-      const verifier = `${crypto.randomUUID()}${crypto.randomUUID()}`;
-      const challenge = Buffer.from(
-        await crypto.subtle.digest(
-          "SHA-256",
-          new TextEncoder().encode(verifier),
-        ),
-      ).toString("base64url");
-      const state = crypto.randomUUID();
-      const authorization = await request.get("/api/auth/oauth2/authorize", {
-        params: {
-          response_type: "code",
-          client_id: clientId,
-          redirect_uri: redirectUri,
-          scope,
-          state,
-          prompt: "consent",
-          code_challenge: challenge,
-          code_challenge_method: "S256",
-          resource,
-        },
-        maxRedirects: 0,
-      });
-      expect(authorization.status()).toBe(302);
-      const consentUrl = new URL(authorization.headers().location, baseURL);
-      expect(consentUrl.pathname).toBe("/oauth/authorize");
-      await expect(await request.get(consentUrl.href)).toBeOK();
-      const consent = await request.post(
-        new URL("?/consent", consentUrl).href,
-        {
-          headers: {
-            accept: "application/json",
-            "content-type": "application/x-www-form-urlencoded",
-          },
-          data: new URLSearchParams([
-            ["accept", "true"],
-            ["scope", scope],
-            ["scopeSelectionEnabled", "true"],
-            ...scope
-              .split(" ")
-              .map((value) => ["scopes", value] as [string, string]),
-            ["oauthQuery", consentUrl.searchParams.toString()],
-          ]).toString(),
-          maxRedirects: 0,
-        },
-      );
-      await expect(consent).toBeOK();
-      const action = await consent.json();
-      expect(action).toMatchObject({
-        type: "redirect",
-        status: 303,
-        location: expect.any(String),
-      });
-      const callback = new URL(action.location, baseURL);
-      expect(`${callback.origin}${callback.pathname}`).toBe(redirectUri);
-      expect(callback.searchParams.get("state")).toBe(state);
-      const code = callback.searchParams.get("code");
-      expect(code).toBeTruthy();
-      const tokenResponse = await request.post("/api/auth/oauth2/token", {
-        form: {
-          grant_type: "authorization_code",
-          client_id: clientId,
-          code: code ?? "",
-          code_verifier: verifier,
-          redirect_uri: redirectUri,
-          resource,
-        },
-      });
-      await expect(tokenResponse).toBeOK();
-      const { access_token: token } = await tokenResponse.json();
-      expect(token).toBeTruthy();
 
       const headers = { authorization: `Bearer ${token}` };
 
@@ -845,7 +743,7 @@ test("delegated bookmark access follows the resource and saved-item grant across
 test("room bookmarks normalize classroom codes and link to the campus map", async ({
   request,
 }) => {
-  await expect(await request.post("/api/auth/sign-in/email", login)).toBeOK();
+  await signIn(request);
   const path = `${listing}/room/3a204`;
   const scheduled = `${listing}/room/MS308`;
   try {
@@ -881,8 +779,7 @@ test("the runtime role cannot select, remove or insert a bookmark as a different
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("Missing restricted runtime database");
   const db = new Client({ connectionString });
-  const signed = await request.post("/api/auth/sign-in/email", login);
-  await expect(signed).toBeOK();
+  const signed = await signIn(request);
   const owner = (await signed.json()).user.id;
   const path = `${listing}/teacher/2`;
   await db.connect();

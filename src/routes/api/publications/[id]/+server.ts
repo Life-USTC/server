@@ -1,11 +1,10 @@
+import { observedSvelteRouteWithParams } from "@/lib/api/observed-svelte-route";
 import { getPublicPublicationRoute } from "@/lib/api/routes/publication-public-routes";
-import { observedApiRoute } from "@/lib/log/api-observability";
 import type { RequestHandler } from "./$types";
 
-const ordinaryGET: RequestHandler = ({ request, params }) =>
-  observedApiRoute(() => getPublicPublicationRoute(request, { id: params.id }))(
-    request,
-  );
+const ordinaryGET: RequestHandler = observedSvelteRouteWithParams(
+  getPublicPublicationRoute,
+);
 
 /**
  * Get one public USTC news item or notice.

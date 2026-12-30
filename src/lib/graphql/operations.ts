@@ -1,28 +1,23 @@
 import {
   type DocumentNode,
   type FragmentDefinitionNode,
-  getOperationAST,
   Kind,
-  Lexer,
+  type OperationDefinitionNode,
   parse,
   print,
   type SelectionSetNode,
-  Source,
-  TokenKind,
   validate,
   visit,
 } from "graphql";
 import { PUBLIC_REST_SCOPES } from "@/lib/oauth/scope-registry";
-import { GRAPHQL_LIMITS } from "./constants";
 import {
-  analyzeGraphqlOperation,
-  countGraphqlTopLevelFields,
-} from "./operation-analysis";
-import { persistedGraphqlOperationDefinitions } from "./operation-definitions";
+  GRAPHQL_LIMITS,
+  GRAPHQL_OPERATIONS_MANIFEST_VERSION,
+} from "./constants";
+import { analyzeGraphqlOperation } from "./operation-analysis";
+import { persistedGraphqlOperationDefinitions } from "./operation-definitions/index";
 import type { PersistedGraphqlOperationDefinition } from "./operation-types";
 import { graphqlSchema } from "./schema";
-
-export type { PersistedGraphqlOperationDefinition } from "./operation-types";
 
 export type PersistedGraphqlOperationVariable = Readonly<{
   name: string;
@@ -46,7 +41,7 @@ export type PublicPersistedGraphqlOperation = Readonly<
 
 export type PublicGraphqlOperationsManifest = Readonly<{
   operations: readonly PublicPersistedGraphqlOperation[];
-  schemaVersion: 1;
+  schemaVersion: typeof GRAPHQL_OPERATIONS_MANIFEST_VERSION;
 }>;
 
 function requireInvariant(
@@ -62,13 +57,6 @@ function requireTrimmedValue(value: string, field: string) {
     value.length > 0 && value === value.trim(),
     `${field} must be a non-empty trimmed string`,
   );
-}
-
-function countDocumentTokens(source: string) {
-  const lexer = new Lexer(new Source(source));
-  let count = 0;
-  while (lexer.advance().kind !== TokenKind.EOF) count += 1;
-  return count;
 }
 
 function selectionDepth(
@@ -107,8 +95,8 @@ function selectionDepth(
 
 function validateDocumentBudgets(
   id: string,
-  source: string,
   document: DocumentNode,
+  operation: OperationDefinitionNode,
 ) {
   let aliases = 0;
   let directives = 0;
@@ -123,8 +111,6 @@ function validateDocumentBudgets(
     },
   });
 
-  const operation = getOperationAST(document);
-  requireInvariant(operation, `operation "${id}" is missing`);
   const fragments = new Map(
     document.definitions.flatMap((definition) =>
       definition.kind === Kind.FRAGMENT_DEFINITION
@@ -139,10 +125,6 @@ function validateDocumentBudgets(
   });
 
   requireInvariant(
-    countDocumentTokens(source) <= GRAPHQL_LIMITS.tokens,
-    `operation "${id}" exceeds the token budget`,
-  );
-  requireInvariant(
     aliases <= GRAPHQL_LIMITS.aliases,
     `operation "${id}" exceeds the alias budget`,
   );
@@ -155,8 +137,7 @@ function validateDocumentBudgets(
     `operation "${id}" exceeds the depth budget`,
   );
   requireInvariant(
-    countGraphqlTopLevelFields(document, operation) <=
-      GRAPHQL_LIMITS.topLevelFields,
+    analysis.topLevelFieldCount <= GRAPHQL_LIMITS.topLevelFields,
     `operation "${id}" exceeds the top-level field budget`,
   );
   requireInvariant(
@@ -169,163 +150,179 @@ function validateDocumentBudgets(
   );
 }
 
-export function createPersistedGraphqlOperationRegistry(
-  definitions: readonly PersistedGraphqlOperationDefinition[],
-): readonly RegisteredPersistedGraphqlOperation[] {
-  const ids = new Set<string>();
-  const operationNames = new Set<string>();
+const definitionsById = new Map<string, PersistedGraphqlOperationDefinition>();
+for (const definition of persistedGraphqlOperationDefinitions) {
+  requireTrimmedValue(definition.id, "id");
+  requireInvariant(
+    /^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)*$/.test(definition.id),
+    `id "${definition.id}" is not stable`,
+  );
+  requireInvariant(
+    !definitionsById.has(definition.id),
+    `duplicate id "${definition.id}"`,
+  );
+  definitionsById.set(definition.id, definition);
+}
 
-  return Object.freeze(
-    definitions.map((definition) => {
-      requireTrimmedValue(definition.id, "id");
-      requireInvariant(
-        /^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)*$/.test(definition.id),
-        `id "${definition.id}" is not stable`,
-      );
-      requireInvariant(
-        !ids.has(definition.id),
-        `duplicate id "${definition.id}"`,
-      );
-      ids.add(definition.id);
+const registeredById = new Map<string, RegisteredPersistedGraphqlOperation>();
+const operationNames = new Set<string>();
 
-      requireTrimmedValue(definition.title, "title");
-      requireTrimmedValue(definition.description, "description");
-      requireInvariant(
-        new Set(definition.scopes).size === definition.scopes.length,
-        `operation "${definition.id}" has duplicate scopes`,
-      );
-      for (const scope of definition.scopes) {
-        requireTrimmedValue(scope, "scope");
-        requireInvariant(
-          PUBLIC_REST_SCOPES.includes(
-            scope as (typeof PUBLIC_REST_SCOPES)[number],
-          ),
-          `operation "${definition.id}" has unsupported scope "${scope}"`,
-        );
-      }
+// Validate a registered operation before using it. CI also validates the
+// complete registry, including entries an individual Worker may never use.
+function registerPersistedGraphqlOperation(
+  definition: PersistedGraphqlOperationDefinition,
+): RegisteredPersistedGraphqlOperation {
+  const cached = registeredById.get(definition.id);
+  if (cached) return cached;
 
-      const document = parse(definition.document);
-      const validationErrors = validate(graphqlSchema, document);
-      requireInvariant(
-        validationErrors.length === 0,
-        `operation "${definition.id}" does not match the schema: ${
-          validationErrors[0]?.message ?? "unknown validation error"
-        }`,
-      );
-      const operations = document.definitions.filter(
-        (node) => node.kind === Kind.OPERATION_DEFINITION,
-      );
-      requireInvariant(
-        operations.length === 1,
-        `operation "${definition.id}" must contain exactly one operation`,
-      );
-      const operation = getOperationAST(document);
-      requireInvariant(
-        operation?.operation === "query" || operation?.operation === "mutation",
-        `operation "${definition.id}" must be a query or mutation`,
-      );
-      const operationName = operation.name?.value;
-      requireInvariant(
-        operationName,
-        `operation "${definition.id}" must be named`,
-      );
-      requireInvariant(
-        !operationNames.has(operationName),
-        `duplicate operation name "${operationName}"`,
-      );
-      operationNames.add(operationName);
+  requireTrimmedValue(definition.title, "title");
+  requireTrimmedValue(definition.description, "description");
+  requireInvariant(
+    new Set(definition.scopes).size === definition.scopes.length,
+    `operation "${definition.id}" has duplicate scopes`,
+  );
+  for (const scope of definition.scopes) {
+    requireTrimmedValue(scope, "scope");
+    requireInvariant(
+      PUBLIC_REST_SCOPES.includes(scope as (typeof PUBLIC_REST_SCOPES)[number]),
+      `operation "${definition.id}" has unsupported scope "${scope}"`,
+    );
+  }
 
-      const rootFields = operation.selectionSet.selections.filter(
-        (selection) => selection.kind === Kind.FIELD,
-      );
-      requireInvariant(
-        rootFields.length === 1 &&
-          operation.selectionSet.selections.length === 1,
-        `operation "${definition.id}" must select exactly one root field`,
-      );
-      const rootField = rootFields[0].name.value;
+  const { document: source, ...metadata } = definition;
+  const document = parse(source, {
+    maxTokens: GRAPHQL_LIMITS.tokens,
+  });
+  const validationErrors = validate(graphqlSchema, document);
+  requireInvariant(
+    validationErrors.length === 0,
+    `operation "${definition.id}" does not match the schema: ${
+      validationErrors[0]?.message ?? "unknown validation error"
+    }`,
+  );
+  const operations = document.definitions.filter(
+    (node) => node.kind === Kind.OPERATION_DEFINITION,
+  );
+  requireInvariant(
+    operations.length === 1,
+    `operation "${definition.id}" must contain exactly one operation`,
+  );
+  const [operation] = operations;
+  requireInvariant(
+    operation?.operation === "query" || operation?.operation === "mutation",
+    `operation "${definition.id}" must be a query or mutation`,
+  );
+  const operationName = operation.name?.value;
+  requireInvariant(operationName, `operation "${definition.id}" must be named`);
+  requireInvariant(
+    !operationNames.has(operationName),
+    `duplicate operation name "${operationName}"`,
+  );
 
-      if (
-        operation.operation === "query" &&
-        (rootField === "account" || rootField === "workspace")
-      ) {
-        const scopeFields =
-          rootFields[0].selectionSet?.selections.filter(
-            (selection) => selection.kind === Kind.FIELD,
-          ) ?? [];
-        requireInvariant(
-          scopeFields.length === 1 &&
-            rootFields[0].selectionSet?.selections.length === 1,
-          `${rootField} operation "${definition.id}" must select exactly one field`,
-        );
-        requireInvariant(
-          definition.scopes.length === 1 &&
-            definition.scopes[0].endsWith(":read"),
-          `${rootField} operation "${definition.id}" requires exactly one read scope`,
-        );
-      } else if (operation.operation === "query") {
-        requireInvariant(
-          definition.scopes.length === 0,
-          `public query "${definition.id}" must not require feature scopes`,
-        );
-      }
+  const [root] = operation.selectionSet.selections;
+  requireInvariant(
+    operation.selectionSet.selections.length === 1 && root?.kind === Kind.FIELD,
+    `operation "${definition.id}" must select exactly one root field`,
+  );
+  const rootField = root.name.value;
 
-      requireInvariant(
-        operation.operation === "query"
-          ? definition.readOnly
-          : !definition.readOnly,
-        `operation "${definition.id}" has inconsistent readOnly metadata`,
-      );
-      requireInvariant(
-        !definition.destructive || operation.operation === "mutation",
-        `operation "${definition.id}" marks a query as destructive`,
-      );
-      requireInvariant(
-        !definition.openWorld || operation.operation === "mutation",
-        `operation "${definition.id}" marks a query as open-world`,
-      );
-      requireInvariant(
-        operation.operation !== "mutation" || definition.requiresConfirmation,
-        `mutation "${definition.id}" requires confirmation`,
-      );
-      requireInvariant(
-        !definition.destructive || definition.requiresConfirmation,
-        `destructive operation "${definition.id}" requires confirmation`,
-      );
-      requireInvariant(
-        operation.operation !== "mutation" ||
-          definition.scopes.some((scope) => scope.endsWith(":write")),
-        `mutation "${definition.id}" requires a write scope`,
-      );
+  if (
+    operation.operation === "query" &&
+    (rootField === "account" || rootField === "workspace")
+  ) {
+    const fields = root.selectionSet?.selections;
+    requireInvariant(
+      fields?.length === 1 && fields[0].kind === Kind.FIELD,
+      `${rootField} operation "${definition.id}" must select exactly one field`,
+    );
+    requireInvariant(
+      definition.scopes.length === 1 && definition.scopes[0].endsWith(":read"),
+      `${rootField} operation "${definition.id}" requires exactly one read scope`,
+    );
+  } else if (operation.operation === "query") {
+    requireInvariant(
+      definition.scopes.length === 0,
+      `public query "${definition.id}" must not require feature scopes`,
+    );
+  }
 
-      validateDocumentBudgets(definition.id, definition.document, document);
-      const variables = Object.freeze(
-        (operation.variableDefinitions ?? []).map((variable) =>
-          Object.freeze({
-            name: variable.variable.name.value,
-            type: print(variable.type),
-            required: variable.type.kind === Kind.NON_NULL_TYPE,
-          }),
-        ),
-      );
+  requireInvariant(
+    operation.operation === "query"
+      ? definition.readOnly
+      : !definition.readOnly,
+    `operation "${definition.id}" has inconsistent readOnly metadata`,
+  );
+  requireInvariant(
+    !definition.destructive || operation.operation === "mutation",
+    `operation "${definition.id}" marks a query as destructive`,
+  );
+  requireInvariant(
+    !definition.openWorld || operation.operation === "mutation",
+    `operation "${definition.id}" marks a query as open-world`,
+  );
+  requireInvariant(
+    operation.operation !== "mutation" || definition.requiresConfirmation,
+    `mutation "${definition.id}" requires confirmation`,
+  );
+  requireInvariant(
+    !definition.destructive || definition.requiresConfirmation,
+    `destructive operation "${definition.id}" requires confirmation`,
+  );
+  requireInvariant(
+    operation.operation !== "mutation" ||
+      definition.scopes.some((scope) => scope.endsWith(":write")),
+    `mutation "${definition.id}" requires a write scope`,
+  );
 
-      return Object.freeze({
-        ...definition,
-        document,
-        scopes: Object.freeze([...definition.scopes]),
-        variables,
-        operationName,
-        operationType: operation.operation,
-        rootField,
-      });
-    }),
+  validateDocumentBudgets(definition.id, document, operation);
+  const variables = Object.freeze(
+    (operation.variableDefinitions ?? []).map((variable) =>
+      Object.freeze({
+        name: variable.variable.name.value,
+        type: print(variable.type),
+        required: variable.type.kind === Kind.NON_NULL_TYPE,
+      }),
+    ),
+  );
+
+  const registered = Object.freeze({
+    ...metadata,
+    document,
+    scopes: Object.freeze([...definition.scopes]),
+    variables,
+    operationName,
+    operationType: operation.operation,
+    rootField,
+  });
+
+  operationNames.add(operationName);
+  registeredById.set(definition.id, registered);
+  return registered;
+}
+
+export function getGraphqlPersistedOperation(id: string) {
+  const definition = definitionsById.get(id);
+  return definition && registerPersistedGraphqlOperation(definition);
+}
+
+export function validateGraphqlOperationRegistry() {
+  persistedGraphqlOperationDefinitions.forEach(
+    registerPersistedGraphqlOperation,
   );
 }
 
-export function createPublicGraphqlOperationsManifest(
-  registry: readonly RegisteredPersistedGraphqlOperation[],
-): PublicGraphqlOperationsManifest {
-  const operations = registry
+export function getGraphqlMutationScopes() {
+  return new Map(
+    persistedGraphqlOperationDefinitions
+      .filter((definition) => !definition.readOnly)
+      .map(registerPersistedGraphqlOperation)
+      .map((operation) => [operation.rootField, operation.scopes] as const),
+  );
+}
+
+export function createPublicGraphqlOperationsManifest(): PublicGraphqlOperationsManifest {
+  const operations = persistedGraphqlOperationDefinitions
+    .map(registerPersistedGraphqlOperation)
     .map((operation) =>
       Object.freeze({
         id: operation.id,
@@ -347,20 +344,7 @@ export function createPublicGraphqlOperationsManifest(
     );
 
   return Object.freeze({
-    schemaVersion: 1,
+    schemaVersion: GRAPHQL_OPERATIONS_MANIFEST_VERSION,
     operations: Object.freeze(operations),
   });
 }
-
-export const graphqlPersistedOperationRegistry =
-  createPersistedGraphqlOperationRegistry(persistedGraphqlOperationDefinitions);
-
-export const graphqlPersistedOperationById = new Map(
-  graphqlPersistedOperationRegistry.map((operation) => [
-    operation.id,
-    operation,
-  ]),
-);
-
-export const publicGraphqlOperationsManifest =
-  createPublicGraphqlOperationsManifest(graphqlPersistedOperationRegistry);

@@ -1,10 +1,27 @@
-import { resolveBusService } from "@/features/bus/server/bus-operating-calendar";
-import { getPublishedBusRelease } from "@/features/bus/server/bus-release";
+import {
+  type BusRelease,
+  resolveBusService,
+} from "@/features/bus/server/bus-operating-calendar";
+
+const encodedTimetables = new WeakMap<BusRelease, Uint8Array<ArrayBuffer>>();
+const encoder = new TextEncoder();
+
+export function mapTransit(release: BusRelease) {
+  const cached = encodedTimetables.get(release);
+  if (cached) return cached;
+
+  // The caller still looks up the published release on every request. The
+  // encoded timetable follows that release object, including its expiry.
+  const encoded = encoder.encode(JSON.stringify(projectTimetable(release)));
+  encodedTimetables.set(release, encoded);
+  return encoded;
+}
+
+export type TransitTimetable = ReturnType<typeof projectTimetable>;
 
 // Compress repeated civil days without inferring service from weekdays. Holiday
 // overrides, suspension and additional tables belong to the published calendar.
-export async function mapTransit() {
-  const release = await getPublishedBusRelease("zh-cn");
+function projectTimetable(release: BusRelease) {
   const { index } = release;
   if (!index) throw new Error("Published bus calendar has no service index");
   const { calendar, tableByTrip } = index;
@@ -52,12 +69,14 @@ export async function mapTransit() {
         id,
         {
           name: t.title["zh-cn"],
+          nameEn: t.title["en-us"],
           url: t.url,
           from: t.from,
           until: t.until,
           extra: t.extra,
           estimated: t.estimatedArrival,
           boarding: t.boarding?.["zh-cn"] ?? null,
+          boardingEn: t.boarding?.["en-us"] ?? null,
         },
       ]),
     ),

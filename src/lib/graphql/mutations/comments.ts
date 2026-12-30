@@ -1,8 +1,7 @@
 import { deleteOwnCommentsBatch } from "@/features/comments/server/comment-batch-delete";
 import {
+  changeCommentReaction,
   createComment,
-  createCommentReaction,
-  deleteCommentReaction,
   deleteOwnComment,
   updateOwnComment,
 } from "@/features/comments/server/comment-mutations";
@@ -24,7 +23,7 @@ import {
   requireMutationId,
 } from "../mutation-input";
 import {
-  graphqlCommentAuditMetadata,
+  graphqlCommunityAuditMetadata,
   handleCommentFailure,
   normalizeBatchIds,
 } from "./shared";
@@ -83,8 +82,8 @@ export const commentMutationResolvers = {
     const result = await createComment({
       attachmentIds:
         normalizeIdList(input.attachmentIds, "attachmentIds") ?? undefined,
-      auditMetadata: graphqlCommentAuditMetadata(context.request, principal),
-      content: normalizeCommentBody(input.body),
+      auditMetadata: graphqlCommunityAuditMetadata(context.request, principal),
+      body: normalizeCommentBody(input.body),
       courseJwId:
         input.courseJwId == null
           ? undefined
@@ -93,12 +92,12 @@ export const commentMutationResolvers = {
         input.homeworkId == null
           ? undefined
           : requireMutationId(input.homeworkId, "homeworkId"),
-      isAnonymous: input.isAnonymous === true,
+      isAnonymous: input.isAnonymous,
       parentId:
         input.parentId == null
           ? input.parentId
           : requireMutationId(input.parentId, "parentId"),
-      rawTargetId: input.targetId,
+      targetId: input.targetId,
       sectionId: input.sectionId,
       sectionJwId:
         input.sectionJwId == null
@@ -111,7 +110,7 @@ export const commentMutationResolvers = {
       targetType: input.targetType,
       teacherId: input.teacherId,
       userId: principal.userId,
-      visibility: input.visibility ?? "public",
+      visibility: input.visibility,
       youngId:
         input.youngId == null
           ? undefined
@@ -137,7 +136,7 @@ export const commentMutationResolvers = {
     const result = await updateOwnComment({
       attachmentIds:
         normalizeIdList(args.input.attachmentIds, "attachmentIds") ?? undefined,
-      auditMetadata: graphqlCommentAuditMetadata(context.request, principal),
+      auditMetadata: graphqlCommunityAuditMetadata(context.request, principal),
       body: normalizeCommentBody(args.input.body),
       id: requireMutationId(args.id, "id"),
       isAnonymous: args.input.isAnonymous ?? undefined,
@@ -158,7 +157,7 @@ export const commentMutationResolvers = {
     );
     const id = requireMutationId(args.id, "id");
     const result = await deleteOwnComment({
-      auditMetadata: graphqlCommentAuditMetadata(context.request, principal),
+      auditMetadata: graphqlCommunityAuditMetadata(context.request, principal),
       commentId: id,
       userId: principal.userId,
     });
@@ -179,57 +178,44 @@ export const commentMutationResolvers = {
     );
     const ids = normalizeBatchIds(args.ids, "comment IDs", 50);
     return deleteOwnCommentsBatch({
-      auditMetadata: graphqlCommentAuditMetadata(context.request, principal),
+      auditMetadata: graphqlCommunityAuditMetadata(context.request, principal),
       ids,
       userId: principal.userId,
     });
   },
-  async commentReactionAdd(
-    _parent: unknown,
-    args: { commentId: string; type: CommentReactionType },
-    context: GraphqlContext,
-  ) {
-    const principal = await requireGraphqlMutation(
-      context,
-      "community.comment",
-    );
-    const commentId = requireMutationId(args.commentId, "commentId");
-    const result = await createCommentReaction({
-      auditMetadata: graphqlCommentAuditMetadata(context.request, principal),
-      commentId,
-      type: args.type,
-      userId: principal.userId,
-    });
-    if (!result.ok) handleCommentFailure(result);
-    return {
-      commentId,
-      type: args.type,
-      active: true,
-      changed: result.changed,
-    };
-  },
-  async commentReactionRemove(
-    _parent: unknown,
-    args: { commentId: string; type: CommentReactionType },
-    context: GraphqlContext,
-  ) {
-    const principal = await requireGraphqlMutation(
-      context,
-      "community.comment",
-    );
-    const commentId = requireMutationId(args.commentId, "commentId");
-    const result = await deleteCommentReaction({
-      auditMetadata: graphqlCommentAuditMetadata(context.request, principal),
-      commentId,
-      type: args.type,
-      userId: principal.userId,
-    });
-    if (!result.ok) handleCommentFailure(result);
-    return {
-      commentId,
-      type: args.type,
-      active: false,
-      changed: result.changed,
-    };
-  },
+  commentReactionAdd: commentReactionResolver("add"),
+  commentReactionRemove: commentReactionResolver("remove"),
 };
+
+function commentReactionResolver(operation: "add" | "remove") {
+  return async (
+    _parent: unknown,
+    args: { commentId: string; type: CommentReactionType },
+    context: GraphqlContext,
+  ) => {
+    const principal = await requireGraphqlMutation(
+      context,
+      "community.comment",
+    );
+    const commentId = requireMutationId(args.commentId, "commentId");
+    const result = await changeCommentReaction(
+      {
+        auditMetadata: graphqlCommunityAuditMetadata(
+          context.request,
+          principal,
+        ),
+        commentId,
+        type: args.type,
+        userId: principal.userId,
+      },
+      operation,
+    );
+    if (!result.ok) handleCommentFailure(result);
+    return {
+      commentId,
+      type: args.type,
+      active: operation === "add",
+      changed: result.changed,
+    };
+  };
+}

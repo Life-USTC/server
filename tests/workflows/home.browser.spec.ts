@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { setLocale, signIn } from "./setup";
 
 async function expectLargeTextToFit(page: Page) {
   await page.setViewportSize({ width: 320, height: 740 });
@@ -27,16 +28,8 @@ async function expectLargeTextToFit(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await signIn(page.request, "admin");
+  await setLocale(page.request, "en-us");
 });
 
 test("today and the next seven days share one schedule across layout changes", async ({
@@ -108,7 +101,11 @@ test("today and the next seven days share one schedule across layout changes", a
       if (pathname === "/_internal/home/campus-now") {
         reads.push(searchParams.get("section") ?? "all");
       } else if (pathname === "/api/workspace/calendar/events") {
-        reads.push("events");
+        reads.push(
+          searchParams.get("activitiesOnly") === "true"
+            ? "activities"
+            : "events",
+        );
       } else if (pathname === "/_internal/home/viewer") {
         reads.push("viewer");
       }
@@ -161,7 +158,7 @@ test("today and the next seven days share one schedule across layout changes", a
     );
     await expect
       .poll(() => [...reads].sort())
-      .toEqual(["bus", "events", "viewer", "weather"]);
+      .toEqual(["activities", "bus", "viewer", "weather"]);
 
     await page.reload();
     await expect(schedule).toHaveAttribute("aria-busy", "false");
@@ -173,10 +170,10 @@ test("today and the next seven days share one schedule across layout changes", a
     await week.click();
     await expect(task).toHaveCount(1);
     expect(reads.sort()).toEqual([
+      "activities",
+      "activities",
       "bus",
       "bus",
-      "events",
-      "events",
       "viewer",
       "viewer",
       "weather",

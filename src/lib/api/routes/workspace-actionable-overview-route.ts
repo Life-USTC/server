@@ -5,7 +5,7 @@ import {
   parseRouteSearchParams,
 } from "@/lib/api/helpers";
 import { getRequestLocale } from "@/lib/api/routes/request-locale";
-import { actionableOverviewQuerySchema } from "@/lib/api/schemas/request-schemas";
+import { actionableOverviewQuerySchema } from "@/lib/api/schemas/misc-query-schemas";
 import { requireAuth } from "@/lib/auth/api-auth";
 
 export async function getActionableOverviewRoute(request: Request) {

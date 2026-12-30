@@ -7,14 +7,20 @@
 import { formatMinutesAsTime } from "./bus-route-slots";
 import type { BusTripStopTime } from "./bus-types";
 
-export type BusComputedStopTime = BusTripStopTime & {
+type StopTimeInput = Pick<
+  BusTripStopTime,
+  "time" | "minutesSinceMidnight" | "estimated"
+>;
+type StopTimeDisplay = {
   displayTime: string | null;
   displayMinutes: number | null;
   isEstimated: boolean;
 };
 
+export type BusComputedStopTime = BusTripStopTime & StopTimeDisplay;
+
 function estimateStopMinutes(
-  stopTimes: BusTripStopTime[],
+  stopTimes: readonly StopTimeInput[],
   stopIndex: number,
 ): { minutes: number | null; isEstimated: boolean } {
   const exact = stopTimes[stopIndex]?.minutesSinceMidnight ?? null;
@@ -49,10 +55,10 @@ function estimateStopMinutes(
   return { minutes: null, isEstimated: false };
 }
 
-export function buildComputedStopTime(
-  stopTimes: BusTripStopTime[],
+export function buildComputedStopTime<Stop extends StopTimeInput>(
+  stopTimes: readonly Stop[],
   stopIndex: number,
-): BusComputedStopTime {
+): Stop & StopTimeDisplay {
   const stopTime = stopTimes[stopIndex];
   const estimated = estimateStopMinutes(stopTimes, stopIndex);
   const displayMinutes = estimated.minutes;

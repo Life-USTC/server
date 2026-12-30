@@ -1,5 +1,9 @@
 import { parsePublicationDateInput } from "@/features/publications/lib/publication-date";
-import { Prisma } from "@/generated/prisma/client";
+import {
+  Prisma,
+  type PublicationObjectLink,
+  type PublicationRevision,
+} from "@/generated/prisma/client";
 import type { PublicationIngestionBatchRequest } from "@/lib/api/schemas/request-publication-ingestion-schemas";
 import { PublicationIngestionBadRequestError } from "./publication-ingestion-errors";
 import {
@@ -61,217 +65,152 @@ function normalizeImageMetadata(
   );
 }
 
-type PublicationRevisionSemanticObject = {
-  // MIME aliases do not change the content-addressed object represented by a
-  // revision. The stored PublicationObject contentType remains authoritative
-  // for upload and public-read metadata.
-  altText: string | null;
-  filename?: string | null;
-  sourceUrl?: string | null;
-  kind: string;
-  sha256: string;
-  size: number;
-  sortOrder: number | null;
+type Item = PublicationIngestionBatchRequest["items"][number];
+type ActiveItem = Extract<Item, { tombstone: false }>;
+
+const emptyText = {
+  title: null,
+  author: null,
+  reporter: null,
+  editor: null,
+  originalPublisher: null,
+  bodyText: null,
+  category: null,
+  classifierVersion: null,
+  extractionMethod: null,
+  sourcePageUrl: null,
+  summary: null,
 };
 
-type PublicationRevisionSemantics = {
-  author: string | null;
-  reporter?: string | null;
-  editor?: string | null;
-  originalPublisher?: string | null;
-  bodyText: string | null;
-  category: string | null;
-  classifierVersion: string | null;
-  extractionMethod: string | null;
-  imageSources: Record<string, string>;
-  imageMetadata: Record<
-    string,
-    { altText: string | null; title: string | null; caption: string | null }
-  >;
-  isTombstone: boolean;
-  objects: PublicationRevisionSemanticObject[];
-  publishedAt: string | null;
-  publicationType: string;
-  rawMetadata: unknown;
-  sourcePageUrl: string | null;
-  summary: string | null;
-  title: string | null;
-  updatedAtSource: string | null;
-};
+type RevisionText = Pick<PublicationRevision, keyof typeof emptyText>;
+const textFields = Object.keys(emptyText) as (keyof RevisionText)[];
 
-function revisionSemanticObjectKey(object: PublicationRevisionSemanticObject) {
-  return canonicalPublicationJson(object);
+function revisionText(input?: Partial<RevisionText>): RevisionText {
+  const result: RevisionText = { ...emptyText };
+  if (input) {
+    for (const field of textFields) result[field] = input[field] ?? null;
+  }
+  return result;
 }
 
-function sortRevisionSemanticObjects(
-  objects: PublicationRevisionSemanticObject[],
+// Persist and compare the same article fields. JSON serialization represents
+// Date values as UTC timestamps, just as the stored replay comparison does.
+export function publicationRevisionFields(item?: ActiveItem) {
+  return {
+    ...revisionText(item),
+    publishedAt: parseOptionalPublicationDate(item?.publishedAt),
+    updatedAtSource: parseOptionalPublicationDate(item?.updatedAtSource),
+    publicationType: item?.publicationType ?? "other",
+    rawMetadata: item?.rawMetadata ?? null,
+  };
+}
+
+type ManifestIdentity = Pick<
+  ActiveItem["objects"][number],
+  "kind" | "sha256" | "size"
+>;
+type ObjectMetadata = Partial<
+  Pick<
+    PublicationObjectLink,
+    "altText" | "filename" | "sourceUrl" | "sortOrder"
+  >
+>;
+
+// MIME aliases refer to the same content-addressed object. The persisted
+// object's canonical content type is checked on the upload route.
+function objectSemantics(
+  { kind, sha256, size }: ManifestIdentity,
+  { altText, filename, sourceUrl, sortOrder }: ObjectMetadata,
 ) {
-  return [...objects].sort((left, right) => {
-    const leftKey = revisionSemanticObjectKey(left);
-    const rightKey = revisionSemanticObjectKey(right);
-    return leftKey < rightKey ? -1 : leftKey > rightKey ? 1 : 0;
+  return {
+    kind,
+    sha256,
+    size,
+    altText: altText ?? null,
+    filename: filename ?? null,
+    sourceUrl: sourceUrl ?? null,
+    sortOrder: sortOrder ?? null,
+  };
+}
+
+function sortObjects(objects: ReturnType<typeof objectSemantics>[]) {
+  if (objects.length < 2) return objects;
+  return objects
+    .map((object) => ({ object, key: canonicalPublicationJson(object) }))
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+    .map(({ object }) => object);
+}
+
+export function incomingRevisionSemanticsKey(item: Item) {
+  const article = item.tombstone ? undefined : item;
+  const fields = publicationRevisionFields(article);
+  return canonicalPublicationJson({
+    ...fields,
+    rawMetadata: normalizeStoredJson(fields.rawMetadata),
+    isTombstone: item.tombstone,
+    imageSources: article?.imageSources ?? {},
+    imageMetadata: normalizeImageMetadata(article?.imageMetadata ?? {}),
+    objects: sortObjects(
+      article?.objects.map((object) => objectSemantics(object, object)) ?? [],
+    ),
   });
 }
 
-type PublicationIngestionItem =
-  PublicationIngestionBatchRequest["items"][number];
-
-function revisionSemanticsFromItem(
-  item: PublicationIngestionItem,
-): PublicationRevisionSemantics {
-  if (item.tombstone) {
-    return {
-      author: null,
-      reporter: null,
-      editor: null,
-      originalPublisher: null,
-      bodyText: null,
-      category: null,
-      classifierVersion: null,
-      extractionMethod: null,
-      imageSources: {},
-      imageMetadata: {},
-      isTombstone: true,
-      objects: [],
-      publishedAt: null,
-      publicationType: "other",
-      rawMetadata: null,
-      sourcePageUrl: null,
-      summary: null,
-      title: null,
-      updatedAtSource: null,
-    };
-  }
-
-  return {
-    author: item.author ?? null,
-    reporter: item.reporter ?? null,
-    editor: item.editor ?? null,
-    originalPublisher: item.originalPublisher ?? null,
-    bodyText: item.bodyText ?? null,
-    category: item.category ?? null,
-    classifierVersion: item.classifierVersion ?? null,
-    extractionMethod: item.extractionMethod ?? null,
-    imageSources: item.imageSources,
-    imageMetadata: normalizeImageMetadata(item.imageMetadata ?? {}),
-    isTombstone: false,
-    objects: sortRevisionSemanticObjects(
-      item.objects.map((object) => ({
-        altText: object.altText ?? null,
-        filename: object.filename ?? null,
-        sourceUrl: object.sourceUrl ?? null,
-        kind: object.kind,
-        sha256: object.sha256,
-        size: object.size,
-        sortOrder: object.sortOrder ?? null,
-      })),
-    ),
-    publishedAt:
-      parseOptionalPublicationDate(item.publishedAt)?.toISOString() ?? null,
-    publicationType: item.publicationType,
-    rawMetadata: normalizeStoredJson(item.rawMetadata),
-    sourcePageUrl: item.sourcePageUrl ?? null,
-    summary: item.summary ?? null,
-    title: item.title,
-    updatedAtSource:
-      parseOptionalPublicationDate(item.updatedAtSource)?.toISOString() ?? null,
+type StoredPublicationRevision = Partial<RevisionText> &
+  Pick<
+    PublicationRevision,
+    "isTombstone" | "publishedAt" | "updatedAtSource" | "publicationType"
+  > & {
+    rawMetadata: unknown;
+    imageSourceRefs?: {
+      imageSource: { id: string; url: string } | null;
+      altText?: string | null;
+      title?: string | null;
+      caption?: string | null;
+    }[];
+    objectLinks?: (ObjectMetadata & {
+      object: Omit<ManifestIdentity, "kind"> | null;
+      role: ManifestIdentity["kind"];
+    })[];
   };
-}
-
-type StoredPublicationRevision = {
-  author: string | null;
-  reporter?: string | null;
-  editor?: string | null;
-  originalPublisher?: string | null;
-  bodyText: string | null;
-  category: string | null;
-  classifierVersion: string | null;
-  extractionMethod: string | null;
-  imageSourceRefs?: Array<{
-    imageSource: { id: string; url: string } | null;
-    altText?: string | null;
-    title?: string | null;
-    caption?: string | null;
-  }>;
-  isTombstone: boolean;
-  objectLinks?: Array<{
-    altText: string | null;
-    filename?: string | null;
-    sourceUrl?: string | null;
-    object: {
-      kind: string;
-      sha256: string;
-      size: number;
-    } | null;
-    role: string;
-    sortOrder: number | null;
-  }>;
-  publishedAt: Date | null;
-  publicationType: string;
-  rawMetadata: unknown;
-  sourcePageUrl: string | null;
-  summary: string | null;
-  title: string | null;
-  updatedAtSource: Date | null;
-};
-
-function revisionSemanticsFromStored(
-  revision: StoredPublicationRevision,
-): PublicationRevisionSemantics {
-  return {
-    author: revision.author,
-    reporter: revision.reporter ?? null,
-    editor: revision.editor ?? null,
-    originalPublisher: revision.originalPublisher ?? null,
-    bodyText: revision.bodyText,
-    category: revision.category,
-    classifierVersion: revision.classifierVersion,
-    extractionMethod: revision.extractionMethod,
-    imageSources:
-      revision.imageSourceRefs?.reduce<Record<string, string>>(
-        (sources, reference) => {
-          if (reference.imageSource) {
-            sources[reference.imageSource.id] = reference.imageSource.url;
-          }
-          return sources;
-        },
-        {},
-      ) ?? {},
-    imageMetadata: normalizeImageMetadata(
-      Object.fromEntries(
-        (revision.imageSourceRefs ?? []).flatMap((ref) =>
-          ref.imageSource ? [[ref.imageSource.id, ref]] : [],
-        ),
-      ),
-    ),
-    isTombstone: revision.isTombstone,
-    objects: sortRevisionSemanticObjects(
-      (revision.objectLinks ?? []).map((link) => ({
-        altText: link.altText,
-        filename: link.filename ?? null,
-        sourceUrl: link.sourceUrl ?? null,
-        kind: link.role,
-        sha256: link.object?.sha256 ?? "",
-        size: link.object?.size ?? -1,
-        sortOrder: link.sortOrder,
-      })),
-    ),
-    publishedAt: revision.publishedAt?.toISOString() ?? null,
-    publicationType: revision.publicationType,
-    rawMetadata: normalizeStoredJson(revision.rawMetadata),
-    sourcePageUrl: revision.sourcePageUrl,
-    summary: revision.summary,
-    title: revision.title,
-    updatedAtSource: revision.updatedAtSource?.toISOString() ?? null,
-  };
-}
 
 export function storedRevisionSemanticsKey(
   revision: StoredPublicationRevision,
 ) {
-  return canonicalPublicationJson(revisionSemanticsFromStored(revision));
-}
-
-export function incomingRevisionSemanticsKey(item: PublicationIngestionItem) {
-  return canonicalPublicationJson(revisionSemanticsFromItem(item));
+  const imageSources: Record<string, string> = {};
+  const metadata: Parameters<typeof normalizeImageMetadata>[0] = {};
+  for (const ref of revision.imageSourceRefs ?? []) {
+    if (!ref.imageSource) continue;
+    imageSources[ref.imageSource.id] = ref.imageSource.url;
+    metadata[ref.imageSource.id] = ref;
+  }
+  const {
+    isTombstone,
+    publishedAt,
+    updatedAtSource,
+    publicationType,
+    rawMetadata,
+  } = revision;
+  return canonicalPublicationJson({
+    ...revisionText(revision),
+    isTombstone,
+    publishedAt,
+    updatedAtSource,
+    publicationType,
+    rawMetadata: normalizeStoredJson(rawMetadata),
+    imageSources,
+    imageMetadata: normalizeImageMetadata(metadata),
+    objects: sortObjects(
+      (revision.objectLinks ?? []).map((link) =>
+        objectSemantics(
+          {
+            kind: link.role,
+            sha256: link.object?.sha256 ?? "",
+            size: link.object?.size ?? -1,
+          },
+          link,
+        ),
+      ),
+    ),
+  });
 }

@@ -1,11 +1,9 @@
 import { z } from "zod";
 import { DESCRIPTION_TARGET_TYPES } from "@/features/descriptions/lib/description-target-types";
+import { sectionPublicContextSchema } from "@/lib/api/schemas/academic-section-list-response-schemas";
+import { commentNodeBaseSchema } from "@/lib/api/schemas/comment-node-response-schema";
 import {
-  commentAttachmentSummarySchema,
-  commentAuthorSummarySchema,
-  commentReactionSummarySchema,
-} from "@/lib/api/schemas/comment-node-response-schema";
-import {
+  commentRepliesResponseSchema,
   commentsListResponseSchema,
   commentThreadResponseSchema,
 } from "@/lib/api/schemas/comments-response-schemas";
@@ -13,62 +11,37 @@ import {
   descriptionDetailSchema,
   descriptionHistoryEntrySchema,
 } from "@/lib/api/schemas/descriptions-response-schemas";
-import { successResponseSchema } from "@/lib/api/schemas/misc-response-schema-core";
 import {
-  collectionOutputSchema,
+  successResponseSchema,
+  viewerContextSchema,
+} from "@/lib/api/schemas/misc-response-schema-core";
+import { publicUserIdentitySchema as compactUserSchema } from "@/lib/api/schemas/public-user-identity-schema";
+import {
+  type McpToolOutputSchema,
+  objectOutputSchema,
+  objectOutputSchemaFromApi,
+} from "./builders";
+import {
   compactHomeworkSchema,
   compactSectionHomeworkItemSchema,
-  compactUserSchema,
   contributionWeeksSchema,
-  dateTimeSchema,
   homeworkCreateDefaultSchema,
   homeworkCreateFullSchema,
   homeworkItemFullMcpSchema,
   homeworkUpdateDefaultSchema,
   homeworkUpdateFullSchema,
-  type McpToolOutputSchema,
-  objectOutputSchema,
-  objectOutputSchemaFromApi,
   publicProfileFullUserSchema,
   publicProfileOutputSchema,
   sectionHomeworkListDefaultSchema,
   sectionHomeworkListFullSchema,
-  sectionPublicContextSchema,
-  viewerContextSchema,
-} from "./shared";
+} from "./community-schemas";
 
-export function createMcpCommentNodeSchema(
-  includeRenderedBody: boolean,
-): z.ZodType {
-  let schema: z.ZodType;
-  schema = z.lazy(() =>
-    z
-      .object({
-        id: z.string(),
-        body: z.string(),
-        ...(includeRenderedBody ? { renderedBody: z.string() } : {}),
-        visibility: z.string(),
-        status: z.string(),
-        author: commentAuthorSummarySchema.nullable(),
-        authorHidden: z.boolean(),
-        isAnonymous: z.boolean(),
-        isAuthor: z.boolean(),
-        createdAt: dateTimeSchema,
-        updatedAt: dateTimeSchema,
-        parentId: z.string().nullable(),
-        rootId: z.string().nullable(),
-        replies: z.array(schema),
-        repliesNextCursor: z.string().nullable(),
-        isAncestryPlaceholder: z.boolean().optional(),
-        attachments: z.array(commentAttachmentSummarySchema),
-        reactions: z.array(commentReactionSummarySchema),
-        canReact: z.boolean(),
-        canReply: z.boolean(),
-        canEdit: z.boolean(),
-        canDelete: z.boolean(),
-        canModerate: z.boolean(),
-      })
-      .strict(),
+function createMcpCommentNodeSchema(includeRenderedBody: boolean): z.ZodType {
+  const base = includeRenderedBody
+    ? commentNodeBaseSchema
+    : commentNodeBaseSchema.omit({ renderedBody: true });
+  const schema: z.ZodType = z.lazy(() =>
+    base.extend({ replies: z.array(schema) }).strict(),
   );
   return schema;
 }
@@ -88,71 +61,44 @@ export const descriptionDetailMcpSchema = z.union([
   descriptionDetailSchema.strict(),
 ]);
 
-export function commentListOutputSchema(commentSchema: z.ZodType) {
+function commentListOutputSchema(commentSchema: z.ZodType) {
   return objectOutputSchema({
-    found: z.boolean(),
-    data: collectionOutputSchema(commentSchema),
-    pagination: commentsListResponseSchema.shape.pagination,
-    meta: commentsListResponseSchema.shape.meta,
+    ...commentsListResponseSchema.shape,
+    data: z.array(commentSchema),
   });
 }
-
-export function commentThreadOutputSchema(commentSchema: z.ZodType) {
+function commentThreadOutputSchema(commentSchema: z.ZodType) {
   return objectOutputSchema({
-    thread: collectionOutputSchema(commentSchema),
-    focusId: z.string(),
-    hiddenCount: z.number().int().nonnegative(),
-    viewer: viewerContextSchema,
-    target: commentThreadResponseSchema.shape.target,
+    ...commentThreadResponseSchema.shape,
+    thread: z.array(commentSchema),
   });
 }
-
-export function commentRepliesOutputSchema(commentSchema: z.ZodType) {
+function commentRepliesOutputSchema(commentSchema: z.ZodType) {
   return objectOutputSchema({
-    found: z.boolean(),
-    rootId: z.string(),
-    thread: collectionOutputSchema(commentSchema),
-    nextCursor: z.string().nullable(),
-    viewer: viewerContextSchema,
+    ...commentRepliesResponseSchema.shape,
+    thread: z.array(commentSchema),
   });
 }
-
-export function descriptionOutputSchema(descriptionSchema: z.ZodType) {
-  return objectOutputSchema({
-    target: z.strictObject({
-      type: z.enum(DESCRIPTION_TARGET_TYPES),
-      targetId: z.union([z.number().int(), z.string()]),
-    }),
-    description: descriptionSchema,
-    history: collectionOutputSchema(descriptionHistoryEntrySchema),
-    viewer: viewerContextSchema,
-  });
-}
-
-export function descriptionUpsertOutputSchema(descriptionSchema: z.ZodType) {
-  return objectOutputSchema({
-    id: z.string(),
-    updated: z.boolean(),
-    target: z.strictObject({
-      type: z.enum(DESCRIPTION_TARGET_TYPES),
-      targetId: z.union([z.number().int(), z.string()]),
-    }),
-    description: descriptionSchema,
-    history: collectionOutputSchema(descriptionHistoryEntrySchema),
-    viewer: viewerContextSchema,
-  });
-}
+const descriptionOutputShape = {
+  target: z.strictObject({
+    type: z.enum(DESCRIPTION_TARGET_TYPES),
+    targetId: z.union([z.number().int(), z.string()]),
+  }),
+  description: descriptionDetailMcpSchema,
+  history: z.array(descriptionHistoryEntrySchema),
+  viewer: viewerContextSchema,
+};
 
 export const commentListMcpSchema =
   commentListOutputSchema(commentNodeMcpSchema);
 export const commentThreadMcpSchema =
   commentThreadOutputSchema(commentNodeMcpSchema);
-export const descriptionMcpSchema = descriptionOutputSchema(
-  descriptionDetailMcpSchema,
-);
-export const descriptionUpsertMcpSchema = descriptionUpsertOutputSchema(
-  descriptionDetailMcpSchema,
-);
+const descriptionMcpSchema = objectOutputSchema(descriptionOutputShape);
+const descriptionUpsertMcpSchema = objectOutputSchema({
+  id: z.string(),
+  updated: z.boolean(),
+  ...descriptionOutputShape,
+});
 
 export const communityModeOutputSchemas = {
   community_user_get: {

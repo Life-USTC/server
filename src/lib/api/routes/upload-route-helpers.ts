@@ -3,14 +3,7 @@ import {
   normalizeContentType,
   sanitizeFilename,
 } from "@/features/uploads/lib/upload-utils";
-import {
-  badRequest,
-  parseRouteInput,
-  payloadTooLarge,
-} from "@/lib/api/helpers";
-import { resourceIdPathParamsSchema } from "@/lib/api/schemas/request-schemas";
-
-type IdParams = { id: string };
+import { badRequest, payloadTooLarge } from "@/lib/api/helpers";
 
 export function escapeHtml(value: string) {
   return value
@@ -26,14 +19,6 @@ export function parseFileSize(value: unknown) {
   const trimmed = value.trim();
   if (!/^\d+$/.test(trimmed)) return null;
   return Number.parseInt(trimmed, 10);
-}
-
-export function parseUploadId(params: IdParams) {
-  return parseRouteInput(
-    params,
-    resourceIdPathParamsSchema,
-    "Invalid upload ID",
-  );
 }
 
 export function parseUploadCreateInput(input: {

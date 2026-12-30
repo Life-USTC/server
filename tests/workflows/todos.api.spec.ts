@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
-import { Client } from "pg";
+import type { Client } from "pg";
+import { expectBlockedQuery, expectQueueLength } from "./database-locks";
+import { openDatabase } from "./setup";
 
 type TodoBatchResult = {
   id?: string;
@@ -38,12 +40,8 @@ test.describe("personal todos", () => {
   let actorsCreated = false;
 
   test.beforeAll(async () => {
-    const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-    if (!connectionString)
-      throw new Error("Missing isolated workflow database");
     passwordHash = await hashPassword(password);
-    db = new Client({ connectionString });
-    await db.connect();
+    db = await openDatabase();
   });
 
   test.afterAll(async () => {
@@ -102,16 +100,7 @@ test.describe("personal todos", () => {
         ownerId,
       ]);
       const pending = request.patch(path, update);
-      await expect
-        .poll(
-          async () =>
-            (
-              await db.query(`SELECT EXISTS (
-        SELECT FROM pg_locks WHERE NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid))
-      ) AS waiting`)
-            ).rows[0].waiting,
-        )
-        .toBe(true);
+      await expectBlockedQuery(db);
       await db.query("COMMIT");
       const lost = await pending;
       expect(lost.status()).toBe(404);
@@ -424,15 +413,7 @@ test.describe("personal todos", () => {
           },
         },
       });
-      const waiting = `WITH RECURSIVE queue(pid) AS (
-        SELECT pg_backend_pid()
-        UNION
-        SELECT l.pid FROM queue q JOIN pg_locks l ON q.pid = ANY(pg_blocking_pids(l.pid))
-        WHERE NOT l.granted
-      ) SELECT count(*)::int - 1 AS waiting FROM queue`;
-      await expect
-        .poll(async () => (await db.query(waiting)).rows[0].waiting)
-        .toBe(2);
+      await expectQueueLength(db, 2);
       await db.query("COMMIT");
       const [rest, graphql] = await Promise.all([complete, reopen]);
       await expect(rest).toBeOK();

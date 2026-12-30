@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { z } from "zod";
+import { setLocale, signIn } from "./setup";
 
 test("reload the current account before editing a stale profile draft", async ({
   page,
@@ -17,18 +18,8 @@ test("reload the current account before editing a stale profile draft", async ({
     return profile.parse(await response.json());
   };
 
-  const owner = {
-    email: "dev-user@debug.local",
-    password: "dev-debug-password",
-  };
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", { data: owner }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: chinese ? "zh-cn" : "en-us" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
+  await setLocale(page.request, chinese ? "zh-cn" : "en-us");
   const original = await readProfile();
   await page.goto("/account/settings/profile");
   const main = page.getByRole("main");
@@ -49,11 +40,7 @@ test("reload the current account before editing a stale profile draft", async ({
   await expect(
     await page.request.post("/api/auth/sign-out", { data: {} }),
   ).toBeOK();
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request, "admin");
   const current = await readProfile();
   expect(current.id).not.toBe(original.id);
   await save.click();
@@ -75,8 +62,6 @@ test("reload the current account before editing a stale profile draft", async ({
   await expect(
     await page.request.post("/api/auth/sign-out", { data: {} }),
   ).toBeOK();
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", { data: owner }),
-  ).toBeOK();
+  await signIn(page.request);
   expect(await readProfile()).toEqual(original);
 });

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { setLocale, signIn } from "./setup";
 
 test("personal agenda URLs open the matching todo or homework when titles repeat", async ({
   baseURL,
@@ -6,16 +7,8 @@ test("personal agenda URLs open the matching todo or homework when titles repeat
   playwright,
 }) => {
   if (!baseURL) throw new Error("Missing workflow origin");
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
+  await setLocale(page.request, "en-us");
   const jwId = 9902001;
   const section = await page.request.get(`/api/catalog/sections/${jwId}`);
   await expect(section).toBeOK();
@@ -139,14 +132,7 @@ test("personal agenda URLs open the matching todo or homework when titles repeat
     });
     try {
       expect((await visitor.get(calendarPath)).status()).toBe(401);
-      await expect(
-        await visitor.post("/api/auth/sign-in/email", {
-          data: {
-            email: "dev-admin@debug.local",
-            password: "dev-admin-password",
-          },
-        }),
-      ).toBeOK();
+      await signIn(visitor, "admin");
       const otherCalendar = await visitor.get(calendarPath);
       await expect(otherCalendar).toBeOK();
       const otherItems = (await otherCalendar.json()).data;

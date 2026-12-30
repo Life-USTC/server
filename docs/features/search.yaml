@@ -19,10 +19,8 @@ access:
     by their catalog features.
 requirements:
 - id: search.campus-journey
-  category: presentation
   rule: Both search surfaces offer shortcuts for timetable, homework, classroom and shuttle queries. Recognized endpoint pairs preserve direction. Ordinary news queries keep their content results.
 - id: search.request-authority
-  category: authorization
   rule: Search page and dialog responses belong to the current root identity, locale and scope.
     Getters read current authority before
     accepting responses, including before a UI refresh. Identity, language, URL-query clearing
@@ -36,7 +34,6 @@ requirements:
     - The old private result is rejected using current authority rather than a stale cached context.
     - No old result or searching state is restored; ordinary default search behavior is preserved.
 - id: search.rest-query-bound
-  category: validation
   expectation:
     kind: input_constraints
     surface: rest
@@ -51,7 +48,6 @@ requirements:
     - The bounded query succeeds.
     - The overlong query returns 400 with the catalog search length error.
 - id: search.term-count-bound
-  category: validation
   requirement_refs: [publications.public-search, young-event.public-search]
   expectation:
     kind: search_terms
@@ -81,7 +77,6 @@ requirements:
     - Both keep the first six distinct terms in order and drop the rest.
     - Duplicate terms collapse before the bound applies.
 - id: search.personal-viewer-overlay
-  category: authorization
   rule: The public search page resolves personal scope from the shell viewer. Anonymous searches never
     request workspace scope or return private results; a viewer change cancels in-flight private requests
     before showing the next viewer's results.
@@ -95,7 +90,6 @@ requirements:
       stale private results before applying the next viewer's response.
     - The page and search dialog distinguish personal todos by priority, completion and Shanghai due time when available. Each selection opens the matching owned task.
 - id: search.public-page
-  category: presentation
   rule: The /search page lists the public groups in search.directory-results for anonymous queries
     and supports keyboard navigation into result destinations.
   acceptance:
@@ -108,7 +102,6 @@ requirements:
       a link use the existing catalog matches. Keep both course and instructor when supplied. Echo
       the original question and leave private workspace searches unchanged.
 - id: search.directory-results
-  category: behavior
   rule: The page, dialog and REST search use the same public activity, organizer and campus room
     directories in both scopes. Each public group has its own limit and links to browse its directory
     with the applied search terms. Academic and link questions use their resolved subject. News and
@@ -135,7 +128,6 @@ requirements:
     - Arrow keys move between results across groups. Tab reaches directory links independently.
       Clearing or replacing a query retires the old links along with its results.
 - id: search.publications
-  category: behavior
   rule: Search folded public current revisions across news and notices. Use the public list interpretation,
     relevance, visibility and representative for each reprint group. Read headlines independently
     of the catalog import cache. A campus topic or news intent puts matching publications first.
@@ -158,7 +150,6 @@ requirements:
     - The next uncached read reflects the revision. Both scopes use the same public rows. Anonymous
       and workspace responses retain their respective cache and viewer boundaries.
 - id: search.exact-section-code
-  category: presentation
   rule: When global search recognizes a complete section code, its newest active literal match leads
     the section results. Matching ignores case. Remaining hits follow the usual semester and section order
     within the result limit.
@@ -170,7 +161,6 @@ requirements:
     - The newest active exact section comes first even when partial matches would fill the dialog.
     - Keyboard selection opens that section.
 - id: search.empty-guidance
-  category: presentation
   rule: The top bar groups the compact search button with the account actions at the right edge.
     Keep the field and View all action legible at phone
     widths and enlarged text sizes. The /search page keeps one scope-aware field. Both the page and
@@ -186,7 +176,6 @@ requirements:
     - Choosing an example or clearing a search with no matches keeps the dialog open and focuses the
       input. View all opens /search with the current search term.
 - id: search.recovery
-  category: consistency
   rule: Only successful searches with no matches show an empty state. On failure or timeout, keep the
     query, remove obsolete results and offer a direct retry. Typing updates the URL in place on /search
     without reloading the page or viewer. Composition waits for committed text.
@@ -203,7 +192,6 @@ requirements:
       remain reachable in landscape.
 capabilities:
   global-search:
-    title: Global Search
     auth: anon
     web:
       pages:
@@ -225,7 +213,6 @@ capabilities:
     graphql: unavailable
     mcp: unavailable
     presentation:
-      kind: fields
       views:
         web:
           primary:

@@ -10,15 +10,15 @@ import {
 } from "@/lib/api/schemas/academic-teacher-response-schemas";
 import { busPreferenceResponseSchema } from "@/lib/api/schemas/bus-response-schemas";
 import { compactOverviewResponseSchema } from "@/lib/api/schemas/overview-response-schemas";
-import { paginationSchema } from "@/lib/api/schemas/response-schema-primitives";
-import { youngEventSummarySchema } from "@/lib/api/schemas/young-event-schemas";
+import { publicUserIdentitySchema as compactUserSchema } from "@/lib/api/schemas/public-user-identity-schema";
 import {
-  compactSemesterSchema,
-  compactUserSchema,
   dateTimeSchema,
-  objectOutputSchema,
-} from "./builders";
+  paginationSchema,
+} from "@/lib/api/schemas/response-schema-primitives";
+import { youngEventSummarySchema } from "@/lib/api/schemas/young-event-schemas";
+import { objectOutputSchema } from "./builders";
 import { compactBusTripSchema } from "./bus";
+import { compactSemesterSchema } from "./catalog-context-schemas";
 import {
   compactScheduleSchema,
   compactScheduleTeacherSchema,

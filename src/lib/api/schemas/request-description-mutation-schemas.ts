@@ -140,7 +140,3 @@ export const descriptionUpsertRequestSchema = z
       anyOf: descriptionTargetReferenceOpenApiAnyOf,
     },
   });
-
-export type DescriptionUpsertRequest = z.infer<
-  typeof descriptionUpsertRequestSchema
->;

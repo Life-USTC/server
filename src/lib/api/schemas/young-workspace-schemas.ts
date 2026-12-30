@@ -82,6 +82,7 @@ export const youngNotificationReadSchema = z.strictObject({
 export const personalCalendarQuerySchema = youngWorkspaceQuerySchema
   .omit({ unread: true })
   .extend({
+    activitiesOnly: booleanQuerySchema.optional(),
     dateFrom: dateInputStringSchema.optional(),
     dateTo: dateInputStringSchema.optional(),
   });

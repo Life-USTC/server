@@ -3,9 +3,9 @@ import {
   handleRouteError,
   jsonResponse,
   notFound,
+  parseResourceIdParam,
   parseRouteSearchParams,
 } from "@/lib/api/helpers";
-import { parseHomeworkId } from "@/lib/api/routes/homework-route-helpers";
 import { getRequestLocale } from "@/lib/api/routes/request-locale";
 import { homeworkDetailQuerySchema } from "@/lib/api/schemas/content-query-schemas";
 import { resolveOptionalApiUserId } from "@/lib/auth/api-auth";
@@ -16,7 +16,7 @@ export async function getHomeworkDetailRoute(
   request: Request,
   params: IdParams,
 ) {
-  const id = parseHomeworkId(params);
+  const id = parseResourceIdParam(params, "homework");
   if (id instanceof Response) return id;
 
   const query = parseRouteSearchParams(

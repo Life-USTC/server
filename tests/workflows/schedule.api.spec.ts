@@ -4,8 +4,9 @@ import {
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
-import { Client as PgClient } from "pg";
+import type { Client as PgClient } from "pg";
 import { z } from "zod";
+import { openDatabase } from "./setup";
 
 const sectionId = randomInt(50_000_000, 60_000_000);
 const sectionJwId = sectionId + 1;
@@ -27,10 +28,7 @@ const day = "2026-04-27";
 
 let db: PgClient | undefined;
 test.beforeAll(async () => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const client = new PgClient({ connectionString });
-  await client.connect();
+  const client = await openDatabase();
   try {
     // Keep teacher ID order distinct from JW ID and insertion order.
     await client.query(`

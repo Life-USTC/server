@@ -107,7 +107,7 @@ export async function resolveApiPrincipal(
         feature: requirement.feature,
         action: requirement.action,
       });
-      identifyObservedUser(verified.sub, "oauth");
+      identifyObservedUser(verified.sub, "oauth", verified.clientId);
       return {
         kind: "oauth",
         userId: verified.sub,

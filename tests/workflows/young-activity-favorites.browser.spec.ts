@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 const favoritesPage = "/workspace/subscriptions/activities";
 const eventFavorites = "/api/workspace/young-event-subscriptions";
@@ -14,9 +14,6 @@ test("saved events combine direct and organizer reasons and keep empty organizer
   baseURL,
   isMobile,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const run = randomUUID();
   const ids = {
     direct: `${run}-00-direct`,
@@ -43,17 +40,14 @@ test("saved events combine direct and organizer reasons and keep empty organizer
   const sourceIds = [ids.first, ids.second, ids.empty, ids.unrelated];
   const organizerPath = (sourceId: string) =>
     `${organizerFavorites}/${encodeURIComponent(`school:${encodeURIComponent(sourceId)}`)}`;
-  const login = await page.request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(login).toBeOK();
+  const login = await signIn(page.request);
   const { user } = await login.json();
   const other = await playwright.request.newContext({
     baseURL,
     extraHTTPHeaders: { origin: baseURL ?? "" },
   });
 
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "YoungOrganization" ("sourceId", name, "nameObservedAt", "nameSourceSha256")
@@ -129,10 +123,7 @@ test("saved events combine direct and organizer reasons and keep empty organizer
       [user.id, `school:${ids.empty}`, ids.empty],
     );
 
-    const otherLogin = await other.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    });
-    await expect(otherLogin).toBeOK();
+    await signIn(other, "admin");
     const otherPage = await other.get(favoritesPage);
     await expect(otherPage).toBeOK();
     expect(await otherPage.text()).not.toContain("Co-hosted activity");
@@ -327,13 +318,7 @@ test("saved events combine direct and organizer reasons and keep empty organizer
 test("each activity and organizer page keeps a consistent snapshot across a withdrawal", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  const login = await page.request.post("/api/auth/sign-in/email", {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(login).toBeOK();
+  const login = await signIn(page.request);
   const { user } = await login.json();
   const prefix = randomUUID();
   const ids = Array.from(
@@ -344,7 +329,7 @@ test("each activity and organizer page keeps a consistent snapshot across a with
   const label = 'Shared, "school"';
   const events = "/activities?list=saved&include=organizers";
   const followed = "/catalog/young-organizers?list=saved";
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "YoungOrganization" ("sourceId", name, "nameObservedAt", "nameSourceYoungId")

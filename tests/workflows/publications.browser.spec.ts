@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test.use({ locale: "en-US" });
 
@@ -8,13 +8,10 @@ test("news and REST keep tied and undated rows on the same visible pages", async
   page,
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const source = `pages-${randomUUID()}`;
   const filters = `source=${source}&organizationLevel=office`;
   const apiFilters = filters + "&type=news";
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       `INSERT INTO "PublicationSource" (id, name, "organizationLevel", "updatedAt")
@@ -151,9 +148,6 @@ test("notices omit archived site labels without hiding a notice or changing the 
   page,
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const site = "中国科学技术大学教务处主页";
   const label = {
     id: randomUUID(),
@@ -168,7 +162,7 @@ test("notices omit archived site labels without hiding a notice or changing the 
     category: "选课",
   };
   const articles = [label, notice];
-  await db.connect();
+  const db = await openDatabase();
   try {
     // Use a real source ID because the archived label is specific to its publisher.
     const inserted = await db.query(
@@ -273,11 +267,8 @@ test("notices omit archived site labels without hiding a notice or changing the 
 test("an article can open an editable todo without saving on cancel", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const id = randomUUID();
-  await db.connect();
+  const db = await openDatabase();
   try {
     await db.query(
       'INSERT INTO "PublicationSource" (id,name,"updatedAt") VALUES ($1,$1,now())',
@@ -295,16 +286,8 @@ test("an article can open an editable todo without saving on cancel", async ({
       'UPDATE "Publication" SET "currentRevisionId"=id WHERE id=$1',
       [id],
     );
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", {
-        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-      }),
-    ).toBeOK();
-    await expect(
-      await page.request.post("/api/account/preferences", {
-        data: { locale: "en-us" },
-      }),
-    ).toBeOK();
+    await signIn(page.request);
+    await setLocale(page.request, "en-us");
     await page.goto("/news/" + id);
     await page.getByRole("button", { name: "Add to todos" }).click();
     const dialog = page.getByRole("dialog");

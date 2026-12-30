@@ -17,7 +17,6 @@ access:
     visit redirects remain browser/REST navigation.
 requirements:
 - id: catalog-link.pin-owner-state
-  category: authorization
   applies_to:
   - link-pin-and-visit
   expectation:
@@ -47,7 +46,6 @@ requirements:
     - Unknown slugs return REST 400 invalid_slug, GraphQL BAD_USER_INPUT or native MCP invalid_slug,
       preserve both owners' exact rows and retain the current ordered pins in REST and native MCP errors.
 - id: catalog-link.transport-list-search-parity
-  category: consistency
   rule: REST, GraphQL and MCP search localized titles, descriptions, pinyin and URLs using the same whitespace-separated tokens.
     All terms must match. The directory retains configured order. REST and MCP accept locale, defaulting to Chinese.
     GraphQL uses the request locale. REST and GraphQL return all matches. MCP page and limit accept 1 to 100 and default to 1 and 20.
@@ -61,7 +59,6 @@ requirements:
     - MCP total describes the whole directory, pagination.total describes the filtered match count,
       and returned describes the number of links on the requested page.
 - id: catalog-link.official-campus-services
-  category: behavior
   rule: The public directory includes official links for classroom availability, payment, teaching
     evaluations, union tickets, learning resources, meeting services, electronic signatures, library
     catalog search, West and Gaoxin study room booking, campus maps, and entry for friends and family.
@@ -79,7 +76,6 @@ requirements:
     - Chinese and English display the configured service names and the same official destinations.
     - Following a service or shortcut uses the canonical campus link resolver.
 - id: catalog-link.public-web-personal-overlay
-  category: authorization
   rule: Public links HTML contains no personal pin or click state. A session-only private, no-store projection
     supplies the current viewer's personal state after hydration.
   acceptance:
@@ -93,7 +89,6 @@ requirements:
     - Hydration merges the owner's confirmed pins and visit counts into the public directory.
       The preferences projection omits the public labels, URLs, icons and search text.
 - id: catalog-link.search-fuzzy
-  category: behavior
   rule: Search lowercases and splits queries on whitespace. Every token must occur in the title, description,
     URL or toneless pinyin fields; an empty query matches all links. Matching is substring-based, not
     edit-distance typo correction.
@@ -106,7 +101,6 @@ requirements:
     - Repeated whitespace and case differences do not change matches; missing tokens reject a link.
     - An empty query matches all links and misspellings are not silently treated as matches.
 - id: catalog-link.web-search-header
-  category: presentation
   rule: One visible global search control appears before filters and results in a shared toolbar on desktop and mobile, with Apply and a filter dialog containing Clear. Name and description filters belong to their data columns; group and URL filters appear in the filter dialog, with pin state and numeric visit comparisons available for a confirmed signed-in viewer. All search and filter drafts are committed by one Apply filters action, operate across every link group, and stay available when no links match.
   acceptance:
     given: A signed-in viewer has the full link directory at desktop and mobile widths.
@@ -115,7 +109,6 @@ requirements:
     - The visible search is in the shared toolbar and searches title, description and domain across all groups.
     - Empty results preserve search and clearing restores the directory.
 - id: catalog-link.web-directory-views
-  category: presentation
   rule: Each website appears in one purpose-based group with a recognizable icon. The Web directory
     defaults to large linked cards, with a list view available at desktop and mobile widths. Both views
     use the same categories, search, and filters. The browser remembers the selected view.
@@ -138,7 +131,6 @@ requirements:
     - When a keyboard save requires a reload, the visible reload action receives focus and
       explains why. A response does not take focus from a new field the viewer has entered.
 - id: catalog-link.pin-limit
-  category: validation
   rule: Currently a maximum of 4 links can be pinned; exceeding this displaces the earliest pinned link.
   rationale: Four slots match the compact overview destination set. A newly selected destination replaces
     the earliest pin when full; repeated pin requests preserve the original timestamp and do not displace
@@ -155,7 +147,6 @@ requirements:
       ordering.
     - Another owner stays unchanged and Web controls reflect the exact persisted final set.
 - id: catalog-link.pin-error-clear
-  category: presentation
   rule: A failed pin/unpin write returns an error and does not report successful state. The Web interface
     retains the last confirmed state and displays a localized failure message.
   acceptance:
@@ -169,7 +160,6 @@ requirements:
     - Both owners' exact persisted pin/click state and the last confirmed pin controls remain unchanged.
     - The buttons recover from pending state and a successful retry updates the pin and clears the error.
 - id: catalog-link.visit-tracking-link
-  category: behavior
   rule: Campus link cards use ordinary GET hyperlinks to the visit resolver, preserving browser link behavior.
   acceptance:
     given: Anonymous and signed-in browsers render the public campus link catalog.
@@ -180,7 +170,6 @@ requirements:
     - The actual click issues GET in a new browser tab and its real server response redirects to the expected
       destination.
 - id: catalog-link.visit-owner-count
-  category: behavior
   rule: A public visit redirect records click count only for its authenticated viewer. Anonymous visits
     do not write personal click state.
   acceptance:
@@ -192,7 +181,6 @@ requirements:
     - Anonymous reads leave all state unchanged; authenticated reads increment only the session owner
       and never change pins.
 - id: catalog-link.pin-write-gate
-  category: authorization
   rule: Pin/unpin controls remain disabled until the viewer's private pin projection succeeds; unresolved
     or failed personal state never initiates a preference write.
   acceptance:
@@ -205,7 +193,6 @@ requirements:
     - Applied public search text and results survive the failed projection and successful retry; editing a new draft leaves results unchanged until Apply.
 capabilities:
   link-browse:
-    title: Link Browse & Search
     auth: anon
     web:
       pages:
@@ -213,7 +200,6 @@ capabilities:
     rest:
       routes:
       - path: /api/catalog/links
-        auth: anon
     graphql:
       fields:
       - name: links
@@ -223,14 +209,12 @@ capabilities:
     mcp:
       tools:
       - name: catalog_link_list
-        auth: anon
         notes:
         - Optional query reuses the web workspace link search behavior across title, description, titlePinyin,
           and descriptionPinyin.
         - Use pagination.totalPages to tell whether to request another page.
         - The public output exposes target URLs but omits personal pin and click state.
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -250,23 +234,19 @@ capabilities:
           - links.slug
           - links.group
           - links.icon
-          tertiary: []
       items:
       - Search input/query
       - Grid/list view mode persisted in browser storage
   link-pin-and-visit:
-    title: Link Pin & Visit
     auth: user
     graphql:
       mutations:
       - name: linkPinSet
-        auth: user
         required_scopes:
         - workspace.link-pin:write
         rest_equivalent: POST /api/workspace/link-pins
         mcp_equivalent: workspace_link_pin_set
       - name: linkPinsSet
-        auth: user
         required_scopes:
         - workspace.link-pin:write
         rest_equivalent: POST /api/workspace/link-pins/batch
@@ -302,9 +282,7 @@ capabilities:
     mcp:
       tools:
       - name: workspace_link_pin_list
-        auth: user
       - name: workspace_link_pin_set
-        auth: user
         notes:
         - Uses the shared catalog link pin service and stores pins per authenticated MCP user.
         - 'Invalid slugs return { success: false, error: "invalid_slug", message, slug, pinnedSlugs, maxPinnedLinks
@@ -312,13 +290,11 @@ capabilities:
         - No MCP visit tool is exposed; visit redirects and click recording are browser/REST navigation
           behavior.
     presentation:
-      kind: fields
       views:
         web:
           primary:
           - link.title
           - link.isPinned
-          secondary: []
           tertiary:
           - link.slug
         mcp-workspace-link-pin-list:
@@ -326,12 +302,9 @@ capabilities:
           - pinnedSlugs
           secondary:
           - maxPinnedLinks
-          tertiary: []
         mcp-workspace-link-pin-set:
           primary:
           - success
-          secondary: []
-          tertiary: []
       items:
       - Pin/unpin button
       - Pinned indicator

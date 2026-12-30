@@ -12,7 +12,7 @@ import {
   compactDetail,
   timeSortValue,
 } from "./calendar-display-helpers";
-import type { calendarEventsForDay } from "./calendar-event-groups";
+import type { calendarEventsByDay } from "./calendar-event-groups";
 import { namePrimary } from "./localized-names";
 import type { WorkspaceTimelineItem } from "./workspace-agenda";
 import type { WorkspaceOverviewExamItem } from "./workspace-controller-types";
@@ -33,7 +33,7 @@ function examRoomsLabel(
 }
 
 export function calendarTimelineItemsForDay(
-  events: ReturnType<typeof calendarEventsForDay>,
+  events: ReturnType<ReturnType<typeof calendarEventsByDay>>,
   copy: ReturnType<typeof getCalendarTimelineCopy>,
 ): WorkspaceTimelineItem[] {
   const { CalendarEventCard: labels } = copy;

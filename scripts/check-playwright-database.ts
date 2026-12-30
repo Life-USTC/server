@@ -1,8 +1,8 @@
-import { unstable_readConfig } from "wrangler";
-
 const overridePrefix = "CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_";
 const legacyPrefix = "WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_";
-const { hyperdrive } = unstable_readConfig({ config: "wrangler.dev.jsonc" });
+const { hyperdrive = [] } = Bun.JSONC.parse(
+  await Bun.file("wrangler.dev.jsonc").text(),
+) as { hyperdrive?: { binding: string; localConnectionString?: string }[] };
 
 const implicitDevelopmentBindings = hyperdrive.filter(
   ({ binding, localConnectionString }) => {

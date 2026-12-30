@@ -33,7 +33,7 @@ test("reach separates accounts and rotates at Shanghai month boundaries", () => 
   assert.match(before.indexes[0], /^reach:[0-9a-f]{32}$/);
   assert.deepEqual(before, {
     indexes: [before.indexes[0]],
-    blobs: ["account_reach_v1", "active"],
+    blobs: ["account_reach_v2", "active"],
     doubles: [midnight / 1000 - 1],
   });
   assert(!JSON.stringify(before).includes(account));

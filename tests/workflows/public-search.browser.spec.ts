@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 test.use({ locale: "en-US" });
 
@@ -7,9 +7,6 @@ test("global search opens the newest active exact section code before partial ma
   page,
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const marker = crypto.randomUUID().slice(0, 7);
   const courseCode = `EE${marker.toUpperCase()}`;
   const courseName = `Electrical Systems Seminar ${marker}`;
@@ -20,7 +17,7 @@ test("global search opens the newest active exact section code before partial ma
   const older = jwId + 8;
   const exact = jwId + 9;
   let courseId: number | undefined;
-  await db.connect();
+  const db = await openDatabase();
   try {
     const course = await db.query(
       'INSERT INTO "Course" ("jwId", code, "nameCn", "nameEn") VALUES ($1, $2, $3, $4) RETURNING id',
@@ -160,11 +157,7 @@ test("search examples and clear stay within the current dialog", async ({
     isMobile ? { width: 320, height: 680 } : { width: 768, height: 960 },
   );
   if (!isMobile) {
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", {
-        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-      }),
-    ).toBeOK();
+    await signIn(page.request);
   }
   await page.goto("/catalog/courses");
   if (isMobile) {

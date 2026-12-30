@@ -1,12 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
-import { Client } from "pg";
+import { openDatabase, setLocale } from "./setup";
 
 test("a suspended student can complete and reopen their own homework across both pages", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
   const studentId = crypto.randomUUID();
   const otherOwnerId = crypto.randomUUID();
   const homeworkId = crypto.randomUUID();
@@ -16,8 +14,7 @@ test("a suspended student can complete and reopen their own homework across both
   const suspensionReason = "Homework completion fixture";
   const sectionJwId = 9902002;
   const completionPath = `/api/workspace/homeworks/${homeworkId}/completion`;
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     const {
       rows: [section],
@@ -84,11 +81,7 @@ test("a suspended student can complete and reopen their own homework across both
         data: { email, password },
       }),
     ).toBeOK();
-    await expect(
-      await page.request.post("/api/account/preferences", {
-        data: { locale: "en-us" },
-      }),
-    ).toBeOK();
+    await setLocale(page.request, "en-us");
 
     await page.goto("/workspace/homeworks");
     await expect(

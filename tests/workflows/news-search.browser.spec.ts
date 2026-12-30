@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import {
+  registerPublicationBatch,
+  removePublicationRun,
+} from "./publication-setup";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 test.use({ locale: "zh-CN" });
 
@@ -8,9 +12,6 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
   page,
   isMobile,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const clientRunId = randomUUID();
   const sourceId = `question-${clientRunId}`;
   const host = "search-reader.example";
@@ -21,33 +22,24 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
   const question = "本科生有哪些奖学金可以申请";
   const timetable = "高新校区的校车时刻表在哪里看？";
   const name = "校园服务中心";
-  await db.connect();
+  const db = await openDatabase();
   try {
-    await expect(
-      await page.request.post("/api/ingestion/publications/batches", {
-        headers: {
-          "X-Publication-Ingestion-Secret": "local-publication-workflow",
-        },
-        data: {
-          protocolVersion: "1",
-          producerVersion: "playwright",
-          clientRunId,
-          batchId: randomUUID(),
-          observedAt,
-          sources: [{ id: sourceId, name, allowedHosts: [host] }],
-          items: [shuttle, award].map((title, index) => ({
-            title,
-            bodyText: title === award ? `请填写${phrase}。` : undefined,
-            sourceId,
-            observedAt,
-            publishedAt: observedAt,
-            publicationType: "notice",
-            canonicalUrl: `https://${host}/${clientRunId}/${index}`,
-            revisionHash: String(index + 1).repeat(64),
-          })),
-        },
-      }),
-    ).toBeOK();
+    await registerPublicationBatch(page.request, {
+      clientRunId,
+      batchId: randomUUID(),
+      observedAt,
+      sources: [{ id: sourceId, name, allowedHosts: [host] }],
+      items: [shuttle, award].map((title, index) => ({
+        title,
+        bodyText: title === award ? `请填写${phrase}。` : undefined,
+        sourceId,
+        observedAt,
+        publishedAt: observedAt,
+        publicationType: "notice",
+        canonicalUrl: `https://${host}/${clientRunId}/${index}`,
+        revisionHash: String(index + 1).repeat(64),
+      })),
+    });
     const main = page.getByRole("main");
     const awardLink = main.getByRole("link", { name: award, exact: true });
     const search = new URLSearchParams({ query: phrase, source: sourceId });
@@ -130,16 +122,8 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
       `/notices?${new URLSearchParams({ query: timetable, fold: "1" })}`,
     );
 
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", {
-        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-      }),
-    ).toBeOK();
-    await expect(
-      await page.request.post("/api/account/preferences", {
-        data: { locale: "zh-cn" },
-      }),
-    ).toBeOK();
+    await signIn(page.request);
+    await setLocale(page.request, "zh-cn");
     await page.goto(`/search?q=${encodeURIComponent(question)}`);
     const result = main
       .getByRole("group", { name: "新闻与公告", exact: true })
@@ -229,14 +213,7 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
       "校车",
     );
   } finally {
-    await db.query(
-      'DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN (SELECT id FROM "Publication" WHERE "sourceId"=$1)',
-      [sourceId],
-    );
-    await db.query('DELETE FROM "PublicationSource" WHERE id=$1', [sourceId]);
-    await db.query('DELETE FROM "IngestionRun" WHERE "clientRunId"=$1', [
-      clientRunId,
-    ]);
+    await removePublicationRun(db, clientRunId, [sourceId]);
     await db.end();
   }
 });

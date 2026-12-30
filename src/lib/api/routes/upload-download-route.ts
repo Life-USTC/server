@@ -1,10 +1,11 @@
 import { buildContentDisposition } from "@/features/uploads/lib/upload-utils";
 import { findDownloadableUpload } from "@/features/uploads/server/upload-service";
-import { handleRouteError, notFound } from "@/lib/api/helpers";
 import {
-  parseUploadId,
-  uploadPreviewHtml,
-} from "@/lib/api/routes/upload-route-helpers";
+  handleRouteError,
+  notFound,
+  parseResourceIdParam,
+} from "@/lib/api/helpers";
+import { uploadPreviewHtml } from "@/lib/api/routes/upload-route-helpers";
 import { requireAuth } from "@/lib/auth/api-auth";
 import { getStorageObjectResponse } from "@/lib/storage/r2-object";
 
@@ -20,11 +21,8 @@ export async function getUploadDownloadRoute(
   if (auth instanceof Response) return auth;
   const { userId } = auth;
 
-  const parsed = parseUploadId(params);
-  if (parsed instanceof Response) {
-    return parsed;
-  }
-  const id = parsed.id;
+  const id = parseResourceIdParam(params, "upload");
+  if (id instanceof Response) return id;
 
   try {
     const upload = await findDownloadableUpload(id, userId);

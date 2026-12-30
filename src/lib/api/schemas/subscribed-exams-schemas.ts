@@ -53,9 +53,6 @@ export const subscribedExamsQuerySchema = z
     },
   );
 
-export const subscribedExamsResponseSchema =
-  createPaginatedSchema(subscribedExamSchema);
-
 // Project the richer shared read model onto the existing public exam DTO.
 const subscribedExamDtoSchema = subscribedExamSchema.extend({
   section: subscribedExamSchema.shape.section

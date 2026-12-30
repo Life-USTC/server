@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase, setLocale, signIn } from "./setup";
 
 const owner = "dev-user@debug.local";
 const role = /^(班级身份|Role in this class)( · .+)?$/;
@@ -26,11 +26,7 @@ async function expectDialogFits(dialog: Locator) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: owner, password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
 });
 
 test("each section role persists across languages, layouts and reopening the editor", async ({
@@ -42,9 +38,6 @@ test("each section role persists across languages, layouts and reopening the edi
   const initialSections: { jwId: number; kind: string }[] = (
     await before.json()
   ).subscription.sections;
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const row = page
     .locator("main [data-grouped-by=semester] li:visible")
     .filter({
@@ -52,17 +45,13 @@ test("each section role persists across languages, layouts and reopening the edi
     });
   const edit = row.getByRole("button", { name: role });
   const dialog = page.getByRole("dialog", { name: role });
-  await db.connect();
+  const db = await openDatabase();
   try {
     expect((await db.query(membership, [owner])).rows).toEqual([
       { kind: "regular" },
     ]);
-    for (const locale of ["zh-cn", "en-us"]) {
-      await expect(
-        await page.request.post("/api/account/preferences", {
-          data: { locale },
-        }),
-      ).toBeOK();
+    for (const locale of ["zh-cn", "en-us"] as const) {
+      await setLocale(page.request, locale);
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 844 });
         if (width === 1280) {
@@ -126,9 +115,7 @@ test("personal calendar shows the course role inside and outside the selected se
       await page.request.patch(endpoint, { data: { kind } }),
     ).toBeOK();
   };
-  await expect(
-    await page.request.post("/api/account/preferences", { data: { locale } }),
-  ).toBeOK();
+  await setLocale(page.request, locale);
   const day = page.locator('button[data-date="2026-04-30"]');
   const course = page.locator(
     '#agenda-2026-04-30 a[href="/catalog/sections/9902001#schedule"]',
@@ -190,11 +177,7 @@ test("a section role stays selected and a failed save can be retried without los
   page,
   isMobile,
 }) => {
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
   await page.goto("/workspace/subscriptions");
   const row = page
     .locator("main [data-grouped-by=semester] li:visible")
@@ -230,10 +213,7 @@ test("a section role stays selected and a failed save can be retried without los
     await page.context().setOffline(false);
   }
 
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     // Hold just this membership until the user tries to dismiss the pending edit.
     await db.query("BEGIN");
@@ -294,11 +274,7 @@ test("a section role stays selected and a failed save can be retried without los
 test("dismissed imports stay closed and an obsolete match cannot replace a new search", async ({
   page,
 }) => {
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
   await page.goto("/workspace/subscriptions");
   const main = page.getByRole("main");
   const bulk = main.getByRole("button", {
@@ -320,10 +296,7 @@ test("dismissed imports stay closed and an obsolete match cannot replace a new s
   await bulk.click();
   await dialog.getByRole("combobox").selectOption({ label: "Spring 2026" });
   await codes.fill("IS3003.01");
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     // Keep the lookup pending while the owner closes it and starts another action.
     await db.query("BEGIN");
@@ -384,15 +357,8 @@ test("a bulk review keeps corrections and saves only newly selected sections", a
   page,
   isMobile,
 }) => {
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  await setLocale(page.request, "en-us");
+  const db = await openDatabase();
   type Membership = {
     userId: string;
     sectionId: number;
@@ -529,11 +495,7 @@ test("a bulk review keeps corrections and saves only newly selected sections", a
 test("an empty subscription filter can be corrected without losing other drafts", async ({
   page,
 }) => {
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
   await page.goto("/workspace/subscriptions");
   const main = page.getByRole("main");
   const query = main.getByRole("searchbox", {
@@ -613,11 +575,7 @@ test("a saved section can be kept after an offline unsubscribe attempt", async (
   page,
   isMobile,
 }) => {
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
   if (isMobile) await page.setViewportSize({ width: 320, height: 640 });
   const [viewer] = await Promise.all([
     page.waitForResponse(
@@ -677,18 +635,13 @@ test("adding a section to the schedule offers role management and shows the save
   const favorited = isMobile ? "已收藏" : "Saved";
   const roleText = isMobile ? "助教" : "Teaching assistant";
   const manageRole = isMobile ? "管理班级身份" : "Manage role";
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const deleteMembership = `DELETE FROM "UserSectionSubscription" subscription
     USING "User" u, "Section" s
     WHERE subscription."userId" = u.id AND subscription."sectionId" = s.id
       AND u.email = $1 AND s."jwId" = 9902001`;
   try {
-    await expect(
-      await page.request.post("/api/account/preferences", { data: { locale } }),
-    ).toBeOK();
+    await setLocale(page.request, locale);
     const {
       rows: [original],
     } = await db.query(
@@ -809,24 +762,17 @@ test("a long course name stays inside the subscription list and confirmation", a
   page,
   isMobile,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
   const name = "Astrophysics_$&_{name}_WednesdayEveningObservatoryPracticum";
   const course = 9901002;
   const rename = 'UPDATE "Course" SET "nameEn" = $1 WHERE "jwId" = $2';
-  await db.connect();
+  const db = await openDatabase();
   try {
     const {
       rows: [original],
     } = await db.query('SELECT "nameEn" FROM "Course" WHERE "jwId" = $1', [
       course,
     ]);
-    await expect(
-      await page.request.post("/api/account/preferences", {
-        data: { locale: "en-us" },
-      }),
-    ).toBeOK();
+    await setLocale(page.request, "en-us");
     if (isMobile) await page.setViewportSize({ width: 320, height: 640 });
     await db.query(rename, [name, course]);
     try {

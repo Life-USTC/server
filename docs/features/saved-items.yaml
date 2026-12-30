@@ -15,7 +15,6 @@ access:
   agent: The delegated grant must cover workspace.saved-item and the corresponding subscription scope for sections, events and organizers.
 requirements:
 - id: saved-items.owner-state
-  category: authorization
   rule: The authenticated principal owns each saved target. A saved section, event or organizer is the corresponding subscription or follow. The saved-item surface requires its own grant and the target's read or write permission.
   acceptance:
     given: Two accounts, a signed-out visitor and delegated clients with distinct resources and scopes.
@@ -30,7 +29,6 @@ requirements:
     - Room bookmarks use canonical campus map codes, including classrooms with schedules only. A static floor image alone cannot validate a bookmark.
     - Saving an organizer enables updates. Each of its events has a separate star. Saving courses, teachers, publications or rooms adds no class or event. Website pins retain their own order.
 - id: saved-items.directory
-  category: consistency
   rule: Use course and section jwId, teacher id, publication id, Young event youngId, organizerId and normalized map code. Open the public detail when available.
   acceptance:
     given: Favorites across directories, a renamed record and a publication that has been withdrawn.
@@ -41,7 +39,6 @@ requirements:
     - A new save requires an existing target. Withdrawn articles are absent from search and state and can still be removed by ID.
     - An organizer whose last activity disappeared keeps a distinct link to its entry in the owner's saved organizers.
 - id: saved-items.web-scopes
-  category: presentation
   rule: Each supported directory has a saved selection. The cross-directory view at /search?list=saved accepts q and type. Each target has one star and one state across entry points. Role and reminder editors manage settings for a saved target.
   acceptance:
     given: One viewer has saved a co-taught class and one instructor. A second viewer has saved neither.
@@ -54,16 +51,7 @@ requirements:
     - Removing a favorite refreshes the personal selection. A failed write never displays a confirmed success.
 capabilities:
   saved-items:
-    title: Read and update favorites
     auth: user
-    links:
-      models:
-      - User
-      - SavedItem
-      - UserSectionSubscription
-      - UserYoungEventSubscription
-      - UserYoungOrganizerSubscription
-      - UserYoungSchoolOrganizerFavorite
     web:
       pages:
       - /catalog/sections

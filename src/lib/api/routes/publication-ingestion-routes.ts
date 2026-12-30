@@ -23,12 +23,12 @@ import {
   publicationIngestionBatchRequestSchema,
   publicationObjectPlanRequestSchema,
   publicationObjectUploadParamsSchema,
-} from "@/lib/api/schemas/request-schemas";
+} from "@/lib/api/schemas/request-publication-ingestion-schemas";
 import {
   publicationIngestionBatchResponseSchema,
   publicationObjectPlanResponseSchema,
   publicationObjectUploadResponseSchema,
-} from "@/lib/api/schemas/response-schemas";
+} from "@/lib/api/schemas/response-publication-ingestion-schemas";
 import { requirePublicationIngestionPrincipal } from "@/lib/auth/publication-ingestion-auth";
 
 function mapIngestionError(error: unknown) {

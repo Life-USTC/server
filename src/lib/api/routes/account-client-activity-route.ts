@@ -10,7 +10,7 @@ import {
   parseRouteSearchParams,
   unauthorized,
 } from "@/lib/api/helpers";
-import { accountClientActivityQuerySchema } from "@/lib/api/schemas/request-schemas";
+import { accountClientActivityQuerySchema } from "@/lib/api/schemas/misc-query-schemas";
 import { resolveApiPrincipal } from "@/lib/auth/api-auth";
 
 export async function getAccountClientActivityRoute(request: Request) {

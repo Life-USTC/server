@@ -93,3 +93,7 @@ export async function listWorkspaceAssignments(
     }),
   );
 }
+
+export type HomeworkWithSection = Awaited<
+  ReturnType<typeof listWorkspaceAssignments>
+>[number];

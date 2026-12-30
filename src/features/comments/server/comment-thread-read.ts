@@ -2,6 +2,7 @@
 import { Prisma } from "@/generated/prisma/client";
 import type { ViewerContext } from "@/lib/auth/viewer-context";
 import { getUserRlsTransactionClient } from "@/lib/db/rls-context";
+import { buildPaginatedResponse } from "@/lib/pagination";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 import {
   type CommentDbClient,
@@ -29,6 +30,8 @@ import {
   createCommentStageCounter,
   observeCommentStage,
 } from "./comment-stage-analytics";
+import { commentListTargetPayload } from "./comment-target-payload";
+import type { ResolvedCommentTargetReference } from "./comment-target-types";
 import type { ResolvedCommentTarget } from "./comment-utils";
 
 type CommentRootPageRow = {
@@ -406,4 +409,33 @@ export async function loadCommentThread(input: {
     repliesNextCursorByRootId,
   });
   return { comments: roots, hiddenCount, total, viewer };
+}
+
+export async function loadCommentListPage(
+  { target, targetType }: Extract<ResolvedCommentTargetReference, { ok: true }>,
+  pagination: { page: number; pageSize: number; skip: number },
+  viewerUserId: string | null,
+) {
+  const { comments, hiddenCount, total, viewer } = await loadCommentThread({
+    target,
+    pagination,
+    viewerUserId,
+  });
+  return {
+    ...buildPaginatedResponse(
+      comments,
+      pagination.page,
+      pagination.pageSize,
+      total,
+    ),
+    meta: {
+      hiddenCount,
+      viewer,
+      target: await runCloudflareTraceSpan(
+        "target.payload",
+        { targetType },
+        () => commentListTargetPayload(targetType, target),
+      ),
+    },
+  };
 }

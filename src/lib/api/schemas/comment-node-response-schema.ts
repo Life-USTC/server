@@ -25,56 +25,35 @@ export const commentReactionSummarySchema = z.object({
   viewerHasReacted: z.boolean(),
 });
 
-export type CommentNode = {
-  id: string;
-  body: string;
-  renderedBody: string;
-  visibility: string;
-  status: string;
-  author: z.infer<typeof commentAuthorSummarySchema> | null;
-  authorHidden: boolean;
-  isAnonymous: boolean;
-  isAuthor: boolean;
-  createdAt: string;
-  updatedAt: string;
-  parentId: string | null;
-  rootId: string | null;
+export const commentNodeBaseSchema = z.object({
+  id: z.string(),
+  body: z.string(),
+  renderedBody: z.string(),
+  visibility: z.string(),
+  status: z.string(),
+  author: commentAuthorSummarySchema.nullable(),
+  authorHidden: z.boolean(),
+  isAnonymous: z.boolean(),
+  isAuthor: z.boolean(),
+  createdAt: dateTimeSchema,
+  updatedAt: dateTimeSchema,
+  parentId: z.string().nullable(),
+  rootId: z.string().nullable(),
+  repliesNextCursor: z.string().nullable(),
+  isAncestryPlaceholder: z.boolean().optional(),
+  attachments: z.array(commentAttachmentSummarySchema),
+  reactions: z.array(commentReactionSummarySchema),
+  canReact: z.boolean(),
+  canReply: z.boolean(),
+  canEdit: z.boolean(),
+  canDelete: z.boolean(),
+  canModerate: z.boolean(),
+});
+
+export type CommentNode = z.infer<typeof commentNodeBaseSchema> & {
   replies: CommentNode[];
-  repliesNextCursor: string | null;
-  isAncestryPlaceholder?: boolean;
-  attachments: z.infer<typeof commentAttachmentSummarySchema>[];
-  reactions: z.infer<typeof commentReactionSummarySchema>[];
-  canReact: boolean;
-  canReply: boolean;
-  canEdit: boolean;
-  canDelete: boolean;
-  canModerate: boolean;
 };
 
 export const commentNodeSchema: z.ZodType<CommentNode> = z.lazy(() =>
-  z.object({
-    id: z.string(),
-    body: z.string(),
-    renderedBody: z.string(),
-    visibility: z.string(),
-    status: z.string(),
-    author: commentAuthorSummarySchema.nullable(),
-    authorHidden: z.boolean(),
-    isAnonymous: z.boolean(),
-    isAuthor: z.boolean(),
-    createdAt: dateTimeSchema,
-    updatedAt: dateTimeSchema,
-    parentId: z.string().nullable(),
-    rootId: z.string().nullable(),
-    replies: z.array(commentNodeSchema),
-    repliesNextCursor: z.string().nullable(),
-    isAncestryPlaceholder: z.boolean().optional(),
-    attachments: z.array(commentAttachmentSummarySchema),
-    reactions: z.array(commentReactionSummarySchema),
-    canReact: z.boolean(),
-    canReply: z.boolean(),
-    canEdit: z.boolean(),
-    canDelete: z.boolean(),
-    canModerate: z.boolean(),
-  }),
+  commentNodeBaseSchema.extend({ replies: z.array(commentNodeSchema) }),
 );

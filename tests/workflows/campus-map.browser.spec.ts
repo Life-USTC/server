@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.use({ locale: "zh-CN" });
+
 test("an event opens its own location and AED stays in the current campus", async ({
   page,
 }) => {
@@ -89,13 +91,14 @@ test("the map only requests related content after a search or selection", async 
   expect(requests).toHaveLength(1);
 });
 
-test("campus overview skips models, motion tiles and room geometry", async ({
+test("campus overview skips detail assets and loads nearby streets once on zoom", async ({
   page,
 }) => {
   const assets: string[] = [];
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
-    if (/^\/atlas\/(models|sites|indoor)/.test(path)) assets.push(path);
+    if (/^\/atlas\/(models|sites|indoor|nearby\.json)/.test(path))
+      assets.push(path);
   });
   await page.goto("/campus/map");
   await expect(page.locator("#mapview")).toHaveAttribute(
@@ -104,6 +107,23 @@ test("campus overview skips models, motion tiles and room geometry", async ({
   );
   await expect(page.locator("#paper")).toBeVisible();
   expect(assets).toEqual([]);
+
+  const east = page.getByRole("button", { name: "东校区，放大查看" });
+  const detail = page.waitForResponse("**/atlas/nearby.json");
+  await east.click();
+  expect((await detail).ok()).toBeTruthy();
+  await page.goBack();
+  await expect(page.locator("#mapview")).toHaveAttribute("data-scope", "all");
+  await east.click();
+  await expect(page.locator("#mapview")).toHaveAttribute("data-scope", "east");
+  await expect
+    .poll(async () =>
+      Number(await page.locator("#mapview").getAttribute("data-zoom")),
+    )
+    .toBeGreaterThan(0.1);
+  expect(assets.filter((path) => path === "/atlas/nearby.json")).toHaveLength(
+    1,
+  );
 });
 
 test("retry and paginate the current map search", async ({ page }) => {

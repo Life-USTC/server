@@ -4,6 +4,7 @@ import {
   campusWeekStartKey,
   requireCampusDateKeyForValue,
 } from "@/lib/time/campus-date";
+import { setLocale, signIn } from "./setup";
 
 test.use({ locale: "zh-CN", timezoneId: "America/Los_Angeles" });
 
@@ -15,11 +16,7 @@ test("section homework opens from both the timeline and the full list", async ({
   const { id: sectionId } = await (
     await request.get(`/api/catalog/sections/${jwId}`)
   ).json();
-  await expect(
-    await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
+  await signIn(request);
 
   const nextWeek = addCampusDays(
     campusWeekStartKey(requireCampusDateKeyForValue(new Date())),
@@ -154,19 +151,8 @@ test("section homework opens from both the timeline and the full list", async ({
       "作业｜",
     );
 
-    await expect(
-      await page.request.post("/api/auth/sign-in/email", {
-        data: {
-          email: "dev-user@debug.local",
-          password: "dev-debug-password",
-        },
-      }),
-    ).toBeOK();
-    await expect(
-      await page.request.post("/api/account/preferences", {
-        data: { locale: "zh-cn" },
-      }),
-    ).toBeOK();
+    await signIn(page.request);
+    await setLocale(page.request, "zh-cn");
     await page.goto(`/catalog/sections/${jwId}?view=table#homework`);
     await expect(
       homeworkTable.getByRole("button", { name: "编辑记录" }),
@@ -287,16 +273,8 @@ test.describe("English section navigation", () => {
 });
 
 test("workspace homework switches views at every width", async ({ page }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "zh-cn" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
+  await setLocale(page.request, "zh-cn");
   await page.goto("/workspace/homeworks");
   const view = page.getByRole("group", { name: "显示方式" });
   const cards = view.getByRole("button", { name: "卡片" });
@@ -320,16 +298,8 @@ test("workspace homework offers exact detail links before personal completion is
   page,
   isMobile,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
+  await setLocale(page.request, "en-us");
   const jwId = 9902004;
   const section = await page.request.get(`/api/catalog/sections/${jwId}`);
   await expect(section).toBeOK();
@@ -445,16 +415,8 @@ test("workspace homework offers exact detail links before personal completion is
 test("a homework discussion is available from the workspace and the section", async ({
   page,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
+  await setLocale(page.request, "en-us");
   await page.goto("/workspace/homeworks");
   const task = page.getByRole("link", { name: "历史学期复盘作业" }).first();
   await expect(
@@ -520,16 +482,8 @@ test("a homework discussion is available from the workspace and the section", as
 test("retain a section homework draft and retry unconfirmed edits and deletions", async ({
   page,
 }) => {
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
+  await setLocale(page.request, "en-us");
 
   const { id: sectionId } = await (
     await page.request.get("/api/catalog/sections/9902005")
@@ -633,21 +587,9 @@ test("a collaborator can rename homework without overwriting a newer description
   page,
   request,
 }) => {
-  await expect(
-    await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await signIn(request);
+  await signIn(page.request, "admin");
+  await setLocale(page.request, "en-us");
 
   const { id: sectionId } = await (
     await request.get("/api/catalog/sections/9902005")
@@ -772,11 +714,7 @@ test("section homework confirmations can be retried only by the account that ope
   };
 
   await signIn(owner);
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
   const profile = await page.request.get("/api/account/profile");
   await expect(profile).toBeOK();
   const { id: ownerId } = await profile.json();

@@ -1,12 +1,20 @@
 import { paginatedSectionHistoryResponseSchema } from "@/features/catalog/lib/section-history-response-schemas";
+import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
-import { getPrisma } from "@/lib/db/prisma";
-import { paginatedQuery } from "@/lib/query-pagination";
+import { prisma } from "@/lib/db/prisma";
+import { buildSqlPageResponse, type PageRow } from "@/lib/db/sql-page";
+import { normalizePagination } from "@/lib/pagination";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
-import { sectionSummarySelect } from "./academic-query-includes";
-import { toSectionSummaryDto } from "./academic-summary-dto-mappers";
+import {
+  type SectionSummaryRecord,
+  toSectionSummaryDto,
+} from "./academic-summary-dto-mappers";
+import { orderedCatalogIdsSql } from "./catalog-aggregate-read";
 import { cachedCatalogListRead } from "./catalog-list-cache";
-import { SECTION_HISTORY_ORDER } from "./section-history-order";
+import {
+  sectionSummaryColumns,
+  sectionSummaryRelations,
+} from "./section-summary-read-model";
 
 export type SectionHistoryScope =
   { kind: "course"; jwId: number } | { kind: "teacher"; id: number };
@@ -24,44 +32,46 @@ export async function listSectionHistory(input: {
     pagination,
     shape: "scoped-history-v2",
     load: async () => {
-      const prisma = getPrisma(locale);
       const parent =
         scope.kind === "course"
-          ? await prisma.course.findUnique({
-              where: { jwId: scope.jwId },
-              select: { id: true },
-            })
-          : await prisma.teacher.findUnique({
-              where: { id: scope.id },
-              select: { id: true },
-            });
-      if (!parent) return null;
+          ? Prisma.sql`SELECT id FROM "Course" WHERE "jwId" = ${scope.jwId}`
+          : Prisma.sql`SELECT id FROM "Teacher" WHERE id = ${scope.id}`;
       const where =
         scope.kind === "course"
-          ? { courseId: parent.id }
-          : { teachers: { some: { id: parent.id } } };
-      const result = await paginatedQuery(
-        (skip, take) =>
-          prisma.section.findMany({
-            where,
-            skip,
-            take,
-            select: { ...sectionSummarySelect, retiredAt: true },
-            orderBy: SECTION_HISTORY_ORDER,
-          }),
-        () => prisma.section.count({ where }),
-        pagination.page,
-        pagination.pageSize,
+          ? Prisma.sql`s."courseId" = (SELECT id FROM parent)`
+          : Prisma.sql`EXISTS (
+            SELECT 1 FROM "_SectionTeachers" membership
+            WHERE membership."A" = s.id AND membership."B" = (SELECT id FROM parent)
+          )`;
+      // Upstream term IDs only break equal-date ties. Keep undated terms last.
+      const page = normalizePagination(pagination);
+      const selection = orderedCatalogIdsSql(
+        {
+          id: Prisma.sql`s.id`,
+          from: Prisma.sql`"Section" s LEFT JOIN "Semester" m ON m.id = s."semesterId"`,
+          where,
+          orderBy: Prisma.sql`m."startDate" DESC NULLS LAST, m."jwId" DESC, s."jwId" ASC`,
+        },
+        page,
       );
-      return paginatedSectionHistoryResponseSchema.parse({
-        ...result,
-        data: result.data.map((section) => ({
+      const rows = await prisma.$queryRaw<
+        PageRow<SectionSummaryRecord & { retiredAt: Date | null }>[]
+      >`
+        WITH parent AS MATERIALIZED (${parent})
+        SELECT page.total, ${sectionSummaryColumns}, s."retiredAt"
+        FROM parent CROSS JOIN (${selection}) page
+        ${sectionSummaryRelations}
+        ORDER BY selected.position
+      `;
+      if (!rows.length) return null;
+      return paginatedSectionHistoryResponseSchema.parse(
+        buildSqlPageResponse(rows, "id", page, (section) => ({
           ...toSectionSummaryDto(section, locale),
           retiredAt: section.retiredAt
             ? toShanghaiIsoString(section.retiredAt)
             : null,
         })),
-      });
+      );
     },
   });
 }

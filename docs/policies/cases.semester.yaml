@@ -3,75 +3,31 @@ id: cases.semester
 title: 'Cross-feature scenarios: semester'
 requirements:
 - id: cases.semester.no-current-semester-1
-  category: behavior
-  topic: no-current-semester
-  rule: When no current semester is available, /workspace/overview labels the semester context as unavailable.
-    Independently available todos, subscribed activities, and past-term learning records remain accessible.
-  acceptance:
-    given: An isolated user has a pending todo, a subscribed activity, and historical section homework; no semester date range covers the explicit 2030 snapshot.
-    when: The user opens the overview at desktop and mobile widths in Chinese and English, follows the workspace navigation to Todos and the overview past-homework link, then opens activity subscriptions.
-    then:
-    - The overview explicitly reports that the current semester is unavailable without calling an inferred past or future term current.
-    - The todo, historical homework, and subscribed activity remain reachable in their real workspace pages and the activity API retains the subscription.
-    - An undated todo does not create an empty urgency or upcoming band; its full inventory stays reachable through workspace navigation.
+  rule: >-
+    When no current semester exists, /workspace/overview labels the term unavailable without
+    inferring a past or future one. Personal todos, subscribed activities and historical learning
+    stay reachable. An undated todo stays in its full list without creating an empty overview band.
 - id: cases.semester.no-current-semester-2
-  category: behavior
-  topic: no-current-semester
-  rule: The no-current-semester state links to catalog browsing and existing subscribed-section history. A
-    code-import flow requires selection of an available semester when no current semester can supply its scope.
-  acceptance:
-    given: An isolated user retains a historical section subscription while no stored semester covers the explicit 2030 snapshot.
-    when: The user follows the no-current-semester recovery links and opens code import at the same reference time in Chinese and English.
-    then:
-    - Catalog course and section links remain available, and the history link opens the existing subscribed section.
-    - Code matching starts with no selected semester and stays disabled until an available semester is selected.
-    - Selecting the historical semester matches the actual section with its original code and semester label.
+  rule: >-
+    Without a current semester, keep catalog browsing and subscribed history reachable. Code
+    matching starts with no term selected and is disabled until the user picks one. The selected
+    term returns its actual Section, code and semester label.
 - id: cases.semester.only-non-current-semester-subscriptions-1
-  category: behavior
-  topic: only-non-current-semester-subscriptions
-  rule: When subscriptions exist only in other semesters, the workspace reports zero current-semester subscriptions
-    and labels any historical work with its actual term instead of relabeling it current.
-  acceptance:
-    given: An isolated user subscribes only to a Fall 2025 section with historical homework while Spring 2026 is current at the explicit snapshot date.
-    when: The user opens the overview, historical homework, and section subscriptions in Chinese and English.
-    then:
-    - The overview reports no current-term subscriptions and explains the historical-only selection without claiming that current-semester data is unavailable.
-    - Historical homework retains its Fall 2025 label and the sole subscribed section remains in the Fall 2025 group.
+  rule: >-
+    Historical-only subscriptions report zero current selections without implying that semester data
+    is unavailable. Keep the real term on historical assignments and group past sections by that
+    term.
 - id: cases.semester.only-non-current-semester-subscriptions-3
-  category: behavior
-  topic: only-non-current-semester-subscriptions
-  rule: Must keep past-term homework, schedules, and subscribed sections reachable from the empty state.
-  acceptance:
-    given: A signed-in user subscribes only to a previous-semester section that has historical homework and
-      schedule rows.
-    when: At a 390-pixel viewport, the user opens the workspace overview, requests the historical homework
-      and date-bounded schedule endpoints, and follows the homework and schedule recovery links.
-    then:
-    - The overview has no horizontal overflow and exposes past homework, schedule, and section links.
-    - The homework response contains the subscribed section’s historical homework; the schedule response contains
-      its date-bounded schedule rows.
-    - The homework link reaches the historical item, and the schedule link selects the previous semester and
-      displays the subscribed course.
+  rule: >-
+    Keep historical sections, homework and date-bounded schedules reachable at the empty overview.
+    Links open the exact assignment or the previous term's schedule. Avoid horizontal overflow.
 - id: cases.semester.cross-semester-browsing-3
-  category: behavior
-  topic: cross-semester-browsing
-  rule: Homework shown across semesters includes its section semester; missing semester data is labeled unknown.
-  acceptance:
-    given: An isolated user subscribes to sections in Spring 2026, Fall 2025, and no semester, each containing a published homework.
-    when: The browser selects All in workspace homework in both locales at desktop and mobile widths.
-    then:
-    - Every homework row or card displays its actual section semester.
-    - The missing-semester homework displays Unknown or 未知 without borrowing another section's term.
+  rule: >-
+    Show each homework's actual Section semester in rows and cards, or localized Unknown when
+    absent.
 - id: cases.semester.cross-semester-browsing-4
-  category: behavior
-  topic: cross-semester-browsing
-  rule: Exams shown across semesters include their section semester; missing semester data is labeled unknown.
-  acceptance:
-    given: An isolated user subscribes to sections in Spring 2026, Fall 2025, and no semester, each containing a published written-exam fact.
-    when: The browser selects All in workspace exams in both locales at desktop and mobile widths.
-    then:
-    - Every exam row or card displays its actual section semester.
-    - The missing-semester exam displays Unknown or 未知 without borrowing another section's term.
+  rule: >-
+    Show each exam's actual Section semester in rows and cards, or localized Unknown when absent.
 refs:
 - feature: overview
   capability: authenticated-overview
@@ -79,15 +35,6 @@ refs:
   capability: batch-subscribe-by-codes
 - feature: subscribed-sections
   capability: subscribed-sections-tab
-topics:
-- id: no-current-semester
-  title: No current semester
-- id: only-non-current-semester-subscriptions
-  title: Only non current semester subscriptions
-- id: cross-semester-browsing
-  title: Cross semester browsing
-- id: scenario-guidance
-  title: Scenario guidance
 rationale:
 - The zero-current-subscription explanation is part of cases.semester.only-non-current-semester-subscriptions-1 alongside accurate historical term labels.
 - Course-offering term labels and the absence of a single inferred course term are verified by cases.disambiguation.multiple-sections-same-course-1.

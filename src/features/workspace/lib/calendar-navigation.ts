@@ -6,8 +6,9 @@ import {
 import type { WorkspaceCalendarData } from "./workspace-controller-types";
 
 function semesterStart(calendar: WorkspaceCalendarData, today: string) {
-  const days = new Set(calendar.semesterWeeks?.flat());
-  if (!days.size || days.has(today)) return calendar.referenceDate ?? today;
+  const range = calendar.semesterRange;
+  if (!range || (range.first <= today && today <= range.last))
+    return calendar.referenceDate ?? today;
   // A past term opens on the first class, exam or homework in that term.
   let first: string | undefined;
   for (const events of [
@@ -16,11 +17,16 @@ function semesterStart(calendar: WorkspaceCalendarData, today: string) {
     calendar.semesterHomeworks,
   ]) {
     for (const { dateKey } of events) {
-      if (dateKey && days.has(dateKey) && (!first || dateKey < first))
+      if (
+        dateKey &&
+        range.first <= dateKey &&
+        dateKey <= range.last &&
+        (!first || dateKey < first)
+      )
         first = dateKey;
     }
   }
-  return first ?? calendar.semesterWeeks?.[0]?.[0] ?? today;
+  return first ?? range.first;
 }
 
 export function selectedCalendarDay(

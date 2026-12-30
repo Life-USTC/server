@@ -11,6 +11,3 @@ export type CalendarSubscriptionArgs = {
   locale: CalendarSubscriptionLocale;
   mode?: McpModeInput;
 };
-export type CalendarSubscriptionMutationArgs = CalendarSubscriptionArgs & {
-  jwId: number;
-};

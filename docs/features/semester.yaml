@@ -15,7 +15,6 @@ access:
   agent: Can only read existing semester information; no additional write permissions.
 requirements:
 - id: semester.list-order-pagination
-  category: consistency
   applies_to:
   - semester-list
   expectation:
@@ -48,7 +47,6 @@ requirements:
     - All transports return the same exact ordered IDs, page totals and exhausted empty page.
     - Known dates precede unknown dates and equal-date rows follow descending JW ID order.
 - id: semester.current-semester-by-rules
-  category: consistency
   rule: The current-semester service selects only semesters whose inclusive date range contains the current
     Asia/Shanghai calendar date. When no range contains the date, no current semester is returned.
   acceptance:
@@ -58,7 +56,6 @@ requirements:
     - The semester is current throughout its inclusive Shanghai date range.
     - No matching range returns null without choosing a past or future semester.
 - id: semester.semester-visible-in-filters
-  category: presentation
   rule: Section filters, course/teacher offerings, subscription groups/import selectors, task semester labels
     and semester calendar navigation use localized semester names. Recognized upstream spring/fall names
     display as Spring/Fall plus year in English; other upstream names remain unchanged instead of being guessed.
@@ -69,7 +66,6 @@ requirements:
     - Every displayed semester identity uses the proper Chinese or English term name; numeric IDs remain form values only.
     - Selecting each term retains its own label and only its associated section records.
 - id: semester.current-semester.latest-startdate-wins
-  category: consistency
   rule: The current semester is determined by date range; when multiple semester ranges overlap the current
     date, the semester with the latest startDate is selected to prevent an older range or import residue
     from shadowing a more specific newer semester.
@@ -82,7 +78,6 @@ requirements:
     - Before the later start, the older semester is returned.
     - Once both ranges contain the Shanghai date, the later startDate wins.
 - id: semester.current-semester-cache-invalidation
-  category: consistency
   rule: Cached current-semester results are scoped by the Shanghai calendar date and imported semester
     revision; advancing either makes the previous entry ineligible.
   acceptance:
@@ -92,7 +87,6 @@ requirements:
     - Same-date same-revision reads reuse the cached value, including null.
     - A new Shanghai date or either import revision component causes a fresh database read and cannot retain the old value.
 - id: semester.public-section-index
-  category: behavior
   rule: A public semester index supplies the complete active teaching-section list for on-device matching.
     The client sends the school's semester identifier. It does not send a student's chosen courses.
   acceptance:
@@ -104,14 +98,7 @@ requirements:
     - A known empty term succeeds with an empty list. An unknown term returns 404. Invalid identifiers and query parameters return 400.
 capabilities:
   semester-section-index:
-    title: Semester Section Index
     auth: anon
-    links:
-      models:
-      - Semester
-      - Section
-      - Course
-      - Teacher
     rest:
       routes:
       - path: /api/catalog/semesters/{jwId}/section-index
@@ -122,11 +109,7 @@ capabilities:
     - openapi.public-catalog-pagination-bounds
     - graphql.pagination
     - mcp.catalog-pagination
-    title: Semester List
     auth: anon
-    links:
-      models:
-      - Semester
     web: stable
     rest:
       routes:
@@ -142,7 +125,6 @@ capabilities:
       - name: catalog_semester_list
         rest_equivalent: GET /api/catalog/semesters
     presentation:
-      kind: fields
       views:
         mcp-catalog-semester-list:
           primary:
@@ -153,13 +135,8 @@ capabilities:
           - data.code
           - data.startDate
           - data.endDate
-          tertiary: []
   current-semester:
-    title: Current Semester
     auth: anon
-    links:
-      models:
-      - Semester
     web: stable
     rest:
       routes:
@@ -177,7 +154,6 @@ capabilities:
       - name: catalog_semester_current
         rest_equivalent: GET /api/catalog/semesters/current
     presentation:
-      kind: fields
       views:
         mcp-catalog-semester-current:
           primary:
@@ -188,6 +164,5 @@ capabilities:
           - semester.code
           - semester.startDate
           - semester.endDate
-          tertiary: []
 rationale:
 - Semesters are the organizational dimension for courses, sections, schedules, and exams.

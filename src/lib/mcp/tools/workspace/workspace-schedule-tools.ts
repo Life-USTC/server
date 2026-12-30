@@ -1,10 +1,10 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import {
   listSubscribedExams,
   listSubscribedSchedules,
   toSubscribedScheduleEntryDto,
 } from "@/features/subscriptions/server/subscription-read-model";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import { subscribedExamMcpSchema } from "@/lib/mcp/tool-output-schemas/workspace-schemas";
 import {
   flexDateInputSchema,
@@ -26,7 +26,7 @@ const subscribedExamProjection = subscribedExamMcpSchema.extend({
     .strip(),
 });
 
-export function registerWorkspaceScheduleTools(server: McpServer) {
+export function registerWorkspaceScheduleTools(server: McpToolRegistrar) {
   server.registerTool(
     "workspace_schedule_list",
     {

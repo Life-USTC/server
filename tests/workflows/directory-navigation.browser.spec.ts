@@ -1,23 +1,13 @@
 import { expect, test } from "@playwright/test";
+import { setLocale, signIn } from "./setup";
 
-const signIn = "/api/auth/sign-in/email";
-const user = {
-  data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-};
-const admin = {
-  data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-};
 const saved = "/api/workspace/saved-items/";
 const section = "section/9902001";
 const teacher = "teacher/1";
 
 test.beforeEach(async ({ page }) => {
-  await expect(await page.request.post(signIn, user)).toBeOK();
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "zh-cn" },
-    }),
-  ).toBeOK();
+  await signIn(page.request);
+  await setLocale(page.request, "zh-cn");
 });
 
 test("the saved events shortcut stays on Home and the calendar feed links to saved sections", async ({
@@ -363,7 +353,7 @@ test("a private list cannot remove another viewer's bookmark after a session cha
       .first();
     await expect(star).toHaveAttribute("aria-pressed", "true");
     await context.clearCookies();
-    await expect(await page.request.post(signIn, admin)).toBeOK();
+    await signIn(page.request, "admin");
     await expect(await page.request.delete(endpoint)).toBeOK();
     const write = page.waitForResponse(`**${endpoint}`);
     await star.press("Enter");
@@ -376,7 +366,7 @@ test("a private list cannot remove another viewer's bookmark after a session cha
     expect((await (await page.request.get(endpoint)).json()).saved).toBe(false);
   } finally {
     await context.clearCookies();
-    await expect(await page.request.post(signIn, user)).toBeOK();
+    await signIn(page.request);
     await page.request.put(endpoint);
   }
 });
@@ -386,7 +376,7 @@ test("the pinned directory keeps the filter in its URL and shows only the viewer
   context,
 }) => {
   await context.clearCookies();
-  await expect(await page.request.post(signIn, admin)).toBeOK();
+  await signIn(page.request, "admin");
   const path = "/api/workspace/link-pins";
   const slug = "icourse";
   const headers = { accept: "application/json" };
@@ -465,11 +455,7 @@ test("joined roles constrain the same class when grouping and browsing its teach
 test("narrow navigation keeps the current module and local link in view", async ({
   page,
 }) => {
-  await expect(
-    await page.request.post("/api/account/preferences", {
-      data: { locale: "en-us" },
-    }),
-  ).toBeOK();
+  await setLocale(page.request, "en-us");
   try {
     for (const [path, nav] of [
       ["/catalog/weather", "[data-mobile-peers]"],

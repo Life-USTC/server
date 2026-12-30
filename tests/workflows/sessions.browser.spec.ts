@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
-import { Client } from "pg";
+import { ageSession } from "./session-setup";
+import { openDatabase, signIn } from "./setup";
 
 test.use({ locale: "en-US" });
 
@@ -65,13 +66,7 @@ test("review a session before revoking it and keep the current device signed in"
 test("account deletion clears the typed confirmation on cancel and explains a stale session", async ({
   page,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  await expect(
-    await page.request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(page.request, "admin");
   const active = await page.request.get("/api/auth/get-session");
   await expect(active).toBeOK();
   const { session } = await active.json();
@@ -97,14 +92,9 @@ test("account deletion clears the typed confirmation on cancel and explains a st
   await expect(submit).toBeDisabled();
 
   // The owner signed in recently enough to open settings, then the session aged.
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
-    const aged = await db.query(
-      `UPDATE "Session" SET "createdAt" = NOW() - INTERVAL '16 minutes' WHERE id = $1`,
-      [session.id],
-    );
-    expect(aged.rowCount).toBe(1);
+    await ageSession(db, session.id);
     await field.fill("DELETE");
     await submit.click();
     await expect(dialog.getByRole("alert")).toContainText(
@@ -125,15 +115,12 @@ test("delete a freshly signed-in account and keep an anonymized success audit", 
   page,
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
   const userId = crypto.randomUUID();
   const email = `${userId}@debug.local`;
   const password = crypto.randomUUID();
   const sessionPath = "/api/auth/get-session";
   const sessionIds: string[] = [];
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   try {
     const username = `del${userId.replaceAll("-", "").slice(0, 17)}`;
     await db.query(

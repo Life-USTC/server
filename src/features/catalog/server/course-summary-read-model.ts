@@ -1,31 +1,22 @@
-import type { Prisma } from "@/generated/prisma/client";
-import type { AppLocale } from "@/i18n/config";
-import { DEFAULT_LOCALE } from "@/i18n/config";
-
+import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
+import { getPrisma } from "@/lib/db/prisma";
 import { normalizePagination } from "@/lib/pagination";
-
-import {
-  paginatedCourseQuery,
-  readCourseSummaryRows,
-} from "./academic-paginated-queries";
+import { paginatedQuery } from "@/lib/query-pagination";
+import { courseInclude } from "./academic-query-includes";
+import { toCourseDto } from "./academic-summary-dto-mappers";
 import { cachedCatalogListRead, emptyCatalogPage } from "./catalog-list-cache";
-import { normalizeCourseFilters } from "./course-query-filters";
 import {
   buildCourseListWhere,
-  type CourseListFilters,
-} from "./course-section-query-filters";
-
-export const COURSE_SUMMARY_DEFAULT_ORDER_BY = [
-  { code: "asc" },
-  { jwId: "asc" },
-] satisfies Prisma.CourseOrderByWithRelationInput[];
+  normalizeCourseFilters,
+} from "./catalog-query-filters";
+import type { CourseListFilters } from "./course-section-filter-types";
 
 type CourseListInput = {
   filters: CourseListFilters;
   locale?: AppLocale;
   pagination: { page: number; pageSize: number };
 };
-type CourseRows = Awaited<ReturnType<typeof readCourseSummaryRows>>;
+type CourseRows = ReturnType<typeof toCourseDto>[];
 type WindowPage = { page: number; pageSize: number; hasNextPage: boolean };
 type ExactPage = {
   page: number;
@@ -60,15 +51,18 @@ export function listCourseSummaries(
     pagination,
     shape: mode === "window" ? "summary-window" : "summary",
     load: async () => {
+      const course = getPrisma(locale).course;
       const where = buildCourseListWhere(filters);
-      const read = (skip: number, take: number) =>
-        readCourseSummaryRows(
-          where,
-          COURSE_SUMMARY_DEFAULT_ORDER_BY,
-          locale,
-          skip,
-          take,
-        );
+      const read = async (skip: number, take: number) =>
+        (
+          await course.findMany({
+            where,
+            orderBy: [{ code: "asc" }, { jwId: "asc" }],
+            include: courseInclude,
+            skip,
+            take,
+          })
+        ).map((row) => toCourseDto(row, locale));
       if (mode === "window") {
         const { page, pageSize, skip } = normalizePagination(pagination);
         const rows = await read(skip, pageSize + 1);
@@ -77,12 +71,11 @@ export function listCourseSummaries(
           pagination: { page, pageSize, hasNextPage: rows.length > pageSize },
         };
       }
-      return paginatedCourseQuery(
+      return paginatedQuery(
+        read,
+        () => course.count({ where }),
         pagination.page,
         pagination.pageSize,
-        where,
-        COURSE_SUMMARY_DEFAULT_ORDER_BY,
-        locale,
       );
     },
   });

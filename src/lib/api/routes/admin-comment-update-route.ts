@@ -1,9 +1,15 @@
 import { moderateComment } from "@/features/admin/server/admin-api-service";
-import { jsonResponse, notFound, parseRouteJsonBody } from "@/lib/api/helpers";
+import {
+  jsonResponse,
+  notFound,
+  parseResourceIdParam,
+  parseRouteJsonBody,
+} from "@/lib/api/helpers";
 import { withAdminApiRoute } from "@/lib/api/routes/admin-route-auth";
-import { adminModerateCommentRequestSchema } from "@/lib/api/schemas/request-schemas";
+import { adminModerateCommentRequestSchema } from "@/lib/api/schemas/request-admin-mutation-schemas";
 import { getAuditRequestMetadata } from "@/lib/audit/write-audit-log";
-import { type IdParams, parseIdParam } from "./admin-shared";
+
+type IdParams = { id: string };
 
 export async function patchAdminCommentRoute(
   request: Request,
@@ -13,9 +19,8 @@ export async function patchAdminCommentRoute(
     request,
     "Failed to update comment",
     async (admin) => {
-      const parsed = parseIdParam(params, "comment");
-      if (parsed instanceof Response) return parsed;
-      const id = parsed.id;
+      const id = parseResourceIdParam(params, "comment");
+      if (id instanceof Response) return id;
       const parsedBody = await parseRouteJsonBody(
         request,
         adminModerateCommentRequestSchema,

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { Client } from "pg";
+import { openDatabase } from "./setup";
 
 test.use({ locale: "zh-CN" });
 
@@ -8,10 +8,7 @@ test("reviewed time, location and corrections reach the reader and both search s
   page,
   request,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new Client({ connectionString });
-  await db.connect();
+  const db = await openDatabase();
   const source = randomUUID();
   const ids = Array.from({ length: 3 }, () => randomUUID());
   const [open, expired, correction] = ids;

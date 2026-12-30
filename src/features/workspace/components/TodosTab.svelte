@@ -8,7 +8,7 @@ import { goto, replaceState } from "$app/navigation";
 import { page } from "$app/state";
 import { referenceDate } from "../lib/overview-dates";
 import { deleteTodoById, updateTodoCompletion } from "../lib/todos/api";
-import { replaceTodoById } from "../lib/todos/state";
+import { replaceTodoById, sortTodosByDeadline } from "../lib/todos/state";
 import { createTodoTabDisplayActions } from "../lib/todos/tab-display";
 import type {
   SignedWorkspaceData,
@@ -16,7 +16,7 @@ import type {
 } from "../lib/workspace-controller-types";
 import { todoDetailHash, todoIdFromHash } from "../lib/workspace-nav";
 import {
-  filterTodoTable,
+  filterWorkspaceTable,
   todoTableFields,
 } from "../lib/workspace-task-table-filters";
 import TodoDetailDialog from "./TodoDetailDialog.svelte";
@@ -55,7 +55,9 @@ let failedUpdateId = $state<string | null>(null);
 
 let applied = $state<Record<string, string>>({ completion: "incomplete" });
 const fields = $derived(todoTableFields({ todos: todosCopy }));
-const filteredTodos = $derived(filterTodoTable(todoItems, fields, applied));
+const filteredTodos = $derived(
+  sortTodosByDeadline(filterWorkspaceTable(todoItems, fields, applied)),
+);
 const display = $derived(
   createTodoTabDisplayActions({
     workspaceCopy: signedData.copy.workspace,

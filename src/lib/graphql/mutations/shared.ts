@@ -33,7 +33,7 @@ export const batchMutationErrorCodeResolver = {
   SUSPENDED: "suspended",
 } as const;
 
-export function graphqlCommentAuditMetadata(
+export function graphqlCommunityAuditMetadata(
   request: Request,
   principal: Exclude<GraphqlPrincipal, { kind: "anonymous" }>,
 ) {

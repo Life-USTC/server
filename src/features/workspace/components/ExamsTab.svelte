@@ -29,7 +29,7 @@ import {
 } from "../lib/workspace-filter-state";
 import {
   examTableFields,
-  filterExamTable,
+  filterWorkspaceTable,
 } from "../lib/workspace-task-table-filters";
 import ExamsCardsView from "./ExamsCardsView.svelte";
 import ExamsListView from "./ExamsListView.svelte";
@@ -68,7 +68,9 @@ let ready = $state(false);
 onMount(() => {
   ready = true;
 });
-const filteredExamRows = $derived(filterExamTable(examRows, fields, applied));
+const filteredExamRows = $derived(
+  filterWorkspaceTable(examRows, fields, applied),
+);
 
 function patchDraft(patch: Record<string, string>) {
   draft = { ...draft, ...patch };

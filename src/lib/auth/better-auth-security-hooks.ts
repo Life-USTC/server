@@ -14,10 +14,8 @@ import {
   fireAuditLog,
   getAuditRequestMetadata,
 } from "@/lib/audit/write-audit-log";
-import {
-  writeAccountCreatedAnalytics,
-  writeAccountDeletedAnalytics,
-} from "@/lib/metrics/analytics-engine";
+import { recordAccountRegistration } from "@/lib/db/observability-context";
+import { writeAccountDeletedAnalytics } from "@/lib/metrics/analytics-engine";
 import { RECENT_AUTH_MAX_AGE_SECONDS } from "./recent-auth-policy";
 import { accountIssuerForProvider } from "./sign-in-methods";
 
@@ -99,7 +97,7 @@ export const betterAuthSecurityDatabaseHooks = {
   user: {
     create: {
       after: async (user, context) => {
-        writeAccountCreatedAnalytics(user.id);
+        recordAccountRegistration(user.id);
         await safeAudit({
           action: "account_create",
           channel: "auth",

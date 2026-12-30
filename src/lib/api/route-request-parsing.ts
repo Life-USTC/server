@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { resourceIdPathParamsSchema } from "@/lib/api/schemas/request-schemas";
+import { resourceIdPathParamsSchema } from "@/lib/api/schemas/request-path-schemas";
 import { payloadTooLarge } from "./responses";
 import {
   RouteBodyTooLargeError,
@@ -31,15 +31,6 @@ export type ParseRouteJsonBodyOptions = ParseRouteOptions & {
   maxBytes?: number;
 };
 
-export async function parseRouteParams<TSchema extends z.ZodTypeAny>(
-  params: Promise<unknown>,
-  schema: TSchema,
-  message: string,
-  options?: ParseRouteOptions,
-): Promise<z.output<TSchema> | Response> {
-  return parseRouteInput(await params, schema, message, options);
-}
-
 export async function parseRouteJsonBody<TSchema extends z.ZodTypeAny>(
   request: Request,
   schema: TSchema,
@@ -69,22 +60,11 @@ export async function parseRouteJsonBody<TSchema extends z.ZodTypeAny>(
   });
 }
 
-/**
- * Parse a `[id]` path param using the canonical resourceIdPathParamsSchema.
- * Replaces duplicated parseCommentId / parseHomeworkId / parseTodoId / parseUploadId helpers.
- */
-export async function parseResourceIdParam(
-  params: Promise<{ id: string }>,
-  label: string,
-): Promise<string | Response> {
-  const parsed = await parseRouteParams(
+export function parseResourceIdParam(params: { id: string }, label: string) {
+  const parsed = parseRouteInput(
     params,
     resourceIdPathParamsSchema,
     `Invalid ${label} ID`,
   );
-  if (parsed instanceof Response) {
-    return parsed;
-  }
-
-  return parsed.id;
+  return parsed instanceof Response ? parsed : parsed.id;
 }

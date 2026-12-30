@@ -1,14 +1,12 @@
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { expectBlockedQuery } from "./database-locks";
+import { signIn } from "./setup";
 
 async function asAdmin(request: APIRequestContext) {
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
   if (!connectionString) throw new Error("Missing isolated workflow database");
-  await expect(
-    await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  await signIn(request, "admin");
   const db = new Client({ connectionString });
   await db.connect();
   return db;
@@ -43,14 +41,7 @@ test("a concurrent suspension cannot change the badge or total of an in-flight c
       SELECT pg_advisory_lock(2412)`);
     const pending = userPage(request, path);
     try {
-      await expect
-        .poll(async () => {
-          const { rows } = await db.query(`SELECT EXISTS(SELECT FROM pg_locks
-          WHERE locktype='advisory' AND NOT granted
-          AND pg_backend_pid()=ANY(pg_blocking_pids(pid))) AS waiting`);
-          return rows[0].waiting;
-        })
-        .toBe(true);
+      await expectBlockedQuery(db, "advisory");
       await db.query(
         `INSERT INTO "UserSuspension"(id,"userId",reason) VALUES ($1,$1,'Suspended during read')`,
         [id],

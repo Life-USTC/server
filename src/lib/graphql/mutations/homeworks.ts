@@ -9,7 +9,6 @@ import {
   updateHomework,
 } from "@/features/homeworks/server/homework-mutations";
 import { requireHomeworkItemById } from "@/features/homeworks/server/homework-read-model";
-import { prepareHomeworkUpdate } from "@/features/homeworks/server/prepare-homework-update";
 import { attributionFromGraphqlPrincipal } from "@/lib/audit/principal-attribution";
 import { getAuditRequestMetadata } from "@/lib/audit/write-audit-log";
 import type { GraphqlContext } from "../context";
@@ -115,52 +114,22 @@ export const homeworkMutationResolvers = {
     const input = args.input;
     rejectExplicitNullFields(input, ["title", "isMajor", "requiresTeam"]);
 
-    const hasDescription = Object.hasOwn(input, "description");
-    const hasPublishedAt = Object.hasOwn(input, "publishedAt");
-    const hasSubmissionStartAt = Object.hasOwn(input, "submissionStartAt");
-    const hasSubmissionDueAt = Object.hasOwn(input, "submissionDueAt");
-    const publishedAt = hasPublishedAt
-      ? dateTimeInput(input.publishedAt)
-      : undefined;
-    const submissionStartAt = hasSubmissionStartAt
-      ? dateTimeInput(input.submissionStartAt)
-      : undefined;
-    const submissionDueAt = hasSubmissionDueAt
-      ? dateTimeInput(input.submissionDueAt)
-      : undefined;
-    const prepared = prepareHomeworkUpdate({
-      dates: {
-        hasPublishedAt,
-        hasSubmissionDueAt,
-        hasSubmissionStartAt,
-        publishedAt,
-        submissionDueAt,
-        submissionStartAt,
-      },
-      description: hasDescription
-        ? normalizeHomeworkDescription(input.description)
-        : undefined,
-      hasDescription,
-      isMajor: input.isMajor,
-      requiresTeam: input.requiresTeam,
-      title:
-        input.title == null ? undefined : normalizeHomeworkTitle(input.title),
-    });
-    if (!prepared.ok) {
-      badMutationInput(
-        prepared.error === "no_changes"
-          ? "No homework changes were provided."
-          : prepared.message,
-      );
-    }
-
     const result = await updateHomework({
       audit: {
         ...attributionFromGraphqlPrincipal(principal),
         requestId: getAuditRequestMetadata(context.request).requestId,
       },
       homeworkId: id,
-      update: prepared.update,
+      update: {
+        publishedAt: dateTimeInput(input.publishedAt),
+        submissionStartAt: dateTimeInput(input.submissionStartAt),
+        submissionDueAt: dateTimeInput(input.submissionDueAt),
+        description: normalizeHomeworkDescription(input.description),
+        isMajor: input.isMajor ?? undefined,
+        requiresTeam: input.requiresTeam ?? undefined,
+        title:
+          input.title == null ? undefined : normalizeHomeworkTitle(input.title),
+      },
       userId: principal.userId,
     });
     if (!result.ok) {

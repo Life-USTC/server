@@ -17,266 +17,128 @@ access:
     REST/GraphQL use pagination.
 requirements:
 - id: calendar.setup
-  category: behavior
-  rule: Only a signed-in reader with no saved section receives setup help on calendar, homework and exam surfaces.
-  acceptance:
-    given: A fresh personal calendar has finished loading and may contain standalone todos.
-    when: The reader follows the bulk save link and confirms their selected sections.
-    then:
-    - Keep existing personal items visible, distinguish saving from official enrollment and return to the originating workspace tab after a full save.
+  rule: >-
+    Only signed-in users without saved sections get calendar, homework and exam setup guidance. Keep
+    personal items visible, distinguish saving from enrollment and return to the originating tab
+    after a full save.
 - id: calendar.activity-owner-transition
-  category: privacy
-  rule: Academic and activity-only calendars bind private page data, activity requests and rendered state to the shell owner. Account changes reload private page data, clear previous-owner records, fetch new-owner activities even for the same date range and locale, and ignore previous-owner responses that settle later.
-  acceptance:
-    given: Two isolated owners have different subscribed activities in the same date range, with or without academic subscriptions.
-    when: The browser changes owners through same-route client navigation while the previous activity response is already displayed or still held in flight.
-    then:
-    - Both calendar variants fetch and display only the new owner's activities without a document reload; academic course records also change owners.
-    - Previous-owner course and activity records never render together with the new owner's shell identity, including after the held response settles.
+  rule: >-
+    Academic and activity-only calendars bind private pages and activity reads to the current owner.
+    A same-route session change clears old entries and fetches new ones even for the same dates and
+    locale. Reject late responses and never render an owner's records with another owner's shell.
 - id: calendar.personal-feed-http-cache
-  category: privacy
-  rule: Personal calendar feed responses use `private, max-age=0, must-revalidate` with CDN `no-store`, so
-    a stored copy can never be served without an origin round trip that re-authorizes the credential.
-    Revoked-credential errors use private, no-store.
+  rule: >-
+    Reauthorize every personal feed read. Authorized 200 with ICS and empty 304 use private,
+    max-age=0, must-revalidate and CDN no-store. Revoked credentials return 410 with private,
+    no-store.
   rationale: '`no-store` stops a client sending `If-None-Match` at all, so every poll of an unchanged feed
     transferred the whole ICS even though the route already answers 304. `max-age=0, must-revalidate` lets
     the condition through without ever letting a client reuse a body on its own.'
-  acceptance:
-    given: A persisted owner has a personal calendar with one dated item.
-    when: The actual feed handler returns a cold 200, authorized ETag 304 and wrong-credential 410, and the
-      shared private-response hook that every transport applies runs over each one.
-    then:
-    - The 200 and the 304 survive the hook as `private, max-age=0, must-revalidate` with CDN `no-store`, and
-      the 304 has an empty body while the 200 carries the ICS.
-    - The revoked-credential 410 uses private, no-store.
 - id: calendar.exam-overlap
-  category: consistency
-  rule: An overlap query includes an overnight exam that starts on the previous campus date
-    until its published end. A start-only query still checks the original start.
-  acceptance:
-    given: Subscribed exams include an overnight interval, a start without an end and two equal clocks.
-    when: The owner requests a range starting after midnight or at the exact end.
-    then:
-    - The overnight exam overlaps a 00:30 window and is absent at 01:00.
-    - Only a published end is returned. A missing bound does not create a conflict interval.
-    - Equal clocks give an instant. A window starting at that instant includes the exam with
-      both published bounds and no conflict interval. A window starting later excludes it.
-    - An exam with only a midnight end is visible at that boundary without a published start or a conflict interval.
+  rule: >-
+    An overnight exam overlaps the following day until its published end, exclusive. Start-only
+    queries compare its original start. Equal clocks define an instant included at that time and
+    excluded from later windows. An end-only midnight exam is visible at the boundary without a
+    fabricated start. A missing bound or equal clocks does not create a conflict interval.
 - id: calendar.views
-  category: presentation
-  rule: The workspace calendar opens on a month with one selected date. A selected day URL restores the same timeline. Academic and activity-only accounts use the same calendar.
-  acceptance:
-    given: A signed-in user opens the workspace calendar.
-    when: The user selects a date or navigates to another month.
-    then:
-    - The selected date determines the timeline on both desktop and mobile.
-    - A todo opens its own detail dialog from both the semester timeline and events outside the selected semester.
-    - Desktop cells preview up to two titles with an overflow count. Compact cells mark dates containing events.
-    - Today returns to the reference date. Older day, week and month links continue to select the corresponding dates.
-    - The toolbar and compact actions keep the personal calendar link when available and omit the My events shortcut. An empty actions menu is hidden.
-    - Tab enters the month at the selected date and moves on to the agenda. Arrow keys move by a day or a week. Home and End select Sunday and Saturday. Focus follows the date across month boundaries.
-    - Outside the selected semester, exam rows keep the published campus times, room and exam link.
-      An unknown start sorts after known starts. A missing bound displays an ellipsis, two missing
-      bounds display a pending time, and an overnight end keeps (+1). On its second date,
-      the exam appears before new starts and marks its previous-day start (−1).
-    - Returning from a linked course or reloading the page restores the selected date and explicit semester.
-    - While personal events are loading or unavailable, the agenda keeps any known entries and omits empty-day claims and totals. After a failure, Retry loads the current month again.
+  rule: >-
+    Open the shared academic/activity calendar on a month with one selected date and timeline. URLs,
+    reloads and Back restore the day and explicit semester. Legacy day/week/month links remain valid
+    and Today selects the reference date. Desktop cells show up to two titles and an overflow count.
+    Compact cells mark populated dates. Todo items open their exact dialog inside and outside the
+    selected term. Retain available personal feed actions, omit My events and hide empty actions
+    menus. Tab enters the selected date and then the agenda. Arrow keys move by day or week, Home
+    and End choose Sunday or Saturday, and focus follows month changes. Out-of-term exams retain
+    published times, venue and link. Unknown starts sort last. A missing bound shows an ellipsis and
+    two unknown clocks show pending time. Overnight end shows (+1); next-day entries precede new
+    starts and show the previous-day marker (−1). On pending or failed activity load keep known
+    entries without totals or empty claims, and Retry only the current month.
 - id: calendar.mobile-agenda-first
-  category: presentation
-  rule: The compact layout places the selected timeline below the month grid. Wide layouts place the expanded month grid and the timeline side by side.
-  acceptance:
-    given: A user opens a month on a narrow screen.
-    when: The user selects an empty date and then a date containing events.
-    then:
-    - The timeline shows the selected date's empty state or time, title and available location.
-    - The stacked agenda keeps its accessible date without repeating the date below the grid.
-      The side-by-side agenda shows the date above its own column.
-    - Previous month, today, next month and calendar actions share a visible height and remain accessible.
+  rule: >-
+    Narrow layouts stack the day agenda below the grid with an accessible date and no duplicate
+    heading. Wide layouts show the day and its date beside the grid. The agenda shows no-events copy
+    or time, title and available location. Previous, Today, next and calendar actions retain
+    matching height and accessible controls.
 - id: calendar.week-starts-sunday
-  category: presentation
-  rule: All academic, personal activity and public activity calendar grids start on Sunday and end on Saturday. Date cells
-    remain aligned with their weekday headers. Month, semester and homepage weekly summaries use the same boundary.
+  rule: >-
+    Academic and activity calendars use Sunday through Saturday, aligning events to their dates for
+    month, semester and homepage weeks. The Section lecture table keeps date, stored teaching week,
+    time and location without adopting a weekday grid.
   rationale: One weekday order keeps dates in the same columns when viewers change mode or add course
     subscriptions, matching the official campus teaching calendar.
-  acceptance:
-    given: Two isolated owners open academic and activity-only personal calendars in English.
-    when: The real academic semester/month/week grids and activity week/month grids render, followed by
-      the anonymous public Section lecture table.
-    then:
-    - Academic and activity grids order weekday headers Sunday through Saturday.
-    - Date cells and their actual course events align with the matching weekday column.
-    - The public Section lecture table retains the correct date, teaching week, time and location cells;
-      it does not present a weekday grid.
 - id: calendar.subscription-badges
-  category: presentation
-  rule: Show a localized teaching assistant or auditor label beside the subscribed class in the personal
-    month preview, selected day and home agenda. Keep course titles unchanged. Regular subscriptions
-    and public calendars show no personal role.
-  acceptance:
-    given: A subscriber changes a class between regular, teaching assistant and auditor in Chinese and English.
-    when: They open the same date inside and outside the selected semester, on desktop and mobile.
-    then:
-    - The agenda and wide month preview identify the role of the matching class.
-    - Compact dates keep their dots. The accessible date name includes the roles of the previewed classes.
-    - Changing back to regular removes the label without changing the class link, title or order.
-    - The controls, dates and agenda stay within the page at 320 CSS pixels and 200% text size.
+  rule: >-
+    Personal months, selected agendas and home show the localized assistant or auditor label beside
+    the unchanged class title. Compact cells keep dots and their accessible name includes previewed
+    roles. Changing to regular removes the label without changing destination, order or title.
+    Public calendars omit personal roles. Keep content and controls inside 320 CSS pixels at 200%
+    text.
 - id: calendar.event-card-types
-  category: presentation
-  rule: Calendar event cards carry course, exam, homework, todo, and individually subscribed Young activity
-    events. Their times use 24-hour Asia/Shanghai campus time regardless of the server or viewer timezone;
-    agendas order timestamp-based deadlines alongside course and exam slots by that same campus time.
-  acceptance:
-    given: An isolated course subscriber owns real schedule, exam, homework, todo and individually subscribed
-      activity events in one week.
-    when: The actual desktop grid and mobile agenda render that selected week in UTC and Asia/Shanghai browser contexts.
-    then:
-    - All five event kinds are visible with their correct campus times and titles in both timezones.
-    - The agenda places the 09:00 class, 12:00 homework, 13:00 exam and 15:00 todo in chronological order.
-    - Each linked title carries its destination icon. Homework and exam titles have a smaller course
-      name underneath when available, including events outside the selected semester.
-    - Course, exam and activity cards retain their respective navigation destinations.
+  rule: >-
+    The five calendar types are class, exam, homework, todo and directly subscribed activities. Use
+    24-hour Shanghai time regardless of browser or host timezone. Interleave timed tasks with class
+    and exam slots. Linked titles use destination icons and exact domain links. Homework and exams
+    display the course under the title when available even outside the visible semester.
 - id: calendar.personal-event-consistency
-  category: consistency
-  rule: The personal calendar keeps deadline eligibility and displayed details together. Calendar
-    responses preserve the same event identities and order across compact and full representations.
-  acceptance:
-    given: An owner has a class, an exam and a pending assignment in the requested range.
-    when: Read both MCP modes and complete the assignment while editing its title in one transaction
-      during a personal calendar read.
-    then:
-    - The in-flight read keeps the original pending title. Subsequent reads omit the completed item.
-    - Both modes show the same classes and exams with localized course and room names. The compact
-      course omits classification labels. The full course includes category and education level.
-      Neither mode exposes official profiles.
+  rule: >-
+    A calendar response preserves event details and deadline eligibility from one read. Changes,
+    such as task completion, appear on later reads. Compact and full preserve order, identities and
+    localized course and room names. Full adds category and education level. Both exclude official
+    profiles.
 - id: calendar.followed-campus
-  category: behavior
-  rule: A followed campus statement is visible only to its owner and authorized personal feed subscribers.
-  acceptance:
-    given: A reader follows a dated notice and previously cached a calendar export.
-    when: They open the calendar or refresh the private feed after an update, cancellation or withdrawal.
-    then:
-    - Use the last stated day for an application deadline, preserve all-day precision and split other intervals at Shanghai midnight.
-    - Do not duplicate an independently saved official activity or create events with no suitable date.
-    - Resolve current watches after authorization and outside the academic cache.
-      Stable content keeps its ETag. A removed event invalidates the previous conditional response.
+  rule: >-
+    Current watched campus events are read after authorization, separately from the academic cache.
+    Use the last stated day for application deadlines, retain all-day precision and split timed
+    intervals at Shanghai midnight. Omit undated watches and duplicate officially saved activities.
+    Only the owner and authorized feed subscribers receive them. Stable watch content preserves ETag
+    and removal invalidates a previous conditional response.
 - id: calendar.export-consistency
-  category: behavior
-  rule: A personal feed rebuild reads favorites, classes, exams, homework, todos and activities from
-    one committed snapshot under the owner’s permissions.
-  acceptance:
-    given: An owner saves a teaching section with dated work.
-    when: A concurrent change removes a subscription and its work during a rebuild.
-    then:
-    - The in-flight export retains the complete initial schedule and homework without a missing parent
-      or a failed queue batch. A subsequent rebuild sees the updated records.
+  rule: >-
+    Feed rebuild reads owner-authorized favorites, classes, exams, homework, todos and activities in
+    one committed snapshot. Concurrent changes do not leave missing parents or fail the queue. A
+    later rebuild sees the new committed state.
 - id: calendar.feed-cache-refresh
-  category: consistency
-  rule: A stale cached personal export remains available while an asynchronous refresh is requested.
-    After three retries, failed rebuilds reach the shared terminal queue. It records the recognized
-    calendar message type without personal or section details and acknowledges the message.
-    Later reads can request another refresh.
-  acceptance:
-    given: A cached export has passed its freshness interval.
-    when: A caller reads it while the refresh enqueue remains pending.
-    then:
-    - The stale export returns immediately.
-    - A deferred refresh is requested without rebuilding on the read path.
+  rule: >-
+    Return stale personal feed content while a background refresh is scheduled. Do not rebuild on
+    the read path. After three retries, send exhausted entries to the terminal queue, record
+    recognized calendar type without owner/section details and acknowledge. Later reads may request
+    another refresh.
 - id: calendar.teaching-assistant-homework
-  category: consistency
-  rule: Personal pending-homework reads and calendar export sources preserve actual completion records.
-    For teaching-assistant subscriptions, incomplete homework stops being pending at its due instant;
-    undated homework stays pending in workspace lists but produces no dated calendar event. Unified calendar
-    events and ICS include only future dated, uncompleted TA homework.
-  acceptance:
-    given: A teaching-assistant subscription has past, exact-deadline, future, undated and actually completed
-      homework.
-    when: The real pending read, unified calendar event service and ICS exporter read the same owner at
-      the due boundary.
-    then:
-    - Only future uncompleted dated homework enters unified calendar and ICS.
-    - Undated homework remains pending but has no dated calendar event.
-    - Existing completion timestamps are unchanged.
+  rule: >-
+    Incomplete assistant homework stops being pending at its deadline. Undated homework remains in
+    pending lists but has no dated event. Calendar and ICS show only future dated uncompleted
+    assistant homework and preserve stored completion timestamps.
 - id: calendar.revoked-feed-access
-  category: privacy
-  rule: The personal-feed access gate rejects a revoked credential with 410 and private, no-store, without
-    returning an authorized user/cache identity.
-  acceptance:
-    given: A formerly valid credential differs from the stored current feed token.
-    when: The feed access gate resolves that credential.
-    then:
-    - Access is denied with 410 and private, no-store.
-    - No authorized user/cache identity is returned.
+  rule: >-
+    Revoked feed credentials return 410 and private, no-store without revealing an authorized user
+    or cache identity.
 - id: calendar.feed-refresh-visible
-  category: consistency
-  rule: After a separate consumer stores a refreshed export, the serving instance observes it on shared-cache
-    revalidation without rebuilding the export on the read path.
-  acceptance:
-    given: A serving isolate has a stale personal calendar export while a separate consumer writes a fresh
-      export to shared KV.
-    when: The serving isolate reaches its next shared-cache revalidation after the consumer finishes.
-    then:
-    - The served calendar contains the refreshed export.
-    - The serving isolate does not rebuild the export on the request path.
-    - After accepting a change for this owner, the serving instance checks for a new export
-      on an earlier poll. It backs off if the export is unchanged. Other owners and instances keep the
-      ordinary revalidation interval.
+  rule: >-
+    Serve a refreshed export on cache revalidation without a request-time rebuild. After receiving a
+    change for that owner, the serving instance checks sooner and backs off for unchanged results.
+    Other owners and instances keep the standard interval.
 - id: calendar.feed-unchanged-rebuild-write
-  category: consistency
-  rule: A rebuild that reproduces the stored personal export does not rewrite the shared cache entry, and
-    keeps its existing ETag. The export is written again once the stored copy leaves its freshness window,
-    renewing the shared-cache expiration.
+  rule: >-
+    An identical rebuild within freshness skips the cache write and preserves ETag. A changed
+    rebuild writes a new ETag. An identical rebuild after expiry renews the cache lifetime.
   rationale: Clients poll subscribed feeds on their own schedule, so rebuilds run far more often than a
     timetable changes. The build timestamp each export carries makes two otherwise identical rebuilds differ
     byte for byte, so the comparison ignores it.
-  acceptance:
-    given: A stored personal export exists.
-    when: Rebuilds reproduce it, change it, and reproduce it again after its freshness window.
-    then:
-    - The reproducing rebuild inside the freshness window writes nothing and keeps the stored ETag.
-    - A changed rebuild is written with a new ETag.
-    - The reproducing rebuild after the freshness window is written again with a renewed expiration.
 - id: calendar.feed-auth-before-cache
-  category: privacy
-  rule: The personal feed route authorizes its current credential before reading any export cache. Authorized
-    requests support strong, weak and multiple If-None-Match ETag forms; revoked credentials never receive
-    cached content or a 304 response.
-  acceptance:
-    given: A real owner has a cached personal ICS with an ETag and a current feed credential.
-    when: The actual feed route handles strong/weak/multiple If-None-Match, then the credential is rotated
-      in the database.
-    then:
-    - Authorized matching conditions return empty 304 responses.
-    - A revoked credential returns 410 before any export-cache read, despite a matching cached ETag.
-    - The replacement credential can still retrieve the authorized conditional response.
+  rule: >-
+    Authorize the current credential before reading export cache. Authorized strong, weak and
+    multiple If-None-Match forms can return empty 304. Revoked tokens return 410 even with a
+    matching ETag. A replacement token can still retrieve the authorized conditional result.
 - id: calendar.feed-refresh-coalescing
-  category: consistency
-  rule: Repeated stale reads coalesce refresh requests during a bounded interval.
-  acceptance:
-    given: Repeated concurrent readers observe the same stale export.
-    when: Reads occur within successive refresh coalescing intervals.
-    then:
-    - The cached content remains readable.
-    - One refresh request is emitted per coalescing interval.
+  rule: >-
+    Coalesce repeated stale reads into one refresh request per interval and keep cached content
+    readable.
 - id: calendar.feed-enqueue-retry
-  category: consistency
-  rule: A failed refresh enqueue remains retryable on subsequent reads.
-  acceptance:
-    given: A stale private export exists and its refresh queue sender fails.
-    when: The actual cache returns the stale export, then the sender recovers and another read occurs.
-    then:
-    - The failed enqueue is observed without blocking the stale response.
-    - The subsequent read retries enqueue successfully rather than remaining suppressed by the failed
-      attempt.
+  rule: >-
+    A failed refresh enqueue leaves the stale response readable and allows a later enqueue attempt.
 - id: calendar.feed-write-rebuild-independent
-  category: consistency
-  rule: A source write requests a rebuild independently of stale-read refresh coalescing.
-  acceptance:
-    given: A stale read has already requested a refresh.
-    when: A successful source write requests its calendar rebuild during that cooldown.
-    then:
-    - The write still emits its own rebuild request.
+  rule: Source writes enqueue their own rebuild even while stale reads are being coalesced.
 - id: calendar.native-navigation-context
-  category: consistency
   applies_to:
   - personal-calendar-view
   expectation:
@@ -316,36 +178,24 @@ requirements:
       target/id: true
       sectionJwId: true
     concealed_source_values: true
-  acceptance:
-    given: An isolated auditor has one event of each calendar type with teacher, custom location, unknown exam time and todo content.
-    when: The real scoped REST calendar returns the complete date range.
-    then:
-    - Explicit section, exam, homework, todo and activity targets retain their domain identifiers and context.
-    - Todo links select the exact task in a fragment that is excluded from navigation requests. A homework link
-      selects the exact assignment in its section when section context is available.
-    - Unknown source time remains marked unknown with no definite conflict interval, and teacher contact or source-private values are absent.
-    - English requests localize course, teacher and room labels; custom places keep precedence and identifiers and source exam-room text remain unchanged.
+  acceptance: >-
+    Keep identifiers and navigation context for all five event types. REST activitiesOnly=true
+    filters to subscribed Young events before pagination and avoids academic and task reads. Home
+    and months within the chosen semester use it; omission or false includes other events across
+    semester boundaries. Todo links use an exact fragment omitted from requests. Homework links
+    select the assignment in its Section when known. Unknown source times have no definite conflict
+    interval. English localizes course, teacher and room names without changing IDs, custom place
+    precedence or source room text. Exclude Teacher contacts and other source-private details.
 - id: calendar.stored-teaching-week
-  category: consistency
-  rule: The public Section lecture table displays the stored teaching week for each lecture. Adjacent lectures with the same week share its cell. The personal agenda opens lectures on their published dates.
+  rule: >-
+    Section lecture tables display the stored teaching week and group adjacent equal weeks while
+    retaining each lecture's date, time and location. The agenda keeps the selected date and
+    semester and links to the exact Section schedule on its published date, including conflicting or
+    invalid weeks.
   rationale: A month boundary or adjusted class date leaves the course's published teaching week intact.
-  acceptance:
-    given: A subscribed section has a first-week lecture, two week-eight lectures across a month boundary, a week-four makeup lecture, different teaching weeks in one calendar row and a lecture with an invalid week.
-    when: The anonymous viewer opens the Section schedule and a signed-in subscriber chooses the published dates in the personal calendar, starting from an older week bookmark.
-    then:
-    - The lecture table retains weeks 1, 8 and 4, groups the adjacent week-eight lectures, and shows the date, time and place of each lecture.
-    - The agenda retains the selected date and semester and shows the published time and place with a link to the exact Section schedule, including lectures with conflicting or invalid teaching weeks.
 capabilities:
   personal-calendar-view:
-    title: Personal Calendar View
     auth: user
-    links:
-      models:
-      - Schedule
-      - Homework
-      - Exam
-      - Todo
-      - YoungEvent
     web:
       pages:
       - /workspace/calendar
@@ -377,7 +227,6 @@ capabilities:
         notes:
         - Omit semesterId for all subscribed terms or specify one current or past term.
     presentation:
-      kind: fields
       views:
         web-agenda:
           primary:
@@ -411,7 +260,6 @@ capabilities:
           - events.type
           secondary:
           - events.payload
-          tertiary: []
         mcp-workspace-calendar-timeline-get:
           primary:
           - events.at
@@ -419,7 +267,6 @@ capabilities:
           - events.type
           secondary:
           - events.payload
-          tertiary: []
         mcp-workspace-schedule-list:
           primary:
           - schedules.date
@@ -431,7 +278,6 @@ capabilities:
           - schedules.teachers.nameCn
           - schedules.section.code
           - schedules.id
-          tertiary: []
         mcp-workspace-exam-list:
           primary:
           - exams.examDate
@@ -443,7 +289,6 @@ capabilities:
           - exams.examRooms
           - exams.section.semester.nameCn
           - exams.id
-          tertiary: []
       items:
       - Week numbers and Sunday-first weekday labels
       - Mobile week agenda
@@ -453,17 +298,12 @@ capabilities:
     requirement_refs:
     - section.retired-read-semantics
   section-calendar-view:
-    title: Section Calendar View
     auth: anon
-    links:
-      ui:
-      - Context Tabs
     web:
       pages:
       - /catalog/sections/[jwId]/schedule
     rest: stable
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -480,13 +320,11 @@ capabilities:
     - calendar.week-starts-sunday
     - section.retired-read-semantics
   event-card:
-    title: Event Card
     auth: anon
     web: stable
     rest: unavailable
     mcp: unavailable
     presentation:
-      kind: fields
       views:
         web-agenda-class:
           primary:

@@ -1,11 +1,7 @@
-import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import {
   CATALOG_LINK_GROUP_ORDER,
   CATALOG_LINK_GROUPS,
   type CatalogLinkGroup,
-  type LocalizedCatalogLinkItem,
-  localizeCatalogLinks,
-  USTC_CATALOG_LINKS,
 } from "./catalog-link-catalog";
 
 export {
@@ -41,32 +37,4 @@ export type CatalogLinkPreferences = {
 /** Tracking redirect that records an authenticated visit then 307s to the target. */
 export function catalogLinkVisitHref(slug: string) {
   return `/api/catalog/links/resolve?slug=${encodeURIComponent(slug)}`;
-}
-
-export function recommendCatalogLinks(
-  clickStats: LinkClickStats,
-  options: {
-    locale?: AppLocale;
-    limit?: number;
-    excludeSlugs?: string[];
-  } = {},
-): LocalizedCatalogLinkItem[] {
-  const locale = options.locale ?? DEFAULT_LOCALE;
-  const limit = options.limit ?? 3;
-  const excluded = new Set(options.excludeSlugs ?? []);
-  const candidateLinks = localizeCatalogLinks(
-    USTC_CATALOG_LINKS,
-    locale,
-  ).filter((link) => !excluded.has(link.slug));
-
-  return [...candidateLinks]
-    .sort((left, right) => {
-      const rightCount = clickStats[right.slug] ?? 0;
-      const leftCount = clickStats[left.slug] ?? 0;
-      if (rightCount === leftCount) {
-        return left.title.localeCompare(right.title, "zh-CN");
-      }
-      return rightCount - leftCount;
-    })
-    .slice(0, limit);
 }

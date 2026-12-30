@@ -93,6 +93,7 @@ import {
   ANALYTICS_DOCUMENT_PATH,
   analyticsDocument,
 } from "./lib/metrics/analytics-document";
+import { writeAccountReachCoverage } from "./lib/metrics/analytics-engine";
 import { observeHttpFeature } from "./lib/metrics/feature-http-operation";
 import { MAP_ACTION_PATH } from "./lib/metrics/map-action";
 import { scheduledTasks } from "./lib/metrics/scheduled-tasks";
@@ -652,10 +653,12 @@ export default {
             route: edgeObservation.route,
           });
 
-          return runWithObservability(() =>
-            observeHttpFeature(request, requestId, () =>
-              handleFetch(request, env, context, requestId, edgeObservation),
-            ),
+          return runWithObservability(
+            () =>
+              observeHttpFeature(request, requestId, () =>
+                handleFetch(request, env, context, requestId, edgeObservation),
+              ),
+            request,
           );
         },
         context,
@@ -817,6 +820,8 @@ export default {
             return backfillPublicationAnalysis(prisma);
           }),
           run(scheduledTasks.favoriteSnapshot, async () => {
+            // Coverage is independent of both traffic and snapshot availability.
+            writeAccountReachCoverage();
             const { refreshFavoriteSnapshot } = await import(
               "./lib/metrics/favorite-snapshot"
             );

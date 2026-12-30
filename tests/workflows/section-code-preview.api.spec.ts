@@ -4,15 +4,12 @@ import {
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
-import { Client as PgClient } from "pg";
+import { openDatabase, signIn } from "./setup";
 
 test("preview shared section codes in the selected term, then add and remove the matches", async ({
   request,
   baseURL,
 }) => {
-  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
-  if (!connectionString) throw new Error("Missing isolated workflow database");
-  const db = new PgClient({ connectionString });
   const endpoint = new URL("/api/mcp", baseURL);
   const client = new Client({ name: "section-preview", version: "1.0.0" });
   const path = "/api/catalog/sections/match-codes";
@@ -20,7 +17,7 @@ test("preview shared section codes in the selected term, then add and remove the
   const first = randomInt(50000000, 100000000);
   const ids = [first, first + 1, first + 2, first + 3, first + 4];
   let inserted = false;
-  await db.connect();
+  const db = await openDatabase();
   try {
     const {
       rows: [current, previous],
@@ -59,6 +56,14 @@ test("preview shared section codes in the selected term, then add and remove the
       sections: [{ jwId: ids[2], code }],
     });
 
+    const typo = await request.post(path, {
+      data: { codes: ["PE_126w.02"], semesterId },
+    });
+    await expect(typo).toBeOK();
+    expect((await typo.json()).suggestions).toEqual({
+      "PE_126w.02": [code, "PEX126w.01"],
+    });
+
     const mixed = await request.post(path, {
       data: { codes: [...codes, "not-found.01"], semesterId },
     });
@@ -86,11 +91,7 @@ test("preview shared section codes in the selected term, then add and remove the
       });
     }
 
-    await expect(
-      await request.post("/api/auth/sign-in/email", {
-        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-      }),
-    ).toBeOK();
+    await signIn(request);
     const query = await request.post("/api/workspace/subscriptions/query", {
       data: { codes, semesterId },
     });

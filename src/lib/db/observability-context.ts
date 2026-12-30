@@ -2,7 +2,12 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { registerCloudflareRuntimeCleanup } from "@/lib/adapters/cloudflare-runtime";
 import { setRuntimeIssueRecorder } from "@/lib/log/app-log-emitter";
 import {
+  type AccountActivity,
+  requestActivity,
+} from "@/lib/metrics/account-activity";
+import {
   getAccountReachWriter,
+  writeAccountCreatedAnalytics,
   writeFeatureOperationAnalytics,
   writeRuntimeIssueAnalytics,
 } from "@/lib/metrics/analytics-engine";
@@ -13,6 +18,7 @@ const MAX_EVENTS = 256;
 const MAX_FEATURE_ANALYTICS_POINTS = 32;
 const MAX_RUNTIME_ISSUE_ANALYTICS_POINTS = 16;
 type ObservationContext = {
+  activity: ReturnType<typeof requestActivity>;
   accountActivity?: Map<string, number>;
   hasError: boolean;
   count: number;
@@ -37,9 +43,28 @@ globalForObservability.__lifeUstcObservabilityStorage = storage;
 export function identifyObservedUser(
   userId: string,
   authMode: "session" | "oauth",
+  clientId?: string,
 ) {
   const context = storage.getStore();
-  if (context) Object.assign(context, { userId, authMode });
+  if (!context) return;
+  Object.assign(context, { userId, authMode });
+  if (
+    context.activity === "unmarked_sync" &&
+    authMode === "oauth" &&
+    clientId === "life-ustc-ios"
+  ) {
+    context.activity = "background";
+  }
+}
+
+function activitySource(context?: ObservationContext): AccountActivity {
+  return !context || context.activity === "unmarked_sync"
+    ? "interactive"
+    : context.activity;
+}
+
+export function recordAccountRegistration(userId: string) {
+  writeAccountCreatedAnalytics(userId, activitySource(storage.getStore()));
 }
 
 function reserveEvent(context: ObservationContext) {
@@ -146,23 +171,14 @@ setRuntimeIssueRecorder((level, payload) => {
 /** Bounded request recording, outside the business transaction and response. */
 export function runWithObservability<T>(
   run: () => T | Promise<T>,
-  unhandledEvent:
-    | "request.unhandled"
-    | "queue.unhandled"
-    | "scheduled.unhandled" = "request.unhandled",
+  origin: Request | "queue.unhandled" | "scheduled.unhandled",
 ): Promise<T> {
   if (storage.getStore()) return Promise.resolve().then(run);
   const publisher = getAccountReachWriter();
   const accountActivity = publisher ? new Map<string, number>() : undefined;
-  if (publisher && accountActivity) {
-    // One point per verified account, including late streaming observations.
-    registerCloudflareRuntimeCleanup(() => {
-      for (const [userId, occurredAt] of accountActivity) {
-        publisher("active", userId, occurredAt);
-      }
-    });
-  }
   const context: ObservationContext = {
+    activity:
+      typeof origin === "string" ? "background" : requestActivity(origin),
     accountActivity,
     hasError: false,
     count: 0,
@@ -170,6 +186,14 @@ export function runWithObservability<T>(
     featureAnalyticsPoints: 0,
     runtimeIssueAnalyticsPoints: 0,
   };
+  if (publisher && accountActivity) {
+    // One point per verified account, including late streaming observations.
+    registerCloudflareRuntimeCleanup(() => {
+      for (const [userId, occurredAt] of accountActivity) {
+        publisher("active", userId, occurredAt, activitySource(context));
+      }
+    });
+  }
   return storage.run(context, async () => {
     try {
       return await run();
@@ -181,7 +205,7 @@ export function runWithObservability<T>(
       if (!context.hasError && !(typeof status === "number" && status < 500)) {
         collectRuntimeIssue(context, {
           level: "error",
-          event: unhandledEvent,
+          event: typeof origin === "string" ? origin : "request.unhandled",
           status:
             typeof status === "number" &&
             Number.isInteger(status) &&

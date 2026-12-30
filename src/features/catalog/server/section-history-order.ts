@@ -19,8 +19,3 @@ export const TEACHER_SECTION_HISTORY_ORDER = [
   { course: { nameCn: "asc" } },
   { jwId: "asc" },
 ] satisfies Prisma.SectionOrderByWithRelationInput[];
-
-export const SECTION_HISTORY_ORDER = [
-  ...SEMESTER_HISTORY_ORDER,
-  { jwId: "asc" },
-] satisfies Prisma.SectionOrderByWithRelationInput[];

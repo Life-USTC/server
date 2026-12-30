@@ -10,7 +10,7 @@ import {
   parseRouteQuery,
 } from "@/lib/api/helpers";
 import { resolveHomeworkRouteSectionIds } from "@/lib/api/routes/homework-route-helpers";
-import { homeworksQuerySchema } from "@/lib/api/schemas/request-schemas";
+import { homeworksQuerySchema } from "@/lib/api/schemas/content-query-schemas";
 import { resolveOptionalApiUserId } from "@/lib/auth/api-auth";
 
 export async function getHomeworksRoute(request: Request) {

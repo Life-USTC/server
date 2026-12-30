@@ -1,6 +1,9 @@
 import { noticeTopics } from "@/features/publications/lib/notice-topics";
-import { publicPublicationSqlPredicates } from "@/features/publications/server/publication-public-read-service";
-import { approvedTagSql } from "@/features/publications/server/publication-public-visibility";
+import {
+  normalizedTagSql,
+  publicPublicationSqlPredicates,
+  tagTopicSql,
+} from "@/features/publications/server/publication-public-visibility";
 import { lockYoungSubscriptionUser } from "@/features/young/server/young-subscription-service";
 import { Prisma } from "@/generated/prisma/client";
 import {
@@ -50,6 +53,9 @@ export function setNoticeKeyword(userId: string, input: unknown) {
 // withdrawals, edits, eligibility, unread totals and read access together.
 // The published date is often only a Shanghai day. The server insertion time
 // separately excludes everything already present when the reader subscribed.
+// Separate indexed topic matches, literal phrases and approved tags. Combine
+// them before joining publications so an approved tag and an analysis match
+// for the same term behave like one hit.
 export function visibleKeywordNotices(userId: string, now: Date) {
   const { publication, revision } = publicPublicationSqlPredicates({
     type: "notice",
@@ -59,28 +65,55 @@ export function visibleKeywordNotices(userId: string, now: Date) {
       SELECT keyword, "createdAt", keyword = ANY(${[...noticeTopics]}::text[]) AS topic,
         date_trunc('day',"createdAt"+interval '8 hours')-interval '8 hours' AS since
       FROM "UserNoticeKeyword" WHERE "userId"=${userId}
+    ), recent AS NOT MATERIALIZED (
+      SELECT p.* FROM "Publication" p
+      WHERE EXISTS (SELECT 1 FROM terms)
+        AND ${publication}
+        AND p."createdAt"<=${now} AND p."publishedAt"<=${now}
+        AND p."publishedAt">${now}::timestamp-interval '30 days'
+    ), approved AS MATERIALIZED (
+      SELECT b."revisionId", b.tags, j.live AS "briefLive"
+      FROM "CampusBrief" b JOIN "PublicationAgentJob" j USING ("revisionId",version)
+      JOIN recent p ON p."currentRevisionId"=b."revisionId"
+      WHERE b."approvedAt"<=${now}
+        AND p."createdAt">(SELECT min("createdAt") FROM terms)
+        AND p."publishedAt">=(SELECT min(since) FROM terms)
+    ), tagged AS (
+      -- A published item remains eligible when only its brief is withdrawn.
+      SELECT "revisionId", unnest(tags) AS tag FROM approved WHERE "briefLive"
+      UNION ALL
+      SELECT ci."revisionId", unnest(ci.tags)
+      FROM approved JOIN "CampusItem" ci USING ("revisionId") WHERE ci.live
+    ), normalized AS MATERIALIZED (
+      -- Normalize each live tag once across all publications and subscriptions.
+      SELECT ${normalizedTagSql} AS term, array_agg("revisionId") AS ids
+      FROM tagged GROUP BY tag
+    ), hits AS (
+      SELECT a."revisionId", k.keyword, k."createdAt", k.since
+      FROM terms k
+      JOIN "PublicationAnalysis" a ON a.topics @> ARRAY[k.keyword]
+      WHERE k.topic
+      UNION
+      SELECT a."revisionId", k.keyword, k."createdAt", k.since
+      FROM recent p
+      JOIN "PublicationAnalysis" a ON a."revisionId"=p."currentRevisionId"
+      JOIN terms k ON NOT k.topic AND p."createdAt">k."createdAt" AND p."publishedAt">=k.since
+        AND strpos(a."keywordText",k.keyword)>0
+      UNION
+      SELECT unnest(v.ids) AS "revisionId", k.keyword, k."createdAt", k.since
+      FROM normalized v
+      CROSS JOIN LATERAL (VALUES (v.term), ${tagTopicSql}) AS names(word)
+      JOIN terms k ON k.keyword=names.word
     ), matched AS (
       SELECT p.id, p.title, s.name, p."createdAt", p."publishedAt",
         p."normalizedTitle", p."publishedDateShanghai", s."organizationLevel"='university' AS preferred,
         k.keyword
-      FROM "Publication" p
-      JOIN "PublicationRevision" cr ON cr.id=p."currentRevisionId"
-      LEFT JOIN "PublicationAnalysis" a ON a."revisionId"=cr.id
+      FROM hits k
+      JOIN "PublicationRevision" cr ON cr.id=k."revisionId"
+      JOIN recent p ON cr.id=p."currentRevisionId"
       JOIN "PublicationSource" s ON s.id=p."sourceId"
-      JOIN terms k ON p."createdAt">k."createdAt" AND p."publishedAt">=k.since
-        AND (CASE WHEN k.topic THEN k.keyword=ANY(a.topics)
-          ELSE strpos(a."keywordText",k.keyword)>0 END OR EXISTS (
-          SELECT 1 FROM "CampusBrief" b JOIN "PublicationAgentJob" j USING ("revisionId",version)
-          WHERE b."revisionId"=cr.id AND b."approvedAt"<=${now}
-            AND ((j.live AND ${approvedTagSql(Prisma.sql`b.tags`, Prisma.sql`k.keyword`)}) OR EXISTS (
-              SELECT 1 FROM "CampusItem" ci WHERE ci."revisionId"=cr.id AND ci.live
-              AND ${approvedTagSql(Prisma.sql`ci.tags`, Prisma.sql`k.keyword`)}
-            ))
-        ))
-      WHERE EXISTS (SELECT 1 FROM terms)
-        AND ${publication} AND ${revision}
-        AND p."createdAt"<=${now} AND p."publishedAt"<=${now}
-        AND p."publishedAt">${now}::timestamp-interval '30 days'
+      WHERE p."createdAt">k."createdAt" AND p."publishedAt">=k.since
+        AND ${revision}
         AND NOT EXISTS (
           SELECT 1 FROM "Publication" earlier
           WHERE earlier."normalizedTitle"=p."normalizedTitle"

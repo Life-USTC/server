@@ -12,7 +12,7 @@ import {
 } from "./workspace-nav-stats-helpers";
 import { getWorkspaceNavigationAggregate } from "./workspace-navigation-summary";
 import { countUnreadWorkspaceNotifications } from "./workspace-notification-service";
-import type { WorkspaceSemester } from "./workspace-overview-types";
+import type { WorkspaceSemester } from "./workspace-overview-semesters";
 import {
   countWorkspaceStageTransaction,
   markWorkspaceStageCountsUnknown,
@@ -20,12 +20,6 @@ import {
   type WorkspaceStageCounter,
 } from "./workspace-stage-analytics";
 import type { WorkspaceUserSummary } from "./workspace-user-context";
-
-export {
-  getWorkspaceUserContext,
-  type WorkspaceUserContext,
-  type WorkspaceUserSummary,
-} from "./workspace-user-context";
 
 export type WorkspaceNavStats = {
   unreadActivityNotificationsCount: number;

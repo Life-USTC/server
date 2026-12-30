@@ -32,11 +32,6 @@ description_fields:
   examples:
   - deadlines
   - formats
-topics:
-- id: title
-  title: Title
-- id: description
-  title: Description
 guidance:
 - The title patterns and ordered description bullets below are optional authoring suggestions, not validation
   rules. Custom valid titles and Markdown descriptions remain accepted.

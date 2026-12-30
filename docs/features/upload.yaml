@@ -19,7 +19,6 @@ access:
     registered GraphQL operations; binary object transfer remains REST/HTTP-only.
 requirements:
 - id: upload.table-column-filters
-  category: behavior
   surfaces:
   - web
   rule: The owner's upload-management table filters filenames, numeric file sizes and Shanghai upload dates before counting and page slicing. Continuous loading appends matches while retaining all applied predicates and unsubmitted filter drafts. Usage always includes every owned upload and live reservation regardless of the current filter. Unfiltered owner-file existence is counted independently of size and reservations, including zero-byte files; it never includes another owner.
@@ -32,7 +31,6 @@ requirements:
     - The count is twenty-five and the two pages contain twenty and five distinct matching files; foreign files never appear.
     - Usage includes unfiltered owned files and the reservation, while malformed numeric input returns zero matches.
 - id: upload.storage-delete-retry
-  category: consistency
   applies_to:
   - upload-manage
   expectation:
@@ -79,7 +77,6 @@ requirements:
     - Every storage deletion runs while the metadata exists; successful deletion removes both and records one audit.
     - Replays return not_found without another storage delete or audit event; declared deletedSize matches the removed content.
 - id: upload.comment-attachments-only
-  category: behavior
   rule: This upload capability manages comment attachment drafts and their completed attachments. It is
     not an independent public file-sharing space. Profile avatars and publication ingestion use their
     separate feature-owned workflows.
@@ -91,7 +88,6 @@ requirements:
     - The draft bytes are available to the owner and rejected for an anonymous request.
     - Comment composition exposes attachment upload; merely opening it does not attach or publish the draft.
 - id: upload.persisted-size-and-lease
-  category: consistency
   rule: A completed file may be empty. Reservations have a positive byte count. Uploading and completing
     attempts have a lease expiry so stalled transfers can be reclaimed.
   acceptance:
@@ -101,7 +97,6 @@ requirements:
     - Negative file sizes and nonpositive reservations are rejected. A zero-byte completed file is valid.
     - Uploading and completing require a lease expiry. Cleanup may hold an unleased reservation.
 - id: upload.permission-and-quota
-  category: authorization
   rule: Upload session creation requires an authenticated actor and rejects reservations that exceed that
     owner's total quota. Completed upload sizes and unexpired reservations count toward usage; expired
     reservations and another user's usage do not. A reservation exactly filling the remaining quota is allowed.
@@ -119,7 +114,6 @@ requirements:
       quota rejection. The success reports usage before the reservation, and the next read includes it.
     - The second user's reservation succeeds with zero prior usage despite the owner's exhausted quota.
 - id: upload.pure-upload-reads
-  category: consistency
   rule: GET upload-list requests never delete pending reservations. Expired reservations are excluded
     from quota calculations, while upload create and completion write paths remove a bounded oldest-first
     batch of expired UploadPending rows only. Request-path reservation cleanup never deletes R2 objects
@@ -134,7 +128,6 @@ requirements:
     - Each write removes exactly the oldest eligible twenty-five reservations while preserving protected
       phases and all R2 objects.
 - id: upload.paginated-upload-list
-  category: consistency
   rule: Completed uploads use { data, pagination, meta }. REST accepts page/pageSize and MCP accepts page/limit;
     REST does not accept the retired limit alias. meta contains the owner's quota and file-size limits.
   acceptance:
@@ -147,7 +140,6 @@ requirements:
       retains the total and usage even when it has no rows.
     - REST rejects the retired limit alias and invalid page sizes; MCP rejects out-of-range inputs.
 - id: upload.write-auth-unsuspended
-  category: authorization
   rule: Every upload write requires an unsuspended authenticated user and the relevant ownership permission.
     Cookie sessions use first-party authority; OAuth callers also need the receiving resource audience
     and workspace.upload:write. Denied requests cannot change upload metadata or object state.
@@ -165,7 +157,6 @@ requirements:
     - Denials preserve exact completed-upload and pending-reservation records and add no deletion audit; after
       suspension is removed, completion and both downloads return the unchanged original object bytes.
 - id: upload.three-step-upload
-  category: behavior
   rule: Web comment attachment uploads follow a three-step flow — create upload session on-site → browser
     PUT to an on-site Cloudflare Workers upload object route backed by R2 → confirm completion on-site.
   acceptance:
@@ -175,7 +166,6 @@ requirements:
     - Create, same-origin R2-backed PUT and completion occur in order with the same key.
     - The attachment is attached to the comment and downloads with the exact original bytes.
 - id: upload.exclusive-completion
-  category: consistency
   rule: Completion prevents a replacement PUT from changing the inspected object until quota settlement
     finishes. The completed metadata and charged usage match the inspected object size, and storage inspection
     occurs outside the user database transaction.
@@ -187,7 +177,6 @@ requirements:
     - Stored size and charged usage remain 10 bytes.
     - Object inspection runs outside the user database transaction.
 - id: upload.completion-retry
-  category: consistency
   rule: A concurrent completion fails while another attempt owns completion. Once the first completion
     commits, retry returns that exact committed upload without changing its filename or inspecting the
     object again.
@@ -199,7 +188,6 @@ requirements:
     - The retry returns the original committed upload and filename.
     - Only one object inspection occurs.
 - id: upload.r2-backend
-  category: behavior
   rule: Upload object create/read/head/delete operations use the Cloudflare R2 binding. The app runtime
     does not use S3-compatible signed URL fallbacks.
   acceptance:
@@ -209,7 +197,6 @@ requirements:
     - Every operation uses the binding and preserves the body and response metadata.
     - Missing bindings reject without invoking a network or signed URL fallback.
 - id: upload.storage-observability
-  category: privacy
   rule: Shared storage helpers must never record bucket names, object keys, signed URLs, filenames, or
     user IDs in logs or metrics.
   acceptance:
@@ -219,7 +206,6 @@ requirements:
     - Only operation, outcome, duration and size are recorded.
     - No console log or metric includes any private value.
 - id: upload.safe-filenames
-  category: validation
   rule: Upload create, completion, and rename request schemas reject ASCII control characters in filenames.
   acceptance:
     given: Each ASCII control character appears at the start, middle and end of filenames.
@@ -227,7 +213,6 @@ requirements:
     then:
     - All control characters are rejected before trimming; Unicode filenames remain accepted.
 - id: upload.one-upload-one-comment
-  category: consistency
   rule: A completed upload can be attached to at most one comment. Reusing an upload id across comments
     is rejected instead of treated as implicit file sharing.
   acceptance:
@@ -238,7 +223,6 @@ requirements:
     - Valid attachment creation succeeds; both occupied-upload attempts reject without changing comments.
     - Exactly one attachment references the upload.
 - id: upload.mcp-transfer-boundary
-  category: privacy
   rule: MCP registered GraphQL operations may reserve quota, return the on-site authenticated PUT workflow
     URL, complete an already-uploaded object, and manage owned metadata. MCP never receives, proxies,
     or returns raw object bytes; PUT and download delivery remain R2-backed HTTP surfaces. MCP-resource
@@ -254,7 +238,6 @@ requirements:
     - The on-site PUT URL rejects the MCP token without changing the reservation or object.
     - The REST token transfers the exact object bytes; completion and metadata management preserve ownership.
 - id: upload.completion-failure-release
-  category: consistency
   rule: When object inspection fails because the object is missing, unavailable, or oversized, completion
     releases its own lease without creating upload metadata, so the owner may correct the object and retry.
   acceptance:
@@ -264,7 +247,6 @@ requirements:
     - Failure creates no completed upload and releases the attempt lease.
     - The corrected object completes with its actual size charged.
 - id: upload.completion-stale-attempt
-  category: consistency
   rule: After an expired completion lease is reclaimed, the stale attempt cannot release or settle the
     successor's lease, whether stale inspection succeeds or fails.
   acceptance:
@@ -274,7 +256,6 @@ requirements:
     - The old attempt cannot change the successor lease.
     - The successor commits the current filename and size.
 - id: upload.completion-expiry
-  category: consistency
   expectation:
     kind: transaction_effects
     operation: complete_upload
@@ -294,7 +275,6 @@ requirements:
     - Completion rejects and creates no completed upload.
     - The object remains available and the lease is released.
 - id: upload.completion-cleanup-fence
-  category: consistency
   rule: If cleanup has claimed an expired completion reservation, the in-flight completion cannot create
     completed metadata.
   acceptance:
@@ -303,7 +283,6 @@ requirements:
     then:
     - Completion cannot create upload metadata.
 - id: upload.completion-quota-rejection
-  category: consistency
   rule: A quota-rejected completion expires its reservation and releases the completion lease without
     creating completed upload metadata or deleting the object.
   acceptance:
@@ -314,7 +293,6 @@ requirements:
     - The reservation is expired and its completion lease cleared.
     - No completed metadata is created and the uploaded object remains.
 - id: upload.oversized-put-retry
-  category: consistency
   rule: A PUT exceeding the reservation limit rolls back its claim so a corrected PUT can proceed without
     waiting for lease expiry.
   acceptance:
@@ -324,7 +302,6 @@ requirements:
     - The failed claim is released.
     - The corrected PUT can complete.
 - id: upload.completion-phase-gate
-  category: consistency
   rule: Only a completed object upload may enter completion. Reserved, uploading, and cleaning reservations
     are rejected before storage inspection and create no completed metadata.
   acceptance:
@@ -334,7 +311,6 @@ requirements:
     - Each request is rejected before object inspection.
     - No completed upload row is created.
 - id: upload.completion-lease-duration
-  category: consistency
   rule: A completion lease expires after 30 seconds. A valid reservation may be reclaimed after that expiry;
     only the current attempt may settle or release it.
   acceptance:
@@ -344,7 +320,6 @@ requirements:
     - The persisted lease lasts exactly 30 seconds and can only be reclaimed at expiry.
     - The stale attempt cannot release the successor; only release by the current attempt permits completion.
 - id: upload.download-filename-header
-  category: privacy
   rule: Attachment Content-Disposition contains a safe ASCII filename and an encoded UTF-8 filename parameter,
     with no header control characters.
   acceptance:
@@ -355,7 +330,6 @@ requirements:
     - The UTF-8 filename is percent encoded.
     - The header contains no control characters and is accepted by Headers.
 - id: upload.web-filter-toolbar
-  category: presentation
   rule: Uploads expose filename search, a common upload-date condition, more byte-size conditions and applied URL-condition chips in one toolbar shared by desktop and mobile. One native GET Apply and adjacent Reset are rendered for the active toolbar or More panel, with no second submission control. Closing More retains its draft; pending Apply responses and incremental appends preserve newer unsubmitted edits. Removing a chip clears only its field and comparison bounds while preserving unrelated drafts. Reset and external history initialize drafts from their target URL. The fixed newest-upload-first order is visible.
   acceptance:
     given: An owned uploads list contains distinct filename, byte-size and Shanghai upload-date values.
@@ -365,7 +339,6 @@ requirements:
     - Only one Apply exists and Enter submits the complete owner-scoped draft from either location; More dismissal does not apply or discard drafts.
     - The URL, applied chips and rows describe committed filters while newer drafts remain editable.
 - id: upload.web-empty-scope
-  category: presentation
   rule: The uploads page distinguishes an owner with no files from owned files that do not match the applied conditions. Live reservations and foreign files do not make an owner collection nonempty, while zero-byte owned files do. Empty states retain all filter controls and do not suggest uploading the first file when owned files already exist.
   acceptance:
     given: An owner has a live reservation and another owner has a file, with or without one zero-byte owned file.
@@ -374,7 +347,6 @@ requirements:
     - The no-files message appears only without an owned file; the no-match message appears with the zero-byte owned file, with identical quota usage.
     - Foreign filenames are never rendered.
 - id: upload.web-list
-  category: presentation
   rule: The signed-in uploads page is reachable from workspace navigation and presents only the current
     user's uploads, paginated newest first, with filename, formatted size, Shanghai creation time, used
     bytes, total quota, and maximum file size. It uses a desktop table and a mobile list with localized
@@ -389,7 +361,6 @@ requirements:
     - The mobile list exposes filenames and management actions without horizontal overflow; localized
       labels render, and anonymous navigation redirects to sign-in while owner responses are private no-store.
 - id: upload.web-action-recovery
-  category: presentation
   rule: Rename and Delete identify the selected file literally. A pending action cannot be submitted
     twice or dismissed with Escape. Success requires a matching server response. An unconfirmed write
     or interrupted list refresh offers a read-only refresh, even if the server already applied the change.
@@ -401,7 +372,6 @@ requirements:
     - A lost reply does not announce success. A confirmed write followed by a failed read is identified
       as saved, with instructions for refreshing the list.
 - id: upload.web-rename
-  category: presentation
   rule: Web upload rename edits the selected file's name, prevents empty names, preserves the file and
     shows localized failure feedback if the write is rejected, and refreshes the persisted filename with
     accessible success feedback after acceptance. Renaming preserves the stored bytes.
@@ -415,7 +385,6 @@ requirements:
     - Successful retry updates the page and download filename, preserves exact bytes, announces success,
       and survives reload.
 - id: upload.web-delete-feedback
-  category: presentation
   rule: Web upload deletion preserves the row and bytes and displays localized error feedback when the
     server rejects the request. Successful deletion refreshes the list and quota and announces success accessibly.
   acceptance:
@@ -428,7 +397,6 @@ requirements:
       download URL return 404.
 capabilities:
   upload-list:
-    title: Upload List
     auth: user
     web:
       pages:
@@ -449,7 +417,6 @@ capabilities:
           or stream object bytes.
         - Accepts page and limit.
     presentation:
-      kind: fields
       views:
         web:
           primary:
@@ -472,15 +439,12 @@ capabilities:
           - meta.usedBytes
           - meta.quotaBytes
           - meta.maxFileSizeBytes
-          tertiary: []
   comment-attachment-upload:
-    title: Comment Attachment Upload
     auth: user
     web: stable
     graphql:
       mutations:
       - name: uploadSessionCreate
-        auth: user
         required_scopes:
         - workspace.upload:write
         rest_equivalent: POST /api/workspace/uploads
@@ -491,7 +455,6 @@ capabilities:
         - The operation is marked destructive because it creates an UploadPending quota reservation; its
           bounded stale-session sweep removes expired reservation rows only.
       - name: uploadSessionComplete
-        auth: user
         required_scopes:
         - workspace.upload:write
         rest_equivalent: POST /api/workspace/uploads/complete
@@ -534,31 +497,25 @@ capabilities:
         - Completion failures do not attempt request-path R2 cleanup; expired reservation rows and orphan
           objects have separate DB and storage lifecycle responsibilities.
     presentation:
-      kind: fields
       views:
         web-pending:
           primary:
           - file.name
           - display.uploadState
-          secondary: []
-          tertiary: []
         web-ready:
           primary:
           - file.name
           secondary:
           - file.preview
-          tertiary: []
         mcp-graphql-operation-run:
           primary:
           - data
           secondary:
           - operationName
           - operationType
-          tertiary: []
       items:
       - File input, preview and cancellation.
   comment-attachment-download:
-    title: Comment Attachment Download
     auth: user
     web: stable
     rest:
@@ -569,18 +526,15 @@ capabilities:
           from R2.
     mcp: unavailable
     presentation:
-      kind: fields
       views:
         web:
           primary:
           - upload.filename
           secondary:
           - upload.size
-          tertiary: []
       items:
       - Open/download action.
   upload-manage:
-    title: Upload Rename & Delete
     auth: user
     web:
       pages:
@@ -588,7 +542,6 @@ capabilities:
     graphql:
       mutations:
       - name: uploadRename
-        auth: user
         required_scopes:
         - workspace.upload:write
         rest_equivalent: PATCH /api/workspace/uploads/[id]
@@ -596,7 +549,6 @@ capabilities:
         notes:
         - 'Registered operation id: workspace.upload.rename.v1.'
       - name: uploadDelete
-        auth: user
         required_scopes:
         - workspace.upload:write
         rest_equivalent: DELETE /api/workspace/uploads/[id]
@@ -634,25 +586,20 @@ capabilities:
           metadata when storage cleanup fails, and commits metadata deletion plus the upload_delete audit
           log together after successful storage deletion.
     presentation:
-      kind: fields
       views:
         web:
           primary:
           - upload.filename
           secondary:
           - upload.feedback
-          tertiary: []
         mcp-workspace-upload-rename:
           primary:
           - upload.filename
           secondary:
           - upload.id
-          tertiary: []
         mcp-workspace-upload-delete:
           primary:
           - success
-          secondary: []
-          tertiary: []
       items:
       - Rename action
       - Delete action

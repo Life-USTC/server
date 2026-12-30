@@ -1,7 +1,7 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { findSectionPublicContextByJwId } from "@/features/catalog/server/course-section-queries";
 import { listSectionHomeworkItems } from "@/features/homeworks/server/homework-list-read-model";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   jsonToolResult,
   mcpLocaleInputSchema,
@@ -9,11 +9,9 @@ import {
   resolveMcpMode,
 } from "@/lib/mcp/tools/_shared/helpers";
 import { sectionNotFoundToolResult } from "@/lib/mcp/tools/_shared/section-tool-shared";
-import { registerCreateHomeworkOnSectionTool } from "./homework-create-tool";
-import { registerDeleteHomeworkOnSectionTool } from "./homework-delete-tool";
-import { registerUpdateHomeworkOnSectionTool } from "./homework-update-tool";
+import { registerHomeworkWriteTools } from "./homework-write-tools";
 
-export function registerSectionHomeworkTools(server: McpServer) {
+export function registerSectionHomeworkTools(server: McpToolRegistrar) {
   server.registerTool(
     "community_section_homework_list",
     {
@@ -66,7 +64,5 @@ export function registerSectionHomeworkTools(server: McpServer) {
     },
   );
 
-  registerCreateHomeworkOnSectionTool(server);
-  registerUpdateHomeworkOnSectionTool(server);
-  registerDeleteHomeworkOnSectionTool(server);
+  registerHomeworkWriteTools(server);
 }

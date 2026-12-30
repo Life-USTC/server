@@ -211,6 +211,7 @@
   .map-switch,
   .layer-btn,
   .tool-stack,
+  .overview-tool,
   .city-north,
   #map-callout,
   #legendbox {
@@ -219,39 +220,11 @@
     box-shadow: var(--shadow);
     border-radius: 12px;
   }
-  .map-switch {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    padding: 4px;
-  }
-  .mini-mode {
-    color: #506962;
-    height: 33px;
-    border-radius: 8px;
-    gap: 5px;
-    padding: 0 12px;
-    min-width: 59px;
-    font-size: 13px;
-    font-weight: 550;
-  }
-  .mini-mode.chosen {
-    background: #194a42;
-    color: white;
-  }
   .mini-mode:not(.chosen):hover,
   .layer-btn:hover,
   .tool:hover {
     background: #eaf3ee;
     color: var(--green);
-  }
-  .layer-btn {
-    height: 42px;
-    min-width: 42px;
-    padding-inline: 13px;
-    gap: 6px;
-    font-size: 13px;
-    font-weight: 550;
   }
   #navtools {
     position: absolute;
@@ -279,6 +252,13 @@
     position: relative;
     border-radius: 8px;
     gap: 0;
+  }
+  .tool.overview-tool {
+    align-self: stretch;
+    width: auto;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 650;
   }
   .tool + .tool::before {
     content: "";
@@ -414,26 +394,6 @@
   .city-label.current:hover {
     background: #164a40;
     color: white;
-  }
-  .city-scale {
-    position: absolute;
-    bottom: 14px;
-    left: 21px;
-  }
-  .city-north {
-    position: absolute;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    font-size: 10px;
-    top: 80px;
-    right: 21px;
-    gap: 5px;
-    padding: 6px 10px;
-    color: #256658;
-  }
-  .city-north svg {
-    transform: rotate(-45deg);
   }
   .loading-mark {
     display: none;

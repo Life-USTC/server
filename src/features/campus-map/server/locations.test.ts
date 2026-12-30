@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import catalog from "../data/search.json";
-import { clean, publicationTerms, roomChoice } from "../engine/room-code.js";
+import { clean, publicationTerms, roomChoice } from "../engine/room-code";
 import {
   destination,
   eventDestinations,

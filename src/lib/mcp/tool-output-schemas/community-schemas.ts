@@ -1,14 +1,16 @@
 import { z } from "zod";
 import { sectionPublicContextSchema } from "@/lib/api/schemas/academic-section-list-response-schemas";
-import { homeworkItemSchema } from "@/lib/api/schemas/homeworks-response-schemas";
-import { dateTimeSchema } from "@/lib/api/schemas/response-schema-primitives";
 import {
-  compactCourseSchema,
+  homeworkDescriptionSchema,
+  homeworkItemSchema,
+} from "@/lib/api/schemas/homeworks-response-schemas";
+import { publicUserIdentitySchema as compactUserSchema } from "@/lib/api/schemas/public-user-identity-schema";
+import { dateTimeSchema } from "@/lib/api/schemas/response-schema-primitives";
+import { exactFailureOutputSchema, exactSuccessOutput } from "./builders";
+import {
+  compactSectionIdentitySchema,
   compactSemesterSchema,
-  compactUserSchema,
-  exactFailureOutputSchema,
-  exactSuccessOutput,
-} from "./builders";
+} from "./catalog-context-schemas";
 
 export const publicProfileFullUserSchema = compactUserSchema.extend({
   createdAt: dateTimeSchema,
@@ -28,44 +30,19 @@ export const contributionWeeksSchema = z.array(
   ),
 );
 
-export const compactHomeworkSectionSchema = z.strictObject({
-  id: z.number().int(),
-  jwId: z.number().int(),
-  code: z.string(),
-  campusId: z.number().int().nullable(),
-  openDepartmentId: z.number().int().nullable(),
-  course: compactCourseSchema,
-  semester: compactSemesterSchema.nullable(),
+const compactHomeworkDescriptionSchema = homeworkDescriptionSchema.pick({
+  id: true,
+  content: true,
+  lastEditedAt: true,
+  lastEditedById: true,
 });
 
-export const compactHomeworkDescriptionSchema = z.strictObject({
-  id: z.string(),
-  content: z.string(),
-  lastEditedAt: dateTimeSchema.nullable(),
-  lastEditedById: z.string().nullable(),
-});
-
-export const compactHomeworkSchema = z.strictObject({
-  id: z.string(),
-  sectionId: z.number().int(),
-  title: z.string(),
-  isMajor: z.boolean(),
-  requiresTeam: z.boolean(),
-  completionRequired: z.boolean(),
-  publishedAt: dateTimeSchema.nullable(),
-  submissionStartAt: dateTimeSchema.nullable(),
-  submissionDueAt: dateTimeSchema.nullable(),
-  deletedAt: dateTimeSchema.nullable(),
-  createdAt: dateTimeSchema,
-  updatedAt: dateTimeSchema,
-  description: compactHomeworkDescriptionSchema.nullable(),
-  section: compactHomeworkSectionSchema,
-  createdBy: compactUserSchema.nullable(),
-  updatedBy: compactUserSchema.nullable(),
-  deletedBy: compactUserSchema.nullable(),
-  completion: z.strictObject({ completedAt: dateTimeSchema }).nullable(),
-  commentCount: z.number().int().nonnegative(),
-});
+export const compactHomeworkSchema = homeworkItemSchema
+  .omit({ createdById: true, updatedById: true, deletedById: true })
+  .extend({
+    description: compactHomeworkDescriptionSchema.nullable(),
+    section: compactSectionIdentitySchema,
+  });
 
 export const homeworkItemFullMcpSchema = homeworkItemSchema
   .extend({
@@ -101,15 +78,7 @@ export const sectionHomeworkListDefaultSchema = z.union([
   sectionHomeworkNotFoundSchema,
 ]);
 
-export const sectionHomeworkListFullSchema = z.union([
-  z.strictObject({
-    success: z.literal(true),
-    found: z.literal(true),
-    section: sectionPublicContextSchema,
-    homeworks: z.array(compactSectionHomeworkItemSchema),
-  }),
-  sectionHomeworkNotFoundSchema,
-]);
+export const sectionHomeworkListFullSchema = sectionHomeworkListDefaultSchema;
 
 export const homeworkMutationFailureSchema = z.union([
   z.strictObject({

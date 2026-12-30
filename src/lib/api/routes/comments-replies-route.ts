@@ -5,13 +5,10 @@ import {
   handleRouteError,
   jsonResponse,
   notFound,
-  parseRouteInput,
+  parseResourceIdParam,
   parseRouteQuery,
 } from "@/lib/api/helpers";
-import {
-  commentRepliesQuerySchema,
-  resourceIdPathParamsSchema,
-} from "@/lib/api/schemas/request-schemas";
+import { commentRepliesQuerySchema } from "@/lib/api/schemas/content-query-schemas";
 import { resolveOptionalApiUserId } from "@/lib/auth/api-auth";
 
 type IdParams = { id: string };
@@ -20,12 +17,8 @@ export async function getCommentRepliesRoute(
   request: Request,
   params: IdParams,
 ) {
-  const parsedParams = parseRouteInput(
-    params,
-    resourceIdPathParamsSchema,
-    "Invalid comment ID",
-  );
-  if (parsedParams instanceof Response) return parsedParams;
+  const id = parseResourceIdParam(params, "comment");
+  if (id instanceof Response) return id;
 
   const parsed = parseRouteQuery(
     new URL(request.url).searchParams,
@@ -42,7 +35,7 @@ export async function getCommentRepliesRoute(
     });
     if (viewerUserId instanceof Response) return viewerUserId;
     const result = await loadCommentReplies({
-      commentId: parsedParams.id,
+      commentId: id,
       cursor: parsed.query.cursor,
       pageSize: parsed.pagination.pageSize,
       viewerUserId,
@@ -51,12 +44,8 @@ export async function getCommentRepliesRoute(
     if (!result.ok && result.error === "forbidden") return forbidden();
     if (!result.ok) return badRequest("Invalid reply cursor");
 
-    return jsonResponse({
-      nextCursor: result.nextCursor,
-      rootId: result.rootId,
-      thread: result.thread,
-      viewer: result.viewer,
-    });
+    const { ok: _ok, ...payload } = result;
+    return jsonResponse(payload);
   } catch (error) {
     return handleRouteError("Failed to fetch comment replies", error);
   }

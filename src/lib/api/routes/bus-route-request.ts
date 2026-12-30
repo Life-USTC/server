@@ -2,7 +2,7 @@ import { parseRouteJsonBody, parseRouteSearchParams } from "@/lib/api/helpers";
 import {
   busPreferenceRequestSchema,
   busQuerySchema,
-} from "@/lib/api/schemas/request-schemas";
+} from "@/lib/api/schemas/misc-query-schemas";
 
 export function parseBusRouteQuery(request: Request) {
   const searchParams = new URL(request.url).searchParams;

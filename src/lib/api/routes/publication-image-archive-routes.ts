@@ -1,3 +1,4 @@
+import { publicationImagePathParamsSchema } from "@/features/publications/lib/publication-read-request-schemas";
 import {
   archivePublicationImage,
   listPublicationImagesForArchive,
@@ -14,14 +15,11 @@ import {
   parseRouteSearchParams,
   schemaJsonResponse,
 } from "@/lib/api/helpers";
-import {
-  publicationImageArchiveQuerySchema,
-  publicationImagePathParamsSchema,
-} from "@/lib/api/schemas/request-schemas";
+import { publicationImageArchiveQuerySchema } from "@/lib/api/schemas/request-publication-ingestion-schemas";
 import {
   publicationImageArchiveListResponseSchema,
   publicationImageArchiveResponseSchema,
-} from "@/lib/api/schemas/response-schemas";
+} from "@/lib/api/schemas/response-publication-ingestion-schemas";
 import { requirePublicationIngestionPrincipal } from "@/lib/auth/publication-ingestion-auth";
 
 function serialArchiveRequired() {

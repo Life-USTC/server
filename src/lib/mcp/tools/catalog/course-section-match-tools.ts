@@ -1,6 +1,6 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { findSectionCodeMatches } from "@/features/catalog/server/course-section-queries";
+import type { McpToolRegistrar } from "@/lib/mcp/tool-descriptors";
 import {
   jsonToolResult,
   mcpLocaleInputSchema,
@@ -12,7 +12,7 @@ import {
 const SECTION_SUBSCRIPTION_NOTE =
   "Saved sections update your Life@USTC schedule. They are not official USTC course enrollment.";
 
-export function registerCourseSectionMatchTools(server: McpServer) {
+export function registerCourseSectionMatchTools(server: McpToolRegistrar) {
   server.registerTool(
     "catalog_section_match_preview",
     {

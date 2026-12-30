@@ -1,17 +1,19 @@
-type Floor = {
-  outline: number[][];
-  rooms: Record<string, { ring: number[][]; center: number[] }>;
-};
+import type { BuildingPlan } from "./floor-schema";
 
-const plans = new Map<string, Promise<Record<string, Floor>>>();
+const plans = new Map<string, Promise<BuildingPlan>>();
 
 export function buildingFloors(id: string) {
   const cached = plans.get(id);
   if (cached) return cached;
   const request = fetch(`/atlas/indoor/${encodeURIComponent(id)}.json`)
-    .then((res) => {
+    .then(async (res) => {
       if (!res.ok) throw new Error(`Missing floor plan for ${id}`);
-      return res.json() as Promise<Record<string, Floor>>;
+      // Load the validator only when a building plan is requested.
+      const [plan, { buildingPlanSchema }] = await Promise.all([
+        res.json(),
+        import("./floor-schema"),
+      ]);
+      return buildingPlanSchema.parse(plan);
     })
     .catch((error) => {
       plans.delete(id);

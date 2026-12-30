@@ -4,6 +4,7 @@ import { subscribedExamSchema } from "./academic-exam-response-schemas";
 import { homeworkItemSchema } from "./homeworks-response-schemas";
 import {
   todoCountsSchema,
+  todoItemSchema,
   viewerContextSchema,
 } from "./misc-response-schema-core";
 import { dateTimeSchema } from "./response-schema-primitives";
@@ -37,18 +38,7 @@ export const compactOverviewResponseSchema = z.object({
   }),
   todos: z.object({
     counts: todoCountsSchema,
-    items: z.array(
-      z.object({
-        id: z.string(),
-        title: z.string(),
-        content: z.string().nullable(),
-        priority: todoPrioritySchema,
-        completed: z.boolean(),
-        dueAt: dateTimeSchema.nullable(),
-        createdAt: dateTimeSchema,
-        updatedAt: dateTimeSchema,
-      }),
-    ),
+    items: z.array(todoItemSchema),
   }),
   dueTodos: z.object({
     total: z.number().int().nonnegative(),

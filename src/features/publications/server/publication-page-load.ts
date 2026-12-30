@@ -1,7 +1,10 @@
 import { redirect } from "@sveltejs/kit";
 import { readBriefs } from "@/features/agent/server/timeline";
 import { publicationScene } from "@/features/publications/lib/publication-page-navigation";
-import { collapsePublicationListSearchParams } from "@/features/publications/lib/publication-read-request-schemas";
+import {
+  collapsePublicationListSearchParams,
+  publicationsQuerySchema,
+} from "@/features/publications/lib/publication-read-request-schemas";
 import { getPublicationPageCopy } from "@/features/publications/server/publication-page-copy";
 import {
   listPublicationPreviews,
@@ -10,7 +13,6 @@ import {
 import { listPublicationSourceOptions } from "@/features/publications/server/publication-source-directory-service";
 import { publicationOrganizerHrefs } from "@/features/young/server/organizer-profile";
 import type { AppLocale } from "@/i18n/config";
-import { publicationsQuerySchema } from "@/lib/api/schemas/request-schemas";
 import { prisma } from "@/lib/db/prisma";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 

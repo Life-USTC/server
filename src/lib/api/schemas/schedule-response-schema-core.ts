@@ -1,15 +1,16 @@
 import * as z from "zod";
+import { localizedNameFields } from "./academic-course-response-schemas";
 import {
   buildingSchema,
   campusSchema,
-  localizedCourseBaseSchema,
   roomSchema,
   roomTypeSchema,
+} from "./academic-location-response-schemas";
+import {
   scheduleBaseSchema,
   scheduleGroupSchema,
-  sectionBaseSchema,
-  semesterSchema,
-} from "./academic-response-schema-core";
+} from "./academic-schedule-response-schemas";
+import { sectionCourseSemesterSchema } from "./academic-section-context-response-schema";
 import { sectionPublicContextSchema } from "./academic-section-list-response-schemas";
 import {
   departmentSummarySchema,
@@ -17,27 +18,14 @@ import {
 } from "./academic-teacher-response-schemas";
 import { createPaginatedSchema } from "./response-schema-primitives";
 
-const localizedNameFields = {
-  namePrimary: z.string(),
-  nameSecondary: z.string().nullable(),
-};
-
-const localizedCampusSchema = campusSchema.extend(localizedNameFields);
-
 export const scheduleBuildingSchema = buildingSchema.extend({
-  ...localizedNameFields,
-  campus: localizedCampusSchema.nullable(),
+  campus: campusSchema.nullable(),
 });
-
-const localizedRoomTypeSchema = roomTypeSchema.extend(localizedNameFields);
 
 export const scheduleRoomSchema = roomSchema.extend({
-  ...localizedNameFields,
   building: scheduleBuildingSchema.nullable(),
-  roomType: localizedRoomTypeSchema.nullable(),
+  roomType: roomTypeSchema.nullable(),
 });
-
-const localizedDepartmentSchema = departmentSummarySchema;
 
 export const scheduleTeacherSchema = z.strictObject({
   id: z.number().int(),
@@ -46,9 +34,8 @@ export const scheduleTeacherSchema = z.strictObject({
   code: z.string().nullable(),
   nameCn: z.string(),
   nameEn: z.string().nullable(),
-  namePrimary: z.string(),
-  nameSecondary: z.string().nullable(),
-  department: localizedDepartmentSchema.nullable(),
+  ...localizedNameFields,
+  department: departmentSummarySchema.nullable(),
 });
 
 export const scheduleTeacherParticipationSchema = z.strictObject({
@@ -62,22 +49,15 @@ export const workspaceScheduleTeacherSchema = scheduleTeacherSchema.extend({
   _count: z.strictObject({ sections: z.number().int() }),
 });
 
-export const scheduleEntrySchema = scheduleBaseSchema.extend({
-  room: scheduleRoomSchema.nullable(),
-  teachers: z.array(scheduleTeacherSchema),
-  teacherParticipations: z.array(scheduleTeacherParticipationSchema),
-  section: sectionBaseSchema.extend({
-    course: localizedCourseBaseSchema,
-    semester: semesterSchema.nullable(),
-  }),
-  scheduleGroup: scheduleGroupSchema,
-});
-
 export const sectionScheduleEntrySchema = scheduleBaseSchema.extend({
   room: scheduleRoomSchema.nullable(),
   teachers: z.array(scheduleTeacherSchema),
   teacherParticipations: z.array(scheduleTeacherParticipationSchema),
   scheduleGroup: scheduleGroupSchema,
+});
+
+export const scheduleEntrySchema = sectionScheduleEntrySchema.extend({
+  section: sectionCourseSemesterSchema,
 });
 
 export const sectionScheduleWithContextSchema =

@@ -22,31 +22,13 @@ import {
   analyzeGraphqlOperation,
   type GraphqlOperationAnalysis,
 } from "./operation-analysis";
+import { RegisteredGraphqlOperationError } from "./operation-error";
 import {
-  graphqlPersistedOperationById,
+  getGraphqlPersistedOperation,
   type RegisteredPersistedGraphqlOperation,
 } from "./operations";
 import { createDeadline } from "./request-deadline";
 import { graphqlSchema } from "./schema";
-
-export type RegisteredGraphqlOperationErrorCode =
-  | "BAD_USER_INPUT"
-  | "CONFIRMATION_REQUIRED"
-  | "FORBIDDEN"
-  | "REQUEST_CANCELLED"
-  | "REQUEST_TIMEOUT"
-  | "UNKNOWN_OPERATION";
-
-export class RegisteredGraphqlOperationError extends Error {
-  constructor(
-    readonly code: RegisteredGraphqlOperationErrorCode,
-    message: string,
-    readonly requiredScopes: readonly string[] = [],
-  ) {
-    super(message);
-    this.name = "RegisteredGraphqlOperationError";
-  }
-}
 
 export type RegisteredGraphqlOperationResult = {
   data?: Record<string, unknown> | null;
@@ -280,7 +262,7 @@ export async function runRegisteredGraphqlOperation(input: {
   signal: AbortSignal;
   variables?: unknown;
 }): Promise<RegisteredGraphqlOperationResult> {
-  const operation = graphqlPersistedOperationById.get(input.operationId);
+  const operation = getGraphqlPersistedOperation(input.operationId);
   if (!operation) {
     throw new RegisteredGraphqlOperationError(
       "UNKNOWN_OPERATION",
