@@ -21,8 +21,15 @@ test("the saved events shortcut stays on Home and the calendar feed links to sav
   );
 
   await page.goto("/workspace/calendar");
-  if (isMobile)
-    await page.getByRole("button", { name: "更多日历操作" }).click();
+  if (isMobile) {
+    // The calendar's client-side read starts after the server-rendered button
+    // appears. Wait for that read to settle before tapping the menu.
+    await expect(page.locator("main .calendar-month-layout")).toHaveAttribute(
+      "aria-busy",
+      "false",
+    );
+    await page.getByRole("button", { name: "更多日历操作" }).tap();
+  }
   const feed = page.getByRole(isMobile ? "menuitem" : "button", {
     name: "复制日历链接",
   });
@@ -30,7 +37,8 @@ test("the saved events shortcut stays on Home and the calendar feed links to sav
   await expect(
     page.getByRole(isMobile ? "menuitem" : "link", { name: "我的活动" }),
   ).toHaveCount(0);
-  await feed.click();
+  if (isMobile) await feed.tap();
+  else await feed.click();
   const sections = page
     .getByRole("dialog")
     .getByRole("link", { name: "查看我的班级" });
