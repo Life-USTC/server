@@ -5,6 +5,17 @@ Start with the [README quick start](README.md#quick-start).
 Playwright business workflows. `bun run check` validates formatting, lint and
 application/test types; `bun run test` exercises HTTP and browser journeys.
 
+## Repository conventions
+
+- Business code lives in `src/features/<domain>/server`. REST, GraphQL, MCP and
+  Web adapters expose those operations.
+- A single newline inside a Markdown paragraph renders as a line break. Use a
+  blank line to separate paragraphs.
+- Before using ui-sdk, follow the installed ui-sdk skill and read
+  `node_modules/@ui-sdk/svelte/docs/llms.txt`. For a new component, search
+  `node_modules/@ui-sdk/svelte/docs/core.md` by heading and read
+  `node_modules/@ui-sdk/svelte/docs/rendering.md`.
+
 ## Behavior and specifications
 
 Business operations live in `src/features/<domain>/server`; REST, GraphQL, MCP,
