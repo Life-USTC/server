@@ -38,10 +38,12 @@ CI parses the changed YAML and keeps the static and API checks. The database
 checks in the first group run with the full matrix. Renames,
 deletions, GraphQL SDL and mixed changes run the full suite.
 
-Actions schedules all 24 shards without a workflow concurrency cap on the
-matrix. Each job runs Playwright once, with one worker, a private PostgreSQL
-service and a local Wrangler preview. Cases in the same shard share server
-state. Use independent records and clean up changes to shared data.
+Eight jobs each restore dependencies, download the preview, install Chromium
+and seed PostgreSQL once. Each job runs three of the 24 Playwright shards
+concurrently. For example, the first job runs shards 1, 9 and 17. Each shard
+uses a separate copy of the seeded database, a private working directory,
+one worker and its own Wrangler preview port. Cases in the same shard share
+server state. Use independent records and clean up changes to shared data.
 
 To reproduce a shard, use a fresh test database and run
 `bun run test --fully-parallel --shard=1/24`. Add `--list` to inspect the
