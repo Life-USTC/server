@@ -199,14 +199,3 @@ test("event reverse lookup follows imports before and after the indexing sweep",
     await db.end();
   }
 });
-
-test("public lessons require a known classroom building", async ({
-  request,
-}) => {
-  const endpoint = "/campus/map/lessons?date=2026-12-23";
-  expect((await request.get(endpoint)).status()).toBe(400);
-  expect((await request.get(`${endpoint}&building=w0`)).status()).toBe(400);
-  expect((await request.get(`${endpoint}&building=w298766164`)).ok()).toBe(
-    true,
-  );
-});

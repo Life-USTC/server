@@ -18,31 +18,25 @@ defaults:
     shell: bash
 
 jobs:
-  ci:
-    name: CI
+  check-static:
+    name: Check / Static
     runs-on: linux-cpu
-    timeout-minutes: 35
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: life_ustc_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports: [5432:5432]
-        options: >-
-          --tmpfs /var/lib/postgresql/data:rw,size=1g
-          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d life_ustc_test -t 1"
-          --health-start-period 5s
-          --health-start-interval 1s
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
+    timeout-minutes: 15
     env:
       NODE_OPTIONS: --max-old-space-size=6144
-      FUNCTION_OWNER_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_test
-      DEV_ADMIN_PASSWORD: dev-admin-password
-      DEV_DEBUG_PASSWORD: dev-debug-password
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-bun-env
+      - run: bun run check
+
+  prepare-workflows:
+    name: Prepare Playwright workflows
+    runs-on: linux-cpu
+    timeout-minutes: 15
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    outputs:
+      docs: ${{ steps.changes.outputs.docs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,28 +62,77 @@ jobs:
           }
           await Bun.$`echo docs=true >> ${process.env.GITHUB_OUTPUT}`;
           JS
-      - name: Check static analysis, unit tests and generated contracts
-        run: bun run check
-      - name: Build Playwright preview from the checked sources
+      - name: Build Playwright preview
         if: steps.changes.outputs.docs != 'true'
-        run: bun run build:prepared
-      - name: Install Chromium
+        run: bun run build
+      - name: Pack Playwright workspace
         if: steps.changes.outputs.docs != 'true'
-        run: bunx --no-install playwright install --only-shell chromium
+        run: |
+          git ls-files -z | tar --null -T - -I 'zstd -12 --long=26' -cf "$RUNNER_TEMP/playwright-workspace.tar.zst" \
+            .svelte-kit/cloudflare/workers/default .svelte-kit/generated .svelte-kit/types \
+            src/generated/prisma src/generated/prisma-node
+      - name: Publish Playwright workspace
+        if: steps.changes.outputs.docs != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-workspace
+          path: ${{ runner.temp }}/playwright-workspace.tar.zst
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  workflows:
+    name: Playwright / ${{ matrix.group }}
+    needs: prepare-workflows
+    if: needs.prepare-workflows.outputs.docs != 'true'
+    runs-on: linux-cpu
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3, 4, 5, 6, 7, 8]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: life_ustc_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: [5432:5432]
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=1g
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d life_ustc_test -t 1"
+          --health-start-period 5s
+          --health-start-interval 1s
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      FUNCTION_OWNER_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_test
+      DEV_ADMIN_PASSWORD: dev-admin-password
+      DEV_DEBUG_PASSWORD: dev-debug-password
+    steps:
+      - name: Download Playwright workspace
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: playwright-workspace
+          path: ${{ runner.temp }}
+      - run: tar --zstd -xf "$RUNNER_TEMP/playwright-workspace.tar.zst"
+      - uses: ./.github/actions/setup-bun-env
+      - run: bunx --no-install playwright install --only-shell chromium
       - name: Apply migrations
-        if: steps.changes.outputs.docs != 'true'
         env:
           DATABASE_URL: ${{ env.FUNCTION_OWNER_DATABASE_URL }}
         run: bun run db:migrate:deploy
       - name: Check schema drift and TypedSQL
-        if: steps.changes.outputs.docs != 'true'
+        if: matrix.group == 1
         env:
           DATABASE_URL: ${{ env.FUNCTION_OWNER_DATABASE_URL }}
         run: |
           bun x --no-install prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
           bun run sql:check
       - name: Grant runtime roles and seed data
-        if: steps.changes.outputs.docs != 'true'
         run: |
           psql "$FUNCTION_OWNER_DATABASE_URL" -Xq --set=ON_ERROR_STOP=1 \
             --set=database_name=life_ustc_test \
@@ -99,7 +142,7 @@ jobs:
             --file=prisma/roles/production-runtime-bootstrap.sql
           ALLOW_DATABASE_SEED=true DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" sh prisma/seed.sh
       - name: Check query plans on a separate copy
-        if: steps.changes.outputs.docs != 'true'
+        if: matrix.group == 1
         run: |
           admin="${FUNCTION_OWNER_DATABASE_URL%/*}"
           createdb --maintenance-db="$admin/postgres" --template=life_ustc_test life_ustc_test_plans
@@ -107,30 +150,25 @@ jobs:
           DATABASE_URL=postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:5432/life_ustc_test_plans SQL_MAX_BLOCKS=512 \
             bun --no-env-file scripts/check-query-plans.ts --full-pages
           dropdb --maintenance-db="$admin/postgres" life_ustc_test_plans
-      - name: Run isolated Playwright shards in the shared checkout
-        if: steps.changes.outputs.docs != 'true'
+      - name: Run isolated Playwright shards
         env:
           PLAYWRIGHT_PREBUILT: "1"
+          GROUP: ${{ matrix.group }}
+          GROUP_COUNT: ${{ strategy.job-total }}
         run: |
           run_shard() {
-            set -euo pipefail
-            shard=$1
-            db="life_ustc_test_$shard"
-            admin="${FUNCTION_OWNER_DATABASE_URL%/*}"
+            local shard=$1 db="life_ustc_test_$1" dir="$RUNNER_TEMP/shard-$1"
+            local admin="${FUNCTION_OWNER_DATABASE_URL%/*}"
             createdb --maintenance-db="$admin/postgres" --template=life_ustc_test "$db"
-            trap 'dropdb --maintenance-db="$admin/postgres" --force "$db"' EXIT
-            echo "Starting Playwright shard $shard/24"
-            # CREATE DATABASE copies schema grants but not the database ACL.
+            # PostgreSQL copies schema grants but not the database ACL.
             psql "$admin/postgres" -Xq -v ON_ERROR_STOP=1 -c "
               REVOKE ALL ON DATABASE $db FROM PUBLIC;
               GRANT CONNECT ON DATABASE $db TO life_ustc_runtime, life_ustc_auth_runtime,
                 life_ustc_maintenance_runtime, life_ustc_importer;"
 
-            # Private working directories keep Wrangler bindings, traces and reports apart.
-            dir="$RUNNER_TEMP/playwright-$shard"
-            git checkout-index --all --prefix="$dir/"
-            ln -s "$PWD/node_modules" "$PWD/.svelte-kit" "$dir/"
-            ln -s "$PWD/src/generated" "$dir/src/generated"
+            mkdir "$dir"
+            tar --zstd -xf "$RUNNER_TEMP/playwright-workspace.tar.zst" -C "$dir"
+            ln -s "$GITHUB_WORKSPACE/node_modules" "$dir/node_modules"
             cd "$dir"
             export PLAYWRIGHT_PORT=$((3100 + shard))
             export FUNCTION_OWNER_DATABASE_URL="$admin/$db"
@@ -141,8 +179,41 @@ jobs:
             export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH="$AUTH_DATABASE_URL"
             export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE="$MAINTENANCE_DATABASE_URL"
             export PLAYWRIGHT_JSON_OUTPUT_FILE="$dir/report.json"
-            bun run test --fully-parallel --shard="$shard/24" --trace=off --add-reporter=json
+            bun run test --fully-parallel --shard="$shard/$total" --add-reporter=json --output="$GITHUB_WORKSPACE/test-results/$shard"
             jq -e '.stats | .expected > 0 and .skipped == 0 and .flaky == 0 and .unexpected == 0' "$PLAYWRIGHT_JSON_OUTPUT_FILE"
           }
-          export -f run_shard
-          seq 1 24 | xargs -n 1 -P 2 bash -c 'run_shard "$1"' _
+
+          # Spread desktop, API and mobile tests across the runners.
+          total=$((GROUP_COUNT * 3))
+          pids=()
+          for ((shard=GROUP; shard<=total; shard+=GROUP_COUNT)); do
+            run_shard "$shard" &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do
+            wait "$pid" || status=1
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: playwright-traces-${{ matrix.group }}
+          path: test-results/**/trace.zip
+          if-no-files-found: ignore
+          retention-days: 7
+
+  ci:
+    name: CI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [check-static, prepare-workflows, workflows]
+    if: ${{ !cancelled() }}
+    permissions: {}
+    steps:
+      - name: Require successful checks
+        if: >-
+          needs.check-static.result != 'success' ||
+          needs.prepare-workflows.result != 'success' ||
+          needs.workflows.result != (needs.prepare-workflows.outputs.docs == 'true' && 'skipped' || 'success')
+        run: exit 1
