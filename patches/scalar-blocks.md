@@ -1,7 +1,7 @@
 # Scalar API reference copy feedback
 
 The reference sends link-copy results through `@scalar/use-toasts`. In
-`@scalar/blocks` 0.13.0 the Markdown and endpoint buttons instead show
+`@scalar/blocks` 0.14.1 the Markdown and endpoint buttons instead show
 success in their icons, tooltips and live text. The two patched lines send
 those results through the same Scalar notification API after the clipboard
 write succeeds. Scalar still generates the Markdown, copies the endpoint,
