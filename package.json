@@ -112,7 +112,7 @@
     "@types/pg": "8.23.1",
     "pg": "8.23.1",
     "sql-formatter": "15.10.1",
-    "svelte": "^5.60.2",
+    "svelte": "^5.63.0",
     "svelte-check": "^4.8.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
