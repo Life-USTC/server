@@ -15,6 +15,8 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
   baseURL,
   playwright,
 }) => {
+  // The same grant drives sign-in, MCP calls, and revocation in one journey.
+  test.setTimeout(60_000);
   await signIn(page.request);
   await setLocale(page.request, "en-us");
   const resource = `${baseURL}/api/mcp`;
