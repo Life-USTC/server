@@ -100,7 +100,7 @@ export interface ViewerState
   transitMarks: Map<string, string>;
   newsIds: Set<string>;
   alertIds: Set<string>;
-  indoor?: boolean;
+  indoorRequested?: boolean;
   aedPins?: MapSearchPin[];
   searchPins?: MapSearchPin[] | null;
   storyPins?: MapSearchPin[];
@@ -151,6 +151,7 @@ export class Viewer {
   private readonly resize: ResizeObserver;
   private transition = 0;
   private starting = false;
+  private indoorRequested = false;
   private loadingNearby = false;
   private nearbyRetryAt = 0;
   private tracePath = "";
@@ -410,7 +411,9 @@ export class Viewer {
     this.room = state.room;
     this.f = this.world.byId.get(selected);
     const selectedBuilding = hasFloorDimensions(this.f) ? this.f : undefined;
-    const cutting = state.indoor && selectedBuilding?.indoor?.[this.floor];
+    this.indoorRequested = state.indoorRequested === true;
+    const cutting =
+      this.indoorRequested && selectedBuilding?.indoor?.[this.floor];
     const wasCut = this.deck;
     const floorChanged =
       previous !== selected || priorLevel !== this.floor || roomChanged;
@@ -1136,9 +1139,12 @@ export class Viewer {
     let flat = this.mode === "2d" || overview || !this.gpu;
     if (!flat) {
       // Queue low-priority previews after the visible models are ready. The
-      // overview, indoor camera and data saver don't need speculative tiles.
+      // overview, indoor views (including pending floor plans) and data saver
+      // don't need speculative tiles.
       const previews =
-        !this.deck && !this.layers.candidates && (moving || !dataSaver());
+        !this.indoorRequested &&
+        !this.layers.candidates &&
+        (moving || !dataSaver());
       for (const site of visible) {
         if (!moving || this.deck || this.layers.candidates)
           this.loadVisible(site);

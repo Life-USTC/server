@@ -38,6 +38,8 @@ requirements:
     whole floor or look straight down. Lightweight mode keeps the same rooms in 2D. Cite sources
     for entrances, stairs and elevators. Plot only locations supported by these references.
     Treat layouts as schematic and leave routes and step-free access unconfirmed.
+    Opening a floor does not prefetch campus preview images, including while the floor plan is
+    loading. Returning to the building restores regular campus browsing.
     Map controls and labels follow the site language and theme. Chinese and English names lead
     to the same destination. Theme changes preserve the camera and selection.
   surfaces:

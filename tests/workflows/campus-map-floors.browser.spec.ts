@@ -23,20 +23,46 @@ test("the English teaching floor shows cited facilities in dark mode and keeps c
     gl?.getExtension("WEBGL_lose_context")?.loseContext();
     return Boolean(gl);
   });
-  await page.goto("/campus/map?room=5101&date=2026-12-23");
+  const floors = "**/atlas/indoor/*.json";
+  const models = "**/atlas/models/*.bin";
+  const floorRelease = Promise.withResolvers<void>();
+  const modelRelease = Promise.withResolvers<void>();
+  await page.route(
+    floors,
+    async (route) => {
+      await floorRelease.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await page.route(models, async (route) => {
+    await modelRelease.promise;
+    await route.continue();
+  });
 
   const theme = page.locator("html");
   const map = page.getByRole("application", { name: /^Campus map/ });
   const scene = map.locator("#scene");
   const floor = map.locator("#floor-view");
   const room = map.locator("#room-layer .current");
-  await expect(theme).toHaveAttribute("data-theme", "dark");
-  await expect(map).toHaveAttribute("data-mode", supportsWebGL ? "3d" : "2d");
-  if (supportsWebGL) {
-    await expect(scene).toBeVisible();
-  } else {
+  try {
+    // Let WebGL finish drawing the campus while the floor plan is on hold.
+    await Promise.all([
+      page.waitForRequest(floors),
+      page.goto("/campus/map?room=5101&date=2026-12-23"),
+    ]);
+    await expect(theme).toHaveAttribute("data-theme", "dark");
+    await expect(map).toHaveAttribute("data-mode", supportsWebGL ? "3d" : "2d");
     await expect(scene).toBeHidden();
-    await expect(map.locator("#paper")).toBeVisible();
+    if (supportsWebGL) {
+      modelRelease.resolve();
+      await expect(scene).toBeVisible();
+    } else {
+      await expect(map.locator("#paper")).toBeVisible();
+    }
+  } finally {
+    floorRelease.resolve();
+    modelRelease.resolve();
   }
   await expect(page.locator("#content")).toContainText(
     "Fifth Teaching Building",
@@ -95,6 +121,14 @@ test("the English teaching floor shows cited facilities in dark mode and keeps c
   await expect(floor).toHaveAttribute("data-level", "2");
   await expect(room).toHaveCount(0);
   expect(previews).toEqual([]);
+
+  await floor.getByRole("button", { name: "Back to building" }).click();
+  await expect(floor).toBeHidden();
+  await expect(page.locator("#content")).toContainText(
+    "Fifth Teaching Building",
+  );
+  if (supportsWebGL)
+    await expect.poll(() => previews.length).toBeGreaterThan(0);
 });
 
 test("English map search opens the teaching building and keeps its location in Chinese", async ({
