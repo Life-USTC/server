@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { z } from "zod";
 import { openDatabase, setLocale, signIn } from "./setup";
 
-test("approve a read-only device sign-in once and deny the next request", async ({
+test("keep approved device permissions on refresh and deny the next request", async ({
   page,
   request,
   baseURL,
@@ -34,7 +34,18 @@ test("approve a read-only device sign-in once and deny the next request", async 
     .parse(await discovery.json());
   const name = `life-ustc-cli ${crypto.randomUUID()}`;
   const grant = "urn:ietf:params:oauth:grant-type:device_code";
-  const scope = "account.profile:read";
+  const scopes = [
+    "account.profile:read",
+    "offline_access",
+    "account.client-activity:read",
+    "workspace.calendar-feed:read",
+    "workspace.saved-item:write",
+    "workspace.young-notification:read",
+    "workspace.young-notification:write",
+    "workspace.young-subscription:read",
+    "workspace.young-subscription:write",
+  ];
+  const scope = scopes.join(" ");
   const registration = await request.post(metadata.registration_endpoint, {
     data: {
       application_type: "native",
@@ -103,7 +114,9 @@ test("approve a read-only device sign-in once and deny the next request", async 
       }),
     ).toBeVisible();
     await expect(main.getByText(name, { exact: true })).toBeVisible();
-    await expect(main.getByRole("listitem")).toHaveText([
+    const permissions = main.getByRole("listitem");
+    await expect(permissions).toHaveCount(scopes.length + 1);
+    await expect(permissions).toContainText([
       chinese
         ? "读取你的账户资料（邮箱还需要 email 权限）"
         : "Read your account profile (email also requires the email scope)",
@@ -121,22 +134,60 @@ test("approve a read-only device sign-in once and deny the next request", async 
       continue;
     }
     await expect(result).toBeOK();
-    const { access_token } = z
-      .object({
-        access_token: z.string().min(1),
-        token_type: z.literal("Bearer"),
-        scope: z.literal(scope),
-      })
-      .parse(await result.json());
-    const profile = await request.get(profilePath, {
-      headers: { authorization: `Bearer ${access_token}` },
+    const token = z.object({
+      access_token: z.string().min(1),
+      refresh_token: z.string().min(1),
+      token_type: z.literal("Bearer"),
+      scope: z.string().min(1),
     });
-    await expect(profile).toBeOK();
-    expect(await profile.json()).toMatchObject({
-      id,
-      email: null,
-      isAdmin: null,
-    });
+    const checkAccess = async (issued: z.infer<typeof token>) => {
+      expect(issued.scope.split(" ").sort()).toEqual(scopes.toSorted());
+      const headers = { authorization: `Bearer ${issued.access_token}` };
+      const profile = await request.get(profilePath, { headers });
+      await expect(profile).toBeOK();
+      expect(await profile.json()).toMatchObject({
+        id,
+        email: null,
+        isAdmin: null,
+      });
+      const favorites = await request.get(
+        "/api/workspace/saved-items?pageSize=1",
+        {
+          headers: {
+            ...headers,
+            accept: "application/vnd.life-ustc.favorites+json",
+          },
+        },
+      );
+      await expect(favorites).toBeOK();
+      for (const path of [
+        "/api/account/client-activity?limit=1",
+        "/api/workspace/young-event-subscriptions?pageSize=1",
+        "/api/workspace/young-organizer-subscriptions?pageSize=1",
+        "/api/workspace/young-notifications?pageSize=1",
+      ]) {
+        await expect(await request.get(path, { headers })).toBeOK();
+      }
+    };
+    let issued = token.parse(await result.json());
+    await checkAccess(issued);
+    // A second exchange exercises the permissions on the rotated refresh token.
+    for (let rotation = 0; rotation < 2; rotation++) {
+      const refresh = await request.post(metadata.token_endpoint, {
+        form: {
+          grant_type: "refresh_token",
+          client_id,
+          refresh_token: issued.refresh_token,
+          resource,
+          scope: issued.scope,
+        },
+      });
+      await expect(refresh).toBeOK();
+      const renewed = token.parse(await refresh.json());
+      expect(renewed.refresh_token !== issued.refresh_token).toBe(true);
+      await checkAccess(renewed);
+      issued = renewed;
+    }
     const replay = await request.post(metadata.token_endpoint, { form });
     expect(replay.status()).toBe(400);
     expect(await replay.json()).toEqual({ error: "invalid_grant" });
@@ -159,7 +210,7 @@ test("approve a read-only device sign-in once and deny the next request", async 
     const db = await openDatabase();
     try {
       for (const permissions of [
-        [null, [scope]],
+        [null, scopes],
         [[resource], null],
       ]) {
         await db.query(
