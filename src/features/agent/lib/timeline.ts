@@ -8,6 +8,7 @@ export const kinds = ["activity", "service_change", "deadline"] as const;
 export type CampusKind = (typeof kinds)[number];
 export const views = ["upcoming", "changes", "archive", "all"] as const;
 export type CampusView = (typeof views)[number];
+const updatesPath = "/notices/updates";
 export type CampusPeriod = {
   startsAt: Date | null;
   endsAt: Date | null;
@@ -50,6 +51,15 @@ export type CampusEntry = CampusPeriod & {
   imageId: string | null;
   action: string | null;
   youngId: string | null;
+  youngEvent?: {
+    name: string;
+    startAt: Date | null;
+    endAt: Date | null;
+    location: string | null;
+    imageUrl: string | null;
+    applyEndAt?: Date | null;
+    requiresSignup?: boolean | null;
+  } | null;
 };
 export type Brief = {
   revisionId: string;
@@ -103,7 +113,7 @@ export function timelineHref(filters: Partial<TimelineFilters> = {}) {
     params.set("view", filters.view);
   if (filters.page && filters.page > 1)
     params.set("page", String(filters.page));
-  return params.size ? `/news/campus?${params}` : "/news/campus";
+  return params.size ? `${updatesPath}?${params}` : updatesPath;
 }
 export function periodText(
   item: CampusPeriod,

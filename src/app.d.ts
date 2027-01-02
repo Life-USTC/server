@@ -12,7 +12,6 @@ declare global {
         | import("@/features/campus-map/engine/atlas-types").MapReturnView
         | null;
       assistantDraft?: { owner: string; query: string };
-      todoSource?: import("@/features/todos/lib/source").TodoSource;
     }
     interface Error {
       catalogSearch?: {

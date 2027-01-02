@@ -521,28 +521,31 @@ test("an empty subscription filter can be corrected without losing other drafts"
   await credits.fill("2.5");
   const upper = sheet.getByRole("spinbutton", { name: /Upper bound/ });
   await upper.fill("2");
-  await sheet.getByRole("button", { name: "Apply filters" }).click();
   await expect(sheet.getByRole("alert")).toContainText("lower first");
   await expect(credits).toHaveValue("2.5");
   await upper.fill("3");
-  await sheet.getByRole("button", { name: "Apply filters" }).click();
+  await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
   await expect(list).toHaveCount(2);
   await expect(main.getByRole("heading", { name: /Fall 2025/ })).toHaveCount(0);
 
   await query.fill("no such class");
-  await expect(list).toHaveCount(2);
-  await query.press("Enter");
+
   await expect(list).toHaveCount(0);
   await expect(main.getByText("No matching sections")).toBeVisible();
   await expect(main.getByText("No saved sections")).toHaveCount(0);
   const applied = main.getByRole("group", { name: "Filters" });
   await expect(applied.getByRole("link")).toHaveCount(3);
   await query.fill("IS3003.01");
-  await applied.getByRole("link", { name: /Clear.*Credits.*2\.5.*3/ }).click();
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get("search") === "IS3003.01",
+  );
+  const creditsChip = applied.getByRole("link", {
+    name: /Clear.*Credits.*2\.5.*3/,
+  });
+  await creditsChip.click();
   await expect(query).toHaveValue("IS3003.01");
-  await expect(list).toHaveCount(0);
-  await query.press("Enter");
+
   await expect(list).toHaveCount(1);
   await expect(list.first()).toHaveAttribute(
     "href",
@@ -558,7 +561,7 @@ test("an empty subscription filter can be corrected without losing other drafts"
   );
   await sheet.getByRole("checkbox", { name: "Spring 2026" }).check();
   await sheet.getByRole("checkbox", { name: "Fall 2025" }).check();
-  await sheet.getByRole("button", { name: "Apply filters" }).click();
+  await page.keyboard.press("Escape");
   await expect(applied).toContainText("Spring 2026");
   await expect(applied).toContainText("Fall 2025");
   await expect(list).toHaveCount(6);

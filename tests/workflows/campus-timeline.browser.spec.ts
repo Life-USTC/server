@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { openDatabase } from "./setup";
 
@@ -67,14 +67,17 @@ test("reviewed time, location and corrections reach the reader and both search s
     });
     const tag = await request.get("/api/publications", { params: { keyword } });
     expect((await tag.json()).pagination.total).toBe(2);
-    const path =
-      "/news/campus?" +
-      new URLSearchParams({ query: `${keyword} 西校区`, kind: "deadline" });
-    await page.goto(path);
+    const paramsForUpdates = new URLSearchParams({
+      query: `${keyword} 西校区`,
+      kind: "deadline",
+    });
+    const path = `/notices/updates?${paramsForUpdates}`;
+    await page.goto(`/news/campus?${paramsForUpdates}`);
+    await expect(page).toHaveURL(path);
     const main = page.getByRole("main");
     const entry = main.getByRole("article");
     await expect(entry).toHaveCount(1);
-    await expect(entry.locator(`a[href^="/news/${open}"]`)).toHaveCount(1);
+    await expect(entry.locator(`a[href^="/notices/${open}"]`)).toHaveCount(1);
     await expect(
       entry.getByText("西校区图书馆", { exact: true }),
     ).toBeVisible();
@@ -86,14 +89,29 @@ test("reviewed time, location and corrections reach the reader and both search s
     );
     await entry.getByRole("link", { name: item, exact: true }).click();
     await expect(main.getByRole("heading", { name: titles[0] })).toBeVisible();
-    await expect(main.getByText("AI 摘要", { exact: true })).toBeVisible();
+    const deadlineCard = entry.filter({ hasText: item });
+    await expect(deadlineCard.getByText("待办", { exact: true })).toBeVisible();
+    await expect(
+      deadlineCard.getByRole("link", { name: `登录后收藏 待办 · ${item}` }),
+    ).toBeVisible();
+    const lead = main.getByText("摘要：招募志愿者", { exact: true });
+    await expect(lead).toBeVisible();
+    const topic = main.getByRole("link", { name: `#${keyword}`, exact: true });
+    await expect(topic).toHaveAttribute(
+      "href",
+      `/notices?keyword=${encodeURIComponent(keyword)}`,
+    );
+    const tagBox = await topic.boundingBox();
+    const leadBox = await lead.boundingBox();
+    expect(tagBox && leadBox && tagBox.y + tagBox.height <= leadBox.y).toBe(
+      true,
+    );
+    await expect(main.getByText("AI 摘要", { exact: true })).toHaveCount(0);
     const excerpts = main.getByText("原文摘录", { exact: true });
-    const audience = main.getByText(/适用.*本科生/);
-    await expect(audience).toBeHidden();
-    await expect(main.getByRole("blockquote")).toHaveCount(0);
-    await excerpts.click();
-    await expect(audience).toBeVisible();
-    await expect(main.getByRole("blockquote")).toHaveText(["图书馆招募引导员"]);
+    await expect(excerpts).toHaveCount(0);
+    await expect(
+      deadlineCard.getByText("本科生", { exact: true }),
+    ).toBeVisible();
     await db.query(
       `INSERT INTO "CampusBrief"("revisionId",version,intent,summary,tags,highlights,"imageIds") VALUES ($1,1,'change','已取消',ARRAY[$2],'{}','{}')`,
       [correction, keyword],
@@ -105,10 +123,9 @@ test("reviewed time, location and corrections reach the reader and both search s
     );
     await page.reload();
     await expect(main.getByText("已取消", { exact: true })).toBeVisible();
-    await expect(main.getByText("招募志愿者", { exact: true })).toHaveCount(0);
+    await expect(lead).toHaveCount(0);
     await expect(follow).toHaveCount(0);
-    await excerpts.click();
-    await expect(main.getByRole("blockquote")).toHaveText(["本次活动已取消"]);
+    await expect(excerpts).toHaveCount(0);
     await expect(
       main.getByRole("link", { name: "查看后续通知" }),
     ).toHaveAttribute("href", new RegExp(correction));
@@ -172,39 +189,45 @@ test("reviewed time, location and corrections reach the reader and both search s
         description: expect.stringContaining("Cancelled"),
       }),
     ]);
-    // Keep the two independent actions followable even after the fixed dates above.
+    // Put both items in the future so their detail actions are available.
     await db.query(
       `UPDATE "CampusItem" SET "startsAt"=now()+interval '1 day',
          "endsAt"=now()+interval '2 days',"endDay"=false
        WHERE "revisionId"=$1 AND position IN (1,2)`,
       [open],
     );
-    await page.goto(`/news/${open}`);
+    await page.goto(`/notices/${open}`);
     await expect(entry).toHaveCount(3);
-    await expect(follow).toHaveCount(2);
-    for (const [name, who, suffix] of [
-      ["光谱成像讲座", "全校师生", "talk"],
-      ["实验室开放申请", "研究生", "apply"],
-    ]) {
-      const current = entry.filter({ hasText: name });
-      await expect(current.getByText(who)).toBeVisible();
-      await expect(
-        current.getByRole("link", { name: "关注事项" }),
-      ).toHaveAttribute(
-        "href",
-        `/workspace/campus?occurrence=${open}-${suffix}`,
-      );
-    }
+    await expect(entry.getByRole("link", { name: /登录后收藏/ })).toHaveCount(
+      2,
+    );
+    const activity = entry.getByRole("link", {
+      name: "光谱成像讲座",
+      exact: true,
+    });
+    const activityPath = `/activities/notice-${open}-talk`;
+    await expect(activity).toHaveAttribute("href", activityPath);
+    await expect(entry.getByText("研究生", { exact: true })).toBeVisible();
+    await expect(
+      entry.getByRole("link", { name: "登录后收藏 待办 · 实验室开放申请" }),
+    ).toBeVisible();
     await expect(
       entry.filter({ hasText: "取消招募" }).getByText("已取消"),
     ).toBeVisible();
-    await excerpts.click();
-    await expect(main.getByRole("link", { name: /原文依据/ })).toHaveCount(3);
-    await expect(main.getByRole("blockquote")).toHaveCount(2);
+    await expect(excerpts).toHaveCount(0);
+    await expect(main.getByRole("link", { name: /原文依据/ })).toHaveCount(0);
+    await activity.click();
     await expect(
-      main.getByRole("blockquote").filter({ hasText: shared }),
+      page.getByRole("dialog", { name: "光谱成像讲座" }),
     ).toBeVisible();
-    const history = `/news/campus?${new URLSearchParams({ query, view: "changes" })}`;
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.goto(activityPath);
+    await expect(
+      main.getByRole("heading", { name: "光谱成像讲座" }),
+    ).toBeVisible();
+    await expect(main.getByText("全校师生", { exact: true })).toBeVisible();
+    const history = `/notices/updates?${new URLSearchParams({ query, view: "changes" })}`;
     await page.goto(history);
     await expect(main.getByRole("link", { name: "取消招募" })).toBeVisible();
     await db.query(
@@ -225,6 +248,214 @@ test("reviewed time, location and corrections reach the reader and both search s
     ).toEqual([expired]);
   } finally {
     await db.query('DELETE FROM "PublicationSource" WHERE id=$1', [source]);
+    await db.end();
+  }
+});
+
+test("independent announcements keep their own evidence and share one Young session", async ({
+  page,
+  request,
+}) => {
+  const db = await openDatabase();
+  const youngId = randomUUID();
+  const detail = `/activities/${youngId}`;
+  const title = `星夜观测${youngId.slice(0, 6)}`;
+  const venue = "西区天文台观测平台";
+  const sources: string[] = [];
+  try {
+    await db.query(
+      `INSERT INTO "YoungEvent"("youngId",name,"categoryCode","isActive","startAt","endAt",location,"rawJson")
+       VALUES ($1,$2,'0',true,now()+interval '1 day',now()+interval '26 hours',$3,'{}')`,
+      [youngId, title, venue],
+    );
+    async function publish(
+      source: string,
+      summary: string,
+      evidence: string,
+      daysAgo: number,
+      highlight = evidence,
+    ) {
+      const sourceId = randomUUID();
+      sources.push(sourceId);
+      const host = "observatory.example";
+      const canonicalUrl = `https://${host}/notices/${sourceId}`;
+      const noticeTitle = `${source}观测须知`;
+      const publishedAt = new Date(
+        Date.now() - daysAgo * 86400000,
+      ).toISOString();
+      const observedAt = new Date().toISOString();
+      const markdown = `${evidence}\n\n[观测须知](${canonicalUrl})\n`;
+      const sha256 = createHash("sha256").update(markdown).digest("hex");
+      const headers = {
+        "X-Publication-Ingestion-Secret": "local-publication-workflow",
+      };
+      const batch = await request.post("/api/ingestion/publications/batches", {
+        headers,
+        data: {
+          protocolVersion: "1",
+          producerVersion: "playwright",
+          clientRunId: sourceId,
+          batchId: sourceId,
+          observedAt,
+          sources: [{ id: sourceId, name: source, allowedHosts: [host] }],
+          items: [
+            {
+              sourceId,
+              canonicalUrl,
+              sourcePageUrl: canonicalUrl,
+              title: noticeTitle,
+              publicationType: "notice",
+              revisionHash: sha256,
+              observedAt,
+              publishedAt,
+              bodyText: evidence,
+              objects: [
+                {
+                  kind: "body_markdown",
+                  contentType: "text/markdown",
+                  size: Buffer.byteLength(markdown),
+                  sha256,
+                },
+              ],
+            },
+          ],
+        },
+      });
+      await expect(batch).toBeOK();
+      const {
+        results: [{ publicationId, revisionId }],
+      }: { results: { publicationId: string; revisionId: string }[] } =
+        await batch.json();
+      const plan = await request.post(
+        "/api/ingestion/publications/objects/plan",
+        {
+          headers,
+          data: {
+            batchId: sourceId,
+            objects: [{ kind: "body_markdown", sha256 }],
+          },
+        },
+      );
+      await expect(plan).toBeOK();
+      const {
+        objects: [upload],
+      } = await plan.json();
+      if (upload.status !== "already_present")
+        await expect(
+          await request.put(upload.uploadUrl, {
+            headers: { ...headers, ...upload.requiredHeaders },
+            data: markdown,
+          }),
+        ).toBeOK();
+      await db.query(
+        `INSERT INTO "CampusBrief"("revisionId",version,intent,summary,tags,highlights,"imageIds")
+         VALUES ($1,1,'announcement',$2,'{}',ARRAY[$3],'{}')`,
+        [revisionId, summary, highlight],
+      );
+      await db.query(
+        `INSERT INTO "CampusItem"("revisionId",position,occurrence,kind,change,title,evidence,"youngId","startsAt","endsAt",locations,audiences,tags)
+         SELECT $1,0,'young:'||"youngId",'activity','announcement',name,$2,"youngId","startAt","endAt",'{}','{}','{}'
+         FROM "YoungEvent" WHERE "youngId"=$3`,
+        [revisionId, evidence, youngId],
+      );
+      return {
+        publicationId,
+        revisionId,
+        title: noticeTitle,
+        canonicalUrl,
+        summary,
+        highlight,
+        source,
+        publishedAt,
+      };
+    }
+    const first = await publish(
+      "天文协会",
+      "提供望远镜",
+      "观测现场可借用天文望远镜。",
+      2,
+      "可借用天文望远镜",
+    );
+    const second = await publish(
+      "学生会",
+      "请携带学生证",
+      "参加观测的同学请凭学生证入场。",
+      1,
+    );
+    const main = page.getByRole("main");
+    const eventLink = main.locator(`a[href="${detail}"]`);
+    const marks = main.locator(".publication-body mark.publication-highlight");
+    const related = main.getByRole("region", { name: "相关通知" });
+    for (const notice of [first, second]) {
+      await page.goto(`/news/${notice.publicationId}`);
+      await expect(page).toHaveURL(`/notices/${notice.publicationId}`);
+      const lead = main.getByText(`摘要：${notice.summary}`, { exact: true });
+      await expect(
+        main.getByRole("link", { name: "查看原文", exact: true }),
+      ).toHaveAttribute("href", notice.canonicalUrl);
+      await expect(lead).toBeVisible();
+      await expect(main.getByText("AI 摘要", { exact: true })).toHaveCount(0);
+      await expect(main.getByText("已人工审核", { exact: true })).toHaveCount(
+        0,
+      );
+      await expect(eventLink).toContainText(title);
+      await expect(eventLink).toContainText(venue);
+      const card = await eventLink.boundingBox();
+      const intro = await lead.boundingBox();
+      expect(card && intro && card.y + card.height <= intro.y).toBe(true);
+      await expect(
+        main.getByRole("link", { name: "查看后续通知" }),
+      ).toHaveCount(0);
+      await expect(main.getByText("原文摘录", { exact: true })).toHaveCount(0);
+      await expect(marks).toHaveText([notice.highlight]);
+      await eventLink.click();
+      await expect(page.getByRole("dialog", { name: title })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await page.goto(detail);
+      await expect(related.getByRole("link")).toHaveCount(2);
+      const backlink = related.getByRole("link", { name: notice.title });
+      await expect(backlink).toHaveAttribute(
+        "href",
+        `/notices/${notice.publicationId}`,
+      );
+      await expect(backlink).toContainText(notice.source);
+      await expect(backlink.locator("time")).toHaveAttribute(
+        "datetime",
+        notice.publishedAt,
+      );
+      await backlink.click();
+      await expect(page).toHaveURL(`/notices/${notice.publicationId}`);
+    }
+    const activityUpdates = `/notices/updates?${new URLSearchParams({ query: title, kind: "activity", view: "changes" })}`;
+    await page.goto(activityUpdates);
+    await expect(main.getByRole("article")).toHaveCount(0);
+
+    // A cancellation supersedes the first announcement only while current.
+    await db.query(
+      `UPDATE "CampusItem" SET change='cancelled' WHERE "revisionId"=$1`,
+      [second.revisionId],
+    );
+    await page.goto(activityUpdates);
+    await expect(main.getByRole("article")).toHaveCount(1);
+    await expect(eventLink).toBeVisible();
+    await page.goto(`/notices/${first.publicationId}`);
+    await expect(main.getByText("已取消", { exact: true })).toBeVisible();
+    const originalLead = main.getByText(`摘要：${first.summary}`, {
+      exact: true,
+    });
+    await expect(originalLead).toBeVisible();
+    await expect(marks.filter({ hasText: second.highlight })).toHaveCount(0);
+    await publish("观测台", "恢复观测", "观测照常进行。", 0);
+    await page.reload();
+    await expect(originalLead).toBeVisible();
+    await expect(marks).toHaveText([first.highlight]);
+    await expect(main.getByText("已取消", { exact: true })).toHaveCount(0);
+  } finally {
+    await db.query('DELETE FROM "PublicationSource" WHERE id=ANY($1)', [
+      sources,
+    ]);
+    await db.query('DELETE FROM "YoungEvent" WHERE "youngId"=$1', [youngId]);
     await db.end();
   }
 });

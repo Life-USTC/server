@@ -85,9 +85,12 @@ test("WeChat accounts keep separate news pages and counts on one host", async ({
 
     await page.goto("/news/sources");
     const main = page.getByRole("main");
-    await expect(
-      main.getByRole("heading", { name: "微信公众号" }),
-    ).toBeVisible();
+    await expect(main.getByRole("heading", { name: "微信公众号" })).toHaveCount(
+      0,
+    );
+    await main.getByRole("button", { name: /组织层级/ }).click();
+    await page.getByText("微信公众号", { exact: true }).click();
+    await page.keyboard.press("Escape");
     await main.getByRole("link", { name: /校园开源社/ }).click();
     await expect(
       main.getByRole("link", { name: items[0].title, exact: true }),

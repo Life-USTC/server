@@ -38,6 +38,7 @@ let {
 const narrow = new IsMobile();
 
 afterNavigate(({ shallow, type }) => {
+  if (type === "form") return;
   if (shallow && type === "goto") return;
 
   open = false;

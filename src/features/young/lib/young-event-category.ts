@@ -10,15 +10,16 @@ export const youngCategories = {
 } as const;
 
 export function youngWebCategory(event: {
-  category: string | null;
-  categoryCode: string | null;
+  category?: string | null;
+  categoryCode?: string | null;
   seriesParentYoungId?: string | null;
 }) {
   // Sessions and standalone events both use code 0, often with no label.
   if (event.seriesParentYoungId) return youngCategories.session;
   if (event.categoryCode === "1") return youngCategories.series;
   if (event.categoryCode === "0") return youngCategories.standalone;
-  return event.category;
+  // Legacy rows without a category are standalone activities.
+  return event.category?.trim() || youngCategories.standalone;
 }
 
 export function youngSeriesWithoutSignupWindow(event: {

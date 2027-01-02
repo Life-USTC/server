@@ -51,11 +51,12 @@ const fields = $derived<TableFilterField[]>([
   },
   { name: "createdAt", label: copy.tableUploaded, type: "date" },
 ]);
-afterNavigate(() => {
+afterNavigate(({ type }) => {
+  if (type === "form") return;
   dateOpen = false;
 });
 function reset() {
-  draft.update(
+  draft.replace(
     Object.fromEntries(Object.keys(draft.values).map((name) => [name, ""])),
   );
   filtersOpen = false;
@@ -119,9 +120,7 @@ let selected = $state<{ upload: Upload; action: "rename" | "delete" } | null>(
 
 {#snippet filterActions()}
   <FilterActions
-    form="uploads-filters"
-    applyLabel={common.applyFilters}
-    shortApplyLabel={common.applyShort}
+    compact
     resetLabel={copy.reset}
     onreset={reset}
     disabled={!ready}
@@ -145,7 +144,7 @@ let selected = $state<{ upload: Upload; action: "rename" | "delete" } | null>(
     </PageHeader>
   {/snippet}
   <Panel>
-    <form id="uploads-filters" action="/workspace/uploads" method="get" onsubmit={draft.submit} data-slot="collection-header">
+    <form id="uploads-filters" action="/workspace/uploads" method="get" onsubmit={draft.submit} use:draft.autoSubmit data-sveltekit-reset="false" data-sveltekit-replacestate data-slot="collection-header">
       {#each Object.entries(draft.values) as [name, value] (name)}
         {#if value}<input type="hidden" {name} {value} />{/if}
       {/each}

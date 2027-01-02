@@ -49,7 +49,12 @@ test("return links preserve the timeline query and reject unknown destinations",
     view: "archive",
     page: 2,
   });
+  assert.ok(href.startsWith("/notices/updates?"));
   assert.equal(publicationReturnHref(href), href);
+  assert.equal(
+    publicationReturnHref(href.replace("/notices/updates", "/news/campus")),
+    href,
+  );
   for (const from of [
     "//host/news/campus",
     "/news/campus-other",

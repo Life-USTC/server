@@ -9,7 +9,8 @@ test("news and REST keep tied and undated rows on the same visible pages", async
   request,
 }) => {
   const source = `pages-${randomUUID()}`;
-  const filters = `source=${source}&organizationLevel=office&type=news`;
+  const filters = `source=${source}&organizationLevel=office`;
+  const apiFilters = filters + "&type=news";
   const db = await openDatabase();
   try {
     await db.query(
@@ -52,18 +53,43 @@ test("news and REST keep tied and undated rows on the same visible pages", async
       54,
     ];
     for (const number of [1, 2, 3]) {
-      const params = `${filters}&page=${number}`;
       const ids = expected.slice(20 * (number - 1), 20 * number);
-      const response = await request.get(`/api/publications?${params}`);
+      const response = await request.get(
+        `/api/publications?${apiFilters}&page=${number}`,
+      );
       await expect(response).toBeOK();
       expect(await response.json()).toMatchObject({
         data: ids.map((id) => ({ id: source + id })),
         pagination: { page: number, pageSize: 20, total: 43, totalPages: 3 },
       });
-      await page.goto(`/news?${params}`);
+      await page.goto(`/news?${filters}&page=${number}`);
       const stories = page.getByRole("heading", { name: /^Story / });
       await expect(stories).toHaveText(ids.map((id) => `Story ${id}`));
     }
+    const sourceEntry = (href: string) =>
+      page
+        .locator(`[data-publication-source="${source}"]`)
+        .or(
+          page
+            .getByRole("listitem")
+            .filter({ has: page.locator(`a[href="${href}"]`) }),
+        )
+        .filter({ visible: true });
+    await page.goto("/news/sources");
+    const newsSource = sourceEntry(`/news?source=${source}`);
+    await expect(newsSource).toContainText("43");
+    await expect(newsSource).toContainText("2026-01-01");
+    await expect(
+      newsSource.getByRole("link", { name: "Page order" }),
+    ).toHaveAttribute("href", `/news?source=${source}`);
+    await page.goto("/news/sources?type=notice");
+    await expect(page).toHaveURL("/notices/sources");
+    const noticeSource = sourceEntry(`/notices?source=${source}`);
+    await expect(noticeSource).toContainText("0");
+    await expect(noticeSource).toContainText("Nothing published yet");
+    await expect(
+      noticeSource.getByRole("link", { name: "Page order" }),
+    ).toHaveAttribute("href", `/notices?source=${source}`);
     const huge = "100000000000000000000";
     for (const [number, extra, last] of [
       ["5000", "", "3"],
@@ -97,7 +123,7 @@ test("news and REST keep tied and undated rows on the same visible pages", async
       [50, 2],
     ]) {
       const result = await request.get(
-        `/api/publications?${filters}&pageSize=${size}&page=${number}`,
+        `/api/publications?${apiFilters}&pageSize=${size}&page=${number}`,
       );
       await expect(result).toBeOK();
       const { data, pagination } = await result.json();
@@ -118,7 +144,7 @@ test("news and REST keep tied and undated rows on the same visible pages", async
   }
 });
 
-test("news omits archived site labels without hiding an article or changing the archive", async ({
+test("notices omit archived site labels without hiding a notice or changing the archive", async ({
   page,
   request,
 }) => {
@@ -163,7 +189,7 @@ test("news omits archived site labels without hiding an article or changing the 
 
       const main = page.getByRole("main");
       for (const suffix of ["", "&fold=1", "&query=冬季课程"]) {
-        await page.goto(`/news?source=teaching${suffix}`);
+        await page.goto(`/notices?source=teaching${suffix}`);
         await expect(
           main.getByRole("heading", { name: label.title }),
         ).toBeVisible();
@@ -214,6 +240,7 @@ test("news omits archived site labels without hiding an article or changing the 
         main.getByRole("heading", { name: label.title }),
       ).toBeVisible();
       await page.goto(`/news/${notice.id}`);
+      await expect(page).toHaveURL(`/notices/${notice.id}`);
       await expect(
         main.getByText(`Summary: ${notice.summary}`, { exact: true }),
       ).toBeVisible();
@@ -237,7 +264,7 @@ test("news omits archived site labels without hiding an article or changing the 
   }
 });
 
-test("an article can open an editable todo without saving on cancel", async ({
+test("saving a plain article bookmarks it without creating a todo", async ({
   page,
 }) => {
   const id = randomUUID();
@@ -262,38 +289,25 @@ test("an article can open an editable todo without saving on cancel", async ({
     await signIn(page.request);
     await setLocale(page.request, "en-us");
     await page.goto("/news/" + id);
-    await page.getByRole("button", { name: "Add to todos" }).click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(id);
-    await expect(dialog.locator('[name="content"]')).toHaveValue(
-      new RegExp("/news/" + id),
-    );
-    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(dialog).toHaveCount(0);
-    await page.reload();
-    await expect(page.getByRole("button", { name: id })).toHaveCount(0);
-    await page.goto("/news/" + id);
-    await page.getByRole("button", { name: "Add to todos" }).click();
-    await dialog
-      .getByRole("button", { name: "Create Todo", exact: true })
-      .click();
+    const main = page.getByRole("main");
     await expect(
-      page.getByRole("button", { name: id, exact: true }),
+      main.getByRole("button", { name: "Add to todos" }),
+    ).toHaveCount(0);
+    await main.getByRole("button", { name: `Save ${id}`, exact: true }).click();
+    const unsave = main.getByRole("button", {
+      name: `Unsave ${id}`,
+      exact: true,
+    });
+    await expect(unsave).toBeVisible();
+    const response = await page.request.get("/api/workspace/todos");
+    await expect(response).toBeOK();
+    expect((await response.json()).todos).not.toContainEqual(
+      expect.objectContaining({ title: id }),
+    );
+    await unsave.click();
+    await expect(
+      main.getByRole("button", { name: `Save ${id}`, exact: true }),
     ).toBeVisible();
-    const existing = (
-      await (await page.request.get("/api/workspace/todos")).json()
-    ).todos.find((item: { title: string }) => item.title === id);
-    try {
-      await page.goto("/news/" + id);
-      await page.getByRole("button", { name: "Add to todos" }).click();
-      await expect(
-        dialog.getByRole("alert").filter({ hasText: "already exists" }),
-      ).toBeVisible();
-    } finally {
-      await expect(
-        await page.request.delete("/api/workspace/todos/" + existing.id),
-      ).toBeOK();
-    }
   } finally {
     await db.query('DELETE FROM "Publication" WHERE id=$1', [id]);
     await db.query('DELETE FROM "PublicationSource" WHERE id=$1', [id]);

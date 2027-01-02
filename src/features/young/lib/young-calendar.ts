@@ -8,12 +8,11 @@ import {
   Time,
   toCalendarDateTime,
 } from "@internationalized/date";
+import { activityRowId } from "@/features/activities/lib/directory-display";
+import type { ActivityCalendarEvent } from "@/features/activities/server/directory";
 import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
 import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
-import type {
-  YoungCalendarEvent,
-  YoungEventTimeBasis,
-} from "../server/young-event-service";
+import type { YoungEventTimeBasis } from "../server/young-event-service";
 
 export type YoungCalendarView = "day" | "week" | "month";
 
@@ -25,8 +24,8 @@ export type YoungCalendarRange = {
 export type YoungCalendarDay = {
   key: string;
   date: Date;
-  events: YoungCalendarEvent[];
-  startingEvents: YoungCalendarEvent[];
+  events: ActivityCalendarEvent[];
+  startingEvents: ActivityCalendarEvent[];
   isToday: boolean;
   isMuted?: boolean;
 };
@@ -36,7 +35,7 @@ export type YoungCalendarWeek = {
 };
 
 export function youngEventTimes(
-  event: YoungCalendarEvent,
+  event: ActivityCalendarEvent,
   timeBasis: YoungEventTimeBasis,
 ) {
   return timeBasis === "registration"
@@ -86,7 +85,7 @@ export function youngCalendarRange(
 export function youngCalendarDays(
   view: YoungCalendarView,
   range: YoungCalendarRange,
-  events: YoungCalendarEvent[],
+  events: ActivityCalendarEvent[],
   todayKey: string,
   timeBasis: YoungEventTimeBasis = "activity",
   monthAnchor = range.start,
@@ -109,7 +108,7 @@ export function youngCalendarDays(
     .sort(
       (left, right) =>
         left.startText.localeCompare(right.startText) ||
-        left.event.youngId.localeCompare(right.event.youngId),
+        activityRowId(left.event).localeCompare(activityRowId(right.event)),
     );
   const days: YoungCalendarDay[] = [];
   for (let current = selected; current.compare(end) <= 0; ) {
@@ -120,8 +119,8 @@ export function youngCalendarDays(
     const dayEnd = toCalendarDateTime(current, new Time(23, 59, 59, 999))
       .toDate(APP_TIME_ZONE)
       .getTime();
-    const startingEvents: YoungCalendarEvent[] = [];
-    const ongoingEvents: YoungCalendarEvent[] = [];
+    const startingEvents: ActivityCalendarEvent[] = [];
+    const ongoingEvents: ActivityCalendarEvent[] = [];
     for (const item of timedEvents) {
       const startsToday = item.start >= dayStart && item.start <= dayEnd;
       const overlaps =

@@ -17,11 +17,8 @@ test("search teachers and read the matching history, introduction and comments",
   await expect(results).toBeVisible();
   const search = main.getByRole("searchbox");
   const apply = main.getByRole("button", { name: "Apply filters" });
-  await expect(apply).toHaveText(compact ? "Apply" : "Apply filters", {
-    useInnerText: true,
-  });
+  await expect(apply).toHaveCount(0);
   await search.fill("nonexistent-teacher-code");
-  await apply.click();
   await expect(
     main
       .getByText("No teachers found", { exact: true })
@@ -148,7 +145,6 @@ test("Young search keeps independent organization scopes and repeated categories
   const main = page.getByRole("main");
   const search = main.getByRole("searchbox");
   await search.fill("第二课堂示例活动");
-  await main.getByRole("button", { name: "Apply filters" }).click();
   await expect(page).toHaveURL(
     (url) => url.searchParams.get("search") === "第二课堂示例活动",
   );
@@ -230,7 +226,7 @@ test("a visible legacy organizer counts all its activities, including school ass
     ).toHaveAttribute("href", `${directory}/${organizer}`);
     await signups.click();
     await expect(page).toHaveURL(
-      `${path}?active=true&organizerId=${organizer}`,
+      `/activities?active=true&organizerId=${organizer}`,
     );
     await expect(
       main.getByRole("link", { name: /^第二课堂示例活动/ }),
@@ -257,7 +253,6 @@ test("an administrator can inspect a filtered account and return to the same res
   const main = page.getByRole("main");
   const search = main.getByRole("searchbox");
   await search.fill("dev-user");
-  await main.getByRole("button", { name: "Apply filters" }).click();
   await expect(page).toHaveURL(
     (url) => url.searchParams.get("search") === "dev-user",
   );
@@ -294,7 +289,7 @@ test("Young module filters preserve old links and show full names on lists and c
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("checkbox", { name: "美育" })).toBeChecked();
   await dialog.getByRole("checkbox", { name: "体育" }).click();
-  await dialog.getByRole("button", { name: "Apply filters" }).click();
+  await page.keyboard.press("Escape");
   await expect(page).toHaveURL(
     (url) =>
       url.searchParams
@@ -315,19 +310,134 @@ test("Young module filters preserve old links and show full names on lists and c
   ).toHaveCount(0);
 
   params.set("date", "2026-12-16");
+  const guitar = main.getByRole("link", { name: /^五育活动 · 吉他排练/ });
   for (const value of ["m", "美", "美育"]) {
     params.set("module", value);
     await page.goto(`${path}/calendar?${params}`);
-    await expect(
-      main.getByRole("link", { name: /美育.*吉他排练/ }),
-    ).toBeVisible();
+    await expect(guitar).toBeVisible();
+    await expect(guitar).toContainText("美育");
     await expect(
       main.getByRole("link", { name: /五育活动 · 冬季长跑/ }),
     ).toHaveCount(0);
   }
-  await main.getByRole("link", { name: /美育.*吉他排练/ }).click();
-  await expect(page).toHaveURL(/\/dev-young-module-m(?:\?|$)/);
+  await guitar.click();
+  const detail = page.getByRole("dialog").locator("a[data-activity-page]");
+  await expect(detail).toHaveAttribute(
+    "href",
+    "/activities/dev-young-module-m",
+  );
+  await detail.click();
+  await expect(page).toHaveURL("/activities/dev-young-module-m");
   await expect(main.getByText("美育", { exact: true })).toBeVisible();
+});
+
+test("the activity directory and calendar share sessions and notice activities", async ({
+  page,
+}) => {
+  const db = await openDatabase();
+  const [youngId, sourceId, publicationId, occurrence] = Array.from(
+    { length: 4 },
+    () => randomUUID(),
+  );
+  const keyword = `Museum${youngId.slice(0, 8)}`;
+  const noticeTitle = `${keyword} archive exhibition`;
+  const officialTitle = `${keyword} guided tour`;
+  const calendar = "/activities/calendar?view=month&date=2027-02-19";
+  const query = `search=${keyword}`;
+  const noticeId = `notice-${occurrence}`;
+  try {
+    await db.query(
+      `INSERT INTO "YoungEvent" ("youngId", name, "isActive", "startAt", "endAt", location, "rawJson")
+       VALUES ($1, $2, true, '2027-02-19 07:00', '2027-02-19 08:00', 'University museum', '{}')`,
+      [youngId, officialTitle],
+    );
+    await db.query(
+      `INSERT INTO "PublicationSource"(id,name,"updatedAt")
+       VALUES ($1,'University museum',now())`,
+      [sourceId],
+    );
+    await db.query(
+      `INSERT INTO "Publication"(id,"sourceId","canonicalUrl",title,"publicationType","publishedAt","updatedAt")
+       VALUES ($1,$2,$3,$4,'notice',now(),now())`,
+      [
+        publicationId,
+        sourceId,
+        `https://test.invalid/${publicationId}`,
+        keyword,
+      ],
+    );
+    await db.query(
+      `INSERT INTO "PublicationRevision"(id,"publicationId","revisionHash","observedAt",title,"publicationType","publishedAt","bodyText")
+       VALUES ($1,$1,encode(sha256(convert_to($1,'UTF8')),'hex'),now(),$2,'notice',now(),$2)`,
+      [publicationId, keyword],
+    );
+    await db.query(
+      `UPDATE "Publication" SET "currentRevisionId"=id WHERE id=$1`,
+      [publicationId],
+    );
+    await db.query(
+      `INSERT INTO "CampusBrief"("revisionId",version,intent,summary,tags,highlights,"imageIds")
+       VALUES ($1,1,'announcement',$2,ARRAY[$2],'{}','{}')`,
+      [publicationId, keyword],
+    );
+    await db.query(
+      `INSERT INTO "CampusItem"("revisionId",position,occurrence,kind,change,title,evidence,"youngId","startsAt","endsAt","startDay","endDay",locations,audiences,tags)
+       VALUES ($1,0,$2,'activity','announcement',$3,$3,NULL,'2027-02-18 16:00','2027-02-19 16:00',true,true,ARRAY['University museum'],'{}',ARRAY[$4]),
+              ($1,1,'young:' || $5::text,'activity','announcement',$6,$6,$5,'2027-02-19 07:00','2027-02-19 08:00',false,false,ARRAY['University museum'],'{}',ARRAY[$4])`,
+      [publicationId, occurrence, noticeTitle, keyword, youngId, officialTitle],
+    );
+
+    await page.goto(`/activities?${query}`);
+    const main = page.getByRole("main");
+    const notices = main
+      .locator(`a[href="/activities/${noticeId}"]`)
+      .filter({ visible: true });
+    const sessions = main
+      .locator(`a[href="/activities/${youngId}"]`)
+      .filter({ visible: true });
+    await expect(notices).toHaveCount(1);
+    await expect(sessions).toHaveCount(1);
+    await expect(notices).toContainText("Campus announcements");
+    await expect(sessions).toContainText("Second Classroom");
+
+    const sources = main.getByRole("navigation", { name: "Activity source" });
+    await sources.getByRole("link", { name: "Campus announcements" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`/activities?${query}&source=notice`);
+    await expect(notices).toBeVisible();
+    await expect(sessions).toHaveCount(0);
+
+    await page.goto(`${calendar}&${query}`);
+    await expect(sessions).toBeVisible();
+    await expect(notices).toBeVisible();
+    await expect(notices).toContainText("Time unspecified");
+    await expect(notices).not.toContainText("00:00");
+    await expect(notices).toContainText("University museum");
+    await expect(sessions).toContainText("University museum");
+    await expect(sessions).toContainText("15:00–16:00");
+    await expect(sessions).toContainText("Second Classroom");
+    await expect(sessions).not.toContainText("Other");
+    await notices.focus();
+    await page.keyboard.press("Enter");
+    const detail = page.getByRole("dialog");
+    await expect(
+      detail.getByRole("heading", { name: noticeTitle }),
+    ).toBeVisible();
+    await expect(detail.locator("a[data-activity-page]")).toHaveAttribute(
+      "href",
+      `/activities/${noticeId}`,
+    );
+    const article = detail.locator(`a[href="/notices/${publicationId}"]`);
+    await expect(article).toHaveAccessibleName(new RegExp(keyword));
+    await page.keyboard.press("Escape");
+    await expect(detail).toBeHidden();
+    await expect(notices).toBeFocused();
+  } finally {
+    await db.query('DELETE FROM "Publication" WHERE id=$1', [publicationId]);
+    await db.query('DELETE FROM "PublicationSource" WHERE id=$1', [sourceId]);
+    await db.query('DELETE FROM "YoungEvent" WHERE "youngId"=$1', [youngId]);
+    await db.end();
+  }
 });
 
 test("search the correct directory from a missing catalog bookmark", async ({

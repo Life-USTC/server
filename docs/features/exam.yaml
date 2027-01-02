@@ -29,7 +29,7 @@ requirements:
     - Unknown dates and retired sections are absent. Unpublished times stay unknown. An overnight exam continues on the next date until its end, including across months.
     - The selected date survives reload. Days and months with no published exams retain the calendar controls.
 - id: exam.web-table-filters
-  rule: Workspace exam filters cover course, section, semester, date, completion, start and end time, mode, rooms, type, batch and attendance count. Choices within a field use OR and fields combine with AND. Date and time boundaries are inclusive when requested; attendance counts support numeric comparison and ranges. One top Apply action commits all draft fields.
+  rule: Workspace exam filters cover course, section, semester, date, completion, start and end time, mode, rooms, type, batch and attendance count. Choices within a field use OR and fields combine with AND. Date and time boundaries are inclusive when requested; attendance counts support numeric comparison and ranges. Changes immediately update results.
   acceptance:
     given: Loaded exams have different rooms, times, modes, completion states and attendance counts.
     when: The viewer combines room alternatives, time bounds and numeric comparisons.
@@ -72,9 +72,9 @@ requirements:
     - An undated exam has no completion instant and stays out of dated overviews.
     - Clock ranges mark a next-day end with (+1) and an unpublished bound with an ellipsis.
 - id: exam.mobile-toolbar-priority
-  rule: Cards keep Date and Apply above the first exam. On narrow screens Filters reveals the other
+  rule: Cards keep Date above the first exam. On narrow screens Filters reveals the other
     header controls, including type, batch and attendance. The table keeps data filters in its column
-    headings. Both views share the draft. Applying it updates results and removable condition chips.
+    headings. Both views share the filters. Each change updates results and removable condition chips.
     Removing one chip clears only its field and range bounds. Empty results keep the controls available.
   acceptance:
     given: A signed user has future, ended and undated exams.
@@ -228,7 +228,7 @@ capabilities:
           - exams.section.semester.nameCn
           - exams.id
       items:
-      - Upcoming, Date TBD and Ended choices with a shared draft and one Apply action
+      - Upcoming, Date TBD and Ended choices with automatic filtering
       - Cards and Table share filters at every width
       - Filter-empty explanation and clear-filter action
   section-exam-info:

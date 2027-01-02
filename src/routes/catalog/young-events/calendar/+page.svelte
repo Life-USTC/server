@@ -20,6 +20,6 @@ let { data }: { data: PageData } = $props();
   filters={data.filters}
   locale={data.locale}
   range={data.range}
-  source={data.source}
+  activitySource={data.activitySource}
   view={data.view}
 />

@@ -28,7 +28,7 @@ test("filter teaching sections by campus and open a course section", async ({
     dialog.getByRole("checkbox", { name: "Gaoxin Campus", exact: true }),
   ).toBeVisible();
   await dialog.getByRole("checkbox", { name: "East Campus" }).click();
-  await dialog.getByRole("button", { name: "Apply filters" }).click();
+  await page.keyboard.press("Escape");
   await expect(page).toHaveURL(
     (url) =>
       url.searchParams.get("search") === "ASTRON1501" &&
@@ -97,11 +97,7 @@ test("catalog model icons identify the same destinations in cards and tables", a
       "book-open",
     ],
     ["/catalog/teachers?search=T2401001", "/catalog/teachers/1", "user-round"],
-    [
-      "/catalog/young-events",
-      "/catalog/young-events/dev-scenario-young-event",
-      "ticket",
-    ],
+    ["/catalog/young-events", "/activities/dev-scenario-young-event", "ticket"],
     [
       "/catalog/young-events/organizers",
       "/catalog/young-organizers/school%3Afixture-young-unit",

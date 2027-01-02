@@ -448,10 +448,10 @@ requirements:
   - MCP uses the actual HTTP scope guard and verifies signed JWTs against the real issuer’s JWKS handler;
     the in-memory tool harness is not used to prove scope enforcement.
 - id: homework.responsive-workspace-view
-  rule: Homework starts in cards with an optional table at every width. Search, the conditions trigger
-    and Apply share a single row. The panel opens with personal status, followed by courses, semesters,
-    submission deadline, assignment attributes, sections, remaining dates and description. Keep edited
-    values until Apply or Reset. Both views share the same applied conditions and pending edits.
+  rule: Homework starts in cards with an optional table at every width. Search and the conditions trigger
+    share a single row. The panel opens with personal status, followed by courses, semesters,
+    submission deadline, assignment attributes, sections, remaining dates and description. Apply valid edits
+    immediately. Both views share the same applied conditions and pending edits.
     Keep table headings as labels and preserve the actual deadline order.
   acceptance:
     given: An authenticated owner subscribes to a section with actual homework records.
@@ -460,7 +460,7 @@ requirements:
     - Cards are selected initially. Selecting the table shows the same filtered records.
     - Personal status and assignment attributes have distinct labels. Both stay available offline and when no records match.
     - Applying an incomplete or reversed date range identifies the field and preserves the previous list.
-    - Removing one applied condition leaves other drafts intact. The panel footer keeps Apply and Reset in reach.
+    - Removing one applied condition leaves other drafts intact. The panel footer keeps Reset in reach.
     - View buttons expose their selected state and the page has no horizontal overflow.
 - id: homework.detail-secondary-content
   rule: The detail dialog presents the full homework description, additional timestamps, discussion and secondary actions.

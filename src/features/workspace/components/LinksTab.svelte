@@ -9,7 +9,6 @@ import { onMount } from "svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
 import FilterActions from "#lib/components/FilterActions.svelte";
 import FilterDialog from "#lib/components/FilterDialog.svelte";
-import FilterSubmit from "#lib/components/FilterSubmit.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import SearchField from "#lib/components/SearchField.svelte";
 import TableFilterFields from "#lib/components/TableFilterFields.svelte";
@@ -41,10 +40,7 @@ let {
   links,
   pins,
 }: {
-  common: Pick<
-    WorkspaceCommonCopy,
-    "tableFilters" | "applyFilters" | "applyShort" | "filterTitle" | "clear"
-  >;
+  common: Pick<WorkspaceCommonCopy, "tableFilters" | "filterTitle" | "clear">;
   workspaceCopy: { linkHub: WorkspaceCopy["linkHub"] & { reload: string } };
   links: WorkspaceOverviewLinkItem[];
   pins?: LinkPins;
@@ -96,6 +92,7 @@ const hiddenFailure = $derived.by(() => {
 
 function change(patch: Record<string, string>) {
   draft = { ...draft, ...patch };
+  navigate(draft);
 }
 
 function navigate(values: Record<string, string>) {
@@ -103,17 +100,13 @@ function navigate(values: Record<string, string>) {
     current,
     Object.fromEntries(keys.map((key) => [key, values[key] ?? null])),
   );
-  // Filtering the already-loaded list must preserve an open pin error and viewer.
-  void goto(next, { shallow: true, state: page.state });
-  filterOpen = false;
-}
-
-function apply(event: SubmitEvent) {
-  event.preventDefault();
-  navigate(draft);
+  // Back restores the unfiltered directory without replaying every keystroke.
+  const replace = keys.some((key) => Boolean(applied[key]));
+  void goto(next, { shallow: true, replace, state: page.state });
 }
 
 function reset() {
+  filterOpen = false;
   draft = {};
   navigate({});
 }
@@ -178,8 +171,8 @@ onMount(() => {
 
 <section class="@container/links grid min-w-0 grid-cols-1 gap-4">
   <div class="flex min-w-0 flex-col gap-3 @min-[36rem]/links:flex-row @min-[36rem]/links:items-center" data-slot="table-filter-toolbar">
-    <div class="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 max-sm:gap-1.5 @max-[20rem]/links:grid-cols-[minmax(0,1fr)_auto]">
-      <form id="links-filters" onsubmit={apply} class="min-w-0 @max-[20rem]/links:col-span-full">
+    <div class="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 max-sm:gap-1.5">
+      <form id="links-filters" onsubmit={(event) => event.preventDefault()} class="min-w-0">
         <SearchField
           id="catalog-link-search"
           label={workspaceCopy.linkHub.searchLabel}
@@ -188,7 +181,6 @@ onMount(() => {
           oninput={(event) => change({ search: event.currentTarget.value })}
         />
       </form>
-      <FilterSubmit form="links-filters" label={common.applyFilters} shortLabel={common.applyShort} />
       <FilterDialog
         title={common.filterTitle}
         bind:open={filterOpen}
@@ -197,7 +189,7 @@ onMount(() => {
         <div><TableFilterFields fields={filterFields.columns} values={draft} onchange={change} labels={common.tableFilters} idPrefix="links-dialog-columns" formId="links-filters" /></div>
         <TableFilterFields fields={filterFields.extras} values={draft} onchange={change} labels={common.tableFilters} idPrefix="links-dialog-extras" formId="links-filters" />
         {#snippet actions()}
-          <FilterActions form="links-filters" applyLabel={common.applyFilters} resetLabel={common.clear} onreset={reset} />
+          <FilterActions resetLabel={common.clear} onreset={reset} />
         {/snippet}
       </FilterDialog>
     </div>

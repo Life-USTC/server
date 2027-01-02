@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   itemInterval,
   occurrenceId,
+  proposal,
   type Statement,
   verifyProposal,
 } from "./analysis";
@@ -103,6 +104,56 @@ test("a change can only refer to the same type of item from an actual lookup", (
     /relation/,
   );
 });
+test("keep the first four distinct literal highlights without losing a verified session", () => {
+  const youngId = "session";
+  const activity = { ...item, kind: "activity", youngId };
+  const context = {
+    ...source,
+    events: new Set([youngId]),
+    tools: ["search_activities"],
+    body: "暂停 预告 在 🎶 礼堂 免票入场 节目单 演出当天",
+  };
+  const generated = {
+    ...draft,
+    items: [activity],
+    highlights: [
+      "未提及",
+      " 预告 ",
+      "预告",
+      null,
+      "",
+      "在",
+      "🎶",
+      "礼堂",
+      "免票入场",
+      "节目单",
+      "演出当天",
+    ],
+  };
+  const result = verifyProposal(generated, context);
+  assert.deepEqual(result.highlights, ["预告", "礼堂", "免票入场", "节目单"]);
+  assert.equal(result.items[0].youngId, youngId);
+  assert.ok(proposal.safeParse(result).success);
+  assert.equal(
+    proposal.safeParse({
+      ...result,
+      highlights: [...result.highlights, "演出当天"],
+    }).success,
+    false,
+  );
+  assert.throws(
+    () => verifyProposal(generated, { ...context, events: new Set() }),
+    /unverified event evidence/,
+  );
+  assert.throws(
+    () =>
+      verifyProposal(generated, {
+        ...context,
+        body: "预告 在 礼堂 免票入场 节目单 演出当天",
+      }),
+    /unverified evidence/,
+  );
+});
 test("poster text requires a submitted image and cannot appear as a body highlight", () => {
   const imageId = "a".repeat(64);
   const input = { ...draft, items: [{ ...item, imageId }] };
@@ -111,4 +162,39 @@ test("poster text requires a submitted image and cannot appear as a body highlig
   const result = verifyProposal(input, { ...context, imageIds: [imageId] });
   assert.deepEqual(result.highlights, []);
   assert.equal(result.items[0].imageId, imageId);
+});
+
+test("recover only an unambiguous literal evidence span across line wrapping", () => {
+  const input = { ...draft, items: [{ ...item, evidence: "校园服务暂停" }] };
+  assert.equal(
+    verifyProposal(input, { ...source, body: "校园服务\n 暂停。" }).items[0]
+      .evidence,
+    "校园服务\n 暂停",
+  );
+  for (const body of [
+    "校园服务正常运行",
+    "校园服务并未暂停",
+    "校园服务 暂停，校园服务\n暂停",
+  ]) {
+    assert.throws(
+      () => verifyProposal(input, { ...source, body }),
+      /unverified evidence/,
+    );
+  }
+});
+
+test("a long roundup keeps the first twelve items without retrying the article", () => {
+  const result = verifyProposal(
+    {
+      ...draft,
+      items: Array.from({ length: 13 }, (_, i) => ({
+        ...item,
+        title: `安排${i}`,
+      })),
+    },
+    source,
+  );
+  assert.equal(result.items.length, 12);
+  assert.equal(result.items[11].title, "安排11");
+  assert.ok(proposal.safeParse(result).success);
 });

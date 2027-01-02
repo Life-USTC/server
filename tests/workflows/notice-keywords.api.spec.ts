@@ -417,7 +417,7 @@ test("source types, topic history and subscriptions follow the current public re
       (row: { title: string }) => row.title === change.title,
     );
     expect(item).toMatchObject({
-      href: `/news/${application.publicationId}`,
+      href: `/notices/${application.publicationId}`,
       readAt: null,
       sourceId: application.publicationId,
     });
@@ -468,7 +468,7 @@ test("source types, topic history and subscriptions follow the current public re
     expect(await feed()).toEqual([
       expect.objectContaining({
         id: item.id,
-        href: `/news/${copy.publicationId}`,
+        href: `/notices/${copy.publicationId}`,
         readAt: timestamp,
       }),
     ]);

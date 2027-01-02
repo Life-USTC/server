@@ -16,7 +16,10 @@ import { PUBLIC_SSR_DEGRADED_HEADER } from "./public-ssr-gateway";
 const CACHE_NAME = "life-ustc-public-navigation-v1";
 const RENDER_TIME_HEADER = "x-life-navigation-render-time";
 const TTL_MS = 60_000;
-const YOUNG_EVENT_LIST_NAVIGATION = "/catalog/young-events/__data.json";
+const activityLists = new Set([
+  "/catalog/young-events/__data.json",
+  "/activities/__data.json",
+]);
 
 function expiry(renderStartedAt: number) {
   return Math.min(
@@ -71,7 +74,7 @@ export async function renderPublicNavigation(
   render: () => Promise<Response>,
 ) {
   const url = new URL(request.url);
-  if (!version || url.pathname !== YOUNG_EVENT_LIST_NAVIGATION) return render();
+  if (!version || !activityLists.has(url.pathname)) return render();
 
   const schedule = getCloudflareRuntimeTaskScheduler();
   if (!schedule) return render();

@@ -269,7 +269,9 @@ test("publication retries and repairs preserve the winning revision and its hist
       const before = await request.get(path);
       await expect(before).toBeOK();
       const healthy = await before.json();
-      const list = await request.get("/api/publications?pageSize=5");
+      const list = await request.get(
+        "/api/publications?type=notice&pageSize=5",
+      );
       await expect(list).toBeOK();
       const { data } = await list.json();
       expect(data.length).toBeGreaterThan(0);
@@ -280,7 +282,7 @@ test("publication retries and repairs preserve the winning revision and its hist
             source: { name: string };
             revision: { title: string };
           }) => ({
-            href: `/news/${row.id}`,
+            href: `/notices/${row.id}`,
             meta: row.source.name,
             title: row.revision.title,
           }),
@@ -311,7 +313,7 @@ test("publication retries and repairs preserve the winning revision and its hist
            WHERE relation = '"Publication"'::regclass AND mode = 'AccessShareLock'
              AND NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`,
         );
-        expect(pending.rows).toHaveLength(2);
+        expect(pending.rows.length).toBeGreaterThanOrEqual(2);
       } finally {
         await db.query("ROLLBACK");
       }

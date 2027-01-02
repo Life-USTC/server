@@ -1,3 +1,4 @@
+import { activityHref } from "@/features/activities/lib/activity";
 import {
   courseDetailPagePath,
   teacherDetailPagePath,
@@ -80,7 +81,7 @@ export function commentTargetPermalinkBaseHref(target: CommentPermalinkTarget) {
     });
   }
   if (target.type === "young-event") {
-    return `/catalog/young-events/${encodeURIComponent(String(target.youngId))}#comments`;
+    return `${activityHref(String(target.youngId))}#comments`;
   }
   return sectionDetailPagePath(target.sectionJwId, "comments");
 }

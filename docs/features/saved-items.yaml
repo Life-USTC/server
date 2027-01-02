@@ -39,7 +39,7 @@ requirements:
     - A new save requires an existing target. Withdrawn articles are absent from search and state and can still be removed by ID.
     - An organizer whose last activity disappeared keeps a distinct link to its entry in the owner's saved organizers.
 - id: saved-items.web-scopes
-  rule: Each supported directory has a saved selection. The cross-directory view at /search?list=saved accepts q and type. Each target has one star and one state across entry points. Role and reminder editors manage settings for a saved target.
+  rule: Each supported directory has a saved selection. The cross-directory view at /search?list=saved accepts q and type. Editing search or type automatically refreshes saved results from page one. Each target has one star and one state across entry points. Role and reminder editors manage settings for a saved target.
   acceptance:
     given: One viewer has saved a co-taught class and one instructor. A second viewer has saved neither.
     when: The first viewer changes the class star in a teacher group, follows a related-teachers link and opens the saved-teachers view.

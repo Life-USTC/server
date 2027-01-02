@@ -10,7 +10,7 @@ const data: CampusData = {
     publishedAt: null,
     revisionId: "rev",
   }),
-  events: async () => [{ youngId: "e1", name: "讲座" }],
+  activities: async () => [{ activityId: "e1", youngId: "e1", name: "讲座" }],
   news: async () => [{ id: "n1", title: "停水" }],
 };
 function run(
@@ -20,7 +20,9 @@ function run(
   source = data,
 ) {
   const transport = async () => {
-    const name = names.shift();
+    const name =
+      names.shift() ??
+      ("publicationId" in input ? "submit_analysis" : undefined);
     const message = name
       ? {
           content: null,
@@ -31,9 +33,11 @@ function run(
               function: {
                 name,
                 arguments: JSON.stringify(
-                  name === "search_events"
-                    ? { keyword: "讲座" }
-                    : { query: "停水" },
+                  name === "submit_analysis"
+                    ? value
+                    : name === "search_activities"
+                      ? { keyword: "讲座" }
+                      : { query: "停水" },
                 ),
               },
             },
@@ -82,11 +86,91 @@ test("answers use actual tool receipts and cumulative usage", async () => {
       usage: { input: 40, cached: 0, output: 4 },
     },
   );
-  await assert.rejects(run(input, answer, ["search_events"]), /unknown source/);
+  await assert.rejects(
+    run(input, answer, ["search_activities"]),
+    /unknown source/,
+  );
   await assert.rejects(run(input, answer, ["write"]), /unavailable tool/);
   await assert.rejects(
     run(input, answer, Array(4).fill("search_news")),
     /budget/,
+  );
+});
+test("search tools only register the six visible results as evidence", async () => {
+  const ids = [1, 2, 3, 4, 5, 6, 7];
+  const { tools, known, titles, eventsSeen, related, followable } = campusTools(
+    {
+      ...data,
+      activities: async () =>
+        ids.map((i) => ({
+          activityId: `e${i}`,
+          youngId: `e${i}`,
+          name: "讲座",
+        })),
+      related: async () =>
+        ids.map((i) => ({
+          occurrence: `o${i}`,
+          publicationId: `s${i}`,
+          kind: "service_change",
+          state: "upcoming",
+        })),
+      news: async () => ids.map((i) => ({ id: `n${i}`, title: "讲座" })),
+      briefs: async (publicationIds) => {
+        assert.deepEqual(
+          publicationIds,
+          ids.slice(0, 6).map((i) => `n${i}`),
+        );
+        return new Map();
+      },
+    },
+  );
+  for (const [name, args] of [
+    ["search_activities", { keyword: "讲座" }],
+    ["search_items", { query: "讲座" }],
+    ["search_news", { query: "讲座" }],
+  ] as const) {
+    const find = tools.get(name);
+    assert.ok(find);
+    const page = JSON.parse(JSON.stringify(await find.execute(args)));
+    assert.equal(page.results.length, 6);
+    assert.equal(page.more, true);
+  }
+  for (const id of ["e7", "s7", "n7"]) {
+    assert.equal(known.has(id), false);
+    assert.equal(titles.has(id), false);
+  }
+  assert.deepEqual(
+    [...eventsSeen],
+    ids.slice(0, 6).map((i) => `e${i}`),
+  );
+  assert.equal(related.has("o7"), false);
+  assert.equal(followable.has("s7"), false);
+  await assert.rejects(
+    async () => tools.get("read_news")?.execute({ id: "n7" }),
+    /unknown article/u,
+  );
+});
+test("escaped result text stays below the runtime limit and cannot expose undisplayed IDs", async () => {
+  const large = "\0".repeat(1000);
+  const { tools, known } = campusTools({
+    ...data,
+    news: async () =>
+      Array.from({ length: 6 }, (_, i) => ({
+        id: `n${i}`,
+        title: large,
+        summary: large,
+      })),
+  });
+  const content = JSON.stringify(
+    await tools.get("search_news")?.execute({ query: "活动" }),
+  );
+  assert.ok(content.length <= 7000);
+  const page = JSON.parse(content);
+  assert.ok(page.results.length > 0 && page.results.length < 6);
+  assert.equal(page.more, true);
+  assert.deepEqual(
+    [...known.keys()],
+    page.results.map((row: { id: string }) => row.id),
   );
 });
 const announcement = {
@@ -131,7 +215,7 @@ test("service changes must quote the actual revision and cannot link events", as
   );
   await assert.rejects(
     run(input, { ...analysis, items: [{ ...item, youngId: "e1" }] }, [
-      "search_events",
+      "search_activities",
     ]),
     /evidence/,
   );
@@ -154,7 +238,7 @@ test("a lecture proposal can only link a Young session returned by its lookup", 
     start: "2027-01-06T19:00",
     evidence: body,
   };
-  const suggest = (youngId: string | null, tools = ["search_events"]) =>
+  const suggest = (youngId: string | null, tools = ["search_activities"]) =>
     run(
       { publicationId: "lecture" },
       {
@@ -172,6 +256,18 @@ test("a lecture proposal can only link a Young session returned by its lookup", 
   assert.equal(result.proposal.items[0].youngId, "e1");
   await assert.rejects(suggest("e2"), /unverified event evidence/);
   await assert.rejects(suggest(null, []), /missing lookup/);
+  const recovered = await suggest("e1", [
+    "submit_analysis",
+    "search_activities",
+  ]);
+  assert.ok(recovered && "proposal" in recovered);
+  assert.deepEqual(recovered.trace, ["search_activities"]);
+  assert.equal(recovered.usage.input, 60);
+  assert.equal(recovered.proposal.items[0].youngId, "e1");
+  await assert.rejects(
+    suggest("e2", ["submit_analysis", "search_activities"]),
+    /unverified event evidence/,
+  );
 });
 test("skip empty bodies without inference", async () => {
   assert.deepEqual(
@@ -189,7 +285,7 @@ test("skip empty bodies without inference", async () => {
       "",
       new AbortController().signal,
     ),
-    { status: "needs_review", revisionId: "r" },
+    { status: "missing_source", revisionId: "r" },
   );
 });
 
@@ -208,7 +304,7 @@ test("news tools and publication analysis use the same local day across a UTC ye
   const { tools } = campusTools(input);
   const search = await tools.get("search_news")?.execute({ query: "开馆" });
   assert.deepEqual(
-    JSON.parse(JSON.stringify(search)).map(
+    JSON.parse(JSON.stringify(search)).results.map(
       (article: { publishedAt: string | null }) => article.publishedAt,
     ),
     [expected, null],
@@ -229,7 +325,21 @@ test("news tools and publication analysis use the same local day across a UTC ye
       highlights: [],
     });
     return Response.json({
-      choices: [{ message: { content }, finish_reason: "stop" }],
+      choices: [
+        {
+          message: {
+            content: null,
+            tool_calls: [
+              {
+                id: "submit",
+                type: "function",
+                function: { name: "submit_analysis", arguments: content },
+              },
+            ],
+          },
+          finish_reason: "tool_calls",
+        },
+      ],
       usage: { prompt_tokens: 12, completion_tokens: 7 },
     });
   }) as typeof fetch;
@@ -241,4 +351,60 @@ test("news tools and publication analysis use the same local day across a UTC ye
     transport,
   );
   assert.ok(result && "proposal" in result);
+});
+
+test("a short article can survive an unavailable picture without a poster receipt", async () => {
+  const failed = Object.assign(Error("unavailable"), {
+    code: "publication_image_origin_error",
+  });
+  const imagePost = {
+    ...data,
+    posters: async () => {
+      throw failed;
+    },
+    article: async () => ({
+      revisionId: "rev",
+      title: "停水",
+      body: "明天停水",
+      publishedAt: null,
+      imageIds: ["f".repeat(64)],
+    }),
+  };
+  const value = {
+    intent: "announcement",
+    summary: "明天停水",
+    tags: [],
+    highlights: [],
+    items: [],
+  };
+  const result = await run({ publicationId: "p" }, value, [], imagePost);
+  assert.ok(result && "proposal" in result);
+  assert.equal(result.proposal.unavailableImages, true);
+  assert.deepEqual(result.proposal.imageIds, []);
+  await assert.rejects(
+    run({ publicationId: "p" }, value, [], {
+      ...imagePost,
+      article: async () => ({ ...(await imagePost.article()), body: "" }),
+    }),
+    /unavailable/,
+  );
+});
+
+test("article lookup accepts a complete long title within the statement bound", async () => {
+  const keyword =
+    "A Research Seminar on the Development of Modern Methods for Interdisciplinary Research";
+  const { tools } = campusTools(
+    {
+      ...data,
+      activities: async (args) => {
+        assert.equal(args.keyword, keyword);
+        return [];
+      },
+    },
+    false,
+  );
+  const lookup = tools.get("search_activities");
+  assert.ok(lookup);
+  await lookup.execute({ keyword });
+  assert.throws(() => lookup.execute({ keyword: "x".repeat(161) }));
 });

@@ -2,8 +2,10 @@ import {
   PUBLICATION_SOURCE_ORGANIZATION_LEVELS,
   type PublicationSourceOrganizationLevel,
 } from "@/features/publications/lib/publication-source-levels";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { observeDatabaseOperation } from "@/lib/metrics/database-operation";
+import { publicPublicationWhereSql } from "./publication-public-visibility";
 
 /**
  * A registered source as the public directory shows it (issue #1069).
@@ -73,19 +75,37 @@ export async function listPublicationSourceOptions(): Promise<
  * The database maintains candidate counts per source. One statement checks
  * current revision visibility and the latest readable date in that snapshot.
  */
-export async function listPublicationSourceDirectory(): Promise<PublicPublicationSourceDirectory> {
+export async function listPublicationSourceDirectory(
+  type?: "news" | "notice",
+): Promise<PublicPublicationSourceDirectory> {
   type DirectoryRow = Omit<
     PublicPublicationSourceSummary,
     "publicationCount"
   > & {
     publicationCount: bigint;
   };
-  const sources = await observeDatabaseOperation(
-    "publications.sources",
-    () =>
-      prisma.$queryRaw<
-        DirectoryRow[]
-      >`SELECT * FROM public.publication_source_directory()`,
+  const count =
+    type === "news" ? Prisma.sql`c.news` : Prisma.sql`c.total - c.news`;
+  const query = type
+    ? Prisma.sql`
+      SELECT s.id, s.name, s."organizationLevel", s."allowedHosts" AS hosts,
+             coalesce(${count}, 0) AS "publicationCount",
+             latest."publishedAt" AS "lastPublishedAt"
+      FROM "PublicationSource" s
+      LEFT JOIN public.visible_publication_counts() c ON c."sourceId" = s.id
+      LEFT JOIN LATERAL (
+        SELECT p."publishedAt"
+        FROM "Publication" p
+        JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
+        WHERE ${count} > 0 AND p."sourceId" = s.id AND p."publishedAt" IS NOT NULL
+          AND public.publication_candidate(p."publicationType", p."deletedAt", p."currentRevisionId")
+          AND ${publicPublicationWhereSql({ type })}
+        ORDER BY p."publishedAt" DESC LIMIT 1
+      ) latest ON true
+      WHERE s.enabled AND NOT s."discoveryOnly"`
+    : Prisma.sql`SELECT * FROM public.publication_source_directory()`;
+  const sources = await observeDatabaseOperation("publications.sources", () =>
+    prisma.$queryRaw<DirectoryRow[]>(query),
   );
 
   const byLevel = new Map<

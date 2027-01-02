@@ -19,14 +19,15 @@ test("order concrete sessions before pagination and only offer open signups with
     const url = "/catalog/young-events?search=" + key;
     await page.goto(url + "&order=closing");
     const links = page.locator(
-      'main a[href^="/catalog/young-events/' + key + '"]:visible',
+      'main a[href^="/activities/' + key + '"]:visible',
     );
     await expect(links).toHaveCount(3);
     await expect(links).toContainText([2, 3, 4].map((n) => key + " " + n));
     await links.first().click();
-    await expect(page).toHaveURL(
-      new RegExp("/catalog/young-events/" + key + "2"),
-    );
+    const detail = page.getByRole("dialog").locator("a[data-activity-page]");
+    await expect(detail).toHaveAttribute("href", "/activities/" + key + "2");
+    await detail.click();
+    await expect(page).toHaveURL(new RegExp("/activities/" + key + "2"));
     await page.goBack();
     await expect(page).toHaveURL(/order=closing/);
     await page

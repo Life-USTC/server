@@ -1,13 +1,11 @@
 import {
   getPublicPublicationById,
-  listPublications,
+  searchPublicationHeadlines,
 } from "@/features/publications/server/publication-public-read-service";
-import {
-  listYoungCalendarEvents,
-  listYoungEvents,
-} from "@/features/young/server/young-event-service";
 import { prisma } from "@/lib/db/prisma";
 import type { CampusData } from "./campus";
+import { readDocumentText, soleDocument } from "./document-source";
+import { searchActivities } from "./event-search";
 import { readPosters } from "./posters";
 import { relatedItems } from "./reviewed-search";
 import { readBriefs } from "./timeline";
@@ -16,59 +14,52 @@ export const campusData: CampusData = {
   posters: readPosters,
   briefs: (ids) => readBriefs(prisma, ids),
   related: (query) => relatedItems(prisma, query),
-  async article(id) {
+  async article(id, signal) {
     const row = await getPublicPublicationById(id);
     if (!row) return null;
     const r = row.revision;
+    const file = signal && soleDocument(r);
+    let document: Awaited<ReturnType<typeof readDocumentText>>;
+    if (signal && file) {
+      try {
+        document = await readDocumentText(file, signal);
+      } catch (error) {
+        if (
+          !(error instanceof Error) ||
+          error.message !== "document conversion"
+        )
+          throw error;
+        // The PDF bytes were verified before conversion failed. Treat it as
+        // a scanned document and let any registered page images supply the
+        // evidence instead of turning a converter outage into an agent 500.
+        document = { documentId: file.sha256, scanned: true };
+      }
+    }
     return {
       title: r.title,
+      publicationType: row.publicationType,
       imageIds: r.images.map((i) => i.id),
-      body:
-        r.bodyText?.trim() ||
-        r.bodyMarkdown?.replace(/!\[[^\]]*\]\([^)]*\)/g, "").trim() ||
-        "",
+      body: file
+        ? ""
+        : r.bodyText?.trim() ||
+          r.bodyMarkdown?.replace(/!\[[^\]]*\]\([^)]*\)/g, "").trim() ||
+          "",
+      ...document,
       publishedAt: r.publishedAt,
       revisionId: r.id,
     };
   },
   async news(query) {
-    const page = await listPublications({
-      filters: { query, fold: true },
-      pagination: { page: 1, pageSize: 6 },
+    const rows = await searchPublicationHeadlines(query, 7, {
+      includeSummary: true,
     });
-    return page.data.map(({ id, revision: r }) => ({
+    return rows.map(({ id, title, publicationType, publishedAt, summary }) => ({
       id,
-      title: r.title,
-      publishedAt: r.publishedAt,
-      summary: r.summary?.slice(0, 230),
+      title,
+      publicationType,
+      publishedAt,
+      summary: summary ?? undefined,
     }));
   },
-  async events({ date, time, keyword }) {
-    const rows = date
-      ? (
-          await listYoungCalendarEvents({
-            dateFrom: date,
-            dateTo: date,
-            timeBasis: "activity",
-            search: keyword,
-          })
-        ).data
-          .filter((e) => e.startAt?.startsWith(date))
-          .sort(
-            (a, b) =>
-              Number(b.startAt?.slice(11, 16) === time) -
-              Number(a.startAt?.slice(11, 16) === time),
-          )
-      : (await listYoungEvents({ search: keyword, page: 1, pageSize: 6 })).data;
-    return rows
-      .slice(0, 6)
-      .map(({ youngId, name, startAt, endAt, location, applyEndAt }) => ({
-        youngId,
-        name,
-        startAt,
-        endAt,
-        location,
-        applyEndAt,
-      }));
-  },
+  activities: (args) => searchActivities(prisma, args),
 };

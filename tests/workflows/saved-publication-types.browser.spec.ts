@@ -49,8 +49,8 @@ test("saved news and notices have separate results and page counts", async ({
       ).toBeOK();
     }
 
-    const news = "/news?type=news&list=saved";
-    const notices = "/news?type=notice&list=saved";
+    const news = "/news?list=saved";
+    const notices = "/notices?list=saved";
     const main = page.getByRole("main");
     const records = main.locator("[data-record-id]");
     await page.goto(`${news}&search=${source}`);
@@ -77,25 +77,23 @@ test("saved news and notices have separate results and page counts", async ({
     ).toBeVisible();
     await expect(records).toHaveCount(20);
     await expect(main.getByText("Saved story", { exact: true })).toHaveCount(0);
+    const notice = new URL(
+      (await records.first().getByRole("link").getAttribute("href")) ?? "",
+      page.url(),
+    );
+    expect(notice.pathname).toMatch(/^\/notices\/[^/]+$/);
+    expect(notice.searchParams.get("from")).toBe(`${notices}&search=${source}`);
     await main.locator("input[name=search]").fill("Saved story");
-    await main.locator("form[role=search] button[type=submit]").click();
     await expect(page).toHaveURL(
       (url) =>
-        url.searchParams.get("type") === "notice" &&
+        url.pathname === "/notices" &&
         url.searchParams.get("search") === "Saved story",
     );
     await expect(records).toHaveCount(0);
 
-    for (const mixed of [
-      `/news?list=saved&search=${source}`,
-      `/search?list=saved&type=publication&q=${source}`,
-    ]) {
-      await page.goto(`${mixed}&page=2`);
-      await expect(page).toHaveURL(
-        (url) => url.searchParams.get("page") === "2",
-      );
-      await expect(records).toHaveCount(1);
-    }
+    await page.goto(`/search?list=saved&type=publication&q=${source}&page=2`);
+    await expect(page).toHaveURL((url) => url.searchParams.get("page") === "2");
+    await expect(records).toHaveCount(1);
   } finally {
     await db.query('DELETE FROM "PublicationSource" WHERE id=$1', [source]);
     await db.end();

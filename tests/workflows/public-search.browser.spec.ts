@@ -287,6 +287,7 @@ test("notice search resets filters without leaving notices", async ({
   page,
 }) => {
   await page.goto("/news?type=notice");
+  await expect(page).toHaveURL("/notices");
   const main = page.getByRole("main");
   const search = main.getByRole("searchbox", { name: "Search", exact: true });
   await search.fill("2027 保研");
@@ -300,23 +301,26 @@ test("notice search resets filters without leaving notices", async ({
     name: "Group reprints of the same article",
   });
   await fold.click();
+  await expect(page).toHaveURL((url) => url.searchParams.get("fold") === "1");
+  await expect(sheet).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
-  await expect(page).toHaveURL(/\/news\?type=notice$/);
   await expect(search).toHaveValue("2027 保研");
   await more.click();
   await expect(fold).toBeChecked();
-  await sheet.getByRole("button", { name: "Apply filters" }).click();
+  await page.keyboard.press("Escape");
   await expect(
     main.getByText("Also searched for 推荐免试 · 推免"),
   ).toBeVisible();
   expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({
     query: "2027 保研",
-    type: "notice",
     fold: "1",
   });
+  await expect(
+    main.getByRole("link", { name: "Search news", exact: true }),
+  ).toHaveAttribute("href", "/news?query=2027+%E4%BF%9D%E7%A0%94&fold=1");
   await main.getByRole("button", { name: "Reset" }).click();
-  await expect(page).toHaveURL(/\/news\?type=notice$/);
+  await expect(page).toHaveURL("/notices");
   await expect(search).toHaveValue("");
   await expect(
     main.getByRole("heading", { name: "Notices", exact: true }),
@@ -340,7 +344,6 @@ test("activity search shows expanded terms, finds a venue and recovers from no m
     main.getByRole("link", { name: /^五育活动 · 志愿服务/ }),
   ).toBeVisible();
   await search.fill("摄影 图书馆");
-  await main.getByRole("button", { name: "Apply filters" }).click();
   await expect(
     main.getByRole("link", { name: /^社团周末活动 · 校园摄影/ }),
   ).toBeVisible();

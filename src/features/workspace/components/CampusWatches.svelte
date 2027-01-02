@@ -1,7 +1,10 @@
 <script lang="ts">
 import { Button } from "#lib/components/ui/button/index.js";
 import { periodText } from "@/features/agent/lib/timeline";
-import { calendarPeriod } from "@/features/workspace/lib/campus-calendar";
+import {
+  calendarPeriod,
+  watchedItemHref,
+} from "@/features/workspace/lib/campus-calendar";
 import type { watchList } from "@/features/workspace/server/campus-watches";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
 import {
@@ -23,7 +26,10 @@ let {
 <section class="grid min-w-0 grid-cols-1 gap-3 wrap-anywhere [&_button]:max-w-full [&_button]:whitespace-normal" aria-labelledby="campus-watches">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <h2 class="section-heading" id="campus-watches">{copy.heading}</h2>
-    <Button class="max-w-full whitespace-normal" variant="outline" href="/news/campus">{copy.browse}</Button>
+    <div class="flex flex-wrap gap-2">
+      <Button class="max-w-full whitespace-normal" variant="outline" href="/activities?list=saved">{copy.kind.activity}</Button>
+      <Button class="max-w-full whitespace-normal" variant="outline" href="/notices">{copy.browse}</Button>
+    </div>
   </div>
   {#if watches.missing}<p role="status">{copy.unavailable}</p>{:else if !watches.rows.length}<p
       class="py-6 text-center text-muted-foreground"
@@ -37,7 +43,7 @@ let {
       <li class="record-row grid min-w-0 gap-2">
         {#if item}
           <h3 class="record-title text-base leading-6 text-pretty">
-            <a class="hover:underline" href={`/news/${encodeURIComponent(item.publicationId)}`}>
+            <a class="hover:underline" href={watchedItemHref({ ...item, occurrence: row.occurrence })}>
               {item.title}
             </a>
           </h3>
@@ -86,7 +92,7 @@ let {
             <Button variant="ghost" type="submit" name="action" value="unfollow">
               {copy.unfollow}
             </Button>
-          {:else if item && !item.closed}
+          {:else if item && !item.closed && !(item.kind === "activity" && item.youngId)}
             <Button type="submit" name="action" value="follow">{copy.follow}</Button>
           {/if}
         </form>

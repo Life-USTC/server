@@ -162,7 +162,7 @@ export function providerMessages(
           : undefined;
       const sources: string[] = [];
       const answer = m.content.replace(
-        /^https:\/\/[^\s/]+\/(?:news|catalog\/young-events)\/([a-zA-Z0-9_-]{1,160})$/gm,
+        /^https:\/\/[^\s/]+\/(?:news|notices|activities|catalog\/young-events)\/([a-zA-Z0-9_-]{1,160})$/gm,
         (_, id: string) => {
           sources.push(id);
           return "";

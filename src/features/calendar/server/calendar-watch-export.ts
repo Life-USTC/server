@@ -2,6 +2,7 @@ import { periodText } from "@/features/agent/lib/timeline";
 import {
   type CalendarWatch,
   calendarPeriod,
+  watchedItemHref,
 } from "@/features/workspace/lib/campus-calendar";
 import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
@@ -42,7 +43,7 @@ export function appendCalendarWatches(
       ...(last ? { end: last } : {}),
       ...(!allDay ? { timezone: APP_TIME_ZONE } : {}),
       summary: `[${label}] ${row.title}`,
-      url: `${ICAL_SITE_URL}/news/${encodeURIComponent(row.publicationId)}`,
+      url: ICAL_SITE_URL + watchedItemHref(row),
       location: row.locations.join(" · ") || undefined,
       description: periodText(row, {
         from: "开始于",

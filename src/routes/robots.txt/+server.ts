@@ -9,6 +9,8 @@ export const GET: RequestHandler = async ({ request }) => {
     body: [
       "User-agent: *",
       "Allow: /",
+      "Disallow: /activities?",
+      "Disallow: /activities/*?",
       "Disallow: /catalog/young-events?",
       "Disallow: /catalog/young-events/*?",
       "Disallow: /admin$",

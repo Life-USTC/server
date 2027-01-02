@@ -18,8 +18,10 @@ import type {
 } from "@/features/workspace/lib/workspace-controller-types";
 import { todoPriorityVariant } from "../lib/todos/display";
 import type { TodoDisplay } from "../lib/todos/tab-display";
+import TodoOriginLink from "./TodoOriginLink.svelte";
 
 let {
+  ready,
   display,
   hasTodoItems,
   emptyTitle,
@@ -31,6 +33,7 @@ let {
   todosCopy,
   toggleTodoCompletion,
 }: {
+  ready: boolean;
   display: TodoDisplay;
   hasTodoItems: boolean;
   emptyTitle: string;
@@ -84,6 +87,7 @@ let {
                   <button
                     class="flex min-h-11 w-full min-w-0 max-w-full items-center text-left underline-offset-4 hover:underline"
                     type="button"
+                    disabled={!ready}
                     data-slot="todo-title"
                     data-todo-id={todo.id}
                     onclick={() => onSelect(todo)}
@@ -94,6 +98,7 @@ let {
                     >{todo.title}</span>
                   </button>
                 </Item.Title>
+                <TodoOriginLink origin={todo.origin} labels={todosCopy.origin} />
                 <Item.Description
                   class="line-clamp-none flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 break-words"
                 >
@@ -142,12 +147,14 @@ let {
                 class="block min-h-11 min-w-0 max-w-full text-left font-medium hover:underline"
                 class:line-through={todo.completed}
                 type="button"
+                disabled={!ready}
                 data-slot="todo-title"
                 data-todo-id={todo.id}
                 onclick={() => onSelect(todo)}
               >
                 <TruncatedText text={todo.title} lines={2} />
               </button>
+              <TodoOriginLink origin={todo.origin} labels={todosCopy.origin} />
             </td>
             <td>
               {@render priority(todo)}

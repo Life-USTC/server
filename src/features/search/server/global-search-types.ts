@@ -23,6 +23,7 @@ export type GlobalSearchResultGroup = {
   items: GlobalSearchResultItem[];
   type: GlobalSearchResultGroupType;
   viewAllHref?: string;
+  publicationRoutes?: { type: "news" | "notice"; href: string }[];
 };
 
 export type GlobalSearchResponse = {

@@ -32,6 +32,13 @@ requirements:
   rule: >-
     Tracking changes only the owner’s subscription. It leaves the official event record unchanged
     and sends no registration request.
+  acceptance:
+    - The saved activities directory lists saved official sessions and followed standalone activities from
+      current public notices, once per activity, with a shared save control and detail links.
+    - For standalone notice activities, start reminders are opt-in and calendar times retain the precision
+      published in the notice.
+    - Linked notice activities use the official session’s reminder settings. Earlier notice watches remain
+      manageable. Directly tracking the official session prevents duplicate start reminders.
 - id: young-workspace.ownership
   rule: User identity for activity subscriptions, organizer follows and notifications comes only from
     the authenticated principal; only the owner may read or mutate personal state. Suspended owners

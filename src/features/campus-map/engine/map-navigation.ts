@@ -205,9 +205,7 @@ export function createMapNavigation(controller: MapController) {
       return;
     }
     if (p.get("tab") === "news") {
-      location.replace(
-        p.get("feed") === "effects" ? "/news?kind=通知" : "/news",
-      );
+      location.replace(p.get("feed") === "effects" ? "/notices" : "/news");
       return;
     } else if (room) setPlace(room.fid, room.code);
     else if (fid) {

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { hashPassword } from "better-auth/crypto";
 import type { Client } from "pg";
 import { expectBlockedQuery } from "./database-locks";
 import { openDatabase, signIn } from "./setup";
@@ -7,15 +8,41 @@ const subscriptions = "/api/workspace/subscriptions";
 test("signed workspace reads membership once for the page, homework and navigation", async ({
   request,
 }) => {
-  const signed = await signIn(request);
-  const userId = (await signed.json()).user.id;
+  // Earlier tests can leave cached ICS exports and queued rebuilds for
+  // the shared viewer. Measure only a fresh owner's requests.
   const db = await openDatabase();
+  const userId = crypto.randomUUID();
+  const password = crypto.randomUUID();
+  const token = crypto.randomUUID();
+  const feedPath = `/api/calendar-feeds/${userId}:${token}.ics`;
   try {
-    const token = crypto.randomUUID();
-    await db.query('UPDATE "User" SET "calendarFeedToken"=$1 WHERE id=$2', [
-      token,
-      userId,
-    ]);
+    await db.query(
+      `
+      INSERT INTO "User" (id,email,"emailVerified",username,name,"updatedAt","calendarFeedToken")
+      VALUES ($1,$1 || '@debug.local',true,'feed' || left(replace($1,'-',''),20),'Calendar owner',now(),$2)`,
+      [userId, token],
+    );
+    await db.query(
+      `
+      INSERT INTO "UserSectionSubscription" ("userId","sectionId",kind)
+      SELECT $1,"sectionId",kind FROM "UserSectionSubscription" WHERE "userId"=(SELECT id FROM "User" WHERE email='dev-user@debug.local')`,
+      [userId],
+    );
+    await db.query(
+      `INSERT INTO "Account" (id,"userId",type,provider,issuer,"providerAccountId","updatedAt",password)
+      VALUES ($1,$1,'credential','credential','local:credential',$1,now(),$2)`,
+      [userId, await hashPassword(password)],
+    );
+    await expect(
+      await request.post("/api/auth/sign-in/email", {
+        data: { email: `${userId}@debug.local`, password },
+      }),
+    ).toBeOK();
+    await db.query(
+      `INSERT INTO "Todo"(id,"userId",title,"updatedAt","dueAt")
+      VALUES ($1,$1,'Calendar test',now(),'2026-04-28T01:00:00Z')`,
+      [userId],
+    );
     // Observe actual owner reads in this disposable database. An
     // uncorrelated subquery records a statement, not every matching section.
     await db.query(`
@@ -27,7 +54,9 @@ test("signed workspace reads membership once for the page, homework and navigati
       );
       GRANT INSERT ON owner_reads TO life_ustc_runtime;
       CREATE FUNCTION observe_owner_read(text) RETURNS boolean LANGUAGE sql VOLATILE AS $$
-        INSERT INTO public.owner_reads(source) VALUES ($1) RETURNING true
+        INSERT INTO public.owner_reads(source)
+        SELECT $1 WHERE current_setting('app.user_id', true) = '${userId}';
+        SELECT true
       $$;
       GRANT EXECUTE ON FUNCTION observe_owner_read(text) TO life_ustc_runtime;
       CREATE POLICY observe_reads ON "UserSectionSubscription"
@@ -61,7 +90,7 @@ test("signed workspace reads membership once for the page, homework and navigati
         query:
           "{ workspace { schedules(page:{pageSize:2}) { items { id } pageInfo { total } } } }",
       },
-      `/api/calendar-feeds/${userId}:${token}.ics`,
+      feedPath,
       {
         query:
           "{ workspace { homeworks(page:{pageSize:2}) { items { id completionRequired } pageInfo { total } } } }",
@@ -80,9 +109,13 @@ test("signed workspace reads membership once for the page, homework and navigati
           count(DISTINCT tx)::int AS transactions
         FROM owner_reads GROUP BY actor
       `);
-      expect
-        .soft(rows, typeof read === "string" ? read : read.query)
-        .toEqual([{ actor: userId, statements: 1, transactions: 1 }]);
+      expect.soft(rows, typeof read === "string" ? read : read.query).toEqual([
+        {
+          actor: userId,
+          statements: 1,
+          transactions: 1,
+        },
+      ]);
     }
 
     await db.query("TRUNCATE owner_reads");
@@ -157,6 +190,16 @@ test("signed workspace reads membership once for the page, homework and navigati
       await request.delete(bookmark);
     }
 
+    await db.query(
+      `INSERT INTO "Homework" (id,title,"sectionId","updatedAt","submissionDueAt")
+      SELECT $1,'Sample assignment',id,now(),'2026-04-27T01:00:00Z' FROM "Section" WHERE "jwId"=9902001`,
+      [userId],
+    );
+    await db.query(
+      `INSERT INTO "Comment" (id,"rootId",body,"userId","homeworkId","updatedAt")
+      VALUES ($1,$1,'Sample comment',$1,$1,now())`,
+      [userId],
+    );
     // Compact counts and full samples share the owner transaction. Comments
     // belong to the sampled homework, so counts alone never need that read.
     await db.query(`
@@ -204,6 +247,12 @@ test("signed workspace reads membership once for the page, homework and navigati
       DROP FUNCTION IF EXISTS observe_owner_read(text);
       DROP TABLE IF EXISTS owner_reads;
     `);
+    await db.query('DELETE FROM "Homework" WHERE id=$1', [userId]);
+    await db.query(
+      'DELETE FROM "AuditLog" WHERE "userId"=$1 OR "subjectUserId"=$1',
+      [userId],
+    );
+    await db.query('DELETE FROM "User" WHERE id=$1', [userId]);
     await db.end();
   }
 });

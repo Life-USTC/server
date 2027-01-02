@@ -15,7 +15,7 @@ test("the dialog keeps event matches beside links and opens the filtered activit
   const field = dialog.getByRole("combobox");
   await expect(field).toBeFocused();
   await dialog.getByRole("button", { name: "志愿服务", exact: true }).click();
-  const events = dialog.getByRole("group", { name: "Second Classroom events" });
+  const events = dialog.getByRole("group", { name: "Activities" });
   await expect(events.getByRole("option").first()).toContainText(
     "五育活动 · 志愿服务",
   );
@@ -28,7 +28,7 @@ test("the dialog keeps event matches beside links and opens the filtered activit
   await expect(link).toBeVisible();
   await dialog.getByRole("button", { name: "Close", exact: true }).press("Tab");
   await expect(
-    events.getByRole("link", { name: "View all Second Classroom events" }),
+    events.getByRole("link", { name: "View all Activities" }),
   ).toBeFocused();
   await field.press("ArrowDown");
   await expect(events.getByRole("option").first()).toBeFocused();
@@ -38,13 +38,11 @@ test("the dialog keeps event matches beside links and opens the filtered activit
   await field.fill("摄影 图书馆");
   await expect(events.getByRole("option")).toHaveCount(1);
   await expect(events.getByRole("option")).toContainText("校园摄影");
-  await events
-    .getByRole("link", { name: "View all Second Classroom events" })
-    .click();
+  await events.getByRole("link", { name: "View all Activities" }).click();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(
     (url) =>
-      url.pathname === "/catalog/young-events" &&
+      url.pathname === "/activities" &&
       url.searchParams.get("search") === "摄影 图书馆",
   );
   const main = page.getByRole("main");
@@ -62,7 +60,7 @@ test("the search page opens the event and school organizer independently", async
   await page.goto("/search?q=Primary+Unit");
   const main = page.getByRole("main");
   const field = main.getByRole("combobox");
-  const events = main.getByRole("group", { name: "Second Classroom events" });
+  const events = main.getByRole("group", { name: "Activities" });
   const organizers = main.getByRole("group", { name: "Organizers" });
   await expect(events.getByRole("option")).toContainText(
     "2026-05-10 14:00–16:00",
@@ -71,10 +69,15 @@ test("the search page opens the event and school organizer independently", async
   await field.press("ArrowDown");
   await expect(events.getByRole("option")).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(
-    "/catalog/young-events/dev-scenario-young-event",
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("[data-activity-page]")).toHaveAttribute(
+    "href",
+    "/activities/dev-scenario-young-event",
   );
-  await page.goBack();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL("/search?q=Primary+Unit");
   await expect(field).toHaveValue("Primary Unit");
   await organizers.getByRole("option").click();
   await expect(page).toHaveURL(

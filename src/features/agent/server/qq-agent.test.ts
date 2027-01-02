@@ -21,12 +21,13 @@ const data: CampusData = {
       ? {
           revisionId: "v2",
           title: "调整",
+          publicationType: "notice",
           body: "地点变更为图书馆",
           publishedAt: null,
         }
       : null,
   news: async () => [{ id: "n1", title: "调整" }],
-  events: async () => [],
+  activities: async () => [],
 };
 const input: Envelope = {
   mode: "chat",
@@ -248,7 +249,10 @@ test("QQ refreshes the prior public source without turning a tool result or time
       ...input,
       messages: [
         ...input.messages,
-        { role: "assistant", content: "会场在东区\nhttps://life.test/news/n1" },
+        {
+          role: "assistant",
+          content: "会场在东区\nhttps://life.test/notices/n1",
+        },
         {
           role: "assistant",
           content:
@@ -266,9 +270,10 @@ test("QQ refreshes the prior public source without turning a tool result or time
     scope,
   );
   const { ctx, requests } = run(answer("图书馆", ["n1", "n1"]));
+  ctx.meter.steps = [];
   const result = await qqStep(e, data, ctx);
   assert.equal(result.kind, "reply");
-  assert.deepEqual(result.sources, ["/news/n1"]);
+  assert.deepEqual(result.sources, ["/notices/n1"]);
   const { messages: m } = JSON.parse(requests[0]);
   assert.deepEqual(
     m.map((v: { role: string }) => v.role),
@@ -282,6 +287,10 @@ test("QQ refreshes the prior public source without turning a tool result or time
   assert.match(m[3].content[0].text, /地点变更为图书馆/);
   assert.equal(m[3].content[1].text, "那是在哪里？");
   assert.deepEqual(ctx.meter.trace, ["read_news"]);
+  assert.deepEqual(
+    ctx.meter.steps.map((step) => step.name),
+    ["read_news", ctx.meter.model],
+  );
   await assert.rejects(
     qqStep(
       e,
@@ -431,7 +440,13 @@ test("QQ media caps authenticated byte streams and requires complete provider re
     media("asr", { "Content-Length": String(9 * 1024 * 1024) }),
   );
   const asr = { text: "校车", duration_ms: 900 };
-  assert.deepEqual(await media("asr").run(mediaRun("/v1/tools/asr", asr)), asr);
+  const mediaContext = mediaRun("/v1/tools/asr", asr);
+  mediaContext.meter.steps = [];
+  assert.deepEqual(await media("asr").run(mediaContext), asr);
+  assert.deepEqual(
+    mediaContext.meter.steps.map((step) => step.name),
+    ["deepseek-asr"],
+  );
   await assert.rejects(
     media("asr").run(
       mediaRun("/v1/tools/asr", { ...asr, duration_ms: 120001 }),
@@ -511,5 +526,30 @@ test("QQ provider references stay in their lane and one missing-file retry repla
   await assert.rejects(
     qqStep(e, data, run(new Response("private text", { status: 500 })).ctx),
     /provider failure/,
+  );
+});
+
+test("QQ accepts only activity links returned by the unified directory", async () => {
+  const source = {
+    ...data,
+    activities: async () => [
+      { activityId: "s1", youngId: "s1", name: "首场" },
+      { activityId: "notice-standalone", youngId: null, name: "第二场" },
+    ],
+  };
+  const query = model(call("search_activities", { keyword: "音乐会" }));
+  const result = await qqStep(
+    input,
+    source,
+    run(query, answer("两场", ["s1", "notice-standalone"])).ctx,
+  );
+  assert.equal(result.kind, "reply");
+  assert.deepEqual(result.sources, [
+    "/activities/s1",
+    "/activities/notice-standalone",
+  ]);
+  await assert.rejects(
+    qqStep(input, source, run(query, answer("第三场", ["notice-hidden"])).ctx),
+    /unverified/,
   );
 });

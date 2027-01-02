@@ -1,5 +1,4 @@
 import { loadYoungCalendarPage } from "@/features/young/server/young-page-load";
-import { updateSocialMetadata } from "@/lib/social-metadata";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async (event) => {
@@ -14,9 +13,14 @@ export const load: PageServerLoad = async (event) => {
 
   return {
     ...data,
-    socialMetadata: updateSocialMetadata(layoutData.socialMetadata, {
+    socialMetadata: {
+      ...layoutData.socialMetadata,
+      canonicalUrl: new URL(
+        "/activities/calendar",
+        layoutData.socialMetadata.canonicalUrl,
+      ).href,
       description: data.copy.youngEvents.calendarDescription,
       title: `${data.copy.youngEvents.calendarTitle} - Life@USTC`,
-    }),
+    },
   };
 };

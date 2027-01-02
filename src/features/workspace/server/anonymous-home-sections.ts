@@ -1,5 +1,8 @@
+import { activityHref } from "@/features/activities/lib/activity";
+import { standaloneActivitiesSql } from "@/features/activities/server/activity";
 import { busJourneyHref } from "@/features/bus/lib/bus-journey-url";
 import { getHomeDepartures } from "@/features/bus/server/bus-service";
+import { publicationDetailHref } from "@/features/publications/lib/publication-page-navigation";
 import { listPublicationHeadlines } from "@/features/publications/server/publication-public-read-service";
 import { nextWeatherHours } from "@/features/weather/server/forecast-window";
 import { readWeatherCache } from "@/features/weather/server/weather-cache";
@@ -15,8 +18,10 @@ import {
 } from "@/features/workspace/lib/anonymous-home-layout";
 import { youngDateRange } from "@/features/young/lib/young-event-display";
 import { readYoungHomeActivities } from "@/features/young/server/young-home-activities";
+import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { getMessages } from "@/i18n/messages.server";
+import { prisma } from "@/lib/db/prisma";
 import { logAppEvent } from "@/lib/log/app-logger";
 import { getCloudflareRuntimeTaskScheduler } from "@/lib/ports/runtime";
 import type { getAnonymousHomePageCopy } from "@/lib/shell/page-copy";
@@ -308,7 +313,11 @@ async function readBus(
 }
 
 async function readNotices(locale: AppLocale): Promise<HomeListItem[]> {
-  const data = await listPublicationHeadlines(NOTICE_LIMIT);
+  const data = await listPublicationHeadlines(
+    NOTICE_LIMIT,
+    undefined,
+    "notice",
+  );
   const reference = new Date();
   return data.map((item) => ({
     exactDate: item.revision.publishedAt
@@ -321,57 +330,157 @@ async function readNotices(locale: AppLocale): Promise<HomeListItem[]> {
     dateLabel: item.revision.publishedAt
       ? formatSmartDate(item.revision.publishedAt, reference, locale)
       : null,
-    href: `/news/${item.id}`,
+    href: publicationDetailHref(item.id, undefined, "notice"),
     key: item.id,
     meta: item.source.name,
     title: item.revision.title,
   }));
 }
 
+type HomeActivityFacts = {
+  activityId: string;
+  name: string;
+  startAt: string;
+  endAt: string | null;
+  startDay?: boolean;
+  endDay?: boolean;
+  location: string | null;
+  fallbackLabel: string | null;
+  crossDay: boolean;
+};
+
+async function readNoticeActivities(today: Date): Promise<HomeActivityFacts[]> {
+  const rows = await prisma.$queryRaw<
+    {
+      activityId: string;
+      title: string;
+      startsAt: Date;
+      displayEnd: Date | null;
+      startDay: boolean;
+      endDay: boolean;
+      location: string | null;
+      source: string;
+      crossDay: boolean;
+    }[]
+  >(Prisma.sql`
+    WITH candidates AS (
+      SELECT "activityId", title, "startsAt", "startDay", "endDay", source,
+        locations[1] AS location,
+        CASE WHEN "endDay" THEN "endsAt" - interval '1 millisecond'
+             ELSE "endsAt" END AS "displayEnd"
+      FROM (${standaloneActivitiesSql()}) i
+      WHERE change NOT IN ('cancelled', 'resolved')
+        AND "startsAt" IS NOT NULL
+        AND ("startsAt" >= ${today} OR "endsAt" > ${today})
+    ), grouped AS (
+      SELECT *,
+        coalesce(
+          (("displayEnd" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Shanghai')::date >
+          (("startsAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Shanghai')::date,
+          false
+        ) AS "crossDay"
+      FROM candidates
+    )
+    (SELECT * FROM grouped WHERE NOT "crossDay" ORDER BY "startsAt", "activityId" LIMIT ${ACTIVITY_LIMIT})
+    UNION ALL
+    (SELECT * FROM grouped WHERE "crossDay" ORDER BY "startsAt", "activityId" LIMIT ${ACTIVITY_LIMIT})
+  `);
+  return rows.map((row) => ({
+    activityId: row.activityId,
+    name: row.title,
+    startAt: row.startsAt.toISOString(),
+    endAt: row.displayEnd?.toISOString() ?? null,
+    startDay: row.startDay,
+    endDay: row.endDay,
+    location: row.location,
+    fallbackLabel: row.source,
+    crossDay: row.crossDay,
+  }));
+}
+
+function noticeActivityRange(event: HomeActivityFacts, locale: AppLocale) {
+  const option = { month: "short", day: "numeric" } as const;
+  const label = (timestamp: string, dayOnly?: boolean) => {
+    const date = formatCampusDate(timestamp, "", locale, option);
+    const time = shanghaiDayjs(timestamp).format("HH:mm");
+    return dayOnly ? date : `${date} ${time}`;
+  };
+  const start = label(event.startAt, event.startDay);
+  if (!event.endAt) return start;
+  const end = label(event.endAt, event.endDay);
+  return start === end ? start : [start, end].join(" – ");
+}
+
 async function readActivities(locale: AppLocale): Promise<HomeActivityItem[]> {
-  // The shared home representation lasts until Shanghai midnight, so classify
-  // by the day boundary, never by one visitor's request time.
   const today = shanghaiDayjs().startOf("day");
   const copy = getMessages(locale).youngEvents;
-  const events = await readYoungHomeActivities(today.toDate(), ACTIVITY_LIMIT);
+  const [sessions, notices] = await Promise.all([
+    readYoungHomeActivities(today.toDate(), ACTIVITY_LIMIT),
+    readNoticeActivities(today.toDate()),
+  ]);
+  const events: HomeActivityFacts[] = [
+    ...sessions.map((session) => ({
+      ...session,
+      activityId: session.youngId,
+      fallbackLabel: session.organizingUnit,
+    })),
+    ...notices,
+  ];
+  const compare = (a: HomeActivityFacts, b: HomeActivityFacts) =>
+    +new Date(a.startAt) - +new Date(b.startAt) ||
+    a.activityId.localeCompare(b.activityId);
   const reference = today.toISOString();
-  return events.map((event) => {
-    const start = shanghaiDayjs(event.startAt);
-    const end = event.endAt ? shanghaiDayjs(event.endAt) : null;
-    const exactDate =
-      youngDateRange(event.startAt, event.endAt, copy, locale) ?? undefined;
-    let dateLabel = exactDate;
-    if (!event.crossDay)
-      dateLabel =
-        start.format("HH:mm") + (end ? "–" + end.format("HH:mm") : "");
-    else if (end && event.endAt) {
-      if (
-        start.isBefore(today, "day") &&
-        end.diff(start, "day") >= 7 &&
-        end.isAfter(today, "day")
-      ) {
-        const date = formatCampusDate(event.endAt, "", locale, {
-          year: end.year() === today.year() ? undefined : "numeric",
-          month: "short",
-          day: "numeric",
-        });
-        dateLabel = locale === "zh-cn" ? date + "结束" : "Ends " + date;
-      } else
-        dateLabel = campusRange(event.startAt, event.endAt, locale, reference);
-    }
-    return {
-      dayHeading: event.crossDay
-        ? undefined
-        : campusDayHeading(event.startAt, reference, locale),
-      exactDate,
-      dateLabel: dateLabel ?? null,
-      href: `/catalog/young-events/${event.youngId}`,
-      key: event.youngId,
-      meta: event.location ?? event.organizingUnit,
-      crossDay: event.crossDay,
-      title: event.name,
-    };
-  });
+  return [false, true].flatMap((crossDay) =>
+    events
+      .filter((event) => event.crossDay === crossDay)
+      .sort(compare)
+      .slice(0, ACTIVITY_LIMIT)
+      .map((event) => {
+        const start = shanghaiDayjs(event.startAt);
+        const end = event.endAt ? shanghaiDayjs(event.endAt) : null;
+        const dayPrecision = event.startDay || event.endDay;
+        const exactDate = dayPrecision
+          ? noticeActivityRange(event, locale)
+          : (youngDateRange(event.startAt, event.endAt, copy, locale) ??
+            undefined);
+        let dateLabel = exactDate;
+        if (!crossDay && !dayPrecision)
+          dateLabel =
+            start.format("HH:mm") + (end ? `–${end.format("HH:mm")}` : "");
+        else if (end && event.endAt && !dayPrecision) {
+          if (
+            start.isBefore(today, "day") &&
+            end.diff(start, "day") >= 7 &&
+            end.isAfter(today, "day")
+          ) {
+            const date = formatCampusDate(event.endAt, "", locale, {
+              year: end.year() === today.year() ? undefined : "numeric",
+              month: "short",
+              day: "numeric",
+            });
+            dateLabel = locale === "zh-cn" ? `${date}结束` : `Ends ${date}`;
+          } else
+            dateLabel = campusRange(
+              event.startAt,
+              event.endAt,
+              locale,
+              reference,
+            );
+        }
+        return {
+          dayHeading: crossDay
+            ? undefined
+            : campusDayHeading(event.startAt, reference, locale),
+          exactDate,
+          dateLabel: dateLabel ?? null,
+          href: activityHref(event.activityId),
+          key: event.activityId,
+          meta: event.location ?? event.fallbackLabel,
+          crossDay,
+          title: event.name,
+        };
+      }),
+  );
 }
 
 export async function loadAnonymousHomeInformation(input: {

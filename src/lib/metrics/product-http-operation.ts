@@ -224,6 +224,15 @@ const routes: Readonly<
   "/catalog/young-organizers/:id": {
     GET: { feature: "catalog.organizer", operation: "view" },
   },
+  "/activities": {
+    GET: { feature: "catalog.event", operation: "view" },
+  },
+  "/activities/:id": {
+    GET: { feature: "catalog.event", operation: "view" },
+  },
+  "/activities/calendar": {
+    GET: { feature: "catalog.event", operation: "view" },
+  },
   "/catalog/young-events": {
     GET: { feature: "catalog.event", operation: "view" },
   },
@@ -248,6 +257,13 @@ const routes: Readonly<
   "/news": { GET: { feature: "publication.article", operation: "view" } },
   "/news/:id": { GET: { feature: "publication.article", operation: "view" } },
   "/news/sources": {
+    GET: { feature: "publication.source", operation: "view" },
+  },
+  "/notices": { GET: { feature: "publication.article", operation: "view" } },
+  "/notices/:id": {
+    GET: { feature: "publication.article", operation: "view" },
+  },
+  "/notices/sources": {
     GET: { feature: "publication.source", operation: "view" },
   },
   "/workspace/calendar": {

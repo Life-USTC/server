@@ -1,20 +1,14 @@
 import { publicSearchTerms } from "@/features/search/lib/public-search";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { pendingPublicationEmbeddings } from "@/generated/prisma/sql/pendingPublicationEmbeddings";
-import { getPublicationVectorBindings } from "@/lib/ports/runtime";
+import {
+  embedTexts,
+  getPublicationVectorBindings,
+  nearestVectors,
+} from "@/lib/ports/runtime";
 import { PUBLICATION_EMBEDDING_BATCH_SIZE } from "../lib/publication-ingestion-limits";
 
 type Bindings = NonNullable<ReturnType<typeof getPublicationVectorBindings>>;
-
-async function embed({ ai }: Bindings, text: string[]) {
-  const { data } = await ai.run("@cf/baai/bge-m3", { text });
-  if (
-    data?.length !== text.length ||
-    data.some((row) => row.length !== 1024 || !row.every(Number.isFinite))
-  )
-    throw new Error("Unexpected publication embedding shape");
-  return data;
-}
 
 // The immutable revision ID makes replays after a failed checkpoint safe.
 // Keep the network requests outside of any database transaction.
@@ -26,7 +20,7 @@ export async function indexPublicationEmbeddings(db: PrismaClient) {
   for (let batch = 0; batch < 64 && Date.now() < end; batch++) {
     const rows = await db.$queryRawTyped(pendingPublicationEmbeddings());
     if (!rows.length) break;
-    const vectors = await embed(
+    const vectors = await embedTexts(
       bindings,
       rows.map(({ text }) => {
         if (text === null)
@@ -55,13 +49,8 @@ export async function indexPublicationEmbeddings(db: PrismaClient) {
 export type RelatedRevision = { id: string; position: number; weight: number };
 
 async function nearest(bindings: Bindings, text: string) {
-  const [vector] = await embed(bindings, [text]);
-  // Vectorize uses high-precision scores when values are requested.
-  // Approximate scores can drop a relevant match below the cutoff.
-  const { matches } = await bindings.index.query(vector, {
-    topK: 50,
-    returnValues: true,
-  });
+  const [vector] = await embedTexts(bindings, [text]);
+  const matches = await nearestVectors(bindings, vector);
   // Fade in the vector-only contribution over the first 0.1 above the
   // cutoff so recent weak neighbors cannot crowd out stronger matches.
   const cutoff = 0.55;

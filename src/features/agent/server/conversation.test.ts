@@ -17,7 +17,7 @@ const data: CampusData = {
     revisionId: "rev",
     publishedAt: null,
   }),
-  events: async () => [],
+  activities: async () => [],
   news: async () => [{ id: "p1", title: "报名" }],
 };
 const personal = {
@@ -48,6 +48,7 @@ type Input = Parameters<typeof conversation>[0];
 function ask(responses: (Call[] | object)[], extra: Partial<Input> = {}) {
   const bodies: string[] = [];
   const meter = createMeter();
+  meter.steps = [];
   const transport = async (_: unknown, init?: RequestInit) => {
     bodies.push(String(init?.body));
     const reply = responses.shift();
@@ -115,13 +116,23 @@ test("a follow-up rechecks the last article, refreshes changes and sends only fo
     ],
   };
   const q = ask([{ ...result, answer: "已暂停", sources: ["p2"] }], {
-    history: [{ ...first, question: "oldest" }, first, first, first, first],
+    history: [
+      { ...first, question: "oldest" },
+      first,
+      first,
+      first,
+      { ...first, sources: [{ href: "/notices/p1", label: "报名" }] },
+    ],
     data: { ...data, briefs: async () => new Map([["p1", brief]]) },
   });
   assert.deepEqual((await q.value).sources, [
     { href: "/news/p2", label: "暂停报名" },
   ]);
   assert.deepEqual(q.meter.trace, ["read_news"]);
+  assert.deepEqual(
+    q.meter.steps?.map((step) => step.name),
+    ["read_news", q.meter.model],
+  );
   assert.match(q.bodies[0], /请去教务系统/);
   assert.match(q.bodies[0], /cancelled/);
   assert.doesNotMatch(q.bodies[0], /oldest/);

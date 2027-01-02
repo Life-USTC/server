@@ -2,7 +2,7 @@ kind: feature
 id: publications
 name: Publications / Public Read and Crawler Ingestion
 rationale:
-- Source directory organization levels are primary grouping headings; source hosts remain secondary identity context and must appear in both desktop and mobile rows.
+- Source directory organization levels are filters only; source hosts remain secondary identity context and must appear in both desktop and mobile rows.
 areas:
 - catalog
 - platform
@@ -16,7 +16,7 @@ access:
     or inspect crawler ingestion data.
   user: May use the same anonymous public read surface. Crawler writes use a dedicated Worker secret and
     are not user-authenticated.
-  admin: May review publication proposals under agent.source. The publication crawler is a machine principal authenticated by
+  admin: May view published results under agent.queue. The publication crawler is a machine principal authenticated by
     a dedicated Worker secret.
   agent: A crawler submits REST ingestion requests with the X-Publication-Ingestion-Secret header. Public
     reads are anonymous REST/Web capabilities; ingestion remains a REST-only crawler exception and is
@@ -29,9 +29,10 @@ requirements:
     independent filters, and keep notice history reachable.
 - id: publications.navigation
   rule: >-
-    News and notices keep separate desktop and mobile navigation. The type query controls the
-    heading, active destination, results and pagination and persists across reset, list and
-    source-directory navigation. A direct link to /news without a type shows both.
+    News and notices use separate desktop and mobile destinations at /news and /notices. The selected
+    type determines the heading, active destination, results, pagination and source counts. List
+    changes, filter resets and source-directory navigation preserve the type. Legacy type queries
+    and article URLs redirect to the matching destination. Offer notice subscriptions only for a selected keyword or an unambiguous applied notice search, and a reader can carry a search between the two lists.
 - id: publications.organizer-links
   rule: >-
     Publications link the source to an existing school organizer detail only after approval of the
@@ -67,14 +68,18 @@ requirements:
     - Bounded, retryable backfill leaves the original type, revision hash, observation dates and outbox
       intact. A newer revision, withdrawal or newer analysis cannot be overwritten by stale work.
 - id: publications.campus-timeline
-  rule: Publish only reviewed information for visible current revisions. Keep source text, the AI summary and official Young records distinct on the Web.
+  rule: >-
+    Publish only verified information for visible current revisions. Keep the original article and
+    labeled AI summary distinct. Use the official Young record for linked sessions.
   acceptance:
     - Link to the current statement and show the original evidence, known time precision, locations and audiences. A later cancellation or restoration takes precedence over a still-open original date.
     - Lead with the title and relevant dates. For an open application, show the deadline and keep the full window with its evidence. Distinguish audiences before the reader follows one of several items.
-    - Offer tags and source excerpts on demand. Tie each item to its own evidence. Suppress outdated summaries and directions after a correction and retain a direct link to the later notice.
+    - Show up to five distinct keywords on lists and below the byline, with article tags first. Link to matching results in the same section and keep subscription controls off the article. Put a compact linked activity card above the labeled summary. Show related articles with sources and dates on the event page.
+    - Highlight short excerpts in the original article in yellow. Use item evidence as a fallback when no highlights were chosen. Keep links and formatting intact. Never highlight a different article’s correction or a poster quote in the text.
+    - Keep highlights in the body without a separate excerpt list. Suppress outdated summaries and directions after a correction and retain a direct link to the later notice.
     - Show active and upcoming items by default. Offer changes, history, kind and topic filters. Date-only deadlines stay open through their Shanghai date. Leave unknown times unspecified.
-    - The archived publication API keeps its existing shape. The review does not replace missing Markdown, introduce a public draft or modify a Young record.
-    - Add matching reviewed metadata to the same lexical candidate set before fusion, folding and pagination. Use exact approved tags in keyword history. An unavailable Vectorize binding never hides an approved match.
+    - The archived publication API keeps its existing shape. Agent processing does not replace missing Markdown, introduce a public draft or modify a Young record.
+    - Add matching published metadata to the same lexical candidate set before fusion, folding and pagination. Use exact published tags in keyword history. An unavailable Vectorize binding never hides a published match.
     - Without an explicit date range, prefer matching items during an active window and retain expired results lower down. Keep type, organization, source and publication date constraints.
 - id: publications.public-search
   rule: Literal news search uses the visible current title, summary and canonical URL. The base lexical ranking starts with a
@@ -387,16 +392,13 @@ requirements:
     - Empty and URL-only summaries are omitted.
     - Long embedded URLs are shortened and marked for a single-line clamp.
 - id: publications.source-directory-global-search
-  rule: The source directory has one global name-and-host search across organization groups, data-column filters for source identity, host, publication count and last publication date, and an organization-level multi-select above the table. Search and column drafts take effect together through one Apply filters action. Its header remains reachable after an empty result, and the same group anchors work on mobile and desktop.
-  rationale: One semantic table owns the global search and organization row groups, so each existing
-    level-* fragment has one target. Compact views keep Item cards inside those groups while reusing
-    the same header.
+  rule: The source directory has one global name-and-host search across organization groups, data-column filters for source identity, host, publication count and last publication date, and an organization-level multi-select to the right of the search field on the same row. Search and filter changes take effect immediately. Its header remains reachable after an empty result. Show one flat list without totals, group headings or anchors on mobile and desktop.
   surfaces:
   - web
   acceptance:
     - Exactly one search input appears in the table header and filters across all groups.
-    - Organization multi-select and numeric publication-count comparisons remain draft until the one page-level Apply filters action; an empty numeric result retains the column controls for recovery.
-    - The original group fragment targets the visible group, and clearing an unmatched search restores both groups without horizontal document overflow.
+    - Organization multi-select and numeric publication-count comparisons refresh the list immediately; an empty numeric result retains the column controls for recovery.
+    - Clearing an unmatched search restores all sources without horizontal document overflow.
 - id: publications.source-directory-last-published
   rule: The source directory never shows the empty-state never-published label when a source already has
     readable content but no dated revision; empty sources may still show that label.
@@ -836,7 +838,7 @@ requirements:
     given: Two WeChat sources, a withdrawn item, a full article and an article with only metadata.
     when: Browse sources, filter by group or account, and open the articles.
     then:
-    - The directory groups the accounts under 微信公众号 in Chinese. Each count and account link
+    - The directory offers 微信公众号 as a filter in Chinese. Each count and account link
       covers only that account. Both public articles match the group filter.
     - A metadata-only detail uses its single registered cover if available, retains the supplied
       summary and links to the original. It never presents that summary as the article body.
@@ -951,11 +953,11 @@ requirements:
       undated articles. An out-of-range Web page redirects to the last page with its filters intact,
       including page numbers beyond the database integer range. Empty results use page one.
 - id: publications.filter-draft-toolbar
-  rule: News filters use search, common type, More source/organization/fold fields, and URL-applied chips in that order. These controls share one native GET draft, one Apply and adjacent Reset. Type edits and closing More do not submit or discard the draft. Pending and superseded responses preserve newer edits; explicit Reset, history and unrelated navigation initialize the target URL state.
+  rule: News and notices update search, source, organization and fold filters automatically using one GET form. Keep the panel open across filter updates. Retain Reset. Pending and superseded responses preserve newer edits; explicit Reset, history and unrelated navigation initialize the target URL state.
   acceptance:
-    - One native form submits the current draft; no early type navigation or separate More/search submission path remains. The submitter remains attached through native FormData construction.
+    - Wait for a pause in text input and the end of composition before refreshing. Preserve focus and replace the current history entry. Enter can submit immediately.
     - Source alternatives retain OR semantics and type/organization conditions intersect; fold, repeated/canonical URLs, page reset, unknown filters, endless append and detail return retain their existing rules.
-    - Applied chips describe only the target URL and preserve complete readable labels; dirty fields are explicitly marked unapplied. Native chip removal changes only its own intent, preserving other dirty fields and explicit empty/multiselect choices. Modified/new-tab clicks do not alter the current draft.
+    - Applied chips describe only the target URL and preserve complete readable labels. Native chip removal changes only its own intent, preserving other dirty fields and explicit empty/multiselect choices. Modified/new-tab clicks do not alter the current draft.
     - Reset/history follow their target URL; incremental loading does not clear drafts.
 - id: publications.public-empty-state
   rule: An empty News result distinguishes no public publications from no matches within an existing public collection. A bounded existence read reuses the complete public visibility predicate, excluding deleted, tombstoned, missing-current and nonpublic publication/revision records. Without a search, publication dates descend with undated records last. Folded lists keep the same representative rules.
@@ -979,7 +981,7 @@ capabilities:
           Optional keyword uses publications.notice-analysis.
         - Supports source, organizationLevel, query, page, and pageSize filters. source and organizationLevel
           accept a list in either the comma-separated or the repeated-parameter form (see source-filtering).
-          query searches the indexed canonical URL, title, summary, and approved campus details and understands campus
+          query searches the indexed canonical URL, title, summary, and published campus details and understands campus
           questions using current analysis. Raw crawler metadata and archive HTML are never exposed.
         - 'Optional fold=1 (issue #1068, opt-in, default off) groups reprints of the same article across
           sections by normalized title and published date, returning one representative row per group
@@ -1072,7 +1074,6 @@ capabilities:
         web:
           primary:
           - source.name
-          - source.organizationLevel
           secondary:
           - source.allowedHosts
           - source.publicationCount
@@ -1080,7 +1081,7 @@ capabilities:
           tertiary:
           - source.id
       items:
-      - Organization-level groups link to the filtered publication list.
+      - Each source links to the publication list filtered by that source.
   publication-ingestion:
     auth: internal
     web: unavailable

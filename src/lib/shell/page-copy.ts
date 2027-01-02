@@ -66,8 +66,6 @@ export function getYoungListPageCopy(locale: AppLocale) {
   return {
     youngEvents,
     common: {
-      applyFilters: common.applyFilters,
-      applyShort: common.applyShort,
       clear: common.clear,
       endlessScroll: common.endlessScroll,
       filterTitle: common.filterTitle,
@@ -141,8 +139,6 @@ export function getPublicLinksPageCopy(locale: AppLocale) {
   return {
     common: {
       tableFilters: copy.common.tableFilters,
-      applyFilters: copy.common.applyFilters,
-      applyShort: copy.common.applyShort,
       filterTitle: copy.common.filterTitle,
       clear: copy.common.clear,
     },

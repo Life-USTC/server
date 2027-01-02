@@ -363,7 +363,7 @@ requirements:
     - No issue row or warning log is generated.
 - id: admin.responsive-workspace
   category: presentation
-  rule: Admin pages present the page identity and applicable feedback, then records with search in their collection header and data-column filters in the corresponding headers. Extra properties appear above the collection. One Apply filters action commits all draft search and filter changes; popovers never submit separately. The
+  rule: Admin pages present the page identity and applicable feedback, then records with search in their collection header and data-column filters in the corresponding headers. Extra properties appear above the collection. Search and filter changes automatically update the list together without dismissing open filters. The
     page heading uses larger text than the record identity. Desktop shows tabular records; mobile presents
     compact records containing the same primary identity and available actions.
   acceptance:

@@ -296,6 +296,13 @@ test("moderation excludes the entire selected Shanghai day without matching unda
      ) edges(label,due) WHERE s."jwId"=9902002`,
       [prefix],
     );
+    await page.goto("/admin/moderation?tab=homeworks");
+    const search = page.getByRole("main").getByRole("searchbox");
+    await search.fill(prefix);
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.get("search") === prefix,
+    );
+    await expect(search).toHaveValue(prefix);
     const path = `/admin/moderation?tab=homeworks&content=${prefix}&dueAt=2026-12-13`;
     const main = page.getByRole("main");
     for (const [op, visible] of [

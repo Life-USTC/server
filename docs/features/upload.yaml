@@ -330,13 +330,13 @@ requirements:
     - The UTF-8 filename is percent encoded.
     - The header contains no control characters and is accepted by Headers.
 - id: upload.web-filter-toolbar
-  rule: Uploads expose filename search, a common upload-date condition, more byte-size conditions and applied URL-condition chips in one toolbar shared by desktop and mobile. One native GET Apply and adjacent Reset are rendered for the active toolbar or More panel, with no second submission control. Closing More retains its draft; pending Apply responses and incremental appends preserve newer unsubmitted edits. Removing a chip clears only its field and comparison bounds while preserving unrelated drafts. Reset and external history initialize drafts from their target URL. The fixed newest-upload-first order is visible.
+  rule: Uploads expose filename search, a common upload-date condition, more byte-size conditions and applied URL-condition chips in one toolbar shared by desktop and mobile. One GET form refreshes results automatically after edits. The toolbar and More panel retain Reset. Pending responses and incremental appends preserve newer unsubmitted edits. Removing a chip clears only its field and comparison bounds while preserving unrelated drafts. Reset and external history initialize drafts from their target URL. The fixed newest-upload-first order is visible.
   acceptance:
     given: An owned uploads list contains distinct filename, byte-size and Shanghai upload-date values.
     when: The browser edits multiple drafts, removes only the applied size chip, submits with Enter in search and More, resets and traverses history.
     then:
     - Unsubmitted filename and date survive size-chip removal; size, its operator and upper bound clear together.
-    - Only one Apply exists and Enter submits the complete owner-scoped draft from either location; More dismissal does not apply or discard drafts.
+    - Search and condition edits update results without a submit button. More stays open during updates.
     - The URL, applied chips and rows describe committed filters while newer drafts remain editable.
 - id: upload.web-empty-scope
   rule: The uploads page distinguishes an owner with no files from owned files that do not match the applied conditions. Live reservations and foreign files do not make an owner collection nonempty, while zero-byte owned files do. Empty states retain all filter controls and do not suggest uploading the first file when owned files already exist.

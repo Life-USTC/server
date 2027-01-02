@@ -30,7 +30,7 @@
     "dev": "bun run prepare && vite dev --host 127.0.0.1 --port 3000 --strictPort",
     "build": "bun run prepare && vite build",
     "release:worker": "bun scripts/production/release-worker.ts",
-    "preview": "node ./node_modules/wrangler/bin/wrangler.js dev --local --config wrangler.dev.jsonc",
+    "preview": "bunx wrangler dev --local --config wrangler.dev.jsonc",
     "db:migrate:deploy": "prisma migrate deploy",
     "hooks:install": "git config core.hooksPath .githooks",
     "graphql:schema": "bun --no-env-file scripts/graphql-schema.ts",

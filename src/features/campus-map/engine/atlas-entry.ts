@@ -286,7 +286,7 @@ function createController(
     return true;
   }
   function openFeed(filter = "stories") {
-    location.assign(filter === "effects" ? "/news?kind=通知" : "/news");
+    location.assign(filter === "effects" ? "/notices" : "/news");
   }
   const view = new Viewer(
     db,

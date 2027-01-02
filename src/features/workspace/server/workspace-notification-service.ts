@@ -1,3 +1,4 @@
+import { activityHref } from "@/features/activities/lib/activity";
 import { scheduleInvalidateUserCalendarExportCache } from "@/features/calendar/server/calendar-export-invalidation";
 import { recordYoungInboxChanges } from "@/features/young/server/young-notification-service";
 import { Prisma } from "@/generated/prisma/client";
@@ -506,7 +507,7 @@ async function readFeed(
       const href =
         row.href ??
         (row.youngId
-          ? `/catalog/young-events/${encodeURIComponent(row.youngId)}`
+          ? activityHref(row.youngId)
           : row.organizerId
             ? `/catalog/young-organizers/${encodeURIComponent(row.organizerId)}`
             : null);

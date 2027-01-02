@@ -14,7 +14,10 @@ const STATIC_ROUTES = [
   "/catalog/links",
   "/campus/map",
   "/catalog/weather",
-  "/catalog/young-events",
+  "/activities",
+  "/activities/calendar",
+  "/news",
+  "/notices",
   "/api/docs/tag/catalog-section",
   "/usage/mobile",
   "/usage/bot",
@@ -54,7 +57,7 @@ async function getEntityUrls(origin: string) {
     ({ id }) => `${origin}/catalog/teachers/${id}`,
   );
   const youngEventUrls = youngEvents.map(
-    ({ youngId }) => `${origin}/catalog/young-events/${youngId}`,
+    ({ youngId }) => `${origin}/activities/${youngId}`,
   );
 
   return [...courseUrls, ...sectionUrls, ...teacherUrls, ...youngEventUrls];

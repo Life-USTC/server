@@ -16,7 +16,9 @@ test("a todo date range can be corrected without losing other edits or hiding re
   const sheet = page.getByRole("dialog", { name: "More conditions" });
   const first = main.getByRole("button", { name: "补交培养方案确认" });
   const next = main.getByRole("button", { name: "期末报告提交" });
-  const apply = sheet.getByRole("button", { name: "Apply filters" });
+  await expect(main.getByRole("button", { name: "Apply filters" })).toHaveCount(
+    0,
+  );
   await expect(first).toBeInViewport();
   await expect(next).toBeVisible();
   await more.click();
@@ -29,26 +31,24 @@ test("a todo date range can be corrected without losing other edits or hiding re
   const end = sheet.getByLabel(/Due date.*Upper bound/);
   await comparison.selectOption("between");
   await start.fill("2026-04-29");
-  await apply.click();
   await expect(sheet.getByRole("alert")).toContainText("both dates");
-  await expect(end).toBeFocused();
+  await expect(start).toBeFocused();
   await expect(end).toHaveAttribute("aria-invalid", "true");
   await expect(end).toHaveAccessibleDescription(/both dates/);
   await end.fill("2026-04-28");
-  await apply.click();
   await expect(sheet.getByRole("alert")).toContainText("earlier date first");
-  await expect(start).toBeFocused();
+  await expect(end).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(more).toBeFocused();
   await expect(first).toBeVisible();
   await expect(next).toBeVisible();
-  await search.press("Enter");
+  await more.click();
   await expect(start).toHaveValue("2026-04-29");
   await expect(end).toHaveValue("2026-04-28");
   await start.fill("2026-04-28");
   await expect(sheet.getByRole("alert")).toHaveCount(0);
   await expect(start).not.toHaveAttribute("aria-invalid", "true");
-  await apply.click();
+  await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
   await expect(first).toBeVisible();
   await expect(next).toHaveCount(0);
@@ -62,7 +62,7 @@ test("a todo date range can be corrected without losing other edits or hiding re
     .click();
   await expect(search).toBeFocused();
   await expect(search).toHaveValue("期末");
-  await expect(first).toBeVisible();
+  await expect(first).toHaveCount(0);
   await expect(next).toBeVisible();
   await more.click();
   await expect(comparison).toHaveValue("eq");
@@ -74,7 +74,7 @@ test("a todo date range can be corrected without losing other edits or hiding re
   await expect(sheet.getByRole("textbox", { name: "Description" })).toHaveValue(
     "需今日完成",
   );
-  await apply.click();
+  await page.keyboard.press("Escape");
   await expect(first).toHaveCount(0);
   await expect(next).toBeVisible();
   await more.click();
@@ -116,15 +116,15 @@ test("homework cards and the table share one filter draft and recover from empty
     });
     await flag.check();
     await page.keyboard.press("Escape");
-    await expect(first).toBeVisible();
+    await expect(first).toHaveCount(0);
     await table.click();
     await expect(table).toHaveAttribute("aria-pressed", "true");
     await expect(
-      main.getByRole("table").getByRole("link", { name: "历史学期复盘作业" }),
+      main.getByRole("table").getByRole("link", { name: "逾期实验数据补交" }),
     ).toBeVisible();
     await more.click();
     await expect(flag).toBeChecked();
-    await sheet.getByRole("button", { name: "Apply filters" }).click();
+    await page.keyboard.press("Escape");
     await expect(first).toHaveCount(0);
     await expect(major).toBeVisible();
     await cards.click();

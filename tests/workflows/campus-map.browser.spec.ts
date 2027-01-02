@@ -87,9 +87,7 @@ test("the map only requests related content after a search or selection", async 
   );
   await expect(result).toContainText("第二课堂示例活动");
   await result.click();
-  await expect(page).toHaveURL(
-    /\/catalog\/young-events\/dev-scenario-young-event$/,
-  );
+  await expect(page).toHaveURL(/\/activities\/dev-scenario-young-event$/);
   expect(requests).toHaveLength(1);
 });
 

@@ -3,8 +3,11 @@ import BellPlus from "@lucide/svelte/icons/bell-plus";
 import MapPin from "@lucide/svelte/icons/map-pin";
 import UsersRound from "@lucide/svelte/icons/users-round";
 import { Button } from "#lib/components/ui/button/index.js";
+import {
+  activityHref,
+  entryActivityId,
+} from "@/features/activities/lib/activity";
 import { publicationDetailHref } from "@/features/publications/lib/publication-page-navigation";
-import { youngDetailHref } from "@/features/young/lib/young-navigation";
 import type { getMessages } from "@/i18n/messages.server";
 import {
   activeDeadline,
@@ -29,6 +32,9 @@ let {
 } = $props();
 const descriptionId = $props.id();
 const href = $derived(publicationDetailHref(item.publicationId, from));
+const activityId = $derived(
+  item.kind === "activity" ? entryActivityId(item) : null,
+);
 const latest = $derived(articleId && articleId !== item.publicationId);
 const closed = $derived(isClosed(item.state));
 const past = $derived(isPast(item.state));
@@ -46,7 +52,7 @@ const period = $derived(
         {#if articleId}
           {item.title}
         {:else}
-          <a class="underline-offset-4 hover:underline" {href}>{item.title}</a>
+          <a class="underline-offset-4 hover:underline" href={activityId ? activityHref(activityId) : href}>{item.title}</a>
         {/if}
       </h2>
     {/if}
@@ -76,12 +82,12 @@ const period = $derived(
       {#if latest}
         <a class="text-primary-text underline underline-offset-4" {href}>{c.latest}</a>
       {/if}
-      {#if item.youngId}
-        <a class="text-primary-text hover:underline" href={youngDetailHref(item.youngId)}>{c.young}</a>
+      {#if activityId && !articleId}
+        <a class="text-primary-text hover:underline" {href}>{c.source}</a>
       {/if}
     </div>
   </div>
-  {#if !closed && !past}
+  {#if item.kind !== "activity" && !closed && !past}
     <Button
       variant="ghost"
       class="text-primary-text max-sm:px-0"

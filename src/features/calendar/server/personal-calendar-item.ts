@@ -1,3 +1,4 @@
+import { activityHref } from "@/features/activities/lib/activity";
 import {
   sectionDetailHomeworkPath,
   sectionDetailPagePath,
@@ -138,7 +139,7 @@ export function personalCalendarItem(
         youngId: event.payload.youngId,
         title: event.payload.name,
         location: event.payload.location,
-        url: `/catalog/young-events/${encodeURIComponent(event.payload.youngId)}`,
+        url: activityHref(event.payload.youngId),
         target: { kind: "young_event", id: event.payload.youngId },
         hasTime: event.at !== null,
         conflictIntervals: event.conflictIntervals,

@@ -288,7 +288,7 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
       await expect(seriesPage).toBeOK();
       const seriesLinks = Array.from(
         (await seriesPage.text()).matchAll(
-          /href="\/catalog\/young-events\/dev-scenario-young-series-(a|b|undated)"/g,
+          /href="\/activities\/dev-scenario-young-series-(a|b|undated)"/g,
         ),
         ([, suffix]) => suffix,
       );
@@ -467,7 +467,7 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
       ).toBe(404);
 
       const organizerPath = "/catalog/young-events/organizers/";
-      const activityLink = `href="/catalog/young-events/${event.youngId}"`;
+      const activityLink = `href="/activities/${event.youngId}"`;
       const schoolId = "school%3Afixture-young-organizer-a";
       for (const organizerId of [
         schoolId,

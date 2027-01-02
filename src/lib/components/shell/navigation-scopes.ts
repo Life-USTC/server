@@ -4,13 +4,18 @@ import ShapesIcon from "@lucide/svelte/icons/shapes";
 import { buildSignInPageUrl } from "#lib/auth/auth-routing.js";
 import { modelIcons } from "#lib/model-icons.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
-import { publicationReturnHref } from "@/features/publications/lib/publication-page-navigation";
+import {
+  publicationReturnHref,
+  publicationScene,
+  publicationScenePath,
+} from "@/features/publications/lib/publication-page-navigation";
 import { detailNavigation } from "./detail-navigation";
 import {
   buildSettingsNavGroups,
   buildShellNavGroups,
   isShellLinkActive,
   type ShellNavViewer,
+  shellNavigationPath,
 } from "./navigation";
 import { currentNewsItem, currentPublicationType } from "./shell-nav-helpers";
 import type { ShellLink, ShellNavGroup } from "./types";
@@ -107,62 +112,51 @@ export function buildSidebarNavigation(
       disabledReason: first.disabledReason,
     });
 
-    if (
-      area === "activities" &&
-      (pathname === "/news" || pathname.startsWith("/news/"))
-    ) {
+    const path = shellNavigationPath(url);
+    const scene = publicationScene(path);
+    if (area === "activities" && scene) {
       activeArea = area;
       const article = currentNewsItem(pathname, pageData);
+      const type = article
+        ? (currentPublicationType(pageData) ?? scene)
+        : scene;
+      const sceneRoot = publicationScenePath(type);
       const listUrl = article
         ? new URL(
-            publicationReturnHref(
-              url.searchParams.get("from"),
-              currentPublicationType(pageData),
-            ),
+            publicationReturnHref(url.searchParams.get("from"), type),
             url,
           )
         : url;
-      const type = listUrl.searchParams.get("type");
-      const ownerId =
-        type === "notice" ? "notices" : type === "news" ? "news" : null;
-      const owner = links.find((link) => link.id === ownerId) ?? {
-        href: "/news",
-        label: copy.nav.allPublications,
-      };
-      const sharedFilters = [
+      const listPath = shellNavigationPath(listUrl);
+      const owner = links.find((link) => link.href === sceneRoot);
+      if (!owner) continue;
+      const shared = [
         "query",
-        "search",
-        "list",
         "source",
-        "type",
         "organizationLevel",
         "keyword",
         "fold",
       ];
-      const timeline = listUrl.pathname === "/news/campus";
-      const list =
-        article && !timeline
-          ? { ...owner, href: listUrl.pathname + listUrl.search }
-          : directoryView({ ...owner, href: "/news" }, url, sharedFilters);
+      const list = directoryView(owner, listUrl, [
+        ...shared,
+        "list",
+        "search",
+        ...(listPath === sceneRoot ? ["page"] : []),
+      ]);
       const sources = directoryView(
-        { href: "/news/sources", icon: RssIcon, label: copy.nav.newsSources },
-        listUrl,
-        sharedFilters,
-      );
-      const updates = directoryView(
         {
-          href: "/news/campus",
-          icon: modelIcons.calendar,
-          label: copy.nav.campusUpdates,
+          href: `${sceneRoot}/sources`,
+          icon: RssIcon,
+          label: copy.nav.newsSources,
         },
         listUrl,
-        timeline ? ["view", "kind", "query", "page"] : ["query"],
+        shared,
       );
-      local = [{ ...list, label: copy.nav.publicationList }, updates, sources];
+      const listTab = { ...list, label: copy.nav.publicationList };
+      local = [listTab, sources];
       breadcrumbs.push({ label: group.label, href: "" }, list);
-      if (timeline) breadcrumbs.push(updates);
       if (article) breadcrumbs.push(article);
-      else if (pathname === "/news/sources") breadcrumbs.push(sources);
+      else if (path === `${sceneRoot}/sources`) breadcrumbs.push(sources);
       if (!article) peers.push(...links);
       continue;
     }
@@ -175,18 +169,15 @@ export function buildSidebarNavigation(
       detail?.current ??
       children
         .flatMap((link) => link.items ?? [])
-        .find((item) => item.href === pathname);
+        .find((item) => item.href === path);
     const child = children.find(
-      (item) => item.href === pathname && item.href !== owner.href,
+      (item) => item.href === path && item.href !== owner.href,
     );
     const parent = links.find((link) => link.id === owner.id) ?? owner;
     breadcrumbs.push({ label: group.label, href: "" }, parent);
     if (record) breadcrumbs.push(record);
     else if (child) breadcrumbs.push(child);
-    if (
-      !record &&
-      ((!child && owner.href === pathname) || area === "activities")
-    )
+    if (!record && ((!child && owner.href === path) || area === "activities"))
       peers.push(...links);
     if (owner.id === "youngEvents") {
       local = children.map((link) => {
@@ -195,8 +186,7 @@ export function buildSidebarNavigation(
           link.href !== "/catalog/young-organizers" &&
           pathname !== "/catalog/young-organizers"
         ) {
-          if (link.href === pathname)
-            return { ...link, href: pathname + url.search };
+          if (link.href === path) return { ...link, href: path + url.search };
           return directoryView(link, url, [
             "search",
             "module",
@@ -206,6 +196,7 @@ export function buildSidebarNavigation(
             "organizationId",
             "active",
             "timeBasis",
+            "source",
           ]);
         }
         return link;

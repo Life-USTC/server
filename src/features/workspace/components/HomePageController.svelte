@@ -301,7 +301,7 @@ function applyLayout(next: HomeTile[] | null) {
         <HomeCampusNow board={boards[panel]} copy={data.homeCopy} />
       {:else if panel === "news"}
         <HomeSection busy={noticeList.loading}
-          title={info.notices.title} icon={modelIcons.news} href="/news" linkLabel={info.notices.viewAll}
+          title={info.notices.title} icon={modelIcons.notification} href="/notices" linkLabel={info.notices.viewAll}
         >
           {#if !notices}
             {@render note(info.notices.unavailable)}
@@ -312,7 +312,7 @@ function applyLayout(next: HomeTile[] | null) {
         </HomeSection>
       {:else}
         <HomeSection busy={activityList.loading}
-          title={info.activities.title} icon={modelIcons.activity} href="/catalog/young-events" linkLabel={info.activities.viewAll}
+          title={info.activities.title} icon={modelIcons.activity} href="/activities" linkLabel={info.activities.viewAll}
         >
           {#if !activities}
             {@render note(info.activities.unavailable)}

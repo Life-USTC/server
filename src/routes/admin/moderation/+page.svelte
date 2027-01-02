@@ -1,9 +1,9 @@
 <script lang="ts">
 import { toast } from "@ui-sdk/svelte/toast";
+import { toStore } from "svelte/store";
 import ConfirmationDialog from "#lib/components/ConfirmationDialog.svelte";
 import SearchField from "#lib/components/SearchField.svelte";
 import TableFieldFilter from "#lib/components/TableFieldFilter.svelte";
-import { Button } from "#lib/components/ui/button/index.js";
 import AdminModerationCommentDialog from "@/features/admin/components/AdminModerationCommentDialog.svelte";
 import AdminModerationComments from "@/features/admin/components/AdminModerationComments.svelte";
 import AdminModerationDescriptionDialog from "@/features/admin/components/AdminModerationDescriptionDialog.svelte";
@@ -36,10 +36,10 @@ import {
   buildCommentStatusOptions,
   buildSuspensionDurationOptions,
 } from "@/features/admin/lib/moderation-page-options";
-import { tableFilterPageHref } from "@/lib/table-filter-query";
+import { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
 import { createCampusTimestampFormatter } from "@/lib/time/shanghai-format";
 import { formatMessage } from "@/shared/lib/format-message";
-import { goto, invalidateAll } from "$app/navigation";
+import { invalidateAll } from "$app/navigation";
 
 import type { ActionData, PageData } from "./$types";
 
@@ -68,30 +68,18 @@ $: _formatDate = createCampusTimestampFormatter(data.locale);
 $: _commentStatusOptions = buildCommentStatusOptions(_copy);
 $: suspensionDurationOptions = buildSuspensionDurationOptions(_copy);
 
-let draft: Record<string, string> = {};
-$: draft = Object.fromEntries(
-  Object.entries(data.filters).map(([key, value]) => [
-    key,
-    value === "all" ? "" : value,
-  ]),
+const filters = createFilterDraft(() =>
+  Object.fromEntries(
+    Object.entries(data.filters).map(([key, value]) => [
+      key,
+      value === "all" ? "" : value,
+    ]),
+  ),
 );
 $: common = data.copy.common;
 $: filterFields = moderationTableFields(data.tab, _copy, common.tableFilters);
-function change(patch: Record<string, string>) {
-  draft = { ...draft, ...patch };
-}
-function apply(event: SubmitEvent) {
-  event.preventDefault();
-  void goto(
-    tableFilterPageHref("/admin/moderation", {
-      ...draft,
-      tab: data.tab,
-      status: draft.status || "all",
-      descriptionContent: draft.descriptionContent || "all",
-      descriptionTarget: draft.descriptionTarget || "all",
-    }),
-  );
-}
+const draft = toStore(() => filters.values);
+const change = filters.update;
 
 function _closeCommentDialog() {
   _selectedComment = null;
@@ -179,7 +167,7 @@ const enhanceDescription = createPendingEnhancedAction({
 {#snippet filterControls(kind: AdminModerationFilterKind, viewport: "mobile" | "desktop")}
   <AdminModerationFilters
     fields={filterFields.fields[kind] ?? []}
-    filters={draft}
+    filters={$draft}
     onchange={change}
     labels={common.tableFilters}
     {kind}
@@ -199,12 +187,18 @@ const enhanceDescription = createPendingEnhancedAction({
   {#snippet feedback()}
     <AdminModerationStatusAlerts {form} refreshError={_refreshError} />
   {/snippet}
-  <form id="moderation-filters" data-slot="collection-header" onsubmit={apply} class="flex min-w-0 flex-wrap items-center gap-2">
+  <form id="moderation-filters" data-slot="collection-header" method="get" action="/admin/moderation" use:filters.autoSubmit onsubmit={filters.submit} data-sveltekit-reset="false" data-sveltekit-replacestate class="flex min-w-0 flex-wrap items-center gap-2">
     <div class="w-full min-w-0 sm:w-auto sm:flex-1">
-      <SearchField id="moderation-search" label={data.tab === "comments" ? _copy.searchPlaceholder : _copy.searchAllPlaceholder} placeholder={data.tab === "comments" ? _copy.searchPlaceholder : _copy.searchAllPlaceholder} bind:value={() => draft.search ?? "", (value) => change({search: value})} />
+      <SearchField id="moderation-search" label={data.tab === "comments" ? _copy.searchPlaceholder : _copy.searchAllPlaceholder} placeholder={data.tab === "comments" ? _copy.searchPlaceholder : _copy.searchAllPlaceholder} bind:value={() => $draft.search ?? "", (value) => change({search: value})} />
     </div>
-    {#if filterFields.extras.length}<TableFieldFilter label={common.taskFilters.more} fields={filterFields.extras} values={draft} onchange={change} labels={common.tableFilters} idPrefix="moderation-extra" formId="moderation-filters" />{/if}
-    <Button type="submit">{common.applyFilters}</Button>
+    {#if filterFields.extras.length}<TableFieldFilter label={common.taskFilters.more} fields={filterFields.extras} values={$draft} onchange={change} labels={common.tableFilters} idPrefix="moderation-extra" formId="moderation-filters" />{/if}
+    <input type="hidden" name="tab" value={data.tab} />
+    {#each Object.entries($draft) as [name, value] (name)}
+      {#if value && name !== "tab" && !["status","descriptionContent","descriptionTarget"].includes(name)}<input type="hidden" {name} {value} />{/if}
+    {/each}
+    {#each ["status","descriptionContent","descriptionTarget"] as name (name)}
+      <input type="hidden" {name} value={$draft[name] || "all"} />
+    {/each}
   </form>
   {#if data.tab === "descriptions"}
     <AdminModerationDescriptions

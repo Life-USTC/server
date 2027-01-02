@@ -146,6 +146,16 @@ export type CloudflareKVNamespace = {
   ): Promise<void>;
 };
 
+type CloudflareVectorIndex = {
+  upsert(
+    rows: { id: string; namespace?: string; values: number[] }[],
+  ): Promise<{ mutationId: string }>;
+  query(
+    values: number[],
+    options: { namespace?: string; topK: number; returnValues: true },
+  ): Promise<{ matches: { id: string; score: number }[] }>;
+};
+
 type CloudflareRuntimeEnv = Record<string, unknown> & {
   ANALYTICS?: CloudflareAnalyticsEngineDataset;
   AUDIT_LOG_WRITES?: CloudflareQueue;
@@ -153,20 +163,27 @@ type CloudflareRuntimeEnv = Record<string, unknown> & {
   CALENDAR_EXPORT_REBUILD?: CloudflareQueue;
   CALENDAR_EXPORTS?: CloudflareKVNamespace;
   AI?: {
+    toMarkdown?(
+      file: { name: string; blob: Blob },
+      options: {
+        conversionOptions: {
+          output: { format: "text" };
+          pdf: { metadata: false };
+        };
+      },
+    ): Promise<
+      | { format: "text" | "markdown"; data: string }
+      | { format: "error"; error: string }
+    >;
+    fetch?(url: string, init: RequestInit): Promise<Response>;
     run(
       model: "@cf/baai/bge-m3",
       input: { text: string[] },
     ): Promise<{ data?: number[][] }>;
   };
-  PUBLICATION_VECTORS?: {
-    upsert(
-      rows: { id: string; values: number[] }[],
-    ): Promise<{ mutationId: string }>;
-    query(
-      values: number[],
-      options: { topK: number; returnValues: true },
-    ): Promise<{ matches: { id: string; score: number }[] }>;
-  };
+  OTLP?: { ingest(payload: Record<string, unknown>): Promise<Response> };
+  AGENT_VECTORS?: CloudflareVectorIndex;
+  PUBLICATION_VECTORS?: CloudflareVectorIndex;
   PUBLIC_CACHE?: CloudflareKVNamespace;
   CATALOG_GENERATIONS?: CatalogGenerationNamespace;
   HYPERDRIVE?: {
@@ -212,7 +229,7 @@ const globalForCloudflareRuntime = globalThis as typeof globalThis & {
   __lifeUstcCloudflareRuntimeStorage?: AsyncLocalStorage<CloudflareRuntimeContext>;
 };
 
-// The outer Worker entry (src/worker.js) and the SvelteKit server are separate
+// The outer Worker entry (src/worker.ts) and the SvelteKit server are separate
 // bundles, each with its own copy of this module. Keep the request-context
 // storage on globalThis so the SvelteKit hooks see the context the Worker
 // entry established — adapter-cloudflare 8 no longer passes `event.platform`,
@@ -401,7 +418,9 @@ export function runWithCloudflareRuntimeEnv<T>(
   return cloudflareRuntimeStorage.run(context, async () => {
     let cleanupPromise: Promise<void> | undefined;
     const cleanup = () => {
-      cleanupPromise ??= cleanupCloudflareRuntimeContext(context);
+      cleanupPromise ??= cleanupCloudflareRuntimeContext(context).finally(
+        () => undefined,
+      );
       return cleanupPromise;
     };
     const finish = () => {
@@ -542,6 +561,13 @@ export function getPublicationVectorBindings() {
     : undefined;
 }
 
+export function getAgentVectorBindings() {
+  const env = getCurrentCloudflareRuntimeEnv();
+  return env?.AI && env.AGENT_VECTORS
+    ? { ai: env.AI, index: env.AGENT_VECTORS }
+    : undefined;
+}
+
 export function getCloudflarePublicCacheNamespace() {
   return getCurrentCloudflareRuntimeEnv()?.PUBLIC_CACHE;
 }
@@ -552,6 +578,20 @@ export function getCloudflareCatalogGenerationNamespace() {
 
 export function getCloudflareNamedCache(name: string) {
   return cloudflareRuntimeStorage.getStore()?.cacheStorage?.open(name);
+}
+
+export function getCloudflareOtlp() {
+  return getCurrentCloudflareRuntimeEnv()?.OTLP;
+}
+
+export function getCloudflareDocumentConverter() {
+  const ai = getCurrentCloudflareRuntimeEnv()?.AI;
+  return ai?.toMarkdown?.bind(ai);
+}
+
+export function getCloudflareAiGatewayFetch() {
+  const ai = getCurrentCloudflareRuntimeEnv()?.AI;
+  return ai?.fetch?.bind(ai);
 }
 
 export function getCloudflareRuntimeTaskScheduler() {

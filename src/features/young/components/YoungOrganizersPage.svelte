@@ -44,7 +44,7 @@ const youngCopy = $derived(copy.youngEvents);
 const commonLabels = $derived(copy.common);
 
 function eventsHref(id: string) {
-  return `/catalog/young-events?active=true&organizerId=${encodeURIComponent(id)}`;
+  return `/activities?active=true&organizerId=${encodeURIComponent(id)}`;
 }
 </script>
 

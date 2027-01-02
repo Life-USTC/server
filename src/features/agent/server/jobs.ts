@@ -1,7 +1,9 @@
 import { publicPublicationWhereSql } from "@/features/publications/server/publication-public-visibility";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { BudgetExceeded, expireUsage, measured } from "./accounting";
-import { ANALYSIS_VERSION } from "./analysis";
+import { ANALYSIS_VERSION, type Proposal } from "./analysis";
+import { analysisProblem } from "./analysis-problem";
+import { automaticProjection } from "./automatic-projection";
 import { type CampusData, campus } from "./campus";
 
 export const controlKey = `publication-v${ANALYSIS_VERSION}`;
@@ -14,6 +16,7 @@ type Job = {
   attempts: number;
   runId: string;
   dailyLimit: number;
+  live: boolean;
 };
 const fromSource = Prisma.sql`
  FROM "Publication" p JOIN "PublicationRevision" cr ON cr.id=p."currentRevisionId"
@@ -91,14 +94,15 @@ export async function claimJob(db: PrismaClient, now: Date) {
     ORDER BY j.live DESC,j."nextAt",j."revisionId" DESC LIMIT 1 FOR UPDATE OF j SKIP LOCKED
   )
   UPDATE "PublicationAgentJob" j
-  SET status='running',attempts=j.attempts+1,"runId"=${runId},"nextAt"=${new Date(+now + 120000)},"updatedAt"=${now}
+  SET status='running',problem=NULL,attempts=j.attempts+1,
+  "runId"=${runId},"nextAt"=${new Date(+now + 120000)},"updatedAt"=${now}
   FROM candidate c WHERE j."revisionId"=c."revisionId" AND j.version=${ANALYSIS_VERSION}
-  RETURNING j."revisionId",c."publicationId",j.attempts,j."runId",c."dailyLimit"`;
+  RETURNING j."revisionId",c."publicationId",j.attempts,j."runId",c."dailyLimit",j.live`;
   return claim;
 }
 
 export async function settleJob(
-  db: PrismaClient,
+  db: Prisma.TransactionClient,
   claim: Job,
   patch: Prisma.PublicationAgentJobUpdateManyMutationInput,
 ) {
@@ -108,10 +112,102 @@ export async function settleJob(
       version: ANALYSIS_VERSION,
       status: "running",
       runId: claim.runId,
+      attempts: claim.attempts,
     },
     data: patch,
   });
   return result.count;
+}
+
+type Article = NonNullable<Awaited<ReturnType<CampusData["article"]>>>;
+
+// Commit only facts backed by the current article. A skipped event link does
+// not block unrelated facts or create a task for an administrator.
+async function publish(
+  tx: Prisma.TransactionClient,
+  claim: Job,
+  article: Article & { sourceId: string },
+  draft: Proposal,
+) {
+  const { revisionId, live } = claim;
+  const { items, summary, tags, highlights, skipped } =
+    await automaticProjection(tx, article, draft, revisionId);
+  const visible = Boolean(
+    items.length || summary || tags.length || highlights.length,
+  );
+  const status = !visible
+    ? "skipped"
+    : skipped.length
+      ? "partial"
+      : "published";
+  const problem = visible ? null : (skipped[0]?.reason ?? "unsupported_source");
+  const applied = await settleJob(tx, claim, {
+    status,
+    problem,
+    proposal: {
+      ...draft,
+      automaticLinks: items.flatMap((i) => (i.youngId ? [i.youngId] : [])),
+      skipped,
+    },
+  });
+  if (!applied) return "stale";
+  if (!visible)
+    await tx.campusBrief.deleteMany({
+      where: { revisionId, version: ANALYSIS_VERSION },
+    });
+  if (visible) {
+    const fields = {
+      version: ANALYSIS_VERSION,
+      intent: draft.intent,
+      summary,
+      tags,
+      highlights,
+      imageIds: [
+        ...new Set(
+          items.flatMap((item) => (item.imageId ? [item.imageId] : [])),
+        ),
+      ],
+    };
+    await tx.campusBrief.upsert({
+      where: { revisionId },
+      create: { revisionId, ...fields },
+      update: fields,
+    });
+    await tx.campusItem.deleteMany({ where: { revisionId } });
+    if (items.length)
+      await tx.campusItem.createMany({
+        data: items.map((item) => ({
+          ...item,
+          live,
+        })),
+      });
+  }
+  return status;
+}
+
+async function commitProjection(
+  db: PrismaClient,
+  claim: Job,
+  article: Article,
+  draft: Proposal,
+) {
+  // A late answer cannot resurrect a withdrawn article or replace a newer
+  // worker's result. Verify both revision and lease inside this transaction.
+  return db.$transaction(async (tx) => {
+    const [current] = await tx.$queryRaw<{ id: string; sourceId: string }[]>`
+      SELECT cr.id,p."sourceId" ${fromSource} WHERE ${visibility} AND cr.id=${claim.revisionId}
+      FOR SHARE OF p,cr`;
+    if (!current) {
+      await settleJob(tx, claim, { status: "stale" });
+      return "stale";
+    }
+    return publish(
+      tx,
+      claim,
+      { ...article, sourceId: current.sourceId },
+      draft,
+    );
+  });
 }
 
 export async function processJob(
@@ -129,7 +225,7 @@ export async function processJob(
   }
   try {
     const signal = AbortSignal.timeout(45000);
-    const article = await data.article(claim.publicationId);
+    const article = await data.article(claim.publicationId, signal);
     if (article?.revisionId !== claim.revisionId) {
       await finish({ status: "stale" });
       return "stale";
@@ -145,6 +241,7 @@ export async function processJob(
       db,
       {
         id: claim.runId,
+        revisionId: claim.revisionId,
         purpose: "publication",
         version: ANALYSIS_VERSION,
         budgets: [{ bucket: "publication", limit: claim.dailyLimit }],
@@ -157,25 +254,17 @@ export async function processJob(
           signal,
           transport,
           meter,
+          { verifyPosters: true },
         ),
     );
     if (!result || !("status" in result) || result.status !== "candidate") {
       await finish({ status: "missing", problem: "source" });
       return "missing";
     }
-    const [current] = await db.$queryRaw<
-      { id: string }[]
-    >`SELECT cr.id ${fromSource} WHERE ${visibility} AND cr.id=${claim.revisionId}`;
-    if (!current) {
-      await finish({ status: "stale" });
-      return "stale";
-    }
-    const applied = await finish({
-      status: "review",
-      proposal: result.proposal,
-      problem: null,
+    return await commitProjection(db, claim, article, {
+      ...result.proposal,
+      eventChoices: result.eventChoices,
     });
-    return applied ? "review" : "stale";
   } catch (error) {
     if (error instanceof BudgetExceeded) {
       await finish({
@@ -189,13 +278,13 @@ export async function processJob(
     await finish({
       status,
       nextAt: new Date(Date.now() + 60000 * 2 ** claim.attempts),
-      problem: "analysis",
+      problem: analysisProblem(error),
     });
     return status;
   }
 }
 
-// The database queue is shared by manual, archive and automatic work. Never
+// New articles, backfill and stored proposals share a bounded queue. Never
 // hold a claim transaction open across inference or the image fetch.
 export async function runPublicationJobs(
   db: PrismaClient,

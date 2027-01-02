@@ -597,10 +597,10 @@ test("an early organizer notice and two committed event edits survive polling wi
     expect(next).toEqual(expect.arrayContaining(first));
     expect(next.filter((row) => row.organizerId === org)).toHaveLength(1);
   } finally {
-    await db.query(
-      'DELETE FROM "UserYoungEventSubscription" WHERE "youngId"=$1',
-      [early],
-    );
+    // Unsave through the application so the automatic signup todo is removed too.
+    await expect(
+      await request.put(favorite, { data: { subscribed: false } }),
+    ).toBeOK();
     await db.query(
       'DELETE FROM "UserYoungSchoolOrganizerFavorite" WHERE "sourceId"=$1',
       [org],

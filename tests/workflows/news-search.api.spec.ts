@@ -317,7 +317,7 @@ test.describe("campus questions", () => {
       },
       { revision: { title: items[2].title } },
     ]);
-    const from = `/news?${new URLSearchParams(params)}`;
+    const from = `/notices?${new URLSearchParams(params)}`;
     for (const [locale, kind] of [
       ["zh-cn", "公告"],
       ["en-us", "Notice"],
@@ -332,12 +332,13 @@ test.describe("campus questions", () => {
       expect(response.groups[0]).toEqual({
         type: "publications",
         viewAllHref: from,
+        publicationRoutes: [{ type: "notice", href: from }],
         items: [
           {
             id: `publication:${data[0].id}`,
             title: shuttle,
             description: `${kind} · ${today} · 学校`,
-            href: `/news/${data[0].id}?${new URLSearchParams({ from })}`,
+            href: `/notices/${data[0].id}?${new URLSearchParams({ from })}`,
           },
         ],
       });
@@ -594,6 +595,15 @@ test.describe("campus questions", () => {
       const group = (await response.json()).groups[0];
       expect(group.type).toBe("publications");
       expect(group.items[0].description).toContain(today);
+      const scene = type === "notice" ? "/notices" : "/news";
+      const from = `${scene}?${new URLSearchParams({ query: recent, fold: "1" })}`;
+      expect(group.publicationRoutes).toEqual([{ type, href: from }]);
+      expect(group.viewAllHref).toBe(from);
+      for (const item of group.items) {
+        const url = new URL(item.href, response.url());
+        expect(url.pathname).toMatch(new RegExp(`^${scene}/[^/]+$`));
+        expect(url.searchParams.get("from")).toBe(from);
+      }
       const latest = await page({
         query: type === "notice" ? "最新通知" : "最新新闻",
       });

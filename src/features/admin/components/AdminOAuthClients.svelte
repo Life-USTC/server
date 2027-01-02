@@ -34,7 +34,6 @@ export let formatCreatedAt: (value: string | Date) => string;
 export let onDelete: (client: AdminOAuthClient) => void;
 export let scopeLabel: (scope: string) => string;
 let draft: Record<string, string> = {};
-let applied: Record<string, string> = {};
 $: columns = [
   [
     { name: "name", label: copy.tableColumnClient },
@@ -95,16 +94,12 @@ $: visibleClients = clients.filter((client) =>
                     | "scopes"
                 ],
         field,
-        applied,
+        draft,
       ),
     ),
 );
 function change(patch: Record<string, string>) {
   draft = { ...draft, ...patch };
-}
-function apply(event: SubmitEvent) {
-  event.preventDefault();
-  applied = { ...draft };
 }
 </script>
 
@@ -121,7 +116,7 @@ function apply(event: SubmitEvent) {
 {/snippet}
 
 <section class="flex min-w-0 flex-col gap-3">
-  <form id="oauth-filters" onsubmit={apply} class="flex flex-wrap items-center gap-3">
+  <form id="oauth-filters" onsubmit={(event) => event.preventDefault()} class="flex flex-wrap items-center gap-3">
     <ResponsiveCollection>
       {#snippet mobile()}
         {@render columnFilters("mobile")}
@@ -130,7 +125,6 @@ function apply(event: SubmitEvent) {
         {#if visibleClients.length === 0}{@render columnFilters("empty")}{/if}
       {/snippet}
     </ResponsiveCollection>
-    <Button type="submit">{common.applyFilters}</Button>
   </form>
   <ResultsSummary summary={(visibleClients.length === 1 ? copy.clientCountOne : copy.clientCount).replace("{count}", String(visibleClients.length))} />
 

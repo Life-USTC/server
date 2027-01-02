@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { Prisma } from "@/generated/prisma/client";
+import { runWithCloudflareRuntimeEnv } from "@/lib/adapters/cloudflare-runtime";
 import { datedQuestion } from "./dated-question";
-import { reviewedTerms } from "./reviewed-search";
+import { relatedItems, reviewedTerms } from "./reviewed-search";
 
 test("reviewed signals keep all requested concepts without per-query rules", () => {
   assert.deepEqual(reviewedTerms("东区哪里要停水"), reviewedTerms("东区停水"));
@@ -58,4 +60,98 @@ test("keep non-calendar, ambiguous, excluded and literal queries on their existi
     "最近科技活动周",
   ])
     assert.equal(datedQuestion(query), undefined, query);
+});
+
+function itemLookup() {
+  const calls: Prisma.Sql[] = [];
+  const db = {
+    async $queryRaw(query: Prisma.Sql) {
+      calls.push(query);
+      return calls.length === 1
+        ? [{ occurrence: "academic-session", score: 2 }]
+        : [
+            {
+              occurrence: "academic-session",
+              publicationId: "latest-notice",
+              title: "分享会取消",
+              state: "cancelled",
+              kind: "activity",
+              change: "cancelled",
+              locations: [],
+              startsAt: null,
+              endsAt: null,
+              publishedAt: null,
+              youngId: null,
+            },
+          ];
+    },
+  } as unknown as Prisma.TransactionClient;
+  return { calls, db };
+}
+
+test("merge segmented keywords and visible vector statements by occurrence", async () => {
+  const { calls, db } = itemLookup();
+  const rows = await runWithCloudflareRuntimeEnv(
+    {
+      AI: {
+        async run() {
+          return { data: [Array.from({ length: 1024 }, () => 0.03)] };
+        },
+      },
+      AGENT_VECTORS: {
+        async query(_vector: number[], { namespace }: { namespace: string }) {
+          assert.equal(namespace, "item");
+          return {
+            matches: [
+              { id: "enabled-revision:0", score: 0.84 },
+              { id: "bad:key:0", score: 0.95 },
+              { id: "weak-revision:3", score: 0.4 },
+            ],
+          };
+        },
+        async upsert() {
+          return { mutationId: "index-write" };
+        },
+      },
+    },
+    () => relatedItems(db, "校史讲座2027年2月1日"),
+  );
+  assert.equal(rows[0].state, "cancelled");
+  assert.equal(rows[0].publicationId, "latest-notice");
+  assert.equal(calls.length, 2);
+  assert.ok(calls[0].values.includes("校史"));
+  assert.ok(calls[0].values.includes("讲座"));
+  for (const query of calls) assert.match(query.sql, /OVERLAPS/u);
+  assert.match(calls[1].sql, /DISTINCT ON \(ci.occurrence\)/u);
+  assert.match(calls[1].sql, /i\."searchEmbeddingVersion"/u);
+  assert.match(calls[1].sql, /LIMIT 7/u);
+  assert.match(calls[1].values.join("\n"), /enabled-revision/u);
+  assert.doesNotMatch(calls[1].values.join("\n"), /bad:key|weak-revision/u);
+});
+
+test("return keyword candidates if embeddings fail", async () => {
+  const { calls, db } = itemLookup();
+  let vectorQueries = 0;
+  const rows = await runWithCloudflareRuntimeEnv(
+    {
+      AI: {
+        async run() {
+          throw new Error("Workers AI unavailable");
+        },
+      },
+      AGENT_VECTORS: {
+        async query() {
+          vectorQueries++;
+          return { matches: [] };
+        },
+        async upsert() {
+          return { mutationId: "index-write" };
+        },
+      },
+    },
+    () => relatedItems(db, "校史讲座"),
+  );
+  assert.equal(rows[0].occurrence, "academic-session");
+  assert.equal(vectorQueries, 0);
+  assert.doesNotMatch(calls[1].sql, /searchEmbeddingVersion/u);
 });

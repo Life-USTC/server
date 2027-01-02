@@ -1,9 +1,8 @@
+import { activityHref } from "@/features/activities/lib/activity";
 import { filterEntries, tableFilterValues } from "@/lib/table-filters";
 
-const root = "/catalog/young-events";
-
 export function youngDetailHref(id: string): string {
-  return `${root}/${encodeURIComponent(id)}`;
+  return activityHref(id);
 }
 
 // Commas in a category are literal. Submit each selection as its own parameter.

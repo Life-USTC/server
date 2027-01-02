@@ -29,7 +29,9 @@ export function youngNumberWhere(values: Record<string, string>, name: string) {
 }
 
 // Match the same categories as youngWebCategory before pagination.
-function categoryWhere(values: string[]): Prisma.YoungEventWhereInput {
+export function youngCategoryWhere(
+  values: string[],
+): Prisma.YoungEventWhereInput {
   const matches: Prisma.YoungEventWhereInput[] = [
     {
       seriesParentYoungId: null,
@@ -42,7 +44,10 @@ function categoryWhere(values: string[]): Prisma.YoungEventWhereInput {
   if (values.includes(youngCategories.series))
     matches.push({ seriesParentYoungId: null, categoryCode: "1" });
   if (values.includes(youngCategories.standalone))
-    matches.push({ seriesParentYoungId: null, categoryCode: "0" });
+    matches.push(
+      { seriesParentYoungId: null, categoryCode: "0" },
+      { seriesParentYoungId: null, categoryCode: null, category: null },
+    );
   return { OR: matches };
 }
 
@@ -60,7 +65,7 @@ export function buildYoungTableWhere(
     if (name === "active") {
       if (options.length === 1) where.isActive = options[0] === "true";
     } else if (name === "category" && options.length) {
-      constraints.push(categoryWhere(options));
+      constraints.push(youngCategoryWhere(options));
     } else if (name === "organizerId" && options.length) {
       const organizer = youngOrganizerWhere(options);
       if (organizer.OR) constraints.push(organizer);

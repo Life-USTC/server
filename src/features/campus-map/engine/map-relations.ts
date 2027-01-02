@@ -161,7 +161,7 @@ export function mapRelations(
   function openRelation(type: string, id: string, initial = false) {
     const path =
       type === "event" && Object.hasOwn(records.activities, id)
-        ? `/catalog/young-events/${encodeURIComponent(id)}`
+        ? `/activities/${encodeURIComponent(id)}`
         : type === "org" && Object.hasOwn(records.orgs, id)
           ? records.orgs[id].page
           : null;

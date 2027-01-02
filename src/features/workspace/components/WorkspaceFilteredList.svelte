@@ -1,8 +1,7 @@
 <script lang="ts">
-import { onMount, type Snippet, tick } from "svelte";
+import { onMount, type Snippet } from "svelte";
 import ActiveFilters from "#lib/components/ActiveFilters.svelte";
 import FilterActions from "#lib/components/FilterActions.svelte";
-import FilterSubmit from "#lib/components/FilterSubmit.svelte";
 import FilterToolbar from "#lib/components/FilterToolbar.svelte";
 import SearchField from "#lib/components/SearchField.svelte";
 import TableFilterFields from "#lib/components/TableFilterFields.svelte";
@@ -28,14 +27,13 @@ let {
   applied: Record<string, string>;
   searchField?: { name: string; label: string; hint: string };
   rangeHint?: string;
-  results: Snippet<[reset: () => void]>;
+  results: Snippet<[reset: () => void, ready: boolean]>;
 } = $props();
 
 let pending = $state<Record<string, string> | null>(null);
 let search = $state<HTMLInputElement | null>(null);
 let open = $state(false);
 let ready = $state(false);
-let submitted = $state(false);
 
 const searchKey = $derived(searchField?.name ?? "title");
 const draft = $derived(pending ?? applied);
@@ -48,25 +46,16 @@ onMount(() => {
 });
 
 function change(patch: Record<string, string>) {
-  pending = { ...draft, ...patch };
-}
-
-async function apply(event: SubmitEvent) {
-  event.preventDefault();
-  if (invalid) {
-    submitted = true;
-    open = true;
-    const target =
-      draft[invalid.name] && !draft[`${invalid.name}Max`] ? "-maximum" : "";
-    const fieldId = `${id}-${invalid.name}${target}`;
-    await tick();
-    document.getElementById(fieldId)?.focus();
+  const next = { ...draft, ...patch };
+  if (invalidTableRange(conditions, next)) {
+    pending = next;
+    // Keep the last valid bounds, but continue filtering other fields.
+    const candidate = { ...applied, ...patch };
+    if (!invalidTableRange(conditions, candidate)) applied = candidate;
     return;
   }
-  applied = draft;
   pending = null;
-  submitted = false;
-  open = false;
+  applied = next;
 }
 
 function remove(name: string) {
@@ -76,7 +65,6 @@ function remove(name: string) {
 }
 
 function reset() {
-  submitted = false;
   pending = null;
   applied = {};
   if (!open) search?.focus();
@@ -85,7 +73,7 @@ function reset() {
 </script>
 
 <div class="grid min-w-0 gap-3" data-slot="workspace-task-filter-toolbar">
-  <form {id} onsubmit={apply} data-slot="table-filter-apply">
+  <form {id} onsubmit={(event) => event.preventDefault()} data-slot="table-filter-apply">
     <FilterToolbar filterTitle={copy.taskFilters.more} closeLabel={copy.close} bind:open disabled={!ready} advancedBeforeActions>
       {#snippet primary()}
         <SearchField
@@ -106,25 +94,20 @@ function reset() {
           onchange={change}
           labels={copy.tableFilters}
           idPrefix={id}
-          invalidField={submitted ? invalid?.name : undefined}
+          invalidField={invalid?.name}
           formId={id}
         />
       {/snippet}
       {#snippet advancedFooter()}
-        {#if submitted && invalid}
+        {#if invalid}
           <p role="alert" id={`${id}-${invalid.name}-error`} class="mb-2 text-sm text-destructive">
             {invalid.label} · {rangeHint ?? copy.taskFilters.dateRangeHint}
           </p>
         {/if}
         <FilterActions
-          form={id}
-          applyLabel={copy.applyFilters}
           resetLabel={copy.taskFilters.reset}
           onreset={reset}
         />
-      {/snippet}
-      {#snippet actions()}
-        <FilterSubmit label={copy.applyFilters} shortLabel={copy.applyShort} disabled={!ready} />
       {/snippet}
     </FilterToolbar>
   </form>
@@ -136,4 +119,4 @@ function reset() {
   />
 </div>
 
-{@render results(reset)}
+{@render results(reset, ready)}

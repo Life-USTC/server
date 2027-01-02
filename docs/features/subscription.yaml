@@ -105,7 +105,7 @@ requirements:
     - While a save is pending the dialog or welcome step prevents duplicate submissions. An unconfirmed
       save leaves the selection available to retry. A failed refresh after success offers a reload.
 - id: subscription.list-filters
-  rule: A subscription search is local to the owner's list. Applying the draft filters every semester
+  rule: A subscription search is local to the owner's list. Each valid edit automatically filters every semester
     at once. An empty result preserves the filters and the owner's memberships.
   acceptance:
     given: The owner has sections in multiple semesters, including fractional credits.
@@ -562,8 +562,8 @@ capabilities:
         Tables share the same column widths across semesters. Section names link to the exact class
         without displaying the section code in the row.
       - A shared search accepts a course name or section code. Additional conditions include semester,
-        section code, membership role, teachers and numeric credits. One action applies the complete
-        draft. The list shows removable conditions even when no section matches.
+        section code, membership role, teachers and numeric credits. Results update automatically after
+        each valid change. The list shows removable conditions even when no section matches.
       - Long table entries retain the full course name and teacher list in tooltips. Each section
         offers actions to change the subscription role, open its details and confirm unsubscription.
         On narrow cards the role badge and action buttons wrap as needed, keeping each full touch

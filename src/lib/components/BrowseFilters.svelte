@@ -1,12 +1,11 @@
 <script lang="ts">
-import { type Snippet, tick } from "svelte";
+import { type Snippet } from "svelte";
 import type { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
 import { filterEntries, type TableFilterField } from "@/lib/table-filters";
 import { afterNavigate } from "$app/navigation";
 import { page } from "$app/state";
 import ActiveFilters, { type ActiveFilter } from "./ActiveFilters.svelte";
 import FilterDialog from "./FilterDialog.svelte";
-import FilterSubmit from "./FilterSubmit.svelte";
 import SearchField from "./SearchField.svelte";
 import { Button } from "./ui/button/index.js";
 
@@ -30,7 +29,7 @@ let {
   filterTitle: string;
   searchLabel: string;
   searchPlaceholder: string;
-  commonLabels: { applyFilters: string; applyShort: string; clear: string };
+  commonLabels: { clear: string };
   entries?: [string, string][];
   range?: { invalid?: TableFilterField; hint: string };
   children: Snippet;
@@ -38,25 +37,14 @@ let {
 
 let open = $state(false);
 
-let submitted = $state(false);
 let search = $state<HTMLInputElement | null>(null);
 
-async function submit(event: SubmitEvent) {
+function submit(event: SubmitEvent) {
   if (range?.invalid) {
     event.preventDefault();
-    submitted = true;
-    open = true;
-    const { name } = range.invalid;
-    await tick();
-    document
-      .querySelector<HTMLInputElement>(
-        `[role="dialog"] [data-filter-field="${name}"] input`,
-      )
-      ?.focus();
     return;
   }
   draft.submit(event);
-  open = false;
 }
 const visibleFilters = $derived(
   activeFilters.filter(
@@ -75,7 +63,6 @@ function remove(event: MouseEvent, href: string) {
   draft.remove(event, removed);
 }
 afterNavigate(({ type, to }) => {
-  submitted = false;
   if (type === "link" && to && to.url.pathname + to.url.search === clearHref) {
     open = false;
     search?.focus({ preventScroll: true });
@@ -90,6 +77,8 @@ afterNavigate(({ type, to }) => {
       action={clearHref}
       method="get"
       onsubmit={submit}
+      use:draft.autoSubmit
+      data-sveltekit-reset="false" data-sveltekit-replacestate
       class="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2 @max-[16rem]/filters:flex-wrap @max-[16rem]/filters:basis-full @max-[16rem]/filters:[&>[data-slot=search-field]]:basis-full"
       data-slot="table-filter-apply"
     >
@@ -104,16 +93,14 @@ afterNavigate(({ type, to }) => {
       {#each entries ?? filterEntries(draft.values) as [name, value] (`${name}:${value}`)}
         {#if name !== "search"}<input type="hidden" {name} {value} />{/if}
       {/each}
-      <FilterSubmit label={commonLabels.applyFilters} shortLabel={commonLabels.applyShort} />
     </form>
     <FilterDialog title={filterTitle} bind:open count={visibleFilters.length}>
       {@render children()}
-      {#if submitted && range?.invalid}
+      {#if range?.invalid}
         <p role="alert" class="mt-3 text-sm text-destructive">{range.invalid.label} · {range.hint}</p>
       {/if}
       {#snippet actions()}
         <Button variant="outline" href={clearHref}>{commonLabels.clear}</Button>
-        <Button type="submit" form={formId}>{commonLabels.applyFilters}</Button>
       {/snippet}
     </FilterDialog>
   </div>

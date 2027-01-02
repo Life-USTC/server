@@ -101,7 +101,7 @@ requirements:
     - Repeated whitespace and case differences do not change matches; missing tokens reject a link.
     - An empty query matches all links and misspellings are not silently treated as matches.
 - id: catalog-link.web-search-header
-  rule: One visible global search control appears before filters and results in a shared toolbar on desktop and mobile, with Apply and a filter dialog containing Clear. Name and description filters belong to their data columns; group and URL filters appear in the filter dialog, with pin state and numeric visit comparisons available for a confirmed signed-in viewer. All search and filter drafts are committed by one Apply filters action, operate across every link group, and stay available when no links match.
+  rule: One visible global search control appears before filters and results in a shared toolbar on desktop and mobile, with a filter dialog containing Clear. Name and description filters belong to their data columns; group and URL filters appear in the filter dialog, with pin state and numeric visit comparisons available for a confirmed signed-in viewer. All search and filter changes take effect immediately, operate across every link group, and stay available when no links match.
   acceptance:
     given: A signed-in viewer has the full link directory at desktop and mobile widths.
     when: The viewer opens search with its keyboard shortcut, applies searches across groups and a query with no matches, and clears and reapplies the search.
@@ -190,7 +190,7 @@ requirements:
     - Pending and failed projections expose no pin forms and send zero preference writes.
     - Retry enables actions only after the real projection succeeds; exactly one explicit unpin persists
       afterward.
-    - Applied public search text and results survive the failed projection and successful retry; editing a new draft leaves results unchanged until Apply.
+    - Applied public search text and results survive the failed projection and successful retry; editing search updates the results immediately.
 capabilities:
   link-browse:
     auth: anon

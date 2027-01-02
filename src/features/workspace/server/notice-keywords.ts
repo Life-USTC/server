@@ -72,14 +72,15 @@ export function visibleKeywordNotices(userId: string, now: Date) {
         AND p."createdAt"<=${now} AND p."publishedAt"<=${now}
         AND p."publishedAt">${now}::timestamp-interval '30 days'
     ), approved AS MATERIALIZED (
-      SELECT b."revisionId", b.tags
+      SELECT b."revisionId", b.tags, j.live AS "briefLive"
       FROM "CampusBrief" b JOIN "PublicationAgentJob" j USING ("revisionId",version)
       JOIN recent p ON p."currentRevisionId"=b."revisionId"
-      WHERE j.live AND b."approvedAt"<=${now}
+      WHERE b."approvedAt"<=${now}
         AND p."createdAt">(SELECT min("createdAt") FROM terms)
         AND p."publishedAt">=(SELECT min(since) FROM terms)
     ), tagged AS (
-      SELECT "revisionId", unnest(tags) AS tag FROM approved
+      -- A published item remains eligible when only its brief is withdrawn.
+      SELECT "revisionId", unnest(tags) AS tag FROM approved WHERE "briefLive"
       UNION ALL
       SELECT ci."revisionId", unnest(ci.tags)
       FROM approved JOIN "CampusItem" ci USING ("revisionId") WHERE ci.live
@@ -138,7 +139,7 @@ export function keywordFeedSql(userId: string, now: Date, unread: boolean) {
     UNION ALL
     SELECT 'notice:'||n.key,'keyword_notice',n.title,
       n.name||' · 匹配关键词「'||matches.words||'」', n.name||' · Matched “'||matches.words||'”',
-      '/news/'||n.id, NULL,NULL,n.id,NULL,NULL,NULL,NULL,NULL,
+      '/notices/'||n.id, NULL,NULL,n.id,NULL,NULL,NULL,NULL,NULL,
       n."createdAt",n."readAt",n."publishedAt"+interval '30 days',NULL
     FROM (${visibleKeywordNotices(userId, now)}) n
     CROSS JOIN LATERAL (

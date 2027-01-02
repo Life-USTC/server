@@ -12,6 +12,7 @@ import {
   youngEventStatus,
   youngStatusMatcher,
 } from "../lib/young-event-status";
+import { matchesYoungEventsView } from "../lib/young-event-view";
 import type { buildYoungEventListQuery } from "./young-event-query";
 import type { YoungEventRecord } from "./young-event-service";
 
@@ -160,31 +161,32 @@ function statusCandidates(
   return { OR: possible };
 }
 
-// The raw school status may describe a different phase. Apply the same clock
-// and labels as the badge, preserving phrase priority and stable date ordering.
-// Read only phase facts until the page and its lookahead are full.
-export async function readYoungStatusPage(
+// Filter the ordered candidates before skipping rows. The raw school status
+// may differ from the displayed phase, and activity duration uses Shanghai days.
+export async function readYoungFilteredPage(
   db: Prisma.TransactionClient,
   {
     where,
     preferred,
     dateOrderBy,
+    activityView,
   }: ReturnType<typeof buildYoungEventListQuery>,
-  status: YoungStatusFilter,
+  status: YoungStatusFilter | undefined,
   skip: number,
   take: number,
+  now = Date.now(),
 ) {
-  const { text, copy } = status;
-  const matcher = youngStatusMatcher(text, copy);
+  const matcher = status?.text
+    ? youngStatusMatcher(status.text, status.copy)
+    : undefined;
   const groups = preferred
     ? [preferred, { AND: [where, { NOT: preferred }] }]
     : [where];
-  const now = Date.now();
-  const candidates: Prisma.YoungEventWhereInput = status.text
-    ? statusCandidates(db, status, matcher, now)
-    : {};
-  if (status.order === "soon") candidates.startAt = { gt: new Date(now) };
-  if (status.order === "closing") candidates.applyEndAt = { gt: new Date(now) };
+  const candidates: Prisma.YoungEventWhereInput =
+    status && matcher ? statusCandidates(db, status, matcher, now) : {};
+  if (status?.order === "soon") candidates.startAt = { gt: new Date(now) };
+  if (status?.order === "closing")
+    candidates.applyEndAt = { gt: new Date(now) };
   const ids: string[] = [];
   let deadline = Infinity;
   for (const group of groups) {
@@ -198,12 +200,22 @@ export async function readYoungStatusPage(
         take: batch,
         select: youngStatusSelect,
       });
-      for (const event of await withYoungStatusFacts(db, rows)) {
-        // A skipped or currently excluded row can also enter the next page.
-        deadline = Math.min(deadline, nextYoungEventChange(event, now));
-        const badge = youngEventStatus(event, now, copy);
-        if (status.order === "closing" && !badge.canRegister) continue;
-        if (text && !matcher.matches(badge.label)) continue;
+      const scoped = activityView
+        ? rows.filter((event) => matchesYoungEventsView(event, activityView))
+        : rows;
+      const facts = status ? await withYoungStatusFacts(db, scoped) : [];
+      for (const [index, event] of scoped.entries()) {
+        if (status) {
+          const factsForEvent = facts[index];
+          // A skipped or currently excluded row can also enter the next page.
+          deadline = Math.min(
+            deadline,
+            nextYoungEventChange(factsForEvent, now),
+          );
+          const badge = youngEventStatus(factsForEvent, now, status.copy);
+          if (status.order === "closing" && !badge.canRegister) continue;
+          if (matcher && !matcher.matches(badge.label)) continue;
+        }
         if (skip > 0) {
           skip--;
           continue;

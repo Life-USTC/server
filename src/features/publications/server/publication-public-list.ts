@@ -67,23 +67,34 @@ async function withRelatedPublications<T>(
   });
 }
 
-// Global search needs a short list, without the total, article bodies or
-// attachments. Pick the same representatives as the folded public list.
-export async function searchPublicationHeadlines(query: string, limit: number) {
+// Pick the same representatives as the folded public list. The agent can
+// request a short excerpt without a total, article bodies or attachments.
+export async function searchPublicationHeadlines(
+  query: string,
+  limit: number,
+  { includeSummary = false }: { includeSummary?: boolean } = {},
+) {
   const type = publicationCategory(query);
   if (type) {
     // Only a category was requested. All scores are equal, so a full page
     // of dated results from complete Shanghai days is already definitive.
     const since = shanghaiDayjs().startOf("day").subtract(29, "day").toDate();
-    const recent = await queryHeadlines({ type }, limit, since);
+    const recent = await queryHeadlines({ type }, limit, {
+      includeSummary,
+      since,
+    });
     if (recent.length === limit && recent.at(-1)?.publishedAt) return recent;
   }
   return withRelatedPublications({ query }, (filters) =>
-    queryHeadlines(filters, limit),
+    queryHeadlines(filters, limit, { includeSummary }),
   );
 }
 
-function queryHeadlines(filters: RankedFilters, limit: number, since?: Date) {
+function queryHeadlines(
+  filters: RankedFilters,
+  limit: number,
+  options: { includeSummary: boolean; since?: Date },
+) {
   return prisma.$queryRaw<
     {
       id: string;
@@ -91,8 +102,9 @@ function queryHeadlines(filters: RankedFilters, limit: number, since?: Date) {
       publicationType: "news" | "notice";
       source: string;
       publishedAt: Date | null;
+      summary?: string | null;
     }[]
-  >(rankedHeadlineQuery(filters, limit, since));
+  >(rankedHeadlineQuery(filters, limit, options));
 }
 
 function foldGroup(size: bigint) {
@@ -192,27 +204,39 @@ async function queryPublicationPage(
 }
 
 /** Latest public headlines without the full list's count and attachment reads. */
-export function listPublicationHeadlines(limit: number, source?: string[]) {
+export function listPublicationHeadlines(
+  limit: number,
+  source?: string[],
+  type?: PublicationReadFilters["type"],
+) {
   return observeDatabaseOperation("publications.headlines", () =>
-    queryLatestHeadlines(limit, source),
+    queryLatestHeadlines(limit, source, type),
   );
 }
 
-async function queryLatestHeadlines(limit: number, source?: string[]) {
+async function queryLatestHeadlines(
+  limit: number,
+  source?: string[],
+  type?: PublicationReadFilters["type"],
+) {
   if (source?.length === 0) return [];
   const rows = await prisma.$queryRaw<
     {
       id: string;
+      publicationType: "news" | "notice";
       sourceName: string;
       title: string | null;
       publishedAt: Date | null;
     }[]
-  >(latestHeadlineQuery(limit, source));
-  return rows.map(({ id, sourceName, title, publishedAt }) => ({
-    id,
-    source: { name: sourceName },
-    revision: { title: title ?? "", publishedAt },
-  }));
+  >(latestHeadlineQuery(limit, source, type));
+  return rows.map(
+    ({ id, publicationType, sourceName, title, publishedAt }) => ({
+      id,
+      publicationType,
+      source: { name: sourceName },
+      revision: { title: title ?? "", publishedAt },
+    }),
+  );
 }
 
 /** A bounded public-only existence read for the page's no-data/no-match copy. */

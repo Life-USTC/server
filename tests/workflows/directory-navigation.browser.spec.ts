@@ -17,7 +17,7 @@ test("the saved events shortcut stays on Home and the calendar feed links to sav
   await page.goto("/");
   await expect(page.getByRole("link", { name: "我的活动" })).toHaveAttribute(
     "href",
-    "/catalog/young-events?list=saved",
+    "/activities?list=saved",
   );
 
   await page.goto("/workspace/calendar");
@@ -213,7 +213,7 @@ test("global saved search, a single directory and a detail page share the same e
 }) => {
   const event = "event/dev-scenario-young-event";
   const course = "course/9901002";
-  const eventLink = 'a[href="/catalog/young-events/dev-scenario-young-event"]';
+  const eventLink = 'a[href="/activities/dev-scenario-young-event"]';
   const tracked = "/api/workspace/young-event-subscriptions";
   const before = await (await page.request.get(tracked)).json();
   try {
@@ -227,7 +227,6 @@ test("global saved search, a single directory and a detail page share the same e
     ).toBeVisible();
     const type = page.locator("main select[name=type]");
     await type.selectOption("event");
-    await page.locator("main form[role=search] button[type=submit]").click();
     await expect(page).toHaveURL(/type=event/);
     await expect(items.locator(eventLink)).toBeVisible();
     await expect(
@@ -241,9 +240,12 @@ test("global saved search, a single directory and a detail page share the same e
     );
     const filtered = page.url();
     await items.locator(eventLink).click();
-    await expect(page).toHaveURL(
-      "/catalog/young-events/dev-scenario-young-event",
-    );
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("第二课堂示例活动");
+    await expect(page).toHaveURL(filtered);
+    await dialog.locator("a[data-activity-page]").click();
+    await expect(page).toHaveURL("/activities/dev-scenario-young-event");
     await expect(
       page.getByRole("heading", { name: "第二课堂示例活动", level: 1 }),
     ).toBeVisible();
@@ -255,11 +257,12 @@ test("global saved search, a single directory and a detail page share the same e
     await expect(type).toHaveValue("event");
     await expect(query).toHaveValue("第二课堂");
     await expect(items.locator(eventLink)).toBeVisible();
-    await page.goto("/catalog/young-events?list=saved");
+    await page.goto("/activities?list=saved");
     await items.locator(eventLink).click();
-    await expect(page).toHaveURL(
-      "/catalog/young-events/dev-scenario-young-event",
-    );
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL("/activities?list=saved");
+    await dialog.locator("a[data-activity-page]").click();
+    await expect(page).toHaveURL("/activities/dev-scenario-young-event");
     const star = page
       .locator('[data-save-target="event/dev-scenario-young-event"]:visible')
       .first();
@@ -267,7 +270,7 @@ test("global saved search, a single directory and a detail page share the same e
     await star.click();
     await expect(star).toHaveAttribute("aria-pressed", "false");
     await page.goBack();
-    await expect(page).toHaveURL("/catalog/young-events?list=saved");
+    await expect(page).toHaveURL("/activities?list=saved");
     await expect(items.locator(eventLink)).toHaveCount(0);
     expect((await (await page.request.get(saved + event)).json()).saved).toBe(
       false,
@@ -294,7 +297,7 @@ test("one star schedules an event, remembers disabled reminders and removes it f
   });
   try {
     await expect(await page.request.delete(endpoint)).toBeOK();
-    await page.goto(`/catalog/young-events/${youngId}`);
+    await page.goto(`/activities/${youngId}`);
     await expect(star).toHaveAttribute("aria-pressed", "false");
     await expect(settings).toHaveCount(0);
     await star.click();
@@ -316,13 +319,18 @@ test("one star schedules an event, remembers disabled reminders and removes it f
     expect(
       (await (await page.request.get(calendar)).json()).data,
     ).toContainEqual(activity);
-    await page.goto("/catalog/young-events?list=saved");
-    await settings.click();
+    await page.goto("/activities?list=saved");
+    const savedRow = page.getByRole("listitem").filter({ has: star });
+    await savedRow
+      .getByRole("button", { name: "提醒设置", exact: true })
+      .click();
     await expect(deadline).not.toBeChecked();
     await expect(star).toHaveAttribute("aria-pressed", "true");
     await star.click();
-    await expect(star).toHaveCount(0);
-    await expect(settings).toHaveCount(0);
+    await expect(savedRow).toHaveCount(0);
+    await expect(page.locator(`a[href="/activities/${youngId}"]`)).toHaveCount(
+      0,
+    );
     expect(
       (await (await page.request.get(calendar)).json()).data,
     ).not.toContainEqual(activity);
@@ -381,8 +389,9 @@ test("the pinned directory keeps the filter in its URL and shows only the viewer
     await expect(items).toHaveCount(1);
     await expect(items.first()).toHaveAttribute("data-catalog-link-slug", slug);
     const search = page.locator("#links-filters input[type=search]");
+    await search.fill("Black");
+    await expect(page).toHaveURL(/list=pinned&search=Black$/);
     await search.fill("Blackboard");
-    await search.press("Enter");
     await expect(page).toHaveURL(/list=pinned&search=Blackboard/);
     await expect(items).toHaveCount(0);
     await page.reload();
@@ -419,7 +428,7 @@ test("joined roles constrain the same class when grouping and browsing its teach
   const role = dialog.locator("[data-filter-field=kind]");
   await expect(role.getByRole("checkbox", { name: "旁听" })).toBeChecked();
   await role.getByRole("checkbox", { name: "普通" }).click();
-  await dialog.getByRole("button", { name: "应用筛选" }).click();
+  await page.keyboard.press("Escape");
   await expect(rows).toHaveCount(2);
   expect(
     new URL(page.url()).searchParams.get("kind")?.split(",").sort(),

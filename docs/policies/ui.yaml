@@ -72,12 +72,11 @@ requirements:
     Public course, teacher, section, Young event, organizer and news collections use shared layout,
     heading and panel. Controls and summaries precede records, and incremental loading follows them.
     Omit page numbers and range summaries. Desktop column controls belong in their headers. Compact
-    views combine them with extra properties in a scrollable dialog with fixed Apply and Clear.
-    Academic and Young directories share BrowseFilters with search and one Apply. Removable
-    conditions preserve other selections. At 320 pixels show short Apply, a readable search hint and
-    a teacher code beside the filter count. Keep the full action label accessible and visible in the
-    dialog and on desktop. News uses title-led rows and its single retained GET draft for search,
-    type and More, with adjacent Apply and Reset. Preserve newer edits during pending navigation and
+    views combine them with extra properties in a scrollable dialog with a fixed Clear action.
+    Academic and Young directories share BrowseFilters with automatic filtering. Removable
+    conditions preserve other selections. At 320 pixels keep the search hint, teacher code and filter count
+    readable. News uses title-led rows and its single retained GET draft for search,
+    type and More, with automatic refresh and Reset. Preserve newer edits during pending navigation and
     distinguish fixed order and public-only emptiness.
   rationale: Administrative and personal workspaces deliberately use their shared workspace structures; ui.layout-principles-4 owns primitive reuse. Their applicable collection ordering remains in ui.other-collection-order.
 - id: ui.other-collection-order
@@ -85,19 +84,19 @@ requirements:
     Links, publication sources, uploads, three activity-reminder views and admin collections place
     headings then controls, summaries, records and any load-more control. Group search covers the
     full collection and stays available when nothing matches. Column controls belong in headers and
-    extra filters in the page toolbar with one Apply. Links share one responsive search and filter
+    extra filters in the page toolbar with automatic filtering. Links share one responsive search and filter
     toolbar. Uploads show quota before one filename, upload-date and more-size toolbar with applied
-    conditions. Apply and Reset use the same GET draft, including in More. Clearing a condition
+    conditions. Edits and Reset use the same GET draft, including in More. Clearing a condition
     clears only its field and bounds, later edits survive pending responses, and no-files and
     no-match messages differ. Use shared layouts under ui.layout-principles-4.
 - id: ui.embedded-collection-order
   rule: >-
     Embedded workspace task, section detail and course, Teacher and organizer history collections
     show heading and controls before summaries and records, with incremental loading last. Put
-    column filters in the table or compact header and extra-property filters in one Apply toolbar.
+    column filters in the table or compact header and extra-property filters in one toolbar.
     Grouped section subscriptions use one toolbar and plain headings. Homework and todos use one
     shared responsive toolbar for title, common and more conditions and applied chips, with one
-    retained draft and adjacent Apply and Reset. Keep headings plain, card filters unduplicated and
+    retained draft, automatic updates and Reset. Keep headings plain, card filters unduplicated and
     fixed order visible. Remove only the selected condition and its comparison bounds without losing
     other drafts.
   rationale: These embedded collection ordering obligations remain separate from verified top-level browse layouts. A heading and its summary may share a row in reading order.
@@ -107,8 +106,9 @@ requirements:
 - id: ui.list-table-3
   rule: >-
     Except for the shared upload/homework/todo toolbars, data-column headers have labeled controls
-    and additional filters appear in the page toolbar. Apply commits one draft for all filters and
-    sort. Escape dismisses a popover and restores heading focus. Categorical filters allow multiple
+    and additional filters appear in the page toolbar. Apply valid search, filter and sort edits automatically. Local lists update
+    immediately. For remote lists debounce edits, preserve focus and keep the panel open.
+    Do not submit during text composition or add a history entry per keystroke. Escape dismisses a popover and restores heading focus. Categorical filters allow multiple
     selections and localized field-only Clear. Numeric filters support equality, inequality and
     inclusive ranges. Text and numeric fields keep the localized Any placeholder. Use compact
     fine-pointer rows and touch spacing on narrow or coarse-pointer layouts. Keep controls reachable
@@ -116,24 +116,24 @@ requirements:
 - id: ui.list-table-4
   rule: >-
     The applied URL initializes the shared filters draft for public course, Teacher and Section
-    discovery. Outside-click, Escape and popover switches preserve unsaved edits without changing
-    the URL or results. Apply preserves edits made after submission. Navigation, history, clear and
+    discovery. Outside-click, Escape and popover switches preserve edits and any pending update.
+    Responses preserve edits made after submission. Navigation, history, clear and
     filter-removal actions initialize from the target URL.
 - id: ui.catalog-pending-filter-draft
   rule: >-
-    Keep catalog filters editable during a pending GET Apply. The completed submission owns its
+    Keep catalog filters editable during a pending GET request. The completed submission owns its
     results and applied URL, while newer search and field edits survive for the next submission with
     all retained filters. Restore draft and results from the active URL on navigation, Back,
     Forward, reload or Clear.
 - id: ui.catalog-superseded-filter-draft
   rule: >-
-    A superseded Apply cannot overwrite a later submission's URL or results. Preserve newer search
+    A superseded request cannot overwrite a later submission's URL or results. Preserve newer search
     edits and explicit clears while two submissions are pending, even when the earlier response
-    arrives last. Applying again omits cleared selections and retains other filters. History
+    arrives last. The next refresh omits cleared selections and retains other filters. History
     restores the applied URL's results.
 - id: ui.list-table-5
   rule: >-
-    Apply sends search, all filter drafts and sort together, removes the old page parameter and
+    Each refresh sends search, all filters and sort together, removes the old page parameter and
     resets accumulated rows. Later reads and primary search changes retain all applied filters even
     when page counts remain unchanged.
 - id: ui.table-filter-pagination
@@ -473,7 +473,7 @@ requirements:
     control repeats the active flow. Avoid horizontal overflow.
 - id: ui.workspace-task-filter-toolbar
   rule: >-
-    Homework, todo and upload filters share toolbar, Apply/Reset and chip treatment. Single-line
+    Homework, todo and upload filters share toolbar, automatic filtering, Reset and chip treatment. Single-line
     inputs, selects, search and actions align, with a 2.75rem minimum at small widths or with coarse
     input (at least 44px on touch) and 2rem otherwise. Text or icons start at 6px inset. Grouped
     fields use 8px outer corners and dropdown surfaces, cards and dialogs use 12px. Mobile
@@ -484,17 +484,16 @@ requirements:
     centered circular faces and zero padding, with a small-screen/coarse target of at least
     max(2.75rem, 44px) in both dimensions. Desktop default, small and extra-small text padding is
     0.75rem, 0.5rem and 0.25rem. Labeled actions keep their radius; joined controls use square
-    seams. Homework and todos share one retained draft between search and filters, with Apply on the
-    page or open panel. Only the active surface receives input. Removing an applied condition clears
+    seams. Homework and todos share one retained draft between search and filters, with automatic
+    updates. Only the active surface receives input. Removing an applied condition clears
     that field and both comparison bounds while retaining other drafts. Reset clears everything.
     Keep full chips visible without overflow, distinguish no data from no matches, allow taps across
     the search height and restore trigger focus on dismissal.
 - id: ui.workspace-filters-and-empty-states-1
   rule: >-
     Homework, todo and exam filters preserve their selection through repeated pointer and keyboard
-    use, offline empty results and completion of the last pending task. One Apply commits the full
-    draft. Leave the default empty state through Clear filter on todos or unrestricted completion
-    and Apply on exams and homework.
+    use, offline empty results and completion of the last pending task. Apply valid edits immediately. Leave the default empty state through Clear filter on todos or unrestricted completion
+    on exams and homework.
 - id: ui.workspace-filters-and-empty-states-2
   rule: >-
     Keep workspace status controls disabled before hydration, including homework/todo search and
@@ -695,8 +694,8 @@ requirements:
     explicit retry. A successful retry appends the remaining rows once.
 - id: ui.endless-scroll-preserves-filter-drafts
   rule: >-
-    Appending a result page preserves the current URL and newer unapplied filters. Apply resets the
-    list for the updated filters.
+    Appending a result page preserves the current URL and newer edits. Filter changes reset the
+    list automatically.
 - id: ui.endless-scroll-refreshes-redirected-batches
   rule: >-
     If a list shrinks or session changes and an incremental read redirects, use the server

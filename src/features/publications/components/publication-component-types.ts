@@ -56,8 +56,8 @@ export type PublicationListPageData = {
 
 export type PublicationSourceDirectoryPageData = {
   directory: PublicPublicationSourceDirectory;
+  publicationType: NonNullable<PublicationListFilters["type"]>;
   tableFilterLabels: TableFilterLabels;
-  applyFiltersLabel: string;
 };
 
 export type PublicationSourceSummary = PublicPublicationSourceSummary;

@@ -5,20 +5,33 @@ import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import DirectoryTabs from "#lib/components/DirectoryTabs.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
-import MobileListCard from "#lib/components/MobileListCard.svelte";
-import ModelLabel from "#lib/components/ModelLabel.svelte";
-import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
-import { getShellCopy } from "#lib/components/shell/app-shell-actions.js";
 import TableFilterFields from "#lib/components/TableFilterFields.svelte";
-import { Badge } from "#lib/components/ui/badge/index.js";
-import * as Item from "#lib/components/ui/item/index.js";
-import Table from "#lib/components/ui/table/table.svelte";
-import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
+import ActivityCardContent from "@/features/activities/components/ActivityCardContent.svelte";
+import ActivityFollow from "@/features/activities/components/ActivityFollow.svelte";
+import ActivitySourceLinks from "@/features/activities/components/ActivitySourceLinks.svelte";
+import { activityHref } from "@/features/activities/lib/activity";
+import { activityDirectoryCopy } from "@/features/activities/lib/directory-copy";
+import {
+  activityRowId,
+  activityRowSource,
+} from "@/features/activities/lib/directory-display";
+import { activityListTime } from "@/features/activities/lib/list-time";
+import type { ActivityDirectoryRow } from "@/features/activities/server/directory";
 import { publicSearchAliases } from "@/features/search/lib/public-search";
+import YoungEventStatus from "@/features/young/components/YoungEventStatus.svelte";
+import {
+  youngCategoryLabel,
+  youngSessionCount,
+} from "@/features/young/lib/young-event-category";
+import { createYoungEventClock } from "@/features/young/lib/young-event-clock.svelte";
+import {
+  youngEventStatus,
+  youngStatusMatcher,
+} from "@/features/young/lib/young-event-status";
 import type {
+  YoungEventSummary,
   YoungOrganizerSummary,
   YoungSourceFreshness,
-  YoungWebEventSummary,
 } from "@/features/young/server/young-event-service";
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
 import { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
@@ -26,32 +39,16 @@ import type { YoungListPageCopy } from "@/lib/shell/page-copy";
 import { activeTableFilters } from "@/lib/table-filters";
 import { page as appPage } from "$app/state";
 import {
-  youngCategoryLabel,
-  youngSessionCount,
-} from "../lib/young-event-category";
-import { createYoungEventClock } from "../lib/young-event-clock.svelte";
-import {
   groupYoungEventsByStartDate,
-  youngDateRange,
-  youngDateTime,
-  youngEventCapacity,
-  youngLegacyOrganizerLabel,
   youngListDayLabel,
-  youngListTimeLabel,
-  youngTimestamp,
 } from "../lib/young-event-display";
-import {
-  youngEventStatus,
-  youngStatusMatcher,
-} from "../lib/young-event-status";
-import { youngDetailHref, youngFilterEntries } from "../lib/young-navigation";
+import type { YoungEventsView } from "../lib/young-event-view";
+import { youngFilterEntries } from "../lib/young-navigation";
 import {
   youngOrganizationFilter,
   youngOrganizerHref,
 } from "../lib/young-organization-filter";
 import { youngEventTableFields } from "../lib/young-table-filters";
-import YoungEventFilters from "./YoungEventFilters.svelte";
-import YoungEventStatus from "./YoungEventStatus.svelte";
 import YoungSourceNotice from "./YoungSourceNotice.svelte";
 
 type Props = {
@@ -59,11 +56,12 @@ type Props = {
   organizerScope?: string;
   categories: string[];
   copy: YoungListPageCopy;
-  data: YoungWebEventSummary[];
+  data: ActivityDirectoryRow[];
   tableFilters: Record<string, string>;
   organizers: Pick<YoungOrganizerSummary, "id" | "name">[];
   source: YoungSourceFreshness;
   endless: EndlessScrollState;
+  view?: YoungEventsView;
 };
 
 let {
@@ -76,9 +74,14 @@ let {
   organizers,
   endless,
   source,
+  view,
 }: Props = $props();
 
-const now = createYoungEventClock(() => items);
+const activitySource = $derived(
+  tableFilters.source === "notice" || tableFilters.source === "young"
+    ? tableFilters.source
+    : "all",
+);
 const aliases = $derived(publicSearchAliases(tableFilters.search));
 const draft = createFilterDraft(() => tableFilters);
 function filtersFor(values: Record<string, string>) {
@@ -88,7 +91,13 @@ function filtersFor(values: Record<string, string>) {
     organizers,
     values.timeBasis,
     values.category,
-  ).filter((field) => !organizerScope || field.name !== "organizerId");
+  ).filter((field) => {
+    if (organizerScope && field.name === "organizerId") return false;
+    return (
+      activitySource !== "notice" ||
+      ["search", "startAt", "location", "dateUnknown"].includes(field.name)
+    );
+  });
 }
 const fields = $derived(filtersFor(draft.values));
 const appliedFields = $derived.by(() => {
@@ -107,7 +116,7 @@ const appliedFields = $derived.by(() => {
   return fields;
 });
 const clearHref = $derived(
-  organizerScope ? youngOrganizerHref(organizerScope) : "/catalog/young-events",
+  organizerScope ? youngOrganizerHref(organizerScope) : appPage.url.pathname,
 );
 const activeFilters = $derived(
   activeTableFilters(
@@ -119,95 +128,100 @@ const activeFilters = $derived(
   ),
 );
 const youngCopy = $derived(copy.youngEvents);
-// The server filters before pagination. Drop a row if its phase changes
-// while the user is still looking at this page.
-const data = $derived.by(() => {
-  const rows =
-    tableFilters.order === "closing"
-      ? items.filter(
-          (event) => youngEventStatus(event, now(), youngCopy).canRegister,
-        )
-      : tableFilters.order === "soon"
-        ? items.filter(
-            (event) => event.startAt && Date.parse(event.startAt) > now(),
-          )
-        : items;
-  if (!tableFilters.status) return rows;
-  const filter = youngStatusMatcher(tableFilters.status, youngCopy);
-  return rows.filter((event) =>
-    filter.matches(youngEventStatus(event, now(), youngCopy).label),
-  );
-});
+const locale = $derived(appPage.data.locale === "en-us" ? "en-us" : "zh-cn");
+const directoryCopy = $derived(activityDirectoryCopy(locale));
+const title = $derived(
+  organizerScope
+    ? youngCopy.title
+    : view === "long-term"
+      ? directoryCopy.longTerm
+      : view === "series"
+        ? directoryCopy.series
+        : directoryCopy.title,
+);
 function orderHref(order: string) {
   const params = new URLSearchParams(appPage.url.search);
   params.delete("page");
   if (order) params.set("order", order);
   else params.delete("order");
   if (order === "closing") params.delete("status");
-  return appPage.url.pathname + (params.size ? "?" + params : "");
+  return appPage.url.pathname + (params.size ? `?${params}` : "");
 }
 const commonLabels = $derived(copy.common);
 
 const descriptionParts = $derived(
   youngCopy.description.split(youngCopy.platformName),
 );
-const locale = $derived(appPage.data.locale === "en-us" ? "en-us" : "zh-cn");
-const closing = $derived(tableFilters.order === "closing");
-const groups = $derived(
-  groupYoungEventsByStartDate(data, (event) =>
-    closing ? event.applyEndAt : event.startAt,
-  ),
+const now = createYoungEventClock(() =>
+  items.filter((event): event is YoungEventSummary => !("activityId" in event)),
 );
-function eventTime(event: YoungWebEventSummary) {
-  return (
-    youngDateRange(event.startAt, event.endAt, youngCopy, locale) ??
-    (event.isActive ? youngCopy.unknownTime : youngCopy.unknownValue)
+// The server filters before pagination. Drop a row if its phase changes
+// while the user is still looking at this page.
+const data = $derived.by(() => {
+  const current = now();
+  const statusFilter = tableFilters.status
+    ? youngStatusMatcher(tableFilters.status, youngCopy)
+    : undefined;
+  return items.filter((event) => {
+    if ("activityId" in event) return true;
+    const status = youngEventStatus(event, current, youngCopy);
+    if (tableFilters.order === "closing" && !status.canRegister) return false;
+    if (
+      tableFilters.order === "soon" &&
+      (!event.startAt || Date.parse(event.startAt) <= current)
+    )
+      return false;
+    return !statusFilter || statusFilter.matches(status.label);
+  });
+});
+const groups = $derived.by(() => {
+  const grouped = groupYoungEventsByStartDate(data, (event) =>
+    tableFilters.order === "closing" && !("activityId" in event)
+      ? event.applyEndAt
+      : event.startAt,
   );
+  if (tableFilters.order) return grouped;
+  return grouped.sort((a, b) => {
+    if (!a.key) return 1;
+    if (!b.key) return -1;
+    return a.key.localeCompare(b.key);
+  });
+});
+function eventTime(event: ActivityDirectoryRow) {
+  const parts = activityListTime(event, locale, youngCopy);
+  if (parts.length) return parts;
+  return !("activityId" in event) && event.isActive
+    ? [youngCopy.unknownTime]
+    : [];
 }
-function groupedTime(event: YoungWebEventSummary) {
-  const start = youngListTimeLabel(event.startAt, event.isActive, youngCopy);
-  if (!event.startAt || !event.endAt)
-    return event.endAt ? eventTime(event) : start;
-  if (
-    youngDateTime(event.startAt)?.split(" ")[0] !==
-    youngDateTime(event.endAt)?.split(" ")[0]
-  )
-    return eventTime(event);
-  return `${start}–${youngListTimeLabel(event.endAt, event.isActive, youngCopy)}`;
+function registration(event: ActivityDirectoryRow) {
+  if ("activityId" in event) return null;
+  if (event.capacity != null) {
+    const applied = event.appliedCount ?? youngCopy.unknownValue;
+    return `${youngCopy.appliedCount} ${applied} / ${event.capacity}`;
+  }
+  return event.appliedCount == null
+    ? null
+    : `${youngCopy.appliedCount} ${event.appliedCount}`;
 }
-const shell = getShellCopy();
+function facts(event: ActivityDirectoryRow) {
+  if ("activityId" in event) return [];
+  const category = youngCategoryLabel(event.category, youngCopy);
+  const categoryFact =
+    event.sessionCount == null
+      ? category
+      : `${category} · ${youngSessionCount(event.sessionCount, youngCopy)}`;
+  return [
+    categoryFact,
+    event.seriesName ? `${youngCopy.seriesParent} · ${event.seriesName}` : null,
+  ].filter((value): value is string => Boolean(value));
+}
+function eventStatusFor(event: ActivityDirectoryRow) {
+  return "activityId" in event
+    ? null
+    : youngEventStatus(event, now(), youngCopy);
+}
 </script>
-
-{#snippet metaBadges(event: YoungWebEventSummary)}
-  {@const legacyOrganizer = youngLegacyOrganizerLabel(event)}
-  {@const type = youngCategoryLabel(event.category, youngCopy)}
-  {@const category = event.sessionCount ? `${type} · ${youngSessionCount(event.sessionCount, youngCopy)}` : type}
-  <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-    {#each [category, event.module, event.activityLevel] as value, index (index)}
-      {#if value?.trim()}
-        <Badge variant="outline" class="h-auto max-w-full whitespace-normal [overflow-wrap:anywhere]">{value}</Badge>
-      {/if}
-    {/each}
-    {#if event.seriesName}
-      <span class="basis-full text-xs text-muted-foreground wrap-anywhere">{youngCopy.seriesParent} · {event.seriesName}</span>
-    {/if}
-    {#if (event.department || event.departmentId) && !organizerScope}
-      <span class="text-xs text-muted-foreground [overflow-wrap:anywhere]">{event.department ?? event.departmentId}</span>
-    {:else if event.organizers?.length && !organizerScope}
-      <ul class="flex flex-wrap gap-x-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-        {#each event.organizers as organizer (organizer.sourceId)}
-          <li>{organizer.name ?? organizer.sourceId}</li>
-        {/each}
-      </ul>
-    {:else if legacyOrganizer && !organizerScope}
-      <span class="text-xs text-muted-foreground [overflow-wrap:anywhere]">{legacyOrganizer}</span>
-    {/if}
-  </div>
-{/snippet}
-
-{#snippet statusBadge(event: YoungWebEventSummary)}
-  <YoungEventStatus status={youngEventStatus(event, now(), youngCopy)} />
-{/snippet}
 
 {#snippet paginationFooter()}
   <EndlessScroll state={endless} labels={commonLabels.endlessScroll} />
@@ -215,77 +229,48 @@ const shell = getShellCopy();
 
 {#snippet description()}
   <p class="mt-1 max-w-2xl text-muted-foreground [overflow-wrap:anywhere]">
-    {#each descriptionParts as part, index (index)}
-      {part}{#if index < descriptionParts.length - 1}<a class="underline underline-offset-4" href="https://young.ustc.edu.cn" rel="noreferrer noopener" target="_blank">{youngCopy.platformName}</a>{/if}
-    {/each}
+    {#if organizerScope}
+      {#each descriptionParts as part, index (index)}
+        {part}{#if index < descriptionParts.length - 1}<a class="underline underline-offset-4" href="https://young.ustc.edu.cn" rel="noreferrer noopener" target="_blank">{youngCopy.platformName}</a>{/if}
+      {/each}
+    {:else}
+      {directoryCopy.description}
+    {/if}
   </p>
 {/snippet}
 
 {#snippet empty()}
   <CollectionEmpty
-    description={activeFilters.length ? youngCopy.noMatches : organizerScope ? youngCopy.organizerEmptyDescription : youngCopy.description}
+    description={activeFilters.length ? youngCopy.noMatches : organizerScope ? youngCopy.organizerEmptyDescription : directoryCopy.description}
     title={youngCopy.noEventsFound}
   />
 {/snippet}
 
-{#snippet columnFilter(label: string, names: string[])}
-  <YoungEventFilters
-    {copy}
-    fields={fields.filter((field) => names.includes(field.name))}
-    values={draft.values}
-    applied={tableFilters}
-    onchange={draft.update}
-    {label}
-    prefix={`desktop-${names[0]}`}
-    formId="young-event-filters"
-  />
-{/snippet}
-
-{#snippet eventTable()}
-  <Table containerLabel={organizerScope ? youngCopy.organizerEvents : youngCopy.title}>
-    <thead>
-      <tr>
-        <th scope="col">{@render columnFilter(youngCopy.eventName, ["search"])}</th>
-        <th scope="col">{@render columnFilter(youngCopy.eventTime, ["startAt"])}</th>
-        <th scope="col">{@render columnFilter(youngCopy.location, ["location"])}</th>
-        <th scope="col">{@render columnFilter(youngCopy.capacity, ["capacity", "appliedCount"])}</th>
-        <th scope="col">{@render columnFilter(youngCopy.status, ["status"])}</th>
-        <th scope="col" class="w-14">{shell().shell.directory.save}</th>
-      </tr>
-    </thead>
-    <tbody>
-      {#each data as event (event.youngId)}
-        <tr>
-          <td class="wrap-anywhere">
-            <a class="record-title underline-offset-4 hover:underline" href={youngDetailHref(event.youngId)}>
-              <ModelLabel model="activity">{event.name}</ModelLabel>
-            </a>
-            {@render metaBadges(event)}
-          </td>
-          <td class="text-balance tabular-nums">{#if closing && event.applyEndAt}<div class="text-sm text-primary-text">{youngCopy.signupDeadline} · {youngTimestamp(event.applyEndAt,locale)}</div>{youngCopy.eventTime} · {/if}{eventTime(event)}</td>
-          <td class="min-w-32 text-balance wrap-anywhere">{event.location ?? ""}</td>
-          <td class="tabular-nums">
-            {youngEventCapacity(event, youngCopy.unknownValue) ?? ""}
-          </td>
-          <td class="min-w-32">{@render statusBadge(event)}</td>
-          <td><SaveButton compact type="event" id={event.youngId} name={event.name} /></td>
-        </tr>
-      {:else}
-        <tr><td colspan={6}>{@render empty()}</td></tr>
-      {/each}
-    </tbody>
-  </Table>
-{/snippet}
-
-<CollectionPage {header} footer={endless.hasMore ? paginationFooter : undefined} title={youngCopy.title}>
-  {#snippet before()}{#if appPage.url.pathname === "/catalog/young-events"}<DirectoryTabs />{/if}{/snippet}
+<CollectionPage {header} footer={endless.hasMore ? paginationFooter : undefined} {title}>
+  {#snippet before()}
+    {#if !organizerScope}
+      <div class="grid min-w-0 gap-2">
+        <DirectoryTabs />
+        <nav aria-label={directoryCopy.type} class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          {#each [["single", "/activities", directoryCopy.single], ["long-term", "/activities/long-term", directoryCopy.longTerm], ["series", "/activities/series", directoryCopy.series]] as [type, href, label] (type)}
+            <a aria-current={view === type ? "page" : undefined} class="hover:underline aria-[current=page]:font-semibold aria-[current=page]:text-primary-text" {href}>{label}</a>
+          {/each}
+        </nav>
+      </div>
+    {/if}
+  {/snippet}
   {#snippet belowTitle()}
     {@render description()}
   {/snippet}
   {#snippet toolbar()}
+    {#if !organizerScope}
+      <ActivitySourceLinks source={activitySource} {locale} />
+    {/if}
     <div class="flex flex-wrap items-center gap-x-3 text-sm">
-      {#each [["",youngCopy.defaultOrder],["week",youngCopy.thisWeek],["soon",youngCopy.soonest],["closing",youngCopy.closingSoon]] as [order,label] (order)}
-        <a href={orderHref(order)} aria-current={(tableFilters.order??"")===order?"page":undefined} class="py-2 text-primary-text hover:underline aria-[current=page]:font-semibold aria-[current=page]:underline">{label}</a>
+      {#each [["", youngCopy.defaultOrder], ["week", youngCopy.thisWeek], ["soon", youngCopy.soonest], ["closing", youngCopy.closingSoon]] as [order, label] (order)}
+        {#if activitySource !== "notice" || order !== "closing"}
+          <a href={orderHref(order)} aria-current={(tableFilters.order ?? "") === order ? "page" : undefined} class="py-2 text-primary-text hover:underline aria-[current=page]:font-semibold aria-[current=page]:underline">{label}</a>
+        {/if}
       {/each}
     </div>
     <BrowseFilters
@@ -308,48 +293,42 @@ const shell = getShellCopy();
         formId="young-event-filters"
       />
     </BrowseFilters>
-    <YoungSourceNotice {source} labels={youngCopy} />
+    {#if activitySource !== "notice"}<YoungSourceNotice {source} labels={youngCopy} />{/if}
     {#if aliases.length}
       <p class="text-sm text-muted-foreground">{youngCopy.alsoSearch} {aliases.join(" · ")}</p>
     {/if}
   {/snippet}
-  <ResponsiveCollection desktop={eventTable}>
-    {#snippet mobile()}
-      <div class="grid min-w-0 gap-5">
-        {#each groups as group (group.key)}
-          <section class="grid min-w-0 gap-1">
-            <h2 class="text-sm font-medium text-muted-foreground">
-              {#if closing}{youngCopy.signupDeadline} · {/if}{youngListDayLabel(group.key, locale, youngCopy.unknownDates)}
-            </h2>
-            <Item.Group rows role="list">
-              {#each group.events as event (event.youngId)}
-                <div role="listitem">
-                  <div class="flex flex-wrap items-center justify-end">
-                    <MobileListCard class="flex-[1_1_10rem]" href={youngDetailHref(event.youngId)}>
-                      <Item.Content class="min-w-0 gap-1.5">
-                        <div class="flex flex-wrap items-start gap-2">
-                          <Item.Title class="block min-w-0 flex-[1_1_8rem] line-clamp-none">
-                            <ModelLabel model="activity">{event.name}</ModelLabel>
-                          </Item.Title>
-                          {@render statusBadge(event)}
-                        </div>
-                        <p class="record-meta wrap-anywhere">
-                          <span class="tabular-nums">{#if closing}{youngListTimeLabel(event.applyEndAt,event.isActive,youngCopy)} · {youngCopy.eventTime} {eventTime(event)}{:else}{groupedTime(event)}{/if}</span>
-                          {#if event.location} · {event.location}{/if}
-                        </p>
-                        {@render metaBadges(event)}
-                      </Item.Content>
-                    </MobileListCard>
-                    <SaveButton compact type="event" id={event.youngId} name={event.name} />
-                  </div>
-                </div>
-              {/each}
-            </Item.Group>
-          </section>
-        {:else}
-          {@render empty()}
-        {/each}
-      </div>
-    {/snippet}
-  </ResponsiveCollection>
+  <div class="grid min-w-0 gap-8" role="list" aria-label={organizerScope ? youngCopy.organizerEvents : title}>
+    {#each groups as group (group.key)}
+      <section class="grid min-w-0 gap-2" aria-labelledby={`activity-day-${group.key || "unknown"}`}>
+        <h2 id={`activity-day-${group.key || "unknown"}`} class="text-sm font-semibold text-muted-foreground">
+          {youngListDayLabel(group.key, locale, youngCopy.unknownDates)}
+        </h2>
+        <div class="grid min-w-0 gap-2">
+          {#each group.events as event (activityRowId(event))}
+            {@const registrationText = registration(event)}
+            {@const eventStatus = eventStatusFor(event)}
+            <article class="flex min-h-28 min-w-0 items-start gap-3 rounded-lg border bg-card p-4 shadow-sm" role="listitem">
+              <a class="group min-w-0 flex-1" href={activityHref(activityRowId(event))}>
+                <ActivityCardContent
+                  title={event.name}
+                  source={directoryCopy[activityRowSource(event)]}
+                  time={eventTime(event).join(" ")}
+                  location={event.location}
+                  facts={[...facts(event), ...(registrationText ? [registrationText] : [])]}
+                >
+                  {#snippet status()}
+                    {#if (eventStatus)}<YoungEventStatus status={eventStatus} />{/if}
+                  {/snippet}
+                </ActivityCardContent>
+              </a>
+              <ActivityFollow compact activityId={activityRowId(event)} {locale} title={event.name} />
+            </article>
+          {/each}
+        </div>
+      </section>
+    {:else}
+      {@render empty()}
+    {/each}
+  </div>
 </CollectionPage>

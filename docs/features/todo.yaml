@@ -10,11 +10,12 @@ policy_refs:
 - rendering-and-cache
 - cases.mcp-assistant-workflows
 requirements:
-- id: todo.source-drafts
-  rule: Only an explicit submission creates a personal todo from a publication or activity. Preserve the source link in an editable draft and warn on a matching saved source.
+- id: todo.saved-items
+  rule: Saving an activity or standalone task is the only action needed to add it to personal plans.
   acceptance:
-  - Keep signup and event reminders separate. A partial date leaves the time unknown and multiple
-    dates require a choice. Cancelling writes nothing. Reminder actions never register the reader.
+  - Saving an activity adds it to the calendar and includes an applicable signup deadline as a todo. It never registers the reader.
+  - Saving a standalone task adds a todo. Saving the article itself bookmarks the original without creating a todo.
+  - In the todo list and detail, link to the saved activity for its signup or other tasks and to the source article for a standalone task. Personal todos have no source label.
 - id: todo.date-time-input
   rule: Todo deadline controls accept a calendar date and visible hour/minute input without requiring ISO text editing. Changing the date preserves the selected time. The calendar and auxiliary controls follow the application locale, while submitted values retain Shanghai civil date/time semantics.
   acceptance:
@@ -38,11 +39,11 @@ requirements:
 - id: todo.web-table-filters
   rule: Todo filters apply to the full owner list. Title, priority, deadline, completion and content
     must match together. Multiple priority or completion choices match any of the selected values.
-    Compare dates in Shanghai time. Apply commits the entire draft, including the search field.
+    Compare dates in Shanghai time. Each valid edit immediately updates the list, including search.
   acceptance:
   - Matching uses the complete list and preserves deadline ordering.
   - An empty selection allows all records. Unknown dates match only unrestricted date filters.
-  - A missing or reversed range bound keeps the previous results, explains the error and focuses the field to correct.
+  - A missing or reversed range bound keeps the previous results, explains the error and marks the invalid field without moving focus.
   - Both endpoints are inclusive. Removing a deadline also clears its operator and upper bound, preserving unrelated edits.
 - id: todo.single-delete-replay
   applies_to:
@@ -96,7 +97,7 @@ requirements:
 - id: todo.web-list-state
   rule: Title search and the conditions panel edit one draft shared by the table and cards.
     The panel opens with completion, followed by priority, deadline and content. Closing the panel keeps
-    the draft. Apply updates the results, and Reset next to Apply in the panel clears all edits and
+    the current filters. Reset in the panel clears all edits and
     applied conditions. Conditions stay removable from an empty result. An owner without any todos
     sees a distinct empty state.
   acceptance:
@@ -172,7 +173,7 @@ requirements:
     - The overview includes both ends of its due window. Its two samples and counts use the same
       instant and snapshot. A counts-only request skips the samples.
 - id: todo.mobile-toolbar-priority
-  rule: Mobile shows cards and desktop shows a table. Search, the conditions trigger and Apply
+  rule: Mobile shows cards and desktop shows a table. Search and the conditions trigger
     fit in a single row above removable conditions. Show the first matching record without scrolling
     past the controls. Display deadlines in the actual sort order and keep table headings as labels.
   acceptance:
@@ -671,7 +672,7 @@ capabilities:
         then content; completion/edit/delete stay in the footer
       - completed status action button
       - 'filter: incomplete/completed/all'
-      - shared top completion/content filters and one Apply action
+      - shared top completion/content filters that update the list immediately
     requirement_refs:
     - todo.rest-list-limit
     - todo.mcp-list-limit

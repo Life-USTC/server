@@ -1,6 +1,6 @@
 import { error, redirect } from "@sveltejs/kit";
 import { CATALOG_WEB_MAX_PAGE } from "@/features/catalog/lib/catalog-list-query";
-import { isPublicPublicationType } from "@/features/publications/server/publication-public-visibility";
+import { publicationScene } from "@/features/publications/lib/publication-page-navigation";
 import {
   listFollowedOrganizers,
   listTrackedEvents,
@@ -61,11 +61,8 @@ export async function loadPersonalDirectory(
     if (page > last) redirect(303, directoryHref(url, { page: last }));
     return { ...selection, ...context };
   }
-  const requestedType = q.get("type")?.trim() ?? "";
   const publicationType =
-    type === "publication" && isPublicPublicationType(requestedType)
-      ? requestedType
-      : undefined;
+    type === "publication" ? publicationScene(url.pathname) : undefined;
   const saved = await listSavedItems(
     owner,
     { ...input.data, page, publicationType },

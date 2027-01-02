@@ -24,7 +24,7 @@ const account = $derived(
   data.filters.source?.length === 1 &&
     !data.filters.query &&
     !data.filters.keyword &&
-    !data.filters.type &&
+    data.filters.type === "news" &&
     (!data.filters.organizationLevel ||
       data.filters.organizationLevel.includes("wechat"))
     ? data.sourceOptions.find(

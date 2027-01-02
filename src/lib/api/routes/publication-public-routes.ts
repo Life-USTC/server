@@ -159,6 +159,11 @@ export async function getPublicPublicationObjectRoute(
 
 const imageFailureMessage = "Failed to fetch publication image from origin";
 
+function withImageRetryAfter(response: Response, retryAfterSeconds = 30) {
+  response.headers.set("Retry-After", String(Math.max(1, retryAfterSeconds)));
+  return response;
+}
+
 export async function getPublicPublicationImageRoute(
   request: Request,
   params: { hash: string },
@@ -188,7 +193,9 @@ export async function getPublicPublicationImageRoute(
             event: "publication.image.retry-deferred",
             status: 502,
           });
-          return imageFailure(imageFailureMessage, "no-store");
+          return withImageRetryAfter(
+            imageFailure(imageFailureMessage, "no-store"),
+          );
         }
         const response = result ?? notFound("Publication image not found");
         // An unregistered hash is a capability probe that needs no origin fetch.
@@ -211,11 +218,14 @@ export async function getPublicPublicationImageRoute(
       return storageUnavailable("Publication image storage unavailable", error);
     }
     if (error instanceof PublicationImageOriginError) {
-      return imageOriginFailure(
-        imageFailureMessage,
-        "publication.image.origin-failure",
-        error,
-        "no-store",
+      return withImageRetryAfter(
+        imageOriginFailure(
+          imageFailureMessage,
+          "publication.image.origin-failure",
+          error,
+          "no-store",
+        ),
+        error.retryAfterSeconds,
       );
     }
     return handleRouteError("Failed to fetch publication image", error);

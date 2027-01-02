@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { hashPassword } from "better-auth/crypto";
 import { Client } from "pg";
 
 test.use({ locale: "zh-CN" });
@@ -38,18 +39,13 @@ test("only the owner follows the current statement, opts in and sees a corrected
     await expect(res).toBeOK();
     return (await res.json()).navigation.unreadActivityNotificationsCount;
   };
-  const signed = await user.post(signIn, {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(signed).toBeOK();
-  const owner = (await signed.json()).user.id;
-  await expect(
-    await other.post(signIn, {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  const owner = randomUUID();
   const ics = `/api/calendar-feeds/${owner}.ics`;
-  const post = (action: string, version: string, expectedUserId = owner) =>
+  const post = (
+    action: string,
+    version: string,
+    expectedUserId: string = owner,
+  ) =>
     user.post(dashboard, {
       headers: { origin: baseURL ?? "", Accept: "text/html" },
       form: { expectedUserId, action, version, occurrence },
@@ -58,6 +54,31 @@ test("only the owner follows the current statement, opts in and sees a corrected
   const date = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
   const end = new Date(`${date}T16:00:00Z`);
   try {
+    // Feed entries and queued rebuilds for the shared viewer outlive a test database reset.
+    const password = randomUUID();
+    await db.query(
+      `INSERT INTO "User"(id,email,"emailVerified",username,name,"updatedAt","calendarFeedToken")
+       VALUES ($1,$1||'@debug.local',true,'watch'||left(replace($1,'-',''),18),'Watch owner',now(),$2)`,
+      [owner, randomUUID()],
+    );
+    await db.query(
+      `INSERT INTO "Account"(id,"userId",type,provider,issuer,"providerAccountId","updatedAt",password)
+       VALUES ($1,$1,'credential','credential','local:credential',$1,now(),$2)`,
+      [owner, await hashPassword(password)],
+    );
+    const signed = await user.post(signIn, {
+      data: { email: `${owner}@debug.local`, password },
+    });
+    await expect(signed).toBeOK();
+    expect((await signed.json()).user.id).toBe(owner);
+    await expect(
+      await other.post(signIn, {
+        data: {
+          email: "dev-admin@debug.local",
+          password: "dev-admin-password",
+        },
+      }),
+    ).toBeOK();
     const initial = await preview();
     await expect(
       await user.put(keyword, { data: { keyword: word, subscribed: true } }),
@@ -82,7 +103,7 @@ test("only the owner follows the current statement, opts in and sees a corrected
       );
     }
     await db.query(
-      `INSERT INTO "PublicationAgentJob"("revisionId",version,status,live,"updatedAt") VALUES ($1,1,'approved',false,now())`,
+      `INSERT INTO "PublicationAgentJob"("revisionId",version,status,live,"updatedAt") VALUES ($1,1,'published',false,now())`,
       [id],
     );
     await db.query(
@@ -96,6 +117,16 @@ test("only the owner follows the current statement, opts in and sees a corrected
     );
     // Archive labels are discoverable but cannot send a new keyword alert.
     expect(await feed()).toHaveLength(0);
+    // A historical replay must preserve an earlier live item's match.
+    await db.query(
+      'UPDATE "CampusItem" SET live=true, tags=ARRAY[$2] WHERE "revisionId"=$1',
+      [id, word],
+    );
+    expect(await feed()).toMatchObject([{ kind: "keyword_notice" }]);
+    await db.query('UPDATE "CampusItem" SET live=false WHERE "revisionId"=$1', [
+      id,
+    ]);
+    expect(await feed()).toHaveLength(0);
     await db.query(
       'UPDATE "PublicationAgentJob" SET live=true WHERE "revisionId"=$1',
       [id],
@@ -107,28 +138,54 @@ test("only the owner follows the current statement, opts in and sees a corrected
       await user.put(keyword, { data: { keyword: word, subscribed: false } }),
     ).toBeOK();
     await page.goto(`/news/${id}`);
-    await page.getByRole("link", { name: "关注事项", exact: true }).click();
-    await expect(page).toHaveURL(new URL(path, baseURL).href);
+    await page
+      .getByRole("article")
+      .getByRole("button", { name: `收藏 待办 · ${title}`, exact: true })
+      .click();
+    await expect(
+      page
+        .getByRole("article")
+        .getByRole("button", { name: `取消收藏 待办 · ${title}` }),
+    ).toBeVisible();
+    const tasks = async () =>
+      (await (await user.get("/api/workspace/todos")).json()).todos.filter(
+        (t: { title: string }) => t.title === title,
+      );
+    expect(await tasks()).toHaveLength(1);
+    await page.goto("/workspace/todos");
+    const origin = { name: `来自公告 · ${title}`, exact: true };
+    await expect(page.getByRole("link", origin)).toHaveAttribute(
+      "href",
+      `/notices/${id}`,
+    );
+    await page.getByRole("button", { name: title, exact: true }).click();
+    await expect(
+      page.getByRole("dialog").getByRole("link", origin),
+    ).toHaveAttribute("href", `/notices/${id}`);
+    await page.goto(path);
     const main = page.getByRole("main");
-    await expect(main.getByText(title, { exact: true })).toBeVisible();
+    const watch = main.getByRole("listitem").filter({
+      has: page.locator(`input[name="occurrence"][value="${occurrence}"]`),
+    });
+    await expect(watch.getByText(title, { exact: true })).toBeVisible();
     const schedule = main.getByText(/到点提醒仅发送到消息中心/);
     await expect(schedule).toBeHidden();
-    await main.getByText("关注和提醒规则", { exact: true }).click();
+    await main.getByText("收藏和提醒设置", { exact: true }).click();
     await expect(schedule).toBeVisible();
-    const version = await main.locator('input[name="version"]').inputValue();
+    const version = await watch.locator('input[name="version"]').inputValue();
     expect((await post("follow", version, "stale-owner")).status()).toBe(409);
     expect((await post("follow", "older")).status()).toBe(409);
-    await main.getByRole("button", { name: "关注此事项" }).click();
-    await expect(main.getByRole("button", { name: "开启提醒" })).toBeVisible();
+
+    await expect(watch.getByRole("button", { name: "开启提醒" })).toBeVisible();
     expect(await feed()).toHaveLength(0);
     const repeat = await Promise.all([
       post("follow", version),
       post("follow", version),
     ]);
     expect(repeat.map((r) => r.status())).toEqual([303, 303]);
-    await expect(main.getByText(`可选提醒 · ${date} 09:00`)).toBeVisible();
-    await main.getByRole("button", { name: "开启提醒" }).click();
-    await expect(main.getByRole("button", { name: "关闭提醒" })).toBeVisible();
+    await expect(watch.getByText(`可选提醒 · ${date} 09:00`)).toBeVisible();
+    await watch.getByRole("button", { name: "开启提醒" }).click();
+    await expect(watch.getByRole("button", { name: "关闭提醒" })).toBeVisible();
     const hidden = await other.get(dashboard);
     expect(await hidden.text()).not.toContain(title);
     expect((await other.get(ics)).status()).toBe(403);
@@ -136,13 +193,14 @@ test("only the owner follows the current statement, opts in and sees a corrected
     await expect(exported).toBeOK();
     const tag = exported.headers().etag;
     const text = (await exported.text()).replace(/\r?\n /g, "");
-    expect(text).toContain(`DTSTART;VALUE=DATE:${date.replaceAll("-", "")}`);
-    expect(text).toContain(`UID:campus-${occurrence}@life-ustc`);
+    expect(await tasks()).toHaveLength(1);
+    expect(text).toContain(`${date.replaceAll("-", "")}T235959`);
+    expect(text).not.toContain(`UID:campus-${occurrence}@life-ustc`);
     expect(text).toContain(title);
     expect(
       (await user.get(ics, { headers: { "If-None-Match": tag } })).status(),
     ).toBe(304);
-    await main.getByRole("link", { name: "在日历查看" }).click();
+    await watch.getByRole("link", { name: "在日历查看" }).click();
     await expect(page).toHaveURL(new RegExp(`calendarDay=${date}`));
     await expect(
       main.locator('[data-agenda-view="timeline"]').getByText(title).first(),
@@ -186,12 +244,13 @@ test("only the owner follows the current statement, opts in and sees a corrected
       change,
     ]);
     expect(await feed()).toMatchObject([
-      { kind: "watch_change", href: `/news/${change}`, readAt: null },
+      { kind: "watch_change", href: `/notices/${change}`, readAt: null },
     ]);
     await expect(await user.post(read)).not.toBeOK();
     const removed = await user.get(ics, { headers: { "If-None-Match": tag } });
-    expect(removed.status()).toBe(200);
-    expect(await removed.text()).not.toContain(occurrence);
+    // Updating a public announcement does not erase a user's saved to-do.
+    expect(removed.status()).toBe(304);
+    expect(await tasks()).toHaveLength(1);
     await page.goto("/workspace/notifications");
     await expect(main.getByText(title, { exact: true })).toBeVisible();
     await db.query(
@@ -201,13 +260,11 @@ test("only the owner follows the current statement, opts in and sees a corrected
     expect(await feed()).toHaveLength(0);
     await page.goto(dashboard);
     await expect(main.getByText(title)).toHaveCount(0);
-    await main.getByRole("button", { name: "取消关注" }).first().click();
-    await expect(main.getByText("来源已撤回或暂不可见")).toHaveCount(0);
+    await watch.getByRole("button", { name: "取消收藏" }).click();
+    await expect(watch).toHaveCount(0);
+    expect(await tasks()).toHaveLength(0);
   } finally {
-    await db.query('DELETE FROM "UserCampusWatch" WHERE occurrence=$1', [
-      occurrence,
-    ]);
-    await db.query('DELETE FROM "UserNoticeKeyword" WHERE keyword=$1', [word]);
+    await db.query('DELETE FROM "User" WHERE id=$1', [owner]);
     await db.query('DELETE FROM "Publication" WHERE "sourceId"=$1', [source]);
     await db.query('DELETE FROM "PublicationSource" WHERE id=$1', [source]);
     await db.end();

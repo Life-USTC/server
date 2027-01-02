@@ -8,7 +8,7 @@ let { model, children }: { model?: ModelIconName; children: Snippet } =
 </script>
 
 {#if model}
-  <span class="inline-flex max-w-full items-start align-top">
+  <span class="grid w-full min-w-0 max-w-full grid-cols-[auto_minmax(0,1fr)] items-start">
     <span class="flex h-[1lh] shrink-0 items-center"><ModelIcon {model} /></span>
     <span class="min-w-0 wrap-anywhere">{@render children()}</span>
   </span>

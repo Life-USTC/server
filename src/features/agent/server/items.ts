@@ -27,15 +27,23 @@ export function visibleStatementsSql() {
 
 // Keep every public source for the exact session, including follow-up notices.
 // The timeline instead collapses these to the latest state of the occurrence.
+export type EventPublication = {
+  id: string;
+  publicationType: "news" | "notice";
+  title: string;
+  source: string;
+  publishedAt: Date | null;
+};
+
 export function eventPublications(
   db: Prisma.TransactionClient,
   youngId: string,
 ) {
-  return db.$queryRaw<{ id: string; title: string }[]>`
-    SELECT p.id, COALESCE(cr.title,p.title) AS title
+  return db.$queryRaw<EventPublication[]>`
+    SELECT p.id, p."publicationType", COALESCE(cr.title,p.title) AS title, s.name AS source, cr."publishedAt"
     ${visibleSourcesSql()}
     AND ci."youngId"=${youngId} AND ci.kind='activity'
-    GROUP BY p.id, cr.id
+    GROUP BY p.id, cr.id, s.name
     ORDER BY COALESCE(p."publishedAt",p."createdAt") DESC, p.id`;
 }
 

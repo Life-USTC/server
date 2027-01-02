@@ -1,4 +1,9 @@
 import { error } from "@sveltejs/kit";
+import {
+  activitySourceFilter,
+  listActivityCalendar,
+  listActivityDirectory,
+} from "@/features/activities/server/directory";
 import { eventPublications } from "@/features/agent/server/items";
 import { CATALOG_PAGE_SIZE } from "@/features/catalog/server/catalog-page-constants";
 import {
@@ -14,7 +19,6 @@ import {
   getYoungEvent,
   getYoungOrganizer,
   getYoungSourceFreshness,
-  listYoungCalendarEvents,
   listYoungEventCategories,
   listYoungEvents,
   type YoungEventTimeBasis,
@@ -30,6 +34,7 @@ import {
 import type { AppPageLoadEvent } from "@/lib/shell/page-load-types";
 import { tableFilterValues } from "@/lib/table-filters";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
+import type { YoungEventsView } from "../lib/young-event-view";
 import { organizerProfile } from "./organizer-profile";
 import {
   listYoungOrganizerOptions,
@@ -69,6 +74,8 @@ function eventPageFilters(params: URLSearchParams) {
     organizerId:
       organizerId ?? (sourceId ? youngOrganizationFilter(sourceId) : undefined),
     organizationId: organizerId ? sourceId : undefined,
+    dateFrom: undefined as Date | string | undefined,
+    dateTo: undefined as Date | string | undefined,
   };
 }
 
@@ -78,26 +85,36 @@ function parseActiveParam(value: string | null): boolean | undefined {
   return undefined;
 }
 
-export async function loadYoungEventsPage({ locals, url }: AppPageLoadEvent) {
+export async function loadYoungEventsPage({
+  locals,
+  url,
+  view,
+}: AppPageLoadEvent & { view?: YoungEventsView }) {
   const tableFilters = tableFiltersFromUrl(url, "events");
   const copy = getYoungListPageCopy(locals.locale);
   const filters = {
     ...eventPageFilters(url.searchParams),
     dateUnknown: parseActiveParam(url.searchParams.get("dateUnknown")),
   };
+  // The global activity search links to the root directory with a search term.
+  const activityView = view === "single" && filters.search ? undefined : view;
+  tableFilters.startAtOp = "gte";
   if (filters.organizerId) tableFilters.organizerId = filters.organizerId;
   const page = parsePositivePage(url.searchParams.get("page"));
+  const activitySource = activitySourceFilter(url.searchParams.get("source"));
+  if (activitySource !== "all") tableFilters.source = activitySource;
 
   const [result, categories, organizers] = await Promise.all([
-    listYoungEvents(
+    listActivityDirectory(
       {
         tableFilters,
         tableStatusLabels: { locale: locals.locale, copy: copy.youngEvents },
         ...filters,
+        activityView,
         page,
         pageSize: CATALOG_PAGE_SIZE,
       },
-      "window",
+      activitySource,
     ),
     listYoungEventCategories(),
     listYoungOrganizerOptions(),
@@ -107,6 +124,8 @@ export async function loadYoungEventsPage({ locals, url }: AppPageLoadEvent) {
     copy,
     locale: locals.locale,
     data: result.data,
+    view: activityView,
+    activitySource,
     pagination: result.pagination,
     filters,
     // A URL with both scopes narrows the result to their intersection.
@@ -138,12 +157,16 @@ export async function loadYoungCalendarPage({ locals, url }: AppPageLoadEvent) {
   );
   const range = youngCalendarRange(view, anchorDate);
   const filters = eventPageFilters(url.searchParams);
-  const result = await listYoungCalendarEvents({
-    ...filters,
-    organizerId: tableFilterValues(filters.organizerId),
-    dateFrom: range.start,
-    dateTo: range.end,
-  });
+  const activitySource = activitySourceFilter(url.searchParams.get("source"));
+  const result = await listActivityCalendar(
+    {
+      ...filters,
+      organizerId: tableFilterValues(filters.organizerId),
+      dateFrom: range.start,
+      dateTo: range.end,
+    },
+    activitySource,
+  );
 
   return {
     copy: getYoungCalendarPageCopy(locals.locale),
@@ -152,6 +175,7 @@ export async function loadYoungCalendarPage({ locals, url }: AppPageLoadEvent) {
     anchorDate,
     today,
     range,
+    activitySource,
     filters,
     data: result.data,
     source: result.source,

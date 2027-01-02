@@ -10,6 +10,7 @@ import {
   startOfShanghaiDay,
 } from "@/lib/time/shanghai-format";
 import { youngCategories } from "../lib/young-event-category";
+import { youngEventViewCategories } from "../lib/young-event-view";
 import { matchYoungModule, youngModules } from "../lib/young-module";
 import { youngWeekRange } from "../lib/young-week";
 import type {
@@ -20,7 +21,10 @@ import {
   schoolOrganizationWhere,
   youngOrganizerWhere,
 } from "./young-organization-query";
-import { buildYoungTableWhere } from "./young-table-filter-query";
+import {
+  buildYoungTableWhere,
+  youngCategoryWhere,
+} from "./young-table-filter-query";
 
 export function normalizeYoungEventFilters(input: YoungEventListInput) {
   return {
@@ -221,6 +225,11 @@ export function buildYoungEventListQuery(
     ? buildYoungTableWhere(input.tableFilters)
     : buildEventWhere(filters);
   const constraints: Prisma.YoungEventWhereInput[] = [eventWhere];
+  const { activityView } = input;
+  if (activityView)
+    constraints.push(
+      youngCategoryWhere(youngEventViewCategories(activityView)),
+    );
   const order = input.tableFilters?.order;
   if (order) {
     // Only concrete sessions have a place in a chronological result.
@@ -306,6 +315,7 @@ export function buildYoungEventListQuery(
         ];
 
   return {
+    activityView,
     where,
     unknownWhere,
     dateOrderBy,

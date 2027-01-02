@@ -2,6 +2,10 @@ import {
   type SectionIdentity,
   sectionSummaryParts,
 } from "@/features/catalog/lib/catalog-list-display";
+import {
+  publicationDetailHref,
+  publicationScene,
+} from "@/features/publications/lib/publication-page-navigation";
 import type { ShellLink } from "./types";
 
 type Named = {
@@ -81,11 +85,16 @@ export function currentNewsItem(
   pathname: string,
   pageData: DetailPageData,
 ): ShellLink | null {
-  const match = pathname.match(/^\/news\/([^/]+)/);
-  if (!match || match[1] === "sources") return null;
-  const id = pageData.publication?.id ?? match[1];
+  const match = pathname.match(/^\/(?:news|notices)\/([^/]+)$/);
+  if (!match) return null;
+  const id = pageData.publication?.id;
   const title = pageData.publication?.revision?.title?.trim();
   if (!id || !title) return null;
-  const href = `/news/${encodeURIComponent(id)}`;
-  return pathname === href ? { href, label: title } : null;
+  if (encodeURIComponent(id) !== match[1]) return null;
+  const href = publicationDetailHref(
+    id,
+    undefined,
+    currentPublicationType(pageData) ?? publicationScene(pathname),
+  );
+  return { href, label: title };
 }

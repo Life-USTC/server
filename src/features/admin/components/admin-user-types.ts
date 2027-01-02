@@ -21,7 +21,6 @@ export type AdminUserFormatter = (user: AdminUserRow) => string;
 
 export type AdminUsersCommonCopy = {
   endlessScroll: EndlessScrollLabels;
-  applyFilters: string;
   tableFilters: TableFilterLabels;
   clear: string;
   home: string;

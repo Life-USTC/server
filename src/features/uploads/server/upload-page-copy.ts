@@ -4,10 +4,9 @@ import zhCnMessages from "../../../../messages/zh-cn.json";
 
 export function getUploadPageCopy(locale: AppLocale) {
   const { common, uploads } = locale === "en-us" ? enUsMessages : zhCnMessages;
-  const { applyFilters, applyShort, close, tableFilters, endlessScroll } =
-    common;
+  const { close, tableFilters, endlessScroll } = common;
   return {
-    common: { applyFilters, applyShort, close, tableFilters, endlessScroll },
+    common: { close, tableFilters, endlessScroll },
     uploads,
   };
 }

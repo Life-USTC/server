@@ -10,6 +10,7 @@ test("Young status filters use the visible phase before paging, including sessio
   const prefix = randomUUID();
   const keyword = `绘画${prefix.slice(0, 8)}`;
   const catalog = "/catalog/young-events";
+  const activities = "/activities";
   const organizer =
     "/catalog/young-organizers/school%3Afixture-young-organizer-a";
   const db = await openDatabase();
@@ -68,21 +69,21 @@ test("Young status filters use the visible phase before paging, including sessio
     await page.goto(`${catalog}?${search}`);
     await expect(results.first()).toHaveAttribute(
       "href",
-      `${catalog}/${prefix}-131`,
+      `${activities}/${prefix}-131`,
     );
     await expect(results.nth(19)).toHaveAttribute(
       "href",
-      `${catalog}/${prefix}-150`,
+      `${activities}/${prefix}-150`,
     );
     await page.goto(`${catalog}?${search}&page=2`);
     await expect(results).toHaveCount(2);
     await expect(results.first()).toHaveAttribute(
       "href",
-      `${catalog}/${prefix}-151`,
+      `${activities}/${prefix}-151`,
     );
     await expect(results.last()).toHaveAttribute(
       "href",
-      `${catalog}/${prefix}-152`,
+      `${activities}/${prefix}-152`,
     );
 
     search.delete("category");
@@ -101,7 +102,7 @@ test("Young status filters use the visible phase before paging, including sessio
       await expect(results).toHaveCount(1);
       await expect(results).toHaveAttribute(
         "href",
-        `${catalog}/${prefix}-${suffix}`,
+        `${activities}/${prefix}-${suffix}`,
       );
       await expect(
         main.getByText(status, { exact: true }).filter({ visible: true }),
@@ -112,8 +113,12 @@ test("Young status filters use the visible phase before paging, including sessio
     search.set("active", "true");
     await page.goto(`${organizer}?${search}`);
     await expect(results).toHaveCount(1);
-    await expect(results).toHaveAttribute("href", `${catalog}/${prefix}-live`);
+    await expect(results).toHaveAttribute(
+      "href",
+      `${activities}/${prefix}-live`,
+    );
     await results.click();
+    await page.getByRole("dialog").locator("a[data-activity-page]").click();
     await expect(
       main.getByRole("heading", { name: `${keyword}展览` }),
     ).toBeVisible();
@@ -126,9 +131,9 @@ test("Young status filters use the visible phase before paging, including sessio
     });
     await expect(english).toBeOK();
     const html = await english.text();
-    expect(html).toContain(`href="${catalog}/${prefix}-131"`);
-    expect(html).not.toContain(`href="${catalog}/${prefix}-001"`);
-    expect(html).not.toContain(`href="${catalog}/${prefix}-live"`);
+    expect(html).toContain(`href="${activities}/${prefix}-131"`);
+    expect(html).not.toContain(`href="${activities}/${prefix}-001"`);
+    expect(html).not.toContain(`href="${activities}/${prefix}-live"`);
 
     search.set("status", "报名中");
     await page.goto(`${catalog}?${search}`);

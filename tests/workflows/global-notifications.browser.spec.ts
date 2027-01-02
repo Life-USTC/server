@@ -57,7 +57,7 @@ test("the global inbox shows a specific activity change and clears its unread ba
     });
     await expect(notice.getByRole("link")).toHaveAttribute(
       "href",
-      `/catalog/young-events/${youngId}`,
+      `/activities/${youngId}`,
     );
     await expect(notice).toContainText(
       "Location changed from “East Auditorium” to “West Auditorium”",
@@ -111,9 +111,7 @@ test("the global inbox shows a specific activity change and clears its unread ba
     await expect(
       main.getByRole("link", { name: "Personal calendar" }),
     ).toHaveCount(0);
-    await expect(page).toHaveURL(
-      "/catalog/young-events?list=saved&include=organizers",
-    );
+    await expect(page).toHaveURL("/activities?list=saved&include=organizers");
     await expect(inbox).toHaveAttribute("href", "/workspace/notifications");
     await inbox.click();
     await expect(page).toHaveURL("/workspace/notifications");
