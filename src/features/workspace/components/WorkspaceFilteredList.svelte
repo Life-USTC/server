@@ -27,7 +27,7 @@ let {
   applied: Record<string, string>;
   searchField?: { name: string; label: string; hint: string };
   rangeHint?: string;
-  results: Snippet<[reset: () => void]>;
+  results: Snippet<[reset: () => void, ready: boolean]>;
 } = $props();
 
 let pending = $state<Record<string, string> | null>(null);
@@ -119,4 +119,4 @@ function reset() {
   />
 </div>
 
-{@render results(reset)}
+{@render results(reset, ready)}

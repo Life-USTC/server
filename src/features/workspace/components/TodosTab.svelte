@@ -154,8 +154,9 @@ async function deleteFromDetail(todo: TodoItem) {
   {/if}
 
   <WorkspaceFilteredList id="todo-table-filters" {fields} copy={commonCopy} bind:applied>
-    {#snippet results(reset)}
+    {#snippet results(reset, ready)}
       <TodosCollection
+        {ready}
         emptyTitle={commonCopy.taskFilters.emptyTodos}
         {filteredTodos}
         hasTodoItems={todoItems.length > 0}

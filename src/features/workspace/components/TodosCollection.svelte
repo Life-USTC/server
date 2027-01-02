@@ -21,6 +21,7 @@ import type { TodoDisplay } from "../lib/todos/tab-display";
 import TodoOriginLink from "./TodoOriginLink.svelte";
 
 let {
+  ready,
   display,
   hasTodoItems,
   emptyTitle,
@@ -32,6 +33,7 @@ let {
   todosCopy,
   toggleTodoCompletion,
 }: {
+  ready: boolean;
   display: TodoDisplay;
   hasTodoItems: boolean;
   emptyTitle: string;
@@ -85,6 +87,7 @@ let {
                   <button
                     class="flex min-h-11 w-full min-w-0 max-w-full items-center text-left underline-offset-4 hover:underline"
                     type="button"
+                    disabled={!ready}
                     data-slot="todo-title"
                     data-todo-id={todo.id}
                     onclick={() => onSelect(todo)}
@@ -144,6 +147,7 @@ let {
                 class="block min-h-11 min-w-0 max-w-full text-left font-medium hover:underline"
                 class:line-through={todo.completed}
                 type="button"
+                disabled={!ready}
                 data-slot="todo-title"
                 data-todo-id={todo.id}
                 onclick={() => onSelect(todo)}

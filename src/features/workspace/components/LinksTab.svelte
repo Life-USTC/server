@@ -100,8 +100,9 @@ function navigate(values: Record<string, string>) {
     current,
     Object.fromEntries(keys.map((key) => [key, values[key] ?? null])),
   );
-  // Filtering the already-loaded list must preserve an open pin error and viewer.
-  void goto(next, { shallow: true, replace: true, state: page.state });
+  // Back restores the unfiltered directory without replaying every keystroke.
+  const replace = keys.some((key) => Boolean(applied[key]));
+  void goto(next, { shallow: true, replace, state: page.state });
 }
 
 function reset() {

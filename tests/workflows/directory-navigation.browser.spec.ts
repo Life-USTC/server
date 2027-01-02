@@ -389,8 +389,9 @@ test("the pinned directory keeps the filter in its URL and shows only the viewer
     await expect(items).toHaveCount(1);
     await expect(items.first()).toHaveAttribute("data-catalog-link-slug", slug);
     const search = page.locator("#links-filters input[type=search]");
+    await search.fill("Black");
+    await expect(page).toHaveURL(/list=pinned&search=Black$/);
     await search.fill("Blackboard");
-    await search.press("Enter");
     await expect(page).toHaveURL(/list=pinned&search=Blackboard/);
     await expect(items).toHaveCount(0);
     await page.reload();
