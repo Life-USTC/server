@@ -82,7 +82,7 @@ test("only the owner follows the current statement, opts in and sees a corrected
       );
     }
     await db.query(
-      `INSERT INTO "PublicationAgentJob"("revisionId",version,status,live,"updatedAt") VALUES ($1,1,'approved',false,now())`,
+      `INSERT INTO "PublicationAgentJob"("revisionId",version,status,live,"updatedAt") VALUES ($1,1,'published',false,now())`,
       [id],
     );
     await db.query(

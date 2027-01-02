@@ -50,7 +50,7 @@ test("only administrators see published Agent outcomes and their source links", 
   async function publish(
     title: string,
     items: Pick<Statement, "kind" | "title" | "youngId">[],
-    status: "published" | "approved" | "review" = "published",
+    status: "published" | "partial" | "running" = "published",
     withdrawn = false,
   ) {
     const id = randomUUID();
@@ -151,7 +151,7 @@ test("only administrators see published Agent outcomes and their source links", 
     );
     const link = { kind: "activity", title: officialTitle, youngId } as const;
     const first = await publish("冬夜音乐会预告", [link]);
-    const second = await publish("冬夜音乐会节目单", [link], "approved");
+    const second = await publish("冬夜音乐会节目单", [link], "partial");
     await publish(hiddenTitle, [link], "published", true);
     const old = await publish("已更新的早期音乐会通知", [link]);
     const replacement = randomUUID();
@@ -171,7 +171,11 @@ test("only administrators see published Agent outcomes and their source links", 
       youngId: null,
     } as const;
     const activitySource = await publish("读书分享会安排", [standAlone]);
-    await publish(draftTitle, [{ ...standAlone, title: draftTitle }], "review");
+    await publish(
+      draftTitle,
+      [{ ...standAlone, title: draftTitle }],
+      "running",
+    );
     const noticeSource = await publish("教学楼检修和寒假安排", [
       { kind: "service_change", title: outage, youngId: null },
       { kind: "deadline", title: deadline, youngId: null },

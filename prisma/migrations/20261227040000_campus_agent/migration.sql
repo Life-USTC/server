@@ -139,7 +139,7 @@ ALTER TABLE "CampusItem" ADD CONSTRAINT "CampusItem_revisionId_fkey" FOREIGN KEY
 ALTER TABLE public."PublicationAgentControl"
   ADD CONSTRAINT "agent_batch_limits" CHECK ("dailyLimit" BETWEEN 1 AND 10000 AND "archiveDays" BETWEEN 0 AND 36500);
 ALTER TABLE public."PublicationAgentJob"
-  ADD CONSTRAINT "agent_job_status" CHECK (status IN ('queued', 'running', 'review', 'missing', 'failed', 'stale', 'approved', 'rejected'));
+  ADD CONSTRAINT "agent_job_status" CHECK (status IN ('queued', 'running', 'missing', 'failed', 'stale', 'published', 'partial', 'skipped'));
 ALTER TABLE public."CampusItem"
   ADD CONSTRAINT "campus_item_kind" CHECK (kind IN ('activity', 'service_change', 'deadline')),
   ADD CONSTRAINT "campus_item_change" CHECK (change IN ('announcement', 'update', 'cancelled', 'resolved')),

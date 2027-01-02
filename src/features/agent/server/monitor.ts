@@ -1,5 +1,5 @@
 import { publicPublicationWhereSql } from "@/features/publications/server/publication-public-visibility";
-import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import type { PrismaClient } from "@/generated/prisma/client";
 
 type View = "links" | "activities" | "notices";
 type Counts = Record<View, number>;
@@ -41,9 +41,6 @@ export async function monitorPage(db: PrismaClient, query: URLSearchParams) {
     ? Math.max(1, Math.min(requestedPage, 2147483647))
     : 1;
 
-  // For earlier approvals, a retained item must have come from the model.
-  // Its published link must match the original session proposed for that item.
-  const original = Prisma.sql`(j.proposal->'items'->ci.position)`;
   const result = await db.$queryRaw<Result[]>`
     WITH published AS (
       SELECT COALESCE('young:' || ci."youngId", ci.occurrence) AS id,
@@ -61,15 +58,7 @@ export async function monitorPage(db: PrismaClient, query: URLSearchParams) {
       LEFT JOIN "YoungEvent" y ON y."youngId"=ci."youngId" AND NOT y."sourceMissing"
       WHERE ${publicPublicationWhereSql()}
         AND (ci."youngId" IS NULL OR y."youngId" IS NOT NULL)
-        AND (
-          j.status IN ('published','partial')
-          OR (
-            j.status='approved'
-            AND ${original}->>'kind'=ci.kind
-            AND ${original}->>'evidence'=ci.evidence
-            AND (ci."youngId" IS NULL OR ${original}->>'youngId'=ci."youngId")
-          )
-        )
+        AND j.status IN ('published','partial')
     ), latest AS (
       SELECT DISTINCT ON (id) *,
         CASE WHEN "youngId" IS NOT NULL THEN 'links'

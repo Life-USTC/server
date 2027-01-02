@@ -1,12 +1,7 @@
 import { publicPublicationWhereSql } from "@/features/publications/server/publication-public-visibility";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
-import {
-  BudgetExceeded,
-  expireUsage,
-  hasRunDiagnostics,
-  measured,
-} from "./accounting";
-import { ANALYSIS_VERSION, type Proposal, proposal } from "./analysis";
+import { BudgetExceeded, expireUsage, measured } from "./accounting";
+import { ANALYSIS_VERSION, type Proposal } from "./analysis";
 import { analysisProblem } from "./analysis-problem";
 import { automaticProjection } from "./automatic-projection";
 import { type CampusData, campus } from "./campus";
@@ -22,7 +17,6 @@ type Job = {
   runId: string;
   dailyLimit: number;
   live: boolean;
-  previous?: unknown;
 };
 const fromSource = Prisma.sql`
  FROM "Publication" p JOIN "PublicationRevision" cr ON cr.id=p."currentRevisionId"
@@ -92,19 +86,18 @@ export async function claimJob(db: PrismaClient, now: Date) {
   const runId = crypto.randomUUID();
   const [claim] = await db.$queryRaw<Job[]>`
   WITH candidate AS (
-    SELECT j."revisionId",cr."publicationId",c."dailyLimit",j.status='review' OR j.proposal IS NOT NULL AS replay
+    SELECT j."revisionId",cr."publicationId",c."dailyLimit"
     FROM "PublicationAgentJob" j
     JOIN "PublicationRevision" cr ON cr.id=j."revisionId"
     JOIN "PublicationAgentControl" c ON c.key=${controlKey} AND c."enabledAt" IS NOT NULL
-    WHERE j.version=${ANALYSIS_VERSION} AND (j.status='review' OR (j.status IN ('queued','running') AND j."nextAt"<=${now}))
+    WHERE j.version=${ANALYSIS_VERSION} AND j.status IN ('queued','running') AND j."nextAt"<=${now}
     ORDER BY j.live DESC,j."nextAt",j."revisionId" DESC LIMIT 1 FOR UPDATE OF j SKIP LOCKED
   )
   UPDATE "PublicationAgentJob" j
-  SET status='running',problem=NULL,live=CASE WHEN c.replay THEN false ELSE j.live END,
-  attempts=CASE WHEN j.status='review' THEN 1 ELSE j.attempts+1 END,
-  "runId"=CASE WHEN c.replay THEN COALESCE(j."runId",${runId}) ELSE ${runId} END,"nextAt"=${new Date(+now + 120000)},"updatedAt"=${now}
+  SET status='running',problem=NULL,attempts=j.attempts+1,
+  "runId"=${runId},"nextAt"=${new Date(+now + 120000)},"updatedAt"=${now}
   FROM candidate c WHERE j."revisionId"=c."revisionId" AND j.version=${ANALYSIS_VERSION}
-  RETURNING j."revisionId",c."publicationId",j.attempts,j."runId",c."dailyLimit",j.live,CASE WHEN c.replay THEN coalesce(j.proposal,'{}'::jsonb) END AS previous`;
+  RETURNING j."revisionId",c."publicationId",j.attempts,j."runId",c."dailyLimit",j.live`;
   return claim;
 }
 
@@ -149,13 +142,7 @@ async function publish(
       : "published";
   const problem = visible ? null : (skipped[0]?.reason ?? "unsupported_source");
   const applied = await settleJob(tx, claim, {
-    // Until the additive migration lands the previous constraint accepts
-    // only the original two terminal result states.
-    status: (await hasRunDiagnostics(tx))
-      ? status
-      : visible
-        ? "approved"
-        : "rejected",
+    status,
     problem,
     proposal: {
       ...draft,
@@ -164,7 +151,7 @@ async function publish(
     },
   });
   if (!applied) return "stale";
-  if (!visible && claim.previous != null)
+  if (!visible)
     await tx.campusBrief.deleteMany({
       where: { revisionId, version: ANALYSIS_VERSION },
     });
@@ -186,24 +173,12 @@ async function publish(
       create: { revisionId, ...fields },
       update: fields,
     });
-    // A legacy mixed proposal may already have published a live Young card.
-    // Preserve those matches without opting any new fields into alerts.
-    const alreadyLive = new Set(
-      claim.previous == null
-        ? []
-        : (
-            await tx.campusItem.findMany({
-              where: { revisionId, live: true },
-              select: { occurrence: true },
-            })
-          ).map((item) => item.occurrence),
-    );
     await tx.campusItem.deleteMany({ where: { revisionId } });
     if (items.length)
       await tx.campusItem.createMany({
         data: items.map((item) => ({
           ...item,
-          live: live || alreadyLive.has(item.occurrence),
+          live,
         })),
       });
   }
@@ -261,16 +236,6 @@ export async function processJob(
     ) {
       await finish({ status: "missing", problem: "source" });
       return "missing";
-    }
-    // Reuse proposals written by the previous Worker. No new model call,
-    // budget reservation or historical reminder for retiring the old queue.
-    if (claim.previous != null) {
-      const parsed = proposal.safeParse(claim.previous);
-      if (!parsed.success) {
-        await finish({ status: "failed", problem: "invalid_schema" });
-        return "failed";
-      }
-      return await commitProjection(db, claim, article, parsed.data);
     }
     const result = await measured(
       db,

@@ -21,7 +21,7 @@ requirements:
   rule: Keep the immutable source revision, model proposal and published projection distinct. Automatically publish only supported facts from the current public revision. Skip uncertain items without creating review tasks.
   acceptance:
     given: An article contains announcements, a recap or only a poster.
-    when: The Worker processes the article or a pending proposal from a prior deployment.
+    when: The Worker processes the current public revision.
     then:
     - Analyze bounded current text or registered images. Skip unavailable sources without fabricating facts from the title.
     - Require literal text evidence or a reference to an actual processed image. Require tool results for any linked event or earlier item.
@@ -36,7 +36,7 @@ requirements:
     - A short announcement may support a slot through its full headline together with an exact venue in its body. Reject a conflicting date. Whitespace normalization may recover a unique literal span of the original text.
     - Reuse a published standalone occurrence only after independently verifying each source. Require a distinctive shared subject, precise time, supported venue and compatible audiences. Keep ambiguous, conflicting or simultaneous unrelated sessions separate.
     - Preserve activity, deadline and service impact as distinct items with Shanghai date precision. A recap alone creates no upcoming event.
-    - Process legacy pending proposals without a new model run, budget charge or reminder. Never replace a newer result with a stale one.
+    - Claim only queued work or expired leases. Assign a new run ID on each attempt. Never replay stored proposals or replace a newer result with a stale one.
 - id: agent.queue
   category: behavior
   rule: The existing Worker may run independently leased jobs only after explicit activation. A historical scan never initiates reminders for old posts.
@@ -46,7 +46,7 @@ requirements:
     then:
     - Prefer new work over archive work, bound retries, recover expired leases and ignore late completions.
     - Count attempts against an atomic daily allowance and retain operational metadata for 30 days.
-    - Show administrators only published results and their visible source links. Count article links individually, group them by official Young session and count standalone activities, service notices and deadlines by occurrence. Exclude withdrawn revisions, private drafts and manual reassignment of a proposed session.
+    - Show administrators only published results and their visible source links. Count article links individually, group them by official Young session and count standalone activities, service notices and deadlines by occurrence. Exclude withdrawn revisions, unpublished jobs.
     - Keep global processing settings separate from the results. Reject per-article decisions.
     - Request a strict structured article submission on every model round. Allow direct submission or up to three lookups, plus at most one independent poster check per scheduled article. Keep submission separate from read tools. Validate the response, timestamps and source evidence independently before publishing.
     - When configured, route public article requests through the authenticated AI Gateway using the Worker’s DeepSeek credential. Disable response caching and automatic retries. Link each model span to its Gateway log and tag each request with the trace, revision, article and round.
