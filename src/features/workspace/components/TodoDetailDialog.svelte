@@ -19,6 +19,7 @@ import type {
 } from "@/features/workspace/lib/workspace-controller-types";
 import { todoPriorityVariant } from "../lib/todos/display";
 import type { TodoDisplay } from "../lib/todos/tab-display";
+import TodoOriginLink from "./TodoOriginLink.svelte";
 
 let {
   closeLabel,
@@ -64,6 +65,7 @@ function deleteDescription(todo: WorkspaceTodoItem) {
         <Dialog.Title class={cn("pr-3 leading-tight font-semibold wrap-anywhere [@media(max-height:30rem)]:text-sm", todo.completed && "line-through")}>
           {todo.title}
         </Dialog.Title>
+        <TodoOriginLink origin={todo.origin} labels={todosCopy.origin} />
         <Dialog.Description class="sr-only">
           {todosCopy.priority[todo.priority]} · {display.fmtDate(todo.dueAt)}
         </Dialog.Description>

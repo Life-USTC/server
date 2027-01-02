@@ -185,14 +185,13 @@ test("filter before paging while preserving drafts and total storage", async ({
     await expect(files).toHaveCount(20);
     await expect(files.first()).toHaveAccessibleName(`Open ${prefix}-23.txt`);
     const search = main.getByRole("searchbox", { name: "Search filenames" });
-    await search.fill("next search");
     await main
       .getByRole("link", { name: "Load more" })
       .scrollIntoViewIfNeeded();
     await expect(files).toHaveCount(21);
     await expect(files.last()).toHaveAccessibleName(`Open ${prefix}-3.txt`);
+    await search.fill("next search");
     await expect(search).toHaveValue("next search");
-    await search.press("Enter");
     await expect(
       main
         .getByText("No uploads match these conditions", { exact: true })

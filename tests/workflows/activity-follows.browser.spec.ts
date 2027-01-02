@@ -121,6 +121,13 @@ test("saved official and notice activities share a list, with owner-only reminde
       );
     const [signup] = await todos();
     expect(signup).toMatchObject({ completed: false });
+    await page.goto("/workspace/todos");
+    await expect(
+      page.getByRole("link", {
+        name: `来自活动 · ${officialTitle}`,
+        exact: true,
+      }),
+    ).toHaveAttribute("href", `/activities/${official}`);
     await expect(
       await page.request.patch(`/api/workspace/todos/${signup.id}`, {
         data: { completed: true },

@@ -17,11 +17,8 @@ test("search teachers and read the matching history, introduction and comments",
   await expect(results).toBeVisible();
   const search = main.getByRole("searchbox");
   const apply = main.getByRole("button", { name: "Apply filters" });
-  await expect(apply).toHaveText(compact ? "Apply" : "Apply filters", {
-    useInnerText: true,
-  });
+  await expect(apply).toHaveCount(0);
   await search.fill("nonexistent-teacher-code");
-  await apply.click();
   await expect(
     main
       .getByText("No teachers found", { exact: true })
@@ -148,7 +145,6 @@ test("Young search keeps independent organization scopes and repeated categories
   const main = page.getByRole("main");
   const search = main.getByRole("searchbox");
   await search.fill("第二课堂示例活动");
-  await main.getByRole("button", { name: "Apply filters" }).click();
   await expect(page).toHaveURL(
     (url) => url.searchParams.get("search") === "第二课堂示例活动",
   );
@@ -257,7 +253,6 @@ test("an administrator can inspect a filtered account and return to the same res
   const main = page.getByRole("main");
   const search = main.getByRole("searchbox");
   await search.fill("dev-user");
-  await main.getByRole("button", { name: "Apply filters" }).click();
   await expect(page).toHaveURL(
     (url) => url.searchParams.get("search") === "dev-user",
   );
@@ -294,7 +289,7 @@ test("Young module filters preserve old links and show full names on lists and c
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("checkbox", { name: "美育" })).toBeChecked();
   await dialog.getByRole("checkbox", { name: "体育" }).click();
-  await dialog.getByRole("button", { name: "Apply filters" }).click();
+  await page.keyboard.press("Escape");
   await expect(page).toHaveURL(
     (url) =>
       url.searchParams

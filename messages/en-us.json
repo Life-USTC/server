@@ -155,8 +155,6 @@
     "unknown": "Unknown",
     "campusServices": "Campus services",
     "close": "Close",
-    "applyShort": "Apply",
-    "applyFilters": "Apply filters",
     "taskFilters": {
       "dateRangeHint": "Enter both dates, with the earlier date first.",
       "search": "Search titles",
@@ -1626,7 +1624,6 @@
     "topicScope": "Alerts use this topic only.",
     "phraseScope": "Alerts also look for this phrase at the start of a notice.",
     "keyword": "Keyword · {keyword}",
-    "pendingFilters": "Changes not applied yet.",
     "foldedNewestFirst": "Same-title, same-date reprints folded; newest publication date first, undated last.",
     "newestFirst": "Publication date, newest first; undated items last.",
     "noMatchDescription": "Try another search or clear the filters.",
@@ -1659,7 +1656,6 @@
       "thirtyDays": "Past 30 days"
     },
     "alsoSearch": "Also searched for",
-    "applyFilters": "Apply filters",
     "clearFilters": "Reset",
     "emptyTitle": "No public publications",
     "emptyDescription": "Try a different filter, or check back later.",
@@ -1686,14 +1682,11 @@
     "sourcesTitle": "Source directory",
     "sourcesPageTitle": "News source directory",
     "sourcesPageDescription": "Browse the registered news and notice sources by organization level, with each source's article count and latest publication date.",
-    "sourcesTotals": "{sources} · {publications}",
     "sourcesEmptyTitle": "No news sources yet",
-    "sourcesGroupSummary": "{sources} · {publications}",
     "sourceArticleCount": "Publications",
     "lastPublishedAt": "Latest",
     "neverPublished": "Nothing published yet",
     "sourceHosts": "Hosts",
-    "viewSourceArticles": "View this source's publications",
     "backToSources": "Back to the source directory",
     "organizationLevel": "Organization level",
     "organizationLevelFilter": "Filter by organization level",
@@ -1741,10 +1734,6 @@
     "inlineImagesFailed": "Some article images didn’t load.",
     "retryImages": "Retry images",
     "retryingImages": "Retrying article images…",
-    "sourceCountOne": "{count} source",
-    "sourceCountOther": "{count} sources",
-    "publicationCountOne": "{count} publication",
-    "publicationCountOther": "{count} publications",
     "topics": "Topics"
   },
   "publicProfile": {
@@ -2136,7 +2125,6 @@
     "noSemester": "No semester",
     "filters": {
       "any": "Any",
-      "apply": "Apply filters",
       "exactCredits": "Matches an exact credit value, such as 2.5.",
       "sortBy": "Sort by",
       "defaultSort": "Default order",
@@ -3058,6 +3046,11 @@
     "anonymousLabel": "Anonymous"
   },
   "todos": {
+    "origin": {
+      "activity": "From activity",
+      "notice": "From notice",
+      "news": "From news"
+    },
     "linkUnavailable": "This todo is unavailable. It may have been deleted or belong to another account.",
     "backToList": "Back to todos",
     "title": "Todos",

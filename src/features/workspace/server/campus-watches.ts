@@ -8,11 +8,17 @@ import {
   type PublicItem,
 } from "@/features/agent/server/items";
 import { scheduleInvalidateUserCalendarExportCache } from "@/features/calendar/server/calendar-export-invalidation";
+import { publicationDetailHref } from "@/features/publications/lib/publication-page-navigation";
 import { lockYoungSubscriptionUser } from "@/features/young/server/young-subscription-service";
 import { Prisma } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
 import { afterUserDbCommit } from "@/lib/db/rls-context";
-import { removeCampusTodos, saveCampusTodos } from "./campus-todos";
+import type { TodoOrigin } from "../lib/workspace-controller-types";
+import {
+  campusTodoPrefix,
+  removeCampusTodos,
+  saveCampusTodos,
+} from "./campus-todos";
 import { ReminderError } from "./reminder-settings";
 
 const occurrenceId = z.string().min(1).max(100);
@@ -221,6 +227,48 @@ export async function updateWatch(
     if (!row.remindFrom)
       await tx.userCampusWatch.updateMany({ where, data: { remindFrom: now } });
   });
+}
+
+// Resolve only current saves. A retained, edited todo becomes personal after unfollow.
+export async function campusTodoOrigins(userId: string) {
+  const rows = await withUserDbContext(
+    userId,
+    (tx) => tx.$queryRaw<
+      {
+        occurrence: string;
+        kind: TodoOrigin["kind"];
+        title: string;
+        id: string;
+      }[]
+    >`
+    SELECT i.occurrence,
+      CASE WHEN i.kind='activity' THEN 'activity' ELSE p."publicationType"::text END AS kind,
+      CASE WHEN i.kind='activity' THEN i.title ELSE p.title END AS title,
+      CASE WHEN i.kind='activity' THEN COALESCE(i."youngId",'') ELSE p.id END AS id
+    FROM (${watched(userId)}) i JOIN "Publication" p ON p.id=i."publicationId"
+    WHERE i.kind IN ('activity','deadline')
+    UNION ALL
+    SELECT 'young:'||e."youngId",'activity',e.name,e."youngId"
+    FROM "UserYoungEventSubscription" saved JOIN "YoungEvent" e USING ("youngId")
+    WHERE saved."userId"=${userId}
+  `,
+  );
+  return new Map(
+    rows.map(
+      ({ occurrence, kind, title, id }) =>
+        [
+          campusTodoPrefix(userId, occurrence),
+          {
+            kind,
+            title,
+            href:
+              kind === "activity"
+                ? activityHref(id || noticeActivityId(occurrence))
+                : publicationDetailHref(id, undefined, kind),
+          },
+        ] as const,
+    ),
+  );
 }
 
 // Calendar callers already have a signed owner or a verified private feed

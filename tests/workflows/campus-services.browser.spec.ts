@@ -100,10 +100,6 @@ test("school services are searchable and resolve to their official destinations"
   await page.goto("/catalog/links");
   const main = page.getByRole("main");
   const search = main.getByRole("searchbox");
-  const apply = main.getByRole("button", {
-    name: "Apply filters",
-    exact: true,
-  });
   for (const { slug, titles, url } of destinations) {
     const resolve = `/api/catalog/links/resolve?slug=${slug}`;
     const redirect = await request.get(resolve, { maxRedirects: 0 });
@@ -112,7 +108,6 @@ test("school services are searchable and resolve to their official destinations"
 
     const title = titles["en-us"];
     await search.fill(title);
-    await apply.click();
     await expect(main.getByRole("link", { name: title })).toHaveAttribute(
       "href",
       resolve,
@@ -139,10 +134,6 @@ test("website cards and list share categories, icons, and filters", async ({
   const cards = main.getByRole("radio", { name: "Cards", exact: true });
   const list = main.getByRole("radio", { name: "List", exact: true });
   const search = main.getByRole("searchbox");
-  const apply = main.getByRole("button", {
-    name: "Apply filters",
-    exact: true,
-  });
   const destinations = main.locator(
     'a[href^="/api/catalog/links/resolve?slug="]:visible',
   );
@@ -163,7 +154,6 @@ test("website cards and list share categories, icons, and filters", async ({
     name: /^Language Activity Booking/,
   });
   await search.fill("booking");
-  await apply.click();
   await expect(library).toBeVisible();
   await expect(language).toBeVisible();
 
@@ -172,9 +162,7 @@ test("website cards and list share categories, icons, and filters", async ({
   await dialog
     .getByRole("checkbox", { name: "Library & Study Spaces", exact: true })
     .click();
-  await dialog
-    .getByRole("button", { name: "Apply filters", exact: true })
-    .click();
+  await page.keyboard.press("Escape");
   await expect(language).toHaveCount(0);
 
   await list.click();
@@ -206,7 +194,6 @@ test("website cards and list share categories, icons, and filters", async ({
   ).toBe(true);
 
   await search.fill("vista.ustc.edu.cn");
-  await apply.click();
   await expect(
     main.getByRole("link", { name: /^VISTA Global Learning Platform/ }),
   ).toBeVisible();
@@ -219,9 +206,9 @@ test("website cards and list share categories, icons, and filters", async ({
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "200%";
   });
-  await apply.evaluate((button) => button.scrollIntoView({ block: "center" }));
+  await search.evaluate((button) => button.scrollIntoView({ block: "center" }));
   const filter = main.getByRole("button", { name: "Filter and sort" });
-  for (const control of [search, apply, filter, cards, list]) {
+  for (const control of [search, filter, cards, list]) {
     await expect(control).toBeInViewport({ ratio: 1 });
   }
   await search.fill("booking");
@@ -277,9 +264,7 @@ test("a website pinned in cards can be unpinned in the list", async ({
   await pin.press("Enter");
   await expect(unpin).toBeFocused();
   await expect(main.getByRole("alert")).toHaveCount(0);
-  await main
-    .getByRole("button", { name: "Apply filters", exact: true })
-    .click();
+
   await main.getByRole("radio", { name: "List", exact: true }).click();
   await expect(unpin).toBeVisible();
 
@@ -353,7 +338,6 @@ test("an open website directory cannot pin a shortcut for a different account", 
   // The recovery action must survive filtering out the affected row.
   const main = page.getByRole("main");
   await main.getByRole("searchbox").fill("Blackboard");
-  await main.getByRole("button", { name: "Apply filters" }).click();
   await expect(action).toHaveCount(0);
   await expect(reload).toBeInViewport();
   expect(viewer).toBeTruthy();
@@ -367,7 +351,6 @@ test("an open website directory cannot pin a shortcut for a different account", 
   await expect(main.getByRole("searchbox")).toHaveValue("Blackboard");
   await expect(action).toHaveCount(0);
   await main.getByRole("searchbox").clear();
-  await main.getByRole("button", { name: "Apply filters" }).click();
   await expect(action).toBeEnabled();
 });
 

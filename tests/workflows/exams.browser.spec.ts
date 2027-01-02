@@ -43,10 +43,6 @@ test("signed exams keep section and semester context when filtering and followin
     .locator('[data-slot="item"]:visible')
     .filter({ has: page.locator(offeringLinkSelector) });
   const headers = main.locator('[data-slot="table-column-header"]:visible');
-  const apply = main.getByRole("button", {
-    name: "Apply filters",
-    exact: true,
-  });
   const writeAction = /\b(add|create|edit|delete|remove|complete)\b/i;
 
   const response = await page.goto("/workspace/exams");
@@ -94,15 +90,13 @@ test("signed exams keep section and semester context when filtering and followin
       await pending.press("Space");
       await page.keyboard.press("Escape");
       await expect(dateFilter).toBeFocused();
-      await expect(undated).toHaveCount(1);
-      await apply.click();
+
       await expect(undated).toHaveCount(0);
       await dateFilter.click();
       await expect(pending).not.toBeChecked();
       await upcoming.uncheck();
       await pending.check();
       await page.keyboard.press("Escape");
-      await apply.click();
       await expect(rows).toHaveCount(1);
       await expect(undated).toHaveCount(1);
       await expect(
@@ -118,7 +112,6 @@ test("signed exams keep section and semester context when filtering and followin
   await clearDate.click();
   await page.mouse.move(0, 0);
   await page.keyboard.press("Escape");
-  await apply.click();
   await expect(rows).toHaveCount(5);
   await expect(
     main.locator('a[href="/catalog/sections/9902006#exams"]'),
@@ -146,27 +139,24 @@ test("signed exams keep section and semester context when filtering and followin
         .locator(`[data-filter-field="${field}"]:visible`)
         .getByRole("checkbox", { name: value, exact: true })
         .check();
-      await expect(rows).toHaveCount(5);
+      await expect(rows).toHaveCount(field === "course" ? 2 : 1);
       await page.mouse.move(0, 0);
       await page.keyboard.press("Escape");
     }
-    await apply.click();
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText(offerings[0].code);
 
     if (mobile) {
-      await expect(more).toHaveAttribute("aria-expanded", "false");
-      await more.click();
+      await expect(more).toHaveAttribute("aria-expanded", "true");
     }
     await headers.getByRole("button", { name: "Batch", exact: true }).click();
     await page
       .locator('[data-filter-field="examBatch"]:visible')
       .getByRole("button", { name: "Clear", exact: true })
       .click();
-    await expect(rows).toHaveCount(1);
+    await expect(rows).toHaveCount(2);
     await page.mouse.move(0, 0);
     await page.keyboard.press("Escape");
-    await apply.click();
     await expect(rows).toHaveCount(2);
     await tableButton.click();
     await expect(table.locator("tbody tr")).toHaveCount(2);
@@ -196,7 +186,6 @@ test("signed exams keep section and semester context when filtering and followin
         await clearDate.click();
         await page.mouse.move(0, 0);
         await page.keyboard.press("Escape");
-        await apply.click();
         await expect(rows).toHaveCount(5);
       }
       const href = `/catalog/sections/${jwId}#exams`;

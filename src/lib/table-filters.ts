@@ -24,7 +24,6 @@ export type TableFilterLabels = {
 };
 
 export type TableFilterCopy = {
-  applyFilters: string;
   tableFilters: TableFilterLabels;
 };
 

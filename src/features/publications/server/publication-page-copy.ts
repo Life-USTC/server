@@ -52,7 +52,6 @@ export function getPublicationPageCopy(
     pageDescription: type
       ? shell.hub.descriptions[destination]
       : publications.pageDescription,
-    applyShort: messages[locale].common.applyShort,
     retry: messages[locale].comments.retry,
     endlessScroll: messages[locale].common.endlessScroll,
   };

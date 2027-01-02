@@ -21,7 +21,6 @@ let {
   commonCopy,
   values,
   onchange,
-  onapply,
   copy,
   displayName,
   formatDate,
@@ -32,7 +31,6 @@ let {
   commonCopy: AdminUsersCommonCopy;
   values: Record<string, string>;
   onchange: (patch: Record<string, string>) => void;
-  onapply: (event: SubmitEvent) => void;
   copy: AdminUsersCopy & { noResults: string };
   displayName: AdminUserFormatter;
   formatDate: (value: Date | string | null | undefined) => string;
@@ -67,7 +65,7 @@ const fields = $derived(adminUserTableFields(copy));
     {onchange}
     labels={commonCopy.tableFilters}
     idPrefix={`admin-users-${view}-${field.name}`}
-    formId={`admin-user-search-${view}-form`}
+    formId="admin-users-filters"
   />
 {/snippet}
 
@@ -83,7 +81,7 @@ const fields = $derived(adminUserTableFields(copy));
       <CollectionEmpty variant="compact" description={copy.noResults} />
     {/snippet}
     {#snippet mobileHeader()}
-      <AdminUsersSearchCard id="admin-user-search-mobile" {commonCopy} {copy} {values} {onchange} {onapply} />
+      <AdminUsersSearchCard id="admin-user-search-mobile" {commonCopy} {copy} {values} {onchange} />
       {#each fields as field, index (field.name)}
         {@render column(index, "mobile")}
       {/each}
@@ -121,7 +119,7 @@ const fields = $derived(adminUserTableFields(copy));
     {#snippet header()}
       <thead>
         <TableControlsRow colspan={7}>
-          <AdminUsersSearchCard id="admin-user-search-desktop" {commonCopy} {copy} {values} {onchange} {onapply} />
+          <AdminUsersSearchCard id="admin-user-search-desktop" {commonCopy} {copy} {values} {onchange} />
         </TableControlsRow>
         <tr>
           <th scope="col" class="w-[22%]">{@render column(0)}</th>

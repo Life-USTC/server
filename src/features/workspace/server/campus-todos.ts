@@ -15,12 +15,16 @@ type Target = {
 
 // Stable per owner and source across saves from different article links.
 // A user-created to-do with the same title never shares this identity.
-function prefix(userId: string, occurrence: string) {
+export function campusTodoPrefix(userId: string, occurrence: string) {
   return (
     "campus-" +
     hash("sha256", JSON.stringify([userId, occurrence]), "hex") +
     "-"
   );
+}
+
+export function campusTodoKey(id: string) {
+  return id.match(/^campus-[a-f0-9]{64}-/)?.[0];
 }
 
 export async function removeCampusTodos(
@@ -31,7 +35,7 @@ export async function removeCampusTodos(
   await tx.todo.deleteMany({
     where: {
       userId,
-      id: { startsWith: prefix(userId, occurrence) },
+      id: { startsWith: campusTodoPrefix(userId, occurrence) },
       completed: false,
       updatedAt: { equals: tx.todo.fields.createdAt },
     },
@@ -50,7 +54,7 @@ export async function saveCampusTodos(
     if (!end || end <= now) return;
     // Day-only bounds are exclusive at the following Shanghai midnight.
     data.push({
-      id: prefix(userId, target.occurrence) + key,
+      id: campusTodoPrefix(userId, target.occurrence) + key,
       userId,
       title,
       dueAt: day ? new Date(+end - 1) : end,

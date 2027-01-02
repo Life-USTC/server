@@ -107,22 +107,16 @@ const advancedCount = $derived(
     Number(draft.values.fold === "1"),
 );
 const dirty = $derived(
-  Object.entries(publicationFilterValues(appliedFilters)).some(
-    ([name, value]) => (draft.values[name] ?? "") !== value,
-  ),
+  (draft.values.query ?? "").trim() !== (appliedFilters.query ?? ""),
 );
 function change(patch: Record<string, string>) {
   draft.update(patch);
 }
 function reset() {
   const scope = { type: data.filters.type };
-  draft.update(publicationFilterValues(scope));
+  draft.replace(publicationFilterValues(scope));
   filtersOpen = false;
   void goto(publicationListHref(scope), { reset: false });
-}
-function apply(event: SubmitEvent) {
-  // Preserve the native portal submitter until SvelteKit constructs FormData.
-  draft.submit(event);
 }
 const returnHref = $derived(
   publicationListHref(data.filters, data.publications.pagination.page),
@@ -206,7 +200,7 @@ function removeFilter(event: MouseEvent, href: string) {
   // Compare against the actual target URL value so an explicitly empty source
   // or level draft is not replaced by the target's remaining applied IDs.
   if (draft.remove(event, [filter.name], filter.targetAppliedPatch))
-    draft.update({ [filter.name]: value });
+    draft.replace({ [filter.name]: value });
 }
 </script>
 
@@ -233,7 +227,7 @@ function removeFilter(event: MouseEvent, href: string) {
   {/snippet}
   {#snippet toolbar()}
     <div class="grid min-w-0 gap-3">
-      <form id="publication-filters" class="min-w-0" method="get" action={scenePath} onsubmit={apply}>
+      <form id="publication-filters" class="min-w-0" method="get" action={scenePath} onsubmit={draft.submit} use:draft.autoSubmit data-sveltekit-reset="false" data-sveltekit-replacestate>
         {#if draft.values.keyword}<input type="hidden" name="keyword" value={draft.values.keyword} />{/if}
         {#each publicationFilterIds(draft.values.source) as source (source)}<input type="hidden" name="source" value={source} />{/each}
         {#each publicationFilterLevels(draft.values.organizationLevel) as level (level)}<input type="hidden" name="organizationLevel" value={level} />{/each}
@@ -261,18 +255,17 @@ function removeFilter(event: MouseEvent, href: string) {
             {/await}
           {/snippet}
           {#snippet advancedFooter()}
-            <FilterActions form="publication-filters" applyLabel={copy.applyFilters} resetLabel={copy.clearFilters} onreset={reset} disabled={!ready} />
+            <FilterActions resetLabel={copy.clearFilters} onreset={reset} disabled={!ready} />
           {/snippet}
           {#snippet actions()}
             {#if !filtersOpen}
-              <FilterActions applyLabel={copy.applyFilters} shortApplyLabel={copy.applyShort} resetLabel={copy.clearFilters} onreset={reset} disabled={!ready} />
+              <FilterActions compact resetLabel={copy.clearFilters} onreset={reset} disabled={!ready} />
             {/if}
           {/snippet}
         </FilterToolbar>
       </form>
-      {#if dirty}<p class="text-sm text-muted-foreground" role="status">{copy.pendingFilters}</p>{/if}
       <ActiveFilters
-        items={activeFilters.filter(filter => filter.name !== "query" || dirty).map((filter) => ({
+        items={activeFilters.filter(filter => filter.name !== "query").map((filter) => ({
           ...filter, removeLabel: copy.removeFilter.replace("{filter}", () => filter.label),
         }))}
         ariaLabel={copy.activeFilters}

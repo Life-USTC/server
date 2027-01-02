@@ -7,11 +7,16 @@ import { Button } from "#lib/components/ui/button/index.js";
 import { NativeSelect } from "#lib/components/ui/native-select/index.js";
 import CampusEntry from "@/features/agent/components/CampusEntry.svelte";
 import { timelineHref, views } from "@/features/agent/lib/timeline";
+import { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
 import type { PageProps } from "./$types";
 
 let { data }: PageProps = $props();
 const c = $derived(data.copy);
 const filters = $derived(data.filters);
+const draft = createFilterDraft(() => ({
+  query: filters.query,
+  kind: filters.kind,
+}));
 const from = $derived(timelineHref(filters));
 const options = $derived([
   { value: "all", label: c.kind.all },
@@ -44,7 +49,7 @@ const options = $derived([
           </Button>
         {/each}
       </nav>
-      <form class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-1 lg:justify-end" action={timelineHref()} method="GET">
+      <form class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-1 lg:justify-end" action={timelineHref()} method="GET" use:draft.autoSubmit onsubmit={draft.submit} data-sveltekit-reset="false" data-sveltekit-replacestate>
         <input type="hidden" name="view" value={filters.view} />
         <div class="min-w-0 grow basis-32 lg:max-w-sm">
           <SearchField
@@ -53,12 +58,12 @@ const options = $derived([
             label={c.search}
             placeholder={c.placeholder}
             maxlength={100}
-            value={filters.query}
+            value={draft.values.query}
+            oninput={(event) => draft.update({query: event.currentTarget.value})}
           />
         </div>
         <div class="flex min-w-0 flex-wrap items-center gap-2">
-          <NativeSelect class="max-w-full" name="kind" aria-label={c.filter} {options} value={filters.kind} />
-          <Button type="submit" class="max-md:px-2">{c.search}</Button>
+          <NativeSelect class="max-w-full" name="kind" aria-label={c.filter} {options} value={draft.values.kind} onchange={(event) => draft.update({kind: event.currentTarget.value})} />
           {#if filters.query || filters.kind !== "all"}
             <Button size="icon" aria-label={c.reset} title={c.reset} variant="ghost" href={timelineHref({ view: filters.view })}>
               <RotateCcw aria-hidden="true" />

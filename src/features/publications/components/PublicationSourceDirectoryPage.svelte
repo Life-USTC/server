@@ -1,13 +1,10 @@
 <script lang="ts">
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
-import PageSectionNav from "#lib/components/PageSectionNav.svelte";
 import Panel from "#lib/components/Panel.svelte";
-import ResultsSummary from "#lib/components/ResultsSummary.svelte";
 import SearchField from "#lib/components/SearchField.svelte";
 import TableControlsRow from "#lib/components/TableControlsRow.svelte";
 import TableFieldFilter from "#lib/components/TableFieldFilter.svelte";
-import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
 import { formatShanghaiDate } from "#lib/time/shanghai-format.js";
@@ -28,7 +25,6 @@ type Props = {
 
 let { copy, data }: Props = $props();
 let draft = $state<Record<string, string>>({});
-let applied = $state<Record<string, string>>({});
 const columns = $derived<TableFilterField[][]>([
   [
     { name: "name", label: copy.source },
@@ -56,23 +52,11 @@ const levelField = $derived<TableFilterField>({
 function change(patch: Record<string, string>) {
   draft = { ...draft, ...patch };
 }
-function apply(event: SubmitEvent) {
-  event.preventDefault();
-  applied = { ...draft };
-}
-
 function levelLabel(level: PublicationSourceOrganizationLevel) {
   return copy.organizationLevelLabels[level] ?? level;
 }
 
 const publicationType = $derived(data.publicationType);
-
-function levelHref(level: PublicationSourceOrganizationLevel) {
-  return publicationListHref({
-    type: publicationType,
-    organizationLevel: [level],
-  });
-}
 
 function sourceHref(id: string) {
   return publicationListHref({ type: publicationType, source: [id] });
@@ -87,86 +71,41 @@ function formatLastPublished(source: PublicationSourceSummary) {
   );
 }
 
-function countSummary(
-  template: string,
-  sourceCount: number,
-  publicationCount: number,
-) {
-  return template
-    .replace(
-      "{sources}",
-      (sourceCount === 1 ? copy.sourceCountOne : copy.sourceCountOther).replace(
-        "{count}",
-        String(sourceCount),
-      ),
-    )
-    .replace(
-      "{publications}",
-      (publicationCount === 1
-        ? copy.publicationCountOne
-        : copy.publicationCountOther
-      ).replace("{count}", String(publicationCount)),
-    );
-}
-
-function groupSummary(sourceCount: number, publicationCount: number) {
-  return countSummary(copy.sourcesGroupSummary, sourceCount, publicationCount);
-}
-
-function totalsSummary() {
-  return countSummary(
-    copy.sourcesTotals,
-    data.directory.totals.sourceCount,
-    data.directory.totals.publicationCount,
-  );
-}
-
 function matchesQuery(source: PublicationSourceSummary, query: string) {
   if (!query) return true;
   const haystack = `${source.name} ${source.hosts.join(" ")}`.toLowerCase();
   return haystack.includes(query);
 }
 
-const normalizedQuery = $derived((applied.query ?? "").trim().toLowerCase());
-const filteredGroups = $derived(
+const normalizedQuery = $derived((draft.query ?? "").trim().toLowerCase());
+const sources = $derived(
   data.directory.groups
-    .map((group) => {
-      const sources = group.sources.filter(
-        (source) =>
-          matchesQuery(source, normalizedQuery) &&
-          matchTableFilter(group.organizationLevel, levelField, applied) &&
-          columns
-            .flat()
-            .every((field) =>
-              matchTableFilter(
-                field.name === "hosts"
-                  ? source.hosts
-                  : field.name === "lastPublishedAt"
-                    ? source.lastPublishedAt
-                      ? formatShanghaiDate(source.lastPublishedAt)
-                      : null
-                    : field.name === "publicationCount"
-                      ? source.publicationCount
-                      : source.name,
-                field,
-                applied,
-              ),
+    .filter((group) =>
+      matchTableFilter(group.organizationLevel, levelField, draft),
+    )
+    .flatMap((group) => group.sources)
+    .filter(
+      (source) =>
+        matchesQuery(source, normalizedQuery) &&
+        columns
+          .flat()
+          .every((field) =>
+            matchTableFilter(
+              field.name === "hosts"
+                ? source.hosts
+                : field.name === "lastPublishedAt"
+                  ? source.lastPublishedAt
+                    ? formatShanghaiDate(source.lastPublishedAt)
+                    : null
+                  : field.name === "publicationCount"
+                    ? source.publicationCount
+                    : source.name,
+              field,
+              draft,
             ),
-      );
-      if (sources.length === 0) return null;
-      return {
-        ...group,
-        sources,
-        sourceCount: sources.length,
-        publicationCount: sources.reduce(
-          (total, source) => total + source.publicationCount,
-          0,
-        ),
-      };
-    })
-    .filter((group) => group !== null),
+          ),
+    ),
 );
-const levelIndex = $derived(filteredGroups);
 </script>
 
 {#snippet column(index: number, suffix: string)}
@@ -185,14 +124,6 @@ const levelIndex = $derived(filteredGroups);
   {#if data.directory.groups.length === 0}
     <EmptyState variant="results" title={copy.sourcesEmptyTitle} />
   {:else}
-    <form id="source-directory-filters" onsubmit={apply} class="flex flex-wrap items-end gap-3">
-      <TableFieldFilter label={levelField.label} fields={[levelField]} values={draft} onchange={change} labels={data.tableFilterLabels} idPrefix="sources-level" formId="source-directory-filters" />
-      <Button type="submit">{data.applyFiltersLabel}</Button>
-    </form>
-    <ResultsSummary summary={totalsSummary()} />
-    {#if levelIndex.length > 0}
-      <PageSectionNav ariaLabel={copy.organizationLevel} items={levelIndex.map((group) => ({ href: "#level-" + group.organizationLevel, label: levelLabel(group.organizationLevel), meta: group.sourceCount }))} />
-    {/if}
     <Panel>
       <Table containerLabel={copy.sourcesPageTitle} class="table-fixed">
         <colgroup>
@@ -203,10 +134,11 @@ const levelIndex = $derived(filteredGroups);
         <caption class="sr-only">{copy.sourcesPageTitle}</caption>
         <thead class="bg-muted/30">
           <TableControlsRow colspan={3}>
-            <div class="flex w-full min-w-0 flex-wrap items-center gap-2">
+            <form id="source-directory-filters" onsubmit={(event) => event.preventDefault()} class="flex w-full min-w-0 items-center gap-2">
               <SearchField id="publication-source-directory-query" form="source-directory-filters" label={copy.searchSources} placeholder={copy.searchSources} value={draft.query ?? ""} oninput={(event) => change({ query: event.currentTarget.value })} maxlength={200} />
-              <div class="flex flex-wrap gap-2 xl:hidden">{#each columns as _, index (index)}{@render column(index, "mobile")}{/each}</div>
-            </div>
+              <TableFieldFilter label={levelField.label} fields={[levelField]} values={draft} onchange={change} labels={data.tableFilterLabels} idPrefix="sources-level" formId="source-directory-filters" />
+            </form>
+            <div class="flex flex-wrap gap-2 xl:hidden">{#each columns as _, index (index)}{@render column(index, "mobile")}{/each}</div>
           </TableControlsRow>
           <tr class="hidden xl:table-row">
             <th class="h-9">{@render column(0, "desktop")}</th>
@@ -214,28 +146,14 @@ const levelIndex = $derived(filteredGroups);
             <th class="h-9 w-32">{@render column(2, "desktop")}</th>
           </tr>
         </thead>
-        {#if levelIndex.length === 0}
-          <tbody>
+        <tbody>
+          {#if sources.length === 0}
             <tr><td colspan={3}>{copy.sourceSearchEmpty}</td></tr>
-          </tbody>
-        {/if}
-        {#each levelIndex as group (group.organizationLevel)}
-          <tbody id={"level-" + group.organizationLevel} class="scroll-mt-20">
-            <tr>
-              <th colspan={3} scope="rowgroup" class="h-auto whitespace-normal py-3">
-                <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <h2 class="section-heading">{levelLabel(group.organizationLevel)}</h2>
-                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span class="text-sm text-muted-foreground">{groupSummary(group.sourceCount, group.publicationCount)}</span>
-                    <a class="text-sm text-primary-text underline underline-offset-4" href={levelHref(group.organizationLevel)}>{copy.viewSourceArticles}</a>
-                  </div>
-                </div>
-              </th>
-            </tr>
+          {:else}
             <tr class="xl:hidden">
               <td colspan={3} class="p-0">
                 <Item.Group rows role="list">
-                  {#each group.sources as source (source.id)}
+                  {#each sources as source (source.id)}
                     {@const lastPublished = formatLastPublished(source)}
                     <div role="listitem">
                       <Item.Root size="sm" class="py-2">
@@ -257,7 +175,7 @@ const levelIndex = $derived(filteredGroups);
                 </Item.Group>
               </td>
             </tr>
-            {#each group.sources as source (source.id)}
+            {#each sources as source (source.id)}
               {@const lastPublished = formatLastPublished(source)}
               <tr class="hidden xl:table-row has-[a:hover]:bg-muted/50" data-publication-source={source.id}>
                 <td class="py-2 align-middle">
@@ -268,8 +186,8 @@ const levelIndex = $derived(filteredGroups);
                 <td class="py-2 align-middle whitespace-nowrap tabular-nums text-muted-foreground">{lastPublished ?? "—"}</td>
               </tr>
             {/each}
-          </tbody>
-        {/each}
+          {/if}
+        </tbody>
       </Table>
     </Panel>
   {/if}

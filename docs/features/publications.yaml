@@ -2,7 +2,7 @@ kind: feature
 id: publications
 name: Publications / Public Read and Crawler Ingestion
 rationale:
-- Source directory organization levels are primary grouping headings; source hosts remain secondary identity context and must appear in both desktop and mobile rows.
+- Source directory organization levels are filters only; source hosts remain secondary identity context and must appear in both desktop and mobile rows.
 areas:
 - catalog
 - platform
@@ -392,16 +392,13 @@ requirements:
     - Empty and URL-only summaries are omitted.
     - Long embedded URLs are shortened and marked for a single-line clamp.
 - id: publications.source-directory-global-search
-  rule: The source directory has one global name-and-host search across organization groups, data-column filters for source identity, host, publication count and last publication date, and an organization-level multi-select above the table. Search and column drafts take effect together through one Apply filters action. Its header remains reachable after an empty result, and the same group anchors work on mobile and desktop.
-  rationale: One semantic table owns the global search and organization row groups, so each existing
-    level-* fragment has one target. Compact views keep Item cards inside those groups while reusing
-    the same header.
+  rule: The source directory has one global name-and-host search across organization groups, data-column filters for source identity, host, publication count and last publication date, and an organization-level multi-select to the right of the search field on the same row. Search and filter changes take effect immediately. Its header remains reachable after an empty result. Show one flat list without totals, group headings or anchors on mobile and desktop.
   surfaces:
   - web
   acceptance:
     - Exactly one search input appears in the table header and filters across all groups.
-    - Organization multi-select and numeric publication-count comparisons remain draft until the one page-level Apply filters action; an empty numeric result retains the column controls for recovery.
-    - The original group fragment targets the visible group, and clearing an unmatched search restores both groups without horizontal document overflow.
+    - Organization multi-select and numeric publication-count comparisons refresh the list immediately; an empty numeric result retains the column controls for recovery.
+    - Clearing an unmatched search restores all sources without horizontal document overflow.
 - id: publications.source-directory-last-published
   rule: The source directory never shows the empty-state never-published label when a source already has
     readable content but no dated revision; empty sources may still show that label.
@@ -841,7 +838,7 @@ requirements:
     given: Two WeChat sources, a withdrawn item, a full article and an article with only metadata.
     when: Browse sources, filter by group or account, and open the articles.
     then:
-    - The directory groups the accounts under 微信公众号 in Chinese. Each count and account link
+    - The directory offers 微信公众号 as a filter in Chinese. Each count and account link
       covers only that account. Both public articles match the group filter.
     - A metadata-only detail uses its single registered cover if available, retains the supplied
       summary and links to the original. It never presents that summary as the article body.
@@ -956,11 +953,11 @@ requirements:
       undated articles. An out-of-range Web page redirects to the last page with its filters intact,
       including page numbers beyond the database integer range. Empty results use page one.
 - id: publications.filter-draft-toolbar
-  rule: News filters use search, common type, More source/organization/fold fields, and URL-applied chips in that order. These controls share one native GET draft, one Apply and adjacent Reset. Type edits and closing More do not submit or discard the draft. Pending and superseded responses preserve newer edits; explicit Reset, history and unrelated navigation initialize the target URL state.
+  rule: News and notices update search, source, organization and fold filters automatically using one GET form. Keep the panel open across filter updates. Retain Reset. Pending and superseded responses preserve newer edits; explicit Reset, history and unrelated navigation initialize the target URL state.
   acceptance:
-    - One native form submits the current draft; no early type navigation or separate More/search submission path remains. The submitter remains attached through native FormData construction.
+    - Wait for a pause in text input and the end of composition before refreshing. Preserve focus and replace the current history entry. Enter can submit immediately.
     - Source alternatives retain OR semantics and type/organization conditions intersect; fold, repeated/canonical URLs, page reset, unknown filters, endless append and detail return retain their existing rules.
-    - Applied chips describe only the target URL and preserve complete readable labels; dirty fields are explicitly marked unapplied. Native chip removal changes only its own intent, preserving other dirty fields and explicit empty/multiselect choices. Modified/new-tab clicks do not alter the current draft.
+    - Applied chips describe only the target URL and preserve complete readable labels. Native chip removal changes only its own intent, preserving other dirty fields and explicit empty/multiselect choices. Modified/new-tab clicks do not alter the current draft.
     - Reset/history follow their target URL; incremental loading does not clear drafts.
 - id: publications.public-empty-state
   rule: An empty News result distinguishes no public publications from no matches within an existing public collection. A bounded existence read reuses the complete public visibility predicate, excluding deleted, tombstoned, missing-current and nonpublic publication/revision records. Without a search, publication dates descend with undated records last. Folded lists keep the same representative rules.
@@ -1077,7 +1074,6 @@ capabilities:
         web:
           primary:
           - source.name
-          - source.organizationLevel
           secondary:
           - source.allowedHosts
           - source.publicationCount
@@ -1085,7 +1081,7 @@ capabilities:
           tertiary:
           - source.id
       items:
-      - Organization-level groups link to the filtered publication list.
+      - Each source links to the publication list filtered by that source.
   publication-ingestion:
     auth: internal
     web: unavailable

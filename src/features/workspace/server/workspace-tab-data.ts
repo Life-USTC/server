@@ -2,6 +2,10 @@ import { listTodos } from "@/features/todos/server/todo-service";
 import type { TodoPriority } from "@/generated/prisma/client";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 
+import type { TodoOrigin } from "../lib/workspace-controller-types";
+import { campusTodoKey } from "./campus-todos";
+import { campusTodoOrigins } from "./campus-watches";
+
 export type {
   HomeworkSummaryItem,
   SectionOption,
@@ -14,6 +18,7 @@ export {
 } from "@/features/subscriptions/server/subscription-read-model";
 
 export type TodoItem = {
+  origin?: TodoOrigin;
   id: string;
   title: string;
   content: string | null;
@@ -33,8 +38,14 @@ export async function getTodosTabData(
     scope === "pending" ? false : undefined,
   );
 
+  const origins =
+    scope === "all" && todos.some((todo) => campusTodoKey(todo.id))
+      ? await campusTodoOrigins(userId)
+      : undefined;
+
   return todos.map((todo) => ({
     id: todo.id,
+    origin: origins?.get(campusTodoKey(todo.id) ?? ""),
     title: todo.title,
     content: todo.content ?? null,
     completed: todo.completed,

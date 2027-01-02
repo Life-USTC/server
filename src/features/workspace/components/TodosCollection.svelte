@@ -18,6 +18,7 @@ import type {
 } from "@/features/workspace/lib/workspace-controller-types";
 import { todoPriorityVariant } from "../lib/todos/display";
 import type { TodoDisplay } from "../lib/todos/tab-display";
+import TodoOriginLink from "./TodoOriginLink.svelte";
 
 let {
   display,
@@ -94,6 +95,7 @@ let {
                     >{todo.title}</span>
                   </button>
                 </Item.Title>
+                <TodoOriginLink origin={todo.origin} labels={todosCopy.origin} />
                 <Item.Description
                   class="line-clamp-none flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 break-words"
                 >
@@ -148,6 +150,7 @@ let {
               >
                 <TruncatedText text={todo.title} lines={2} />
               </button>
+              <TodoOriginLink origin={todo.origin} labels={todosCopy.origin} />
             </td>
             <td>
               {@render priority(todo)}

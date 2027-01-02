@@ -12,9 +12,9 @@ import {
   adminUserSuspensionLabel,
 } from "@/features/admin/lib/admin-users-display";
 import { createEndlessList } from "@/lib/navigation/endless-list.svelte";
+import { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
 import { tableFilterPageHref } from "@/lib/table-filter-query";
 import { createCampusTimestampFormatter } from "@/lib/time/shanghai-format";
-import { goto } from "$app/navigation";
 import type { PageData } from "./$types";
 
 let { data }: { data: PageData } = $props();
@@ -46,14 +46,7 @@ function replaceUser(user: AdminUserRow) {
   feed.updateItem(user);
 }
 
-let draft = $derived<Record<string, string>>({ ...data.filters });
-function change(patch: Record<string, string>) {
-  draft = { ...draft, ...patch };
-}
-function apply(event: SubmitEvent) {
-  event.preventDefault();
-  void goto(tableFilterPageHref("/admin/users", draft));
-}
+const draft = createFilterDraft(() => data.filters);
 </script>
 
 <svelte:head><title>{copy.title} - Life@USTC</title></svelte:head>
@@ -69,11 +62,15 @@ function apply(event: SubmitEvent) {
       {/snippet}
     </PageHeader>
   {/snippet}
+  <form id="admin-users-filters" method="get" action="/admin/users" use:draft.autoSubmit onsubmit={draft.submit} data-sveltekit-reset="false" data-sveltekit-replacestate>
+    {#each Object.entries(draft.values) as [name, value] (name)}
+      {#if value}<input type="hidden" {name} {value} />{/if}
+    {/each}
+  </form>
   <AdminUsersTableCard
     {commonCopy}
-    values={draft}
-    onchange={change}
-    onapply={apply}
+    values={draft.values}
+    onchange={draft.update}
     {copy}
     displayName={adminUserDisplayName}
     {formatDate}

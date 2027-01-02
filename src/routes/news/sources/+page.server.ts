@@ -28,7 +28,6 @@ export const load: PageServerLoad = async (event) => {
 
     copy,
     tableFilterLabels: common.tableFilters,
-    applyFiltersLabel: common.applyFilters,
     socialMetadata: updateSocialMetadata(layoutData.socialMetadata, {
       description: copy.sourcesPageDescription,
       title: `${copy.sourcesPageTitle} - Life@USTC`,

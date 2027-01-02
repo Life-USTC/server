@@ -84,7 +84,6 @@ test("saved news and notices have separate results and page counts", async ({
     expect(notice.pathname).toMatch(/^\/notices\/[^/]+$/);
     expect(notice.searchParams.get("from")).toBe(`${notices}&search=${source}`);
     await main.locator("input[name=search]").fill("Saved story");
-    await main.locator("form[role=search] button[type=submit]").click();
     await expect(page).toHaveURL(
       (url) =>
         url.pathname === "/notices" &&

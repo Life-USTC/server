@@ -227,7 +227,6 @@ test("global saved search, a single directory and a detail page share the same e
     ).toBeVisible();
     const type = page.locator("main select[name=type]");
     await type.selectOption("event");
-    await page.locator("main form[role=search] button[type=submit]").click();
     await expect(page).toHaveURL(/type=event/);
     await expect(items.locator(eventLink)).toBeVisible();
     await expect(
@@ -428,7 +427,7 @@ test("joined roles constrain the same class when grouping and browsing its teach
   const role = dialog.locator("[data-filter-field=kind]");
   await expect(role.getByRole("checkbox", { name: "旁听" })).toBeChecked();
   await role.getByRole("checkbox", { name: "普通" }).click();
-  await dialog.getByRole("button", { name: "应用筛选" }).click();
+  await page.keyboard.press("Escape");
   await expect(rows).toHaveCount(2);
   expect(
     new URL(page.url()).searchParams.get("kind")?.split(",").sort(),

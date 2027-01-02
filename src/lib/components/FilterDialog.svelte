@@ -19,6 +19,7 @@ let {
   actions: Snippet;
 } = $props();
 afterNavigate(({ shallow, type }) => {
+  if (type === "form") return;
   if (!shallow || type !== "goto") open = false;
 });
 </script>

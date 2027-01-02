@@ -301,13 +301,14 @@ test("notice search resets filters without leaving notices", async ({
     name: "Group reprints of the same article",
   });
   await fold.click();
+  await expect(page).toHaveURL((url) => url.searchParams.get("fold") === "1");
+  await expect(sheet).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
-  await expect(page).toHaveURL("/notices");
   await expect(search).toHaveValue("2027 保研");
   await more.click();
   await expect(fold).toBeChecked();
-  await sheet.getByRole("button", { name: "Apply filters" }).click();
+  await page.keyboard.press("Escape");
   await expect(
     main.getByText("Also searched for 推荐免试 · 推免"),
   ).toBeVisible();
@@ -343,7 +344,6 @@ test("activity search shows expanded terms, finds a venue and recovers from no m
     main.getByRole("link", { name: /^五育活动 · 志愿服务/ }),
   ).toBeVisible();
   await search.fill("摄影 图书馆");
-  await main.getByRole("button", { name: "Apply filters" }).click();
   await expect(
     main.getByRole("link", { name: /^社团周末活动 · 校园摄影/ }),
   ).toBeVisible();

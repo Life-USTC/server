@@ -155,8 +155,6 @@
     "unknown": "未知",
     "campusServices": "校园服务",
     "close": "关闭",
-    "applyShort": "应用",
-    "applyFilters": "应用筛选",
     "taskFilters": {
       "dateRangeHint": "请填写起止日期，开始日期不能晚于结束日期。",
       "search": "搜索标题",
@@ -1660,7 +1658,6 @@
     "noSemester": "无学期",
     "filters": {
       "any": "不限",
-      "apply": "应用筛选",
       "exactCredits": "精确匹配学分数，例如 2.5。",
       "sortBy": "排序字段",
       "defaultSort": "默认顺序",
@@ -2582,6 +2579,11 @@
     "anonymousLabel": "匿名"
   },
   "todos": {
+    "origin": {
+      "activity": "来自活动",
+      "notice": "来自公告",
+      "news": "来自新闻"
+    },
     "linkUnavailable": "无法查看这条待办，可能已删除或属于其他账户。",
     "backToList": "返回待办列表",
     "title": "待办事项",
@@ -3453,7 +3455,6 @@
     "topicScope": "订阅只按这个主题匹配。",
     "phraseScope": "订阅时也会在正文开头查找这个短语。",
     "keyword": "关键词 · {keyword}",
-    "pendingFilters": "更改尚未应用。",
     "foldedNewestFirst": "已合并同名同日转载，按发布时间由新到旧，无日期的置后。",
     "newestFirst": "按发布时间由新到旧，无发布时间的置后。",
     "noMatchDescription": "试试其他关键词或清除筛选条件。",
@@ -3486,7 +3487,6 @@
       "thirtyDays": "近 30 天"
     },
     "alsoSearch": "同时搜索",
-    "applyFilters": "应用筛选",
     "clearFilters": "重置",
     "emptyTitle": "暂无公开内容",
     "emptyDescription": "换一个筛选条件，或稍后再来看看。",
@@ -3513,14 +3513,11 @@
     "sourcesTitle": "来源目录",
     "sourcesPageTitle": "新闻来源目录",
     "sourcesPageDescription": "按组织层级浏览已接入的新闻与通知来源，查看各来源的内容数量与最近发布时间。",
-    "sourcesTotals": "共 {sources}、{publications}",
     "sourcesEmptyTitle": "暂无新闻来源",
-    "sourcesGroupSummary": "{sources} · {publications}",
     "sourceArticleCount": "内容数",
     "lastPublishedAt": "最近发布",
     "neverPublished": "暂无发布",
     "sourceHosts": "站点",
-    "viewSourceArticles": "查看该来源的内容",
     "backToSources": "返回来源目录",
     "organizationLevel": "组织层级",
     "organizationLevelFilter": "按组织层级筛选",
@@ -3568,10 +3565,6 @@
     "inlineImagesFailed": "部分正文图片加载失败。",
     "retryImages": "重试图片",
     "retryingImages": "正在重新加载正文图片…",
-    "sourceCountOne": "{count} 个来源",
-    "sourceCountOther": "{count} 个来源",
-    "publicationCountOne": "{count} 篇内容",
-    "publicationCountOther": "{count} 篇内容",
     "topics": "标签"
   },
   "campusMap": {

@@ -28,7 +28,7 @@ test("filter teaching sections by campus and open a course section", async ({
     dialog.getByRole("checkbox", { name: "Gaoxin Campus", exact: true }),
   ).toBeVisible();
   await dialog.getByRole("checkbox", { name: "East Campus" }).click();
-  await dialog.getByRole("button", { name: "Apply filters" }).click();
+  await page.keyboard.press("Escape");
   await expect(page).toHaveURL(
     (url) =>
       url.searchParams.get("search") === "ASTRON1501" &&

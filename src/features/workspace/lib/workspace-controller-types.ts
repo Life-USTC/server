@@ -45,7 +45,14 @@ export type WorkspaceHomeworkItem = WorkspaceRecord & {
   title: string;
 };
 
+export type TodoOrigin = {
+  kind: "activity" | "news" | "notice";
+  title: string;
+  href: string;
+};
+
 export type WorkspaceTodoItem = WorkspaceRecord & {
+  origin?: TodoOrigin;
   completed: boolean;
   content?: string | null;
   dueAt?: Date | string | null;

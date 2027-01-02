@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { hashPassword } from "better-auth/crypto";
 import { Client } from "pg";
 
 test.use({ locale: "zh-CN" });
@@ -38,18 +39,13 @@ test("only the owner follows the current statement, opts in and sees a corrected
     await expect(res).toBeOK();
     return (await res.json()).navigation.unreadActivityNotificationsCount;
   };
-  const signed = await user.post(signIn, {
-    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-  });
-  await expect(signed).toBeOK();
-  const owner = (await signed.json()).user.id;
-  await expect(
-    await other.post(signIn, {
-      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
-    }),
-  ).toBeOK();
+  const owner = randomUUID();
   const ics = `/api/calendar-feeds/${owner}.ics`;
-  const post = (action: string, version: string, expectedUserId = owner) =>
+  const post = (
+    action: string,
+    version: string,
+    expectedUserId: string = owner,
+  ) =>
     user.post(dashboard, {
       headers: { origin: baseURL ?? "", Accept: "text/html" },
       form: { expectedUserId, action, version, occurrence },
@@ -58,6 +54,31 @@ test("only the owner follows the current statement, opts in and sees a corrected
   const date = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
   const end = new Date(`${date}T16:00:00Z`);
   try {
+    // Feed entries and queued rebuilds for the shared viewer outlive a test database reset.
+    const password = randomUUID();
+    await db.query(
+      `INSERT INTO "User"(id,email,"emailVerified",username,name,"updatedAt","calendarFeedToken")
+       VALUES ($1,$1||'@debug.local',true,'watch'||left(replace($1,'-',''),18),'Watch owner',now(),$2)`,
+      [owner, randomUUID()],
+    );
+    await db.query(
+      `INSERT INTO "Account"(id,"userId",type,provider,issuer,"providerAccountId","updatedAt",password)
+       VALUES ($1,$1,'credential','credential','local:credential',$1,now(),$2)`,
+      [owner, await hashPassword(password)],
+    );
+    const signed = await user.post(signIn, {
+      data: { email: `${owner}@debug.local`, password },
+    });
+    await expect(signed).toBeOK();
+    expect((await signed.json()).user.id).toBe(owner);
+    await expect(
+      await other.post(signIn, {
+        data: {
+          email: "dev-admin@debug.local",
+          password: "dev-admin-password",
+        },
+      }),
+    ).toBeOK();
     const initial = await preview();
     await expect(
       await user.put(keyword, { data: { keyword: word, subscribed: true } }),
@@ -131,6 +152,16 @@ test("only the owner follows the current statement, opts in and sees a corrected
         (t: { title: string }) => t.title === title,
       );
     expect(await tasks()).toHaveLength(1);
+    await page.goto("/workspace/todos");
+    const origin = { name: `来自公告 · ${title}`, exact: true };
+    await expect(page.getByRole("link", origin)).toHaveAttribute(
+      "href",
+      `/notices/${id}`,
+    );
+    await page.getByRole("button", { name: title, exact: true }).click();
+    await expect(
+      page.getByRole("dialog").getByRole("link", origin),
+    ).toHaveAttribute("href", `/notices/${id}`);
     await page.goto(path);
     const main = page.getByRole("main");
     const watch = main.getByRole("listitem").filter({
@@ -233,14 +264,7 @@ test("only the owner follows the current statement, opts in and sees a corrected
     await expect(watch).toHaveCount(0);
     expect(await tasks()).toHaveLength(0);
   } finally {
-    await db.query('DELETE FROM "Todo" WHERE "userId"=$1 AND title=$2', [
-      owner,
-      title,
-    ]);
-    await db.query('DELETE FROM "UserCampusWatch" WHERE occurrence=$1', [
-      occurrence,
-    ]);
-    await db.query('DELETE FROM "UserNoticeKeyword" WHERE keyword=$1', [word]);
+    await db.query('DELETE FROM "User" WHERE id=$1', [owner]);
     await db.query('DELETE FROM "Publication" WHERE "sourceId"=$1', [source]);
     await db.query('DELETE FROM "PublicationSource" WHERE id=$1', [source]);
     await db.end();

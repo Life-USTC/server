@@ -62,7 +62,6 @@ const fields = $derived(examTableFields(copy, examRows));
 
 const defaultCompletion = "incomplete,undated";
 let applied = $state<Record<string, string>>({ completion: defaultCompletion });
-let draft = $state<Record<string, string>>({ completion: defaultCompletion });
 let expanded = $state(false);
 let ready = $state(false);
 onMount(() => {
@@ -72,22 +71,14 @@ const filteredExamRows = $derived(
   filterWorkspaceTable(examRows, fields, applied),
 );
 
-function patchDraft(patch: Record<string, string>) {
-  draft = { ...draft, ...patch };
+function change(patch: Record<string, string>) {
+  applied = { ...applied, ...patch };
 }
-function applyFilters(event: SubmitEvent) {
-  event.preventDefault();
-  applied = { ...draft };
-  expanded = false;
-}
-
 function removeFilter(name: string) {
-  draft = withoutWorkspaceFilter(draft, name);
   applied = withoutWorkspaceFilter(applied, name);
 }
 
 function clearExamFilter() {
-  draft = {};
   applied = {};
 }
 
@@ -146,8 +137,8 @@ const exams = $derived(
   <TableColumnHeader {label} disabled={!ready} active={group.some((field) => Boolean(applied[field.name]))}>
     <TableFilterFields
       fields={group}
-      values={draft}
-      onchange={patchDraft}
+      values={applied}
+      onchange={change}
       labels={copy.common.tableFilters}
       idPrefix={`${prefix}-exam-${names[0]}`}
       formId="exam-table-filters"
@@ -168,7 +159,7 @@ const exams = $derived(
   {:else}
     <form
       id="exam-table-filters"
-      onsubmit={applyFilters}
+      onsubmit={(event) => event.preventDefault()}
       class="compact-toolbar flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 md:gap-x-4"
       data-slot="table-filter-apply"
     >
@@ -202,7 +193,6 @@ const exams = $derived(
           {@render columnFilter([field.name], field.label, "extra")}
         {/each}
       </div>
-      <Button type="submit" disabled={!ready} class="max-[22.5rem]:px-3 max-md:ml-auto">{copy.common.applyFilters}</Button>
     </form>
     {#if !defaultFilter}
       <ActiveFilters
