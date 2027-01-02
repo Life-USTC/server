@@ -13,7 +13,7 @@ import {
   type Proposal,
   type Statement,
 } from "./analysis";
-import { automaticItems, automaticSummary } from "./automatic-links";
+import { automaticItems } from "./automatic-links";
 import {
   couldShareEvent,
   type EventChoice,
@@ -51,67 +51,6 @@ function present(terms: readonly string[], text: string) {
   return [...new Set(terms)].filter(
     (term) => term.length > 1 && text.includes(term),
   );
-}
-
-// A place and its address may be quoted in the opposite order. Only
-// recover a single contiguous span made entirely of the supplied fragments,
-// with no added words, numbers or other intervening fields.
-function locationSpan(location: string, text: string) {
-  const parts = location.split(/[\p{P}\s]+/u).filter(Boolean);
-  if (parts.length < 2 || parts.some((part) => part.length < 2)) return;
-  const spans = parts.map((part) => ({ part, start: text.indexOf(part) }));
-  if (
-    spans.some(
-      ({ part, start }) => start < 0 || start !== text.lastIndexOf(part),
-    )
-  )
-    return;
-  if (spans.every((span, i) => i === 0 || span.start > spans[i - 1].start))
-    return;
-  spans.sort((a, b) => a.start - b.start);
-  const last = spans[spans.length - 1];
-  const literal = text.slice(spans[0].start, last.start + last.part.length);
-  if (
-    literal.includes("\n") ||
-    literal.length > 80 ||
-    normalized(literal) !== normalized(spans.map((s) => s.part).join(""))
-  )
-    return;
-  return literal;
-}
-
-function sourceLocations(locations: string[], text: string) {
-  const supported = locations.flatMap((location) => {
-    if (text.includes(location)) return [location];
-    const literalPlace = locationSpan(location, text);
-    if (literalPlace) return [literalPlace];
-    const characters = Array.from(location);
-    // Keep the place as written when the proposed location adds a prefix
-    // absent from the notice, such as a campus name before a building.
-    for (let i = 0; i <= characters.length - 3; i++) {
-      const literal = characters.slice(i).join("");
-      if (text.includes(literal)) return [literal];
-    }
-    return [];
-  });
-  return [...new Set(supported)];
-}
-
-function supportedText(item: Statement, article: Source) {
-  const source = `${article.title}\n${article.body}`;
-  return {
-    title: source.includes(item.title)
-      ? item.title
-      : article.title.slice(0, 160),
-    locations: sourceLocations(
-      item.locations,
-      `${article.title}\n${item.evidence}`,
-    ),
-    audiences: present(item.audiences, item.evidence),
-    tags: present(item.tags, source),
-    action:
-      item.action && item.evidence.includes(item.action) ? item.action : null,
-  };
 }
 
 type PublishedActivity = {
@@ -351,9 +290,24 @@ export async function automaticProjection(
   const highlights = article.documentId
     ? []
     : present(draft.highlights, article.body);
-  const tags = present(draft.tags, `${article.title}\n${article.body}`);
-  const summary = automaticSummary(draft.summary, article.body, highlights);
-  const preciseItems = draft.items.map(quotedPrecision);
+  const tags = article.body.trim() ? [...new Set(draft.tags)] : [];
+  const summary = article.body.trim() ? draft.summary : "";
+  // Only enrich a date-only answer when its quote gives an unambiguous
+  // time. Inconclusive parsing never suppresses the model's schedule.
+  const preciseItems = draft.items.map((item) => {
+    if (!item.imageId && item.start && item.end && item.start !== item.end)
+      return item;
+    const precise = quotedPrecision(item);
+    if (precise === item || item.imageId) return precise;
+    return groundedInterval(
+      itemInterval(precise),
+      article,
+      item.evidence,
+      item.kind,
+    )
+      ? precise
+      : item;
+  });
   const posters = new Map<number, PosterSource>();
   if (draft.intent !== "report") {
     for (const [position, item] of preciseItems.entries()) {
@@ -397,7 +351,6 @@ export async function automaticProjection(
     if (
       draft.intent === "report" ||
       item.imageId ||
-      Array.from(item.evidence).length < 4 ||
       !source.body.includes(item.evidence)
     ) {
       skip("unsupported_source");
@@ -408,13 +361,19 @@ export async function automaticProjection(
       continue;
     }
     const interval = itemInterval(item);
-    const facts = supportedText(item, source);
+    const { title, audiences, tags, action } = item;
+    // A roundup can mention many venues. Prefer the ones in this slot
+    // when the model supplies multiple alternatives.
+    const quoted = item.locations.filter((place) =>
+      item.evidence.includes(place),
+    );
+    const locations = quoted.length ? quoted : item.locations;
     const observed = occurrenceId(
       {
         ...item,
-        ...facts,
+        locations,
         related: null,
-        title: poster?.subject ?? facts.title,
+        title: poster?.subject ?? title,
       },
       revisionId,
       position,
@@ -447,12 +406,7 @@ export async function automaticProjection(
       skip("missing_schedule");
       continue;
     }
-    if (
-      !inheritedSchedule &&
-      (combined
-        ? !groundedHeadline(interval, article)
-        : !groundedInterval(interval, source, item.evidence, item.kind))
-    ) {
+    if (combined && !groundedHeadline(interval, article)) {
       skip("conflicting_schedule");
       continue;
     }
@@ -476,7 +430,11 @@ export async function automaticProjection(
       position,
       kind: item.kind,
       change: item.change,
-      ...facts,
+      title,
+      locations,
+      audiences,
+      tags,
+      action,
       ...interval,
       occurrence: item.related ?? observed,
       evidence: item.evidence,

@@ -7,9 +7,12 @@ import {
   currentItemsSql,
   type PublicItem,
 } from "@/features/agent/server/items";
+import { scheduleInvalidateUserCalendarExportCache } from "@/features/calendar/server/calendar-export-invalidation";
 import { lockYoungSubscriptionUser } from "@/features/young/server/young-subscription-service";
 import { Prisma } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
+import { afterUserDbCommit } from "@/lib/db/rls-context";
+import { removeCampusTodos, saveCampusTodos } from "./campus-todos";
 import { ReminderError } from "./reminder-settings";
 
 const occurrenceId = z.string().min(1).max(100);
@@ -72,8 +75,10 @@ function reminderAvailable(row: Watched, now: Date) {
   );
 }
 
-function isNoticeActivity(row: Watched | undefined): row is Watched {
-  return !!row?.revisionId && row.kind === "activity" && !row.youngId;
+function isNoticeItem(row: Watched | undefined): row is Watched {
+  return (
+    !!row?.revisionId && !row.youngId && !row.occurrence.startsWith("young:")
+  );
 }
 
 function watchDetails(row: Watched, now: Date) {
@@ -105,7 +110,7 @@ export function activityWatchStates(
     const rows = await tx.$queryRaw<Watched[]>(
       watched(userId, occurrences, true),
     );
-    return rows.filter(isNoticeActivity).map((row) => ({
+    return rows.filter(isNoticeItem).map((row) => ({
       occurrence: row.key,
       watch: watchDetails(row, now),
     }));
@@ -164,7 +169,7 @@ export function watchList(
 export async function updateWatch(
   userId: string,
   input: unknown,
-  scope?: "notice-activity",
+  scope?: "notice-item",
 ) {
   const data = operation.safeParse(input);
   if (!data.success) throw new ReminderError(400, "Invalid watch");
@@ -175,10 +180,16 @@ export async function updateWatch(
     const scoped = scope
       ? (await readWatch(tx, userId, occurrence))[0]
       : undefined;
-    if (scope && !isNoticeActivity(scoped))
-      throw new ReminderError(404, "Activity not found");
+    if (scope && !isNoticeItem(scoped))
+      throw new ReminderError(404, "Notice item not found");
     if (action === "unfollow") {
-      await tx.userCampusWatch.deleteMany({ where });
+      const removed = await tx.userCampusWatch.deleteMany({ where });
+      if (removed.count) {
+        await removeCampusTodos(tx, userId, occurrence);
+        afterUserDbCommit(() =>
+          scheduleInvalidateUserCalendarExportCache(userId),
+        );
+      }
       return;
     }
     if (action === "mute") {
@@ -198,6 +209,10 @@ export async function updateWatch(
       if ((await tx.userCampusWatch.count({ where: { userId } })) >= watchLimit)
         throw new ReminderError(400, "Watch limit");
       await tx.userCampusWatch.create({ data: where });
+      await saveCampusTodos(tx, userId, row);
+      afterUserDbCommit(() =>
+        scheduleInvalidateUserCalendarExportCache(userId),
+      );
       return;
     }
     const now = new Date();
@@ -232,7 +247,7 @@ export function watchedCalendar(userId: string) {
     >`
     SELECT occurrence,title,kind,"publicationId","publicationType","startsAt","endsAt","startDay","endDay",locations,"youngId","approvedAt"
     FROM (${watched(userId)}) i WHERE change NOT IN ('cancelled','resolved') AND
-      (CASE WHEN kind='deadline' THEN "endsAt" ELSE "startsAt" END) IS NOT NULL
+      kind <> 'deadline' AND "startsAt" IS NOT NULL
       AND NOT EXISTS (SELECT FROM "UserYoungEventSubscription" saved JOIN "YoungEvent" e USING ("youngId")
         WHERE saved."userId"=${userId} AND saved."youngId"=i."youngId" AND e."startAt" IS NOT NULL)
     ORDER BY occurrence`,

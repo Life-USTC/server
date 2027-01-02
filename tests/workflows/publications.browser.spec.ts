@@ -264,7 +264,7 @@ test("notices omit archived site labels without hiding a notice or changing the 
   }
 });
 
-test("an article can open an editable todo without saving on cancel", async ({
+test("saving a plain article bookmarks it without creating a todo", async ({
   page,
 }) => {
   const id = randomUUID();
@@ -289,38 +289,25 @@ test("an article can open an editable todo without saving on cancel", async ({
     await signIn(page.request);
     await setLocale(page.request, "en-us");
     await page.goto("/news/" + id);
-    await page.getByRole("button", { name: "Add to todos" }).click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(id);
-    await expect(dialog.locator('[name="content"]')).toHaveValue(
-      new RegExp("/notices/" + id),
-    );
-    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(dialog).toHaveCount(0);
-    await page.reload();
-    await expect(page.getByRole("button", { name: id })).toHaveCount(0);
-    await page.goto("/news/" + id);
-    await page.getByRole("button", { name: "Add to todos" }).click();
-    await dialog
-      .getByRole("button", { name: "Create Todo", exact: true })
-      .click();
+    const main = page.getByRole("main");
     await expect(
-      page.getByRole("button", { name: id, exact: true }),
+      main.getByRole("button", { name: "Add to todos" }),
+    ).toHaveCount(0);
+    await main.getByRole("button", { name: `Save ${id}`, exact: true }).click();
+    const unsave = main.getByRole("button", {
+      name: `Unsave ${id}`,
+      exact: true,
+    });
+    await expect(unsave).toBeVisible();
+    const response = await page.request.get("/api/workspace/todos");
+    await expect(response).toBeOK();
+    expect((await response.json()).todos).not.toContainEqual(
+      expect.objectContaining({ title: id }),
+    );
+    await unsave.click();
+    await expect(
+      main.getByRole("button", { name: `Save ${id}`, exact: true }),
     ).toBeVisible();
-    const existing = (
-      await (await page.request.get("/api/workspace/todos")).json()
-    ).todos.find((item: { title: string }) => item.title === id);
-    try {
-      await page.goto("/news/" + id);
-      await page.getByRole("button", { name: "Add to todos" }).click();
-      await expect(
-        dialog.getByRole("alert").filter({ hasText: "already exists" }),
-      ).toBeVisible();
-    } finally {
-      await expect(
-        await page.request.delete("/api/workspace/todos/" + existing.id),
-      ).toBeOK();
-    }
   } finally {
     await db.query('DELETE FROM "Publication" WHERE id=$1', [id]);
     await db.query('DELETE FROM "PublicationSource" WHERE id=$1', [id]);

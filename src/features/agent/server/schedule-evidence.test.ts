@@ -294,3 +294,32 @@ test("a list inherits the window label without becoming a continuous interval", 
   assert.equal(ground(quote, null, "2026-12-10", "deadline"), true);
   assert.equal(ground(quote, "2026-12-08", "2026-12-10", "deadline"), false);
 });
+
+test("independent poster readings cannot combine unrelated slots or dates", () => {
+  for (const text of [
+    "教学楼东侧：12月5日10:00—17:00。教学楼西侧：12月6日8:00—17:00。",
+    "教学楼东侧：12月5日8:00—11:00。教学楼西侧：12月5日14:00—17:00。",
+  ]) {
+    assert.equal(
+      ground(text, "2026-12-05T08:00", "2026-12-05T17:00", "service_change"),
+      false,
+    );
+  }
+  assert.equal(
+    ground(
+      "12月7日 10:00有培训，12月8日 17:00有讲座。",
+      "2026-12-07T10:00",
+      "2026-12-08T17:00",
+    ),
+    false,
+  );
+  assert.equal(
+    ground(
+      "申请开放时间：2026年12月17日\n报到截止时间：2027年3月1日",
+      "2026-12-17",
+      "2027-03-01",
+      "deadline",
+    ),
+    false,
+  );
+});

@@ -1377,7 +1377,7 @@
     "eventTime": "Event time",
     "signupWindow": "Registration window",
     "location": "Location",
-    "relatedAction": "Related action window",
+    "relatedAction": "Related to-dos",
     "organizer": "Organizer",
     "organizingUnits": "Organizing unit",
     "organizationFilter": "Organizations",
@@ -1533,8 +1533,6 @@
     "soonest": "Starting soon",
     "closingSoon": "Signup closing soon",
     "defaultOrder": "Default order",
-    "todoSignup": "Remind me to sign up",
-    "todoAttend": "Remind me to attend",
     "signupDeadline": "Signup deadline",
     "activitySummary": "Activity at a glance",
     "moreDetails": "More activity details",
@@ -1557,7 +1555,8 @@
   },
   "campusUpdates": {
     "title": "Notice updates",
-    "relatedAction": "Related action window",
+    "registration": "Registration closes",
+    "relatedAction": "Related to-dos",
     "description": "Beijing time",
     "view": {
       "upcoming": "Upcoming",
@@ -1569,7 +1568,7 @@
       "all": "All types",
       "activity": "Activity",
       "service_change": "Service change",
-      "deadline": "Deadline"
+      "deadline": "To-do"
     },
     "state": {
       "cancelled": "Cancelled",
@@ -1612,7 +1611,6 @@
     "place": "Location",
     "audience": "For",
     "action": "Action",
-    "highlights": "Original excerpts",
     "next": "Next",
     "previous": "Previous",
     "follow": "Follow item",
@@ -1624,7 +1622,7 @@
   "publications": {
     "follow": "Follow keywords",
     "previewKeyword": "Past notices for “{keyword}”",
-    "addTodo": "Add to todos",
+    "followNotices": "Follow related notices",
     "topicScope": "Alerts use this topic only.",
     "phraseScope": "Alerts also look for this phrase at the start of a notice.",
     "keyword": "Keyword · {keyword}",
@@ -3100,9 +3098,6 @@
     "deleteConfirmDescription": "Delete “{title}”? This action cannot be undone.",
     "cancel": "Cancel",
     "saving": "Saving...",
-    "duplicateSource": "A todo from this source already exists. Check before adding another.",
-    "verifySource": "Check the source and time before saving. This will not sign you up or submit any materials.",
-    "sourceTimes": "Times in the source",
     "createAction": "Create Todo",
     "saveChanges": "Save Changes",
     "createSuccess": "Todo created",
@@ -3670,7 +3665,6 @@
         "youngEvents": "Campus activities, calendar, and organizers",
         "news": "News from university sources",
         "notices": "Notices from university sources",
-        "campusItems": "Action items extracted from campus notices",
         "links": "Frequently used campus websites, searchable and pinnable",
         "uploads": "Manage files uploaded through comment attachments",
         "settings": "Profile, preferences, linked accounts, and security",
@@ -3783,7 +3777,7 @@
       "filterBy": "Filter",
       "effects": {
         "section": "Saving adds classes, exams and homework to your schedule.",
-        "event": "Saving adds the event to your schedule and enables signup, deadline and start reminders.",
+        "event": "Saving adds the event to your calendar and creates a to-do for upcoming registration deadlines.",
         "organizer": "Get updates from saved organizers. Save an event to add it to your schedule."
       },
       "includeOrganizers": "Include events from saved organizers",
@@ -3867,17 +3861,17 @@
       "removed": "Keyword removed"
     },
     "watches": {
-      "title": "Following",
-      "heading": "Campus updates I follow",
-      "intro": "Dated items appear on your calendar and in your private feed. Check your inbox for changes, cancellations and service restorations.",
-      "limit": "Follow up to {limit} items.",
+      "title": "Saved",
+      "heading": "Saved campus plans",
+      "intro": "Events and service changes appear on your calendar. Find applications and registration tasks in your to-dos.",
+      "limit": "Save up to {limit} items.",
       "schedule": "Optional inbox reminders arrive an hour before an activity or service change starts, or an application closes. For date-only notices, reminders arrive at 09:00 on that date. All times are Beijing time.",
-      "browse": "Browse campus updates",
-      "empty": "No followed items yet",
+      "browse": "Browse notices",
+      "empty": "No saved plans yet",
       "unavailable": "Source unavailable or withdrawn",
-      "failed": "Could not save. Check the current notice and your follow limit, then retry.",
-      "follow": "Follow this item",
-      "unfollow": "Unfollow",
+      "failed": "Could not save. Check the current notice and your save limit, then retry.",
+      "follow": "Save",
+      "unfollow": "Remove from saved",
       "remind": "Enable reminder",
       "mute": "Turn off reminder",
       "until": "Until",
@@ -3886,7 +3880,7 @@
       "allDay": "All day",
       "optional": "Optional reminder",
       "reminderAt": "Reminder time",
-      "active": "Following",
+      "active": "Saved",
       "closed": "Cancelled",
       "restored": "Service restored",
       "updated": "Updated",
@@ -3894,9 +3888,9 @@
       "kind": {
         "activity": "Activity",
         "service_change": "Service change",
-        "deadline": "Deadline"
+        "deadline": "To-do"
       },
-      "rules": "How follows and reminders work"
+      "rules": "Saved items and reminders"
     },
     "campusKinds": {
       "weather_daily": "Daily forecast",

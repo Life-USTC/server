@@ -176,3 +176,21 @@ test("hydrate actual choices from both sources, disregard withdrawn official row
   );
   assert.match(queries[0].sql, /ci\."position"|ci.position/u);
 });
+
+test("a concert in a roundup headline does not hide a concurrent exhibition on another campus", () => {
+  const title = "校园书画大赛展览";
+  const evidence = "展期12月16日至1月20日，东区新图书馆二楼大厅";
+  assert.equal(
+    couldShareEvent(
+      itemInterval({ start: "2026-12-16", end: "2027-01-20" }),
+      { title, evidence, locations: ["东区新图书馆二楼大厅"] },
+      { title: "校学生合唱团新年音乐会等活动", body: `${title}\n${evidence}` },
+      choice({
+        title: "校学生合唱团新年音乐会",
+        locations: ["西区活动中心二楼大礼堂"],
+        ...itemInterval({ start: "2027-01-01T19:00", end: "2027-01-01T21:00" }),
+      }),
+    ),
+    false,
+  );
+});

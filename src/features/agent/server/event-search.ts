@@ -14,7 +14,7 @@ import {
   agentSearchEmbeddingVersion,
 } from "./search-index";
 import { agentNeighborhoods, type Neighbor } from "./search-vectors";
-import { campusNames, searchWords } from "./search-words";
+import { campusNames, searchWords, withoutEventYear } from "./search-words";
 
 type ActivitySearchInput = {
   date?: string;
@@ -198,8 +198,12 @@ export async function searchActivities(
     excludeRevisionId,
   }: ActivitySearchInput,
 ): Promise<ActivitySearchResult[]> {
-  const phrase = keyword?.normalize("NFKC").trim().toLowerCase() ?? "";
-  if (!date && !phrase) return [];
+  const entered = keyword?.normalize("NFKC").trim().toLowerCase() ?? "";
+  if (!date && !entered) return [];
+  const phrase =
+    excludeRevisionId && date
+      ? withoutEventYear(entered, date) || entered
+      : entered;
   const { eligible: scope, exactTime } = eventScope(date, time);
   const count = Math.min(25, Math.max(1, Math.floor(limit)));
   const now = new Date();

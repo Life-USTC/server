@@ -163,12 +163,6 @@ const GROUPS: ReadonlyArray<{
         id: "youngEvents",
         label: (nav) => nav.youngEvents,
       },
-      {
-        href: "/notices?kind=deadline",
-        icon: modelIcons.todo,
-        id: "campusItems",
-        label: (nav) => nav.items,
-      },
     ],
   },
   {

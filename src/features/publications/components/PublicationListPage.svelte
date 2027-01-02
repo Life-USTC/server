@@ -23,6 +23,7 @@ import {
   noticeFollowHref,
   noticeHistoryHref,
   publicationDetailHref,
+  publicationKeywords,
   publicationListHref,
   publicationScenePath,
 } from "@/features/publications/lib/publication-page-navigation";
@@ -85,12 +86,12 @@ const searchLabels = $derived(
     : [],
 );
 const suggestedKeyword = $derived(
-  isNotice
-    ? (appliedFilters.keyword ??
-        noticeKeyword.safeParse(
+  appliedFilters.keyword ??
+    (isNotice
+      ? noticeKeyword.safeParse(
           subscriptionSubject(appliedFilters.query ?? "", interpretation),
-        ).data)
-    : undefined,
+        ).data
+      : undefined),
 );
 const aliases = $derived(
   publicSearchAliases(
@@ -218,15 +219,15 @@ function removeFilter(event: MouseEvent, href: string) {
 <CollectionPage footer={endless.hasMore ? pagination : undefined} title={copy.pageTitle} actionsClass="w-auto max-w-full">
   {#snippet before()}<DirectoryTabs />{/snippet}
   {#snippet actions()}
-    {#if isNotice}
+    {#if suggestedKeyword && !dirty}
     <Button
       href={noticeFollowHref(suggestedKeyword)}
-      title={suggestedKeyword ? (isNoticeTopic(suggestedKeyword) ? copy.topicScope : copy.phraseScope) : undefined}
+      title={isNoticeTopic(suggestedKeyword) ? copy.topicScope : copy.phraseScope}
       class="max-w-full text-balance whitespace-normal [overflow-wrap:anywhere] max-md:px-[min(1.25rem,20px)]"
       variant="outline"
       data-sveltekit-preload-data={false}
     >
-      <BellPlus aria-hidden="true" />{copy.follow}
+      <BellPlus aria-hidden="true" />{isNotice ? copy.follow : copy.followNotices}
     </Button>
     {/if}
   {/snippet}
@@ -310,7 +311,7 @@ function removeFilter(event: MouseEvent, href: string) {
         {#each data.publications.data as item (item.id)}
           {@const reviewed = item.reviewed}
           {@const summary = reviewed?.updated ? "" : (reviewed?.summary || item.revision.summary)}
-          {@const topics = [...new Set([...item.topics, ...(reviewed?.tags ?? [])])]}
+          {@const topics = publicationKeywords([...(reviewed?.tags ?? []), ...item.topics])}
           <li class="record-row relative gap-1.5 py-4">
             <div class="absolute top-2 end-0"><SaveButton compact type="publication" id={item.id} name={item.revision.title} /></div>
             <h2 class="record-title min-w-0 pe-11 text-pretty text-base leading-6">
@@ -324,8 +325,8 @@ function removeFilter(event: MouseEvent, href: string) {
               {/if}
               {#if topics.length}
                 <div class="flex min-w-0 flex-wrap gap-x-3 text-sm text-primary-text [overflow-wrap:anywhere]">
-                    {#each topics as keyword (keyword)}
-                      <a class="py-0.5 hover:underline underline-offset-4" href={publicationListHref(item.topics.includes(keyword) ? {...data.filters, keyword} : {type: item.publicationType, query: keyword, fold:true})}>#{keyword}</a>
+                    {#each topics as {keyword,label} (keyword)}
+                      <a class="py-0.5 hover:underline underline-offset-4" href={publicationListHref({type:item.publicationType,keyword})}>#{label}</a>
                     {/each}
                 </div>
               {/if}

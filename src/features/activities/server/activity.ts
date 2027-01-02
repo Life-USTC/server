@@ -1,4 +1,5 @@
 import { itemState } from "@/features/agent/lib/timeline";
+import { readActivityTasks } from "@/features/agent/server/activity-tasks";
 import {
   currentItemsSql,
   type EventPublication,
@@ -58,14 +59,6 @@ export async function noticeActivity(
     (PublicItem & {
       activityId: string;
       summary: string;
-      windows: {
-        title: string;
-        action: string | null;
-        startsAt: number | null;
-        endsAt: number | null;
-        startDay: boolean;
-        endDay: boolean;
-      }[];
       publications: (Omit<EventPublication, "publishedAt"> & {
         publishedAt: number | null;
       })[];
@@ -79,22 +72,7 @@ export async function noticeActivity(
         JOIN "Publication" p ON p.id=s."publicationId"
         WHERE s.occurrence=a.occurrence AND s.kind='activity'
       ) doc
-    ) AS publications,
-    CASE WHEN (
-      SELECT count(*) FROM "CampusItem" activity
-      WHERE activity."revisionId"=a."revisionId" AND activity.kind='activity'
-    ) = 1 THEN COALESCE((
-      SELECT jsonb_agg(jsonb_build_object(
-        'title', w.title,
-        'action', w.action,
-        'startsAt', extract(epoch FROM w."startsAt") * 1000,
-        'endsAt', extract(epoch FROM w."endsAt") * 1000,
-        'startDay', w."startDay",
-        'endDay', w."endDay"
-      ) ORDER BY w.position)
-      FROM "CampusItem" w
-      WHERE w."revisionId"=a."revisionId" AND w.kind='deadline'
-    ), '[]'::jsonb) ELSE '[]'::jsonb END AS windows
+    ) AS publications
     FROM (${standaloneActivitiesSql(Prisma.sql`ci.occurrence=${occurrence}`)}) a
     JOIN "CampusBrief" b ON b."revisionId"=a."revisionId"`;
   if (!row) return null;
@@ -109,7 +87,6 @@ export async function noticeActivity(
     startDay,
     endDay,
     summary,
-    windows,
   } = row;
   return {
     source: "notice",
@@ -120,14 +97,16 @@ export async function noticeActivity(
     audiences,
     action,
     summary,
-    windows: windows.map((window) => ({
-      title: window.title,
-      action: window.action,
-      startsAt: window.startsAt === null ? null : new Date(window.startsAt),
-      endsAt: window.endsAt === null ? null : new Date(window.endsAt),
-      startDay: window.startDay,
-      endDay: window.endDay,
-    })),
+    windows: (await readActivityTasks(db, occurrence)).map(
+      ({ title, action, startsAt, endsAt, startDay, endDay }) => ({
+        title,
+        action,
+        startsAt,
+        endsAt,
+        startDay,
+        endDay,
+      }),
+    ),
     startsAt,
     endsAt,
     startDay,

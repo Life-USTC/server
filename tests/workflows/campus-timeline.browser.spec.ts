@@ -89,12 +89,17 @@ test("reviewed time, location and corrections reach the reader and both search s
     );
     await entry.getByRole("link", { name: item, exact: true }).click();
     await expect(main.getByRole("heading", { name: titles[0] })).toBeVisible();
+    const deadlineCard = entry.filter({ hasText: item });
+    await expect(deadlineCard.getByText("待办", { exact: true })).toBeVisible();
+    await expect(
+      deadlineCard.getByRole("link", { name: `登录后收藏 待办 · ${item}` }),
+    ).toBeVisible();
     const lead = main.getByText("摘要：招募志愿者", { exact: true });
     await expect(lead).toBeVisible();
     const topic = main.getByRole("link", { name: `#${keyword}`, exact: true });
     await expect(topic).toHaveAttribute(
       "href",
-      `/notices?query=${encodeURIComponent(keyword)}&fold=1`,
+      `/notices?keyword=${encodeURIComponent(keyword)}`,
     );
     const tagBox = await topic.boundingBox();
     const leadBox = await lead.boundingBox();
@@ -103,12 +108,10 @@ test("reviewed time, location and corrections reach the reader and both search s
     );
     await expect(main.getByText("AI 摘要", { exact: true })).toHaveCount(0);
     const excerpts = main.getByText("原文摘录", { exact: true });
-    const audience = main.getByText(/适用.*本科生/);
-    await expect(audience).toBeHidden();
-    await expect(main.getByRole("blockquote")).toHaveCount(0);
-    await excerpts.click();
-    await expect(audience).toBeVisible();
-    await expect(main.getByRole("blockquote")).toHaveText(["图书馆招募引导员"]);
+    await expect(excerpts).toHaveCount(0);
+    await expect(
+      deadlineCard.getByText("本科生", { exact: true }),
+    ).toBeVisible();
     await db.query(
       `INSERT INTO "CampusBrief"("revisionId",version,intent,summary,tags,highlights,"imageIds") VALUES ($1,1,'change','已取消',ARRAY[$2],'{}','{}')`,
       [correction, keyword],
@@ -122,8 +125,7 @@ test("reviewed time, location and corrections reach the reader and both search s
     await expect(main.getByText("已取消", { exact: true })).toBeVisible();
     await expect(lead).toHaveCount(0);
     await expect(follow).toHaveCount(0);
-    await excerpts.click();
-    await expect(main.getByRole("blockquote")).toHaveText(["本次活动已取消"]);
+    await expect(excerpts).toHaveCount(0);
     await expect(
       main.getByRole("link", { name: "查看后续通知" }),
     ).toHaveAttribute("href", new RegExp(correction));
@@ -196,24 +198,24 @@ test("reviewed time, location and corrections reach the reader and both search s
     );
     await page.goto(`/notices/${open}`);
     await expect(entry).toHaveCount(3);
-    await expect(follow).toHaveCount(1);
-    const activity = entry.getByRole("link", { name: "光谱成像讲座" });
+    await expect(entry.getByRole("link", { name: /登录后收藏/ })).toHaveCount(
+      2,
+    );
+    const activity = entry.getByRole("link", {
+      name: "光谱成像讲座",
+      exact: true,
+    });
     const activityPath = `/activities/notice-${open}-talk`;
     await expect(activity).toHaveAttribute("href", activityPath);
     await expect(entry.getByText("研究生", { exact: true })).toBeVisible();
-    await expect(follow).toHaveAttribute(
-      "href",
-      `/workspace/campus?occurrence=${open}-apply`,
-    );
+    await expect(
+      entry.getByRole("link", { name: "登录后收藏 待办 · 实验室开放申请" }),
+    ).toBeVisible();
     await expect(
       entry.filter({ hasText: "取消招募" }).getByText("已取消"),
     ).toBeVisible();
-    await excerpts.click();
-    await expect(main.getByRole("link", { name: /原文依据/ })).toHaveCount(3);
-    await expect(main.getByRole("blockquote")).toHaveCount(2);
-    await expect(
-      main.getByRole("blockquote").filter({ hasText: shared }),
-    ).toBeVisible();
+    await expect(excerpts).toHaveCount(0);
+    await expect(main.getByRole("link", { name: /原文依据/ })).toHaveCount(0);
     await activity.click();
     await expect(
       page.getByRole("dialog", { name: "光谱成像讲座" }),

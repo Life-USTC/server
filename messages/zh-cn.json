@@ -2622,9 +2622,6 @@
     "deleteConfirmDescription": "确定删除“{title}”吗？此操作无法撤销。",
     "cancel": "取消",
     "saving": "保存中...",
-    "duplicateSource": "已存在来自同一来源的待办，请核对后再创建。",
-    "verifySource": "核对原文和时间后再保存。待办不会代办报名或提交材料。",
-    "sourceTimes": "原文中的时间",
     "createAction": "创建待办",
     "saveChanges": "保存修改",
     "createSuccess": "待办已创建",
@@ -3207,7 +3204,7 @@
     "eventTime": "活动时间",
     "signupWindow": "报名时间",
     "location": "地点",
-    "relatedAction": "相关行动时间",
+    "relatedAction": "关联待办",
     "organizer": "主办方",
     "organizingUnits": "组织方",
     "organizationFilter": "相关组织",
@@ -3363,8 +3360,6 @@
     "soonest": "最近开始",
     "closingSoon": "即将截止报名",
     "defaultOrder": "默认排序",
-    "todoSignup": "提醒报名",
-    "todoAttend": "提醒参加",
     "signupDeadline": "报名截止",
     "activitySummary": "活动概览",
     "moreDetails": "更多活动资料",
@@ -3387,7 +3382,8 @@
   },
   "campusUpdates": {
     "title": "公告事项",
-    "relatedAction": "相关行动时间",
+    "registration": "报名截止",
+    "relatedAction": "关联待办",
     "activityChanges": "活动变更",
     "browseActivities": "查看活动",
     "description": "北京时间",
@@ -3401,7 +3397,7 @@
       "all": "全部类型",
       "activity": "活动",
       "service_change": "服务变动",
-      "deadline": "申请与截止"
+      "deadline": "待办"
     },
     "state": {
       "cancelled": "已取消",
@@ -3444,7 +3440,6 @@
     "place": "地点",
     "audience": "适用",
     "action": "办理方式",
-    "highlights": "原文摘录",
     "next": "下一页",
     "previous": "上一页",
     "follow": "关注事项",
@@ -3454,7 +3449,7 @@
   "publications": {
     "follow": "订阅关键词",
     "previewKeyword": "查看「{keyword}」的往期通知",
-    "addTodo": "加入待办",
+    "followNotices": "订阅相关公告",
     "topicScope": "订阅只按这个主题匹配。",
     "phraseScope": "订阅时也会在正文开头查找这个短语。",
     "keyword": "关键词 · {keyword}",
@@ -3670,7 +3665,6 @@
         "youngEvents": "校园活动、日历与主办方",
         "news": "学校与院系发布的新闻",
         "notices": "学校与院系发布的公告",
-        "campusItems": "查看从校园公告中提取的行动事项",
         "links": "常用校园网站，可搜索与置顶",
         "uploads": "管理通过评论附件上传的文件",
         "settings": "资料、偏好、关联账户与安全设置",
@@ -3783,7 +3777,7 @@
       "filterBy": "筛选",
       "effects": {
         "section": "收藏后，课表、考试和作业会加入个人日程。",
-        "event": "收藏后，活动会加入日程，并开启报名、截止和开始提醒。",
+        "event": "活动会加入日历。有报名截止时间时，会同时添加报名待办。",
         "organizer": "收藏主办方后会收到新活动通知，单独收藏活动可加入日程。"
       },
       "includeOrganizers": "同时显示收藏主办方的活动",
@@ -3859,17 +3853,17 @@
       "removed": "已取消订阅"
     },
     "watches": {
-      "title": "关注事项",
-      "heading": "我关注的校园事项",
-      "intro": "关注后可在个人日历和订阅日历中查看有明确日期的事项。时间变更、取消或恢复会在消息中心提示。",
-      "limit": "最多关注 {limit} 项。",
+      "title": "我的收藏",
+      "heading": "已收藏的校园安排",
+      "intro": "活动和服务时段显示在日历中，申请和报名可在待办中完成。",
+      "limit": "最多收藏 {limit} 项。",
       "schedule": "到点提醒仅发送到消息中心。活动和服务变动在开始前 1 小时提醒，申请在截止前 1 小时提醒。原文只写日期时，当天上午 9 点提醒。均为北京时间。",
-      "browse": "浏览校园动态",
-      "empty": "还没有关注的事项",
+      "browse": "浏览公告",
+      "empty": "还没有收藏的安排",
       "unavailable": "来源已撤回或暂不可见",
-      "failed": "未能保存，请检查最新公告和关注数量后重试。",
-      "follow": "关注此事项",
-      "unfollow": "取消关注",
+      "failed": "未能保存，请检查公告和收藏数量后重试。",
+      "follow": "收藏",
+      "unfollow": "取消收藏",
       "remind": "开启提醒",
       "mute": "关闭提醒",
       "until": "截至",
@@ -3878,7 +3872,7 @@
       "allDay": "全天",
       "optional": "可选提醒",
       "reminderAt": "提醒时间",
-      "active": "已关注",
+      "active": "已收藏",
       "closed": "已取消",
       "restored": "已恢复",
       "updated": "有变更",
@@ -3886,9 +3880,9 @@
       "kind": {
         "activity": "校园活动",
         "service_change": "服务变动",
-        "deadline": "申请与截止"
+        "deadline": "待办"
       },
-      "rules": "关注和提醒规则"
+      "rules": "收藏和提醒设置"
     },
     "campusKinds": {
       "weather_daily": "每日天气",

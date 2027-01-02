@@ -28,7 +28,7 @@ let {
     <h2 class="section-heading" id="campus-watches">{copy.heading}</h2>
     <div class="flex flex-wrap gap-2">
       <Button class="max-w-full whitespace-normal" variant="outline" href="/activities?list=saved">{copy.kind.activity}</Button>
-      <Button class="max-w-full whitespace-normal" variant="outline" href="/notices/updates">{copy.browse}</Button>
+      <Button class="max-w-full whitespace-normal" variant="outline" href="/notices">{copy.browse}</Button>
     </div>
   </div>
   {#if watches.missing}<p role="status">{copy.unavailable}</p>{:else if !watches.rows.length}<p

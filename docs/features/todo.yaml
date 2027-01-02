@@ -10,11 +10,11 @@ policy_refs:
 - rendering-and-cache
 - cases.mcp-assistant-workflows
 requirements:
-- id: todo.source-drafts
-  rule: Only an explicit submission creates a personal todo from a publication or activity. Preserve the source link in an editable draft and warn on a matching saved source.
+- id: todo.saved-items
+  rule: Saving an activity or standalone task is the only action needed to add it to personal plans.
   acceptance:
-  - Keep signup and event reminders separate. A partial date leaves the time unknown and multiple
-    dates require a choice. Cancelling writes nothing. Reminder actions never register the reader.
+  - Saving an activity adds it to the calendar and includes an applicable signup deadline as a todo. It never registers the reader.
+  - Saving a standalone task adds a todo. Saving the article itself bookmarks the original without creating a todo.
 - id: todo.date-time-input
   rule: Todo deadline controls accept a calendar date and visible hour/minute input without requiring ISO text editing. Changing the date preserves the selected time. The calendar and auxiliary controls follow the application locale, while submitted values retain Shanghai civil date/time semantics.
   acceptance:

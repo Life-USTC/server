@@ -123,6 +123,16 @@ function activityPhase(event: YoungEventStatusFacts, now: number) {
     : null;
 }
 
+export function registrationClosed(event: {
+  signupStatusCode?: string | null;
+  status?: string | null;
+}) {
+  return (
+    event.signupStatusCode === SIGNUP_CLOSED ||
+    event.status?.trim() === "报名已结束"
+  );
+}
+
 function registration(
   event: YoungEventStatusFacts,
   now: number,
@@ -130,10 +140,7 @@ function registration(
 ) {
   if (event.sourceMissing || event.requiresSignup === false) return null;
   if (youngSeriesWithoutSignupWindow(event)) return null;
-  if (
-    event.signupStatusCode === SIGNUP_CLOSED ||
-    event.status?.trim() === "报名已结束"
-  ) {
+  if (registrationClosed(event)) {
     return "signupClosed";
   }
   if (

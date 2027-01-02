@@ -18,7 +18,6 @@ import {
   localizeCatalogLink,
 } from "@/features/catalog-links/lib/catalog-links";
 import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-links";
-import AddSourceTodo from "@/features/todos/AddSourceTodo.svelte";
 import type {
   YoungSourceFreshness,
   YoungWebEventDetail,
@@ -147,14 +146,6 @@ const showTicketing = $derived(
       >
         {status.canRegister ? youngCopy.signupCta : youngCopy.viewOfficial}
       </Button>
-      {#if !series && !event.sourceMissing}
-        {#if status.canRegister && event.applyEndAt && Date.parse(event.applyEndAt)>now()}
-          <span id="signup"><AddSourceTodo label={youngCopy.todoSignup} title={youngCopy.todoSignup+" · "+event.name} at={event.applyEndAt} anchor="#signup" /></span>
-        {/if}
-        {#if event.startAt && Date.parse(event.startAt)>now()}
-          <span id="attend"><AddSourceTodo label={youngCopy.todoAttend} title={youngCopy.todoAttend+" · "+event.name} at={event.startAt} anchor="#attend" /></span>
-        {/if}
-      {/if}
       {#if showTicketing}
         <Button
           href={catalogLinkVisitHref(UNION_TICKETING_LINK.slug)}

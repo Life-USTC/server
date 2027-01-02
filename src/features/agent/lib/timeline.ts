@@ -57,6 +57,8 @@ export type CampusEntry = CampusPeriod & {
     endAt: Date | null;
     location: string | null;
     imageUrl: string | null;
+    applyEndAt?: Date | null;
+    requiresSignup?: boolean | null;
   } | null;
 };
 export type Brief = {

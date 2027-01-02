@@ -44,10 +44,12 @@ test("readers can preview a notice topic, follow new notices and remove the subs
     ).toBeOK();
     await page.goto(`/notices?source=${sourceId}`);
     const main = page.getByRole("main");
+    await expect(main.getByRole("link", { name: "订阅关键词" })).toHaveCount(0);
     await main.getByRole("link", { name: article.title }).click();
     await expect(
       main.getByRole("heading", { name: article.title, level: 1 }),
     ).toBeVisible();
+    await expect(main.getByRole("link", { name: "订阅关键词" })).toHaveCount(0);
     await main.getByRole("link", { name: "#校车", exact: true }).click();
     await expect(page).toHaveURL(
       (url) =>

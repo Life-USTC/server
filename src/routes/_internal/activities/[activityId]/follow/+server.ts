@@ -39,11 +39,7 @@ const follow: RequestHandler = async ({ locals, params, request, url }) => {
     });
     if (!limit.allowed) return privateSessionJson(null, { status: 429 });
     try {
-      await updateWatch(
-        owner,
-        { ...change.data, occurrence },
-        "notice-activity",
-      );
+      await updateWatch(owner, { ...change.data, occurrence }, "notice-item");
     } catch (error) {
       if (error instanceof ReminderError)
         return privateSessionJson(null, { status: error.status });

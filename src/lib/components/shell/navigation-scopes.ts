@@ -152,22 +152,9 @@ export function buildSidebarNavigation(
         listUrl,
         shared,
       );
-      const updates = directoryView(
-        {
-          href: "/notices/updates",
-          icon: modelIcons.calendar,
-          label: copy.nav.campusUpdates,
-        },
-        listUrl,
-        listPath === "/notices/updates"
-          ? ["view", "kind", "query", "page"]
-          : ["query"],
-      );
       const listTab = { ...list, label: copy.nav.publicationList };
-      local =
-        type === "notice" ? [listTab, updates, sources] : [listTab, sources];
+      local = [listTab, sources];
       breadcrumbs.push({ label: group.label, href: "" }, list);
-      if (listPath === "/notices/updates") breadcrumbs.push(updates);
       if (article) breadcrumbs.push(article);
       else if (path === `${sceneRoot}/sources`) breadcrumbs.push(sources);
       if (!article) peers.push(...links);

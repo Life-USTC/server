@@ -117,8 +117,21 @@ test("only the owner follows the current statement, opts in and sees a corrected
       await user.put(keyword, { data: { keyword: word, subscribed: false } }),
     ).toBeOK();
     await page.goto(`/news/${id}`);
-    await page.getByRole("link", { name: "关注事项", exact: true }).click();
-    await expect(page).toHaveURL(new URL(path, baseURL).href);
+    await page
+      .getByRole("article")
+      .getByRole("button", { name: `收藏 待办 · ${title}`, exact: true })
+      .click();
+    await expect(
+      page
+        .getByRole("article")
+        .getByRole("button", { name: `取消收藏 待办 · ${title}` }),
+    ).toBeVisible();
+    const tasks = async () =>
+      (await (await user.get("/api/workspace/todos")).json()).todos.filter(
+        (t: { title: string }) => t.title === title,
+      );
+    expect(await tasks()).toHaveLength(1);
+    await page.goto(path);
     const main = page.getByRole("main");
     const watch = main.getByRole("listitem").filter({
       has: page.locator(`input[name="occurrence"][value="${occurrence}"]`),
@@ -126,12 +139,12 @@ test("only the owner follows the current statement, opts in and sees a corrected
     await expect(watch.getByText(title, { exact: true })).toBeVisible();
     const schedule = main.getByText(/到点提醒仅发送到消息中心/);
     await expect(schedule).toBeHidden();
-    await main.getByText("关注和提醒规则", { exact: true }).click();
+    await main.getByText("收藏和提醒设置", { exact: true }).click();
     await expect(schedule).toBeVisible();
     const version = await watch.locator('input[name="version"]').inputValue();
     expect((await post("follow", version, "stale-owner")).status()).toBe(409);
     expect((await post("follow", "older")).status()).toBe(409);
-    await watch.getByRole("button", { name: "关注此事项" }).click();
+
     await expect(watch.getByRole("button", { name: "开启提醒" })).toBeVisible();
     expect(await feed()).toHaveLength(0);
     const repeat = await Promise.all([
@@ -149,8 +162,9 @@ test("only the owner follows the current statement, opts in and sees a corrected
     await expect(exported).toBeOK();
     const tag = exported.headers().etag;
     const text = (await exported.text()).replace(/\r?\n /g, "");
-    expect(text).toContain(`DTSTART;VALUE=DATE:${date.replaceAll("-", "")}`);
-    expect(text).toContain(`UID:campus-${occurrence}@life-ustc`);
+    expect(await tasks()).toHaveLength(1);
+    expect(text).toContain(`${date.replaceAll("-", "")}T235959`);
+    expect(text).not.toContain(`UID:campus-${occurrence}@life-ustc`);
     expect(text).toContain(title);
     expect(
       (await user.get(ics, { headers: { "If-None-Match": tag } })).status(),
@@ -203,8 +217,9 @@ test("only the owner follows the current statement, opts in and sees a corrected
     ]);
     await expect(await user.post(read)).not.toBeOK();
     const removed = await user.get(ics, { headers: { "If-None-Match": tag } });
-    expect(removed.status()).toBe(200);
-    expect(await removed.text()).not.toContain(occurrence);
+    // Updating a public announcement does not erase a user's saved to-do.
+    expect(removed.status()).toBe(304);
+    expect(await tasks()).toHaveLength(1);
     await page.goto("/workspace/notifications");
     await expect(main.getByText(title, { exact: true })).toBeVisible();
     await db.query(
@@ -214,9 +229,14 @@ test("only the owner follows the current statement, opts in and sees a corrected
     expect(await feed()).toHaveLength(0);
     await page.goto(dashboard);
     await expect(main.getByText(title)).toHaveCount(0);
-    await watch.getByRole("button", { name: "取消关注" }).click();
+    await watch.getByRole("button", { name: "取消收藏" }).click();
     await expect(watch).toHaveCount(0);
+    expect(await tasks()).toHaveLength(0);
   } finally {
+    await db.query('DELETE FROM "Todo" WHERE "userId"=$1 AND title=$2', [
+      owner,
+      title,
+    ]);
     await db.query('DELETE FROM "UserCampusWatch" WHERE occurrence=$1', [
       occurrence,
     ]);

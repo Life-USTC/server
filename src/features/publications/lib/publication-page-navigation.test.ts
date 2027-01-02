@@ -4,6 +4,7 @@ import {
   canonicalPublicationListPath,
   noticeHistoryHref,
   publicationDetailHref,
+  publicationKeywords,
   publicationListHref,
   publicationReturnHref,
   publicationScene,
@@ -89,4 +90,20 @@ test("detail URLs route by record type and remember the originating public list"
   ]) {
     assert.equal(publicationReturnHref(from, "notice"), "/notices");
   }
+});
+
+test("keep up to five distinct article keywords in priority order", () => {
+  const tags = [
+    "合唱团",
+    "音乐会",
+    "合唱团",
+    "场务",
+    "节目单",
+    "新年",
+    "志愿者",
+  ];
+  assert.deepEqual(
+    publicationKeywords(tags).map((t) => t.label),
+    ["合唱团", "音乐会", "场务", "节目单", "新年"],
+  );
 });

@@ -1,3 +1,4 @@
+import { noticeKeyword } from "@/lib/api/schemas/notice-keywords";
 import type { PublicationListFilters } from "../components/publication-component-types";
 
 type PublicationType = NonNullable<PublicationListFilters["type"]>;
@@ -48,6 +49,16 @@ export function publicationListHref(filters: PublicationListFilters, page = 1) {
   if (page > 1) params.set("page", String(page));
   const path = publicationScenePath(filters.type);
   return params.size ? `${path}?${params}` : path;
+}
+
+export function publicationKeywords(terms: string[]) {
+  const unique = new Map<string, string>();
+  for (const label of terms) {
+    const keyword = noticeKeyword.safeParse(label).data;
+    if (keyword && !unique.has(keyword)) unique.set(keyword, label.trim());
+    if (unique.size === 5) break;
+  }
+  return [...unique].map(([keyword, label]) => ({ keyword, label }));
 }
 
 export function noticeHistoryHref(keyword: string) {

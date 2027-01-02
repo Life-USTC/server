@@ -261,11 +261,11 @@ test("reject free-form answers and submissions mixed with a lookup", async () =>
   }
 });
 
-test("after three public lookups the only remaining choice is strict submission", async (t) => {
+test("a roundup with four requested lookups executes three and can still submit", async (t) => {
   t.mock.method(globalThis, "fetch", async () =>
     assert.fail("unexpected direct request"),
   );
-  const lookups = [1, 2, 3].map((index) => ({
+  const lookups = [1, 2, 3, 4].map((index) => ({
     ...lookup("search_activities", {
       keyword: event.name,
       date: null,

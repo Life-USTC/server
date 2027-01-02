@@ -190,89 +190,48 @@ function catalog(events: { youngId: string; startAt: Date | null }[]) {
   } as unknown as Prisma.TransactionClient;
 }
 
-test("publish only a schedule and scope corroborated by the original", async () => {
-  const { summary, tags, highlights, items, skipped } =
-    await automaticProjection(noEvents, outage, draft, "revision");
-  assert.equal(summary, draft.summary || "");
-  assert.deepEqual(tags, ["教学楼"]);
-  assert.deepEqual(highlights, ["教学楼东侧"]);
-  assert.deepEqual(skipped, []);
-  assert.equal(items.length, 1);
-  const [published] = items;
-  assert.equal(published.revisionId, "revision");
-  assert.equal(published.title, outage.title);
-  assert.equal(
-    published.startsAt?.toString(),
-    new Date("2026-12-05T00:00:00Z").toString(),
-  );
-  assert.equal(
-    published.endsAt?.toString(),
-    new Date("2026-12-05T09:00:00Z").toString(),
-  );
-  assert.deepEqual(published.locations, ["教学楼东侧"]);
-  assert.deepEqual(published.audiences, []);
-  assert.equal(published.action, null);
-});
-
-test("do not join dates and clocks from separate time slots", async () => {
-  const source = {
-    ...outage,
-    body: "教学楼东侧：12月5日10:00—17:00。教学楼西侧：12月6日8:00—17:00。",
+test("keep the model's lead, item title and time across wrapped lines in a roundup", async () => {
+  const evidence =
+    "2026年1月7日（周三）\n下午16:00-17:30\n地点\n东校区理化大楼 东三报告厅";
+  const article = {
+    title: "本周讲座合集",
+    body: `数学分析\n期末复习讲座\n${evidence}`,
   };
-  const projection = await automaticProjection(
-    noEvents,
-    source,
-    { ...draft, items: [{ ...item, evidence: source.body }] },
-    "revision",
-  );
-  assert.deepEqual(projection.items, []);
-  assert.deepEqual(projection.skipped, [
-    { position: 0, reason: "conflicting_schedule" },
-  ]);
-});
-
-test("an interval cannot skip the end of the first published time slot", async () => {
-  const source = {
-    ...outage,
-    body: "教学楼东侧：12月5日8:00—11:00。教学楼西侧：12月5日14:00—17:00。",
+  const talk: Statement = {
+    ...item,
+    kind: "activity",
+    participation: "event",
+    title: "数学分析期末复习讲座",
+    locations: ["东校区理化大楼东三报告厅"],
+    audiences: [],
+    action: null,
+    evidence,
+    start: "2026-01-07T16:00",
+    end: "2026-01-07T17:30",
   };
-  const projection = await automaticProjection(
+  const summary = "周三下午的数学分析讲座将帮助同学们复习期末内容。";
+  const result = await automaticProjection(
     noEvents,
-    source,
-    { ...draft, items: [{ ...item, evidence: source.body }] },
-    "revision",
-  );
-  assert.deepEqual(projection.items, []);
-  assert.deepEqual(projection.skipped, [
-    { position: 0, reason: "conflicting_schedule" },
-  ]);
-});
-
-test("two adjacent events are independent even if their dates are ordered", async () => {
-  const source = {
-    ...outage,
-    body: "12月7日 10:00有培训，12月8日 17:00有讲座。",
-  };
-  const projection = await automaticProjection(
-    noEvents,
-    source,
+    article,
     {
       ...draft,
-      items: [
-        {
-          ...item,
-          kind: "activity",
-          evidence: source.body,
-          start: "2026-12-07T10:00",
-          end: "2026-12-08T17:00",
-        },
-      ],
+      summary,
+      tags: ["数学分析", "复习", "复习"],
+      highlights: ["数学分析", "未出现在正文"],
+      items: [talk, { ...item, evidence: "不存在的引文" }],
     },
-    "revision",
+    "rev",
   );
-  assert.deepEqual(projection.items, []);
-  assert.deepEqual(projection.skipped, [
-    { position: 0, reason: "conflicting_schedule" },
+  assert.equal(result.summary, summary);
+  assert.deepEqual(result.highlights, ["数学分析"]);
+  assert.deepEqual(result.tags, ["数学分析", "复习"]);
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].title, talk.title);
+  assert.deepEqual(result.items[0].locations, talk.locations);
+  assert.deepEqual(result.items[0].startsAt, new Date("2026-01-07T08:00Z"));
+  assert.deepEqual(result.items[0].endsAt, new Date("2026-01-07T09:30Z"));
+  assert.deepEqual(result.skipped, [
+    { position: 1, reason: "unsupported_source" },
   ]);
 });
 
@@ -296,20 +255,6 @@ test("paired date labels can ground an application window across lines", async (
   );
   assert.equal(actual.items.length, 1);
   assert.deepEqual(actual.skipped, []);
-  const mixed = {
-    ...window,
-    body: window.body.replace("申请截止", "报到截止"),
-  };
-  const unrelated = await automaticProjection(
-    noEvents,
-    mixed,
-    { ...draft, items: [{ ...deadline, evidence: mixed.body }] },
-    "revision",
-  );
-  assert.deepEqual(unrelated.items, []);
-  assert.deepEqual(unrelated.skipped, [
-    { position: 0, reason: "conflicting_schedule" },
-  ]);
 });
 
 test("keep both ends of a quoted overnight schedule", async () => {
@@ -362,20 +307,6 @@ test("preserve day precision for a span with an implied month around New Year", 
   assert.deepEqual(result.skipped, []);
   assert.equal(result.items[0].endDay, true);
   assert.deepEqual(result.items[0].endsAt, new Date("2027-01-03T16:00:00Z"));
-});
-
-test("leave dates unsupported by the quote unprojected while keeping the brief", async () => {
-  const result = await automaticProjection(
-    noEvents,
-    outage,
-    { ...draft, items: [{ ...item, start: "2027-12-05T08:00", end: null }] },
-    "revision",
-  );
-  assert.equal(result.summary, draft.summary);
-  assert.deepEqual(result.items, []);
-  assert.deepEqual(result.skipped, [
-    { position: 0, reason: "conflicting_schedule" },
-  ]);
 });
 
 test("skip unverified event candidates, duplicates and unsupported sources", async () => {
@@ -632,40 +563,4 @@ test("a title slot needs a matching venue in the full text, with no conflicting 
   assert.equal((await submit("")).items.length, 0);
   assert.equal((await submit("仅线上举行")).items.length, 0);
   assert.equal((await submit(`${body}，改为4月13日`)).items.length, 0);
-});
-
-test("a reordered venue can recover one literal address without adding or skipping words", async () => {
-  const apply = (place: string) => {
-    const evidence = `2027年4月12日19:00 在${place}举行`;
-    return automaticProjection(
-      noEvents,
-      { title: "开放日", body: evidence },
-      {
-        ...draft,
-        items: [
-          {
-            ...item,
-            kind: "activity",
-            title: "开放日",
-            locations: ["科学楼礼堂（文昌路19号）"],
-            start: "2027-04-12T19:00",
-            end: null,
-            evidence,
-          },
-        ],
-      },
-      "rev",
-    );
-  };
-  assert.deepEqual((await apply("文昌路19号科学楼礼堂")).items[0].locations, [
-    "文昌路19号科学楼礼堂",
-  ]);
-  assert.deepEqual(
-    (await apply("文昌路19号，另一场在科学楼礼堂")).items[0].locations,
-    [],
-  );
-  assert.deepEqual(
-    (await apply("文昌路190号科学楼礼堂")).items[0].locations,
-    [],
-  );
 });

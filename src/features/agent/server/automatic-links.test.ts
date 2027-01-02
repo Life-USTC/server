@@ -2,11 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Prisma } from "@/generated/prisma/client";
 import { type Proposal, type Statement, verifyProposal } from "./analysis";
-import {
-  automaticItems,
-  automaticSummary,
-  verifiedSession,
-} from "./automatic-links";
+import { automaticItems, verifiedSession } from "./automatic-links";
 
 const session = {
   youngId: "concert",
@@ -55,23 +51,24 @@ const draft: Proposal = {
   imageIds: [],
 };
 
-test("check unattended leads independently of event identity", () => {
-  const body = "合唱团与乐团同台演出。\n免票入场";
-  const lead = "合唱团与乐团同台演出，免票入场。";
-  assert.equal(automaticSummary(lead, body, []), lead);
-  assert.equal(
-    automaticSummary("合唱团与乐团同台演出，无需报名。", body, []),
-    "",
-  );
-  assert.equal(automaticSummary("活动已结束，无后续安排。", body, []), "");
-  assert.equal(
-    automaticSummary("活动已结束。", body, ["同台演出", "免票入场"]),
-    "合唱团与乐团同台演出。",
-  );
-  assert.equal(
-    automaticSummary("错误推论", body, ["免票入场", "无需报名"]),
-    "",
-  );
+test("a roundup and a catalog may place the program name and organizer in different orders", () => {
+  const body =
+    "学生合唱团「童样」新年音乐会，2027年1月7日19:00在西区礼堂举行。";
+  const concert = { ...session, name: "“童样”校学生合唱团新年音乐会" };
+  for (const subject of ["「童样」新年音乐会", "2027新年音乐会"]) {
+    assert.equal(
+      verifiedSession(
+        {
+          ...item,
+          evidence: body,
+          linkEvidence: { subject, when: "2027年1月7日19:00", unique: true },
+        },
+        { title: "校园活动合集", body },
+        [concert, crew],
+      ),
+      concert,
+    );
+  }
 });
 
 test("an exact start and distinct purpose identify the announced session", () => {

@@ -141,7 +141,7 @@ function venueRelation(item: string[], candidate: string[], quote: string) {
   return uncertain ? "unknown" : "distinct";
 }
 
-// Call only after the interval has been grounded in the article. Search hits
+// Compare each item separately, since a roundup headline may name another session. Search hits
 // can indicate ambiguity, but this check never authorizes an event link.
 export function couldShareEvent(
   interval: Period,
@@ -164,7 +164,7 @@ export function couldShareEvent(
   const articleTitle = compact(article.title);
   const proposedTitle = compact(item.title);
   const inQuote = proposedTitle.length >= 6 && quote.includes(proposedTitle);
-  const title = inQuote ? proposedTitle : articleTitle;
+  const title = proposedTitle || articleTitle;
   const candidate = compact(choice.title);
   if (title.length < 6 || candidate.length < 6) return true;
   if (

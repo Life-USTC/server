@@ -182,3 +182,19 @@ test("recover only an unambiguous literal evidence span across line wrapping", (
     );
   }
 });
+
+test("a long roundup keeps the first twelve items without retrying the article", () => {
+  const result = verifyProposal(
+    {
+      ...draft,
+      items: Array.from({ length: 13 }, (_, i) => ({
+        ...item,
+        title: `安排${i}`,
+      })),
+    },
+    source,
+  );
+  assert.equal(result.items.length, 12);
+  assert.equal(result.items[11].title, "安排11");
+  assert.ok(proposal.safeParse(result).success);
+});

@@ -34,3 +34,13 @@ export function searchWords(query: string) {
   // Overlong queries retain phrase and semantic search, never a partial AND.
   return words.size > 8 ? [] : [...words];
 }
+
+// A publication can include the calendar year in a name that the catalog
+// stores without it. Preserve other years and longer numeric identifiers.
+export function withoutEventYear(name: string, date: string) {
+  return name
+    .replace(/(?<![0-9])[0-9]{4}(?![0-9])/gu, (year) =>
+      year === date.slice(0, 4) ? "" : year,
+    )
+    .trim();
+}

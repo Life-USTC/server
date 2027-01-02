@@ -354,8 +354,10 @@ export async function runSteps(options: {
       !calls.length ||
       finish_reason !== "tool_calls" ||
       final ||
-      calls.length > toolLimit ||
-      (toolLimit === 3 && calls.length + lookupsUsed > toolLimit)
+      (options.output?.name === "submit_analysis"
+        ? calls.length > 12
+        : calls.length > toolLimit ||
+          (toolLimit === 3 && calls.length + lookupsUsed > toolLimit))
     )
       throw Error("invalid tool budget");
     if (new Set(calls.map((c) => c.id)).size !== calls.length)
@@ -408,7 +410,7 @@ export async function runSteps(options: {
         });
         continue;
       }
-      // A Web query can ask for several parallel reads. Return a receipt for
+      // A roundup or Web query can request several parallel reads. Return a receipt for
       // excess requests without executing them so the model can still answer.
       if (lookupsUsed >= toolLimit) {
         messages.push({

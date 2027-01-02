@@ -1,4 +1,8 @@
 import { scheduleInvalidateUserCalendarExportCache } from "@/features/calendar/server/calendar-export-invalidation";
+import {
+  removeCampusTodos,
+  saveCampusTodos,
+} from "@/features/workspace/server/campus-todos";
 import { Prisma } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
 import {
@@ -9,6 +13,7 @@ import {
 } from "@/lib/db/sql-page";
 import { recordFavoriteChange } from "@/lib/metrics/favorite-change";
 import { normalizePagination, type PaginationInput } from "@/lib/pagination";
+import { registrationClosed } from "../lib/young-event-status";
 import {
   canonicalYoungOrganizationSourceId,
   youngOrganizationSourceId,
@@ -60,6 +65,8 @@ export async function setYoungEventSubscription(
       const removed = await tx.userYoungEventSubscription.deleteMany({
         where: { userId, youngId },
       });
+      if (removed.count)
+        await removeCampusTodos(tx, userId, `young:${youngId}`);
       recordFavoriteChange("event", "remove", removed.count);
       await tx.youngNotification.deleteMany({
         where: {
@@ -87,7 +94,22 @@ export async function setYoungEventSubscription(
       },
       update: settings,
     });
-    if (!event._count.subscriptions) recordFavoriteChange("event", "add", 1);
+    if (!event._count.subscriptions) {
+      if (!event.sourceMissing)
+        await saveCampusTodos(tx, userId, {
+          occurrence: `young:${youngId}`,
+          kind: "activity",
+          title: event.name,
+          endsAt: event.endAt,
+          requiresSignup:
+            registrationClosed(event) ||
+            (event.endAt && event.endAt <= new Date())
+              ? false
+              : event.requiresSignup,
+          applyEndAt: event.applyEndAt,
+        });
+      recordFavoriteChange("event", "add", 1);
+    }
     const disabled = [
       ...(!row.remindSignup ? ["signup_open"] : []),
       ...(!row.remindDeadline ? ["signup_deadline"] : []),

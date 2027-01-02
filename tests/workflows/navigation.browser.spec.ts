@@ -375,23 +375,17 @@ test.describe("local views", () => {
     }
   });
 
-  test("notices expose the updates view and retain the list search", async ({
+  test("articles keep the list and sources without a separate items destination", async ({
     page,
   }) => {
     await page.goto("/notices?query=exam");
     const nav = page.locator("[data-local-navigation]");
-    const updates = nav.getByRole("link", { name: "公告事项", exact: true });
-    await expect(updates).toHaveAttribute(
-      "href",
-      "/notices/updates?query=exam",
-    );
-    await updates.click();
-    await expect(nav.locator('[aria-current="page"]')).toHaveAttribute(
-      "href",
-      "/notices/updates?query=exam",
-    );
-    await nav.getByRole("link", { name: "列表", exact: true }).click();
-    await expect(page).toHaveURL("/notices?query=exam");
+    await expect(
+      nav.getByRole("link", { name: "列表", exact: true }),
+    ).toHaveAttribute("href", "/notices?query=exam");
+    await expect(
+      page.locator('a[href*="kind=deadline"],a[href^="/notices/updates"]'),
+    ).toHaveCount(0);
     await page.goto("/news");
     await expect(
       nav.getByRole("link", { name: "公告事项", exact: true }),

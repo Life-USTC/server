@@ -67,9 +67,7 @@ test("readers can open a shuttle notice by keyboard and choose a topic from a se
 
     await page.goto("/notices?query=教学楼在哪里？");
     await expect(main.getByRole("link", { name: /的往期通知/ })).toHaveCount(0);
-    await expect(
-      main.getByRole("link", { name: "订阅关键词" }),
-    ).toHaveAttribute("href", "/workspace/notice-keywords");
+    await expect(main.getByRole("link", { name: "订阅关键词" })).toHaveCount(0);
     await page.goto("/notices?query=明天高新校区的校车几点发车？");
     await expect(
       main.getByRole("link", { name: "查看「校车」的往期通知" }),

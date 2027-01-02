@@ -9,13 +9,12 @@ import { formatShanghaiDate } from "#lib/time/shanghai-format.js";
 import PlaceLink from "@/features/campus-map/PlaceLink.svelte";
 import { publicationAttributionValue } from "@/features/publications/lib/publication-attribution";
 import {
-  noticeFollowHref,
   publicationDetailHref,
+  publicationKeywords,
   publicationListHref,
   publicationReturnHref,
 } from "@/features/publications/lib/publication-page-navigation";
 import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
-import AddSourceTodo from "@/features/todos/AddSourceTodo.svelte";
 import { formatBytes } from "@/shared/lib/format-bytes";
 import { page } from "$app/state";
 import type { PageServerData } from "../../../routes/news/[id]/$types";
@@ -31,13 +30,18 @@ let {
   copy: PublicationPageCopy;
 } = $props();
 const publication = $derived(data.publication);
-let body = $state<HTMLElement>();
 const revision = $derived(publication.revision);
 const brief = $derived(publication.brief);
-const topics = $derived([
-  ...new Set([...publication.topics, ...(brief?.tags ?? [])]),
-]);
-const isNotice = $derived(publication.publicationType === "notice");
+const author = $derived(publicationAttributionValue(revision.author));
+const topics = $derived(
+  publicationKeywords([
+    ...(brief?.tags ?? []),
+    ...publication.topics,
+    ...(brief?.items.flatMap((item) =>
+      item.publicationId === publication.id ? item.tags : [],
+    ) ?? []),
+  ]),
+);
 const summary = $derived.by(() => {
   if (publication.wechatMetadata) return revision.summary.trim();
   const characters = Array.from(revision.summary.trim());
@@ -54,7 +58,6 @@ const returnHref = $derived(
 const articleInformation = $derived(
   (
     [
-      [copy.author, revision.author],
       [
         copy.reporter,
         revision.reporter !== revision.author ? revision.reporter : null,
@@ -91,6 +94,7 @@ const articleInformation = $derived(
   {#snippet after()}
     <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
       <a class="min-w-0 hover:underline" href={publication.organizerHref ?? publicationListHref({type: publication.publicationType, source: [publication.source.id]})}>{publication.source.name}</a>
+      {#if author && author !== publication.source.name}<span>{copy.author} · {author}</span>{/if}
       {#each publication.mapLinks as target (target.href)}<PlaceLink {target}/>{/each}
       {#if revision.publishedAt}<time datetime={new Date(revision.publishedAt).toISOString()}>{formatShanghaiDate(revision.publishedAt)}</time>{/if}
       {#if revision.updatedAtSource && (!revision.publishedAt || formatShanghaiDate(revision.updatedAtSource) !== formatShanghaiDate(revision.publishedAt))}
@@ -99,10 +103,8 @@ const articleInformation = $derived(
     </div>
     {#if topics.length}
       <div class="mt-2 flex min-w-0 flex-wrap gap-x-3 text-sm text-primary-text [overflow-wrap:anywhere]">
-        {#each topics as keyword (keyword)}
-          <a class="py-1 hover:underline underline-offset-4" href={publicationListHref(publication.topics.includes(keyword)
-            ? {type: publication.publicationType, keyword}
-            : {type: publication.publicationType, query: keyword, fold: true})}>#{keyword}</a>
+        {#each topics as {keyword,label} (keyword)}
+          <a class="py-1 hover:underline underline-offset-4" href={publicationListHref({type:publication.publicationType,keyword})}>#{label}</a>
         {/each}
       </div>
     {/if}
@@ -115,26 +117,16 @@ const articleInformation = $derived(
       {#if brief}
         <PublicationBrief
           {brief}
-          type={publication.publicationType}
           summaryPrefix={copy.summaryPrefix}
           fallbackSummary={summary}
-          inlineExcerpts={publication.inlineExcerpts}
           c={copy.campus}
           articleId={publication.id}
           from={returnHref}
         />
       {/if}
-        <div class="flex flex-wrap items-center gap-3 empty:hidden">
-          <AddSourceTodo label={copy.addTodo} title={revision.title} {body} />
-          {#if isNotice}
-          <Button variant="link" class="px-0 text-primary-text" href={noticeFollowHref(topics.length === 1 ? topics[0] : undefined)}>
-            {copy.follow}
-          </Button>
-          {/if}
-        </div>
       {#if !publication.cover || publication.wechatMetadata || publication.renderedBodyHtml.trim()}
         {#key publication}
-          <div bind:this={body}><PublicationBody html={publication.renderedBodyHtml} inlineImageUrls={publication.inlineImageUrls} emptyLabel={publication.wechatMetadata && revision.sourcePageUrl ? copy.wechatMetadata : copy.noBody} {copy} /></div>
+          <PublicationBody html={publication.renderedBodyHtml} inlineImageUrls={publication.inlineImageUrls} emptyLabel={publication.wechatMetadata && revision.sourcePageUrl ? copy.wechatMetadata : copy.noBody} {copy} />
         {/key}
       {/if}
     {#if revision.sourcePageUrl}

@@ -62,6 +62,8 @@ export const load: PageServerLoad = async (event) => {
         endAt: true,
         location: true,
         imageUrl: true,
+        applyEndAt: true,
+        requiresSignup: true,
       },
     });
     for (const item of brief.items) {
@@ -130,8 +132,6 @@ export const load: PageServerLoad = async (event) => {
       ).get(publication.source.id),
       ...poster,
       renderedBodyHtml: highlighted.html,
-      inlineExcerpts:
-        highlighted.matched > 0 && highlighted.matched === excerpts.length,
       wechatMetadata,
       campusReport:
         wechatMetadata && revision.sourcePageUrl

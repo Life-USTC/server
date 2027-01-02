@@ -301,3 +301,20 @@ test("share one query embedding across activity sources and keep notice date pre
     assert.match(query.sql, /i.kind='activity' AND i."youngId" IS NULL/u);
   }
 });
+
+test("only a dated publication lookup can omit its matching calendar year", async () => {
+  for (const [keyword, excludeRevisionId, expected] of [
+    ["2027新年音乐会", "revision", "新年音乐会"],
+    ["2027新年音乐会", undefined, "2027新年音乐会"],
+    ["2026新年音乐会", "revision", "2026新年音乐会"],
+    ["20270专题", "revision", "20270专题"],
+  ] as const) {
+    const { db, calls } = database([]);
+    await searchActivities(db, {
+      date: "2027-01-01",
+      keyword,
+      excludeRevisionId,
+    });
+    assert.ok(calls[0].values.includes(expected));
+  }
+});

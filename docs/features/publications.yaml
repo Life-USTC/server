@@ -32,8 +32,7 @@ requirements:
     News and notices use separate desktop and mobile destinations at /news and /notices. The selected
     type determines the heading, active destination, results, pagination and source counts. List
     changes, filter resets and source-directory navigation preserve the type. Legacy type queries
-    and article URLs redirect to the matching destination. The notice list offers keyword
-    subscriptions, and a reader can carry a search between the two lists.
+    and article URLs redirect to the matching destination. Offer notice subscriptions only for a selected keyword or an unambiguous applied notice search, and a reader can carry a search between the two lists.
 - id: publications.organizer-links
   rule: >-
     Publications link the source to an existing school organizer detail only after approval of the
@@ -75,9 +74,9 @@ requirements:
   acceptance:
     - Link to the current statement and show the original evidence, known time precision, locations and audiences. A later cancellation or restoration takes precedence over a still-open original date.
     - Lead with the title and relevant dates. For an open application, show the deadline and keep the full window with its evidence. Distinguish audiences before the reader follows one of several items.
-    - Place article tags below the source and date. Put a compact linked activity card above the labeled summary. Show related articles with sources and dates on the event page.
+    - Show up to five distinct keywords on lists and below the byline, with article tags first. Link to matching results in the same section and keep subscription controls off the article. Put a compact linked activity card above the labeled summary. Show related articles with sources and dates on the event page.
     - Highlight short excerpts in the original article in yellow. Use item evidence as a fallback when no highlights were chosen. Keep links and formatting intact. Never highlight a different article’s correction or a poster quote in the text.
-    - Offer tags and unmatched source excerpts on demand. Tie each item to its own evidence. Suppress outdated summaries and directions after a correction and retain a direct link to the later notice.
+    - Keep highlights in the body without a separate excerpt list. Suppress outdated summaries and directions after a correction and retain a direct link to the later notice.
     - Show active and upcoming items by default. Offer changes, history, kind and topic filters. Date-only deadlines stay open through their Shanghai date. Leave unknown times unspecified.
     - The archived publication API keeps its existing shape. Agent processing does not replace missing Markdown, introduce a public draft or modify a Young record.
     - Add matching published metadata to the same lexical candidate set before fusion, folding and pagination. Use exact published tags in keyword history. An unavailable Vectorize binding never hides a published match.

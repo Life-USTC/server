@@ -39,7 +39,7 @@ export const statement = z.strictObject({
     .min(1)
     .max(160)
     .describe(
-      "逐字摘录原文中的完整主题。标题含发文动作或文种时，只保留标题中能独立阅读的活动名称和必要限定词，勿将时间、地点、参与方式拼进名称。",
+      "为每个事项单独概括简短、可独立阅读的名称。合集内不得用整篇标题代替具体活动。标题含发文动作或文种时，只保留标题中能独立阅读的活动名称和必要限定词，除多日重复的每日时段外，勿将时间、地点、参与方式拼进名称。",
     ),
   start: stamp,
   end: stamp,
@@ -57,9 +57,7 @@ export const analysis = z.strictObject({
     .trim()
     .min(1)
     .max(400)
-    .describe(
-      "导语。若有关联的二课场次，逐字摘录最有信息量的原文分句，仅用标点衔接，省去卡片已给出的日期、时间和地点。",
-    ),
+    .describe("导语。提炼最重要的事实，省去卡片已给出的日期、时间和地点。"),
   intent: z.enum([
     "announcement",
     "opportunity",
@@ -81,9 +79,11 @@ export const analysis = z.strictObject({
 const generatedAnalysis = analysis.extend({
   highlights: z.unknown(),
   // Skip an unsupported link without repeating a paid analysis.
-  items: z
-    .array(statement.extend({ linkEvidence: linkEvidence.catch(null) }))
-    .max(12),
+  // Keep a long roundup within the publication limit without retrying it.
+  items: z.preprocess(
+    (value) => (Array.isArray(value) ? value.slice(0, 12) : value),
+    z.array(statement.extend({ linkEvidence: linkEvidence.catch(null) })),
+  ),
 });
 // Recorded by a separate, tool-free read of just the cited posters. This is
 // never part of the analysis submission schema.
@@ -181,14 +181,14 @@ export function occurrenceId(
 
 export const analysisTask = [
   "逐篇分析公开原文。summary 是读者直接阅读的导语，用一两句话概括最有信息量的具体事实，力求不超过 100 字。新闻和回顾直接从有用的结论、做法、成果或发现写起，省略出席人数、流程和主办单位罗列。预告突出本场特色与参与条件。通知交代受影响的人、时间、范围和明确要求。摘要中的资格、费用和报名要求必须直接引用原文中的表述，不要推论。不要重复标题、宣传套话或泛泛表态。不要根据当前日期补充活动状态，也不要写原文未提及哪些后续安排。原文明示取消、延期或截止时间的须保留。",
-  "关联二课活动的预告，卡片会列出时间地点。其 summary 请直接摘取原文中最有信息量、可独立阅读的完整分句，按原意用标点连接成自然的一两句话，保留原词和限定条件，不换词或添加解释。不要重复卡片信息。",
-  "提取用途、多维标签和一至三处逐字连续的原文高亮，优先选择有用的做法、独特信息、关键条件或时间地点。每处只取最关键的短语或短句，力求 8 至 25 字，避免连续整段、宣传语、名单和单字，不够精彩时可以少选。时间使用上海本地 ISO 8601，精确到天时只写 YYYY-MM-DD，依据发布时间理解相对日期，未知填 null。不要用发布日期、届别或历史节点代替有效时间。",
+  "关联二课活动的预告，卡片会列出时间地点。请用自然的一两句话概括活动特色，保留必要的限定条件。不要重复卡片信息。",
+  "提取用途、按重要性排序的三至五个文章关键词（不足时少选）和一至三处逐字连续的原文高亮，优先选择有用的做法、独特信息、关键条件或时间地点。每处只取最关键的短语或短句，力求 8 至 25 字，避免连续整段、宣传语、名单和单字，不够精彩时可以少选。时间使用上海本地 ISO 8601，精确到天时只写 YYYY-MM-DD，依据发布时间理解相对日期，未知填 null。不要用发布日期、届别或历史节点代替有效时间。",
   participationTask,
   "只有 event 可建立 activity，participation 填 event。行政安排或不确定的情形保留在文章摘要中，有独立截止时间、服务影响时再提取 deadline、service_change，两者 participation 填 null。每篇最多 12 条。日程表或分组超过容量时，概述整体安排并提示查看原文，只列最重要的少量独立场次，不要穷举表格中的每一行或把不同日程编成一个场次。不要拆分同一流程的每个步骤。",
-  "按独立时间、地点和场次拆分事项。同一活动在同一时间与地点提供多种参与方式时，只提取一个 activity，保留原文明确的人群与参与条件。原文明示分场、不同地点或不同可参加时间时分别提取。activity 为可参加的活动，service_change 为服务影响，deadline 为可行动的机会及申请窗口。原文同时明确报名窗口和实际参加日期时，两段时间分别建立 deadline 和 activity，各自引用对应原文。仅提及或回顾不建立事项。title 逐字摘取原文中简洁的活动主题，避开发文套语，地点和地址在 locations 中逐字照抄，不改写、不重排。action 仅限原文写明的行动。tags 是本事项的主题词。不要推断未给出的报名资格。",
-  "区分事件发生时间、办理窗口、最迟完成期限和历史日期。只有明确在哪天举行的事项才可生成活动。最晚完成日期不能当作举行日。只有原文明示读者可采取的行动和期限时才生成 deadline，截止日不能兼作开始日。时间不明的场次不补全。",
+  "按独立时间、地点和场次拆分事项。同一活动在同一时间与地点提供多种参与方式时，只提取一个 activity，保留原文明确的人群与参与条件。原文明示分场、不同地点或不同可参加时间时分别提取。activity 为可参加的活动，service_change 为服务影响，deadline 为可行动的机会及申请窗口。原文同时明确报名窗口和实际参加日期时，两段时间分别建立 deadline 和 activity，各自引用对应原文。活动附带的报名、提交作品等待办，优先引用同时写明活动名和行动的连续原文，尤其注意区分同篇不同场次。独立奖学金申请等只建立 deadline，活动开始和结束本身不建立待办。仅提及或回顾不建立事项。title 简洁概括该事项的主题，避开发文套语，locations 只写该场次的实际地点，保留校区、楼栋与房间号。action 仅限原文写明的行动。tags 是本事项的主题词。不要推断未给出的报名资格。",
+  "区分事件发生时间、办理窗口、最迟完成期限和历史日期。只有明确在哪天举行的事项才可生成活动。最晚完成日期不能当作举行日。只有原文明示读者可采取的行动和期限时才生成 deadline，截止日不能兼作开始日。单场活动和单次截止只要写明几点，必须保留到分钟（如 2027-01-05T14:30），即使日期与时刻分行也不要省略时刻。时间不明的场次不补全。只有连续多天每天在固定时段举办的活动（如日期范围后另列中午一小时）不是跨夜连续活动。用起止日期 YYYY-MM-DD 表示整个活动期，在 title 末尾注明每日时段，如「读书会（每日 14:00–15:00）」。不可将首日开始和末日结束拼成一个连续时段。重复时段必须保留原文的开放日、休息日或闭馆例外。有限定时写明适用星期或例外，禁止概括为每日。",
   "每次检索只传一段短语，keyword 最多 160 个字符，日期和时刻分别用 YYYY-MM-DD 和 HH:MM。任何关联标识必须逐字复制本轮返回的对应字段。普通通知的重复发布仍是 announcement，非活动的 announcement 不填写 related，返回 null。",
-  "每个 activity 先查 search_activities。优先用专有名称，并传入原文明示的日期、时刻。核对主题、主办方、时间、地点和参与身份。相同主题的不同任务或分场不等同。确认匹配二课场次且只是预告时，填实际返回的 youngId，related 为 null。确认匹配通知活动时，youngId 为 null，related 填该活动返回的 occurrence。同一条不同时填写两者。新活动两个字段都填 null。start 和 end 只用原文的时间精度，不从检索结果反填时间、受众和报名要求。",
+  "有 activity 时先查 search_activities。多活动合集最多检索三次，优先查有二课报名、演出或明确场次的活动。未查到的保留独立场次，禁止编造关联。优先用专有名称，并传入原文明示的日期、时刻。核对主题、主办方、时间、地点和参与身份。相同主题的不同任务或分场不等同。确认匹配二课场次且只是预告时，填实际返回的 youngId，related 为 null。确认匹配通知活动时，youngId 为 null，related 填该活动返回的 occurrence。同一条不同时填写两者。新活动两个字段都填 null。start 和 end 只用原文的时间精度，不从检索结果反填时间、受众和报名要求。",
   "有关联时必须给出 linkEvidence。subject 是文章标题或正文和活动名称共同包含的最有辨识度的连续短语，when 是逐字摘自正文或所引海报的活动日期短句，优先包含明确的月日和时间。核实变更时引述原场次的日期，而 start 和 end 填更新后的日期。没有关联填 null。",
   "判断 unique 时，先排除不同日期、不同用途或面向不同参与身份的记录，再比较剩余候选。原文精确到天，且该日只有一个与原文主题、主办方、参与身份相符的场次，可以确定关联，start 仍然只填日期。若同日还有其他符合的场次且无法区分，或证据不足、资料冲突，则不确定。",
   "新事项的 change 为 announcement。非活动事项的变更、取消、恢复先查 search_items，related 仅限同一事项的 occurrence。活动变更使用 search_activities 的 occurrence。取消没有另给日期时，start 和 end 填 null。查不到填 null。地点相同不足以合并。",
@@ -292,8 +292,10 @@ export function verifyProposal(
         (result.items.length === 1
           ? headlineAndVenue(item, source)
           : undefined);
-      if (!literal) throw Error("unverified evidence");
-      item.evidence = literal;
+      // The projection skips unsupported entries individually. A bad quote
+      // in a roundup should not discard the other sessions or its summary.
+      if (literal) item.evidence = literal;
+      else if (result.items.length === 1) throw Error("unverified evidence");
     }
     if (
       item.youngId !== null &&

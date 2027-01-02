@@ -13,6 +13,7 @@ import {
 import { currentItemsSql } from "./items";
 import type { PosterSource } from "./poster-source";
 import { quotedSchedule } from "./schedule-evidence";
+import { withoutEventYear } from "./search-words";
 
 type Session = Pick<
   YoungEvent,
@@ -28,50 +29,15 @@ function normalized(value: string) {
 }
 
 const segmenter = new Intl.Segmenter("zh", { granularity: "word" });
+// A program name and its organizer can appear in either order.
 function titleSupported(name: string, source: string) {
+  if (source.includes(name)) return true;
   const terms = Array.from(segmenter.segment(name)).filter(
     (part) => part.isWordLike && part.segment.length > 1,
   );
   return (
     terms.length > 0 && terms.every((part) => source.includes(part.segment))
   );
-}
-
-// Only publish an unattended lead when its clauses can be read in the
-// original. An unsupported lead should not suppress a valid event card.
-const sentences = new Intl.Segmenter("zh", { granularity: "sentence" });
-export function automaticSummary(
-  summary: string,
-  body: string,
-  highlights: readonly string[],
-) {
-  const compact = (text: string) => text.normalize("NFKC").replace(/\s+/gu, "");
-  const source = compact(body);
-  const clauses = summary
-    .split(/[，。！？；,!?;\n]+/u)
-    .map(compact)
-    .filter(Boolean);
-  if (clauses.length && clauses.every((clause) => source.includes(clause)))
-    return summary;
-
-  // The model often paraphrases. Recover the complete source sentences
-  // around its verified highlights, skipping isolated headings and lists.
-  const excerpts = new Set<string>();
-  let length = 0;
-  for (const part of sentences.segment(body)) {
-    const sentence = part.segment.trim();
-    if (
-      !/[。！？!?.][”’」』"]?$/u.test(sentence) ||
-      !highlights.some((quote) => sentence.includes(quote)) ||
-      excerpts.has(sentence) ||
-      length + sentence.length > 100
-    )
-      continue;
-    excerpts.add(sentence);
-    length += sentence.length;
-    if (excerpts.size === 2) break;
-  }
-  return [...excerpts].join("");
 }
 
 const englishDay = new Intl.DateTimeFormat("en-GB", {
@@ -98,24 +64,25 @@ export function verifiedSession(
   )
     return;
   const source = normalized(`${article.title}\n${article.body}`);
-  const subject = normalized(proof.subject);
+  const selected = sessions.find((s) => s.youngId === item.youngId);
+  if (!selected?.startAt) return;
+  const local = formatShanghaiTimestamp(selected.startAt);
+  // A year in the program title may be implicit in the catalog date.
+  const subject = withoutEventYear(normalized(proof.subject), local);
   if (
     Array.from(subject).length < 2 ||
-    !source.includes(subject) ||
+    !titleSupported(subject, source) ||
     !article.body.includes(proof.when) ||
     Array.from(proof.when).length < 2 ||
     !article.body.includes(item.evidence)
   )
     return;
-  const selected = sessions.find((s) => s.youngId === item.youngId);
-  if (!selected?.startAt || !normalized(selected.name).includes(subject))
-    return;
+  if (!titleSupported(subject, normalized(selected.name))) return;
   const { startsAt, endsAt, startDay, endDay } = itemInterval(item);
   if (!startsAt) return;
   const day = startOfShanghaiDayMs(startsAt);
   const selectedStart = +selected.startAt;
   const schedule = quotedSchedule(proof.when, article.body);
-  const local = formatShanghaiTimestamp(selected.startAt);
   if (
     !schedule ||
     (schedule.year && schedule.year !== local.slice(0, 4)) ||
@@ -144,14 +111,14 @@ export function verifiedSession(
   // Compare the entire day, not just the first tool page. A shared name
   // cannot choose between two showings without a specific published time.
   const name = normalized(selected.name);
-  if (!source.includes(name) && !titleSupported(name, source)) return;
+  if (!titleSupported(name, source)) return;
   const others = sessions.filter(
     (s) =>
       s.youngId !== selected.youngId &&
       s.startAt &&
       startOfShanghaiDayMs(s.startAt) === day &&
       (!precise || +s.startAt === selectedStart) &&
-      normalized(s.name).includes(subject),
+      titleSupported(subject, normalized(s.name)),
   );
   if (
     others.some(

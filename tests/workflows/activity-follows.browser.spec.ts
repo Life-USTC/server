@@ -72,6 +72,25 @@ test("saved official and notice activities share a list, with owner-only reminde
       ],
     );
 
+    await db.query(
+      `INSERT INTO "CampusItem"("revisionId",position,occurrence,kind,change,title,evidence,"endsAt",locations,audiences,tags)
+       VALUES ($1,2,$2,'deadline','announcement',$3,$3,$4,'{}','{}','{}')`,
+      [
+        publication,
+        randomUUID(),
+        `${officialTitle}报名截止`,
+        new Date(+start - 3600000),
+      ],
+    );
+    await page.goto(`/notices/${publication}`);
+    const cards = page.getByRole("main").getByRole("article");
+    await expect(cards).toHaveCount(2);
+    await expect(cards.filter({ hasText: officialTitle })).toContainText(
+      "报名截止",
+    );
+    await expect(cards.filter({ hasText: title })).not.toContainText(
+      "报名截止",
+    );
     expect((await request.get(follow)).status()).toBe(401);
     expect(
       (await request.post(batch, { data: [noticeActivity] })).status(),
@@ -94,6 +113,19 @@ test("saved official and notice activities share a list, with owner-only reminde
       [owner, linked],
     );
 
+    const todos = async () =>
+      (
+        await (await page.request.get("/api/workspace/todos")).json()
+      ).todos.filter(
+        (t: { title: string }) => t.title === `报名${officialTitle}`,
+      );
+    const [signup] = await todos();
+    expect(signup).toMatchObject({ completed: false });
+    await expect(
+      await page.request.patch(`/api/workspace/todos/${signup.id}`, {
+        data: { completed: true },
+      }),
+    ).toBeOK();
     await page.goto(path);
     const noticeFacts = page.getByRole("main").locator("[data-activity-facts]");
     await expect(noticeFacts.locator("dt")).toHaveText(["活动时间", "地点"]);
@@ -237,7 +269,17 @@ test("saved official and notice activities share a list, with owner-only reminde
     expect(await (await page.request.get(follow)).json()).toMatchObject({
       following: false,
     });
+    await expect(
+      await page.request.put(
+        `/api/workspace/young-event-subscriptions/${official}`,
+        { data: { subscribed: false } },
+      ),
+    ).toBeOK();
+    expect(await todos()).toMatchObject([{ completed: true }]);
   } finally {
+    await db.query('DELETE FROM "Todo" WHERE title=$1', [
+      `报名${officialTitle}`,
+    ]);
     await db.query('DELETE FROM "UserCampusWatch" WHERE occurrence = ANY($1)', [
       [linked, occurrence],
     ]);
