@@ -18,10 +18,8 @@ test("section homework opens from both the timeline and the full list", async ({
   ).json();
   await signIn(request);
 
-  const nextWeek = addCampusDays(
-    campusWeekStartKey(requireCampusDateKeyForValue(new Date())),
-    7,
-  );
+  const today = requireCampusDateKeyForValue(new Date());
+  const nextWeek = addCampusDays(campusWeekStartKey(today), 7);
   const firstDay = addCampusDays(nextWeek, 2);
   const secondDay = addCampusDays(nextWeek, 3);
   const laterWeek = addCampusDays(nextWeek, 7);
@@ -178,8 +176,10 @@ test("section homework opens from both the timeline and the full list", async ({
     await page.goto(
       `/workspace/calendar?calendarView=day&calendarDay=${laterWeek}`,
     );
+    const [year, month, day] = laterWeek.split("-");
+    const prefix = year === today.slice(0, 4) ? "" : `${year}年`;
     await expect(page.locator(`#agenda-${laterWeek} time`)).toHaveText(
-      /^\d{4}年/,
+      `${prefix}${Number(month)}月${Number(day)}日· 周日`,
     );
   } finally {
     for (const id of created) {

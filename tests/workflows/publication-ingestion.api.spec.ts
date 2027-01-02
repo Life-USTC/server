@@ -269,7 +269,9 @@ test("publication retries and repairs preserve the winning revision and its hist
       const before = await request.get(path);
       await expect(before).toBeOK();
       const healthy = await before.json();
-      const list = await request.get("/api/publications?pageSize=5");
+      const list = await request.get(
+        "/api/publications?type=notice&pageSize=5",
+      );
       await expect(list).toBeOK();
       const { data } = await list.json();
       expect(data.length).toBeGreaterThan(0);
