@@ -32,6 +32,7 @@
     "release:worker": "bun scripts/production/release-worker.ts",
     "preview": "node ./node_modules/wrangler/bin/wrangler.js dev --local --config wrangler.dev.jsonc",
     "db:migrate:deploy": "prisma migrate deploy",
+    "db:migrate:check": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
     "hooks:install": "git config core.hooksPath .githooks",
     "graphql:schema": "bun --no-env-file scripts/graphql-schema.ts",
     "sql:format": "bun --no-env-file scripts/format-typed-sql.ts --write",

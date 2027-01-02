@@ -353,7 +353,10 @@ protected_contract AS (
         AND pg_policies.policyname =
           protected.table_name || '_owner_isolation'
         AND pg_policies.permissive = 'PERMISSIVE'
-        AND pg_policies.roles = ARRAY['public']::name[]
+        AND pg_policies.roles = CASE protected.table_name
+          WHEN 'UserAssistant' THEN ARRAY[current_user]::name[]
+          ELSE ARRAY['public']::name[]
+        END
         AND pg_policies.cmd = 'ALL'
         AND replace(pg_policies.qual, '::text', '') =
           '("userId" = NULLIF(current_setting(''app.user_id'', true), ''''))'

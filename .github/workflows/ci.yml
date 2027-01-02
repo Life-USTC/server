@@ -93,7 +93,7 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
     services:
-      postgres:
+      postgres: &test-postgres
         image: postgres:16
         env:
           POSTGRES_DB: life_ustc_test
@@ -130,7 +130,7 @@ jobs:
         env:
           DATABASE_URL: ${{ env.FUNCTION_OWNER_DATABASE_URL }}
         run: |
-          bun x --no-install prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+          bun run db:migrate:check
           bun run sql:check
       - name: Grant runtime roles and seed data
         run: |
@@ -141,6 +141,9 @@ jobs:
             --set=maintenance_password=maintenance-runtime-test-password \
             --file=prisma/roles/production-runtime-bootstrap.sql
           ALLOW_DATABASE_SEED=true DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" sh prisma/seed.sh
+      - name: Check runtime role reconciliation on a disposable database
+        if: strategy.job-index == 0
+        run: bash tests/runtime-baseline.sh
       - name: Check query plans on a separate copy
         if: matrix.shard == 1
         run: |
@@ -171,17 +174,76 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  database-install:
+    name: Database / Fresh install
+    runs-on: linux-cpu
+    timeout-minutes: 10
+    outputs:
+      baseline: ${{ steps.install.outputs.baseline }}
+    services:
+      postgres: *test-postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-bun-env
+      - name: Install, seed and verify the candidate
+        id: install
+        run: bash tests/database/check.sh
+
+  database-upgrade:
+    name: Database / Upgrade from previous release
+    needs: database-install
+    runs-on: linux-cpu
+    timeout-minutes: 10
+    services:
+      postgres: *test-postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-bun-env
+      - name: Resolve the previous main revision
+        env:
+          BEFORE: ${{ github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          case "$GITHUB_EVENT_NAME:$GITHUB_BASE_REF:$GITHUB_REF" in
+            push:*) release=$BEFORE ;;
+            pull_request:main:*) release=$BASE_SHA ;;
+            workflow_dispatch::refs/heads/main) release=$(git rev-parse HEAD^1) ;;
+            *) release=refs/heads/main ;;
+          esac
+          test -n "$release"
+          git fetch --no-tags --depth=1 origin "$release"
+          sha=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+          echo "Database upgrade from $sha to $GITHUB_SHA"
+          previous=$(mktemp -d "$RUNNER_TEMP/release.XXXXXXXX")
+          git archive "$sha" | tar -x -C "$previous"
+          echo "PREVIOUS_RELEASE=$previous" >> "$GITHUB_ENV"
+      - name: Install locked release dependencies
+        env:
+          LIFE_USTC_SKIP_INSTALL_PREPARE: "true"
+          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-install-cache
+        run: |
+          cd "$PREVIOUS_RELEASE"
+          bun install --frozen-lockfile --network-concurrency=16
+      - name: Seed the previous release, deploy pending migrations and verify
+        env:
+          FRESH_BASELINE: ${{ needs.database-install.outputs.baseline }}
+        run: bash tests/database/check.sh "$PREVIOUS_RELEASE"
+
   ci:
     name: CI
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    needs: [check-static, prepare-workflows, workflows]
+    needs: [check-static, database-install, database-upgrade, prepare-workflows, workflows]
     if: ${{ !cancelled() }}
     permissions: {}
     steps:
       - name: Require successful checks
         if: >-
           needs.check-static.result != 'success' ||
+          needs.database-install.result != 'success' ||
+          needs.database-upgrade.result != 'success' ||
           needs.prepare-workflows.result != 'success' ||
           needs.workflows.result != (needs.prepare-workflows.outputs.docs == 'true' && 'skipped' || 'success')
         run: exit 1
