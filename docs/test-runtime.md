@@ -120,6 +120,16 @@ preview. The unfinished upload takes about five seconds and checks the
 Worker's read deadline. It does not establish whether an already-started
 mutation can be rolled back.
 
+## 数据库安装与升级
+
+CI 使用两个独立的 PostgreSQL 16 实例。空库安装运行候选版的全部迁移和角色初始化，生成授权基线。
+升级检查按上一正式版的锁文件安装依赖，用该版建库、初始化角色并填入测试数据，随后只执行候选版的增量迁移。
+两条路径都检查账户、收藏、待办、课程订阅、通知和 OAuth 权限，并验证跨账户隔离和导入角色的审计写入范围。
+升级库的授权和行级安全策略还须与空库安装一致。
+
+开发 PR 使用检查开始时的 `main`。发布 PR 使用目标分支的基准提交，推送到 `main` 后使用推送前的提交。
+已发布的迁移文件必须保持不变。需要修正数据时，新增迁移并在 [tests/database](../tests/database) 补充样本和断言。
+
 ## 核对运行时角色
 
 在独立的 PostgreSQL 16 实例上，用与目标库相同的代码版本完成迁移和角色初始化。
