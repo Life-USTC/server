@@ -141,6 +141,9 @@ jobs:
             --set=maintenance_password=maintenance-runtime-test-password \
             --file=prisma/roles/production-runtime-bootstrap.sql
           ALLOW_DATABASE_SEED=true DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" sh prisma/seed.sh
+      - name: Check runtime role reconciliation on a disposable database
+        if: strategy.job-index == 0
+        run: bash tests/runtime-baseline.sh
       - name: Check query plans on a separate copy
         if: matrix.shard == 1
         run: |

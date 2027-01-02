@@ -120,6 +120,28 @@ preview. The unfinished upload takes about five seconds and checks the
 Worker's read deadline. It does not establish whether an already-started
 mutation can be rolled back.
 
+## 核对运行时角色
+
+在独立的 PostgreSQL 16 实例上，用与目标库相同的代码版本完成迁移和角色初始化。
+用这个干净库生成参照值。以下命令使用已配置的 PostgreSQL 连接服务，默认只读。
+
+```bash
+check=prisma/roles/runtime-baseline.sql
+expected=$(psql -X "service=reference" -f "$check")
+psql -X "service=target" -v expected="$expected" -f "$check"
+```
+
+检查覆盖数据库及 `public` 下五个运行时角色和 `PUBLIC` 的直接授权、行级安全策略及安全定义者函数的归属。
+出现差异时，先核对实例、迁移版本、对象归属和自定义授权。密码、角色成员关系和未来对象的默认授权另行管理。
+
+确需重置现有对象授权时，在维护窗口用具备对象管理权限的账号执行下列命令。
+脚本会重新应用仓库的授权规则，可能撤销自定义授权。校验不通过会回滚整个事务。
+
+```bash
+psql -X "service=target" -v expected="$expected" \
+  -v repair_database="$TARGET_DATABASE" -v repair_as="$TARGET_ADMIN" -f "$check"
+```
+
 ## PostgreSQL query plans
 
 Run `bun --no-env-file scripts/check-query-plans.ts` with the restricted

@@ -9,6 +9,15 @@
 --     --set=maintenance_password='...' \
 --     --file=prisma/roles/production-runtime-bootstrap.sql
 
+SELECT current_database() = :'database_name' AS target_matches \gset
+\if :target_matches
+\else
+  DO $$ BEGIN RAISE EXCEPTION 'Wrong target database'; END $$;
+\endif
+
+\if :{?runtime_objects_only}
+  -- runtime-baseline.sql reuses the object grants in its own transaction.
+\else
 SELECT 'CREATE ROLE life_ustc_runtime'
 WHERE NOT EXISTS (
   SELECT 1 FROM pg_roles WHERE rolname = 'life_ustc_runtime'
@@ -101,11 +110,6 @@ WHERE parent.rolname IN (
 )
 \gexec
 
-REVOKE ALL PRIVILEGES ON DATABASE :"database_name" FROM PUBLIC;
-REVOKE ALL ON SCHEMA public FROM PUBLIC;
-REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM PUBLIC;
-REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC;
-REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC;
 ALTER DEFAULT PRIVILEGES
   REVOKE ALL ON TABLES
   FROM PUBLIC,
@@ -132,6 +136,13 @@ ALTER DEFAULT PRIVILEGES
     life_ustc_importer;
 ALTER DEFAULT PRIVILEGES FOR ROLE life_ustc_function_owner
   REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+\endif
+
+REVOKE ALL PRIVILEGES ON DATABASE :"database_name" FROM PUBLIC;
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM PUBLIC;
+REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC;
+REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC;
 
 REVOKE ALL PRIVILEGES ON DATABASE :"database_name" FROM life_ustc_runtime;
 REVOKE ALL ON SCHEMA public FROM life_ustc_runtime;
