@@ -1,16 +1,19 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
+import { OAUTH_PROVIDER_SCOPES } from "@/lib/oauth/scope-registry";
 import { openDatabase } from "./setup";
 
 const readWrite = (features: string[]) =>
   features.flatMap((feature) => [`${feature}:read`, `${feature}:write`]);
 
-// The original July 2026 seed predates client activity and private calendar feeds.
-const initialScopes = [
+// v1.99.0 briefly included the publication crawler. July shipped without
+// that client, activity or calendar feeds. Preserve the original order.
+const crawlerScopes = [
   "openid",
   "profile",
   "email",
   "offline_access",
+  "account.client-activity:read",
   ...readWrite([
     "account.profile",
     "catalog.bus",
@@ -26,6 +29,9 @@ const initialScopes = [
     "community.user",
     "workspace.bus-preferences",
     "workspace.calendar",
+  ]),
+  "workspace.calendar-feed:read",
+  ...readWrite([
     "workspace.exam",
     "workspace.homework",
     "workspace.link-pin",
@@ -34,31 +40,19 @@ const initialScopes = [
     "workspace.subscription",
     "workspace.todo",
     "workspace.upload",
+    "publication.ingest",
     "admin",
   ]),
 ];
 
-// This migration targets the December policy, even after new features ship.
-const upgradedScopes = [
-  ...initialScopes.filter((scope) => scope !== "catalog.bus:write"),
-  "account.client-activity:read",
-  "workspace.calendar-feed:read",
-  ...readWrite([
-    "workspace.saved-item",
-    "workspace.young-subscription",
-    "workspace.notification",
-    "workspace.notification-preference",
-    "workspace.notice-keyword",
-    "workspace.reminder",
-    "workspace.young-notification",
-  ]),
-].sort();
+const initialScopes = crawlerScopes.filter(
+  (scope) =>
+    scope !== "account.client-activity:read" &&
+    scope !== "workspace.calendar-feed:read" &&
+    !scope.startsWith("publication.ingest:"),
+);
 
-test("upgrade only the original OAuth resource defaults, once", async () => {
-  const migration = await readFile(
-    "prisma/migrations/20270102102000_restore_initial_oauth_resource_scopes/migration.sql",
-    "utf8",
-  );
+test("upgraded OAuth defaults match a fresh installation without changing custom policies", async () => {
   const db = await openDatabase();
   try {
     await db.query("BEGIN");
@@ -74,6 +68,9 @@ test("upgrade only the original OAuth resource defaults, once", async () => {
       (path) => `https://${host}/api/${path}`,
     );
     for (const url of defaults) await insert(url);
+    const crawler = `https://crawler.${host}/api/auth`;
+    await insert(crawler, crawlerScopes);
+    defaults.push(crawler);
     await db.query(
       `UPDATE "oauthResource" SET "customClaims" = '"null"', metadata = '"null"'
        WHERE identifier = $1`,
@@ -90,18 +87,26 @@ test("upgrade only the original OAuth resource defaults, once", async () => {
       [customized],
     );
 
-    const result = await db.query(migration);
-    expect(result.rowCount).toBe(3);
+    // Replay subsequent scope migrations here when the provider vocabulary changes.
+    for (const name of [
+      "20270102102000_restore_initial_oauth_resource_scopes",
+    ]) {
+      const sql = await readFile(
+        `prisma/migrations/${name}/migration.sql`,
+        "utf8",
+      );
+      expect((await db.query(sql)).rowCount).toBe(defaults.length);
+      expect((await db.query(sql)).rowCount).toBe(0);
+    }
     const { rows } = await db.query(
       `SELECT "allowedScopes" FROM "oauthResource"
        WHERE identifier = ANY($1::text[])`,
       [defaults],
     );
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(defaults.length);
     for (const row of rows) {
-      expect(row.allowedScopes.sort()).toEqual(upgradedScopes);
+      expect(row.allowedScopes).toEqual(OAUTH_PROVIDER_SCOPES);
     }
-    expect((await db.query(migration)).rowCount).toBe(0);
   } finally {
     await db.query("ROLLBACK").finally(() => db.end());
   }

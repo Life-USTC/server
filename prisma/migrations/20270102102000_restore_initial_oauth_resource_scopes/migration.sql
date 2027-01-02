@@ -1,9 +1,10 @@
--- The first resource seed predates both client activity and calendar feeds.
--- The December upgrades required both scopes, even for their earliest baseline.
+-- The December upgrades missed two released seeds. v1.99.0 included the
+-- short-lived publication crawler. July had neither it nor the two read scopes.
 WITH defaults AS (
   SELECT
     ARRAY[
       'openid', 'profile', 'email', 'offline_access',
+      'account.client-activity:read',
       'account.profile:read', 'account.profile:write',
       'catalog.bus:read', 'catalog.bus:write',
       'catalog.course:read', 'catalog.course:write',
@@ -18,6 +19,7 @@ WITH defaults AS (
       'community.user:read', 'community.user:write',
       'workspace.bus-preferences:read', 'workspace.bus-preferences:write',
       'workspace.calendar:read', 'workspace.calendar:write',
+      'workspace.calendar-feed:read',
       'workspace.exam:read', 'workspace.exam:write',
       'workspace.homework:read', 'workspace.homework:write',
       'workspace.link-pin:read', 'workspace.link-pin:write',
@@ -26,8 +28,9 @@ WITH defaults AS (
       'workspace.subscription:read', 'workspace.subscription:write',
       'workspace.todo:read', 'workspace.todo:write',
       'workspace.upload:read', 'workspace.upload:write',
+      'publication.ingest:read', 'publication.ingest:write',
       'admin:read', 'admin:write'
-    ] AS initial_scopes,
+    ] AS crawler_scopes,
     ARRAY[
       'openid', 'profile', 'email', 'offline_access',
       'account.client-activity:read',
@@ -71,7 +74,13 @@ FROM defaults AS d
 WHERE r.identifier ~ '^https?://[^/]+/api/(auth|mcp|graphql)$'
   AND r.name = r.identifier
   AND r."policyVersion" = 1
-  AND r."allowedScopes" = d.initial_scopes
+  AND r."allowedScopes" IN (
+    d.crawler_scopes,
+    ARRAY(SELECT scope FROM unnest(d.crawler_scopes) scope WHERE scope NOT IN (
+      'account.client-activity:read', 'workspace.calendar-feed:read',
+      'publication.ingest:read', 'publication.ingest:write'
+    ))
+  )
   AND NOT r.disabled
   AND NOT r."dpopBoundAccessTokensRequired"
   AND r."accessTokenTtl" IS NULL AND r."refreshTokenTtl" IS NULL
