@@ -104,9 +104,10 @@ test("REST and GraphQL pins evict distinct oldest choices under contention", asy
     "cmet-room-booking",
     "dawu-tools",
   ];
+  let owner: string | undefined;
   try {
     const login = await signIn(request, "admin");
-    const owner = (await login.json()).user.id;
+    owner = (await login.json()).user.id;
     await db.query(
       `INSERT INTO "WorkspaceLinkPin"(id, "userId",slug,"createdAt","updatedAt")
       SELECT 'choice-'||n,$1,slug,now()-(10-n)*interval '1 day',now()
@@ -162,6 +163,11 @@ test("REST and GraphQL pins evict distinct oldest choices under contention", asy
       slugs.slice(2),
     );
   } finally {
+    if (owner)
+      await db.query(
+        'DELETE FROM "WorkspaceLinkPin" WHERE "userId"=$1 AND slug=ANY($2::text[])',
+        [owner, slugs],
+      );
     await db.end();
   }
 });
@@ -175,9 +181,10 @@ test("pin batches validate first and preserve earlier commits across a failing i
   const first = { slug: "icourse", pinned: true };
   const second = { slug: "ot-club", pinned: true };
   const items = [first, second, { ...first, pinned: false }, first];
+  let owner: string | undefined;
   try {
     const login = await signIn(request, "admin");
-    const owner = (await login.json()).user.id;
+    owner = (await login.json()).user.id;
     const invalid = await request.post("/api/graphql", {
       data: {
         query,
@@ -215,6 +222,14 @@ test("pin batches validate first and preserve earlier commits across a failing i
       { slug: first.slug },
     ]);
   } finally {
+    await db.query(
+      'ALTER TABLE "WorkspaceLinkPin" DROP CONSTRAINT IF EXISTS reject_second',
+    );
+    if (owner)
+      await db.query(
+        'DELETE FROM "WorkspaceLinkPin" WHERE "userId"=$1 AND slug=ANY($2::text[])',
+        [owner, [first.slug, second.slug]],
+      );
     await db.end();
   }
 });

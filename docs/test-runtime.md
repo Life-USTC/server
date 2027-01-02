@@ -38,25 +38,14 @@ CI parses the changed YAML and keeps the static and API checks. The database
 checks in the first group run with the full matrix. Renames,
 deletions, GraphQL SDL and mixed changes run the full suite.
 
-Each shard runs one case and loads its project and file through a
-native test list. The job log gives the arguments for reproducing that selection.
+Actions schedules all 24 shards without a workflow concurrency cap on the
+matrix. Each job runs Playwright once, with one worker, a private PostgreSQL
+service and a local Wrangler preview. Cases in the same shard share server
+state. Use independent records and clean up changes to shared data.
 
-```sh
-mkdir -p .agent-work
-printf '%s\n' '[chromium] › directory.browser.spec.ts' > .agent-work/test-list.txt
-bun run test --list --fully-parallel --test-list=.agent-work/test-list.txt --shard=2/7
-```
-
-Up to eight jobs run concurrently, with at most 40 cases in each job. Each job
-uses the shared preview, installs Chromium once and prepares one PostgreSQL
-template with migrations, restricted roles and seeded data. The first group
-checks Prisma schema drift and TypedSQL against the migrated database before
-bootstrapping it.
-
-Each shard clones that fixture, copies its database-level grants and starts a
-fresh Worker with private binding storage. The template is closed to connections
-before cloning. Each shard drops its database on exit. Failed shards retain
-their reports and traces and fail the job after the remaining cases run.
+To reproduce a shard, use a fresh test database and run
+`bun run test --fully-parallel --shard=1/24`. Add `--list` to inspect the
+selection without starting the preview. Failed tests retain their traces.
 
 ## Local setup
 
@@ -138,7 +127,7 @@ application `DATABASE_URL` to measure a test snapshot. Compare the same
 data before and after changes. The read-only check reports execution time
 and rejects missing limits, oversized pages and temporary writes.
 
-CI clones the seeded template into a separate database for the plan check,
+CI clones the seeded database into a separate database for the plan check,
 adds 64 publications, then drops the clone. To reproduce with the local URLs
 above, run this in Bash after seeding and before starting the preview.
 
