@@ -714,8 +714,8 @@ capabilities:
           the device authorization request; resource-bound device grants return JWT access tokens accepted
           by matching REST/MCP audiences, but protected REST routes still require matching feature:read/feature:write
           scopes.
-        - A refresh token is returned only for resource-less device grants when the approved scope includes
-          offline_access; resource-bound device grants do not issue refresh tokens.
+        - 批准 offline_access 后，设备登录会同时签发刷新令牌。绑定资源的授权也遵循这条规则。
+          如果用户授权和资源策略没有变化，使用同一资源和原授权范围续期时应保留全部已批准的权限。
         - During polling, returns authorization_pending, slow_down, expired_token, access_denied, invalid_scope,
           or invalid_grant error codes based on state.
       - path: /api/auth/oauth2/token
